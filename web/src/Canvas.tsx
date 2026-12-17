@@ -3,25 +3,36 @@ import {
   type Curve, type Doc, type Pos, type Report, type Sel, type Wire,
   PANEL_HEAD, PANEL_W, ROW, bezier, bodyOf, center, exitDir, exitOf, imageBox, offsetSamples, panelPos,
   pinLocal, pinWorld, pinsOf, pinConnector, segCurve, styleOf, throat, turns, wireCss,
-  addSegment, addWire, move,
+  addNode, addSegment, addWire, move, moveBy,
 } from './doc'
 import { laneOrder } from './lanes'
 
 export interface View { tx: number; ty: number; k: number }
-export type Tool = 'select' | 'segment'
+export type Tool = 'select' | 'hand'
+/** What was under the pointer when a menu was asked for. */
+export type Target = { kind: 'pin' | 'splice' | 'node' | 'seg' | 'wire' | 'handle'; id: string } | null
 
 type Drag =
   | { type: 'pan'; sx: number; sy: number; tx: number; ty: number; moved: boolean }
   | { type: 'move'; id: string; ox: number; oy: number; moved: boolean }
-  | { type: 'segment'; from: string; start: Pos; at: Pos }
-  | { type: 'wire'; from: string; start: Pos; at: Pos; moved: boolean }
+  | { type: 'group'; ids: string[]; base: Doc; start: Pos; moved: boolean }
+  | { type: 'marquee'; start: Pos; at: Pos; add: boolean }
+  | { type: 'segment'; from: string; start: Pos; at: Pos; over?: string }   // `over`: what it would join if let go now
+  | { type: 'wire'; from: string; start: Pos; at: Pos; moved: boolean; over?: string }
 
 interface Props {
   doc: Doc
   report: Report | null
   sel: Sel
   setSel: (s: Sel) => void
+  /** Connectors and branch nodes selected together (two or more), for moving and lining up. */
+  multi: string[]
+  setMulti: (ids: string[]) => void
   tool: Tool
+  /** True while the space bar is held: any drag pans. */
+  panKey: boolean
+  onMenu: (x: number, y: number, at: Target) => void
+  onOpen: (s: NonNullable<Sel>) => void
   showPins: boolean
   view: View
   setView: (v: View) => void
@@ -34,10 +45,11 @@ interface Props {
 const LANE = 3.6          // spacing between neighbouring wires in a bundle
 
 /** What a pointer event landed on, read from the data-* attributes the canvas writes. */
-function hit(el: Element | null): { kind: 'pin' | 'splice' | 'node' | 'seg' | 'wire'; id: string } | null {
-  const t = el?.closest('[data-pin],[data-splice],[data-node],[data-wire],[data-seg]') as HTMLElement | null
+function hit(el: Element | null): Target {
+  const t = el?.closest('[data-handle],[data-pin],[data-splice],[data-node],[data-wire],[data-seg]') as HTMLElement | null
   if (!t) return null
   const d = t.dataset
+  if (d.handle) return { kind: 'handle', id: d.handle }
   if (d.pin) return { kind: 'pin', id: d.pin }
   if (d.splice) return { kind: 'splice', id: d.splice }
   if (d.node) return { kind: 'node', id: d.node }
@@ -110,7 +122,7 @@ export function joinRuns(parts: { pts: Pos[]; off: number }[]): Pos[] {
   return out
 }
 
-export function Canvas({ doc, report, sel, setSel, tool, showPins, view, setView, commit, live, checkpoint, say }: Props) {
+export function Canvas({ doc, report, sel, setSel, multi, setMulti, tool, panKey, onMenu, onOpen, showPins, view, setView, commit, live, checkpoint, say }: Props) {
   const svg = useRef<SVGSVGElement>(null)
   const [drag, setDrag] = useState<Drag | null>(null)
 
@@ -207,26 +219,50 @@ export function Canvas({ doc, report, sel, setSel, tool, showPins, view, setView
   }, [doc, report, curves, lanes])
 
   const onDown = (e: React.PointerEvent) => {
-    if (e.button !== 0) return
+    if (e.button === 2) return                           // the context menu's business
     svg.current!.setPointerCapture(e.pointerId)
     const h = hit(e.target as Element)
     const p = world(e)
-    if (!h) {
+    if (e.button === 1 || tool === 'hand' || panKey) {
       setDrag({ type: 'pan', sx: e.clientX, sy: e.clientY, tx: view.tx, ty: view.ty, moved: false })
+    } else if (e.button !== 0) {
+      return
+    } else if (!h) {
+      setDrag({ type: 'marquee', start: p, at: p, add: e.shiftKey })
+    } else if (h.kind === 'handle') {
+      setDrag({ type: 'segment', from: h.id, start: center(doc, h.id) ?? p, at: p })
     } else if (h.kind === 'pin' || h.kind === 'splice') {
       setDrag({ type: 'wire', from: h.id, start: endPoint(h.id) ?? p, at: p, moved: false })
     } else if (h.kind === 'seg') {
       setSel({ kind: 'segment', id: h.id })
     } else if (h.kind === 'wire') {
       setSel({ kind: 'wire', id: h.id })
-    } else if (tool === 'segment') {
-      setDrag({ type: 'segment', from: h.id, start: center(doc, h.id) ?? p, at: p })
+    } else if (e.shiftKey) {                             // add to, or take out of, the group
+      const cur = multi.length ? multi : sel && (sel.kind === 'connector' || sel.kind === 'node') ? [sel.id] : []
+      const next = cur.includes(h.id) ? cur.filter(i => i !== h.id) : [...cur, h.id]
+      setMulti(next)
+    } else if (multi.length > 1 && multi.includes(h.id)) {
+      setDrag({ type: 'group', ids: multi, base: doc, start: p, moved: false })
     } else {
       const c = doc.connectors.find(c => c.id === h.id)
       setSel({ kind: c ? 'connector' : 'node', id: h.id })
       const pos = (c ? c.pos : doc.topology.nodes.find(n => n.id === h.id)!.pos) ?? [0, 0]
       setDrag({ type: 'move', id: h.id, ox: p[0] - pos[0], oy: p[1] - pos[1], moved: false })
     }
+  }
+
+  /** What a run dragged from `from` would join at the pointer: the connector or node under it, or
+   *  failing that a branch node within a finger's width, so a small dot is easy to land on. */
+  const joinAt = (e: React.PointerEvent, p: Pos, from: string): string | undefined => {
+    const h = hit(document.elementFromPoint(e.clientX, e.clientY))
+    if (h && (h.kind === 'node' || h.kind === 'handle')) return h.id === from ? undefined : h.id
+    let best: string | undefined, reach = 22 / view.k
+    for (const n of doc.topology.nodes) {
+      const c = n.id !== from && center(doc, n.id)
+      const d = c ? Math.hypot(c[0] - p[0], c[1] - p[1]) : Infinity
+      if (d < reach) { reach = d; best = n.id }
+    }
+    return best
   }
 
   const onMove = (e: React.PointerEvent) => {
@@ -238,11 +274,36 @@ export function Canvas({ doc, report, sel, setSel, tool, showPins, view, setView
     } else if (drag.type === 'move') {
       if (!drag.moved) { checkpoint(); setDrag({ ...drag, moved: true }) }   // one undo step per drag
       live(move(doc, drag.id, [Math.round(p[0] - drag.ox), Math.round(p[1] - drag.oy)]))
+    } else if (drag.type === 'group') {
+      if (!drag.moved) { checkpoint(); setDrag({ ...drag, moved: true }) }
+      live(moveBy(drag.base, drag.ids, p[0] - drag.start[0], p[1] - drag.start[1]))
     } else if (drag.type === 'wire') {
-      setDrag({ ...drag, at: p, moved: drag.moved || Math.hypot(p[0] - drag.start[0], p[1] - drag.start[1]) > 9 })
+      // the pointer is captured, so :hover is no help: find what is under it by hand
+      const h = hit(document.elementFromPoint(e.clientX, e.clientY))
+      const over = h && (h.kind === 'pin' || h.kind === 'splice') && h.id !== drag.from ? h.id : undefined
+      setDrag({ ...drag, at: p, over, moved: drag.moved || Math.hypot(p[0] - drag.start[0], p[1] - drag.start[1]) > 9 })
+    } else if (drag.type === 'segment') {
+      setDrag({ ...drag, at: p, over: joinAt(e, p, drag.from) })
     } else {
       setDrag({ ...drag, at: p })
     }
+  }
+
+  /** The connectors and branch nodes whose middle lies inside a rectangle. */
+  const inside = (a: Pos, b: Pos): string[] => {
+    const x0 = Math.min(a[0], b[0]), x1 = Math.max(a[0], b[0]), y0 = Math.min(a[1], b[1]), y1 = Math.max(a[1], b[1])
+    return [...doc.connectors, ...doc.topology.nodes].map(x => x.id).filter(id => {
+      const c = center(doc, id)
+      return !!c && c[0] >= x0 && c[0] <= x1 && c[1] >= y0 && c[1] <= y1
+    })
+  }
+
+  /** Marks what a wire or a run being dragged would join, and where its rubber line ends. */
+  const over = drag?.type === 'segment' || drag?.type === 'wire' ? drag.over : undefined
+  const tgt = (id: string) => (over === id ? ' target' : '')
+  const rubberEnd = (): Pos => {
+    if (!drag || (drag.type !== 'segment' && drag.type !== 'wire')) return [0, 0]
+    return (over && (drag.type === 'segment' ? center(doc, over) : endPoint(over))) || drag.at
   }
 
   const onUp = (e: React.PointerEvent) => {
@@ -251,7 +312,14 @@ export function Canvas({ doc, report, sel, setSel, tool, showPins, view, setView
     if (!d) return
     const h = hit(document.elementFromPoint(e.clientX, e.clientY))
     if (d.type === 'pan') {
-      if (!d.moved) setSel(null)
+      if (!d.moved && tool !== 'hand' && !panKey) setSel(null)
+    } else if (d.type === 'marquee') {
+      const tiny = Math.hypot(d.at[0] - d.start[0], d.at[1] - d.start[1]) < 4 / view.k
+      const ids = tiny ? [] : inside(d.start, d.at)
+      const all = d.add ? [...new Set([...multi, ...ids])] : ids
+      if (all.length === 1) { setSel({ kind: doc.connectors.some(c => c.id === all[0]) ? 'connector' : 'node', id: all[0] }) }
+      else if (all.length) setMulti(all)
+      else if (!d.add) setSel(null)
     } else if (d.type === 'wire') {
       const selFor = (id: string): Sel => ({ kind: pinConnector(id) ? 'pin' : 'splice', id })
       if (!d.moved || !h || (h.kind !== 'pin' && h.kind !== 'splice')) {
@@ -267,12 +335,19 @@ export function Canvas({ doc, report, sel, setSel, tool, showPins, view, setView
         setSel({ kind: 'wire', id })
       }
     } else if (d.type === 'segment') {
-      if (!h || h.kind !== 'node') {
-        say('Drop a segment on a connector or a branch node.')
-      } else if (h.id !== d.from) {
-        const [next, id] = addSegment(doc, d.from, h.id)
+      const far = Math.hypot(d.at[0] - d.start[0], d.at[1] - d.start[1]) > 24
+      const onto = joinAt(e, world(e), d.from)
+      const self = h && (h.kind === 'node' || h.kind === 'handle') && h.id === d.from
+      if (onto) {
+        const [next, id] = addSegment(doc, d.from, onto)
         commit(next)
         setSel({ kind: 'segment', id })
+      } else if (!self && far && (!h || h.kind === 'seg' || h.kind === 'wire')) {
+        // let go over open canvas: the run ends in a new branch node there
+        const [withNode, nid] = addNode(doc, [Math.round(d.at[0]), Math.round(d.at[1])])
+        const [next] = addSegment(withNode, d.from, nid)
+        commit(next)
+        setSel({ kind: 'node', id: nid })
       }
     }
   }
@@ -297,12 +372,18 @@ export function Canvas({ doc, report, sel, setSel, tool, showPins, view, setView
   }, [doc.topology.segments])
 
   const is = (kind: NonNullable<Sel>['kind'], id: string) => sel?.kind === kind && sel.id === id
-  const empty = doc.connectors.length + doc.topology.nodes.length === 0
   const dim = sel != null && hot.wires.size > 0
 
   return (
-    <svg ref={svg} className={`canvas tool-${tool}${drag?.type === 'pan' ? ' panning' : ''}`}
-         onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onWheel={onWheel}>
+    <svg ref={svg} className={`canvas tool-${panKey ? 'hand' : tool}${drag?.type === 'pan' ? ' panning' : ''}${drag?.type === 'segment' ? ' running' : ''}`}
+         onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onWheel={onWheel}
+         onContextMenu={e => { e.preventDefault(); onMenu(e.clientX, e.clientY, hit(e.target as Element)) }}
+         onDoubleClick={e => {
+           const h = hit(e.target as Element)
+           if (h?.kind === 'seg') onOpen({ kind: 'segment', id: h.id })
+           else if (h?.kind === 'pin') onOpen({ kind: 'pin', id: h.id })
+           else if (h?.kind === 'node') onOpen({ kind: doc.connectors.some(c => c.id === h.id) ? 'connector' : 'node', id: h.id })
+         }}>
       <defs>
         <pattern id="grid" width={32 * view.k} height={32 * view.k} patternUnits="userSpaceOnUse"
                  x={view.tx} y={view.ty}>
@@ -313,11 +394,6 @@ export function Canvas({ doc, report, sel, setSel, tool, showPins, view, setView
         </filter>
       </defs>
       <rect width="100%" height="100%" fill="url(#grid)" />
-      {empty && (
-        <text x="50%" y="46%" textAnchor="middle" className="hint">
-          Add a connector to start, or load the demo.
-        </text>
-      )}
       <g transform={`translate(${view.tx},${view.ty}) scale(${view.k})`}>
         {/* the sleeve of each run, under its wires */}
         {doc.topology.segments.map(s => {
@@ -340,7 +416,7 @@ export function Canvas({ doc, report, sel, setSel, tool, showPins, view, setView
           const style = styleOf(doc, c)
           const side = exitOf(doc, c) === 'up' || exitOf(doc, c) === 'down'
           return (
-            <g key={c.id} data-node={c.id} className={`conn${is('connector', c.id) ? ' selected' : ''}`}>
+            <g key={c.id} data-node={c.id} className={`conn${is('connector', c.id) || multi.includes(c.id) ? ' selected' : ''}${tgt(c.id)}`}>
               <rect x={x - 7} y={y - 7} width={w + 14} height={h + 14} rx={10} className="conn-halo" />
               {imageBox(style)
                 ? (() => {
@@ -355,6 +431,11 @@ export function Canvas({ doc, report, sel, setSel, tool, showPins, view, setView
                 <tspan className="id">{c.id}</tspan>
                 {(c.label || style?.model) && <tspan dx="6">{(c.label || style?.model)!.slice(0, 22)}</tspan>}
               </text>
+              <g data-handle={c.id} className="handle">
+                <title>Drag to run the harness from here</title>
+                <circle cx={x + w + 7} cy={y - 7} r={9} />
+                <path d={`M${x + w + 3},${y - 7} h8 M${x + w + 7},${y - 11} v8`} />
+              </g>
             </g>
           )
         })}
@@ -390,10 +471,15 @@ export function Canvas({ doc, report, sel, setSel, tool, showPins, view, setView
         {doc.topology.nodes.map(n => {
           const [x, y] = n.pos ?? [0, 0]
           return (
-            <g key={n.id} data-node={n.id} className={`node${is('node', n.id) ? ' selected' : ''}`}>
-              <circle cx={x} cy={y} r={15} className="node-hit" />
+            <g key={n.id} data-node={n.id} className={`node${is('node', n.id) || multi.includes(n.id) ? ' selected' : ''}${tgt(n.id)}`}>
+              <circle cx={x} cy={y} r={17} className="node-hit" />
               <circle cx={x} cy={y} r={6.5} className="node-dot" />
               <text x={x} y={y + 24} textAnchor="middle" className="tag">{n.id}</text>
+              <g data-handle={n.id} className="handle">
+                <title>Drag to run the harness from here</title>
+                <circle cx={x + 14} cy={y - 14} r={8} />
+                <path d={`M${x + 10.5},${y - 14} h7 M${x + 14},${y - 17.5} v7`} />
+              </g>
             </g>
           )
         })}
@@ -406,7 +492,7 @@ export function Canvas({ doc, report, sel, setSel, tool, showPins, view, setView
             const key = `${c.id}.${pin}`
             const ws = wiresAt.get(key) ?? []
             const [lx, ly] = pinLocal(doc, c, pin, i, pins.length)
-            const cls = `pin-dot${is('pin', key) ? ' selected' : ''}${hot.pins.has(key) ? ' hot' : ''}${ws.length ? '' : ' free'}`
+            const cls = `pin-dot${is('pin', key) ? ' selected' : ''}${hot.pins.has(key) ? ' hot' : ''}${ws.length ? '' : ' free'}${tgt(key)}`
             return (
               <g key={key} data-pin={key} className={cls}>
                 <circle cx={x + lx} cy={y + ly} r={9} className="pin-hit" />
@@ -446,7 +532,7 @@ export function Canvas({ doc, report, sel, setSel, tool, showPins, view, setView
                 const ry = py + PANEL_HEAD + i * ROW
                 const peers = ws.map(w => (w.from === key ? w.to : w.from)).join(' ')
                 const signal = ws.find(w => w.signal)?.signal ?? ''
-                const cls = `pin${is('pin', key) ? ' selected' : ''}${hot.pins.has(key) ? ' hot' : ''}${ws.length ? '' : ' free'}`
+                const cls = `pin${is('pin', key) ? ' selected' : ''}${hot.pins.has(key) ? ' hot' : ''}${ws.length ? '' : ' free'}${tgt(key)}`
                 return (
                   <g key={key} data-pin={key} className={cls}>
                     <rect x={px + 3} y={ry} width={PANEL_W - 6} height={ROW} rx={5} className="pin-bg" />
@@ -470,7 +556,7 @@ export function Canvas({ doc, report, sel, setSel, tool, showPins, view, setView
 
         {doc.splices.map(sp => {
           const [x, y] = splicePos(sp.id)
-          const cls = `splice${is('splice', sp.id) ? ' selected' : ''}${hot.pins.has(sp.id) ? ' hot' : ''}`
+          const cls = `splice${is('splice', sp.id) ? ' selected' : ''}${hot.pins.has(sp.id) ? ' hot' : ''}${tgt(sp.id)}`
           return (
             <g key={sp.id} data-splice={sp.id} className={cls}>
               <circle cx={x} cy={y} r={13} className="pin-hit" />
@@ -481,8 +567,12 @@ export function Canvas({ doc, report, sel, setSel, tool, showPins, view, setView
         })}
 
         {(drag?.type === 'wire' && drag.moved || drag?.type === 'segment') && (
-          <line x1={drag.start[0]} y1={drag.start[1]} x2={drag.at[0]} y2={drag.at[1]}
-                className={`rubber ${drag.type}`} />
+          <line x1={drag.start[0]} y1={drag.start[1]} x2={rubberEnd()[0]} y2={rubberEnd()[1]}
+                className={`rubber ${drag.type}${over ? ' snapped' : ''}`} />
+        )}
+        {drag?.type === 'marquee' && (
+          <rect x={Math.min(drag.start[0], drag.at[0])} y={Math.min(drag.start[1], drag.at[1])}
+                width={Math.abs(drag.at[0] - drag.start[0])} height={Math.abs(drag.at[1] - drag.start[1])} className="marquee" />
         )}
       </g>
     </svg>

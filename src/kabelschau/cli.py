@@ -1,4 +1,4 @@
-"""KabelPlot command line.
+"""Kabelschau command line.
 
 Point-to-point cable lists (format 1):  render, list, convert.
 Branching harness designs (format 2):   check, cutlist, draw.
@@ -84,7 +84,7 @@ def _cmd_cutlist(args) -> int:
     if d.errors:
         for issue in d.errors:
             print(issue, file=sys.stderr)
-        print("error: fix the %d error(s) above first (see 'kabelplot check')" % len(d.errors),
+        print("error: fix the %d error(s) above first (see 'kabelschau check')" % len(d.errors),
               file=sys.stderr)
         return 1
     rows = [{k: ("" if r[k] is None else r[k]) for k in _CUT_COLS} for r in d.cut_list()]
@@ -136,8 +136,8 @@ def _cmd_convert(args) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(prog="kabelplot", description=__doc__)
-    ap.add_argument("--version", action="version", version="kabelplot " + __version__)
+    ap = argparse.ArgumentParser(prog="kabelschau", description=__doc__)
+    ap.add_argument("--version", action="version", version="kabelschau " + __version__)
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     def common(p):

@@ -2,7 +2,16 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import yaml from 'js-yaml'
 import { type Doc, type Report, emptyDoc, normalize } from './doc'
 
-const KEY = 'kabelplot.design.v2'
+// The project was first called KabelPlot: carry over what a browser kept under that name
+// (the old copy is left where it is).
+for (const k of ['design.v2', 'library.v1', 'theme', 'pintables', 'parts']) {
+  try {
+    const old = localStorage.getItem(`kabelplot.${k}`)
+    if (old != null && localStorage.getItem(`kabelschau.${k}`) == null) localStorage.setItem(`kabelschau.${k}`, old)
+  } catch { /* storage unavailable */ }
+}
+
+const KEY = 'kabelschau.design.v2'
 const LIMIT = 200
 
 function initial(): Doc {
@@ -96,7 +105,7 @@ const forEngine = (doc: Doc): string =>
 export function toYaml(doc: Doc): string {
   const part = (key: keyof Doc, flowLevel: number) =>
     yaml.dump({ [key]: doc[key] }, { flowLevel, lineWidth: 160, noRefs: true })
-  return [part('kabelplot', -1), part('name', -1), part('styles', 2), part('connectors', 2),
+  return [part('kabelschau', -1), part('name', -1), part('styles', 2), part('connectors', 2),
           part('topology', 3), part('splices', 2), ...(doc.cables?.length ? [part('cables', 2)] : []),
           ...(doc.allowance && Object.keys(doc.allowance).length ? [part('allowance', 2)] : []), part('wires', 2)].join('')
 }

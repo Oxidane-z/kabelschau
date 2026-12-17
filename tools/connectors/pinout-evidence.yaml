@@ -1,0 +1,201 @@
+# Where pin 1 is, and how the pins are numbered, on the housings in catalogue.yaml: checked against
+# the manufacturers' own drawings on 2026-12-17. One entry per catalogue id.
+#
+# Method (repeat it for every new part):
+#   1. Get the maker's dimensioned drawing, not a marketing page.
+#        Harwin: https://www.harwin.com/products/<PART> links the "Technical Drawing" PDF (plain curl works).
+#                The female housing drawings mark contact 1 but not the numbering order; the cable-assembly
+#                drawing of the family (DRG-03157) has the wiring tables that give the order.
+#        Molex:  molex.com / tools.molex.com do not answer scripted requests. Search for the drawing number
+#                ("<series>0000-SD" or "SD-<series>-001") and take a distributor's copy of the same Molex
+#                sheet (chipdip, RS docs, LCSC, Farnell /cad/). The "part detail" PDFs distributors generate
+#                have no drawing in them. Check the title block: document number, revision, and that the
+#                part number is in the sheet's table.
+#   2. Render the page with PyMuPDF at ~120 dpi, then crop to 300 dpi where the labels are small, and look at
+#      it. (A PDF that only a browser can open: load it with "#toolbar=0&navpanes=0&zoom=<pct>,<left>,<top>"
+#      and take screenshots.)
+#   3. On the drawing find (a) the label CIRCUIT 1 / CONTACT No.1 and the moulded mark it names, and
+#      (b) which face each view shows. All these drawings are third-angle: a view drawn below the main view
+#      is seen from below, a view to its right is seen from the right, the far-right one is the rear. The
+#      section with a terminal and wire in it tells the mating end from the wire end.
+#   4. Open web/src/builtin/<id>.png, find the same features in it (triangle mark, latch, key notch, wire
+#      end), work out the turn or mirror between the drawing's view and ours, and carry circuit 1 across.
+#      A view of the opposite face is a mirror, not a turn: left and right swap.
+#   5. Compare with pin "1" (and, for two rows, pin n/2+1) in web/src/builtin/connectors.json.
+#
+# verdict: matches = catalogue.yaml needs no change; change = see `change`; not-verified = no drawing seen.
+# `seen` says what was read off the drawing itself; anything inferred is called out under `confidence`.
+
+evidence:
+
+# ---- Molex Pico-Lock 1.00 mm receptacle housing, 503764 ----------------------------------------
+- &pico100
+  id: cs-9f1a27d8
+  part: 503764-0201
+  verdict: matches
+  pin1: >-
+    At the end with the moulded triangle. In our picture (top view, wires leaving at the bottom, triangle
+    on the bottom ledge) that is the left.
+  numbering: single row, 1..n counted away from the triangle
+  change: null
+  source: >-
+    https://static.chipdip.ru/lib/843/DOC011843066.pdf - distributor copy of Molex SD-503764-001
+    "PICO-LOCK1.0 REC HSG SGLRW R/A H=1.5", doc part 001 rev B (released 2018-12-27), sheet 1 of 1;
+    its table lists 5037640201 to 5037640601.
+  seen: >-
+    The plan view labels the triangle "CIRCUIT No.1 INDICATOR MARK" and the end view above it labels the
+    cavity at that same end "CIRCUIT 1", the other end "CIRCUIT N"; our picture is that plan view turned 180 degrees.
+  confidence: high
+- {<<: *pico100, id: cs-b9f167e1, part: 503764-0301}
+- {<<: *pico100, id: cs-8634b461, part: 503764-0401}
+- {<<: *pico100, id: cs-0452e5bb, part: 503764-0501}
+- {<<: *pico100, id: cs-6bc3b5bc, part: 503764-0601}
+
+# ---- Molex Pico-Lock 1.50 mm receptacle housing, 504051 ----------------------------------------
+- id: cs-68d83ca2
+  part: 504051-0701
+  verdict: matches
+  pin1: >-
+    At the end with the moulded triangle. In our picture (top view, wires leaving at the bottom, triangle
+    bottom-left, the two small lock windows at the top) that is the left.
+  numbering: single row, 1..7 counted away from the triangle
+  change: null
+  source: >-
+    https://www.farnell.com/cad/3578775.pdf - distributor copy of Molex 5040510000-SD
+    "PICO-LOCK1.5 REC HSG SGLRW H=2", PSD 000 rev B (2020-11), sheet 1 of 1; its table lists 5040510701 (7 circuits).
+  seen: >-
+    The plan view labels the triangle "CIRCUIT 1 INDICATOR MARK" and the end view above it labels the cavity
+    at that end "CIRCUIT 1"; our picture is that plan view turned 180 degrees.
+  confidence: >-
+    high for the reading; the PDF could only be opened in a browser (Farnell does not answer curl), so it was
+    read from screenshots and no copy was kept.
+
+# ---- Molex Pico-Lock 2.00 mm receptacle housing, 205341 ----------------------------------------
+- &pico200
+  id: cs-bec1d5ec
+  part: 205341-0202
+  verdict: matches
+  pin1: >-
+    At the end with the moulded triangle. In our picture (top view, wires leaving at the bottom, triangle
+    on the bottom ledge) that is the left.
+  numbering: single row, 1..n counted away from the triangle
+  change: null
+  source: >-
+    https://static.chipdip.ru/lib/297/DOC011297753.pdf - distributor copy of Molex 2053410000-SD
+    "PICO-LOCK 2.0 REC HSG SINGLE-ROW SMT R/A TYPE", PSD 000 rev A (released 2020-02-19), sheet 1 of 2;
+    its table lists 2053410202 to 2053410206.
+  seen: >-
+    The plan view labels the triangle "CIRCUIT No1 INDICATOR MARK" and the view below it labels the cavity at
+    that same end "CIRCUIT 1"; our picture is that plan view turned 180 degrees.
+  confidence: high
+- {<<: *pico200, id: cs-0f3be9ee, part: 205341-0206}
+
+# ---- Molex Micro-Lock Plus 1.25 mm plug housing (wire to wire), 214525 -------------------------
+- &mlp_plug
+  id: cs-a8970112
+  part: 214525-2021
+  verdict: matches
+  pin1: >-
+    At the moulded triangle, which is on the latch-side face at the wire end. The wire end is the NARROW
+    end (the retainer clips on there); the wide hood is the mating end. In our picture (latch side up, wide
+    hood at the top, wires leaving the narrow end at the bottom) pin 1 is on the right, under the triangle.
+  numbering: single row, 1..n counted away from the triangle
+  change: null
+  source: >-
+    https://wmsc.lcsc.com/wmsc/upload/file/pdf/v2/lcsc/2407021140_MOLEX-2145252071_C17645727.pdf (opens in a
+    browser; it redirects to https://datasheet.lcsc.com/datasheet/pdf/6d51c798731b66575e30a4d424546bd5.pdf?productCode=C17645727)
+    - distributor copy of Molex 2145250000-SD "MICRO-LOCK PLUS 1.25 W/W SINGLE ROW PLUG HOUSING", PSD 000
+    rev C (released 2023-02-16), sheet 1 of 3; part numbers 2145252***, 2 to 9 circuits.
+  seen: >-
+    The plan view has the "CIRCUIT 1 MARK" triangle at the narrow end, left of centre; the view below it,
+    looking into the hood, labels "CIRCUIT 1" on that same left side; the section with terminal and retainer
+    shows the wire leaving the narrow end. Our picture is the plan view turned 180 degrees, so left becomes right.
+  confidence: >-
+    high. The wire end is also shown in Molex application specification 5055650000-AS rev C, sheet 10 of 66
+    (https://docs.rs-online.com/f522/A700000014359764.pdf).
+- {<<: *mlp_plug, id: cs-7937f936, part: 214525-2031}
+
+# ---- Molex Micro-Lock Plus 1.25 mm receptacle housing (wire to board), 505565 ------------------
+- &mlp_rcpt
+  id: cs-5074e47f
+  part: 505565-0201
+  verdict: matches
+  pin1: >-
+    Left when you look into the wire-entry end with the latch up; a small triangle is moulded on that rear
+    face beside cavity 1. So with the latch side up and the wires towards you it is on the left, and in our
+    picture (the underside, latch facing away, wires leaving at the bottom) it is on the right. The triangle
+    is not visible in our view.
+  numbering: single row, 1..n counted away from the triangle
+  change: null
+  source: >-
+    https://docs.rs-online.com/8ed0/A700000014359066.pdf - distributor copy of Molex 5055650002-SD
+    "MICRO-LOCK PLUS 1.25 W/B SINGLE ROW RECEPTACLE HOUSING", PSD 000 rev H1 (released 2025-02-25),
+    sheet 1 of 3 (part numbers 505565**0*, 2 to 16 circuits; 5055650201 and 5055650301 are on sheet 3).
+  seen: >-
+    The rear view (far right, the end with the two guard blocks, where the section shows the wire leaving)
+    labels "CIRCUIT 1" and the "CIRCUIT 1 MARK" triangle at its left; the underside view drawn below the
+    mating-face view is the one our picture reproduces, and in it that end is on the right.
+  confidence: >-
+    medium. The labels are read directly, but getting from the rear view to our underside view takes two
+    steps of projection reasoning (rear view mirrors the mating-face view; the underside view keeps the
+    mating-face view's left and right). Worth one look at a real part: latch up, wires towards you, the
+    triangle should be at the left.
+- {<<: *mlp_rcpt, id: cs-49ef4ebb, part: 505565-0301}
+
+# ---- Harwin Gecko G125 female cable housing with latches, G125-204xx96L0 -----------------------
+- &gecko204
+  id: cs-a531963f
+  part: G125-2042696L0
+  verdict: matches
+  pin1: >-
+    Looking at the MATING face with the polarising key notch at the bottom: top-left, i.e. in the row away
+    from the key, at the end where a V-shaped "contact No.1" groove is cut in the long side of the body
+    opposite the key. Our picture is this view (mating face, key notch down, latch clips left and right).
+    Seen from the wire-entry side with the key down it is top-RIGHT.
+  numbering: >-
+    Row-wise, not zigzag. Row 1 (away from the key) is 1..n/2 starting at the groove end; row 2 (key side)
+    is n/2+1..n starting directly under contact 1. For 26 contacts: 1-13 over 14-26.
+  change: null
+  source: >-
+    (a) https://content.harwin.com/asset/ddff73cd-fc88-47db-b853-4d5a23bf84cb/DRG-00162-Technical-Drawing-Datasheet-G125-204XX96L0-pdf.pdf
+    - Harwin drawing G125-204XX96L0, issue 1 (21.07.14), sheet 2 of 3 (PDF page 1).
+    (b) https://content.harwin.com/asset/59e147f7-efc1-4385-b6d1-dd311eeb0b8e/DRG-03157-Technical-Drawing-Datasheet-G125-XXXXXXXLX-XXXXLXX-pdf.pdf
+    - Harwin drawing G125-XXXXXXXLX-XXXXLXX "Gecko latched single-ended cable assembly", issue 2 (12.06.24),
+    sheets 7 and 8 of 10 (PDF pages 2 and 3); it is built on this housing (BOM item G125-204XX96).
+  seen: >-
+    (a) shows the "CONTACT No.1 IDENT" groove at one end of the long side that faces away from the key in the
+    mating-face view below it. (b) points "CONTACT No.1" at the contact in the row away from the key, at the
+    groove end, on the mating face of a 10-way; its twisted-pair table pairs pins 1+6, 2+7 ... 5+10 and its
+    section shows a pair as the two contacts one above the other across the rows.
+  confidence: >-
+    high for where contact 1 is (drawn on both sheets). Medium-high for the order: no sheet prints a number
+    on every contact; it follows from the 10-way pairing table (6 sits opposite 1) and the note that larger
+    sizes continue the same pattern. That 2 is next to 1 along the row, rather than at the far end, is implied
+    by the pairing but not drawn.
+- {<<: *gecko204, id: cs-e5e128c5, part: G125-2043496L0}
+- {<<: *gecko204, id: cs-e1aaeff0, part: G125-2045096L0}
+
+# ---- Harwin Gecko-SL female cable housing, rear panel mount, G125-224xx96F5 --------------------
+- id: cs-39c904ad
+  part: G125-2242696F5
+  verdict: matches
+  pin1: >-
+    Looking at the MATING face with the polarising key notch at the bottom: top-left, in the row away from
+    the key. A V-shaped "contact No.1" groove is cut in the body on that side, behind the mounting plate.
+    Our picture is this view (mating face, key notch down).
+  numbering: >-
+    Row-wise, as for the latched housing: 1-13 along the row away from the key starting at contact 1,
+    14-26 along the key-side row starting under contact 1.
+  change: null
+  source: >-
+    https://content.harwin.com/asset/b268fe7f-e451-48fb-9bc7-5a0c3cc85c70/DRG-03079-Technical-Drawing-Datasheet-G125-224XX96F5-pdf.pdf
+    - Harwin drawing G125-224XX96F5 "Gecko-SL series female cable housing with rear panel mount hardware",
+    issue 2 (14.06.21), sheet 3 of 3 (PDF page 1; drawn as the 16-way, table lists G125-2242696F5).
+  seen: >-
+    The face view (key notch drawn at the top) points "CONTACT No.1" at the bottom-right contact; the view
+    below it shows the mating spigot nearest that face and the "CONTACT No.1 IDENT" groove at the same end.
+    Turned 180 degrees to put the key down, bottom-right becomes top-left.
+  confidence: >-
+    high for where contact 1 is. Medium for the order: this drawing numbers only contact 1; the row-wise
+    order is carried over from the Gecko cable-assembly drawing DRG-03157 (see cs-a531963f), which covers the
+    latched housing with the same contact layout, not this part number.

@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
-import { isoOf, partOf } from './shelf'
+import { isoFor, partOf } from './shelf'
 import {
-  type Doc, type Report, type Sel, type Wire,
+  type Align, type Doc, type Report, type Sel, type Wire,
   type Mapping, WIRE_COLORS, drawnRatio, exitOf, rotate, addSplice, mapPins, patchCable, patchConnector, patchSegment, patchSplice, patchWire,
-  pinConnector, pinCount, remove, wireCss,
+  pinConnector, pinCount, pinsOf, remove, wireCss,
 } from './doc'
 
 interface Common { doc: Doc; commit: (d: Doc) => void; setSel: (s: Sel) => void }
@@ -120,7 +120,50 @@ function MapTo({ doc, from, commit, say }: { doc: Doc; from: string; commit: (d:
   )
 }
 
-export function Inspector({ doc, sel, report, commit, setSel, say }: Common & { sel: Sel; report: Report | null; say: (m: string) => void }) {
+/** Every pin of a connector on one line each: its colour, its signal, and where it goes. Typing a
+ *  signal or picking a colour applies to every wire on that pin; Tab moves down the column. */
+function PinGrid({ doc, id, commit, setSel, sel }: Common & { id: string; sel: Sel }) {
+  const k = doc.connectors.find(c => c.id === id)!
+  const [picking, setPicking] = useState<string | null>(null)
+  const set = (key: string, p: Partial<Wire>) =>
+    commit(doc.wires.filter(w => w.from === key || w.to === key).reduce((d, w) => patchWire(d, w.id, p), doc))
+  return (
+    <div className="pingrid">
+      {pinsOf(doc, k).map(pin => {
+        const key = `${id}.${pin}`
+        const ws = doc.wires.filter(w => w.from === key || w.to === key)
+        const peers = ws.map(w => (w.from === key ? w.to : w.from)).join(', ')
+        return (
+          <div key={key} className={`pinrow${sel?.kind === 'pin' && sel.id === key ? ' active' : ''}${ws.length ? '' : ' free'}`}>
+            <button className="pinno" tabIndex={-1} onClick={() => setSel({ kind: 'pin', id: key })} title={`Select pin ${pin}`}>{pin}</button>
+            <button className="dot" tabIndex={-1} disabled={!ws.length} style={{ background: ws.length ? wireCss(ws[0].color) : undefined }}
+                    title={ws.length ? 'Wire colour' : 'No wire on this pin yet'} aria-label={`Colour of pin ${pin}`}
+                    onClick={() => setPicking(picking === key ? null : key)} />
+            <PinSignal value={ws.find(w => w.signal)?.signal ?? ''} disabled={!ws.length} label={`Signal on pin ${pin}`}
+                       onCommit={v => set(key, { signal: v })} />
+            <span className="peer" title={peers}>{peers || '—'}</span>
+            {picking === key && (
+              <div className="pinpick"><Swatches value={ws[0]?.color} onPick={color => { set(key, { color }); setPicking(null) }} /></div>
+            )}
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
+function PinSignal({ value, onCommit, disabled, label }: { value: string; onCommit: (v: string) => void; disabled: boolean; label: string }) {
+  const [text, setText] = useState(value)
+  useEffect(() => setText(value), [value])
+  return <input value={text} disabled={disabled} aria-label={label} placeholder={disabled ? 'not wired' : 'signal'}
+                onChange={e => setText(e.target.value)} onBlur={() => { if (text !== value) onCommit(text.trim()) }}
+                onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }} />
+}
+
+export function Inspector({ doc, sel, multi, report, commit, setSel, say, onAlign, onDuplicate, onDelete }: Common & {
+  sel: Sel; multi: string[]; report: Report | null; say: (m: string) => void
+  onAlign: (how: Align) => void; onDuplicate: () => void; onDelete: () => void
+}) {
   const c: Common = { doc, commit, setSel }
   const del = (label: string) => (
     <button className="danger" onClick={() => { commit(remove(doc, sel!)); setSel(null) }}>{label}</button>
@@ -131,11 +174,26 @@ export function Inspector({ doc, sel, report, commit, setSel, say }: Common & { 
     </button>
   )
 
-  if (!sel) {
+  if (multi.length > 1) {
+    const how: [Align, string][] = [['left', 'Left'], ['center', 'Centre'], ['right', 'Right'], ['top', 'Top'], ['middle', 'Middle'], ['bottom', 'Bottom']]
     return (
       <aside className="inspector">
+        <h3>{multi.length} items selected</h3>
+        <p className="muted">{multi.join(', ')}</p>
+        <h4>Line up</h4>
+        <div className="row wrap">{how.map(([a, label]) => <button key={a} onClick={() => onAlign(a)}>{label}</button>)}</div>
+        <h4>Space evenly</h4>
+        <div className="row"><button disabled={multi.length < 3} onClick={() => onAlign('across')}>Across</button>
+          <button disabled={multi.length < 3} onClick={() => onAlign('down')}>Down</button></div>
+        <div className="row"><button onClick={onDuplicate}>Duplicate</button><button className="danger" onClick={onDelete}>Delete {multi.length} items</button></div>
+      </aside>
+    )
+  }
+
+  if (!sel) {
+    return (
+      <aside className="inspector slim">
         <h3>Design</h3>
-        <Field label="Name" value={doc.name} onCommit={v => commit({ ...doc, name: v || 'Untitled harness' })} />
         <p className="muted">
           {doc.connectors.length} connectors · {doc.topology.nodes.length} branch nodes ·{' '}
           {doc.topology.segments.length} segments · {doc.wires.length} wires · {doc.splices.length} splices
@@ -146,14 +204,6 @@ export function Inspector({ doc, sel, report, commit, setSel, say }: Common & { 
         <Field label="Plus" type="number" value={doc.allowance?.percent} placeholder="0 %"
                onCommit={v => commit({ ...doc, allowance: { ...doc.allowance, percent: num(v) } })} />
         <p className="muted">Added to every wire's routed length to give its cut length: millimetres at each end, and a percentage.</p>
-        <h4>How to build a harness</h4>
-        <ol className="steps">
-          <li><b>Place</b> connectors and branch nodes, and drag them where you want them.</li>
-          <li>Pick the <b>Plot</b> tool and drag from one to another to run a segment between them. Select a segment to set its length.</li>
-          <li>Drag from a <b>pin</b> to another pin to add a wire, or select a connector and wire it to another with a 1 to 1 or 1 to N mapping.</li>
-          <li>For a joint inside the harness, select a node, <b>add a splice</b>, and drag pins onto it.</li>
-        </ol>
-        <p className="muted">Wire routes and lengths are worked out from the segments. Select anything to see what it connects to.</p>
       </aside>
     )
   }
@@ -172,7 +222,7 @@ export function Inspector({ doc, sel, report, commit, setSel, say }: Common & { 
             <option value="">Plain (no picture)</option>
             {doc.styles.map(s => <option key={s.id} value={s.id}>{s.model || s.id}</option>)}
           </select></label>
-        {isoOf(k.style) && <img className="iso" src={isoOf(k.style)} alt="" />}
+        {isoFor(model) && <img className="iso" src={isoFor(model)} alt="" />}
         {model && (partOf(model) || model.prebuilt) && (
           <p className="muted">
             {partOf(model) && <>Part: <b className="part">{partOf(model)}</b></>}
@@ -191,8 +241,11 @@ export function Inspector({ doc, sel, report, commit, setSel, say }: Common & { 
           <span className="muted">wires leave {({ up: 'upwards', right: 'to the right', down: 'downwards', left: 'to the left' })[exitOf(doc, k)]}</span>
         </div>
         <div className="row">{spliceHere(k.id)}{del('Delete connector')}</div>
+        <h4>Pins</h4>
+        <PinGrid id={k.id} sel={sel} {...c} />
         <MapTo doc={doc} from={k.id} commit={commit} say={say} />
-        <Wires wires={wires} title="Wires" sel={sel} {...c} />
+        <details className="more"><summary>Wires ({wires.length}): gauge, delete</summary>
+          <Wires wires={wires} title="Wires" sel={sel} {...c} /></details>
       </aside>
     )
   }

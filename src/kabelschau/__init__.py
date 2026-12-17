@@ -1,7 +1,7 @@
-"""KabelPlot - wiring-harness diagrams as SVG, from a YAML cable list. Pure Python.
+"""Kabelschau - wiring-harness diagrams as SVG, from a YAML cable list. Pure Python.
 
-    import kabelplot
-    harness = kabelplot.load("cables.yaml")
+    import kabelschau
+    harness = kabelschau.load("cables.yaml")
     for name, svg in harness.render().items():
         ...
 """

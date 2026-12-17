@@ -24,7 +24,7 @@ export interface Wire { id: string; from: string; to: string; signal?: string; c
 export interface Cable { id: string; type?: string; shield?: boolean; twisted?: boolean; [k: string]: unknown }
 
 export interface Doc {
-  kabelplot: 2
+  kabelschau: 2
   name: string
   styles: Style[]
   connectors: Connector[]
@@ -258,7 +258,7 @@ export function offsetSamples(c: Curve, offset: number, n = 28): Pos[] {
 }
 
 export const emptyDoc = (): Doc => ({
-  kabelplot: 2, name: 'Untitled harness', styles: [], connectors: [],
+  kabelschau: 2, name: 'Untitled harness', styles: [], connectors: [],
   topology: { nodes: [], segments: [] }, splices: [], wires: [],
 })
 
@@ -391,6 +391,67 @@ export function move(doc: Doc, id: string, pos: Pos): Doc {
   }
 }
 
+/** Move several connectors and branch nodes together by the same amount. */
+export function moveBy(doc: Doc, ids: string[], dx: number, dy: number): Doc {
+  const set = new Set(ids)
+  const shift = <T extends { id: string; pos?: Pos }>(x: T): T =>
+    set.has(x.id) ? { ...x, pos: [Math.round((x.pos?.[0] ?? 0) + dx), Math.round((x.pos?.[1] ?? 0) + dy)] } : x
+  return { ...doc, connectors: doc.connectors.map(shift), topology: { ...doc.topology, nodes: doc.topology.nodes.map(shift) } }
+}
+
+/** Copy connectors and branch nodes, with the segments that run between two of them, shifted by
+ *  (dx, dy). Wires are not copied: they belong to the pins they were drawn between. Returns the new
+ *  document and the ids of the copies. */
+export function duplicate(doc: Doc, ids: string[], dx = 40, dy = 40): [Doc, string[]] {
+  let next = doc
+  const twin = new Map<string, string>()
+  for (const id of ids) {
+    const c = doc.connectors.find(x => x.id === id), n = doc.topology.nodes.find(x => x.id === id)
+    const pos: Pos = [((c ?? n)?.pos?.[0] ?? 0) + dx, ((c ?? n)?.pos?.[1] ?? 0) + dy]
+    if (c) {
+      const nid = nextId('J', placeIds(next))
+      next = { ...next, connectors: [...next.connectors, { ...c, id: nid, pos }] }
+      twin.set(id, nid)
+    } else if (n) {
+      const [d, nid] = addNode(next, pos)
+      next = d
+      twin.set(id, nid)
+    }
+  }
+  for (const s of doc.topology.segments) {
+    const [a, b] = s.between
+    if (!twin.has(a) || !twin.has(b)) continue
+    const sid = nextId('S', next.topology.segments.map(x => x.id))
+    next = { ...next, topology: { ...next.topology, segments: [...next.topology.segments, { ...s, id: sid, between: [twin.get(a)!, twin.get(b)!] }] } }
+  }
+  return [next, [...twin.values()]]
+}
+
+export type Align = 'left' | 'center' | 'right' | 'top' | 'middle' | 'bottom' | 'across' | 'down'
+
+/** Line up connectors and branch nodes by their middles ('left' ... 'bottom'), or space them evenly
+ *  between the outermost two ('across', 'down'). */
+export function align(doc: Doc, ids: string[], how: Align): Doc {
+  const at = ids.map(id => ({ id, c: center(doc, id) })).filter((x): x is { id: string; c: Pos } => !!x.c)
+  if (at.length < 2) return doc
+  const axis = how === 'left' || how === 'center' || how === 'right' || how === 'across' ? 0 : 1
+  const vals = at.map(x => x.c[axis]), lo = Math.min(...vals), hi = Math.max(...vals)
+  let next = doc
+  const sorted = [...at].sort((a, b) => a.c[axis] - b.c[axis])
+  sorted.forEach((x, i) => {
+    const target = how === 'left' || how === 'top' ? lo : how === 'right' || how === 'bottom' ? hi
+      : how === 'center' || how === 'middle' ? (lo + hi) / 2 : lo + ((hi - lo) * i) / (sorted.length - 1)
+    const d = target - x.c[axis]
+    next = moveBy(next, [x.id], axis === 0 ? d : 0, axis === 1 ? d : 0)
+  })
+  return next
+}
+
+/** Delete several connectors and branch nodes, with everything that hangs on them. */
+export const removeMany = (doc: Doc, ids: string[]): Doc =>
+  ids.reduce((d, id) => (d.connectors.some(c => c.id === id) ? remove(d, { kind: 'connector', id })
+    : d.topology.nodes.some(n => n.id === id) ? remove(d, { kind: 'node', id }) : d), doc)
+
 type Patch<T> = Partial<T> & Record<string, unknown>
 const patchIn = <T extends { id: string }>(list: T[], id: string, p: Patch<T>): T[] =>
   list.map(x => {
@@ -456,7 +517,7 @@ export function normalize(raw: unknown): Doc {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
   const topo = (r.topology && typeof r.topology === 'object' ? r.topology : {}) as Record<string, unknown>
   const doc: Doc = {
-    kabelplot: 2,
+    kabelschau: 2,
     name: String(r.name ?? 'Untitled harness'),
     styles: list(r.styles) as Style[],
     connectors: list(r.connectors).map(c => ({ ...c, id: String(c.id) })) as Connector[],

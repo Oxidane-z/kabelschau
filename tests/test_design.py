@@ -2,9 +2,9 @@ from pathlib import Path
 
 import yaml
 
-from kabelplot import Design
-from kabelplot.cli import main
-from kabelplot.convert import v1_to_v2
+from kabelschau import Design
+from kabelschau.cli import main
+from kabelschau.convert import v1_to_v2
 
 EXAMPLES = Path(__file__).resolve().parent.parent / "examples"
 DEMO = EXAMPLES / "branch-demo" / "harness.yaml"
@@ -17,7 +17,7 @@ def _codes(d, level=None):
 def _doc(**over):
     """A valid Y-shaped design (J1 - B - J2 / J3) to break one thing at a time."""
     doc = {
-        "kabelplot": 2,
+        "kabelschau": 2,
         "connectors": [{"id": "J1", "pincount": 2}, {"id": "J2", "pincount": 2},
                        {"id": "J3", "pincount": 2}],
         "topology": {"nodes": [{"id": "B"}],
@@ -69,6 +69,12 @@ def test_demo_segment_load_and_summary():
 
 def test_valid_base_doc():
     assert Design(_doc()).issues == []
+
+
+def test_files_from_before_the_rename_still_load():
+    doc = _doc()
+    doc["kabelplot"] = doc.pop("kabelschau")
+    assert Design(doc).issues == []
 
 
 def test_loops_are_allowed_and_wires_take_the_shortest_way():
@@ -228,7 +234,7 @@ def test_bundle_diameter_and_tight_segments():
 
 
 def test_drawing_shows_every_run_connector_and_wire(tmp_path):
-    from kabelplot.drawing import draw
+    from kabelschau.drawing import draw
     d = Design.load(DEMO)
     svg = draw(d)
     assert svg == draw(Design.load(DEMO))                   # depends only on the design

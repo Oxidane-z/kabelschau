@@ -1,4 +1,4 @@
-# The connectors KabelPlot ships with. tools/connectors/build.py turns each one's CAD model into
+# The connectors Kabelschau ships with. tools/connectors/build.py turns each one's CAD model into
 # the picture and pin positions of the built-in library (see README.md in this folder).
 #
 #   id            what designs refer to (a style id); never change one that is in use

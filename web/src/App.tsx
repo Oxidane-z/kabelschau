@@ -1,45 +1,98 @@
 import { useEffect, useRef, useState } from 'react'
 import { demoDoc } from './demo'
-import { Canvas, type Tool, type View } from './Canvas'
+import { Canvas, type Target, type Tool, type View } from './Canvas'
 import { Bottom, Inspector } from './Panels'
 import { Library } from './Library'
+import { Icon } from './Icons'
+import { PART_MIME, type Part, Parts } from './Parts'
 import { BUILTIN, fromBuiltin, loadLibrary, saveLibrary, withStyle } from './shelf'
-import { type Doc, type Pos, type Sel, PANEL_HEAD, PANEL_W, ROW, addConnector, addNode, bodySize, emptyDoc, footprint, remove, rotate } from './doc'
+import {
+  type Align, type Doc, type Pos, type Sel, PANEL_HEAD, PANEL_W, ROW, addConnector, addNode, addSplice, align, bodySize, duplicate,
+  emptyDoc, footprint, moveBy, remove, removeMany, rotate,
+} from './doc'
 import { download, fromYaml, slug, toYaml, useDocStore, useEngine } from './store'
 
 const CUT_COLS = ['wire', 'signal', 'color', 'awg', 'cable', 'from', 'to', 'length_mm', 'cut_mm', 'route'] as const
+
+type MenuItem = { label: string; keys?: string; danger?: boolean; run: () => void } | null
+
+const SHORTCUTS: [string, string][] = [
+  ['Drag a part from the left', 'place a connector or branch node'],
+  ['Drag the ⊕ on a connector or node', 'run a harness segment; let go on empty canvas for a new branch node'],
+  ['Drag pin to pin', 'add a wire'],
+  ['Double-click a segment', 'type its length'],
+  ['Drag on empty canvas · Shift+click', 'select several'],
+  ['Space+drag · middle button · H', 'pan'],
+  ['Wheel · Ctrl +/− · Ctrl 0 · F', 'zoom, 100 %, show everything'],
+  ['Arrow keys (Shift = 10)', 'nudge the selection'],
+  ['R / Shift+R', 'turn a connector'],
+  ['Ctrl+D · Ctrl+C / Ctrl+V', 'duplicate'],
+  ['Ctrl+A · Esc', 'select everything · select nothing'],
+  ['Delete', 'delete the selection'],
+  ['Ctrl+Z / Ctrl+Shift+Z', 'undo / redo'],
+  ['Ctrl+S · Ctrl+O', 'save · open'],
+  ['C · T · ?', 'parts · pin tables · this list'],
+]
+
+/** A button that opens a small menu under itself. */
+function Menu({ label, icon, items, title }: { label: string; icon: string; items: MenuItem[]; title: string }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <div className="menu" onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false) }}>
+      <button className="ghost" aria-haspopup="menu" aria-expanded={open} title={title} onClick={() => setOpen(!open)}>
+        <Icon name={icon} /> {label} <Icon name="chevron" size={14} />
+      </button>
+      {open && (
+        <div className="popup" role="menu">
+          {items.map((it, i) => it
+            ? <button key={i} role="menuitem" className={it.danger ? 'danger' : ''} onClick={() => { setOpen(false); it.run() }}>
+                <span>{it.label}</span>{it.keys && <kbd>{it.keys}</kbd>}</button>
+            : <hr key={i} />)}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function useFlag(key: string, initial: boolean): [boolean, (v: boolean) => void] {
+  const [v, set] = useState(() => { const s = localStorage.getItem(key); return s == null ? initial : s === '1' })
+  return [v, (next: boolean) => { set(next); localStorage.setItem(key, next ? '1' : '0') }]
+}
 
 export function App() {
   const store = useDocStore()
   const { doc } = store
   const engine = useEngine(doc)
-  const [sel, setSel] = useState<Sel>(null)
+  const [sel, setSelState] = useState<Sel>(null)
+  const [multi, setMultiState] = useState<string[]>([])   // two or more connectors / nodes selected together
+  const setSel = (s: Sel) => { setSelState(s); setMultiState([]) }
+  const setMulti = (ids: string[]) => {
+    if (ids.length === 1) return setSel({ kind: doc.connectors.some(c => c.id === ids[0]) ? 'connector' : 'node', id: ids[0] })
+    setSelState(null)
+    setMultiState(ids)
+  }
   const [tool, setTool] = useState<Tool>('select')
-  const [view, setView] = useState<View>({ tx: 80, ty: 80, k: 1 })
-  const [pins, setPins] = useState(4)
-  const [model, setModel] = useState('')           // library model for the next connector; '' = plain
+  const [panKey, setPanKey] = useState(false)
+  const [view, setView] = useState<View>({ tx: 380, ty: 120, k: 1 })
   const [library, setLibrary] = useState(false)
+  const [help, setHelp] = useState(false)
+  const [menu, setMenu] = useState<{ x: number; y: number; items: MenuItem[] } | null>(null)
+  const [clip, setClip] = useState<string[]>([])
   const [toast, setToast] = useState('')
-  const [showPins, setShowPins] = useState(true)
+  const [showPins, setShowPins] = useFlag('kabelschau.pintables', false)   // every table, or only the selected connector's
+  const [parts, setParts] = useFlag('kabelschau.parts', true)
   const [theme, setTheme] = useState<'light' | 'dark'>(() => {
-    const saved = localStorage.getItem('kabelplot.theme')
+    const saved = localStorage.getItem('kabelschau.theme')
     return saved === 'dark' || saved === 'light' ? saved : window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
   })
   useEffect(() => {
     document.documentElement.dataset.theme = theme
-    localStorage.setItem('kabelplot.theme', theme)
+    localStorage.setItem('kabelschau.theme', theme)
   }, [theme])
   const [mine, setMineState] = useState(loadLibrary)   // connector models kept for every design
   const setMine = (list: typeof mine) => {
     setMineState(list)
     if (!saveLibrary(list)) say('Your library is too big for this browser to keep. Export it to a file, or remove some pictures.')
-  }
-  // Choosing a model that is on a shelf rather than in the design brings it into the design first.
-  const pickModel = async (value: string) => {
-    const [shelf, sid] = value.includes(':') ? value.split(/:(.*)/) : ['', value]
-    if (shelf === 'mine') { const s = mine.find(x => x.id === sid); if (s) store.commit(withStyle(doc, s)) }
-    if (shelf === 'builtin') { const b = BUILTIN.find(x => x.id === sid); if (b) store.commit(withStyle(doc, await fromBuiltin(b))) }
-    setModel(sid)
   }
   const stage = useRef<HTMLDivElement>(null)
   const file = useRef<HTMLInputElement>(null)
@@ -82,21 +135,104 @@ export function App() {
     const x0 = Math.min(...all.map(b => b[0])), y0 = Math.min(...all.map(b => b[1]))
     const x1 = Math.max(...all.map(b => b[2])), y1 = Math.max(...all.map(b => b[3]))
     // keep clear of the floating toolbar (top), inspector (right) and dock (bottom)
-    const L = 30, T = 84, R = Math.min(340, r.width * 0.4), B = 70
+    const L = (parts ? 320 : 70), T = 70, R = Math.min(340, r.width * 0.4), B = 70
     const w = r.width - L - R, h = r.height - T - B
     const k = Math.min(1.25, Math.max(0.2, Math.min(w / (x1 - x0), h / (y1 - y0))))
     setView({ k, tx: L + w / 2 - ((x0 + x1) / 2) * k, ty: T + h / 2 - ((y0 + y1) / 2) * k })
   }
 
-  const style = doc.styles.find(s => s.id === model)
-  const addConn = () => {
-    const n = style ? Number(style.pincount ?? 1) : pins
-    // room for the body, the wires leaving its top, and its pin table underneath
-    const body = bodySize(style, n, 'up'), w = Math.max(body.w, PANEL_W), top = 56
-    const [x, y] = spot(w, top + body.h + 18 + PANEL_HEAD + n * ROW + 6)
-    const [d, id] = addConnector(doc, [Math.round(x + (w - body.w) / 2), y + top], style ? { style: style.id } : { pincount: pins })
+  /** Put a part on the canvas: where it was dropped (`at`, its middle), or at the nearest free spot. */
+  const place = async (part: Part, at?: Pos) => {
+    if (part.kind === 'node') {
+      const [x, y] = at ?? (() => { const [sx, sy] = spot(60, 60); return [sx + 30, sy + 30] as Pos })()
+      const [d, id] = addNode(doc, [Math.round(x), Math.round(y)])
+      store.commit(d)
+      return setSel({ kind: 'node', id })
+    }
+    let base = doc
+    if (part.kind === 'mine') { const s = mine.find(x => x.id === part.id); if (s) base = withStyle(doc, s) }
+    if (part.kind === 'builtin') { const b = BUILTIN.find(x => x.id === part.id); if (b) base = withStyle(doc, await fromBuiltin(b)) }
+    const style = part.kind === 'plain' ? undefined : base.styles.find(s => s.id === part.id)
+    if (part.kind !== 'plain' && !style) return say('That model could not be loaded.')
+    const n = part.kind === 'plain' ? part.pins : Number(style!.pincount ?? 1)
+    const body = bodySize(style, n, style?.exit ?? 'up')
+    let pos: Pos
+    if (at) pos = [Math.round(at[0] - body.w / 2), Math.round(at[1] - body.h / 2)]
+    else {
+      // room for the body, the wires leaving its top, and its pin table underneath
+      const w = Math.max(body.w, PANEL_W), top = 56
+      const [x, y] = spot(w, top + body.h + 18 + PANEL_HEAD + n * ROW + 6)
+      pos = [Math.round(x + (w - body.w) / 2), y + top]
+    }
+    const [d, id] = addConnector(base, pos, style ? { style: style.id } : { pincount: n })
     store.commit(d)
     setSel({ kind: 'connector', id })
+  }
+
+  const onDrop = (e: React.DragEvent) => {
+    const raw = e.dataTransfer.getData(PART_MIME)
+    if (!raw) return
+    e.preventDefault()
+    const r = stage.current!.getBoundingClientRect()
+    void place(JSON.parse(raw) as Part, [(e.clientX - r.left - view.tx) / view.k, (e.clientY - r.top - view.ty) / view.k])
+  }
+
+  const zoomTo = (k: number) => {
+    const r = stage.current!.getBoundingClientRect(), cx = r.width / 2, cy = r.height / 2
+    const next = Math.min(3, Math.max(0.2, k))
+    setView({ k: next, tx: cx - ((cx - view.tx) / view.k) * next, ty: cy - ((cy - view.ty) / view.k) * next })
+  }
+
+  // ---- what can be done to the selection ----
+  const group = multi.length > 1 ? multi : sel && (sel.kind === 'connector' || sel.kind === 'node') ? [sel.id] : []
+  const deleteSel = () => {
+    if (multi.length > 1) { store.commit(removeMany(doc, multi)); setSel(null) }
+    else if (sel) { store.commit(remove(doc, sel)); setSel(null) }
+  }
+  const dup = (ids: string[] = group) => {
+    const live = ids.filter(id => doc.connectors.some(c => c.id === id) || doc.topology.nodes.some(n => n.id === id))
+    if (!live.length) return
+    const [d, made] = duplicate(doc, live)
+    store.commit(d)
+    if (made.length === 1) setSel({ kind: d.connectors.some(c => c.id === made[0]) ? 'connector' : 'node', id: made[0] })
+    else { setSelState(null); setMultiState(made) }
+  }
+  const lineUp = (how: Align) => store.commit(align(doc, multi, how))
+  const selectAll = () => setMulti([...doc.connectors, ...doc.topology.nodes].map(x => x.id))
+  const save = () => download(`${slug(doc.name)}.yaml`, toYaml(doc), 'text/yaml')
+  /** Select something and put the cursor in the field you most likely want to type in. */
+  const open = (s: NonNullable<Sel>) => {
+    setSel(s)
+    setTimeout(() => (document.querySelector('.inspector input:not([type=checkbox]):not(:disabled)') as HTMLInputElement | null)?.select(), 60)
+  }
+
+  const onMenu = (x: number, y: number, at: Target) => {
+    const items: MenuItem[] = []
+    if (at && (at.kind === 'node' || at.kind === 'handle')) {
+      const id = at.id, isConn = doc.connectors.some(c => c.id === id)
+      const ids = group.includes(id) && group.length > 1 ? group : [id]
+      if (ids.length === 1) setSel({ kind: isConn ? 'connector' : 'node', id })
+      if (ids.length === 1 && isConn) {
+        items.push({ label: 'Rotate clockwise', keys: 'R', run: () => store.commit(rotate(doc, id)) })
+        items.push({ label: 'Rotate anticlockwise', keys: 'Shift+R', run: () => store.commit(rotate(doc, id, true)) })
+      }
+      if (ids.length === 1) items.push({ label: 'Add splice here', run: () => { const [d, sid] = addSplice(doc, id); store.commit(d); setSel({ kind: 'splice', id: sid }) } })
+      items.push({ label: ids.length > 1 ? `Duplicate ${ids.length} items` : 'Duplicate', keys: 'Ctrl+D', run: () => dup(ids) })
+      if (ids.length > 1) items.push(null, { label: 'Align left', run: () => lineUp('left') }, { label: 'Align top', run: () => lineUp('top') },
+        { label: 'Space evenly across', run: () => lineUp('across') }, { label: 'Space evenly down', run: () => lineUp('down') })
+      items.push(null, { label: ids.length > 1 ? `Delete ${ids.length} items` : 'Delete', keys: 'Del', danger: true,
+        run: () => { store.commit(removeMany(doc, ids)); setSel(null) } })
+    } else if (at) {
+      const s: NonNullable<Sel> = { kind: at.kind === 'seg' ? 'segment' : (at.kind as 'wire' | 'splice' | 'pin'), id: at.id }
+      setSel(s)
+      if (at.kind === 'seg') items.push({ label: 'Set length…', run: () => open(s) })
+      if (at.kind === 'pin') items.push({ label: 'Name the signal…', run: () => open(s) })
+      items.push({ label: at.kind === 'pin' ? 'Remove wires from pin' : 'Delete', keys: 'Del', danger: true, run: () => { store.commit(remove(doc, s)); setSel(null) } })
+    } else {
+      items.push({ label: 'Paste', keys: 'Ctrl+V', run: () => dup(clip) }, { label: 'Select all', keys: 'Ctrl+A', run: selectAll },
+        null, { label: 'Show everything', keys: 'F', run: () => fit() }, { label: 'Zoom to 100 %', keys: 'Ctrl+0', run: () => zoomTo(1) })
+    }
+    setMenu({ x, y, items })
   }
 
   const replaceDoc = (next: Doc) => { store.commit(next); setSel(null); fit(next) }
@@ -104,18 +240,41 @@ export function App() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const typing = library || ['INPUT', 'SELECT', 'TEXTAREA'].includes((e.target as HTMLElement).tagName)
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? store.redo() : store.undo() }
-      else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); store.redo() }
+      const mod = e.ctrlKey || e.metaKey, key = e.key.toLowerCase()
+      if (mod && key === 'z') { e.preventDefault(); e.shiftKey ? store.redo() : store.undo() }
+      else if (mod && key === 'y') { e.preventDefault(); store.redo() }
+      else if (mod && key === 's') { e.preventDefault(); save() }
+      else if (mod && key === 'o') { e.preventDefault(); file.current?.click() }
       else if (typing) return
-      else if ((e.key === 'Delete' || e.key === 'Backspace') && sel) { store.commit(remove(doc, sel)); setSel(null) }
-      else if (e.key === 'Escape') { setTool('select'); setSel(null) }
-      else if (e.key.toLowerCase() === 'r' && sel?.kind === 'connector') store.commit(rotate(doc, sel.id, e.shiftKey))
-      else if (e.key.toLowerCase() === 'p') setTool('segment')
-      else if (e.key.toLowerCase() === 'v') setTool('select')
-      else if (e.key.toLowerCase() === 'f') fit()
+      else if (mod && key === 'a') { e.preventDefault(); selectAll() }
+      else if (mod && key === 'd') { e.preventDefault(); dup() }
+      else if (mod && key === 'c') { if (group.length) { setClip(group); say(`Copied ${group.length} item${group.length > 1 ? 's' : ''}.`) } }
+      else if (mod && key === 'v') { dup(clip) }
+      else if (mod && key === '0') { e.preventDefault(); zoomTo(1) }
+      else if (mod && (key === '=' || key === '+')) { e.preventDefault(); zoomTo(view.k * 1.25) }
+      else if (mod && key === '-') { e.preventDefault(); zoomTo(view.k / 1.25) }
+      else if (mod) return
+      else if ((e.key === 'Delete' || e.key === 'Backspace') && (sel || multi.length)) deleteSel()
+      else if (e.key === 'Escape') { setTool('select'); setSel(null); setMenu(null); setHelp(false) }
+      else if (e.key.startsWith('Arrow') && group.length) {
+        e.preventDefault()
+        const step = e.shiftKey ? 10 : 1
+        const [dx, dy] = e.key === 'ArrowLeft' ? [-step, 0] : e.key === 'ArrowRight' ? [step, 0] : e.key === 'ArrowUp' ? [0, -step] : [0, step]
+        store.commit(moveBy(doc, group, dx, dy))
+      }
+      else if (e.key === ' ') { e.preventDefault(); setPanKey(true) }
+      else if (key === 'r' && sel?.kind === 'connector') store.commit(rotate(doc, sel.id, e.shiftKey))
+      else if (key === 'v') setTool('select')
+      else if (key === 'h') setTool('hand')
+      else if (key === 'f') fit()
+      else if (key === 'c') setParts(!parts)
+      else if (key === 't') setShowPins(!showPins)
+      else if (e.key === '?') setHelp(!help)
     }
+    const onUp = (e: KeyboardEvent) => { if (e.key === ' ') setPanKey(false) }
     window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
+    window.addEventListener('keyup', onUp)
+    return () => { window.removeEventListener('keydown', onKey); window.removeEventListener('keyup', onUp) }
   })
 
   const onImport = async (f: File | undefined) => {
@@ -152,64 +311,114 @@ export function App() {
     }
   }
 
+  const blank = doc.connectors.length + doc.topology.nodes.length === 0
+  const hint = multi.length > 1 ? `${multi.length} selected · drag to move together · arrows nudge · right-click to line up`
+    : sel?.kind === 'connector' ? 'Drag ⊕ to run the harness from here · drag a pin onto another pin to wire · R turns it'
+    : sel?.kind === 'node' ? 'Drag ⊕ to run another segment from this node'
+    : sel?.kind === 'segment' ? 'Type the length on the right · double-click a segment to jump straight to it'
+    : sel?.kind === 'pin' ? 'Drag this pin onto another pin or a splice to add a wire'
+    : 'Drag parts in from the left · drag ⊕ to run the harness · drag pin to pin to wire'
+
   return (
-    <div className="app">
-      <header className="bar">
-        <strong className="brand">KabelPlot</strong>
-        <div className="group">
-          <button className={tool === 'select' ? 'on' : ''} onClick={() => setTool('select')} title="Select and move (V)">Select</button>
-          <button className={tool === 'segment' ? 'on' : ''} onClick={() => setTool('segment')} title="Plot a run: drag from one connector or branch node to another (P)">Plot</button>
-        </div>
-        <div className="group">
-          <button onClick={addConn}>+ Connector</button>
-          <select value={style ? style.id : ''} onChange={e => void pickModel(e.target.value)} aria-label="Model of the next connector" title="Model of the next connector">
-            <option value="">Plain</option>
-            {doc.styles.length > 0 && <optgroup label="In this design">{doc.styles.map(s => <option key={s.id} value={s.id}>{s.model || s.id}</option>)}</optgroup>}
-            {mine.some(s => !doc.styles.some(d => d.id === s.id)) && <optgroup label="My library">{mine.filter(s => !doc.styles.some(d => d.id === s.id)).map(s => <option key={s.id} value={`mine:${s.id}`}>{s.model || s.id}</option>)}</optgroup>}
-            <optgroup label="Built in">{BUILTIN.filter(b => !doc.styles.some(d => d.id === b.id)).map(b => <option key={b.id} value={`builtin:${b.id}`}>{b.model}</option>)}</optgroup>
-          </select>
-          {!style && (
-            <label className="pins" title="Pins on the next connector">
-              <input type="number" min={1} max={200} value={pins}
-                     onChange={e => setPins(Math.max(1, Math.min(200, Math.floor(Number(e.target.value)) || 1)))} /> pins
-            </label>
-          )}
-          <button onClick={() => setLibrary(true)} title="Connector models, their pictures and pin positions">Library…</button>
-          <button onClick={() => { const [x, y] = spot(60, 60); const [d, id] = addNode(doc, [x + 30, y + 30]); store.commit(d); setSel({ kind: 'node', id }) }}>+ Branch node</button>
-        </div>
-        <div className="group">
-          <button disabled={!store.canUndo} onClick={store.undo} title="Undo (Ctrl+Z)">Undo</button>
-          <button disabled={!store.canRedo} onClick={store.redo} title="Redo (Ctrl+Shift+Z)">Redo</button>
-          <button onClick={() => fit()} title="Show the whole harness (F)">Fit</button>
-          <button className={showPins ? 'on' : ''} onClick={() => setShowPins(!showPins)} aria-pressed={showPins}
-                  title="Show every connector's pin table, or only the selected one's">Pin tables</button>
-          <button onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} aria-pressed={theme === 'dark'} title="Switch between the light and the dark look">{theme === 'dark' ? 'Light' : 'Dark'}</button>
-        </div>
+    <div className={`app${parts ? ' with-parts' : ''}`} onPointerDown={() => menu && setMenu(null)}>
+      <header className="top">
+        <strong className="brand">Kabelschau</strong>
+        <input className="docname" value={doc.name} aria-label="Design name" title="Design name"
+               onChange={e => store.live({ ...doc, name: e.target.value })} onFocus={store.checkpoint}
+               onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }} />
+        <span className="sep" />
+        <button className="ghost icon-only" disabled={!store.canUndo} onClick={store.undo} title="Undo (Ctrl+Z)" aria-label="Undo"><Icon name="undo" /></button>
+        <button className="ghost icon-only" disabled={!store.canRedo} onClick={store.redo} title="Redo (Ctrl+Shift+Z)" aria-label="Redo"><Icon name="redo" /></button>
+        <span className="grow" />
+        <Menu label="File" icon="file" title="New, open, save" items={[
+          { label: 'New design', run: () => replaceDoc({ ...emptyDoc(), styles: doc.styles }) },
+          { label: 'Open…', keys: 'Ctrl+O', run: () => file.current?.click() },
+          { label: 'Save as YAML', keys: 'Ctrl+S', run: save },
+          null,
+          { label: 'Load the demo harness', run: () => replaceDoc(demoDoc()) },
+        ]} />
+        <Menu label="Export" icon="export" title="Drawing, print, cut list" items={[
+          { label: 'Manufacturing drawing (SVG)', run: () => void drawing(false) },
+          { label: 'Print, or save as PDF…', run: () => void drawing(true) },
+          { label: 'Cut list (CSV)', run: exportCsv },
+        ]} />
+        <span className="sep" />
+        <button className={`ghost icon-only${showPins ? ' on' : ''}`} aria-pressed={showPins} onClick={() => setShowPins(!showPins)}
+                title={showPins ? 'Pin tables: all shown. Click to show only the selected connector’s (T)' : 'Pin tables: only the selected connector’s. Click to show all (T)'}
+                aria-label="Pin tables"><Icon name="table" /></button>
+        <button className="ghost icon-only" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+                title={theme === 'dark' ? 'Light look' : 'Dark look'} aria-label="Light or dark look"><Icon name={theme === 'dark' ? 'sun' : 'moon'} /></button>
+        <button className={`ghost icon-only${help ? ' on' : ''}`} onClick={() => setHelp(!help)} title="How to, and shortcuts (?)" aria-label="Help"><Icon name="help" /></button>
         <input ref={file} type="file" accept=".yaml,.yml" hidden
                onChange={e => { void onImport(e.target.files?.[0]); e.target.value = '' }} />
       </header>
 
-      <div className="stage" ref={stage}>
-        <Canvas doc={doc} report={engine.report} sel={sel} setSel={setSel} tool={tool} showPins={showPins}
+      <nav className="rail" aria-label="Tools">
+        <button className={tool === 'select' && !panKey ? 'on' : ''} onClick={() => setTool('select')} title="Select and move (V)" aria-label="Select"><Icon name="select" /></button>
+        <button className={tool === 'hand' || panKey ? 'on' : ''} onClick={() => setTool('hand')} title="Pan (H, or hold Space)" aria-label="Pan"><Icon name="hand" /></button>
+        <hr />
+        <button className={parts ? 'on' : ''} aria-pressed={parts} onClick={() => setParts(!parts)} title="Parts: connectors and branch nodes to drag in (C)" aria-label="Parts"><Icon name="parts" /></button>
+        <button onClick={() => setLibrary(true)} title="Connector library: pictures, pin positions, part numbers" aria-label="Connector library"><Icon name="library" /></button>
+      </nav>
+      {parts && <Parts doc={doc} mine={mine} onAdd={p => void place(p)} onManage={() => setLibrary(true)} onClose={() => setParts(false)} />}
+
+      <div className="stage" ref={stage} onDrop={onDrop}
+           onDragOver={e => { if (e.dataTransfer.types.includes(PART_MIME)) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy' } }}>
+        <Canvas doc={doc} report={engine.report} sel={sel} setSel={setSel} multi={multi} setMulti={setMulti} tool={tool} panKey={panKey}
+                onMenu={onMenu} onOpen={open} showPins={showPins}
                 view={view} setView={setView} commit={store.commit} live={store.live}
                 checkpoint={store.checkpoint} say={say} />
-        {tool === 'segment' && <div className="mode">Plot: drag from one connector or branch node to another to run a segment between them. Esc to finish.</div>}
+        {blank && (
+          <div className="welcome">
+            <h2>Start a harness</h2>
+            <ol>
+              <li><b>Drag a connector</b> from Parts onto the canvas.</li>
+              <li><b>Drag its ⊕</b> to another connector to run the harness between them.</li>
+              <li><b>Drag from pin to pin</b> to add the wires.</li>
+            </ol>
+            <div className="row">
+              {!parts && <button onClick={() => setParts(true)}>Show parts</button>}
+              <button onClick={() => replaceDoc(demoDoc())}>Load the demo</button>
+              <button onClick={() => file.current?.click()}>Open a file…</button>
+            </div>
+          </div>
+        )}
         {toast && <div className="toast" role="status">{toast}</div>}
       </div>
 
       <div className="right">
-        <div className="group">
-          <button onClick={() => replaceDoc({ ...emptyDoc(), styles: doc.styles })} title="Start an empty design; the connector library is kept">New</button>
-          <button onClick={() => replaceDoc(demoDoc())}>Demo</button>
-          <button onClick={() => file.current?.click()}>Open…</button>
-          <button onClick={() => download(`${slug(doc.name)}.yaml`, toYaml(doc), 'text/yaml')} title="Save the design as a YAML file">Save</button>
-          <button onClick={exportCsv} title="The cut list as a spreadsheet">CSV</button>
-          <button onClick={() => void drawing(false)} title="Manufacturing drawing: dimensioned layout, pin tables and cut list (SVG)">Drawing</button>
-          <button onClick={() => void drawing(true)} title="Open the drawing to print it, or save it as PDF">Print</button>
-        </div>
-        <Inspector doc={doc} sel={sel} report={engine.report} commit={store.commit} setSel={setSel} say={say} />
+        <Inspector doc={doc} sel={sel} multi={multi} report={engine.report} commit={store.commit} setSel={setSel} say={say}
+                   onAlign={lineUp} onDuplicate={() => dup()} onDelete={deleteSel} />
       </div>
+
       <Bottom doc={doc} report={engine.report} setSel={setSel} engine={engine} stale={engine.stale} />
+      <div className="status">
+        <span className="hintline">{hint}</span>
+        <div className="zoom" role="group" aria-label="Zoom">
+          <button className="ghost icon-only" onClick={() => zoomTo(view.k / 1.25)} title="Zoom out (Ctrl −)" aria-label="Zoom out"><Icon name="minus" size={16} /></button>
+          <button className="ghost pct" onClick={() => zoomTo(1)} title="Zoom to 100 % (Ctrl 0)">{Math.round(view.k * 100)}%</button>
+          <button className="ghost icon-only" onClick={() => zoomTo(view.k * 1.25)} title="Zoom in (Ctrl +)" aria-label="Zoom in"><Icon name="plus" size={16} /></button>
+          <button className="ghost icon-only" onClick={() => fit()} title="Show everything (F)" aria-label="Show everything"><Icon name="fit" size={16} /></button>
+        </div>
+      </div>
+
+      {menu && (
+        <div className="popup context" role="menu" onPointerDown={e => e.stopPropagation()}
+             style={{ left: Math.min(menu.x, window.innerWidth - 240), top: Math.min(menu.y, window.innerHeight - menu.items.length * 30 - 16) }}>
+          {menu.items.map((it, i) => it
+            ? <button key={i} role="menuitem" className={it.danger ? 'danger' : ''} onClick={() => { setMenu(null); it.run() }}>
+                <span>{it.label}</span>{it.keys && <kbd>{it.keys}</kbd>}</button>
+            : <hr key={i} />)}
+        </div>
+      )}
+      {help && (
+        <aside className="helpcard" aria-label="Help">
+          <header><h3>How to, and shortcuts</h3>
+            <button className="ghost icon-only" onClick={() => setHelp(false)} aria-label="Close help"><Icon name="close" size={16} /></button></header>
+          <dl>{SHORTCUTS.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+          <p className="muted">Wire routes and lengths are worked out from the segments; problems are listed bottom left.</p>
+        </aside>
+      )}
       {library && <Library doc={doc} commit={store.commit} onClose={() => setLibrary(false)} say={say} mine={mine} setMine={setMine} />}
     </div>
   )

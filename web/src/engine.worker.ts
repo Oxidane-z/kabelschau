@@ -1,7 +1,7 @@
-// Runs the real Python model (src/kabelplot/design.py) and the drawing code in the browser via
+// Runs the real Python model (src/kabelschau/design.py) and the drawing code in the browser via
 // Pyodide, so the editor, the command line and the tests all share one implementation.
-import designSource from '../../src/kabelplot/design.py?raw'
-import drawingSource from '../../src/kabelplot/drawing.py?raw'
+import designSource from '../../src/kabelschau/design.py?raw'
+import drawingSource from '../../src/kabelschau/drawing.py?raw'
 
 const PYODIDE = 'https://cdn.jsdelivr.net/pyodide/v0.26.4/full/'
 

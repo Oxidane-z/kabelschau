@@ -2,12 +2,12 @@
 //
 // A design file carries its own copy of every model it uses (so the file is complete on its own).
 // Besides that there are two shelves to take models from: "my library", kept in this browser, and
-// the built-in set that ships with KabelPlot. Taking a model copies it into the design.
+// the built-in set that ships with Kabelschau. Taking a model copies it into the design.
 import yaml from 'js-yaml'
 import catalogue from './builtin/connectors.json?raw'
 import { type Doc, type Style } from './doc'
 
-const KEY = 'kabelplot.library.v1'
+const KEY = 'kabelschau.library.v1'
 const MAX_SIDE = 640      // pictures are scaled down to this before being stored
 
 /** Read a picture, scale it down, and return it as a data URL with its size. */
@@ -47,7 +47,7 @@ export function libraryFromYaml(text: string): Style[] {
 }
 
 // ---- built in --------------------------------------------------------------------------------
-/** A model that ships with KabelPlot: everything a style has, with its picture as a file to fetch. */
+/** A model that ships with Kabelschau: everything a style has, with its picture as a file to fetch. */
 export type Builtin = Style & { model: string; pincount: number; url?: string; iso?: string }
 
 const pictures = import.meta.glob('./builtin/*.png', { eager: true, query: '?url', import: 'default' }) as Record<string, string>
@@ -76,6 +76,10 @@ export async function fromBuiltin(b: Builtin): Promise<Style> {
 /** The three-quarter view of a built-in model, by id: what the flat picture cannot show, such as
  *  whether it is the male or the female half. Nothing for a model of your own. */
 export const isoOf = (id: string | undefined): string | undefined => BUILTIN.find(b => b.id === id)?.iso
+
+/** The same view for a style in a design: by id, or failing that by the part number it carries. */
+export const isoFor = (s: Style | undefined): string | undefined =>
+  s && (isoOf(s.id) ?? (s.part ? BUILTIN.find(b => b.part === s.part && b.maker === s.maker)?.iso : undefined))
 
 /** What to order for a model, as one line: maker and part number, if it has them. */
 export const partOf = (s: Style | undefined): string =>

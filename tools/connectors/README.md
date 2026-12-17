@@ -48,3 +48,24 @@ are. Check each manufacturer's terms for its models before publishing drawings o
 `prebuilt: true` marks a connector that only comes as a finished cable assembly (Samtec's
 high-speed cables, for one). The editor and the manufacturing drawing say so, and `part` is then
 the assembly's part number.
+
+## Checking pin order against the datasheet
+
+The pin marks are put on by rule (`pin1`, `numbering`, `rows`, `turns`, `view` in `catalogue.yaml`),
+not read from the model, so every part has to be checked once against the maker's drawing:
+
+1. Find the maker's own drawing for the exact part number: the sales drawing (Molex `…_sd.pdf`),
+   the customer drawing (Harwin) or the print (Samtec). A distributor's copy of that drawing
+   is fine if the maker's site will not serve it: record its document number and revision.
+   Distributor product pages and third-party pinouts do not count.
+2. On the drawing, find the view that matches the catalogue's `view` (mating face, wire entry or
+   top) by its features: latch, polarising ribs, keyway. Read off where circuit 1 is and which way
+   the numbers run (and, for two rows, which row holds the odd numbers).
+3. Compare with the built picture (`build.py --sheet review.png` puts them all on one sheet) and
+   record the result in `pinout-evidence.yaml`: `verdict` (`matches`, `change`, `not-verified`),
+   `pin1`, `numbering`, the `source` URL, what was `seen` on which sheet, and `confidence`.
+4. For `change`, edit the entry in `catalogue.yaml`, rebuild, and look at the sheet again.
+   `not-verified` parts keep their marks but should be treated as unchecked.
+
+A part is only "verified" when the drawing itself was read. A mating part's numbering follows the
+header it plugs into, mirrored, so check each half on its own drawing.

@@ -94,7 +94,7 @@ export function Library({ doc, commit, onClose, say, mine, setMine }: {
             ))}
             <div className="row">
               <button onClick={() => libFile.current?.click()}>Import…</button>
-              <button disabled={!mine.length} onClick={() => download('kabelplot-library.yaml', libraryToYaml(mine), 'text/yaml')}>Export</button>
+              <button disabled={!mine.length} onClick={() => download('kabelschau-library.yaml', libraryToYaml(mine), 'text/yaml')}>Export</button>
             </div>
             <input ref={libFile} type="file" accept=".yaml,.yml" hidden
                    onChange={e => { void importLib(e.target.files?.[0]); e.target.value = '' }} />

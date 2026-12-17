@@ -223,8 +223,48 @@ def dupont_boxes(entry: dict) -> str:
     return ";".join(boxes)
 
 
-DRAWN = {"dupont": dupont}
-BOXES = {"dupont": dupont_boxes}
+def housing(entry: dict):
+    """A single-row crimp housing drawn from its catalogue dimensions, for families whose maker gives
+    a dimension table but no model we may use: ``body_mm: [width, depth, height]`` (across the
+    circuits, along the wire, and through), seen from above with the wires leaving at the bottom.
+
+    The outline is true to size. What is inside it is a diagram, the same for every family: each
+    cavity's wire entry and the window its terminal's lance shows through, and with ``lock: true``
+    the locking arm on top. Returns a view and the pin centres."""
+    pins, pitch = int(entry["pins"]), float(entry["pitch_mm"])
+    w, d, _ = (float(v) for v in entry["body_mm"])
+    xs = [w / 2 - (pins - 1) * pitch / 2 + i * pitch for i in range(pins)]
+    if entry.get("pin1", "left") == "right":
+        xs.reverse()
+    half = min(0.3 * pitch, 0.45)
+    sharp = [[(x - half, 0), (x - half, 0.16 * d), (x + half, 0.16 * d), (x + half, 0)] for x in xs]   # where the wire goes in
+    sharp += [rect(x - half, 0.62 * d, x + half, 0.84 * d) for x in xs]                              # the lance windows
+    sharp += [[(x + pitch / 2, d), (x + pitch / 2, 0.9 * d)] for x in sorted(xs)[:-1]]               # between the cavities
+    if entry.get("lock"):                              # the arm that latches onto the header
+        a, b = 0.5 * w - min(0.3 * w, 0.5 * (pins - 1) * pitch + 0.4 * pitch), 0.24 * d
+        sharp += [rect(a, b, w - a, 0.52 * d), [(a, 0.44 * d), (w - a, 0.44 * d)]]
+    return {"bbox": [0, 0, w, d], "outline": [rect(0, 0, w, d)], "sharp": sharp}, [(x, 0.73 * d) for x in xs]
+
+
+def housing_boxes(entry: dict) -> str:
+    """The same housing as solid boxes, for the three-quarter view. x across, y towards the mating end, z up."""
+    pins, pitch = int(entry["pins"]), float(entry["pitch_mm"])
+    w, d, h = (float(v) for v in entry["body_mm"])
+    half = min(0.3 * pitch, 0.45)
+    boxes = ["+0,0,0,%g,%g,%g" % (w, d, h)]
+    for i in range(pins):
+        x = w / 2 - (pins - 1) * pitch / 2 + i * pitch
+        boxes.append("-%g,-1,%g,%g,%g,%g" % (x - half, 0.25 * h, 2 * half, 1 + 0.3 * d, 0.5 * h))        # where the wire goes in
+        boxes.append("-%g,%g,%g,%g,%g,%g" % (x - half, 0.75 * d, 0.25 * h, 2 * half, 0.3 * d, 0.5 * h))  # the mating end
+        boxes.append("-%g,%g,%g,%g,%g,%g" % (x - half, 0.62 * d, 0.8 * h, 2 * half, 0.22 * d, 0.3 * h))  # the lance window
+    if entry.get("lock"):
+        a = 0.5 * w - min(0.3 * w, 0.5 * (pins - 1) * pitch + 0.4 * pitch)
+        boxes.append("+%g,%g,%g,%g,%g,%g" % (a, 0.24 * d, h, w - 2 * a, 0.28 * d, 0.18 * h))
+    return ";".join(boxes)
+
+
+DRAWN = {"dupont": dupont, "housing": housing}
+BOXES = {"dupont": dupont_boxes, "housing": housing_boxes}
 
 
 # ---- the catalogue ---------------------------------------------------------------------------
@@ -239,7 +279,7 @@ def model_of(entry: dict, models: Path):
 
 
 def style(entry: dict) -> dict:
-    keep = ("id", "gender", "maker", "part", "family", "rows", "pitch_mm", "row_pitch_mm", "terminal", "mates", "prebuilt", "note", "source")
+    keep = ("id", "gender", "maker", "part", "family", "rows", "pitch_mm", "row_pitch_mm", "terminal", "mates", "prebuilt", "note", "source", "signals", "colors")
     s = {"id": entry["id"], "model": entry["model"], "pincount": int(entry["pins"])}
     s.update({k: entry[k] for k in keep if entry.get(k) not in (None, "")})
     return s

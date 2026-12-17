@@ -7,7 +7,7 @@ A design describes one harness in three layers. You author the layers; routes, l
 the cut list are computed from them.
 
 ```yaml
-kabelplot: 2
+kabelschau: 2
 name: Branch demo
 
 # 1. components ---------------------------------------------------------------------------------
@@ -35,7 +35,7 @@ wires:
   - { from: J1.2, to: SP1,  signal: GND, color: BK, awg: 26 }
 ```
 
-Run `kabelplot check design.yaml` to validate a file and `kabelplot cutlist design.yaml` for the
+Run `kabelschau check design.yaml` to validate a file and `kabelschau cutlist design.yaml` for the
 cut list. `examples/branch-demo/harness.yaml` is a complete example.
 
 ## Rules
@@ -99,7 +99,7 @@ it is cut, and a wire's own `extra_mm` adds to that wire only (a service loop, s
 | **Cut list** | One row per wire: ends, colour, gauge, routed length, cut length, route. |
 | **Bundle diameter** | Per segment, estimated from the wires' AWG (typical insulated diameters, packed), and the minimum bend radius that follows from it: 6 diameters. A rule of thumb, not a measurement. |
 | **Coverings, cables** | The length of each covering, and of each cable (its longest core), to order. |
-| **Drawing** | `kabelplot draw` puts all of the above on one sheet, with the layout drawn square and dimensioned. Runs are drawn in proportion where the labels leave room, but the sheet is not to scale. A segment that closes a loop is drawn dashed. |
+| **Drawing** | `kabelschau draw` puts all of the above on one sheet, with the layout drawn square and dimensioned. Runs are drawn in proportion where the labels leave room, but the sheet is not to scale. A segment that closes a loop is drawn dashed. |
 
 ## Checks
 
@@ -115,7 +115,7 @@ routes.
 
 ## Converting a point-to-point cable list
 
-`kabelplot convert cables.yaml -o design.yaml` turns a format-1 file into a design: each cable
+`kabelschau convert cables.yaml -o design.yaml` turns a format-1 file into a design: each cable
 becomes one segment between two connectors, each conductor one wire tagged with `cable: <id>`.
 
 ## Not in the format yet

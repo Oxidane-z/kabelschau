@@ -128,10 +128,10 @@ class Design:
         return iid
 
     def _parse(self, doc: dict) -> None:
-        v = doc.get("kabelplot")
+        v = doc.get("kabelschau", doc.get("kabelplot"))   # "kabelplot" was the project's first name
         if v != FORMAT_VERSION:
             self._issue("warning", "format-version", "",
-                        "expected 'kabelplot: %d' at the top of the file (found %r)"
+                        "expected 'kabelschau: %d' at the top of the file (found %r)"
                         % (FORMAT_VERSION, v))
 
         for s in self._items(doc.get("styles"), "styles"):

@@ -70,7 +70,7 @@ def v1_to_v2(doc: dict, styles: list | None = None, name: str = "harness") -> di
             wires.append(wire)
 
     return {
-        "kabelplot": FORMAT_VERSION,
+        "kabelschau": FORMAT_VERSION,
         "name": name,
         "styles": [style_by_id[s] for s in used_styles],
         "connectors": connectors,

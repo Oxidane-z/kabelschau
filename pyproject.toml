@@ -3,7 +3,7 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project]
-name = "kabelplot"
+name = "kabelschau"
 version = "0.1.0"
 description = "Wiring-harness diagrams as SVG from a YAML cable list - pure Python, no Graphviz."
 readme = "README.md"
@@ -17,10 +17,10 @@ photos = ["Pillow>=9"]
 dev = ["pytest>=7", "Pillow>=9"]
 
 [project.scripts]
-kabelplot = "kabelplot.cli:main"
+kabelschau = "kabelschau.cli:main"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/kabelplot"]
+packages = ["src/kabelschau"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -1,8 +1,11 @@
-# KabelPlot
+# Kabelschau
 
 Wiring-harness diagrams as SVG, from a YAML cable list. Pure Python — no Graphviz.
 
-KabelPlot draws each connector as a schematic socket with its mating plug, and each cable as a
+The name: *Kabel* is cable, *Schau* is a show or a look, and said aloud it is close to *Kabeljau*,
+the cod, which is why the mascot is a fish.
+
+Kabelschau draws each connector as a schematic socket with its mating plug, and each cable as a
 bundle of parallel wires:
 
 - **Parallel bundles** — the wires of a cable stay parallel at a constant spacing through every bend.
@@ -31,23 +34,23 @@ pip install -e ".[photos]"  # + Pillow, for correctly proportioned reference pho
 ## Use
 
 ```
-kabelplot list   examples/move-iiia/cables.yaml
-kabelplot render examples/move-iiia/cables.yaml -o out/
-kabelplot render examples/move-iiia/cables.yaml -o out/ --network SUS --accent "#B03060"
+kabelschau list   examples/move-iiia/cables.yaml
+kabelschau render examples/move-iiia/cables.yaml -o out/
+kabelschau render examples/move-iiia/cables.yaml -o out/ --network SUS --accent "#B03060"
 ```
 
 `render` writes one SVG per wiring network (cables that share no endpoint are separate networks);
 `--all` puts every cable in one diagram.
 
 ```python
-import kabelplot
+import kabelschau
 
-harness = kabelplot.load("cables.yaml")
+harness = kabelschau.load("cables.yaml")
 for name, svg in harness.render().items():
-    open(kabelplot.slug(name) + ".svg", "w", encoding="utf-8").write(svg)
+    open(kabelschau.slug(name) + ".svg", "w", encoding="utf-8").write(svg)
 
 # or from data you already have in memory
-svg = kabelplot.from_dict({"cables": [...]}).render_all()
+svg = kabelschau.from_dict({"cables": [...]}).render_all()
 ```
 
 ## Branching harnesses
@@ -59,9 +62,9 @@ drawn square with every run dimensioned, a pin table per connector, the splices,
 the cables and coverings to order. See [docs/format-v2.md](docs/format-v2.md).
 
 ```
-kabelplot check   examples/branch-demo/harness.yaml
-kabelplot cutlist examples/branch-demo/harness.yaml
-kabelplot draw    examples/branch-demo/harness.yaml -o harness.svg
+kabelschau check   examples/branch-demo/harness.yaml
+kabelschau cutlist examples/branch-demo/harness.yaml
+kabelschau draw    examples/branch-demo/harness.yaml -o harness.svg
 ```
 
 ### Editor
@@ -159,7 +162,7 @@ npm run build     # type check and build the static site into web/dist
 `.github/workflows/` runs both on every push and publishes the editor to GitHub Pages.
 
 The snapshot tests compare the example's output byte-for-byte. After an intended rendering change,
-refresh them with `KABELPLOT_UPDATE_SNAPSHOTS=1 pytest` and review the SVG diff.
+refresh them with `KABELSCHAU_UPDATE_SNAPSHOTS=1 pytest` and review the SVG diff.
 
 ## License
 

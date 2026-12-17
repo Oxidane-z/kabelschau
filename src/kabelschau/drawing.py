@@ -5,7 +5,7 @@ run dimensioned, then a pin table per connector, the splices, the cut list, and 
 coverings to order. Runs are drawn in proportion to their lengths where that leaves room for the
 labels, but the drawing is NOT to scale: build from the dimensions.
 
-:func:`draw` takes a :class:`~kabelplot.design.Design` and returns the SVG text. It imports nothing
+:func:`draw` takes a :class:`~kabelschau.design.Design` and returns the SVG text. It imports nothing
 from the package, so the browser editor can run this file as it is.
 """
 from __future__ import annotations
@@ -319,7 +319,7 @@ def draw(d, date: str = "") -> str:
     if any(i["diameter_mm"] for i in info.values()):
         notes.append("⌀ is the estimated bundle diameter; keep the bend radius to at least 6 diameters.")
     if d.errors or d.warnings:
-        notes.append("This design has %d error(s) and %d warning(s): run 'kabelplot check' before building."
+        notes.append("This design has %d error(s) and %d warning(s): run 'kabelschau check' before building."
                      % (len(d.errors), len(d.warnings)))
     for n in notes:
         body.append(_t(MARGIN, y + 4, n, 10, fill=GREY))
@@ -330,7 +330,7 @@ def draw(d, date: str = "") -> str:
                % (len(d.connectors), len(d.nodes) - len(d.connectors), len(d.segments), len(d.wires),
                   len(d.splices)), 11, fill=GREY),
             _t(sheet_w - MARGIN, MARGIN + 14, "HARNESS DRAWING", 11, "end", 700),
-            _t(sheet_w - MARGIN, MARGIN + 30, "  ·  ".join(x for x in ("KabelPlot", date) if x), 10, "end", fill=GREY),
+            _t(sheet_w - MARGIN, MARGIN + 30, "  ·  ".join(x for x in ("Kabelschau", date) if x), 10, "end", fill=GREY),
             '<line x1="%d" y1="%d" x2="%.1f" y2="%d" stroke="%s" stroke-width="1.5"/>'
             % (MARGIN, MARGIN + 46, sheet_w - MARGIN, MARGIN + 46, INK)]
     height = y + MARGIN

@@ -1,6 +1,6 @@
-"""KabelPlot's layout + SVG renderer.
+"""Kabelschau's layout + SVG renderer.
 
-Draws a ``pinout`` (see :func:`kabelplot.model.aggregate_pinout`) as one SVG: a schematic socket and
+Draws a ``pinout`` (see :func:`kabelschau.model.aggregate_pinout`) as one SVG: a schematic socket and
 its mating plug per connector, each cable as a parallel offset bundle with constant perpendicular
 spacing, hub fan-out for connectors carrying several cables, twisted pairs, coax, folded cables, and
 every pin reorder confined to a labelled cable-box node. The mating (right-hand) connector is drawn

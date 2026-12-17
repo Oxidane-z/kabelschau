@@ -1,7 +1,7 @@
 import pytest
 
-import kabelplot
-from kabelplot.cli import main
+import kabelschau
+from kabelschau.cli import main
 
 PAIR = {"cables": [{
     "id": "K1", "from": {"system": "EPS"}, "to": {"system": "OBC"}, "length_mm": 100, "awg": 26,
@@ -11,7 +11,7 @@ PAIR = {"cables": [{
 
 
 def test_minimal_pair_renders():
-    svgs = kabelplot.from_dict(PAIR).render()
+    svgs = kabelschau.from_dict(PAIR).render()
     assert len(svgs) == 1
     (svg,) = svgs.values()
     assert svg.startswith("<svg ") and svg.rstrip().endswith("</svg>")
@@ -23,7 +23,7 @@ def test_shared_cref_makes_a_hub():
         {"id": "K1", "from": {"system": "HUB", "cref": "c-hub"}, "to": {"system": "A"}},
         {"id": "K2", "from": {"system": "HUB", "cref": "c-hub"}, "to": {"system": "B"}},
     ]}
-    (po,) = [p for _n, p in kabelplot.from_dict(doc).pinouts()]
+    (po,) = [p for _n, p in kabelschau.from_dict(doc).pinouts()]
     assert po["_stats"] == {"connectors": 3, "multi_pin": 1, "cables": 2}
 
 
@@ -32,7 +32,7 @@ def test_without_cref_every_end_is_its_own_connector():
         {"id": "K1", "from": {"system": "HUB"}, "to": {"system": "A"}},
         {"id": "K2", "from": {"system": "HUB"}, "to": {"system": "B"}},
     ]}
-    (po,) = [p for _n, p in kabelplot.from_dict(doc).pinouts()]
+    (po,) = [p for _n, p in kabelschau.from_dict(doc).pinouts()]
     assert po["_stats"]["connectors"] == 4
 
 
@@ -41,11 +41,11 @@ def test_independent_networks_split():
         {"id": "K1", "from": {"system": "A"}, "to": {"system": "B"}},
         {"id": "K2", "from": {"system": "C"}, "to": {"system": "D"}},
     ]}
-    assert len(kabelplot.from_dict(doc).render()) == 2
+    assert len(kabelschau.from_dict(doc).render()) == 2
 
 
 def test_theme_override_is_per_call():
-    h = kabelplot.from_dict(PAIR)
+    h = kabelschau.from_dict(PAIR)
     (plain,) = h.render().values()
     (red,) = h.render(theme={"accent": "#AA0000"}).values()
     assert "#AA0000" in red and "#AA0000" not in plain
@@ -54,12 +54,12 @@ def test_theme_override_is_per_call():
 
 def test_unknown_theme_key_is_rejected():
     with pytest.raises(ValueError, match="unknown theme key"):
-        kabelplot.from_dict(PAIR).render(theme={"colour": "#000"})
+        kabelschau.from_dict(PAIR).render(theme={"colour": "#000"})
 
 
 def test_empty_harness_raises():
     with pytest.raises(ValueError):
-        kabelplot.from_dict({"cables": []}).render_all()
+        kabelschau.from_dict({"cables": []}).render_all()
 
 
 def test_cli_render(tmp_path):

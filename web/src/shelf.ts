@@ -4,7 +4,7 @@
 // Besides that there are two shelves to take models from: "my library", kept in this browser, and
 // the built-in set that ships with KabelPlot. Taking a model copies it into the design.
 import yaml from 'js-yaml'
-import catalogue from '../../examples/move-iiia/connectors.yaml?raw'
+import catalogue from './builtin/connectors.json?raw'
 import { type Doc, type Style } from './doc'
 
 const KEY = 'kabelplot.library.v1'
@@ -47,30 +47,32 @@ export function libraryFromYaml(text: string): Style[] {
 }
 
 // ---- built in --------------------------------------------------------------------------------
-export interface Builtin { id: string; model: string; pincount: number; url?: string }
+/** A model that ships with KabelPlot: everything a style has, with its picture as a file to fetch. */
+export type Builtin = Style & { model: string; pincount: number; url?: string }
 
-const photos = import.meta.glob('../../examples/move-iiia/assets/connectors/*-housing.png', { eager: true, query: '?url', import: 'default' }) as Record<string, string>
+const pictures = import.meta.glob('./builtin/*.png', { eager: true, query: '?url', import: 'default' }) as Record<string, string>
 
-/** The connector models that ship with KabelPlot: name, pin count and a housing picture. Their pins
- *  are not marked; mark them once in the library and save the model to keep the marks. */
-export const BUILTIN: Builtin[] = (() => {
-  const raw = yaml.load(catalogue) as { styles?: { id: string; model?: string; pincount?: number; housing_photo?: string }[] }
-  return (raw.styles ?? []).map(s => ({
-    id: String(s.id),
-    model: s.model ?? String(s.id),
-    pincount: Number(s.pincount ?? 1),
-    url: Object.entries(photos).find(([path]) => s.housing_photo && path.endsWith(s.housing_photo.split('/').pop()!))?.[1],
-  })).sort((a, b) => a.model.localeCompare(b.model, undefined, { numeric: true }))
-})()
+/** The built-in connector models, made by tools/connectors/build.py from the manufacturers' CAD
+ *  models: a line drawing true to scale with every pin placed, and the part number to order. Those
+ *  still waiting for a model have a photo and no pins marked. */
+export const BUILTIN: Builtin[] = (JSON.parse(catalogue) as (Style & { image?: string })[])
+  .map(({ image, ...s }) => ({ ...s, model: s.model ?? s.id, pincount: Number(s.pincount ?? 1), url: image ? pictures[`./builtin/${image}`] : undefined }))
+  .sort((a, b) => a.model.localeCompare(b.model, undefined, { numeric: true }))
 
 /** A built-in model as a full style, with its picture loaded and embedded. */
 export async function fromBuiltin(b: Builtin): Promise<Style> {
-  const style: Style = { id: b.id, model: b.model, pincount: b.pincount }
-  if (!b.url) return style
+  const { url, ...rest } = b
+  const style: Style = rest
+  if (!url) return style
   try {
-    return { ...style, ...(await readImage(await (await fetch(b.url)).blob())) }
+    const { image } = await readImage(await (await fetch(url)).blob())
+    return { ...style, image, image_size: style.image_size }
   } catch { return style }                              // no picture is better than no model
 }
+
+/** What to order for a model, as one line: maker and part number, if it has them. */
+export const partOf = (s: Style | undefined): string =>
+  [s?.maker, s?.part].filter(Boolean).join(' ')
 
 /** Put a model into a design (replacing one with the same id). */
 export const withStyle = (doc: Doc, style: Style): Doc =>

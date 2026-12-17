@@ -48,6 +48,10 @@ It is layout only; nothing is computed from it, and a file without positions is 
 its own `exit` (the side of the picture the cable leaves), and a connector using it is turned with
 `rot` (0, 90, 180 or 270 degrees clockwise) instead. None of these affect the model.
 
+**What to order.** A style may carry `maker` and `part` (the manufacturer's part number), `terminal`
+and `mates`, and `prebuilt: true` if it only comes as a finished cable assembly. They are printed on
+the drawing; nothing is computed from them.
+
 **Pictures.** A style may carry `image` (a data URL), `image_size: [w, h]` and `pin_at`, a map from
 pin to `[x, y]` as fractions of the picture's width and height. The editor writes these; the model
 ignores them.

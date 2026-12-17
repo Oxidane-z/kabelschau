@@ -273,7 +273,9 @@ def draw(d, date: str = "") -> str:
         style = d.styles.get(str(c.get("style"))) or {}
         k = heights.index(min(heights))
         title = cid + ("   " + str(c["label"]) if c.get("label") else "")
-        svg, h = _table(MARGIN + k * (tw + gap), heights[k], title, cols, rows, str(style.get("model") or "")[:26])
+        order = " ".join(str(style[x]) for x in ("maker", "part") if style.get(x))      # what to buy, if known
+        sub = (order or str(style.get("model") or ""))[:30] + ("  (pre-built)" if style.get("prebuilt") else "")
+        svg, h = _table(MARGIN + k * (tw + gap), heights[k], title, cols, rows, sub)
         body.append(svg)
         heights[k] += h + 18
     y = max(heights) + 12

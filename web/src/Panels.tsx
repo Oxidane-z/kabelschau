@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { partOf } from './shelf'
 import {
   type Doc, type Report, type Sel, type Wire,
   type Mapping, WIRE_COLORS, drawnRatio, exitOf, rotate, addSplice, mapPins, patchCable, patchConnector, patchSegment, patchSplice, patchWire,
@@ -26,6 +27,37 @@ function Field({ label, value, onCommit, type = 'text', placeholder }: {
   )
 }
 
+const COLOR_NAMES: Record<string, string> = {
+  BK: 'black', WH: 'white', GY: 'grey', PK: 'pink', RD: 'red', OG: 'orange', YE: 'yellow', GN: 'green',
+  TQ: 'turquoise', BU: 'blue', VT: 'violet', BN: 'brown',
+}
+/** Dark text on light colours, light on dark, so the code stays readable on its own colour. */
+const inkOn = (css: string): string => {
+  const m = /^#([0-9a-f]{6})$/i.exec(css)
+  if (!m) return '#1d232a'
+  const n = parseInt(m[1], 16)
+  return 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255) > 140 ? '#1d232a' : '#fff'
+}
+
+/** Pick a wire colour from the colours themselves, each labelled with its code. */
+function Swatches({ value, onPick }: { value: string | undefined; onPick: (c: string) => void }) {
+  const codes = [...Object.keys(WIRE_COLORS), ...(value && !(value in WIRE_COLORS) ? [value] : [])]
+  return (
+    <div className="field colours">
+      <span>Colour</span>
+      <div className="swatches" role="radiogroup" aria-label="Wire colour">
+        <button type="button" role="radio" aria-checked={!value} className={`swatch none${!value ? ' on' : ''}`}
+                title="No colour" onClick={() => onPick('')}>–</button>
+        {codes.map(c => (
+          <button key={c} type="button" role="radio" aria-checked={value === c} className={`swatch${value === c ? ' on' : ''}`}
+                  title={COLOR_NAMES[c] ? `${c} · ${COLOR_NAMES[c]}` : c}
+                  style={{ background: wireCss(c), color: inkOn(wireCss(c)) }} onClick={() => onPick(c)}>{c.slice(0, 2)}</button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 const num = (v: string): number | undefined => (v === '' || !Number.isFinite(Number(v)) ? undefined : Number(v))
 
 function WireRow({ w, doc, commit, setSel, active }: Common & { w: Wire; active: boolean }) {
@@ -39,14 +71,7 @@ function WireRow({ w, doc, commit, setSel, active }: Common & { w: Wire; active:
       </div>
       <div className="wire-fields" onClick={e => e.stopPropagation()}>
         <Field label="Signal" value={w.signal} onCommit={v => commit(patchWire(doc, w.id, { signal: v }))} />
-        <label className="field">
-          <span>Colour</span>
-          <select value={w.color ?? ''} onChange={e => commit(patchWire(doc, w.id, { color: e.target.value }))}>
-            <option value="">–</option>
-            {Object.keys(WIRE_COLORS).map(c => <option key={c} value={c}>{c}</option>)}
-            {w.color && !(w.color in WIRE_COLORS) && <option value={w.color}>{w.color}</option>}
-          </select>
-        </label>
+        <Swatches value={w.color} onPick={color => commit(patchWire(doc, w.id, { color }))} />
         <Field label="AWG" type="number" value={w.awg} onCommit={v => commit(patchWire(doc, w.id, { awg: num(v) }))} />
       </div>
     </div>
@@ -137,6 +162,7 @@ export function Inspector({ doc, sel, report, commit, setSel, say }: Common & { 
     const k = doc.connectors.find(x => x.id === sel.id)
     if (!k) return <aside className="inspector" />
     const wires = doc.wires.filter(w => pinConnector(w.from) === k.id || pinConnector(w.to) === k.id)
+    const model = doc.styles.find(x => x.id === k.style)
     return (
       <aside className="inspector">
         <h3>Connector {k.id}</h3>
@@ -146,6 +172,14 @@ export function Inspector({ doc, sel, report, commit, setSel, say }: Common & { 
             <option value="">Plain (no picture)</option>
             {doc.styles.map(s => <option key={s.id} value={s.id}>{s.model || s.id}</option>)}
           </select></label>
+        {model && (partOf(model) || model.prebuilt) && (
+          <p className="muted">
+            {partOf(model) && <>Part: <b className="part">{partOf(model)}</b></>}
+            {model.terminal ? <> · terminal {String(model.terminal)}</> : null}
+            {model.mates ? <> · mates with {String(model.mates)}</> : null}
+            {model.prebuilt ? <><br /><span className="note">Bought as a finished cable assembly: its wiring is fixed and cannot be changed by hand.</span></> : null}
+          </p>
+        )}
         {!k.style && (
           <Field label="Pins" type="number" value={pinCount(doc, k)}
                  onCommit={v => { const n = num(v); if (n && n >= 1) commit(patchConnector(doc, k.id, { pincount: Math.floor(n) })) }} />

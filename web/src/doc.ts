@@ -8,6 +8,10 @@ export type Pos = [number, number]
 export interface Style { exit?: Exit;
   id: string; model?: string; pincount?: number
   image?: string; image_size?: [number, number]; pin_at?: Record<string, [number, number]>
+  /** What to order: the maker and its part number; the crimp terminal and mating part if known. */
+  maker?: string; part?: string; terminal?: string; mates?: string
+  /** True if the harness cannot be made by hand: it is bought as a finished cable assembly. */
+  prebuilt?: boolean
   [k: string]: unknown
 }
 export type Exit = 'up' | 'right' | 'down' | 'left'

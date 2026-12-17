@@ -1,0 +1,59 @@
+# The connectors KabelPlot ships with. tools/connectors/build.py turns each one's CAD model into
+# the picture and pin positions of the built-in library (see README.md in this folder).
+#
+#   id            what designs refer to (a style id); never change one that is in use
+#   model         the name shown in the editor
+#   maker, part   manufacturer and its part number for the part a harness maker buys
+#   pins, rows, pitch_mm, row_pitch_mm
+#   terminal, mates   the crimp terminal and the mating part, where known
+#   prebuilt      true if the harness cannot be made by hand: it is bought as a finished cable assembly
+#   photo         a picture to show until there is a model to draw from
+#   view          top/bottom/front/back/left/right in the model's axes (or "vx,vy,vz/ux,uy,uz")
+#   turns         quarter turns clockwise of the picture, so the cable leaves towards `exit`
+#   looking       across (default): the wires run up/down the picture; along: you look into the cavities
+#   pin1          left (default) or right: where pin 1 is in the picture
+#   pin_y         for `across`: how far down the picture the pin marks sit, 0..1
+#   offset_mm     [dx, dy] if the pins are not centred on the housing
+#   numbering     for several rows: rows (default; row 1 left to right, then row 2) or zigzag
+connectors:
+- {id: cs-9f1a27d8, model: "Pico-Lock 1.00 mm, 2 circuits", maker: Molex, part: 503764-0201, family: "Pico-Lock 1.00",
+   pins: 2, pitch_mm: 1.0, terminal: "503765", mates: "503763", view: top, pin_y: 0.6, exit: down, photo: examples/move-iiia/assets/connectors/cs-9f1a27d8-housing.png}
+- {id: cs-b9f167e1, model: "Pico-Lock 1.00 mm, 3 circuits", maker: Molex, part: 503764-0301, family: "Pico-Lock 1.00",
+   pins: 3, pitch_mm: 1.0, terminal: "503765", mates: "503763", view: top, pin_y: 0.6, exit: down, photo: examples/move-iiia/assets/connectors/cs-b9f167e1-housing.png}
+- {id: cs-8634b461, model: "Pico-Lock 1.00 mm, 4 circuits", maker: Molex, part: 503764-0401, family: "Pico-Lock 1.00",
+   pins: 4, pitch_mm: 1.0, terminal: "503765", mates: "503763", view: top, pin_y: 0.6, exit: down, photo: examples/move-iiia/assets/connectors/cs-8634b461-housing.png}
+- {id: cs-0452e5bb, model: "Pico-Lock 1.00 mm, 5 circuits", maker: Molex, part: 503764-0501, family: "Pico-Lock 1.00",
+   pins: 5, pitch_mm: 1.0, terminal: "503765", mates: "503763", view: top, pin_y: 0.6, exit: down, photo: examples/move-iiia/assets/connectors/cs-0452e5bb-housing.png}
+- {id: cs-6bc3b5bc, model: "Pico-Lock 1.00 mm, 6 circuits", maker: Molex, part: 503764-0601, family: "Pico-Lock 1.00",
+   pins: 6, pitch_mm: 1.0, terminal: "503765", mates: "503763", view: top, pin_y: 0.6, exit: down, photo: examples/move-iiia/assets/connectors/cs-6bc3b5bc-housing.png}
+- {id: cs-68d83ca2, model: "Pico-Lock 1.50 mm, 7 circuits", maker: Molex, part: 504051-0701, family: "Pico-Lock 1.50",
+   pins: 7, pitch_mm: 1.5, terminal: "504052", mates: "504050", view: top, pin_y: 0.6, exit: down, photo: examples/move-iiia/assets/connectors/cs-68d83ca2-housing.png}
+- {id: cs-bec1d5ec, model: "Pico-Lock 2.00 mm, 2 circuits", maker: Molex, part: 205341-0202, family: "Pico-Lock 2.00",
+   pins: 2, pitch_mm: 2.0, terminal: "205342", mates: "205338", view: top, pin_y: 0.6, exit: down, photo: examples/move-iiia/assets/connectors/cs-bec1d5ec-housing.png}
+- {id: cs-0f3be9ee, model: "Pico-Lock 2.00 mm, 6 circuits", maker: Molex, part: 205341-0206, family: "Pico-Lock 2.00",
+   pins: 6, pitch_mm: 2.0, terminal: "205342", mates: "205338", view: top, pin_y: 0.6, exit: down, photo: examples/move-iiia/assets/connectors/cs-0f3be9ee-housing.png}
+- {id: cs-a8970112, model: "Micro-Lock Plus 1.25 mm, 2 circuits, plug", maker: Molex, part: 214525-2021, family: "Micro-Lock Plus 1.25",
+   pins: 2, pitch_mm: 1.25, terminal: "214524", mates: "204532 / 505565", view: top, turns: 2, pin1: right, pin_y: 0.7, exit: down, photo: examples/move-iiia/assets/connectors/cs-a8970112-housing.png}
+- {id: cs-7937f936, model: "Micro-Lock Plus 1.25 mm, 3 circuits, plug", maker: Molex, part: 214525-2031, family: "Micro-Lock Plus 1.25",
+   pins: 3, pitch_mm: 1.25, terminal: "214524", mates: "204532 / 505565", view: top, turns: 2, pin1: right, pin_y: 0.7, exit: down, photo: examples/move-iiia/assets/connectors/cs-7937f936-housing.png}
+- {id: cs-5074e47f, model: "Micro-Lock Plus 1.25 mm, 2 circuits, receptacle", maker: Molex, part: 505565-0201, family: "Micro-Lock Plus 1.25",
+   pins: 2, pitch_mm: 1.25, terminal: "", mates: "214525 / 505567 / 505568", view: bottom, pin1: right, pin_y: 0.7, exit: down, photo: examples/move-iiia/assets/connectors/cs-5074e47f-housing.png}
+- {id: cs-49ef4ebb, model: "Micro-Lock Plus 1.25 mm, 3 circuits, receptacle", maker: Molex, part: 505565-0301, family: "Micro-Lock Plus 1.25",
+   pins: 3, pitch_mm: 1.25, terminal: "", mates: "214525 / 505567 / 505568", view: bottom, pin1: right, pin_y: 0.7, exit: down, photo: examples/move-iiia/assets/connectors/cs-49ef4ebb-housing.png}
+- {id: cs-a531963f, model: "Gecko 1.25 mm, 26 contacts, cable housing with latches", maker: Harwin, part: G125-2042696L0, family: "Gecko G125",
+   pins: 26, rows: 2, pitch_mm: 1.25, row_pitch_mm: 1.25, looking: along, view: front, exit: down, photo: examples/move-iiia/assets/connectors/cs-a531963f-housing.png}
+- {id: cs-39c904ad, model: "Gecko 1.25 mm, 26 contacts, panel mount", maker: Harwin, part: G125-2242696F5, family: "Gecko G125",
+   pins: 26, rows: 2, pitch_mm: 1.25, row_pitch_mm: 1.25, looking: along, view: front, exit: down, photo: examples/move-iiia/assets/connectors/cs-39c904ad-housing.png}
+- {id: cs-e5e128c5, model: "Gecko 1.25 mm, 34 contacts, cable housing with latches", maker: Harwin, part: G125-2043496L0, family: "Gecko G125",
+   pins: 34, rows: 2, pitch_mm: 1.25, row_pitch_mm: 1.25, looking: along, view: front, exit: down, photo: examples/move-iiia/assets/connectors/cs-e5e128c5-housing.png}
+- {id: cs-e1aaeff0, model: "Gecko 1.25 mm, 50 contacts, cable housing with latches", maker: Harwin, part: G125-2045096L0, family: "Gecko G125",
+   pins: 50, rows: 2, pitch_mm: 1.25, row_pitch_mm: 1.25, looking: along, view: front, exit: down, photo: examples/move-iiia/assets/connectors/cs-e1aaeff0-housing.png}
+- {id: cs-5b88b5da, model: "AcceleRate cable, 2 differential pairs", maker: Samtec, family: AcceleRate, pins: 4, prebuilt: true,
+   mates: AMF6-02-S-RA-TR, note: "Bought as a finished cable assembly; its part number is not known yet.", photo: examples/move-iiia/assets/connectors/cs-5b88b5da-housing.png}
+- {id: cs-2502ea23, model: "AcceleRate cable, 8 differential pairs", maker: Samtec, part: ARC6-08-xx.x-LU-LU-3-1, family: AcceleRate, pins: 16, prebuilt: true,
+   mates: ARF6-08-S-RA-TR, note: "Bought as a finished cable assembly; xx.x is its length in inches.", photo: examples/move-iiia/assets/connectors/cs-2502ea23-housing.png}
+- {id: cs-b7aea173, model: "MMCX, right angle", family: RF coax, pins: 1, photo: examples/move-iiia/assets/connectors/cs-b7aea173-housing.png}
+- {id: cs-5ab04926, model: "MMCX, straight", family: RF coax, pins: 1, photo: examples/move-iiia/assets/connectors/cs-5ab04926-housing.png}
+- {id: cs-e8944dec, model: "MCX, right angle", family: RF coax, pins: 1, photo: examples/move-iiia/assets/connectors/cs-e8944dec-housing.png}
+- {id: cs-edd06fbe, model: "MCX, straight", family: RF coax, pins: 1, photo: examples/move-iiia/assets/connectors/cs-edd06fbe-housing.png}
+- {id: cs-71554b88, model: "UMRF", family: RF coax, pins: 1, photo: examples/move-iiia/assets/connectors/cs-71554b88-housing.png}

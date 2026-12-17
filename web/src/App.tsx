@@ -21,6 +21,14 @@ export function App() {
   const [library, setLibrary] = useState(false)
   const [toast, setToast] = useState('')
   const [showPins, setShowPins] = useState(true)
+  const [theme, setTheme] = useState<'light' | 'dark'>(() => {
+    const saved = localStorage.getItem('kabelplot.theme')
+    return saved === 'dark' || saved === 'light' ? saved : window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+  })
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme
+    localStorage.setItem('kabelplot.theme', theme)
+  }, [theme])
   const [mine, setMineState] = useState(loadLibrary)   // connector models kept for every design
   const setMine = (list: typeof mine) => {
     setMineState(list)
@@ -175,6 +183,7 @@ export function App() {
           <button onClick={() => fit()} title="Show the whole harness (F)">Fit</button>
           <button className={showPins ? 'on' : ''} onClick={() => setShowPins(!showPins)} aria-pressed={showPins}
                   title="Show every connector's pin table, or only the selected one's">Pin tables</button>
+          <button onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} aria-pressed={theme === 'dark'} title="Switch between the light and the dark look">{theme === 'dark' ? 'Light' : 'Dark'}</button>
         </div>
         <input ref={file} type="file" accept=".yaml,.yml" hidden
                onChange={e => { void onImport(e.target.files?.[0]); e.target.value = '' }} />

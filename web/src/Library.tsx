@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { type Doc, type Exit, type Style, addStyle, patchStyle, removeStyle } from './doc'
-import { BUILTIN, type Builtin, fromBuiltin, libraryFromYaml, libraryToYaml, readImage, withStyle } from './shelf'
+import { BUILTIN, type Builtin, fromBuiltin, partOf, libraryFromYaml, libraryToYaml, readImage, withStyle } from './shelf'
 import { download } from './store'
 
 /** The connector library: models with a picture and the position of every pin on it. */
@@ -102,7 +102,7 @@ export function Library({ doc, commit, onClose, say, mine, setMine }: {
             {BUILTIN.map(b => (
               <button key={b.id} onClick={() => void takeBuiltin(b)} title="Add to this design">
                 {b.url ? <img src={b.url} alt="" loading="lazy" /> : <span className="noimg" />}
-                <span>{b.model}<small>{b.pincount} pins{inDesign(b.id) ? ' · in design' : ''}</small></span>
+                <span>{b.model}<small>{partOf(b) || `${b.pincount} pins`}{b.prebuilt ? ' · pre-built' : ''}{inDesign(b.id) ? ' · in design' : ''}</small></span>
               </button>
             ))}
           </nav>
@@ -117,6 +117,12 @@ export function Library({ doc, commit, onClose, say, mine, setMine }: {
                 <label className="field"><span>Pins</span>
                   <input type="number" min={1} max={200} value={n}
                          onChange={e => patch({ pincount: Math.max(1, Math.min(200, Math.floor(Number(e.target.value)) || 1)) })} /></label>
+                <label className="field"><span>Maker</span>
+                  <input value={String(style.maker ?? '')} placeholder="e.g. Molex" onChange={e => patch({ maker: e.target.value || undefined })} /></label>
+                <label className="field"><span>Part number</span>
+                  <input value={String(style.part ?? '')} placeholder="what to order" onChange={e => patch({ part: e.target.value || undefined })} /></label>
+                <label className="check inline" title="The harness cannot be made or changed by hand: it is bought as a finished cable assembly">
+                  <input type="checkbox" checked={!!style.prebuilt} onChange={e => patch({ prebuilt: e.target.checked || undefined })} /> Pre-built cable only</label>
                 <label className="field" title="The side of the picture the cable comes out of"><span>Cable leaves</span>
                   <select value={style.exit ?? ''} onChange={e => patch({ exit: (e.target.value || undefined) as Exit | undefined })}>
                     <option value="">Not set</option><option value="up">Top</option><option value="right">Right</option>

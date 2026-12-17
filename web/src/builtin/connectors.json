@@ -1,0 +1,558 @@
+[
+ {
+  "id": "cs-9f1a27d8",
+  "model": "Pico-Lock 1.00 mm, 2 circuits",
+  "pincount": 2,
+  "maker": "Molex",
+  "part": "503764-0201",
+  "family": "Pico-Lock 1.00",
+  "pitch_mm": 1.0,
+  "terminal": "503765",
+  "mates": "503763",
+  "image": "cs-9f1a27d8.png",
+  "image_size": [
+   640,
+   534
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.4311,
+    0.5893
+   ],
+   "2": [
+    0.5689,
+    0.5893
+   ]
+  }
+ },
+ {
+  "id": "cs-b9f167e1",
+  "model": "Pico-Lock 1.00 mm, 3 circuits",
+  "pincount": 3,
+  "maker": "Molex",
+  "part": "503764-0301",
+  "family": "Pico-Lock 1.00",
+  "pitch_mm": 1.0,
+  "terminal": "503765",
+  "mates": "503763",
+  "image": "cs-b9f167e1.png",
+  "image_size": [
+   640,
+   472
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.3804,
+    0.5871
+   ],
+   "2": [
+    0.5,
+    0.5871
+   ],
+   "3": [
+    0.6196,
+    0.5871
+   ]
+  }
+ },
+ {
+  "id": "cs-8634b461",
+  "model": "Pico-Lock 1.00 mm, 4 circuits",
+  "pincount": 4,
+  "maker": "Molex",
+  "part": "503764-0401",
+  "family": "Pico-Lock 1.00",
+  "pitch_mm": 1.0,
+  "terminal": "503765",
+  "mates": "503763",
+  "image": "cs-8634b461.png",
+  "image_size": [
+   640,
+   424
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.3414,
+    0.5856
+   ],
+   "2": [
+    0.4471,
+    0.5856
+   ],
+   "3": [
+    0.5529,
+    0.5856
+   ],
+   "4": [
+    0.6586,
+    0.5856
+   ]
+  }
+ },
+ {
+  "id": "cs-0452e5bb",
+  "model": "Pico-Lock 1.00 mm, 5 circuits",
+  "pincount": 5,
+  "maker": "Molex",
+  "part": "503764-0501",
+  "family": "Pico-Lock 1.00",
+  "pitch_mm": 1.0,
+  "terminal": "503765",
+  "mates": "503763",
+  "image": "cs-0452e5bb.png",
+  "image_size": [
+   640,
+   385
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.3106,
+    0.5856
+   ],
+   "2": [
+    0.4053,
+    0.5856
+   ],
+   "3": [
+    0.5,
+    0.5856
+   ],
+   "4": [
+    0.5947,
+    0.5856
+   ],
+   "5": [
+    0.6894,
+    0.5856
+   ]
+  }
+ },
+ {
+  "id": "cs-6bc3b5bc",
+  "model": "Pico-Lock 1.00 mm, 6 circuits",
+  "pincount": 6,
+  "maker": "Molex",
+  "part": "503764-0601",
+  "family": "Pico-Lock 1.00",
+  "pitch_mm": 1.0,
+  "terminal": "503765",
+  "mates": "503763",
+  "image": "cs-6bc3b5bc.png",
+  "image_size": [
+   640,
+   355
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.2856,
+    0.5829
+   ],
+   "2": [
+    0.3714,
+    0.5829
+   ],
+   "3": [
+    0.4571,
+    0.5829
+   ],
+   "4": [
+    0.5429,
+    0.5829
+   ],
+   "5": [
+    0.6286,
+    0.5829
+   ],
+   "6": [
+    0.7144,
+    0.5829
+   ]
+  }
+ },
+ {
+  "id": "cs-68d83ca2",
+  "model": "Pico-Lock 1.50 mm, 7 circuits",
+  "pincount": 7,
+  "maker": "Molex",
+  "part": "504051-0701",
+  "family": "Pico-Lock 1.50",
+  "pitch_mm": 1.5,
+  "terminal": "504052",
+  "mates": "504050",
+  "image": "cs-68d83ca2.png",
+  "image_size": [
+   640,
+   316
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.2169,
+    0.5813
+   ],
+   "2": [
+    0.3113,
+    0.5813
+   ],
+   "3": [
+    0.4056,
+    0.5813
+   ],
+   "4": [
+    0.5,
+    0.5813
+   ],
+   "5": [
+    0.5944,
+    0.5813
+   ],
+   "6": [
+    0.6887,
+    0.5813
+   ],
+   "7": [
+    0.7831,
+    0.5813
+   ]
+  }
+ },
+ {
+  "id": "cs-bec1d5ec",
+  "model": "Pico-Lock 2.00 mm, 2 circuits",
+  "pincount": 2,
+  "maker": "Molex",
+  "part": "205341-0202",
+  "family": "Pico-Lock 2.00",
+  "pitch_mm": 2.0,
+  "terminal": "205342",
+  "mates": "205338",
+  "image": "cs-bec1d5ec.png",
+  "image_size": [
+   596,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.3946,
+    0.5909
+   ],
+   "2": [
+    0.6057,
+    0.5909
+   ]
+  }
+ },
+ {
+  "id": "cs-0f3be9ee",
+  "model": "Pico-Lock 2.00 mm, 6 circuits",
+  "pincount": 6,
+  "maker": "Molex",
+  "part": "205341-0206",
+  "family": "Pico-Lock 2.00",
+  "pitch_mm": 2.0,
+  "terminal": "205342",
+  "mates": "205338",
+  "image": "cs-0f3be9ee.png",
+  "image_size": [
+   640,
+   383
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.2254,
+    0.5852
+   ],
+   "2": [
+    0.3352,
+    0.5852
+   ],
+   "3": [
+    0.4451,
+    0.5852
+   ],
+   "4": [
+    0.5549,
+    0.5852
+   ],
+   "5": [
+    0.6648,
+    0.5852
+   ],
+   "6": [
+    0.7746,
+    0.5852
+   ]
+  }
+ },
+ {
+  "id": "cs-a8970112",
+  "model": "Micro-Lock Plus 1.25 mm, 2 circuits, plug",
+  "pincount": 2,
+  "maker": "Molex",
+  "part": "214525-2021",
+  "family": "Micro-Lock Plus 1.25",
+  "pitch_mm": 1.25,
+  "terminal": "214524",
+  "mates": "204532 / 505565",
+  "image": "cs-a8970112.png",
+  "image_size": [
+   355,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.5754,
+    0.6818
+   ],
+   "2": [
+    0.4259,
+    0.6818
+   ]
+  }
+ },
+ {
+  "id": "cs-7937f936",
+  "model": "Micro-Lock Plus 1.25 mm, 3 circuits, plug",
+  "pincount": 3,
+  "maker": "Molex",
+  "part": "214525-2031",
+  "family": "Micro-Lock Plus 1.25",
+  "pitch_mm": 1.25,
+  "terminal": "214524",
+  "mates": "204532 / 505565",
+  "image": "cs-7937f936.png",
+  "image_size": [
+   409,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.6292,
+    0.6818
+   ],
+   "2": [
+    0.4994,
+    0.6818
+   ],
+   "3": [
+    0.3697,
+    0.6818
+   ]
+  }
+ },
+ {
+  "id": "cs-5074e47f",
+  "model": "Micro-Lock Plus 1.25 mm, 2 circuits, receptacle",
+  "pincount": 2,
+  "maker": "Molex",
+  "part": "505565-0201",
+  "family": "Micro-Lock Plus 1.25",
+  "pitch_mm": 1.25,
+  "mates": "214525 / 505567 / 505568",
+  "image": "cs-5074e47f.png",
+  "image_size": [
+   487,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.6228,
+    0.6818
+   ],
+   "2": [
+    0.378,
+    0.6818
+   ]
+  }
+ },
+ {
+  "id": "cs-49ef4ebb",
+  "model": "Micro-Lock Plus 1.25 mm, 3 circuits, receptacle",
+  "pincount": 3,
+  "maker": "Molex",
+  "part": "505565-0301",
+  "family": "Micro-Lock Plus 1.25",
+  "pitch_mm": 1.25,
+  "mates": "214525 / 505567 / 505568",
+  "image": "cs-49ef4ebb.png",
+  "image_size": [
+   607,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.6961,
+    0.6818
+   ],
+   "2": [
+    0.4997,
+    0.6818
+   ],
+   "3": [
+    0.3033,
+    0.6818
+   ]
+  }
+ },
+ {
+  "id": "cs-a531963f",
+  "model": "Gecko 1.25 mm, 26 contacts, cable housing with latches",
+  "pincount": 26,
+  "maker": "Harwin",
+  "part": "G125-2042696L0",
+  "family": "Gecko G125",
+  "rows": 2,
+  "pitch_mm": 1.25,
+  "row_pitch_mm": 1.25,
+  "image": "cs-a531963f.png",
+  "image_size": [
+   616,
+   351
+  ]
+ },
+ {
+  "id": "cs-39c904ad",
+  "model": "Gecko 1.25 mm, 26 contacts, panel mount",
+  "pincount": 26,
+  "maker": "Harwin",
+  "part": "G125-2242696F5",
+  "family": "Gecko G125",
+  "rows": 2,
+  "pitch_mm": 1.25,
+  "row_pitch_mm": 1.25,
+  "image": "cs-39c904ad.png",
+  "image_size": [
+   625,
+   250
+  ]
+ },
+ {
+  "id": "cs-e5e128c5",
+  "model": "Gecko 1.25 mm, 34 contacts, cable housing with latches",
+  "pincount": 34,
+  "maker": "Harwin",
+  "part": "G125-2043496L0",
+  "family": "Gecko G125",
+  "rows": 2,
+  "pitch_mm": 1.25,
+  "row_pitch_mm": 1.25,
+  "image": "cs-e5e128c5.png",
+  "image_size": [
+   570,
+   349
+  ]
+ },
+ {
+  "id": "cs-e1aaeff0",
+  "model": "Gecko 1.25 mm, 50 contacts, cable housing with latches",
+  "pincount": 50,
+  "maker": "Harwin",
+  "part": "G125-2045096L0",
+  "family": "Gecko G125",
+  "rows": 2,
+  "pitch_mm": 1.25,
+  "row_pitch_mm": 1.25,
+  "image": "cs-e1aaeff0.png",
+  "image_size": [
+   643,
+   343
+  ]
+ },
+ {
+  "id": "cs-5b88b5da",
+  "model": "AcceleRate cable, 2 differential pairs",
+  "pincount": 4,
+  "maker": "Samtec",
+  "family": "AcceleRate",
+  "mates": "AMF6-02-S-RA-TR",
+  "prebuilt": true,
+  "note": "Bought as a finished cable assembly; its part number is not known yet.",
+  "image": "cs-5b88b5da.png",
+  "image_size": [
+   240,
+   180
+  ]
+ },
+ {
+  "id": "cs-2502ea23",
+  "model": "AcceleRate cable, 8 differential pairs",
+  "pincount": 16,
+  "maker": "Samtec",
+  "part": "ARC6-08-xx.x-LU-LU-3-1",
+  "family": "AcceleRate",
+  "mates": "ARF6-08-S-RA-TR",
+  "prebuilt": true,
+  "note": "Bought as a finished cable assembly; xx.x is its length in inches.",
+  "image": "cs-2502ea23.png",
+  "image_size": [
+   277,
+   226
+  ]
+ },
+ {
+  "id": "cs-b7aea173",
+  "model": "MMCX, right angle",
+  "pincount": 1,
+  "family": "RF coax",
+  "image": "cs-b7aea173.png",
+  "image_size": [
+   274,
+   265
+  ]
+ },
+ {
+  "id": "cs-5ab04926",
+  "model": "MMCX, straight",
+  "pincount": 1,
+  "family": "RF coax",
+  "image": "cs-5ab04926.png",
+  "image_size": [
+   277,
+   280
+  ]
+ },
+ {
+  "id": "cs-e8944dec",
+  "model": "MCX, right angle",
+  "pincount": 1,
+  "family": "RF coax",
+  "image": "cs-e8944dec.png",
+  "image_size": [
+   288,
+   283
+  ]
+ },
+ {
+  "id": "cs-edd06fbe",
+  "model": "MCX, straight",
+  "pincount": 1,
+  "family": "RF coax",
+  "image": "cs-edd06fbe.png",
+  "image_size": [
+   403,
+   361
+  ]
+ },
+ {
+  "id": "cs-71554b88",
+  "model": "UMRF",
+  "pincount": 1,
+  "family": "RF coax",
+  "image": "cs-71554b88.png",
+  "image_size": [
+   289,
+   288
+  ]
+ }
+]

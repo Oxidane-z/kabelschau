@@ -70,7 +70,8 @@ kabelplot draw    examples/branch-demo/harness.yaml -o harness.svg
 with segments, drag from pin to pin to wire them (or wire two connectors 1 to 1 or 1 to N in one
 step). A connector model can carry a photo or render with each pin marked on it, so selecting a pin
 shows where it is on the real part. Models can be kept in a library that every design in the
-browser shares (and exported to a file), and a set of common connectors is built in. **Drawing**
+browser shares (and exported to a file), and a set of common connectors is built in, drawn from the
+manufacturers' CAD models with their part numbers (see [tools/connectors](tools/connectors/README.md)). There is a light and a dark look. **Drawing**
 saves the manufacturing drawing as SVG; **Print** opens it to print or save as PDF. It is a static app — the Python model above runs
 in the browser through Pyodide, so there is no server and a design never leaves your machine.
 

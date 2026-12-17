@@ -1,0 +1,962 @@
+# content/cables.yaml - cable / harness plan.
+# Written by BOTH tools/cables-to-yaml.py (imports + MERGES from reference/KablePlan
+# MOVE-IIIa.xlsx) and the Build Studio harness app (authoritative editor).
+# `node:` on each endpoint (from/to) maps its SYSTEM to a BUILD-TREE group id (a build.yaml
+# group id, nd-…), NOT a cad-reference slug. `at:` = the build node that installs the cable
+# (defaults to the lowest common ancestor of from/to). ~ = not yet mapped. `status` is a
+# controlled vocabulary (not-started/arrived/to-crimp/crimped-1side/crimped/installed).
+
+types:
+  - { name: "1.5mm Picolock", spec: "https://www.buerklin.com/de/p/habia-cable/isolierte-litzen/412002419/91F6506/" }
+  - { name: "1mm picolock", spec: "https://www.buerklin.com/de/p/kabeltronik/isolierte-litzen/570702801/92F245/" }
+  - { name: "2mm Picolock", spec: "" }
+
+connectors:
+  - id: c-32e9a9a0
+    designator: CDH
+    style_ref: cs-e5e128c5
+  - id: c-4b98f0d0
+    designator: HDRM SP BP X+
+    style_ref: cs-8634b461
+  - id: c-3bf0151b
+    designator: HDRM SP BP X-
+    style_ref: cs-8634b461
+  - id: c-68a21be8
+    designator: S-Band Satnogs Comms
+    style_ref: cs-5ab04926
+  - id: c-c9a25135
+    designator: S-Band Antenna
+    style_ref: cs-a2613c85
+  - id: c-56b7e616
+    designator: S-Band Satnogs Comms
+    style_ref: cs-5ab04926
+  - id: c-5f0ba282
+    designator: S-Band Antenna
+    style_ref: cs-a2613c85
+  - id: c-aa0a7041
+    designator: S-Band Satnogs Comms
+    style_ref: cs-5b88b5da
+  - id: c-d64f9c6b
+    designator: CDH
+    style_ref: cs-5b88b5da
+  - id: c-bc31cd4a
+    designator: AX100
+    style_ref: cs-e8944dec
+  - id: c-a964ca30
+    designator: UHF Antenna Splitter
+    style_ref: cs-b7aea173
+  - id: c-830abe37
+    designator: UHF Antenna Splitter
+    style_ref: cs-0452e5bb
+  - id: c-137ac9e2
+    designator: CDH
+    style_ref: cs-0452e5bb
+  - id: c-d06e60bc
+    designator: UHF Antenna Splitter
+    style_ref: cs-71554b88
+  - id: c-57df4cd3
+    designator: UHF Antenna Splitter
+    style_ref: cs-71554b88
+  - id: c-92c2fce9
+    designator: UHF Antenna Splitter
+    style_ref: cs-71554b88
+  - id: c-59cfe3b4
+    designator: UHF Antenna Splitter
+    style_ref: cs-71554b88
+  - id: c-d5a17e81
+    designator: CDH
+    style_ref: cs-b7aea173
+  - id: c-cdf1b661
+    designator: GNSS Antenna
+    style_ref: cs-b7aea173
+  - id: c-73d4cff8
+    designator: HDRM SP DEDRA X+
+    style_ref: cs-8634b461
+  - id: c-8389b7fc
+    designator: HDRM SP DEDRA X-
+    style_ref: cs-8634b461
+  - id: c-a737293d
+    designator: HDRM Ant X+ Y+
+    style_ref: cs-8634b461
+  - id: c-03663f94
+    designator: HDRM Ant X- Y+
+    style_ref: cs-8634b461
+  - id: c-a50387f6
+    designator: HDRM Ant X- Y-
+    style_ref: cs-8634b461
+  - id: c-3e3e951c
+    designator: Temp Sensor
+    style_ref: cs-8634b461
+  - id: c-56cb3908
+    designator: Temp Sensor
+    style_ref: cs-8634b461
+  - id: c-cd97ffd0
+    designator: CDH
+    style_ref: cs-e1aaeff0
+  - id: c-928efeee
+    designator: Temp Sensor
+    style_ref: cs-8634b461
+  - id: c-4981ae50
+    designator: Battery Boards
+    style_ref: cs-6bc3b5bc
+  - id: c-acdfd8d4
+    designator: Battery Board Second PCB
+    style_ref: cs-6bc3b5bc
+  - id: c-b00a1dbc
+    designator: Battery Boards
+    style_ref: cs-8634b461
+  - id: c-bad647c5
+    designator: Battery Board Second PCB
+    style_ref: cs-8634b461
+  - id: c-b8bec554
+    designator: PL SB
+    style_ref: cs-2502ea23
+  - id: c-43495acd
+    designator: DEDRA FEED
+    style_ref: cs-2502ea23
+  - id: c-2105689a
+    designator: TOSS
+    style_ref: cs-68d83ca2
+  - id: c-3ea4024a
+    designator: PL SB
+    style_ref: cs-8634b461
+  - id: c-80ded4cf
+    designator: PL SB
+    style_ref: cs-68d83ca2
+  - id: c-7997f93d
+    designator: SSTV ESP
+    style_ref: cs-8634b461
+  - id: c-a6aaf3ff
+    designator: PL SB
+    style_ref: cs-6bc3b5bc
+  - id: c-ad6ff87e
+    designator: SSTV ESP
+    style_ref: cs-6bc3b5bc
+  - id: c-cffaa648
+    designator: PL SB
+    style_ref: cs-b7aea173
+  - id: c-c157daf6
+    designator: SSTV Antenna
+    style_ref: cs-b7aea173
+  - id: c-d9534f73
+    designator: PL SB
+    style_ref: cs-6bc3b5bc
+  - id: c-2e32c72c
+    designator: SSTV Antenna
+    style_ref: cs-6bc3b5bc
+  - id: c-7c2acc4d
+    designator: ADCS SB
+    style_ref: cs-9f1a27d8
+  - id: c-41f7cb8f
+    designator: MQT 1
+    style_ref: cs-9f1a27d8
+  - id: c-ea7f5e1b
+    designator: MQT 2
+    style_ref: cs-9f1a27d8
+  - id: c-16153f01
+    designator: ADCS SB
+    style_ref: cs-9f1a27d8
+  - id: c-8fe70c97
+    designator: MQT 3
+    style_ref: cs-9f1a27d8
+  - id: c-f2952a44
+    designator: ADCS SB
+    style_ref: cs-8634b461
+  - id: c-18faf19c
+    designator: GNSS Antenna
+    style_ref: cs-8634b461
+  - id: c-edf25236
+    designator: ADCS SB
+    style_ref: cs-8634b461
+  - id: c-172e7ff4
+    designator: GNSS Antenna
+    style_ref: cs-8634b461
+  - id: c-85f009aa
+    designator: ADCS SB
+    style_ref: cs-6bc3b5bc
+  - id: c-1eac70bb
+    designator: Sun Sensor 1 (GNSS PCB)
+    style_ref: cs-6bc3b5bc
+  - id: c-6a447699
+    designator: ADCS SB
+    style_ref: cs-6bc3b5bc
+  - id: c-dfa7910c
+    designator: Sun Sensor 2 (Y+ Panel)
+    style_ref: cs-6bc3b5bc
+  - id: c-990c5e38
+    designator: ADCS SB
+    style_ref: cs-6bc3b5bc
+  - id: c-65faf929
+    designator: Sun Sensor 3 (Y- Panel)
+    style_ref: cs-6bc3b5bc
+  - id: c-e900e119
+    designator: ADCS SB
+    style_ref: cs-6bc3b5bc
+  - id: c-e1f805e4
+    designator: Sun Sensor 4 (X+)
+    style_ref: cs-6bc3b5bc
+  - id: c-c410fbd3
+    designator: ADCS SB
+    style_ref: cs-6bc3b5bc
+  - id: c-40d82b67
+    designator: Sun Sensor 5 (X-)
+    style_ref: cs-6bc3b5bc
+  - id: c-384336c5
+    designator: BP
+    style_ref: cs-0f3be9ee
+  - id: c-549259fa
+    designator: Solar Pannel Y-
+    style_ref: cs-0f3be9ee
+  - id: c-62fd8762
+    designator: BP
+    style_ref: cs-0f3be9ee
+  - id: c-1940ac18
+    designator: Solar Pannel Y+
+    style_ref: cs-0f3be9ee
+  - id: c-f1829a4b
+    designator: BP
+    style_ref: cs-bec1d5ec
+  - id: c-0c0889b2
+    designator: Solar Pannel X-
+    style_ref: cs-bec1d5ec
+  - id: c-2387f2c2
+    designator: BP
+    style_ref: cs-b9f167e1
+  - id: c-c88bdd88
+    designator: DP Switch Y+
+    style_ref: cs-b9f167e1
+  - id: c-5e8e7cc8
+    designator: BP
+    style_ref: cs-b9f167e1
+  - id: c-981c0f29
+    designator: DP Switch Y-
+    style_ref: cs-b9f167e1
+  - id: c-3b13559e
+    designator: SSTV ESP
+    style_ref: cs-8634b461
+  - id: c-56a4c566
+    designator: Thermal Camera PCB
+    style_ref: cs-8634b461
+  - id: c-4f88082b
+    designator: SSTV ESP
+    style_ref: cs-6bc3b5bc
+  - id: c-b3598bcf
+    designator: Thermal Camera PCB
+    style_ref: cs-8634b461
+  - id: c-5114d8dd
+    designator: Solar Pannel Y - Deployebill
+    style_ref: cs-8634b461
+  - id: c-bfee80c4
+    designator: Solar Pannel Y -
+    style_ref: cs-8634b461
+  - id: c-96d8b18f
+    designator: Solar Pannel Y - Deployebill
+    style_ref: cs-8634b461
+  - id: c-83d2220f
+    designator: Solar Pannel Y +
+    style_ref: cs-8634b461
+  - id: c-4cc98692
+    designator: Solar Pannel Y + Deployebill
+    style_ref: cs-8634b461
+  - id: c-f525d3bc
+    designator: Solar Pannel Y +
+    style_ref: cs-8634b461
+  - id: c-866b6d6c
+    designator: Solar Pannel Y + Deployebill
+    style_ref: cs-8634b461
+  - id: c-e1e1c7fa
+    designator: Sun Sensor GNSS
+    style_ref: cs-6bc3b5bc
+  - id: c-5511b80a
+    designator: GNSS PCB
+    style_ref: cs-6bc3b5bc
+  - id: c-229c7838
+    designator: Sun Sensor Y+
+    style_ref: cs-6bc3b5bc
+  - id: c-d61e5a0b
+    designator: Solar Panel Y+
+    style_ref: cs-6bc3b5bc
+  - id: c-ccd52b8a
+    designator: Sun Sensor Y-
+    style_ref: cs-6bc3b5bc
+  - id: c-101d6106
+    designator: Solar Panel Y-
+    style_ref: cs-6bc3b5bc
+  - id: c-e1ec2e9f
+    designator: HDRM Ant X+ Y-
+    style_ref: cs-8634b461
+
+cables:
+  - id: "K01"
+    from: { system: "S-Band Satnogs Comms", connector: "MMCX", node: "pt-f020542a", cref: "c-68a21be8" }
+    to:   { system: "S-Band Antenna", connector: "UMP-U3", node: "pt-8d80594a", cref: "c-c9a25135" }
+    length_mm: 130
+    signal: "Sending RF"
+    comment: "UMP-U3 is in cleanromm must be adopted to MMCX"
+    status: "not-started"
+    wires:
+      - {  }
+  - id: "K02"
+    from: { system: "S-Band Satnogs Comms", connector: "MMCX", node: "pt-f020542a", cref: "c-56b7e616" }
+    to:   { system: "S-Band Antenna", connector: "UMP-U3", node: "pt-8d80594a", cref: "c-5f0ba282" }
+    length_mm: 110
+    signal: "Resifing RF"
+    comment: "UMP-U3 is in cleanromm must be adopted to MMCX"
+    status: "not-started"
+    wires:
+      - {  }
+  - id: "K03"
+    from: { system: "S-Band Satnogs Comms", connector: "AMF6-02-S-RA-TR", node: "pt-f020542a", cref: "c-aa0a7041" }
+    to:   { system: "CDH", connector: "AMF6-02-S-RA-TR", node: "pt-f242a51d", cref: "c-d64f9c6b" }
+    signal: "Data Conection Comms"
+    comment: "Is in cave in Samtec box 2 versionen"
+    status: "arrived"
+    fold: true
+    wires:
+      - {  }
+      - {  }
+      - {  }
+      - {  }
+  - id: "K04"
+    from: { system: "AX100", connector: "MCX", node: "pt-4ead42b3", cref: "c-bc31cd4a" }
+    to:   { system: "UHF Antenna Splitter", connector: "MMCX", node: "pt-39bbfd40", cref: "c-a964ca30" }
+    length_mm: 150
+    signal: "RX/TX RF"
+    comment: "450MHz"
+    status: "not-started"
+    wires:
+      - {  }
+  - id: "K05"
+    from: { system: "UHF Antenna Splitter", connector: "Pico-Lock 1mm 5c", node: "pt-39bbfd40", cref: "c-830abe37" }
+    to:   { system: "CDH", connector: "Pico-Lock 1mm 5c", node: "pt-f242a51d", cref: "c-137ac9e2" }
+    length_mm: 85
+    type: "1mm picolock"
+    signal: "Antenna Deplyoment Switch"
+    comment: "standrt 1 to 5 cabel"
+    status: "crimped-1side"
+    wires:
+      - {  }
+      - {  }
+      - {  }
+      - {  }
+      - {  }
+  - id: "K06"
+    from: { system: "UHF Antenna Splitter", connector: "UMRF", node: "pt-39bbfd40", cref: "c-d06e60bc" }
+    to:   { system: "Antenna 1", connector: "Soldert", node: "nd-cfd3c55c#1" }
+    length_mm: 65
+    signal: "Antennen verbindung"
+    status: "arrived"
+    wires:
+      - {  }
+  - id: "K07"
+    from: { system: "UHF Antenna Splitter", connector: "UMRF", node: "pt-39bbfd40", cref: "c-57df4cd3" }
+    to:   { system: "Antenna 2", connector: "Soldert", node: "nd-465414cf#1" }
+    length_mm: 65
+    signal: "Antennen verbindung"
+    status: "arrived"
+    wires:
+      - {  }
+  - id: "K08"
+    from: { system: "UHF Antenna Splitter", connector: "UMRF", node: "pt-39bbfd40", cref: "c-92c2fce9" }
+    to:   { system: "Antenna 3", connector: "Soldert", node: "nd-cfd3c55c#2" }
+    length_mm: 65
+    signal: "Antennen verbindung"
+    status: "arrived"
+    wires:
+      - {  }
+  - id: "K09"
+    from: { system: "UHF Antenna Splitter", connector: "UMRF", node: "pt-39bbfd40", cref: "c-59cfe3b4" }
+    to:   { system: "Antenna 4", connector: "Soldert", node: "nd-465414cf#2" }
+    length_mm: 65
+    signal: "Antennen verbindung"
+    status: "arrived"
+    wires:
+      - {  }
+  - id: "K10"
+    from: { system: "CDH", connector: "MMCX", node: "pt-f242a51d", cref: "c-d5a17e81" }
+    to:   { system: "GNSS Antenna", connector: "MMCX", node: "pt-ae56b9a3", cref: "c-cdf1b661" }
+    length_mm: 304.8
+    signal: "Coax GNSS"
+    harness: "https://www.digikey.com/en/products/detail/amphenol-rf/265104-08-12-00/4948308?s=N4IgTCBcDaIIIGEAaYCsqDsBaAcgERAF0BfIA"
+    comment: "FM kabel in FM kabel Box"
+    status: "arrived"
+    wires:
+      - {  }
+  - id: "K11"
+    from: { system: "CDH", connector: "G125-MH13405L3P", node: "pt-f242a51d", cref: "c-32e9a9a0" }
+    to:   { system: "HDRM SP BP X+", connector: "8 * Pico-Lock 1mm 4c", node: "pt-ac6a6e04#1", cref: "c-4b98f0d0" }
+    length_mm: 75
+    awg: 28
+    type: "1mm picolock"
+    harness: "https://warr-move.365.altium.com/designs/71216121-9EF3-475C-8477-03AFB61E9485?activeDocumentId=Harness20Wiring20Diagram2.WirDoc&activeView=Wiring#design"
+    comment: "baised on harwin cabel"
+    status: "to-crimp"
+    wires:
+      - { from_pin: 1, to_pin: 1 }
+      - { from_pin: 2, to_pin: 3 }
+      - { from_pin: 3, to_pin: 2 }
+      - { from_pin: 4, to_pin: 4 }
+  - id: "K12"
+    from: { system: "CDH", connector: "G125-MH13405L3P", node: "pt-f242a51d", cref: "c-32e9a9a0" }
+    to:   { system: "HDRM SP BP X-", connector: "8 * Pico-Lock 1mm 4c", node: "pt-ac6a6e04#2", cref: "c-3bf0151b" }
+    length_mm: 190
+    awg: 28
+    type: "1mm picolock"
+    harness: "https://warr-move.365.altium.com/designs/71216121-9EF3-475C-8477-03AFB61E9485?activeDocumentId=Harness20Wiring20Diagram2.WirDoc&activeView=Wiring#design"
+    comment: "baised on harwin cabel"
+    status: "to-crimp"
+    wires:
+      - { from_pin: 5, to_pin: 1 }
+      - { from_pin: 6, to_pin: 2 }
+      - { from_pin: 7, to_pin: 3 }
+      - { from_pin: 8, to_pin: 4 }
+  - id: "K13"
+    from: { system: "CDH", connector: "G125-MH13405L3P", node: "pt-f242a51d", cref: "c-32e9a9a0" }
+    to:   { system: "HDRM SP DEDRA X+", connector: "8 * Pico-Lock 1mm 4c", node: "pt-28abb2b3#1", cref: "c-73d4cff8" }
+    length_mm: 190
+    awg: 28
+    type: "1mm picolock"
+    harness: "https://warr-move.365.altium.com/designs/71216121-9EF3-475C-8477-03AFB61E9485?activeDocumentId=Harness20Wiring20Diagram2.WirDoc&activeView=Wiring#design"
+    comment: "baised on harwin cabel"
+    status: "to-crimp"
+    wires:
+      - {  }
+      - {  }
+      - {  }
+      - {  }
+  - id: "K14"
+    from: { system: "CDH", connector: "G125-MH13405L3P", node: "pt-f242a51d", cref: "c-32e9a9a0" }
+    to:   { system: "HDRM SP DEDRA X-", connector: "8 * Pico-Lock 1mm 4c", node: "pt-28abb2b3#2", cref: "c-8389b7fc" }
+    length_mm: 250
+    awg: 28
+    type: "1mm picolock"
+    harness: "https://warr-move.365.altium.com/designs/71216121-9EF3-475C-8477-03AFB61E9485?activeDocumentId=Harness20Wiring20Diagram2.WirDoc&activeView=Wiring#design"
+    comment: "baised on harwin cabel"
+    status: "to-crimp"
+    wires:
+      - {  }
+      - {  }
+      - {  }
+      - {  }
+  - id: "K15"
+    from: { system: "CDH", connector: "G125-MH13405L3P", node: "pt-f242a51d", cref: "c-32e9a9a0" }
+    to:   { system: "HDRM Ant X+ Y+", connector: "8 * Pico-Lock 1mm 4c", node: "pt-56d1fe19#1", cref: "c-a737293d" }
+    length_mm: 200
+    awg: 28
+    type: "1mm picolock"
+    harness: "https://warr-move.365.altium.com/designs/71216121-9EF3-475C-8477-03AFB61E9485?activeDocumentId=Harness20Wiring20Diagram2.WirDoc&activeView=Wiring#design"
+    comment: "baised on harwin cabel"
+    status: "to-crimp"
+    wires:
+      - {  }
+      - {  }
+      - {  }
+      - {  }
+  - id: "K16"
+    from: { system: "CDH", connector: "G125-MH13405L3P", node: "pt-f242a51d", cref: "c-32e9a9a0" }
+    to:   { system: "HDRM Ant X+ Y-", connector: "8 * Pico-Lock 1mm 4c", node: "pt-111e1bd0#1", cref: "c-e1ec2e9f" }
+    length_mm: 135
+    awg: 28
+    type: "1mm picolock"
+    harness: "https://warr-move.365.altium.com/designs/71216121-9EF3-475C-8477-03AFB61E9485?activeDocumentId=Harness20Wiring20Diagram2.WirDoc&activeView=Wiring#design"
+    comment: "baised on harwin cabel"
+    status: "to-crimp"
+    wires:
+      - {  }
+      - {  }
+      - {  }
+      - {  }
+  - id: "K17"
+    from: { system: "CDH", connector: "G125-MH13405L3P", node: "pt-f242a51d", cref: "c-32e9a9a0" }
+    to:   { system: "HDRM Ant X- Y+", connector: "8 * Pico-Lock 1mm 4c", node: "pt-56d1fe19#2", cref: "c-03663f94" }
+    length_mm: 175
+    awg: 28
+    type: "1mm picolock"
+    harness: "https://warr-move.365.altium.com/designs/71216121-9EF3-475C-8477-03AFB61E9485?activeDocumentId=Harness20Wiring20Diagram2.WirDoc&activeView=Wiring#design"
+    comment: "baised on harwin cabel"
+    status: "to-crimp"
+    wires:
+      - {  }
+      - {  }
+      - {  }
+      - {  }
+  - id: "K18"
+    from: { system: "CDH", connector: "G125-MH13405L3P", node: "pt-f242a51d", cref: "c-32e9a9a0" }
+    to:   { system: "HDRM Ant X- Y-", connector: "8 * Pico-Lock 1mm 4c", node: "pt-111e1bd0#2", cref: "c-a50387f6" }
+    length_mm: 175
+    awg: 28
+    type: "1mm picolock"
+    harness: "https://warr-move.365.altium.com/designs/71216121-9EF3-475C-8477-03AFB61E9485?activeDocumentId=Harness20Wiring20Diagram2.WirDoc&activeView=Wiring#design"
+    comment: "baised on harwin cabel"
+    status: "to-crimp"
+    wires:
+      - {  }
+      - {  }
+      - {  }
+      - {  }
+  - id: "K19"
+    from: { system: "CDH", connector: "G125-MH15005L3P", node: "pt-f242a51d", cref: "c-cd97ffd0" }
+    to:   { system: "Temp Sensor", connector: "12 * Pico-Lock 1mm 4c", node: "pt-16a9d906#1", cref: "c-3e3e951c" }
+    length_mm: 200
+    awg: 28
+    type: "1mm picolock"
+    harness: "https://warr-move.365.altium.com/designs/AEB3485A-7BC9-4F4F-970C-6E0B26C0301C?activeDocumentId=Temp20Sensor20Harnes.WirDoc&activeView=Wiring#design"
+    status: "to-crimp"
+    wires:
+      - {  }
+      - {  }
+      - {  }
+      - {  }
+  - id: "K20"
+    from: { system: "CDH", connector: "G125-MH15005L3P", node: "pt-f242a51d", cref: "c-cd97ffd0" }
+    to:   { system: "Temp Sensor", connector: "12 * Pico-Lock 1mm 4c", node: "pt-16a9d906#2", cref: "c-56cb3908" }
+    length_mm: 140
+    awg: 28
+    type: "1mm picolock"
+    harness: "https://warr-move.365.altium.com/designs/AEB3485A-7BC9-4F4F-970C-6E0B26C0301C?activeDocumentId=Temp20Sensor20Harnes.WirDoc&activeView=Wiring#design"
+    status: "to-crimp"
+    wires:
+      - {  }
+      - {  }
+      - {  }
+      - {  }
+  - id: "K21"
+    from: { system: "CDH", connector: "G125-MH15005L3P", node: "pt-f242a51d", cref: "c-cd97ffd0" }
+    to:   { system: "Temp Sensor", connector: "12 * Pico-Lock 1mm 4c", node: "pt-05494729", cref: "c-928efeee" }
+    length_mm: 170
+    awg: 28
+    type: "1mm picolock"
+    harness: "https://warr-move.365.altium.com/designs/AEB3485A-7BC9-4F4F-970C-6E0B26C0301C?activeDocumentId=Temp20Sensor20Harnes.WirDoc&activeView=Wiring#design"
+    status: "to-crimp"
+    fold: true
+    twisted: true
+    wires:
+      - {  }
+      - {  }
+      - {  }
+      - {  }
+  - id: "K22"
+    from: { system: "Battery Boards", connector: "Pico-Lock 1mm 6c", node: "pt-b1faa6db", cref: "c-4981ae50" }
+    to:   { system: "Battery Board Second PCB", connector: "Pico-Lock 1mm 6c", node: "pt-daa9dbb3", cref: "c-acdfd8d4" }
+    length_mm: 47
+    awg: 28
+    type: "1mm picolock"
+    harness: "! 1 to 1 cabel (not standart)"
+    status: "crimped-1side"
+    wires:
+      - {  }
+      - {  }
+      - {  }
+      - {  }
+      - {  }
+      - {  }
+  - id: "K23"
+    from: { system: "Battery Boards", connector: "Pico-Lock 1mm 4c", node: "pt-b1faa6db", cref: "c-b00a1dbc" }
+    to:   { system: "Battery Board Second PCB", connector: "Pico-Lock 1mm 4c", node: "pt-daa9dbb3", cref: "c-bad647c5" }
+    length_mm: 47
+    awg: 28
+    type: "1mm picolock"
+    harness: "! 1 to 1 cabel (not standart)"
+    status: "crimped-1side"
+    wires:
+      - {  }
+      - {  }
+      - {  }
+      - {  }
+  - id: "K24"
+    from: { system: "Battery Board Second PCB", connector: "singel wier soldered", node: "pt-daa9dbb3" }
+    to:   { system: "Battery", connector: "singel wier soldered", node: "pt-bbb966e1" }
+    length_mm: 10
+    awg: 28
+    comment: "soldert on Batterys"
+    status: "not-started"
+    wires:
+      - {  }
+  - id: "K25"
+    from: { system: "PL SB", connector: "ARF6-08-S-RA-TR", node: "pt-73419131", cref: "c-b8bec554" }
+    to:   { system: "DEDRA FEED", connector: "ARF6-08-S-RA-TR", node: "pt-0edbd50a", cref: "c-43495acd" }
+    length_mm: 170
+    harness: "ARC6-08-12.0-LU-LU-3-1"
+    comment: "ropooslal ARC6-08-07.5-LU-LU-3-1"
+    status: "not-started"
+    wires:
+      - {  }
+      - {  }
+      - {  }
+      - {  }
+      - {  }
+      - {  }
+      - {  }
+      - {  }
+      - {  }
+      - {  }
+      - {  }
+      - {  }
+      - {  }
+      - {  }
+      - {  }
+      - {  }
+  - id: "K26"
+    from: { system: "PL SB", connector: "Pico-Lock 1.5mm 7c", node: "pt-73419131", cref: "c-80ded4cf" }
+    to:   { system: "TOSS", connector: "Pico-Lock 1.5mm 7c", node: "pt-c803ef1f", cref: "c-2105689a" }
+    length_mm: 165
+    awg: 24
+    type: "1.5mm Picolock"
+    comment: "https://www.buerklin.com/de/p/habia-cable/isolierte-litzen/412002419/91F6506/"
+    status: "not-started"
+    wires:
+      - {  }
+      - {  }
+      - {  }
+      - {  }
+      - {  }
+      - {  }
+      - {  }
+  - id: "K27"
+    from: { system: "PL SB", connector: "Pico-Lock 1mm 4c", node: "pt-73419131", cref: "c-3ea4024a" }
+    to:   { system: "SSTV ESP", connector: "Pico-Lock 1mm 4c", node: "pt-0038dc9c", cref: "c-7997f93d" }
+    length_mm: 85
+    awg: 28
+    type: "1mm picolock"
+    signal: "J-EPS-RS485"
+    status: "crimped-1side"
+    fold: true
+    wires:
+      - { color: "OG", label: "A", from_pin: 1, to_pin: 1 }
+      - { color: "OG", label: "B", from_pin: 2, to_pin: 2 }
+      - { color: "VT", label: "Z", from_pin: 3, to_pin: 3 }
+      - { color: "VT", label: "Y", from_pin: 4, to_pin: 4 }
+  - id: "K28"
+    from: { system: "PL SB", connector: "Pico-Lock 1mm 6c", node: "pt-73419131", cref: "c-a6aaf3ff" }
+    to:   { system: "SSTV ESP", connector: "Pico-Lock 1mm 6c", node: "pt-0038dc9c", cref: "c-ad6ff87e" }
+    length_mm: 70
+    awg: 28
+    type: "1mm picolock"
+    signal: "J-ESP-I2S"
+    status: "crimped-1side"
+    wires:
+      - { color: "BK", label: "GND", from_pin: 1, to_pin: 6 }
+      - { color: "RD", label: "5V", from_pin: 2, to_pin: 5 }
+      - { color: "LB", label: "SCK", from_pin: 3, to_pin: 4 }
+      - { color: "LB", label: "BCK", from_pin: 4, to_pin: 3 }
+      - { color: "LB", label: "DIN", from_pin: 5, to_pin: 2 }
+      - { color: "LB", label: "LRCK", from_pin: 6, to_pin: 1 }
+  - id: "K29"
+    from: { system: "PL SB", connector: "MMCX", node: "pt-73419131", cref: "c-cffaa648" }
+    to:   { system: "SSTV Antenna", connector: "MMCX", node: "pt-9be95b28", cref: "c-c157daf6" }
+    length_mm: 100
+    signal: "RF"
+    status: "not-started"
+    wires:
+      - {  }
+  - id: "K30"
+    from: { system: "PL SB", connector: "Pico-Lock 1mm 6c", node: "pt-73419131", cref: "c-d9534f73" }
+    to:   { system: "SSTV Antenna", connector: "Pico-Lock 1mm 6c", node: "pt-1debd1c7", cref: "c-2e32c72c" }
+    length_mm: 110
+    awg: 28
+    type: "1mm picolock"
+    signal: "HDRMs"
+    status: "crimped-1side"
+    wires:
+      - {  }
+      - {  }
+      - {  }
+      - {  }
+      - {  }
+      - {  }
+  - id: "K31"
+    from: { system: "ADCS SB", connector: "Pico-Lock 1mm 2c", node: "pt-ff7b9b07", cref: "c-7c2acc4d" }
+    to:   { system: "MQT 1", connector: "Pico-Lock 1mm 2c", node: "pt-0be64773", cref: "c-41f7cb8f" }
+    length_mm: 100
+    awg: 28
+    type: "1mm picolock"
+    status: "crimped-1side"
+    wires:
+      - {  }
+      - {  }
+  - id: "K32"
+    from: { system: "ADCS SB", connector: "Pico-Lock 1mm 2c", node: "pt-ff7b9b07" }
+    to:   { system: "MQT 2", connector: "Pico-Lock 1mm 2c", node: "pt-1b17093a", cref: "c-ea7f5e1b" }
+    length_mm: 140
+    awg: 28
+    type: "1mm picolock"
+    status: "crimped-1side"
+    wires:
+      - {  }
+      - {  }
+  - id: "K33"
+    from: { system: "ADCS SB", connector: "Pico-Lock 1mm 2c", node: "pt-ff7b9b07", cref: "c-16153f01" }
+    to:   { system: "MQT 3", connector: "Pico-Lock 1mm 2c", node: "pt-58799c41", cref: "c-8fe70c97" }
+    length_mm: 140
+    awg: 28
+    type: "1mm picolock"
+    status: "crimped-1side"
+    wires:
+      - {  }
+      - {  }
+  - id: "K34"
+    from: { system: "ADCS SB", connector: "Pico-Lock 1mm 4c", node: "pt-ff7b9b07", cref: "c-f2952a44" }
+    to:   { system: "GNSS Antenna", connector: "Pico-Lock 1mm 4c", node: "pt-ae56b9a3", cref: "c-18faf19c" }
+    length_mm: 240
+    awg: 28
+    type: "1mm picolock"
+    status: "crimped-1side"
+    wires:
+      - {  }
+      - {  }
+      - {  }
+      - {  }
+  - id: "K35"
+    from: { system: "ADCS SB", connector: "Pico-Lock 1mm 4c", node: "pt-ff7b9b07", cref: "c-edf25236" }
+    to:   { system: "GNSS Antenna", connector: "Pico-Lock 1mm 4c", node: "pt-ae56b9a3", cref: "c-172e7ff4" }
+    length_mm: 240
+    awg: 28
+    type: "1mm picolock"
+    status: "crimped-1side"
+    wires:
+      - {  }
+      - {  }
+      - {  }
+      - {  }
+  - id: "K36"
+    from: { system: "ADCS SB", connector: "Pico-Lock 1mm 6c", node: "pt-ff7b9b07", cref: "c-85f009aa" }
+    to:   { system: "SuS1 (GNSS PCB)", connector: "Pico-Lock 1mm 6c", node: "pt-ae56b9a3", cref: "c-1eac70bb" }
+    length_mm: 240
+    awg: 28
+    type: "1mm picolock"
+    status: "crimped-1side"
+    wires:
+      - {  }
+      - {  }
+      - {  }
+      - {  }
+      - {  }
+      - {  }
+  - id: "K37"
+    from: { system: "ADCS SB", connector: "Pico-Lock 1mm 6c", node: "pt-ff7b9b07", cref: "c-6a447699" }
+    to:   { system: "SuS2 (Y+ Panel)", connector: "Pico-Lock 1mm 6c", node: "pt-16a9d906#2", cref: "c-dfa7910c" }
+    length_mm: 140
+    awg: 28
+    type: "1mm picolock"
+    status: "crimped-1side"
+    wires:
+      - {  }
+      - {  }
+      - {  }
+      - {  }
+      - {  }
+      - {  }
+  - id: "K38"
+    from: { system: "ADCS SB", connector: "Pico-Lock 1mm 6c", node: "pt-ff7b9b07", cref: "c-990c5e38" }
+    to:   { system: "SuS3 (Y- Panel)", connector: "Pico-Lock 1mm 6c", node: "pt-16a9d906#1", cref: "c-65faf929" }
+    length_mm: 65
+    awg: 28
+    type: "1mm picolock"
+    status: "crimped-1side"
+    wires:
+      - {  }
+      - {  }
+      - {  }
+      - {  }
+      - {  }
+      - {  }
+  - id: "K39"
+    from: { system: "ADCS SB", connector: "Pico-Lock 1mm 6c", node: "pt-ff7b9b07", cref: "c-e900e119" }
+    to:   { system: "SuS4 (X+)", connector: "Pico-Lock 1mm 6c", node: "nd-01ff325e#4", cref: "c-e1f805e4" }
+    length_mm: 150
+    awg: 28
+    type: "1mm picolock"
+    status: "crimped-1side"
+    wires:
+      - {  }
+      - {  }
+      - {  }
+      - {  }
+      - {  }
+      - {  }
+  - id: "K40"
+    from: { system: "ADCS SB", connector: "Pico-Lock 1mm 6c", node: "pt-ff7b9b07", cref: "c-c410fbd3" }
+    to:   { system: "SuS5 (X-)", connector: "Pico-Lock 1mm 6c", node: "nd-01ff325e#5", cref: "c-40d82b67" }
+    length_mm: 150
+    awg: 28
+    type: "1mm picolock"
+    status: "crimped-1side"
+    wires:
+      - {  }
+      - {  }
+      - {  }
+      - {  }
+      - {  }
+      - {  }
+  - id: "K41"
+    from: { system: "BP", connector: "Pico-Lock 2mm 6c", node: "pt-f14bfb42", cref: "c-384336c5" }
+    to:   { system: "Solar Pannel Y-", connector: "Pico-Lock 2mm 6c", node: "pt-16a9d906#1", cref: "c-549259fa" }
+    length_mm: 140
+    type: "2mm Picolock"
+    harness: "1 to 1, 2 to 2, 3 to 4, 4 to 3, 5 to 6, 6 to 5"
+    status: "not-started"
+    wires:
+      - {  }
+      - {  }
+      - {  }
+      - {  }
+      - {  }
+      - {  }
+  - id: "K42"
+    from: { system: "BP", connector: "Pico-Lock 2mm 6c", node: "pt-b1faa6db", cref: "c-62fd8762" }
+    to:   { system: "Solar Pannel Y+", connector: "Pico-Lock 2mm 6c", node: "pt-16a9d906#2", cref: "c-1940ac18" }
+    length_mm: 60
+    type: "2mm Picolock"
+    harness: "1 to 1, 2 to 2, 3 to 4, 4 to 3, 5 to 6, 6 to 5"
+    status: "not-started"
+    wires:
+      - {  }
+      - {  }
+      - {  }
+      - {  }
+      - {  }
+      - {  }
+  - id: "K43"
+    from: { system: "BP", connector: "Pico-Lock 2mm 2c", node: "pt-f14bfb42", cref: "c-f1829a4b" }
+    to:   { system: "Solar Pannel X-", connector: "Pico-Lock 2mm 2c", node: "pt-21d4e4a0", cref: "c-0c0889b2" }
+    length_mm: 130
+    type: "2mm Picolock"
+    harness: "1 to 1 cable not standard"
+    status: "not-started"
+    wires:
+      - {  }
+      - {  }
+  - id: "K44"
+    from: { system: "BP", connector: "Pico-Lock 1mm 3c", node: "pt-f14bfb42", cref: "c-2387f2c2" }
+    to:   { system: "DP Switch Y+", connector: "Pico-Lock 1mm 3c", node: "pt-2aa3ea54", cref: "c-c88bdd88" }
+    length_mm: 50
+    awg: 28
+    type: "1mm picolock"
+    status: "crimped-1side"
+    wires:
+      - {  }
+      - {  }
+      - {  }
+  - id: "K45"
+    from: { system: "BP", connector: "Pico-Lock 1mm 3c", node: "pt-f14bfb42", cref: "c-5e8e7cc8" }
+    to:   { system: "DP Switch Y-", connector: "Pico-Lock 1mm 3c", node: "pt-2574508d", cref: "c-981c0f29" }
+    length_mm: 130
+    awg: 28
+    type: "1mm picolock"
+    status: "crimped-1side"
+    wires:
+      - {  }
+      - {  }
+      - {  }
+  - id: "K46"
+    from: { system: "SSTV ESP", connector: "Pico-Lock 1mm 4c", node: "pt-0038dc9c", cref: "c-3b13559e" }
+    to:   { system: "Thermal Camera PCB", connector: "Pico-Lock 1mm 4c", node: "pt-d409920c", cref: "c-56a4c566" }
+    awg: 28
+    type: "1mm picolock"
+    comment: "OLD PCB ON CAD SIDE"
+    status: "not-started"
+    wires:
+      - { color: "GD", label: "DRDY", from_pin: 1, to_pin: 4 }
+      - { color: "GY", label: "MODE", from_pin: 2, to_pin: 3 }
+      - { color: "OL", label: "SDA", from_pin: 3, to_pin: 2 }
+      - { color: "CU", label: "SCL", from_pin: 4, to_pin: 1 }
+  - id: "K47"
+    from: { system: "SSTV ESP", connector: "Pico-Lock 1mm 6c", node: "pt-0038dc9c", cref: "c-4f88082b" }
+    to:   { system: "Thermal Camera PCB", connector: "Pico-Lock 1mm 4c", node: "pt-d409920c", cref: "c-b3598bcf" }
+    awg: 28
+    type: "1mm picolock"
+    comment: "OLD PCB ON CAD SIDE"
+    status: "not-started"
+    wires:
+      - { label: "GND", from_pin: 1, to_pin: 6 }
+      - { label: "5V", from_pin: 2, to_pin: 5 }
+      - { label: "MISO", from_pin: 3, to_pin: 4 }
+      - { label: "MOSI", from_pin: 4, to_pin: 3 }
+      - { label: "CLK", from_pin: 5, to_pin: 2 }
+      - { label: "CS", from_pin: 6, to_pin: 1 }
+  - id: "K48"
+    from: { system: "Solar Pannel Y -", connector: "Pico-Lock 1mm 4c", node: "pt-16a9d906#1" }
+    to:   { system: "Solar Pannel Y - Deployebill", connector: "Pico-Lock 1mm 4c", node: "nd-7c991ecc#1", cref: "c-5114d8dd" }
+    length_mm: 50
+    type: "1mm picolock"
+    status: "not-started"
+    wires:
+      - {  }
+      - {  }
+      - {  }
+      - {  }
+  - id: "K49"
+    from: { system: "Solar Pannel Y -", connector: "Pico-Lock 1mm 4c", node: "pt-16a9d906#1", cref: "c-bfee80c4" }
+    to:   { system: "Solar Pannel Y - Deployebill", connector: "Pico-Lock 1mm 4c", node: "nd-7c991ecc#1", cref: "c-96d8b18f" }
+    length_mm: 50
+    type: "1mm picolock"
+    status: "not-started"
+    wires:
+      - {  }
+      - {  }
+      - {  }
+      - {  }
+  - id: "K50"
+    from: { system: "Solar Pannel Y +", connector: "Pico-Lock 1mm 4c", node: "pt-16a9d906#2", cref: "c-83d2220f" }
+    to:   { system: "Solar Pannel Y + Deployebill", connector: "Pico-Lock 1mm 4c", node: "nd-7c991ecc#2", cref: "c-4cc98692" }
+    length_mm: 50
+    type: "1mm picolock"
+    status: "not-started"
+    wires:
+      - {  }
+      - {  }
+      - {  }
+      - {  }
+  - id: "K51"
+    from: { system: "Solar Pannel Y +", connector: "Pico-Lock 1mm 4c", node: "pt-16a9d906#2", cref: "c-f525d3bc" }
+    to:   { system: "Solar Pannel Y + Deployebill", connector: "Pico-Lock 1mm 4c", node: "nd-7c991ecc#2", cref: "c-866b6d6c" }
+    length_mm: 50
+    type: "1mm picolock"
+    status: "not-started"
+    wires:
+      - {  }
+      - {  }
+      - {  }
+      - {  }
+  - id: "K52"
+    from: { system: "SUS", connector: "Pico-Lock 1mm 6c", node: "nd-01ff325e#1", cref: "c-e1e1c7fa" }
+    to:   { system: "GNSS PCB", connector: "Pico-Lock 1mm 6c", node: "pt-ae56b9a3", cref: "c-5511b80a" }
+    length_mm: 19
+    awg: 28
+    type: "1mm picolock"
+    status: "crimped-1side"
+    wires:
+      - {  }
+      - {  }
+      - {  }
+      - {  }
+      - {  }
+      - {  }
+  - id: "K53"
+    from: { system: "SUS", connector: "Pico-Lock 1mm 6c", node: "nd-01ff325e#2", cref: "c-229c7838" }
+    to:   { system: "Solar Panel Y+", connector: "Pico-Lock 1mm 6c", node: "pt-16a9d906#2", cref: "c-d61e5a0b" }
+    length_mm: 22
+    awg: 28
+    type: "1mm picolock"
+    status: "crimped-1side"
+    wires:
+      - {  }
+      - {  }
+      - {  }
+      - {  }
+      - {  }
+      - {  }
+  - id: "K54"
+    from: { system: "SUS", connector: "Pico-Lock 1mm 6c", node: "nd-01ff325e#3", cref: "c-ccd52b8a" }
+    to:   { system: "Solar Panel Y-", connector: "Pico-Lock 1mm 6c", node: "pt-16a9d906#1", cref: "c-101d6106" }
+    length_mm: 22
+    awg: 28
+    type: "1mm picolock"
+    status: "crimped-1side"
+    wires:
+      - {  }
+      - {  }
+      - {  }
+      - {  }
+      - {  }
+      - {  }

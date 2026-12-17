@@ -1,0 +1,155 @@
+# KabelPlot
+
+Wiring-harness diagrams as SVG, from a YAML cable list. Pure Python — no Graphviz.
+
+KabelPlot draws each connector as a schematic socket with its mating plug, and each cable as a
+bundle of parallel wires:
+
+- **Parallel bundles** — the wires of a cable stay parallel at a constant spacing through every bend.
+- **Hub fan-out** — a connector carrying several cables is drawn once, with each cable fanning out
+  to its partner.
+- **Crossings stay in the box** — when pins are reordered between the two ends, the wires cross
+  inside the cable's labelled box, nowhere else.
+- **Mating view** — the right-hand connector is drawn rotated 180°, as the two halves face each other.
+- **Twisted pairs, coax, folded cables**, wire colours (DIN/IEC codes or hex), stripe colours, and
+  stroke width by AWG.
+- **Proportional length** — a cable's drawn run tracks its `length_mm`.
+- **Reference photos** — a connector style can carry housing and socket photos, embedded in the SVG.
+
+Status: **0.1, early.** The layout was tuned on one real harness (the example below). Expect rough
+edges on harnesses shaped differently, and expect the input format to change.
+
+## Install
+
+Not on PyPI yet. From a checkout:
+
+```
+pip install -e .            # PyYAML only
+pip install -e ".[photos]"  # + Pillow, for correctly proportioned reference photos
+```
+
+## Use
+
+```
+kabelplot list   examples/move-iiia/cables.yaml
+kabelplot render examples/move-iiia/cables.yaml -o out/
+kabelplot render examples/move-iiia/cables.yaml -o out/ --network SUS --accent "#B03060"
+```
+
+`render` writes one SVG per wiring network (cables that share no endpoint are separate networks);
+`--all` puts every cable in one diagram.
+
+```python
+import kabelplot
+
+harness = kabelplot.load("cables.yaml")
+for name, svg in harness.render().items():
+    open(kabelplot.slug(name) + ".svg", "w", encoding="utf-8").write(svg)
+
+# or from data you already have in memory
+svg = kabelplot.from_dict({"cables": [...]}).render_all()
+```
+
+## Branching harnesses (in progress)
+
+The diagrams above cover point-to-point cables. A second format describes a harness with a trunk
+and branches: nodes, segments with lengths, splices, and pin-to-pin wires. Wire routes, lengths
+and the cut list are computed from it. It has a model and validation but **no renderer yet** —
+see [docs/format-v2.md](docs/format-v2.md).
+
+```
+kabelplot check   examples/branch-demo/harness.yaml
+kabelplot cutlist examples/branch-demo/harness.yaml
+```
+
+### Editor (in progress)
+
+`web/` is a browser editor for branching designs: place connectors and branch nodes, join them
+with segments, drag from pin to pin to wire them (or wire two connectors 1 to 1 or 1 to N in one
+step). A connector model can carry a photo or render with each pin marked on it, so selecting a pin
+shows where it is on the real part. It is a static app — the Python model above runs
+in the browser through Pyodide, so there is no server and a design never leaves your machine.
+
+```
+cd web
+npm install
+npm run dev
+```
+
+The first load fetches Pyodide (about 10 MB) from jsDelivr; validation and the cut list appear once
+it is up. Editing, opening and saving YAML work without it.
+
+## Input format
+
+```yaml
+cables:
+  - id: K1                          # shown on the cable box
+    from: { system: EPS, connector: Picolock 4c, cref: c-eps-j1 }
+    to:   { system: OBC, connector: Picolock 4c }
+    length_mm: 120                  # optional; scales the drawn run
+    awg: 28                         # optional; sets wire stroke width
+    wires:
+      - { from_pin: 1, to_pin: 1, color: RD, label: 5V }
+      - { from_pin: 2, to_pin: 2, color: BK, label: GND }
+
+connectors:                         # optional: name and style the connectors referenced by `cref`
+  - { id: c-eps-j1, designator: EPS J1, style_ref: cs-pico4 }
+
+styles:                             # optional: reusable connector models (or keep them in a
+  - id: cs-pico4                    # separate connectors.yaml next to this file)
+    model: Picolock 4c 1mm pitch
+    pincount: 4
+    housing_photo: photos/pico4-housing.png   # relative to the harness file
+    socket_photo: photos/pico4-socket.png
+```
+
+**Cable fields**
+
+| Field | Meaning |
+|---|---|
+| `id` | Cable name. |
+| `from`, `to` | The two ends: `system` (the name shown, and what groups cables into networks), `connector` (model text, used if no style is referenced), `cref` (connector id). |
+| `wires` | One entry per conductor: `from_pin`, `to_pin`, `color`, `label`, `gauge`. Missing pins are numbered automatically. No `wires` means one conductor. |
+| `signal` | Label for the conductors when they have no `label` of their own. |
+| `length_mm` | Scales the drawn cable run. |
+| `awg` / `gauge` | Wire thickness. |
+| `twisted` | `true` twists the conductors pairwise in pin order; a list of pin pairs (`[[1, 2], [3, 4]]`) twists just those. |
+| `coax` | Force coax rendering on or off. Auto-detected from RF connector families (SMA, MMCX, U.FL, …) or a `type` containing `coax`. |
+| `fold` | `true` draws the cable folded back on itself; on a hub, `up` / `down` picks the side. |
+
+Other keys are ignored, so a harness file can carry its own bookkeeping (status, part numbers, notes).
+
+**Connector identity.** Every cable end is its own connector unless ends share a `cref`. Two cables
+that plug into the same physical connector must name the same `cref`; nothing is merged by name.
+
+**Colours.** Two-letter DIN/IEC codes (`RD`, `BK`, `BU`, `GN`, …), four letters for a striped wire
+(`WHBN`), or hex (`#rrggbb`, `#rrggbb:#rrggbb` for striped). Wires without a colour get one from a
+palette, consistent per signal name.
+
+## Theme
+
+`render(theme={...})`, or `--accent`, `--accent-light`, `--accent-mid`, `--font` on the command line.
+Keys: `accent`, `accent_light`, `accent_mid`, `ink`, `grey`, `font`, `palette`, `coax_sheath`.
+
+The default font is Montserrat. The SVG only names the font, so it must be installed wherever the
+SVG is displayed or converted; otherwise the viewer substitutes one and labels may not fit their boxes.
+
+## Example
+
+`examples/move-iiia/` is the harness of MOVE-IIIa, a student CubeSat: 54 cables in 7 networks, the
+largest a hub with 31 cables. It is also the test fixture — `tests/snapshots/` holds its expected
+output.
+
+## Development
+
+```
+pip install -e ".[dev]"
+pytest
+```
+
+The snapshot tests compare the example's output byte-for-byte. After an intended rendering change,
+refresh them with `KABELPLOT_UPDATE_SNAPSHOTS=1 pytest` and review the SVG diff.
+
+## License
+
+MIT — see [LICENSE](LICENSE).

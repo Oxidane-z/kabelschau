@@ -1,0 +1,120 @@
+# content/connectors.yaml — global CONNECTOR-STYLE LIBRARY (managed via the Connector Library
+# in the Harness app). A style = a reusable connector model + pin count (+ optional housing/
+# socket photos); harness connectors reference one via `style_ref: cs-…`. Pin labels stay per-harness.
+styles:
+- id: cs-b7aea173
+  model: MMCX Right Angle
+  pincount: 1
+  housing_photo: assets/connectors/cs-b7aea173-housing.png
+  socket_photo: assets/connectors/cs-b7aea173-socket.png
+  notes: RF Co-Axial
+- id: cs-5ab04926
+  model: MMCX Straight
+  pincount: 1
+  housing_photo: assets/connectors/cs-5ab04926-housing.png
+  socket_photo: assets/connectors/cs-5ab04926-socket.png
+  notes: RF Co-Axial
+- id: cs-8634b461
+  model: Picolock 4c 1mm pitch
+  pincount: 4
+  housing_photo: assets/connectors/cs-8634b461-housing.png
+  socket_photo: assets/connectors/cs-8634b461-socket.png
+- id: cs-6bc3b5bc
+  model: Picolock 6c 1mm pitch
+  pincount: 6
+  housing_photo: assets/connectors/cs-6bc3b5bc-housing.png
+  socket_photo: assets/connectors/cs-6bc3b5bc-socket.png
+- id: cs-bec1d5ec
+  model: Picolock 2c 2mm pitch
+  pincount: 2
+  housing_photo: assets/connectors/cs-bec1d5ec-housing.png
+  socket_photo: assets/connectors/cs-bec1d5ec-socket.png
+- id: cs-0f3be9ee
+  model: Picolock 6c 2mm pitch
+  pincount: 6
+  housing_photo: assets/connectors/cs-0f3be9ee-housing.png
+  socket_photo: assets/connectors/cs-0f3be9ee-socket.png
+- id: cs-a8970112
+  model: Microlock Plus 2c W2W male 1.25mm pitch
+  pincount: 2
+  housing_photo: assets/connectors/cs-a8970112-housing.png
+- id: cs-5074e47f
+  model: Microlock Plus 2c W2W female 1.25mm pitch
+  pincount: 2
+  housing_photo: assets/connectors/cs-5074e47f-housing.png
+- id: cs-7937f936
+  model: Microlock Plus 3c W2W male 1.25mm pitch
+  pincount: 3
+  housing_photo: assets/connectors/cs-7937f936-housing.png
+- id: cs-49ef4ebb
+  model: Microlock Plus 3c W2W female 1.25mm pitch
+  pincount: 3
+  housing_photo: assets/connectors/cs-49ef4ebb-housing.png
+- id: cs-a531963f
+  model: 'Harwin 26c with Latch '
+  pincount: 26
+  housing_photo: assets/connectors/cs-a531963f-housing.png
+  notes: G125-2042696L0
+- id: cs-39c904ad
+  model: Harwin 26c Panel Mount
+  pincount: 26
+  housing_photo: assets/connectors/cs-39c904ad-housing.png
+  notes: G125-2242696F5
+- id: cs-e5e128c5
+  model: Harwin 34c with Latch
+  pincount: 34
+  housing_photo: assets/connectors/cs-e5e128c5-housing.png
+  notes: G125-2043496L0
+- id: cs-e1aaeff0
+  model: Harwin 50c with Latch
+  pincount: 50
+  housing_photo: assets/connectors/cs-e1aaeff0-housing.png
+  notes: G125-2045096L0
+- id: cs-5b88b5da
+  model: Samtec-AMF6 2 Diffpairs
+  pincount: 4
+  housing_photo: assets/connectors/cs-5b88b5da-housing.png
+  socket_photo: assets/connectors/cs-5b88b5da-socket.png
+- id: cs-2502ea23
+  model: Samtec-ARF6 8 Diffpairs
+  pincount: 16
+  housing_photo: assets/connectors/cs-2502ea23-housing.png
+  socket_photo: assets/connectors/cs-2502ea23-socket.png
+- id: cs-e8944dec
+  model: MCX Right Angle
+  pincount: 1
+  housing_photo: assets/connectors/cs-e8944dec-housing.png
+  socket_photo: assets/connectors/cs-e8944dec-socket.png
+  notes: RF
+- id: cs-edd06fbe
+  model: MCX Straight
+  pincount: 1
+  housing_photo: assets/connectors/cs-edd06fbe-housing.png
+  socket_photo: assets/connectors/cs-edd06fbe-socket.png
+  notes: RF
+- id: cs-0452e5bb
+  model: Picolock 5c 1mm
+  pincount: 5
+  housing_photo: assets/connectors/cs-0452e5bb-housing.png
+  socket_photo: assets/connectors/cs-0452e5bb-socket.png
+- id: cs-71554b88
+  model: UMRF
+  pincount: 1
+  housing_photo: assets/connectors/cs-71554b88-housing.png
+  socket_photo: assets/connectors/cs-71554b88-socket.png
+  notes: RF
+- id: cs-68d83ca2
+  model: Picolock 7c 1.5mm pitch
+  pincount: 7
+  housing_photo: assets/connectors/cs-68d83ca2-housing.png
+  socket_photo: assets/connectors/cs-68d83ca2-socket.png
+- id: cs-9f1a27d8
+  model: Picolock 2c 1mm pitch
+  pincount: 2
+  housing_photo: assets/connectors/cs-9f1a27d8-housing.png
+  socket_photo: assets/connectors/cs-9f1a27d8-socket.png
+- id: cs-b9f167e1
+  model: Picolock 3c 1mm pitch
+  pincount: 3
+  housing_photo: assets/connectors/cs-b9f167e1-housing.png
+  socket_photo: assets/connectors/cs-b9f167e1-socket.png

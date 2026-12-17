@@ -1,0 +1,490 @@
+import { useMemo, useRef, useState } from 'react'
+import {
+  type Curve, type Doc, type Pos, type Report, type Sel, type Wire,
+  PANEL_HEAD, PANEL_W, ROW, bezier, bodyOf, center, exitDir, exitOf, imageBox, offsetSamples, panelPos,
+  pinLocal, pinWorld, pinsOf, pinConnector, segCurve, styleOf, throat, turns, wireCss,
+  addSegment, addWire, move,
+} from './doc'
+import { laneOrder } from './lanes'
+
+export interface View { tx: number; ty: number; k: number }
+export type Tool = 'select' | 'segment'
+
+type Drag =
+  | { type: 'pan'; sx: number; sy: number; tx: number; ty: number; moved: boolean }
+  | { type: 'move'; id: string; ox: number; oy: number; moved: boolean }
+  | { type: 'segment'; from: string; start: Pos; at: Pos }
+  | { type: 'wire'; from: string; start: Pos; at: Pos; moved: boolean }
+
+interface Props {
+  doc: Doc
+  report: Report | null
+  sel: Sel
+  setSel: (s: Sel) => void
+  tool: Tool
+  showPins: boolean
+  view: View
+  setView: (v: View) => void
+  commit: (d: Doc) => void
+  live: (d: Doc) => void
+  checkpoint: () => void
+  say: (msg: string) => void
+}
+
+const LANE = 3.6          // spacing between neighbouring wires in a bundle
+
+/** What a pointer event landed on, read from the data-* attributes the canvas writes. */
+function hit(el: Element | null): { kind: 'pin' | 'splice' | 'node' | 'seg' | 'wire'; id: string } | null {
+  const t = el?.closest('[data-pin],[data-splice],[data-node],[data-wire],[data-seg]') as HTMLElement | null
+  if (!t) return null
+  const d = t.dataset
+  if (d.pin) return { kind: 'pin', id: d.pin }
+  if (d.splice) return { kind: 'splice', id: d.splice }
+  if (d.node) return { kind: 'node', id: d.node }
+  if (d.wire) return { kind: 'wire', id: d.wire }
+  return { kind: 'seg', id: d.seg! }
+}
+
+const curveD = (c: Curve) => `M${c[0]} C${c[1]} ${c[2]} ${c[3]}`
+const polyD = (pts: Pos[]) => 'M' + pts.map(p => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(' L')
+
+/** A wire's free run between a pin and the bundle: it leaves and arrives travelling along `dir`. */
+function fan(from: Pos, to: Pos, dir: Pos, n = 12): Pos[] {
+  const l = Math.hypot(to[0] - from[0], to[1] - from[1])
+  const c: Curve = [from, [from[0] + dir[0] * l * 0.5, from[1] + dir[1] * l * 0.5],
+                    [to[0] - dir[0] * l * 0.45, to[1] - dir[1] * l * 0.45], to]
+  return Array.from({ length: n }, (_, i) => bezier(c, i / n))
+}
+
+/** Join the stretches of a wire that lie on consecutive segments. A wire cannot fold at a point, so
+ *  where it changes direction at a junction it is given room: a rounded corner for a moderate turn.
+ *  For a turn back towards where it came from it does what a real wire does: it carries straight on
+ *  through the junction, comes round in a loop, and crosses its own path to leave along the next run. */
+function joinRuns(parts: { pts: Pos[]; off: number }[]): Pos[] {
+  const unit = (a: Pos, b: Pos): Pos => { const x = b[0] - a[0], y = b[1] - a[1], l = Math.hypot(x, y) || 1; return [x / l, y / l] }
+  const far = (pts: Pos[], from: Pos, r: number) => {          // first index at least r away, within the first half
+    let i = 1
+    while (i < Math.min(pts.length - 2, pts.length >> 1) && Math.hypot(pts[i][0] - from[0], pts[i][1] - from[1]) < r) i++
+    return i
+  }
+  let out = [...parts[0].pts]
+  let offIn = parts[0].off
+  for (const { pts: next, off: offOut } of parts.slice(1)) {
+    const offA = offIn
+    offIn = offOut
+    const n = out.length
+    if (n < 6 || next.length < 6) { out.push(...next); continue }
+    const joint = out[n - 1], start = next[0]
+    const da = unit(out[n - 2], joint), db = unit(start, next[1])
+    const dot = da[0] * db[0] + da[1] * db[1]
+    if (dot > -0.05) {
+      // An easy bend or a corner: bridge it a little way back along both runs. This also carries the
+      // wire smoothly from its lane in one run to its lane in the next.
+      const back = [...out].reverse()
+      const ia = far(back, joint, 20), ib = far(next, joint, 20)
+      const a = back[ia], b = next[ib], ta = unit(back[ia + 1], a), tb = unit(b, next[ib + 1])
+      const l = Math.hypot(b[0] - a[0], b[1] - a[1]) * 0.4
+      const c: Curve = [a, [a[0] + ta[0] * l, a[1] + ta[1] * l], [b[0] - tb[0] * l, b[1] - tb[1] * l], b]
+      out = [...out.slice(0, n - 1 - ia), ...Array.from({ length: 13 }, (_, i) => bezier(c, i / 12)), ...next.slice(ib + 1)]
+      continue
+    }
+    // A loop. One cubic from the junction back to the junction: it sets off the way the wire was
+    // already going and arrives the way it is about to go, so nothing bends sharply. For a full
+    // about-turn the two handles would coincide; they are spread sideways so the loop keeps a body.
+    // Wires that loop here together nest. The loop lies between the way the wire arrives and the way
+    // it leaves; a wire whose lane is on that inner side gets a smaller loop, one on the outer side a
+    // bigger one, so the loops lie side by side like the lanes they came from.
+    const cross = da[0] * db[1] - da[1] * db[0]
+    const L = 84, GROW = 2.6, spread = L * 0.55 * Math.max(0, (-dot - 0.4) / 0.6)
+    const la = Math.max(30, L + GROW * offA * cross), lb = Math.max(30, L + GROW * offOut * cross)
+    const px = -da[1], py = da[0]
+    const loop: Curve = [
+      joint,
+      [joint[0] + da[0] * la - px * spread, joint[1] + da[1] * la - py * spread],
+      [start[0] - db[0] * lb + px * spread, start[1] - db[1] * lb + py * spread],
+      start,
+    ]
+    for (let i = 1; i < 28; i++) out.push(bezier(loop, i / 28))
+    out.push(...next)
+  }
+  return out
+}
+
+export function Canvas({ doc, report, sel, setSel, tool, showPins, view, setView, commit, live, checkpoint, say }: Props) {
+  const svg = useRef<SVGSVGElement>(null)
+  const [drag, setDrag] = useState<Drag | null>(null)
+
+  const world = (e: { clientX: number; clientY: number }): Pos => {
+    const r = svg.current!.getBoundingClientRect()
+    return [(e.clientX - r.left - view.tx) / view.k, (e.clientY - r.top - view.ty) / view.k]
+  }
+
+  const wiresAt = useMemo(() => {
+    const m = new Map<string, Wire[]>()
+    for (const w of doc.wires) for (const end of [w.from, w.to]) m.set(end, [...(m.get(end) ?? []), w])
+    return m
+  }, [doc.wires])
+
+  // Everything electrically or physically tied to the selection lights up.
+  const hot = useMemo(() => {
+    const pins = new Set<string>(), segs = new Set<string>(), wires = new Set<string>()
+    if (!sel) return { pins, segs, wires }
+    let list: Wire[] = []
+    if (sel.kind === 'wire') {
+      list = doc.wires.filter(w => w.id === sel.id)          // one wire: just its own run
+    } else if (sel.kind === 'pin' || sel.kind === 'splice') {
+      const seed = wiresAt.get(sel.id) ?? []
+      const net = report?.nets.find(n => seed.some(w => n.wires.includes(w.id)))
+      list = net ? doc.wires.filter(w => net.wires.includes(w.id)) : seed
+    } else if (sel.kind === 'segment') {
+      const ids = report?.segment_load[sel.id] ?? []
+      list = doc.wires.filter(w => ids.includes(w.id))
+    } else if (sel.kind === 'connector') {
+      list = doc.wires.filter(w => pinConnector(w.from) === sel.id || pinConnector(w.to) === sel.id)
+    }
+    for (const w of list) {
+      wires.add(w.id); pins.add(w.from); pins.add(w.to)
+      for (const s of report?.routes[w.id] ?? []) segs.add(s)
+    }
+    return { pins, segs, wires }
+  }, [sel, doc.wires, wiresAt, report])
+
+  const curves = useMemo(() => new Map(doc.topology.segments.map(s => [s.id, segCurve(doc, s)])), [doc])
+
+  const lanes = useMemo(() => (report ? laneOrder(doc, report, curves) : new Map<string, string[]>()), [doc, report, curves])
+
+  /** A splice sits just off the node (or the connector's throat) it belongs to. */
+  const splicePos = (id: string): Pos => {
+    const sp = doc.splices.find(s => s.id === id)!
+    const i = doc.splices.filter(s => s.at === sp.at).findIndex(s => s.id === id)
+    const conn = doc.connectors.find(c => c.id === sp.at)
+    const base = conn ? throat(doc, conn) : center(doc, sp.at) ?? [0, 0]
+    return [base[0] + 22 + i * 22, base[1] - 22]
+  }
+  const endPoint = (end: string): Pos | null =>
+    doc.splices.some(s => s.id === end) ? splicePos(end) : pinWorld(doc, end)
+
+  // Each wire as one continuous line: out of its pin, into the bundle, along every segment of its
+  // route in its own lane, and out to the pin (or splice) at the far end.
+  const wirePaths = useMemo(() => {
+    if (!report) return []
+    const segs = new Map(doc.topology.segments.map(s => [s.id, s]))
+    const conn = (end: string) => doc.connectors.find(c => c.id === pinConnector(end))
+    const nodeOf = (end: string) => doc.splices.find(s => s.id === end)?.at ?? pinConnector(end)
+    const out: { w: Wire; d: string }[] = []
+    for (const w of doc.wires) {
+      const route = report.routes[w.id]
+      const a = endPoint(w.from), b = endPoint(w.to)
+      let at = nodeOf(w.from)
+      if (!route || !a || !b || !at) continue
+      const ca = conn(w.from), cb = conn(w.to)
+      if (!route.length) {                                   // both ends at one place: a short loop
+        const e = ca ? exitDir(doc, ca) : cb ? exitDir(doc, cb) : ([0, -1] as Pos)
+        const c: Curve = [a, [a[0] + e[0] * 42, a[1] + e[1] * 42], [b[0] + e[0] * 42, b[1] + e[1] * 42], b]
+        out.push({ w, d: curveD(c) })
+        continue
+      }
+      const parts: { pts: Pos[]; off: number }[] = []
+      let ok = true
+      for (const sid of route) {
+        const seg = segs.get(sid), curve = curves.get(sid)
+        if (!seg || !curve || !seg.between.includes(at)) { ok = false; break }   // report is a beat behind
+        const load = lanes.get(sid) ?? report.segment_load[sid] ?? []
+        const off = (load.indexOf(w.id) - (load.length - 1) / 2) * LANE
+        const pts = offsetSamples(curve, off)
+        const forward: boolean = at === seg.between[0]
+        // `off` as seen along the wire's own direction of travel
+        parts.push(forward ? { pts, off } : { pts: pts.reverse(), off: -off })
+        at = forward ? seg.between[1] : seg.between[0]
+      }
+      if (!ok) continue
+      const run = joinRuns(parts)
+      const head = ca ? fan(a, run[0], exitDir(doc, ca)) : [a]
+      const tail = cb ? fan(b, run[run.length - 1], exitDir(doc, cb)).reverse() : [b]
+      out.push({ w, d: polyD([...head, ...run, ...tail]) })
+    }
+    return out
+  }, [doc, report, curves, lanes])
+
+  const onDown = (e: React.PointerEvent) => {
+    if (e.button !== 0) return
+    svg.current!.setPointerCapture(e.pointerId)
+    const h = hit(e.target as Element)
+    const p = world(e)
+    if (!h) {
+      setDrag({ type: 'pan', sx: e.clientX, sy: e.clientY, tx: view.tx, ty: view.ty, moved: false })
+    } else if (h.kind === 'pin' || h.kind === 'splice') {
+      setDrag({ type: 'wire', from: h.id, start: endPoint(h.id) ?? p, at: p, moved: false })
+    } else if (h.kind === 'seg') {
+      setSel({ kind: 'segment', id: h.id })
+    } else if (h.kind === 'wire') {
+      setSel({ kind: 'wire', id: h.id })
+    } else if (tool === 'segment') {
+      setDrag({ type: 'segment', from: h.id, start: center(doc, h.id) ?? p, at: p })
+    } else {
+      const c = doc.connectors.find(c => c.id === h.id)
+      setSel({ kind: c ? 'connector' : 'node', id: h.id })
+      const pos = (c ? c.pos : doc.topology.nodes.find(n => n.id === h.id)!.pos) ?? [0, 0]
+      setDrag({ type: 'move', id: h.id, ox: p[0] - pos[0], oy: p[1] - pos[1], moved: false })
+    }
+  }
+
+  const onMove = (e: React.PointerEvent) => {
+    if (!drag) return
+    const p = world(e)
+    if (drag.type === 'pan') {
+      setView({ ...view, tx: drag.tx + e.clientX - drag.sx, ty: drag.ty + e.clientY - drag.sy })
+      if (!drag.moved) setDrag({ ...drag, moved: true })
+    } else if (drag.type === 'move') {
+      if (!drag.moved) { checkpoint(); setDrag({ ...drag, moved: true }) }   // one undo step per drag
+      live(move(doc, drag.id, [Math.round(p[0] - drag.ox), Math.round(p[1] - drag.oy)]))
+    } else if (drag.type === 'wire') {
+      setDrag({ ...drag, at: p, moved: drag.moved || Math.hypot(p[0] - drag.start[0], p[1] - drag.start[1]) > 9 })
+    } else {
+      setDrag({ ...drag, at: p })
+    }
+  }
+
+  const onUp = (e: React.PointerEvent) => {
+    const d = drag
+    setDrag(null)
+    if (!d) return
+    const h = hit(document.elementFromPoint(e.clientX, e.clientY))
+    if (d.type === 'pan') {
+      if (!d.moved) setSel(null)
+    } else if (d.type === 'wire') {
+      const selFor = (id: string): Sel => ({ kind: pinConnector(id) ? 'pin' : 'splice', id })
+      if (!d.moved || !h || (h.kind !== 'pin' && h.kind !== 'splice')) {
+        if (d.moved) say('Drop a wire on a pin or a splice.')
+        setSel(selFor(d.from))
+      } else if (h.id === d.from) {
+        setSel(selFor(d.from))
+      } else if (doc.wires.some(w => (w.from === d.from && w.to === h.id) || (w.from === h.id && w.to === d.from))) {
+        say('Those two ends are already joined by a wire.')
+      } else {
+        const [next, id] = addWire(doc, d.from, h.id)
+        commit(next)
+        setSel({ kind: 'wire', id })
+      }
+    } else if (d.type === 'segment') {
+      if (!h || h.kind !== 'node') {
+        say('Drop a segment on a connector or a branch node.')
+      } else if (h.id !== d.from) {
+        const [next, id] = addSegment(doc, d.from, h.id)
+        commit(next)
+        setSel({ kind: 'segment', id })
+      }
+    }
+  }
+
+  const onWheel = (e: React.WheelEvent) => {
+    const r = svg.current!.getBoundingClientRect()
+    const k = Math.min(3, Math.max(0.2, view.k * (e.deltaY < 0 ? 1.1 : 1 / 1.1)))
+    const mx = e.clientX - r.left, my = e.clientY - r.top
+    // keep the point under the cursor fixed while zooming
+    setView({ k, tx: mx - ((mx - view.tx) / view.k) * k, ty: my - ((my - view.ty) / view.k) * k })
+  }
+
+  // Segments that join the same two places share one curve; group them so their labels can be
+  // slid apart along it and each stays selectable.
+  const twinsOf = useMemo(() => {
+    const groups = new Map<string, string[]>()
+    for (const s of doc.topology.segments) {
+      const key = [...s.between].sort().join('|')
+      groups.set(key, [...(groups.get(key) ?? []), s.id])
+    }
+    return (between: [string, string]) => groups.get([...between].sort().join('|')) ?? []
+  }, [doc.topology.segments])
+
+  const is = (kind: NonNullable<Sel>['kind'], id: string) => sel?.kind === kind && sel.id === id
+  const empty = doc.connectors.length + doc.topology.nodes.length === 0
+  const dim = sel != null && hot.wires.size > 0
+
+  return (
+    <svg ref={svg} className={`canvas tool-${tool}${drag?.type === 'pan' ? ' panning' : ''}`}
+         onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onWheel={onWheel}>
+      <defs>
+        <pattern id="grid" width={32 * view.k} height={32 * view.k} patternUnits="userSpaceOnUse"
+                 x={view.tx} y={view.ty}>
+          <circle cx="1" cy="1" r="1" className="grid-dot" />
+        </pattern>
+        <filter id="lift" x="-20%" y="-20%" width="140%" height="150%">
+          <feDropShadow dx="0" dy="3" stdDeviation="5" floodColor="#1d232a" floodOpacity="0.14" />
+        </filter>
+      </defs>
+      <rect width="100%" height="100%" fill="url(#grid)" />
+      {empty && (
+        <text x="50%" y="46%" textAnchor="middle" className="hint">
+          Add a connector to start, or load the demo.
+        </text>
+      )}
+      <g transform={`translate(${view.tx},${view.ty}) scale(${view.k})`}>
+        {/* the sleeve of each run, under its wires */}
+        {doc.topology.segments.map(s => {
+          const c = curves.get(s.id)
+          if (!c) return null
+          const load = report?.segment_load[s.id]?.length ?? 0
+          return (
+            <g key={s.id} data-seg={s.id}
+               className={`seg${is('segment', s.id) ? ' selected' : ''}${hot.segs.has(s.id) ? ' hot' : ''}${load ? '' : ' bare'}`}>
+              <path d={curveD(c)} className="seg-hit" />
+              <path d={curveD(c)} className="seg-sleeve" strokeWidth={Math.max(9, load * LANE + 9)} />
+            </g>
+          )
+        })}
+
+        {/* connector bodies sit under the wires, so a wire is seen coming out of its pin */}
+        {doc.connectors.map(c => {
+          const [x, y] = c.pos ?? [0, 0]
+          const { w, h } = bodyOf(doc, c)
+          const style = styleOf(doc, c)
+          const side = exitOf(doc, c) === 'up' || exitOf(doc, c) === 'down'
+          return (
+            <g key={c.id} data-node={c.id} className={`conn${is('connector', c.id) ? ' selected' : ''}`}>
+              <rect x={x - 7} y={y - 7} width={w + 14} height={h + 14} rx={10} className="conn-halo" />
+              {imageBox(style)
+                ? (() => {
+                    // the picture keeps its own shape and is turned about the middle of the body
+                    const q = turns(doc, c), iw = q % 2 ? h : w, ih = q % 2 ? w : h, cx = x + w / 2, cy = y + h / 2
+                    return <image href={style!.image} x={cx - iw / 2} y={cy - ih / 2} width={iw} height={ih}
+                                  transform={`rotate(${q * 90} ${cx} ${cy})`} className="conn-img" />
+                  })()
+                : <rect x={x} y={y} width={w} height={h} rx={6} className="conn-housing" />}
+              <text x={side ? x - 12 : x + w / 2} y={side ? y + h / 2 + 4 : y - 12}
+                    textAnchor={side ? 'end' : 'middle'} className="conn-tag">
+                <tspan className="id">{c.id}</tspan>
+                {(c.label || style?.model) && <tspan dx="6">{(c.label || style?.model)!.slice(0, 22)}</tspan>}
+              </text>
+            </g>
+          )
+        })}
+
+        <g className={dim ? 'wires dim' : 'wires'}>
+          {wirePaths.map(({ w, d }) => (
+            <g key={w.id} data-wire={w.id}
+               className={`wire${is('wire', w.id) ? ' selected' : ''}${hot.wires.has(w.id) ? ' hot' : ''}`}>
+              <path d={d} className="wire-hit" />
+              <path d={d} className="wire-case" />
+              <path d={d} className="wire-core" stroke={wireCss(w.color)} />
+            </g>
+          ))}
+        </g>
+
+        {doc.topology.segments.map(s => {
+          const c = curves.get(s.id)
+          if (!c) return null
+          const load = report?.segment_load[s.id]?.length ?? 0
+          const twins = twinsOf(s.between)
+          const [mx, my] = bezier(c, (twins.indexOf(s.id) + 1) / (twins.length + 1))
+          const label = s.length_mm == null ? 'length?' : `${s.length_mm} mm`
+          const wide = label.length * 6.4 + 16
+          return (
+            <g key={s.id} data-seg={s.id} className={`seg-label${is('segment', s.id) ? ' selected' : ''}${s.length_mm == null ? ' missing' : ''}`}>
+              <rect x={mx - wide / 2} y={my - 9} width={wide} height={18} rx={9} />
+              <text x={mx} y={my + 4} textAnchor="middle">{label}</text>
+              {load > 0 && <text x={mx} y={my + 22} textAnchor="middle" className="count">{load} wire{load > 1 ? 's' : ''}</text>}
+            </g>
+          )
+        })}
+
+        {doc.topology.nodes.map(n => {
+          const [x, y] = n.pos ?? [0, 0]
+          return (
+            <g key={n.id} data-node={n.id} className={`node${is('node', n.id) ? ' selected' : ''}`}>
+              <circle cx={x} cy={y} r={15} className="node-hit" />
+              <circle cx={x} cy={y} r={6.5} className="node-dot" />
+              <text x={x} y={y + 24} textAnchor="middle" className="tag">{n.id}</text>
+            </g>
+          )
+        })}
+
+        {/* pins on top of the wires: the wire's end, and the handle to drag a new one from */}
+        {doc.connectors.map(c => {
+          const [x, y] = c.pos ?? [0, 0]
+          const pins = pinsOf(doc, c)
+          return pins.map((pin, i) => {
+            const key = `${c.id}.${pin}`
+            const ws = wiresAt.get(key) ?? []
+            const [lx, ly] = pinLocal(doc, c, pin, i, pins.length)
+            const cls = `pin-dot${is('pin', key) ? ' selected' : ''}${hot.pins.has(key) ? ' hot' : ''}${ws.length ? '' : ' free'}`
+            return (
+              <g key={key} data-pin={key} className={cls}>
+                <circle cx={x + lx} cy={y + ly} r={9} className="pin-hit" />
+                <circle cx={x + lx} cy={y + ly} r={6.6} className="pin-face" fill={ws.length ? wireCss(ws[0].color) : undefined} />
+                <text x={x + lx} y={y + ly + 3.2} textAnchor="middle">{pin}</text>
+              </g>
+            )
+          })
+        })}
+
+        {/* the floating pin table beside each connector */}
+        {doc.connectors.map(c => {
+          const pins = pinsOf(doc, c)
+          const active = is('connector', c.id) || pins.some(p => is('pin', `${c.id}.${p}`) || hot.pins.has(`${c.id}.${p}`))
+          if (!showPins && !active) return null
+          const [px, py] = panelPos(doc, c)
+          const ph = PANEL_HEAD + pins.length * ROW + 6
+          const style = styleOf(doc, c)
+          const title = c.label || style?.model || ''
+          return (
+            <g key={c.id} className={`panel${active ? ' active' : ''}`}>
+              {pins.map((pin, i) => {
+                const key = `${c.id}.${pin}`
+                if (!is('pin', key)) return null
+                const p = pinWorld(doc, key)!, ry = py + PANEL_HEAD + i * ROW + ROW / 2
+                const ex = Math.abs(p[0] - px) < Math.abs(p[0] - (px + PANEL_W)) ? px : px + PANEL_W
+                return <path key={key} d={`M${ex},${ry} L${p[0]},${p[1]}`} className="pin-leader" />
+              })}
+              <rect x={px} y={py} width={PANEL_W} height={ph} rx={9} className="panel-bg" filter="url(#lift)" />
+              <text x={px + 10} y={py + 16} className="panel-title">
+                <tspan className="id">{c.id}</tspan>
+                <tspan dx="6">{title.length > 20 ? title.slice(0, 19) + '…' : title}</tspan>
+              </text>
+              {pins.map((pin, i) => {
+                const key = `${c.id}.${pin}`
+                const ws = wiresAt.get(key) ?? []
+                const ry = py + PANEL_HEAD + i * ROW
+                const peers = ws.map(w => (w.from === key ? w.to : w.from)).join(' ')
+                const signal = ws.find(w => w.signal)?.signal ?? ''
+                const cls = `pin${is('pin', key) ? ' selected' : ''}${hot.pins.has(key) ? ' hot' : ''}${ws.length ? '' : ' free'}`
+                return (
+                  <g key={key} data-pin={key} className={cls}>
+                    <rect x={px + 3} y={ry} width={PANEL_W - 6} height={ROW} rx={5} className="pin-bg" />
+                    <text x={px + 12} y={ry + 14} className="pin-no">{pin}</text>
+                    {ws.map((w, j) => (
+                      <rect key={w.id} x={px + 30 + j * 9} y={ry + 5} width={7} height={10} rx={2}
+                            fill={wireCss(w.color)} className="chip" />
+                    ))}
+                    <text x={px + 34 + ws.length * 9} y={ry + 14} className="pin-sig">
+                      {signal.length > 10 ? signal.slice(0, 9) + '…' : signal}
+                    </text>
+                    <text x={px + PANEL_W - 10} y={ry + 14} textAnchor="end" className="pin-peer">
+                      {peers.length > 13 ? peers.slice(0, 12) + '…' : peers}
+                    </text>
+                  </g>
+                )
+              })}
+            </g>
+          )
+        })}
+
+        {doc.splices.map(sp => {
+          const [x, y] = splicePos(sp.id)
+          const cls = `splice${is('splice', sp.id) ? ' selected' : ''}${hot.pins.has(sp.id) ? ' hot' : ''}`
+          return (
+            <g key={sp.id} data-splice={sp.id} className={cls}>
+              <circle cx={x} cy={y} r={13} className="pin-hit" />
+              <rect x={x - 6.5} y={y - 6.5} width={13} height={13} rx={2.5} transform={`rotate(45 ${x} ${y})`} />
+              <text x={x + 14} y={y + 4} className="tag">{sp.label || sp.id}</text>
+            </g>
+          )
+        })}
+
+        {(drag?.type === 'wire' && drag.moved || drag?.type === 'segment') && (
+          <line x1={drag.start[0]} y1={drag.start[1]} x2={drag.at[0]} y2={drag.at[1]}
+                className={`rubber ${drag.type}`} />
+        )}
+      </g>
+    </svg>
+  )
+}

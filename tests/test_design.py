@@ -1,0 +1,173 @@
+from pathlib import Path
+
+import yaml
+
+from kabelplot import Design
+from kabelplot.cli import main
+from kabelplot.convert import v1_to_v2
+
+EXAMPLES = Path(__file__).resolve().parent.parent / "examples"
+DEMO = EXAMPLES / "branch-demo" / "harness.yaml"
+
+
+def _codes(d, level=None):
+    return sorted(i.code for i in d.issues if level in (None, i.level))
+
+
+def _doc(**over):
+    """A valid Y-shaped design (J1 - B - J2 / J3) to break one thing at a time."""
+    doc = {
+        "kabelplot": 2,
+        "connectors": [{"id": "J1", "pincount": 2}, {"id": "J2", "pincount": 2},
+                       {"id": "J3", "pincount": 2}],
+        "topology": {"nodes": [{"id": "B"}],
+                     "segments": [{"id": "a", "between": ["J1", "B"], "length_mm": 100},
+                                  {"id": "b", "between": ["B", "J2"], "length_mm": 30},
+                                  {"id": "c", "between": ["B", "J3"], "length_mm": 50}]},
+        "wires": [{"from": "J1.1", "to": "J2.1"}, {"from": "J1.2", "to": "J3.1"}],
+    }
+    doc.update(over)
+    return doc
+
+
+def test_demo_is_clean():
+    d = Design.load(DEMO)
+    assert d.issues == []
+
+
+def test_demo_routes_and_lengths():
+    rows = {r["wire"]: r for r in Design.load(DEMO).cut_list()}
+    assert {w: (r["route"], r["length_mm"]) for w, r in rows.items()} == {
+        "W1": ("S1 > S2", 230),
+        "W2": ("S1 > S3 > S5", 260),
+        "W3": ("S1", 150),                 # J1 -> the splice at B1
+        "W4": ("S2", 80),                  # splice -> J2
+        "W5": ("S3 > S4", 100),            # splice -> J3
+        "W6": ("S1 > S3 > S4", 250),
+        "W7": ("S1 > S3 > S5", 260),
+    }
+
+
+def test_demo_nets_splice_and_double_crimp():
+    d = Design.load(DEMO)
+    nets = {n["name"]: n for n in d.nets()}
+    assert sorted(nets) == ["5V", "GND", "SENSE_B", "TX_EN"]
+    assert sorted(nets["GND"]["pins"]) == ["J1.2", "J2.2", "J3.2"]
+    assert nets["GND"]["splices"] == ["SP1"]
+    assert sorted(nets["5V"]["pins"]) == ["J1.1", "J2.1", "J4.1"]
+    assert d.double_crimps() == {"J1.1": ["W1", "W2"]}
+
+
+def test_demo_segment_load_and_summary():
+    d = Design.load(DEMO)
+    load = d.segment_load()
+    assert load["S1"] == ["W1", "W2", "W3", "W6", "W7"]     # the trunk carries five wires
+    assert load["S4"] == ["W5", "W6"]
+    totals = {(t["awg"], t["color"]): t["total_mm"] for t in d.cut_summary()}
+    assert totals[(26, "RD")] == 490 and totals[(28, "BK")] == 180
+
+
+def test_valid_base_doc():
+    assert Design(_doc()).issues == []
+
+
+def test_loops_are_allowed_and_wires_take_the_shortest_way():
+    doc = _doc()
+    doc["topology"]["segments"].append({"id": "x", "between": ["J2", "J3"], "length_mm": 60})
+    doc["wires"].append({"from": "J2.2", "to": "J3.2"})
+    d = Design(doc)
+    assert d.issues == []
+    rows = {r["wire"]: (r["route"], r["length_mm"]) for r in d.cut_list()}
+    assert rows["W3"] == ("x", 60)                          # direct, not round by the branch (80)
+    assert rows["W1"] == ("a > b", 130)                     # unaffected by the new shortcut
+
+
+def test_parallel_segments_and_ties():
+    doc = _doc()
+    doc["topology"]["segments"] += [{"id": "long", "between": ["J1", "B"], "length_mm": 400},
+                                    {"id": "twin", "between": ["B", "J2"], "length_mm": 30}]
+    d = Design(doc)
+    assert d.errors == []
+    assert d.cut_list()[0]["route"] == "a > b"              # shorter of a/long; b before its twin
+
+
+def test_disconnected_ends_have_no_route():
+    doc = _doc()
+    doc["topology"]["segments"].pop()                       # J3 is no longer attached
+    d = Design(doc)
+    assert ("no-route", "W2") in [(i.code, i.where) for i in d.errors]
+    assert d.cut_list()[1]["length_mm"] is None
+
+
+def test_endpoint_errors():
+    d = Design(_doc(wires=[{"from": "J1.3", "to": "J2.1"},       # J1 has 2 pins
+                           {"from": "J9.1", "to": "J2.1"},       # unknown connector
+                           {"from": "J1", "to": "J2.1"},         # missing pin
+                           {"from": "J1.1", "to": "J1.1"}]))     # goes nowhere
+    assert _codes(d, "error") == ["bad-endpoint", "bad-endpoint", "bad-wire", "pin-out-of-range"]
+    assert d.wires == []
+
+
+def test_named_pins_are_allowed():
+    d = Design(_doc(wires=[{"from": "J1.A1", "to": "J2.GND"}, {"from": "J1.2", "to": "J3.1"}]))
+    assert d.errors == []
+
+
+def test_missing_length_is_a_warning_not_an_error():
+    doc = _doc()
+    del doc["topology"]["segments"][1]["length_mm"]
+    d = Design(doc)
+    assert d.errors == [] and _codes(d, "warning") == ["no-length"]
+    rows = d.cut_list()
+    assert rows[0]["length_mm"] is None and rows[1]["length_mm"] == 150
+
+
+def test_ids_are_global_and_splices_need_a_node():
+    d = Design(_doc(splices=[{"id": "J1", "at": "B"}, {"id": "SP", "at": "nowhere"}]))
+    assert _codes(d, "error") == ["duplicate-id", "unknown-node"]
+
+
+def test_usage_warnings():
+    doc = _doc(splices=[{"id": "SP", "at": "B"}])
+    doc["wires"] = [{"from": "J1.1", "to": "J2.1", "signal": "A"},
+                    {"from": "J1.1", "to": "J2.2", "signal": "B"},
+                    {"from": "J1.1", "to": "SP"}]
+    assert _codes(Design(doc), "warning") == [
+        "crowded-pin", "empty-segment", "idle-splice", "signal-conflict", "unwired-connector"]
+
+
+def test_garbage_input_does_not_raise():
+    for doc in (None, [], {"connectors": "x", "topology": 3, "wires": [1, {"from": None}]}):
+        Design(doc)
+
+
+def test_move_iiia_converts_without_errors():
+    src = EXAMPLES / "move-iiia"
+    v1 = yaml.safe_load((src / "cables.yaml").read_text(encoding="utf-8"))
+    styles = yaml.safe_load((src / "connectors.yaml").read_text(encoding="utf-8"))["styles"]
+    d = Design(v1_to_v2(v1, styles, "MOVE-IIIa"))
+    assert d.errors == []
+    assert len(d.segments) == len(v1["cables"]) == 54
+    assert len(d.wires) == sum(len(c.get("wires") or [{}]) for c in v1["cables"])
+    by_id = {c["id"]: c for c in v1["cables"]}
+    for row in d.cut_list():                                 # a wire is exactly as long as its cable
+        assert row["length_mm"] == by_id[row["cable"]].get("length_mm")
+
+
+def test_cli_check_and_cutlist(tmp_path, capsys):
+    assert main(["check", str(DEMO)]) == 0
+    assert "0 error(s), 0 warning(s)" in capsys.readouterr().out
+    out = tmp_path / "cut.csv"
+    assert main(["cutlist", str(DEMO), "-o", str(out)]) == 0
+    assert out.read_text(encoding="utf-8").splitlines()[1] == "W1,5V,RD,26,,J1.1,J2.1,230,S1 > S2"
+    bad = tmp_path / "bad.yaml"
+    bad.write_text(yaml.safe_dump(_doc(wires=[{"from": "J9.1", "to": "J2.1"}])), encoding="utf-8")
+    assert main(["check", str(bad)]) == 1 and main(["cutlist", str(bad)]) == 1
+
+
+def test_report_is_json_serialisable():
+    import json
+    rep = json.loads(json.dumps(Design.load(DEMO).report()))
+    assert rep["routes"]["W5"] == ["S3", "S4"] and rep["issues"] == []
+    assert sorted(rep) == ["cut_list", "cut_summary", "double_crimps", "issues", "nets", "routes",
+                           "segment_load"]

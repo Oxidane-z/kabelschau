@@ -1,0 +1,26 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "kabelplot"
+version = "0.1.0"
+description = "Wiring-harness diagrams as SVG from a YAML cable list - pure Python, no Graphviz."
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+keywords = ["wiring", "harness", "cable", "diagram", "svg", "electronics"]
+dependencies = ["PyYAML>=6"]
+
+[project.optional-dependencies]
+photos = ["Pillow>=9"]
+dev = ["pytest>=7", "Pillow>=9"]
+
+[project.scripts]
+kabelplot = "kabelplot.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/kabelplot"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

@@ -1,0 +1,50 @@
+# A small branching harness: one main connector, a trunk that forks twice, three far-end
+# connectors, a GND splice at the first fork, and a double-crimped 5V pin.
+#
+#   J1 ──S1── B1 ──S2── J2
+#             │
+#             S3
+#             │
+#             B2 ──S4── J3
+#             │
+#             S5
+#             │
+#             J4
+kabelplot: 2
+name: Branch demo
+
+styles:
+  - { id: pico4, model: Picolock 4c 1mm pitch, pincount: 4 }
+  - { id: pico2, model: Picolock 2c 2mm pitch, pincount: 2 }
+
+connectors:
+  - { id: J1, style: pico4, label: Power board }
+  - { id: J2, style: pico2, label: Sensor A }
+  - { id: J3, style: pico2, label: Sensor B }
+  - { id: J4, style: pico2, label: Radio }
+
+topology:
+  nodes:
+    - { id: B1 }
+    - { id: B2 }
+  segments:
+    - { id: S1, between: [J1, B1], length_mm: 150 }
+    - { id: S2, between: [B1, J2], length_mm: 80 }
+    - { id: S3, between: [B1, B2], length_mm: 60 }
+    - { id: S4, between: [B2, J3], length_mm: 40 }
+    - { id: S5, between: [B2, J4], length_mm: 50 }
+
+splices:
+  - { id: SP1, at: B1, label: GND splice }
+
+wires:
+  # 5V: two wires crimped into J1 pin 1 (a double crimp), one to each consumer
+  - { from: J1.1, to: J2.1, signal: 5V, color: RD, awg: 26 }
+  - { from: J1.1, to: J4.1, signal: 5V, color: RD, awg: 26 }
+  # GND: one wire from J1 to the splice, which feeds two connectors
+  - { from: J1.2, to: SP1,  signal: GND, color: BK, awg: 26 }
+  - { from: SP1,  to: J2.2, signal: GND, color: BK, awg: 28 }
+  - { from: SP1,  to: J3.2, signal: GND, color: BK, awg: 28 }
+  # plain point-to-point signals
+  - { from: J1.3, to: J3.1, signal: SENSE_B, color: YE, awg: 28 }
+  - { from: J1.4, to: J4.2, signal: TX_EN,  color: GN, awg: 28 }

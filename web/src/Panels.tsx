@@ -1,0 +1,304 @@
+import { useEffect, useState } from 'react'
+import {
+  type Doc, type Report, type Sel, type Wire,
+  type Mapping, WIRE_COLORS, exitOf, rotate, addSplice, mapPins, patchConnector, patchSegment, patchSplice, patchWire,
+  pinConnector, pinCount, remove, wireCss,
+} from './doc'
+
+interface Common { doc: Doc; commit: (d: Doc) => void; setSel: (s: Sel) => void }
+
+/** A text/number field that commits on blur or Enter, so typing is one undo step, not one per key. */
+function Field({ label, value, onCommit, type = 'text', placeholder }: {
+  label: string; value: string | number | null | undefined; onCommit: (v: string) => void
+  type?: 'text' | 'number'; placeholder?: string
+}) {
+  const shown = value == null ? '' : String(value)
+  const [text, setText] = useState(shown)
+  useEffect(() => setText(shown), [shown])
+  const done = () => { if (text !== shown) onCommit(text.trim()) }
+  return (
+    <label className="field">
+      <span>{label}</span>
+      <input type={type} value={text} placeholder={placeholder} min={type === 'number' ? 0 : undefined}
+             onChange={e => setText(e.target.value)} onBlur={done}
+             onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }} />
+    </label>
+  )
+}
+
+const num = (v: string): number | undefined => (v === '' || !Number.isFinite(Number(v)) ? undefined : Number(v))
+
+function WireRow({ w, doc, commit, setSel, active }: Common & { w: Wire; active: boolean }) {
+  return (
+    <div className={`wire-row${active ? ' active' : ''}`} onClick={() => setSel({ kind: 'wire', id: w.id })}>
+      <div className="wire-ends">
+        <span className="chip-lg" style={{ background: wireCss(w.color) }} />
+        <b>{w.id}</b> {w.from} → {w.to}
+        <button className="x" title="Delete wire"
+                onClick={e => { e.stopPropagation(); commit(remove(doc, { kind: 'wire', id: w.id })); setSel(null) }}>×</button>
+      </div>
+      <div className="wire-fields" onClick={e => e.stopPropagation()}>
+        <Field label="Signal" value={w.signal} onCommit={v => commit(patchWire(doc, w.id, { signal: v }))} />
+        <label className="field">
+          <span>Colour</span>
+          <select value={w.color ?? ''} onChange={e => commit(patchWire(doc, w.id, { color: e.target.value }))}>
+            <option value="">–</option>
+            {Object.keys(WIRE_COLORS).map(c => <option key={c} value={c}>{c}</option>)}
+            {w.color && !(w.color in WIRE_COLORS) && <option value={w.color}>{w.color}</option>}
+          </select>
+        </label>
+        <Field label="AWG" type="number" value={w.awg} onCommit={v => commit(patchWire(doc, w.id, { awg: num(v) }))} />
+      </div>
+    </div>
+  )
+}
+
+function Wires({ wires, title, sel, ...c }: Common & { wires: Wire[]; title: string; sel: Sel }) {
+  return (
+    <>
+      <h4>{title} ({wires.length})</h4>
+      {wires.length === 0 && <p className="muted">None yet. Drag from a pin to another pin or to a splice.</p>}
+      {wires.map(w => <WireRow key={w.id} w={w} active={sel?.kind === 'wire' && sel.id === w.id} {...c} />)}
+    </>
+  )
+}
+
+/** Wire a whole connector to another in one go, with a standard pin mapping. */
+function MapTo({ doc, from, commit, say }: { doc: Doc; from: string; commit: (d: Doc) => void; say: (m: string) => void }) {
+  const others = doc.connectors.filter(c => c.id !== from)
+  const [to, setTo] = useState('')
+  const [mode, setMode] = useState<Mapping>('straight')
+  const target = others.some(c => c.id === to) ? to : others[0]?.id ?? ''
+  if (!others.length) return null
+  const a = doc.connectors.find(c => c.id === from)!, b = doc.connectors.find(c => c.id === target)!
+  const n = Math.min(pinCount(doc, a), pinCount(doc, b))
+  return (
+    <>
+      <h4>Wire to another connector</h4>
+      <label className="field"><span>To</span>
+        <select value={target} onChange={e => setTo(e.target.value)}>
+          {others.map(c => <option key={c.id} value={c.id}>{c.label ? `${c.id} · ${c.label}` : c.id}</option>)}
+        </select></label>
+      <label className="field"><span>Mapping</span>
+        <select value={mode} onChange={e => setMode(e.target.value as Mapping)}>
+          <option value="straight">1 to 1 (1→1, 2→2 … {n}→{n})</option>
+          <option value="reversed">1 to N (1→{n}, 2→{Math.max(n - 1, 1)} … {n}→1)</option>
+        </select></label>
+      <div className="row">
+        <button onClick={() => {
+          const [d, added] = mapPins(doc, from, target, mode)
+          commit(d)
+          say(added ? `Added ${added} wire${added > 1 ? 's' : ''} to ${target}.` : 'Those pins are already wired that way.')
+        }}>Add {n} wire{n > 1 ? 's' : ''}</button>
+      </div>
+    </>
+  )
+}
+
+export function Inspector({ doc, sel, report, commit, setSel, say }: Common & { sel: Sel; report: Report | null; say: (m: string) => void }) {
+  const c: Common = { doc, commit, setSel }
+  const del = (label: string) => (
+    <button className="danger" onClick={() => { commit(remove(doc, sel!)); setSel(null) }}>{label}</button>
+  )
+  const spliceHere = (at: string) => (
+    <button onClick={() => { const [d, id] = addSplice(doc, at); commit(d); setSel({ kind: 'splice', id }) }}>
+      Add splice here
+    </button>
+  )
+
+  if (!sel) {
+    return (
+      <aside className="inspector">
+        <h3>Design</h3>
+        <Field label="Name" value={doc.name} onCommit={v => commit({ ...doc, name: v || 'Untitled harness' })} />
+        <p className="muted">
+          {doc.connectors.length} connectors · {doc.topology.nodes.length} branch nodes ·{' '}
+          {doc.topology.segments.length} segments · {doc.wires.length} wires · {doc.splices.length} splices
+        </p>
+        <h4>How to build a harness</h4>
+        <ol className="steps">
+          <li><b>Place</b> connectors and branch nodes, and drag them where you want them.</li>
+          <li>Pick the <b>Plot</b> tool and drag from one to another to run a segment between them. Select a segment to set its length.</li>
+          <li>Drag from a <b>pin</b> to another pin to add a wire, or select a connector and wire it to another with a 1 to 1 or 1 to N mapping.</li>
+          <li>For a joint inside the harness, select a node, <b>add a splice</b>, and drag pins onto it.</li>
+        </ol>
+        <p className="muted">Wire routes and lengths are worked out from the segments. Select anything to see what it connects to.</p>
+      </aside>
+    )
+  }
+
+  if (sel.kind === 'connector') {
+    const k = doc.connectors.find(x => x.id === sel.id)
+    if (!k) return <aside className="inspector" />
+    const wires = doc.wires.filter(w => pinConnector(w.from) === k.id || pinConnector(w.to) === k.id)
+    return (
+      <aside className="inspector">
+        <h3>Connector {k.id}</h3>
+        <Field label="Label" value={k.label} placeholder="e.g. Power board J3" onCommit={v => commit(patchConnector(doc, k.id, { label: v }))} />
+        <label className="field"><span>Model</span>
+          <select value={k.style ?? ''} onChange={e => commit(patchConnector(doc, k.id, { style: e.target.value, pincount: e.target.value ? undefined : pinCount(doc, k) }))}>
+            <option value="">Plain (no picture)</option>
+            {doc.styles.map(s => <option key={s.id} value={s.id}>{s.model || s.id}</option>)}
+          </select></label>
+        {!k.style && (
+          <Field label="Pins" type="number" value={pinCount(doc, k)}
+                 onCommit={v => { const n = num(v); if (n && n >= 1) commit(patchConnector(doc, k.id, { pincount: Math.floor(n) })) }} />
+        )}
+        <div className="row">
+          <button onClick={() => commit(rotate(doc, k.id, true))} title="Turn a quarter turn anticlockwise (Shift+R)">⟲ Rotate</button>
+          <button onClick={() => commit(rotate(doc, k.id))} title="Turn a quarter turn clockwise (R)">Rotate ⟳</button>
+          <span className="muted">wires leave {({ up: 'upwards', right: 'to the right', down: 'downwards', left: 'to the left' })[exitOf(doc, k)]}</span>
+        </div>
+        <div className="row">{spliceHere(k.id)}{del('Delete connector')}</div>
+        <MapTo doc={doc} from={k.id} commit={commit} say={say} />
+        <Wires wires={wires} title="Wires" sel={sel} {...c} />
+      </aside>
+    )
+  }
+
+  if (sel.kind === 'node') {
+    const splices = doc.splices.filter(s => s.at === sel.id)
+    return (
+      <aside className="inspector">
+        <h3>Branch node {sel.id}</h3>
+        <p className="muted">A point where the harness forks, or a place along a run where you need a splice.</p>
+        <div className="row">{spliceHere(sel.id)}{del('Delete node')}</div>
+        <h4>Splices here ({splices.length})</h4>
+        {splices.map(s => (
+          <button key={s.id} className="link" onClick={() => setSel({ kind: 'splice', id: s.id })}>{s.label || s.id}</button>
+        ))}
+      </aside>
+    )
+  }
+
+  if (sel.kind === 'segment') {
+    const s = doc.topology.segments.find(x => x.id === sel.id)
+    if (!s) return <aside className="inspector" />
+    const ids = report?.segment_load[s.id] ?? []
+    return (
+      <aside className="inspector">
+        <h3>Segment {s.id}</h3>
+        <p className="muted">{s.between[0]} ↔ {s.between[1]}</p>
+        <Field label="Length (mm)" type="number" value={s.length_mm} placeholder="not set"
+               onCommit={v => commit(patchSegment(doc, s.id, { length_mm: num(v) ?? null }))} />
+        <div className="row">{del('Delete segment')}</div>
+        <Wires wires={doc.wires.filter(w => ids.includes(w.id))} title="Wires running through" sel={sel} {...c} />
+      </aside>
+    )
+  }
+
+  if (sel.kind === 'splice') {
+    const s = doc.splices.find(x => x.id === sel.id)
+    if (!s) return <aside className="inspector" />
+    return (
+      <aside className="inspector">
+        <h3>Splice {s.id}</h3>
+        <p className="muted">A joint inside the harness, at {s.at}. Every wire ending here is electrically one net.</p>
+        <Field label="Label" value={s.label} placeholder="e.g. GND splice" onCommit={v => commit(patchSplice(doc, s.id, { label: v }))} />
+        <div className="row">{del('Delete splice')}</div>
+        <Wires wires={doc.wires.filter(w => w.from === s.id || w.to === s.id)} title="Wires joined" sel={sel} {...c} />
+      </aside>
+    )
+  }
+
+  if (sel.kind === 'pin') {
+    const wires = doc.wires.filter(w => w.from === sel.id || w.to === sel.id)
+    return (
+      <aside className="inspector">
+        <h3>Pin {sel.id}</h3>
+        {wires.length > 1 && <p className="muted">{wires.length} wires share this pin (a double crimp).</p>}
+        {wires.length > 0 && <div className="row">{del('Remove all wires from pin')}</div>}
+        <Wires wires={wires} title="Wires on this pin" sel={sel} {...c} />
+      </aside>
+    )
+  }
+
+  const w = doc.wires.find(x => x.id === sel.id)
+  if (!w) return <aside className="inspector" />
+  const row = report?.cut_list.find(r => r.wire === w.id)
+  return (
+    <aside className="inspector">
+      <h3>Wire {w.id}</h3>
+      <WireRow w={w} active {...c} />
+      <p className="muted">
+        {row ? <>Route: {row.route || 'same node'} · Length: {row.length_mm == null ? 'unknown' : row.length_mm + ' mm'}</> : 'Not routed yet.'}
+      </p>
+    </aside>
+  )
+}
+
+/** Map an issue's `where` (an id as the engine reports it) back to something selectable. */
+function locate(doc: Doc, where: string): Sel {
+  if (doc.connectors.some(x => x.id === where)) return { kind: 'connector', id: where }
+  if (doc.topology.nodes.some(x => x.id === where)) return { kind: 'node', id: where }
+  if (doc.topology.segments.some(x => x.id === where)) return { kind: 'segment', id: where }
+  if (doc.splices.some(x => x.id === where)) return { kind: 'splice', id: where }
+  if (doc.wires.some(x => x.id === where)) return { kind: 'wire', id: where }
+  if (pinConnector(where) && doc.connectors.some(x => x.id === pinConnector(where))) return { kind: 'pin', id: where }
+  return null
+}
+
+export function Bottom({ doc, report, setSel, engine, stale }: {
+  doc: Doc; report: Report | null; setSel: (s: Sel) => void
+  engine: { state: 'loading' | 'ready' | 'failed'; error: string }; stale: boolean
+}) {
+  const [tab, setTab] = useState<'issues' | 'cut' | 'nets'>('issues')
+  const [open, setOpen] = useState(false)
+  const pick = (t: typeof tab) => { setOpen(!(open && t === tab)); setTab(t) }   // the open tab's button closes the dock
+  const issues = report?.issues.filter(i => i.code !== 'format-version') ?? []
+  const errors = issues.filter(i => i.level === 'error').length
+
+  let body
+  if (engine.state === 'failed') {
+    body = <p className="muted pad">The checking engine could not start, so there is no validation or cut list. Editing and export still work. ({engine.error})</p>
+  } else if (!report) {
+    body = <p className="muted pad">Starting the checking engine (first load downloads about 10 MB)…</p>
+  } else if (tab === 'issues') {
+    body = issues.length === 0
+      ? <p className="muted pad">No problems found.</p>
+      : <ul className="issues">{issues.map((i, n) => (
+          <li key={n} className={i.level} onClick={() => setSel(locate(doc, i.where))}>
+            <b>{i.level}</b>{i.where && <code>{i.where}</code>}{i.message}
+          </li>))}</ul>
+  } else if (tab === 'cut') {
+    body = (
+      <table>
+        <thead><tr><th>Wire</th><th>Signal</th><th>Colour</th><th>AWG</th><th>From</th><th>To</th><th>Length</th><th>Route</th></tr></thead>
+        <tbody>{report.cut_list.map(r => (
+          <tr key={r.wire} onClick={() => setSel({ kind: 'wire', id: r.wire })}>
+            <td>{r.wire}</td><td>{r.signal}</td>
+            <td><span className="chip-lg" style={{ background: wireCss(r.color) }} /> {r.color}</td>
+            <td>{r.awg}</td><td>{r.from}</td><td>{r.to}</td>
+            <td className={r.length_mm == null ? 'warn' : ''}>{r.length_mm == null ? 'unknown' : r.length_mm + ' mm'}</td>
+            <td>{r.route}</td>
+          </tr>))}</tbody>
+      </table>
+    )
+  } else {
+    body = (
+      <table>
+        <thead><tr><th>Net</th><th>Pins</th><th>Splices</th><th>Wires</th></tr></thead>
+        <tbody>{report.nets.map(n => (
+          <tr key={n.name} onClick={() => setSel(n.pins[0] ? { kind: 'pin', id: n.pins[0] } : null)}>
+            <td>{n.name}</td><td>{n.pins.join(', ')}</td><td>{n.splices.join(', ')}</td><td>{n.wires.length}</td>
+          </tr>))}</tbody>
+      </table>
+    )
+  }
+
+  return (
+    <section className={open ? 'bottom open' : 'bottom'}>
+      <nav>
+        <button className={open && tab === 'issues' ? 'on' : ''} onClick={() => pick('issues')}>
+          Problems{report ? ` (${issues.length})` : ''}{errors > 0 && <span className="dot" />}
+        </button>
+        <button className={open && tab === 'cut' ? 'on' : ''} onClick={() => pick('cut')}>Cut list{report ? ` (${report.cut_list.length})` : ''}</button>
+        <button className={open && tab === 'nets' ? 'on' : ''} onClick={() => pick('nets')}>Nets{report ? ` (${report.nets.length})` : ''}</button>
+        <span className={`engine ${engine.state}`}>
+          {engine.state === 'loading' ? 'engine starting…' : engine.state === 'failed' ? 'engine unavailable' : stale ? 'checking…' : 'checked'}
+        </span>
+      </nav>
+      {open && <div className="bottom-body">{body}</div>}
+    </section>
+  )
+}

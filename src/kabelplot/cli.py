@@ -1,0 +1,180 @@
+"""KabelPlot command line.
+
+Point-to-point cable lists (format 1):  render, list, convert.
+Branching harness designs (format 2):   check, cutlist.
+"""
+from __future__ import annotations
+
+import argparse
+import csv
+import sys
+from pathlib import Path
+
+from . import __version__, load, slug
+from .design import Design
+from .render import build_svg
+
+
+def _theme(args) -> dict | None:
+    t = {k: v for k, v in (("accent", args.accent), ("accent_light", args.accent_light),
+                           ("accent_mid", args.accent_mid), ("font", args.font)) if v}
+    return t or None
+
+
+def _cmd_list(args) -> int:
+    for name, po in load(args.harness, args.connectors, args.asset_root).pinouts():
+        print("%-28s %3d connectors  %3d cables" % (name[:28], po["_stats"]["connectors"],
+                                                    po["_stats"]["cables"]))
+    return 0
+
+
+def _cmd_render(args) -> int:
+    h = load(args.harness, args.connectors, args.asset_root)
+    if not h.cables:
+        print("error: no cables in %s" % args.harness, file=sys.stderr)
+        return 1
+    out = Path(args.out)
+    out.mkdir(parents=True, exist_ok=True)
+    theme = _theme(args)
+
+    if args.all:
+        jobs = [(args.title, h.pinout(args.title))]
+    else:
+        jobs = h.pinouts()
+        if args.network:
+            want = args.network.lower()
+            jobs = [(n, po) for n, po in jobs if want in n.lower()]
+            if not jobs:
+                print("error: no network matching %r; available: %s"
+                      % (args.network, ", ".join(h.network_names())), file=sys.stderr)
+                return 1
+
+    used: set = set()
+    for name, po in jobs:
+        stem, i = slug(name), 1
+        while stem in used:                    # distinct networks can slugify alike ("Y +" / "Y -")
+            i += 1
+            stem = "%s_%d" % (slug(name), i)
+        used.add(stem)
+        dest = out / (stem + ".svg")
+        dest.write_text(build_svg(po, theme=theme), encoding="utf-8", newline="\n")
+        print("%-28s %3d connectors  %3d cables  -> %s"
+              % (name[:28], po["_stats"]["connectors"], po["_stats"]["cables"], dest))
+    return 0
+
+
+def _cmd_check(args) -> int:
+    d = Design.load(args.design)
+    for issue in d.issues:
+        print(issue)
+    nets = d.nets()
+    print("%s: %d connectors, %d branch nodes, %d segments, %d wires, %d nets, %d splices, "
+          "%d double-crimped pins"
+          % (d.name, len(d.connectors), len(d.nodes) - len(d.connectors), len(d.segments),
+             len(d.wires), len(nets), len(d.splices), len(d.double_crimps())))
+    print("%d error(s), %d warning(s)" % (len(d.errors), len(d.warnings)))
+    return 1 if d.errors else 0
+
+
+_CUT_COLS = ("wire", "signal", "color", "awg", "cable", "from", "to", "length_mm", "route")
+
+
+def _cmd_cutlist(args) -> int:
+    d = Design.load(args.design)
+    if d.errors:
+        for issue in d.errors:
+            print(issue, file=sys.stderr)
+        print("error: fix the %d error(s) above first (see 'kabelplot check')" % len(d.errors),
+              file=sys.stderr)
+        return 1
+    rows = [{k: ("" if r[k] is None else r[k]) for k in _CUT_COLS} for r in d.cut_list()]
+    if args.out:
+        with open(args.out, "w", encoding="utf-8", newline="") as f:
+            w = csv.DictWriter(f, fieldnames=_CUT_COLS)
+            w.writeheader()
+            w.writerows(rows)
+        print("wrote %d wire(s) -> %s" % (len(rows), args.out))
+    else:
+        w = csv.DictWriter(sys.stdout, fieldnames=_CUT_COLS, lineterminator="\n")
+        w.writeheader()
+        w.writerows(rows)
+    out = sys.stderr if not args.out else sys.stdout
+    for t in d.cut_summary():
+        note = "  (+%d of unknown length)" % t["unknown"] if t["unknown"] else ""
+        print("  AWG %-4s %-6s %3d wire(s)  %s mm%s"
+              % (t["awg"] or "?", t["color"] or "-", t["wires"], t["total_mm"], note), file=out)
+    return 0
+
+
+def _cmd_convert(args) -> int:
+    import yaml
+    from .convert import v1_to_v2
+    src = Path(args.harness)
+    doc = yaml.safe_load(src.read_text(encoding="utf-8")) or {}
+    lib = Path(args.connectors) if args.connectors else src.parent / "connectors.yaml"
+    styles = (yaml.safe_load(lib.read_text(encoding="utf-8")) or {}).get("styles") if lib.exists() else None
+    v2 = v1_to_v2(doc, styles, args.name or src.stem)
+    Path(args.out).write_text(
+        yaml.safe_dump(v2, allow_unicode=True, sort_keys=False, default_flow_style=None, width=110),
+        encoding="utf-8", newline="\n")
+    d = Design(v2)
+    print("wrote %s: %d connectors, %d segments, %d wires; %d error(s), %d warning(s)"
+          % (args.out, len(d.connectors), len(d.segments), len(d.wires), len(d.errors), len(d.warnings)))
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(prog="kabelplot", description=__doc__)
+    ap.add_argument("--version", action="version", version="kabelplot " + __version__)
+    sub = ap.add_subparsers(dest="cmd", required=True)
+
+    def common(p):
+        p.add_argument("harness", help="harness YAML file")
+        p.add_argument("--connectors", help="connector style library (default: connectors.yaml "
+                                            "next to the harness file, if present)")
+        p.add_argument("--asset-root", help="base directory for relative photo paths "
+                                            "(default: the harness file's directory)")
+
+    r = sub.add_parser("render", help="write one SVG per wiring network")
+    common(r)
+    r.add_argument("-o", "--out", default=".", help="output directory (default: current)")
+    r.add_argument("--network", help="only networks whose name contains this text")
+    r.add_argument("--all", action="store_true", help="one diagram holding every cable")
+    r.add_argument("--title", default="harness", help="diagram name used with --all")
+    r.add_argument("--accent", help="theme accent colour, e.g. '#0761B0'")
+    r.add_argument("--accent-light", help="connector body fill")
+    r.add_argument("--accent-mid", help="pin-row rules and cable-box outline")
+    r.add_argument("--font", help="font-family written into the SVG")
+    r.set_defaults(fn=_cmd_render)
+
+    l = sub.add_parser("list", help="list the wiring networks in a harness file")
+    common(l)
+    l.set_defaults(fn=_cmd_list)
+
+    c = sub.add_parser("check", help="validate a branching design (format 2) and summarise it")
+    c.add_argument("design", help="design YAML file")
+    c.set_defaults(fn=_cmd_check)
+
+    k = sub.add_parser("cutlist", help="wire cut list (CSV) of a branching design")
+    k.add_argument("design", help="design YAML file")
+    k.add_argument("-o", "--out", help="CSV file (default: print to stdout)")
+    k.set_defaults(fn=_cmd_cutlist)
+
+    v = sub.add_parser("convert", help="convert a point-to-point cable list to a format-2 design")
+    v.add_argument("harness", help="format-1 harness YAML file")
+    v.add_argument("-o", "--out", required=True, help="format-2 file to write")
+    v.add_argument("--connectors", help="connector style library (default: connectors.yaml next "
+                                        "to the harness file, if present)")
+    v.add_argument("--name", help="design name (default: the input file's stem)")
+    v.set_defaults(fn=_cmd_convert)
+
+    args = ap.parse_args(argv)
+    try:
+        return args.fn(args)
+    except (OSError, ValueError) as e:
+        print("error: %s" % e, file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

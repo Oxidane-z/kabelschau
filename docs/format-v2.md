@@ -1,0 +1,106 @@
+# Design format, version 2 (branching harnesses)
+
+Status: **draft.** There is a model, validation and a cut list. There is no diagram renderer for
+this format yet.
+
+A design describes one harness in three layers. You author the layers; routes, lengths, nets and
+the cut list are computed from them.
+
+```yaml
+kabelplot: 2
+name: Branch demo
+
+# 1. components ---------------------------------------------------------------------------------
+styles:                                   # reusable connector models
+  - { id: pico4, model: Picolock 4c 1mm pitch, pincount: 4 }
+
+connectors:                               # the connectors of this harness
+  - { id: J1, style: pico4, label: Power board }
+  - { id: J2, model: Some 2-pin, pincount: 2 }      # a style is optional
+
+# 2. topology: what the harness looks like --------------------------------------------------------
+topology:
+  nodes:                                  # branch points; connectors are nodes already
+    - { id: B1 }
+  segments:                               # a run between two nodes
+    - { id: S1, between: [J1, B1], length_mm: 150 }
+    - { id: S2, between: [B1, J2], length_mm: 80 }
+
+# 3. connectivity: what is joined to what ---------------------------------------------------------
+splices:                                  # a joint inside the harness, located at a node
+  - { id: SP1, at: B1, label: GND splice }
+
+wires:
+  - { from: J1.1, to: J2.1, signal: 5V,  color: RD, awg: 26 }
+  - { from: J1.2, to: SP1,  signal: GND, color: BK, awg: 26 }
+```
+
+Run `kabelplot check design.yaml` to validate a file and `kabelplot cutlist design.yaml` for the
+cut list. `examples/branch-demo/harness.yaml` is a complete example.
+
+## Rules
+
+**Positions.** The editor stores where each connector and node sits on its canvas as `pos: [x, y]`.
+It is layout only; nothing is computed from it, and a file without positions is laid out on opening.
+
+**Drawing hints.** `pos: [x, y]` places a connector or node on the editor's canvas, and a connector's
+`exit` (`up`, `right`, `down` or `left`) is the side its wires leave from. A style with a picture has
+its own `exit` (the side of the picture the cable leaves), and a connector using it is turned with
+`rot` (0, 90, 180 or 270 degrees clockwise) instead. None of these affect the model.
+
+**Pictures.** A style may carry `image` (a data URL), `image_size: [w, h]` and `pin_at`, a map from
+pin to `[x, y]` as fractions of the picture's width and height. The editor writes these; the model
+ignores them.
+
+**Ids.** Connector, node and splice ids share one namespace and may not contain `.` or spaces.
+Segment and wire ids are optional (`S1`, `S2`, … and `W1`, `W2`, … by position).
+
+**Topology is a graph.** Loops and parallel segments are allowed: anything you can build, you can
+describe. A node is usually a branch point but may sit mid-run, for example to place a splice or
+split a segment into two lengths. A wire takes the **shortest** path between its ends (by length,
+then by fewest segments); there is no way yet to force a wire down a longer path.
+
+**Wire ends** are `CONNECTOR.PIN` or a splice id. Pins are numbers or names (`J1.A1`). A numbered
+pin beyond the connector's `pincount` is an error.
+
+**One signal to several places** can be built two ways, and they are different things to make:
+
+- a **splice** — wires joined at a point in the harness. Declare it in `splices`, give its node,
+  and end each wire on it.
+- a **double crimp** — two wires in one terminal. Write two wires that share a pin.
+
+More than two wires on one pin is a warning.
+
+## What is derived
+
+| | |
+|---|---|
+| **Route** | The segments a wire runs through: the shortest path between the nodes of its two ends. |
+| **Length** | The sum of `length_mm` along the route. Unknown if any segment on it has no length. |
+| **Nets** | The groups of pins joined by wires and splices, named after the wires' `signal`. |
+| **Segment load** | Which wires run through each segment. |
+| **Cut list** | One row per wire: ends, colour, gauge, length, route. |
+
+Lengths are the routed distance only. There is no allowance for stripping, crimping or slack.
+
+## Checks
+
+Errors (the affected wire or segment is dropped from the results): duplicate or malformed ids,
+unknown style, segment end or splice location; a wire end that is not a pin or splice; a
+pin out of range; a wire with no route between its ends.
+
+Warnings: segment without a length; more than two wires on a pin; a splice joining fewer than two
+wires; a connector with no wires; a segment no wire runs through; one net carrying several signal
+names.
+
+## Converting a point-to-point cable list
+
+`kabelplot convert cables.yaml -o design.yaml` turns a format-1 file into a design: each cable
+becomes one segment between two connectors, each conductor one wire tagged with `cable: <id>`.
+
+## Not in the format yet
+
+- Multi-conductor cables, shielding and twisted pairs as first-class items (`cable:` on a wire is
+  only a tag).
+- Coverings on a segment (sleeve, braid, tape) and bundle diameter.
+- Length allowances.

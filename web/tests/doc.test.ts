@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   type Doc, type Pos, type Report, addConnector, addNode, addSegment, addSplice, addWire, bezier, bodyOf,
-  drawnRatio, emptyDoc, exitDir, mapPins, normalize, patchCable, patchSegment, patchWire, pinWorld, remove,
+  drawnRatio, emptyDoc, exitDir, mapPins, mappingOf, mappingsFor, normalize, REVERSED, STRAIGHT, patchCable, patchSegment, patchWire, pinWorld, remove,
   rotate, segCurve, throat,
 } from '../src/doc'
 import { joinRuns } from '../src/Canvas'
@@ -32,12 +32,12 @@ describe('editing', () => {
     expect(JSON.stringify(d)).toBe(frozen)
   })
 
-  it('maps pins 1 to 1 and 1 to N, without repeating pairs', () => {
-    const [a, n] = mapPins(fork(), 'J1', 'J2', 'straight')
+  it('maps pins 1 to 1 and 1 to N', () => {
+    const [a, n] = mapPins(fork(), 'J1', 'J2', STRAIGHT)
     expect(n).toBe(2)
     expect(a.wires.map(w => [w.from, w.to])).toEqual([['J1.1', 'J2.1'], ['J1.2', 'J2.2']])
-    expect(mapPins(a, 'J1', 'J2', 'straight')[1]).toBe(0)
-    const [b] = mapPins(fork(), 'J2', 'J1', 'reversed')
+    expect(mapPins(a, 'J1', 'J2', STRAIGHT)[0].wires).toHaveLength(2)
+    const [b] = mapPins(fork(), 'J2', 'J1', REVERSED)
     expect(b.wires.map(w => [w.from, w.to])).toEqual([['J2.1', 'J1.2'], ['J2.2', 'J1.1']])
   })
 
@@ -132,12 +132,28 @@ describe('wires', () => {
   const routes = { W1: ['S1', 'S2'], W2: ['S1', 'S3'] }
   const wired = (d: Doc) => addWire(addWire(d, 'J1.1', 'J2.1')[0], 'J1.2', 'J3.1')[0]
   const order = (d: Doc) =>
-    laneOrder(d, { ...empty, routes }, new Map(d.topology.segments.map(s => [s.id, segCurve(d, s)]))).get('S1')
+    laneOrder(d, { ...empty, routes }, new Map(d.topology.segments.map(s => [s.id, segCurve(d, s)]))).get('S1')?.b            // at the node, where they part
 
   it('in the trunk, each wire takes the side it will branch off to', () => {
     const up = order(wired(fork())), swapped = order(wired(fork([600, 400], [600, 0])))
     expect(up).toHaveLength(2)
     expect(swapped).toEqual([...up!].reverse())
+  })
+
+  it('two connectors whose pins run opposite ways: each end fans out in its own order', () => {
+    let d = emptyDoc()
+    d = addConnector(d, [0, 0], { pincount: 4 })[0]
+    d = addConnector(d, [500, 0], { pincount: 4 })[0]
+    const [a, b] = d.connectors.map(c => c.id)
+    d = addSegment(d, a, b)[0]
+    d = mapPins(d, a, b, REVERSED)[0]
+    const sid = d.topology.segments[0].id, ids = d.wires.map(w => w.id)
+    const lanes = laneOrder(d, { ...empty, routes: Object.fromEntries(ids.map(i => [i, [sid]])) }, new Map(d.topology.segments.map(s => [s.id, segCurve(d, s)]))).get(sid)!
+    const straight = laneOrder(mapPins(d, a, b, STRAIGHT)[0], { ...empty, routes: Object.fromEntries(ids.map(i => [i, [sid]])) }, new Map(d.topology.segments.map(s => [s.id, segCurve(d, s)]))).get(sid)!
+    const twisted = (l: { a: string[]; b: string[] }) => l.a.join() !== l.b.join()
+    expect(twisted(lanes)).not.toBe(twisted(straight))               // one of the two mappings needs the twist, the other none
+    const t = twisted(lanes) ? lanes : straight
+    expect(t.b).toEqual([...t.a].reverse())                          // and it is a clean reversal
   })
 
   it('joins runs smoothly: straight on stays put, a turn back becomes a loop without corners', () => {
@@ -189,3 +205,30 @@ function wiredDesign(): Doc {
   d = patchSegment(d, 'S1', { length_mm: 120, covering: 'braid' })
   return { ...d, name: 'Round trip', allowance: { per_end_mm: 10, percent: 3 } }
 }
+
+describe('wiring one connector to another', () => {
+  const two = (): Doc => {
+    let d = emptyDoc()
+    d = addConnector(d, [0, 0], { pincount: 4 })[0]
+    return addConnector(d, [300, 0], { pincount: 4 })[0]
+  }
+  it('changes the mapping over instead of adding to it', () => {
+    const d0 = two(), [a, b] = d0.connectors.map(c => c.id)
+    let [d, added, removed] = mapPins(d0, a, b, STRAIGHT)
+    expect([added, removed, mappingOf(d, a, b)]).toEqual([4, 0, 'straight'])
+    d = { ...d, wires: d.wires.map(w => (w.from === `${a}.2` ? { ...w, signal: 'SDA', color: 'BU' } : w)) }
+    ;[d, added, removed] = mapPins(d, a, b, REVERSED)
+    expect([added, removed, d.wires.length, mappingOf(d, a, b)]).toEqual([4, 4, 4, 'reversed'])
+    expect(d.wires.find(w => w.from === `${a}.2`)).toMatchObject({ to: `${b}.3`, signal: 'SDA', color: 'BU' })
+  })
+  it("offers a finished cable's own wirings between its two ends", () => {
+    let d = { ...emptyDoc(), styles: [{ id: 'cab', pincount: 4, prebuilt: true, wirings: [{ name: 'swap', to: [2, 1, 4, 3] }] }] }
+    d = addConnector(d, [0, 0], { style: 'cab' })[0]
+    d = addConnector(d, [300, 0], { style: 'cab' })[0]
+    const [a, b] = d.connectors.map(c => c.id), modes = mappingsFor(d, a, b)
+    expect(modes.map(m => m.name)).toEqual(['swap'])
+    d = mapPins(d, a, b, modes[0])[0]
+    expect(d.wires.map(w => w.to)).toEqual([`${b}.2`, `${b}.1`, `${b}.4`, `${b}.3`])
+    expect(mappingOf(d, a, b)).toBe('made0')
+  })
+})

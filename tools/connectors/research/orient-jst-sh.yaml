@@ -1,0 +1,81 @@
+# Picture view and pin marks for the JST SH (1.0 mm) housings that have a STEP model. Worked out on
+# 2026-12-17 by looking at all six views of every model and at JST's sheet eSH.pdf p2 (housing drawings).
+# Two different kinds of model are in the set, with different axes:
+#   detailed (SHR-03V-S-B, SHR-05V-S-B): slots moulded in, +Z is the slot face, wires along Y
+#   block    (SHR-02V-S-B, 04V-S, 05V-S, 08V-S-B, 09V-S-B, 10V-S-B): no slots, Z is the wire axis
+#            (-Z = wire entry), the marked face is +Y
+family: jst-sh
+entries:
+  - id: jst-sh-02          # SHR-02V-S-B, block model
+    params: {view: back, pin1: right, pin_y: 0.5}
+    confidence: medium
+  - id: jst-sh-03          # SHR-03V-S-B, detailed model (ears at +Y, so the picture is turned)
+    params: {view: top, turns: 2, pin1: right, pin_y: 0.55}
+    confidence: high
+  - id: jst-sh-04          # SHR-04V-S, block model
+    params: {view: back, pin1: right, pin_y: 0.5}
+    confidence: medium
+  - id: jst-sh-05          # SHR-05V-S, block model
+    params: {view: back, pin1: right, pin_y: 0.5}
+    confidence: medium
+  - id: jst-sh-08          # SHR-08V-S-B, block model (rounded edges, same axes)
+    params: {view: back, pin1: right, pin_y: 0.5}
+    confidence: medium
+  - id: jst-sh-09          # SHR-09V-S-B, block model
+    params: {view: back, pin1: right, pin_y: 0.5}
+    confidence: medium
+  - id: jst-sh-10          # SHR-10V-S-B, block model
+    params: {view: back, pin1: right, pin_y: 0.5}
+    confidence: medium
+  - id: qwiic              # SHR-04V-S, same model and parameters as jst-sh-04
+    params: {view: back, pin1: right, pin_y: 0.5}
+    confidence: medium
+# All of them keep `exit: down`; no `offset_mm` is needed (the cavities are centred, also with ears) and
+# `looking` stays the default (across). `draw: housing` and `body_mm` may stay: a model wins.
+# jst-sh-06 and jst-sh-07 have no model and are left as they are.
+alternative: >
+  The model SHR-05V-S-B is the only one that carries the moulded triangle. If jst-sh-05 were pointed at
+  it (part SHR-05V-S-B), its parameters are {view: top, pin1: right, pin_y: 0.5} with no turn: that
+  model has its ears at -Y. It is on the review sheet as x-sh-05b, for comparison only.
+evidence: >
+  Drawing (eSH.pdf p2, fetched from jst-mfg.com and rendered at 500 dpi): the marked wide face, wire end
+  (ears) up, has the triangle "Mark of No. 1 circuit" at the LEFT and the inverted numbers 2, 3 .. N to
+  its right, in a band at the wire end; below the band one slot per circuit, ending in a stepped ledge
+  about 1.5 mm from the mating end. The side view next to it shows that same step as a notch on the
+  marked-face side only, and a thin raised pad (the mark) at the wire end of that side. Turned so the
+  wires leave at the bottom, circuit 1 is at the RIGHT of the marked face.
+  Detailed models: SHR-03V-S-B and SHR-05V-S-B show the slot face in `top` (+Z), with the ears, the band
+  and the slots as drawn; the opposite face is plain. SHR-05V-S-B also has the triangle: in `top`, ears
+  down, it is at the right, which is the drawing turned 180 degrees. SHR-03V-S-B has no triangle, but
+  the slot face and the ear end are unmistakable, and a face plus an "up" fixes left and right; its
+  ears are at +Y, hence turns: 2.
+  Block models: they have no slots, so the marked face was found from two features that the detailed
+  SHR-05V-S-B model and the drawing's side view tie to the slot face. (1) A groove across one wide face
+  only, 1.4 to 1.75 mm from the mating end: on the slot face in SHR-05V-S-B and SHR-03V-S-B (left
+  view) and on the marked-face side in the drawing; on the +Y face in every block model (left/right
+  views, and the band of lines in `back`). (2) The small pin windows in the mating end sit about
+  0.45 mm off centre, away from the slot face in SHR-05V-S-B; in every block model they sit towards -Y.
+  Both say +Y is the marked face. The wire end is -Z: the ears (on the -B parts), the 2.8 mm thick
+  block and the large cavity openings are there. `back` looks at +Y with +Z (mating end) up, so the
+  wires already leave at the bottom and picture-right is -X; circuit 1 goes on the right.
+  All six views were looked at for each of the eight models; the six block models share one axis
+  convention. Pin pitch and centring were checked against the cavities in the end views (1.0 mm,
+  centred on the body). The built pin positions were read back from connectors.json: pin 1 has the
+  larger x in every entry.
+  pin_y: 0.55 puts the marks on the slots of SHR-03V-S-B; 0.5 puts them on the plain face of the block
+  models between the groove and the wire-end block, roughly where the slots are on the real part.
+unverified:
+  - >
+    The block models (02, 04, 05, 08, 09, 10, qwiic) are too simplified to show the marked face itself:
+    `back` is a nearly blank face with no slots, numbers or triangle, so nobody can check pin 1 by eye
+    on the finished picture. Which face it is rests on the two indirect features above, hence "medium".
+    The catalogue's drawn-from-dimensions picture may well look better than these models; that is a
+    choice for whoever merges this.
+  - >
+    The block models are mirror-symmetric left to right, so nothing in them can contradict a wrong
+    pin1; the direction comes only from the drawing once the face and the wire end are fixed.
+  - >
+    Whether the models are JST's own. The detailed and block models clearly come from different hands.
+  - >
+    Qwiic: that SparkFun's pin 1 (GND) is JST's circuit 1 is still as open as research/jst-sh.yaml says;
+    nothing here settles it.

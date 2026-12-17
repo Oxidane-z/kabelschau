@@ -7,7 +7,17 @@
 #   pins, rows, pitch_mm, row_pitch_mm
 #   terminal, mates   the crimp terminal and the mating part, where known
 #   prebuilt      true if the harness cannot be made by hand: it is bought as a finished cable assembly
+#   from          {part, pins}: make the picture from that circuit count's model instead of this part's own,
+#                 with the repeating middle lengthened or shortened by whole pitches
+#
+# An entry with `counts` is a series: one connector per circuit count n. In its text values {n} is the
+# count and {n:02} the count on two digits; a value like "=1.25*n+1.25" is worked out; pins is n unless
+# given; `each: {7: {...}, "5,8-10": {...}}` holds what differs for some counts (null leaves a key out).
 #   draw          dupont: no model, drawn from the standard dimensions (with gender: male | female)
+#                 housing: no model anywhere, so a plain solid is built from body_mm (with lock: true for a latch)
+#   body_mm       [width, depth, height] of the housing, from the maker's dimension table
+#   end           first | second: the model is a whole cable assembly (two ends and a gap for the cable's
+#                 length); draw only that end
 #   mark_pins     false: draw it but place no pins (a finished cable shown whole)
 #   photo         a picture to show until there is a model to draw from
 #   view          top/bottom/front/back/left/right in the model's axes (or "vx,vy,vz/ux,uy,uz")
@@ -16,90 +26,79 @@
 #   pin1          left (default) or right: where pin 1 is in the picture
 #   pin_y         for `across`: how far down the picture the pin marks sit, 0..1
 #   offset_mm     [dx, dy] if the pins are not centred on the housing
+#   first_row     bottom: with several rows, pin 1 is in the bottom row of the picture (default: the top one)
+#   signals, colors   a fixed pinout, pin 1 first
+#   wirings       for a finished cable: the ways its two ends are joined, [{name, to: [far pin for pin 1, 2, ...]}]
 #   numbering     for several rows: rows (default; row 1 left to right, then row 2) or zigzag
 connectors:
-- {id: cs-9f1a27d8, model: "Pico-Lock 1.00 mm, 2 circuits", maker: Molex, part: 503764-0201, family: "Pico-Lock 1.00",
-   pins: 2, pitch_mm: 1.0, terminal: "503765", mates: "503763", view: top, pin_y: 0.6, exit: down, photo: examples/move-iiia/assets/connectors/cs-9f1a27d8-housing.png}
-- {id: cs-b9f167e1, model: "Pico-Lock 1.00 mm, 3 circuits", maker: Molex, part: 503764-0301, family: "Pico-Lock 1.00",
-   pins: 3, pitch_mm: 1.0, terminal: "503765", mates: "503763", view: top, pin_y: 0.6, exit: down, photo: examples/move-iiia/assets/connectors/cs-b9f167e1-housing.png}
-- {id: cs-8634b461, model: "Pico-Lock 1.00 mm, 4 circuits", maker: Molex, part: 503764-0401, family: "Pico-Lock 1.00",
-   pins: 4, pitch_mm: 1.0, terminal: "503765", mates: "503763", view: top, pin_y: 0.6, exit: down, photo: examples/move-iiia/assets/connectors/cs-8634b461-housing.png}
-- {id: cs-0452e5bb, model: "Pico-Lock 1.00 mm, 5 circuits", maker: Molex, part: 503764-0501, family: "Pico-Lock 1.00",
-   pins: 5, pitch_mm: 1.0, terminal: "503765", mates: "503763", view: top, pin_y: 0.6, exit: down, photo: examples/move-iiia/assets/connectors/cs-0452e5bb-housing.png}
-- {id: cs-6bc3b5bc, model: "Pico-Lock 1.00 mm, 6 circuits", maker: Molex, part: 503764-0601, family: "Pico-Lock 1.00",
-   pins: 6, pitch_mm: 1.0, terminal: "503765", mates: "503763", view: top, pin_y: 0.6, exit: down, photo: examples/move-iiia/assets/connectors/cs-6bc3b5bc-housing.png}
-- {id: cs-68d83ca2, model: "Pico-Lock 1.50 mm, 7 circuits", maker: Molex, part: 504051-0701, family: "Pico-Lock 1.50",
-   pins: 7, pitch_mm: 1.5, terminal: "504052", mates: "504050", view: top, pin_y: 0.6, exit: down, photo: examples/move-iiia/assets/connectors/cs-68d83ca2-housing.png}
-- {id: cs-bec1d5ec, model: "Pico-Lock 2.00 mm, 2 circuits", maker: Molex, part: 205341-0202, family: "Pico-Lock 2.00",
-   pins: 2, pitch_mm: 2.0, terminal: "205342", mates: "205338", view: top, pin_y: 0.6, exit: down, photo: examples/move-iiia/assets/connectors/cs-bec1d5ec-housing.png}
-- {id: cs-0f3be9ee, model: "Pico-Lock 2.00 mm, 6 circuits", maker: Molex, part: 205341-0206, family: "Pico-Lock 2.00",
-   pins: 6, pitch_mm: 2.0, terminal: "205342", mates: "205338", view: top, pin_y: 0.6, exit: down, photo: examples/move-iiia/assets/connectors/cs-0f3be9ee-housing.png}
-- {id: cs-a8970112, model: "Micro-Lock Plus 1.25 mm, 2 circuits, plug", maker: Molex, part: 214525-2021, family: "Micro-Lock Plus 1.25",
-   pins: 2, pitch_mm: 1.25, terminal: "214524", mates: "204532 / 505565", view: top, turns: 2, pin1: right, pin_y: 0.7, exit: down, photo: examples/move-iiia/assets/connectors/cs-a8970112-housing.png}
-- {id: cs-7937f936, model: "Micro-Lock Plus 1.25 mm, 3 circuits, plug", maker: Molex, part: 214525-2031, family: "Micro-Lock Plus 1.25",
-   pins: 3, pitch_mm: 1.25, terminal: "214524", mates: "204532 / 505565", view: top, turns: 2, pin1: right, pin_y: 0.7, exit: down, photo: examples/move-iiia/assets/connectors/cs-7937f936-housing.png}
-- {id: cs-5074e47f, model: "Micro-Lock Plus 1.25 mm, 2 circuits, receptacle", maker: Molex, part: 505565-0201, family: "Micro-Lock Plus 1.25",
-   pins: 2, pitch_mm: 1.25, terminal: "", mates: "214525 / 505567 / 505568", view: bottom, pin1: right, pin_y: 0.7, exit: down, photo: examples/move-iiia/assets/connectors/cs-5074e47f-housing.png}
-- {id: cs-49ef4ebb, model: "Micro-Lock Plus 1.25 mm, 3 circuits, receptacle", maker: Molex, part: 505565-0301, family: "Micro-Lock Plus 1.25",
-   pins: 3, pitch_mm: 1.25, terminal: "", mates: "214525 / 505567 / 505568", view: bottom, pin1: right, pin_y: 0.7, exit: down, photo: examples/move-iiia/assets/connectors/cs-49ef4ebb-housing.png}
-- {id: cs-a531963f, model: "Gecko 1.25 mm, 26 contacts, cable housing with latches", maker: Harwin, part: G125-2042696L0, family: "Gecko G125",
-   pins: 26, rows: 2, pitch_mm: 1.25, row_pitch_mm: 1.25, looking: along, view: top, exit: down, photo: examples/move-iiia/assets/connectors/cs-a531963f-housing.png}
-- {id: cs-39c904ad, model: "Gecko 1.25 mm, 26 contacts, panel mount", maker: Harwin, part: G125-2242696F5, family: "Gecko G125",
-   pins: 26, rows: 2, pitch_mm: 1.25, row_pitch_mm: 1.25, looking: along, view: front, exit: down, photo: examples/move-iiia/assets/connectors/cs-39c904ad-housing.png}
-- {id: cs-e5e128c5, model: "Gecko 1.25 mm, 34 contacts, cable housing with latches", maker: Harwin, part: G125-2043496L0, family: "Gecko G125",
-   pins: 34, rows: 2, pitch_mm: 1.25, row_pitch_mm: 1.25, looking: along, view: top, exit: down, photo: examples/move-iiia/assets/connectors/cs-e5e128c5-housing.png}
-- {id: cs-e1aaeff0, model: "Gecko 1.25 mm, 50 contacts, cable housing with latches", maker: Harwin, part: G125-2045096L0, family: "Gecko G125",
-   pins: 50, rows: 2, pitch_mm: 1.25, row_pitch_mm: 1.25, looking: along, view: top, exit: down, photo: examples/move-iiia/assets/connectors/cs-e1aaeff0-housing.png}
-- {id: cs-5b88b5da, model: "AcceleRate cable, 2 differential pairs", maker: Samtec, family: AcceleRate, pins: 4, prebuilt: true,
-   mates: AMF6-02-S-RA-TR, note: "Bought as a finished cable assembly; its part number is not known yet.", photo: examples/move-iiia/assets/connectors/cs-5b88b5da-housing.png}
-- {id: cs-2502ea23, model: "AcceleRate cable, 8 differential pairs", maker: Samtec, part: ARC6-08-xx.x-LU-LU-3-1, file: ARC6-08-12.0-LU-LU-3-1.stp, view: front, mark_pins: false, family: AcceleRate, pins: 16, prebuilt: true,
-   mates: ARF6-08-S-RA-TR, note: "Bought as a finished cable assembly; xx.x is its length in inches.", photo: examples/move-iiia/assets/connectors/cs-2502ea23-housing.png}
-- {id: cs-b7aea173, model: "MMCX, right angle", family: RF coax, pins: 1, photo: examples/move-iiia/assets/connectors/cs-b7aea173-housing.png}
-- {id: cs-5ab04926, model: "MMCX, straight", family: RF coax, pins: 1, photo: examples/move-iiia/assets/connectors/cs-5ab04926-housing.png}
-- {id: cs-e8944dec, model: "MCX, right angle", family: RF coax, pins: 1, photo: examples/move-iiia/assets/connectors/cs-e8944dec-housing.png}
-- {id: cs-edd06fbe, model: "MCX, straight", family: RF coax, pins: 1, photo: examples/move-iiia/assets/connectors/cs-edd06fbe-housing.png}
-- {id: cs-71554b88, model: "UMRF", family: RF coax, pins: 1, photo: examples/move-iiia/assets/connectors/cs-71554b88-housing.png}
-- {id: dupont-f-1x1, model: "Dupont 2.54 mm, 1 way, female", family: "Dupont 2.54", draw: dupont, gender: female,
-   pins: 1, pitch_mm: 2.54, exit: down, note: "Generic jumper-wire housing; made by many, so no part number."}
-- {id: dupont-f-1x2, model: "Dupont 2.54 mm, 2 way, female", family: "Dupont 2.54", draw: dupont, gender: female,
-   pins: 2, pitch_mm: 2.54, exit: down, note: "Generic jumper-wire housing; made by many, so no part number."}
-- {id: dupont-f-1x3, model: "Dupont 2.54 mm, 3 way, female", family: "Dupont 2.54", draw: dupont, gender: female,
-   pins: 3, pitch_mm: 2.54, exit: down, note: "Generic jumper-wire housing; made by many, so no part number."}
-- {id: dupont-f-1x4, model: "Dupont 2.54 mm, 4 way, female", family: "Dupont 2.54", draw: dupont, gender: female,
-   pins: 4, pitch_mm: 2.54, exit: down, note: "Generic jumper-wire housing; made by many, so no part number."}
-- {id: dupont-f-1x5, model: "Dupont 2.54 mm, 5 way, female", family: "Dupont 2.54", draw: dupont, gender: female,
-   pins: 5, pitch_mm: 2.54, exit: down, note: "Generic jumper-wire housing; made by many, so no part number."}
-- {id: dupont-f-1x6, model: "Dupont 2.54 mm, 6 way, female", family: "Dupont 2.54", draw: dupont, gender: female,
-   pins: 6, pitch_mm: 2.54, exit: down, note: "Generic jumper-wire housing; made by many, so no part number."}
-- {id: dupont-f-1x8, model: "Dupont 2.54 mm, 8 way, female", family: "Dupont 2.54", draw: dupont, gender: female,
-   pins: 8, pitch_mm: 2.54, exit: down, note: "Generic jumper-wire housing; made by many, so no part number."}
-- {id: dupont-f-1x10, model: "Dupont 2.54 mm, 10 way, female", family: "Dupont 2.54", draw: dupont, gender: female,
-   pins: 10, pitch_mm: 2.54, exit: down, note: "Generic jumper-wire housing; made by many, so no part number."}
-- {id: dupont-m-1x1, model: "Dupont 2.54 mm, 1 way, male", family: "Dupont 2.54", draw: dupont, gender: male,
-   pins: 1, pitch_mm: 2.54, exit: down, note: "Generic jumper-wire housing; made by many, so no part number."}
-- {id: dupont-m-1x2, model: "Dupont 2.54 mm, 2 way, male", family: "Dupont 2.54", draw: dupont, gender: male,
-   pins: 2, pitch_mm: 2.54, exit: down, note: "Generic jumper-wire housing; made by many, so no part number."}
-- {id: dupont-m-1x3, model: "Dupont 2.54 mm, 3 way, male", family: "Dupont 2.54", draw: dupont, gender: male,
-   pins: 3, pitch_mm: 2.54, exit: down, note: "Generic jumper-wire housing; made by many, so no part number."}
-- {id: dupont-m-1x4, model: "Dupont 2.54 mm, 4 way, male", family: "Dupont 2.54", draw: dupont, gender: male,
-   pins: 4, pitch_mm: 2.54, exit: down, note: "Generic jumper-wire housing; made by many, so no part number."}
-- {id: dupont-m-1x5, model: "Dupont 2.54 mm, 5 way, male", family: "Dupont 2.54", draw: dupont, gender: male,
-   pins: 5, pitch_mm: 2.54, exit: down, note: "Generic jumper-wire housing; made by many, so no part number."}
-- {id: dupont-m-1x6, model: "Dupont 2.54 mm, 6 way, male", family: "Dupont 2.54", draw: dupont, gender: male,
-   pins: 6, pitch_mm: 2.54, exit: down, note: "Generic jumper-wire housing; made by many, so no part number."}
-- {id: dupont-m-1x8, model: "Dupont 2.54 mm, 8 way, male", family: "Dupont 2.54", draw: dupont, gender: male,
-   pins: 8, pitch_mm: 2.54, exit: down, note: "Generic jumper-wire housing; made by many, so no part number."}
-- {id: dupont-m-1x10, model: "Dupont 2.54 mm, 10 way, male", family: "Dupont 2.54", draw: dupont, gender: male,
-   pins: 10, pitch_mm: 2.54, exit: down, note: "Generic jumper-wire housing; made by many, so no part number."}
-- {id: dupont-f-2x3, model: "Dupont 2.54 mm, 2 x 3 way, female", family: "Dupont 2.54", draw: dupont, gender: female,
-   pins: 6, rows: 2, pitch_mm: 2.54, row_pitch_mm: 2.54, numbering: zigzag, note: "Generic jumper-wire housing, seen end on; made by many, so no part number."}
-- {id: dupont-f-2x4, model: "Dupont 2.54 mm, 2 x 4 way, female", family: "Dupont 2.54", draw: dupont, gender: female,
-   pins: 8, rows: 2, pitch_mm: 2.54, row_pitch_mm: 2.54, numbering: zigzag, note: "Generic jumper-wire housing, seen end on; made by many, so no part number."}
-- {id: dupont-f-2x5, model: "Dupont 2.54 mm, 2 x 5 way, female", family: "Dupont 2.54", draw: dupont, gender: female,
-   pins: 10, rows: 2, pitch_mm: 2.54, row_pitch_mm: 2.54, numbering: zigzag, note: "Generic jumper-wire housing, seen end on; made by many, so no part number."}
-- {id: dupont-m-2x3, model: "Dupont 2.54 mm, 2 x 3 way, male", family: "Dupont 2.54", draw: dupont, gender: male,
-   pins: 6, rows: 2, pitch_mm: 2.54, row_pitch_mm: 2.54, numbering: zigzag, note: "Generic jumper-wire housing, seen end on; made by many, so no part number."}
-- {id: dupont-m-2x4, model: "Dupont 2.54 mm, 2 x 4 way, male", family: "Dupont 2.54", draw: dupont, gender: male,
-   pins: 8, rows: 2, pitch_mm: 2.54, row_pitch_mm: 2.54, numbering: zigzag, note: "Generic jumper-wire housing, seen end on; made by many, so no part number."}
-- {id: dupont-m-2x5, model: "Dupont 2.54 mm, 2 x 5 way, male", family: "Dupont 2.54", draw: dupont, gender: male,
-   pins: 10, rows: 2, pitch_mm: 2.54, row_pitch_mm: 2.54, numbering: zigzag, note: "Generic jumper-wire housing, seen end on; made by many, so no part number."}
+- {counts: 2-6, model: 'Pico-Lock 1.00 mm, {n} circuits', maker: Molex, part: '503764-{n:02}01', family: Pico-Lock 1.00, pitch_mm: 1.0, terminal: '503765', mates: '503763', view: top, pin_y: 0.6, exit: down,
+    each: {2: {id: cs-9f1a27d8, photo: examples/move-iiia/assets/connectors/cs-9f1a27d8-housing.png}, 3: {id: cs-b9f167e1, photo: examples/move-iiia/assets/connectors/cs-b9f167e1-housing.png},
+      4: {id: cs-8634b461, photo: examples/move-iiia/assets/connectors/cs-8634b461-housing.png}, 5: {id: cs-0452e5bb, photo: examples/move-iiia/assets/connectors/cs-0452e5bb-housing.png},
+      6: {id: cs-6bc3b5bc, photo: examples/move-iiia/assets/connectors/cs-6bc3b5bc-housing.png}}}
+- {id: cs-68d83ca2, model: 'Pico-Lock 1.50 mm, 7 circuits', maker: Molex, part: 504051-0701, family: Pico-Lock 1.50, pins: 7, pitch_mm: 1.5, terminal: '504052', mates: '504050',
+    view: top, pin_y: 0.6, exit: down, photo: examples/move-iiia/assets/connectors/cs-68d83ca2-housing.png}
+- {id: cs-bec1d5ec, model: 'Pico-Lock 2.00 mm, 2 circuits', maker: Molex, part: 205341-0202, family: Pico-Lock 2.00, pins: 2, pitch_mm: 2.0, terminal: '205342', mates: '205338',
+    view: top, pin_y: 0.6, exit: down, photo: examples/move-iiia/assets/connectors/cs-bec1d5ec-housing.png}
+- {id: cs-0f3be9ee, model: 'Pico-Lock 2.00 mm, 6 circuits', maker: Molex, part: 205341-0206, family: Pico-Lock 2.00, pins: 6, pitch_mm: 2.0, terminal: '205342', mates: '205338',
+    view: top, pin_y: 0.6, exit: down, photo: examples/move-iiia/assets/connectors/cs-0f3be9ee-housing.png}
+- {id: cs-a8970112, model: 'Micro-Lock Plus 1.25 mm, 2 circuits, plug', maker: Molex, part: 214525-2021, family: Micro-Lock Plus 1.25, pins: 2, pitch_mm: 1.25, terminal: '214524',
+    mates: 204532 / 505565, view: top, turns: 2, pin1: right, pin_y: 0.7, exit: down, photo: examples/move-iiia/assets/connectors/cs-a8970112-housing.png}
+- {id: cs-7937f936, model: 'Micro-Lock Plus 1.25 mm, 3 circuits, plug', maker: Molex, part: 214525-2031, family: Micro-Lock Plus 1.25, pins: 3, pitch_mm: 1.25, terminal: '214524',
+    mates: 204532 / 505565, view: top, turns: 2, pin1: right, pin_y: 0.7, exit: down, photo: examples/move-iiia/assets/connectors/cs-7937f936-housing.png}
+- {id: cs-5074e47f, model: 'Micro-Lock Plus 1.25 mm, 2 circuits, receptacle', maker: Molex, part: 505565-0201, family: Micro-Lock Plus 1.25, pins: 2, pitch_mm: 1.25, terminal: '',
+    mates: 214525 / 505567 / 505568, view: bottom, pin1: right, pin_y: 0.7, exit: down, photo: examples/move-iiia/assets/connectors/cs-5074e47f-housing.png}
+- {id: cs-49ef4ebb, model: 'Micro-Lock Plus 1.25 mm, 3 circuits, receptacle', maker: Molex, part: 505565-0301, family: Micro-Lock Plus 1.25, pins: 3, pitch_mm: 1.25, terminal: '',
+    mates: 214525 / 505567 / 505568, view: bottom, pin1: right, pin_y: 0.7, exit: down, photo: examples/move-iiia/assets/connectors/cs-49ef4ebb-housing.png}
+- {id: cs-a531963f, model: 'Gecko 1.25 mm, 26 contacts, cable housing with latches', maker: Harwin, part: G125-2042696L0, family: Gecko G125, pins: 26, rows: 2, pitch_mm: 1.25,
+    row_pitch_mm: 1.25, looking: along, view: top, exit: down, photo: examples/move-iiia/assets/connectors/cs-a531963f-housing.png}
+- {counts: [13, 17, 25], maker: Harwin, family: Gecko G125, pins: =2*n, rows: 2, pitch_mm: 1.25, row_pitch_mm: 1.25, looking: along, view: top, exit: down, each: {13: {id: cs-39c904ad,
+        model: 'Gecko 1.25 mm, 26 contacts, panel mount', part: G125-2242696F5, view: front, photo: examples/move-iiia/assets/connectors/cs-39c904ad-housing.png}, 17: {id: cs-e5e128c5,
+        model: 'Gecko 1.25 mm, 34 contacts, cable housing with latches', part: G125-2043496L0, photo: examples/move-iiia/assets/connectors/cs-e5e128c5-housing.png}, 25: {id: cs-e1aaeff0,
+        model: 'Gecko 1.25 mm, 50 contacts, cable housing with latches', part: G125-2045096L0, photo: examples/move-iiia/assets/connectors/cs-e1aaeff0-housing.png}}}
+- {id: cs-5b88b5da, model: 'AcceleRate cable, 2 differential pairs', maker: Samtec, family: AcceleRate, pins: 4, prebuilt: true, mates: AMF6-02-S-RA-TR, note: Bought as a finished
+      cable assembly; its part number is not known yet., photo: examples/move-iiia/assets/connectors/cs-5b88b5da-housing.png}
+- {id: cs-2502ea23, model: "AcceleRate cable, 8 differential pairs", maker: Samtec, part: ARC6-08-xx.x-LU-LU-3-1, file: ARC6-08-12.0-LU-LU-3-1.stp,
+   family: AcceleRate, prebuilt: true, mates: ARF6-08, end: first, view: "-1,0,0/0,1,0", looking: along, exit: down,
+   pins: 26, rows: 2, pitch_mm: 0.635, row_pitch_mm: 2.0, offset_mm: [0, -0.9], numbering: zigzag, first_row: bottom,
+   signals: [GND, GND, P1a, P5a, P1b, P5b, GND, GND, P2a, P6a, P2b, P6b, GND, GND, P3a, P7a, P3b, P7b, GND, GND, P4a, P8a, P4b, P8b, GND, GND],
+   wirings: [{name: "-3: pin 1 to pin 25 (both latches up)", to: [25, 26, 23, 24, 21, 22, 19, 20, 17, 18, 15, 16, 13, 14, 11, 12, 9, 10, 7, 8, 5, 6, 3, 4, 1, 2]},
+             {name: "-2: pin 1 to pin 2 (far latch down; order ...-LU-LD-2-...)", to: [2, 1, 4, 3, 6, 5, 8, 7, 10, 9, 12, 11, 14, 13, 16, 15, 18, 17, 20, 19, 22, 21, 24, 23, 26, 25]}],
+   note: "One end of the cable, seen into its mating face; a finished assembly, xx.x is its length in inches. Two rows of 13 at 0.635 mm: odd numbers in one row, even in the other, each row ground-pair-pair-ground. Grounds join the cable shield. Samtec does not name the pairs or their polarity: P1-P8 and a/b are this catalogue's. Which row sits on the latch side is read from a small drawing view and NOT verified; the row spacing in the picture is estimated.",
+   photo: examples/move-iiia/assets/connectors/cs-2502ea23-housing.png}
+- {id: cs-b7aea173, model: 'MMCX, right angle', family: RF coax, pins: 1, photo: examples/move-iiia/assets/connectors/cs-b7aea173-housing.png}
+- {id: cs-5ab04926, model: 'MMCX, straight', family: RF coax, pins: 1, photo: examples/move-iiia/assets/connectors/cs-5ab04926-housing.png}
+- {id: cs-e8944dec, model: 'MCX, right angle', family: RF coax, pins: 1, photo: examples/move-iiia/assets/connectors/cs-e8944dec-housing.png}
+- {id: cs-edd06fbe, model: 'MCX, straight', family: RF coax, pins: 1, photo: examples/move-iiia/assets/connectors/cs-edd06fbe-housing.png}
+- {id: cs-71554b88, model: UMRF, family: RF coax, pins: 1, photo: examples/move-iiia/assets/connectors/cs-71554b88-housing.png}
+- {counts: [1, 2, 3, 4, 5, 6, 8, 10], id: 'dupont-f-1x{n}', model: 'Dupont 2.54 mm, {n} way, female', family: Dupont 2.54, draw: dupont, gender: female, pitch_mm: 2.54, exit: down,
+    note: 'Generic jumper-wire housing; made by many, so no part number.'}
+- {counts: [1, 2, 3, 4, 5, 6, 8, 10], id: 'dupont-m-1x{n}', model: 'Dupont 2.54 mm, {n} way, male', family: Dupont 2.54, draw: dupont, gender: male, pitch_mm: 2.54, exit: down,
+    note: 'Generic jumper-wire housing; made by many, so no part number.'}
+- {counts: 3-5, id: 'dupont-f-2x{n}', model: 'Dupont 2.54 mm, 2 x {n} way, female', family: Dupont 2.54, draw: dupont, gender: female, pins: =2*n, rows: 2, pitch_mm: 2.54, row_pitch_mm: 2.54,
+    numbering: zigzag, note: 'Generic jumper-wire housing, seen end on; made by many, so no part number.'}
+- {counts: 3-5, id: 'dupont-m-2x{n}', model: 'Dupont 2.54 mm, 2 x {n} way, male', family: Dupont 2.54, draw: dupont, gender: male, pins: =2*n, rows: 2, pitch_mm: 2.54, row_pitch_mm: 2.54,
+    numbering: zigzag, note: 'Generic jumper-wire housing, seen end on; made by many, so no part number.'}
+
+# ---- crimp housings in many circuit counts: pictures from the makers' models, see research/ ----
+- {counts: 2-10, id: 'jst-sh-{n:02}', model: 'JST SH 1.0 mm, {n} circuits', family: JST SH 1.0, maker: JST, part: 'SHR-{n:02}V-S-B', from: {part: SHR-05V-S-B, pins: 5}, view: top,
+    pin_y: 0.5, pitch_mm: 1, body_mm: [=1*n+1, 5, 2.8], pin1: right, exit: down, terminal: SSH-003T-P0.2-H, mates: 'SM{n:02}B-SRSS-TB (side) / BM{n:02}B-SRSS-TB (top)', note: 'Without
+      the ears: SHR-{n:02}V-S. AWG 32-28.'}
+- {counts: 2-10, id: 'jst-gh-{n:02}', model: 'JST GH 1.25 mm, {n} circuits', family: JST GH 1.25, maker: JST, part: 'GHR-{n:02}V-S', view: back, pin_y: 0.7, pitch_mm: 1.25, body_mm: [
+      =1.25*n+1.25, 5.7, 4.15], pin1: left, exit: down, terminal: SSHL-002T-P0.2, mates: 'SM{n:02}B-GHS-TB (side) / BM{n:02}B-GHS-TBT (top)', lock: true, note: Seen from the
+      latch side. Locking; AWG 30-26. Does not mate with Molex PicoBlade (also 1.25 mm)., each: {'5,7-9': {from: {part: GHR-06V-S, pins: 6}}}}
+- {counts: 2-10, id: 'jst-zh-{n:02}', model: 'JST ZH 1.5 mm, {n} circuits', family: JST ZH 1.5, maker: JST, part: 'ZHR-{n}', view: front, pin_y: 0.45, pitch_mm: 1.5, body_mm: [
+      =1.5*n+1.5, 4.8, 3.4], pin1: right, exit: down, terminal: SZH-002T-P0.5 / SZH-003T-P0.5, mates: 'S{n}B-ZR (side) / B{n}B-ZR (top)', note: Circuit numbers are moulded on
+      the housing; no latch. AWG 28-26 (SZH-002T) or 32-28 (SZH-003T)., each: {7-9: {from: {part: ZHR-6, pins: 6}}}}
+- {counts: 2-10, id: 'jst-ph-{n:02}', model: 'JST PH 2.0 mm, {n} circuits', family: JST PH 2.0, maker: JST, part: 'PHR-{n}', view: front, pin_y: 0.45, pitch_mm: 2, body_mm: [
+      =2*n+1.8, 6.85, 4.5], pin1: right, exit: down, terminal: SPH-002T-P0.5S, mates: 'S{n}B-PH-K-S (side) / B{n}B-PH-K-S (top)', note: 'The housing has no circuit-1 mark (the
+      header has). AWG 30-24. Not the Grove connector, which is also 2.0 mm.', each: {7-8: {from: {part: PHR-6, pins: 6}}, 9: {from: {part: PHR-10, pins: 10}}}}
+- {id: qwiic, model: 'Qwiic / STEMMA QT (JST SH, 4 circuits)', family: Qwiic / Grove, maker: JST, part: SHR-04V-S, from: {part: SHR-05V-S-B, pins: 5}, view: top, pin_y: 0.5,
+    pins: 4, pitch_mm: 1.0, body_mm: [5, 5, 2.8], pin1: right, exit: down, terminal: SSH-003T-P0.2-H, mates: SM04B-SRSS-TB (side) / BM04B-SRSS-TB (top), signals: [GND, 3V3, SDA,
+      SCL], colors: [BK, RD, BU, YE], note: 'I2C on a 4-way JST SH. Qwiic (SparkFun) is 3.3 V only; STEMMA QT (Adafruit) uses the same pins and colours with 3-5 V on pin 2.'}
+- {id: grove, model: 'Grove, 4 pins, 2.0 mm', family: Qwiic / Grove, maker: Seeed, draw: housing, pins: 4, pitch_mm: 2.0, body_mm: [8, 8, 5], lock: true, exit: down, mates: 110990030
+      (vertical socket) / 110990037 (right angle), signals: [SIG1, SIG2, VCC, GND], colors: [YE, WH, RD, BK], note: 'Seeed publishes no drawing of the cable-end housing: this
+      outline is approximate and which end is pin 1 is NOT verified. On a real cable the yellow wire is pin 1. Pins 1-2 are D/D, A/A, RX/TX or SCL/SDA by port type; pin 3 VCC,
+      pin 4 GND. Bought as finished cables; does not mate with JST PH.'}
+- {counts: 2-10, id: 'picoblade-{n:02}', model: 'PicoBlade 1.25 mm, {n} circuits', family: PicoBlade 1.25, maker: Molex, part: '51021-{n:02}00', mates: '53048-{n:02}10 (right angle) / 53047-{n:02}10 (vertical)', view: top, turns: 2, pin_y: 0.42, pitch_mm: 1.25, body_mm: [
+      =1.25*n+1.75, 3.95, 3.2], pin1: left, exit: down, terminal: 50079-8001 (AWG 28-26) / 50058-8001 (AWG 32-28), note: Friction lock. A moulded 1 marks circuit 1. Does not
+      mate with JST GH (also 1.25 mm)., each: {2: {from: {part: 51021-0400, pins: 4}}, 10: {from: {part: 51021-0900, pins: 9}}}}

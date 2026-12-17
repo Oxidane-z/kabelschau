@@ -1,0 +1,146 @@
+# Research notes for adding the Seeed Grove 4-pin cable connector to catalogue.yaml.
+# Read on 2026-12-17 from Seeed Studio's own pages and files. Nothing here is a guess: what Seeed does not
+# publish is under not_verified. Seeed publishes NO drawing of the cable-end housing; the only dimensioned
+# drawings are of the board socket.
+
+family: "Grove 2.0"
+maker: Seeed Studio (system owner; the connector's manufacturer is not named by Seeed)
+kind: wire-to-board, 4 circuits, single row, latched ("buckled") or unlatched cable plug
+pitch_mm: 2.0
+rows: 1
+pins: 4
+
+sources:
+- id: wiki
+  url: https://wiki.seeedstudio.com/Grove_System/
+  document: Seeed Studio wiki, "Grove Ecosystem Introduction" (no revision; carries Seeed's own notice that it may be outdated)
+  read: >-
+    Section "Interface of Grove modules": wire colour per pin and the pin tables for Digital, Analog, UART
+    and I2C. Cable list (5/20/30/40/50 cm, buckled or unbuckled). Board sizes. Links to the mechanical
+    drawing zips (not downloaded). It names no connector maker, series or part number.
+- id: socket-straight
+  url: https://files.seeedstudio.com/products/10990030/res/110990030-Datasheet.pdf
+  document: >-
+    Sample approval sheet for "2.0-4A straight pin", product spec 110990030, version 01 dated 2014-12-11,
+    1 page, in Chinese; customer Seeed (Shenzhen), supplier Shenzhen Linglongda Technology Co., Ltd.
+  read: outline dimensions of the vertical board socket and its technical data
+- id: socket-right-angle
+  url: https://files.seeedstudio.com/wiki/Grove_Female_Header/res/Datasheet_Grove_Female_Header.pdf
+  document: '"Grove Female Header Datasheet", "Port A: 2.0-4A Right-Angle Pin", 1 page, no number or revision'
+  read: outline dimensions of the right-angle board socket and its technical data (English)
+- id: product-pages
+  url: >-
+    https://www.seeedstudio.com/Grove-Universal-4-pin-connector.html ,
+    https://www.seeedstudio.com/Grove-Universal-4-pin-connector-90-10-PCs.html ,
+    https://www.seeedstudio.com/Grove-Universal-4-Pin-Buckled-20cm-Cable-5-PCs-pack.html
+  read: SKU and name of each; the documents each page links to
+- id: cable-guide
+  url: https://seeeddoc.github.io/How_To_Choose_The_Right_Cable/
+  document: Seeed's archived wiki page "How To Choose The Right Cable" (linked from the cable product page)
+  read: description of the plug (keyed, latched, straight-through wiring) and a colour-per-pin sentence that contradicts the wiki
+- id: module-drawing
+  url: https://files.seeedstudio.com/wiki/GroveSystem/images/20_20dip.png
+  document: Seeed mechanical drawing of the 20x20 mm Grove module with a vertical socket (image on the wiki page)
+  read: socket footprint 10.0 x 5.0 mm on the board; module 10.4 mm high over a 1.6 mm board
+
+seeed_skus:          # verified on Seeed's product pages
+- {sku: "110990030", name: "Grove Female Header - DIP-4P-2.0mm-10 Pcs", what: "board socket, vertical, through-hole", drawing: socket-straight}
+- {sku: "110990037", name: "Grove Female Header - DIP-4P-2.0mm-90D-10 Pcs", what: "board socket, right angle, through-hole", drawing: socket-right-angle}
+- {sku: "110990027", name: "Grove - Universal 4 Pin Buckled 20cm Cable (5 PCs pack)", what: "finished cable, latched plug both ends", drawing: null}
+
+parts:
+- part: null
+  what: cable-end housing (the plug on a Grove cable)
+  pins: 4
+  maker: null
+  series: null
+  note: >-
+    Seeed states no maker, series or part number for it and sells it only as finished cables. Treat as
+    prebuilt, or as a generic housing with no part number, until a maker's drawing is found.
+- part: "110990030"
+  what: board socket, vertical ("2.0-4A straight pin")
+  pins: 4
+  outline_mm: {width: 10.0, height: 8.0, depth: 5.0, body_height_side_view: 7.9, pin_length_below: 3.0}
+  tolerance_mm: 0.5      # "unspecified tolerance 0.5 mm" on the sheet
+- part: "110990037"
+  what: board socket, right angle ("2.0-4A Right-Angle Pin")
+  pins: 4
+  outline_mm: {width: 10.0, height: 8.0, depth: 5.0, body_height_side_view: 7.9}
+  tolerance_mm: 0.5
+
+fixed:
+  cable_housing: null    # no dimension of the plug is published by Seeed
+  socket:                # both socket sheets agree
+    width_mm: 10.0
+    height_mm: 8.0       # 7.9 on the side view
+    depth_mm: 5.0
+    pitch_mm: 2.0
+  socket_ratings: {wire_awg: [22, 28], voltage_V: 100, current_A: 1.5, withstand_V_ac_1min: 500, temperature_C: [-25, 85], housing: "Nylon 66", contacts: brass}
+  latch:
+    drawn: >-
+      The socket's front view shows a small rectangular window in the middle of one broad wall, below the
+      opening; the sheets do not label it.
+    stated: >-
+      Seeed's cable guide says the plugs are keyed (fit one way only) and that buckled cables have a latch
+      that closes over its counterpart with a click and must be pressed to release.
+    inferred: that the unlabelled window on the socket wall is what the cable latch engages.
+
+pin1:
+  stated: >-
+    Seeed numbers the pins 1 to 4 and ties them to wire colours (wiki): pin 1 yellow, pin 2 white,
+    pin 3 red, pin 4 black.
+  physical_position: null
+  status: >-
+    NOT VERIFIED on any drawing. Neither socket sheet marks pin 1, and Seeed publishes no drawing of the
+    plug, so which end of the housing is pin 1 relative to the latch cannot be stated from a primary
+    document. On a real cable the yellow wire identifies pin 1 (by the wiki's numbering).
+  conflict: >-
+    Seeed's older cable guide says the opposite order in one sentence ("Pin 1 is black, pin 2 is red, pin 3
+    is white, and pin 4 is yellow") and later on the same page writes "Pin 1 (yellow)". The current wiki's
+    order (1 = yellow) is the one used here.
+
+conventions:
+  wire_colours:          # wiki, "Interface of Grove modules"
+    1: yellow
+    2: white
+    3: red
+    4: black
+  common: {3: "VCC, 5 V or 3.3 V", 4: GND}     # the same on every port type
+  port_types:
+    digital: {1: "Dn, primary digital I/O", 2: "Dn+1, secondary digital I/O", 3: VCC, 4: GND}
+    analog:  {1: "An, primary analog input", 2: "An+1, secondary analog input", 3: VCC, 4: GND}
+    uart:    {1: RX, 2: TX, 3: VCC, 4: GND}
+    i2c:     {1: SCL, 2: SDA, 3: VCC, 4: GND}
+  uart_note: >-
+    Labelled from the base unit's side: pin 1 is the line the base unit receives on, pin 2 the line it
+    transmits on (wiki).
+  voltage_note: The wiki says most modules take 5 V or 3.3 V but some only one of them; VCC level is set by the base board.
+  cable_wiring: straight through, pin 1 to pin 1 (cable guide)
+
+cad:
+  cable_housing: none published by Seeed
+  sockets: >-
+    No STEP or other 3D model is linked from the product pages of 110990030 or 110990037, only the PDF sheets
+    above. The wiki offers mechanical drawing zips of whole Grove modules (Grove_Mechnical_Drawing.zip and
+    per-size zips under files.seeedstudio.com/wiki/GroveSystem/res/); their contents were not inspected
+    because nothing was downloaded.
+
+confusion:
+- >-
+  Grove and JST PH are both 4 pins at 2.0 mm. Seeed's documents never call the Grove connector JST or PH and
+  describe a keyed, latched plug; JST's PH housing has no latch. No primary document says whether they mate.
+- >-
+  "HY-2.0" / "HY2.0-4P" is how third parties label Grove-style parts (seen only in a distributor's listing of
+  another maker's socket). Seeed's own sheets call the socket "2.0-4A". Unverified as a series name.
+- >-
+  2-pin "JST 2.0" LiPo leads are JST PH, not Grove; their polarity is a vendor convention (see jst-ph.yaml).
+
+not_verified:
+- Maker, series and part number of the cable-end housing (Seeed states none; "HY-2.0", "1125S-4P", "A2005" appear only on third-party pages).
+- Every dimension of the cable-end housing, and the latch's position on it.
+- Where pin 1 is on the housing or socket relative to the latch (no drawing marks it).
+- Whether a Grove plug and a JST PH header, or a PH housing and a Grove socket, mate.
+- Crimp terminal part number and its wire range for the plug (the AWG 22 to 28 figure is from the socket sheets).
+- Wire gauge of Seeed's finished cables.
+- Contents of Seeed's mechanical drawing zips, and whether any holds a 3D model.
+- The role of Shenzhen Linglongda Technology (named in the title block of the 110990030 sheet): supplier, read from the form's layout, not stated in a sentence.

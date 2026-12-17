@@ -12,6 +12,10 @@ export interface Style { exit?: Exit;
   maker?: string; part?: string; terminal?: string; mates?: string
   /** True if the harness cannot be made by hand: it is bought as a finished cable assembly. */
   prebuilt?: boolean
+  /** For a finished cable: the ways its two ends are joined; `to[i]` is the far pin for pin i + 1. */
+  wirings?: { name: string; to: number[] }[]
+  /** For a connector with a fixed pinout (Qwiic, Grove): each pin's signal and wire colour, pin 1 first. */
+  signals?: string[]; colors?: string[]
   [k: string]: unknown
 }
 export type Exit = 'up' | 'right' | 'down' | 'left'
@@ -242,9 +246,14 @@ export const bezier = (c: Curve, t: number): Pos => {
   return [a * c[0][0] + b * c[1][0] + d * c[2][0] + e * c[3][0], a * c[0][1] + b * c[1][1] + d * c[2][1] + e * c[3][1]]
 }
 
-/** `n + 1` points along a curve, each pushed `offset` sideways (to the left of travel when negative). */
-export function offsetSamples(c: Curve, offset: number, n = 28): Pos[] {
+/** `n + 1` points along a curve, each pushed `offset` sideways (to the left of travel when negative).
+ *  With `to`, the offset goes over smoothly from `offset` to `to` in a short stretch a third of the
+ *  way along: short, so that wires changing lanes together read as one twist in the bundle, and off
+ *  centre, to stay clear of the segment's label. */
+export function offsetSamples(c: Curve, offset: number, n = 28, to = offset): Pos[] {
   const out: Pos[] = []
+  const half = Math.min(0.2, 34 / (Math.hypot(c[3][0] - c[0][0], c[3][1] - c[0][1]) || 1)), mid = 0.3
+  if (to !== offset) n = Math.max(n, Math.ceil(8 / half))
   for (let i = 0; i <= n; i++) {
     const t = i / n, u = 1 - t
     const p = bezier(c, t)
@@ -252,7 +261,8 @@ export function offsetSamples(c: Curve, offset: number, n = 28): Pos[] {
     let ty = 3 * u * u * (c[1][1] - c[0][1]) + 6 * u * t * (c[2][1] - c[1][1]) + 3 * t * t * (c[3][1] - c[2][1])
     const l = Math.hypot(tx, ty) || 1
     tx /= l; ty /= l
-    out.push([p[0] - ty * offset, p[1] + tx * offset])
+    const s = Math.min(1, Math.max(0, (t - mid + half) / (2 * half))), off = offset + (to - offset) * s * s * (3 - 2 * s)
+    out.push([p[0] - ty * off, p[1] + tx * off])
   }
   return out
 }
@@ -320,23 +330,57 @@ export const patchStyle = (d: Doc, id: string, p: Partial<Style>): Doc =>
   ({ ...d, styles: d.styles.map(s => (s.id === id ? { ...s, ...p } : s)) })
 export const removeStyle = (d: Doc, id: string): Doc => ({ ...d, styles: d.styles.filter(s => s.id !== id) })
 
-export type Mapping = 'straight' | 'reversed'
+/** How two connectors are joined pin by pin: `to(i, n)` is the pin of the second for pin i of the first. */
+export interface Mapping { key: string; name: string; to: (i: number, n: number) => number | undefined }
+export const STRAIGHT: Mapping = { key: 'straight', name: '1 to 1', to: i => i }
+export const REVERSED: Mapping = { key: 'reversed', name: '1 to N', to: (i, n) => n + 1 - i }
+
+/** The mappings on offer between two connectors: 1 to 1 and 1 to N, or, for the two ends of a
+ *  finished cable, the ways its maker wires it. */
+export function mappingsFor(doc: Doc, a: string, b: string): Mapping[] {
+  const sa = doc.connectors.find(c => c.id === a)?.style, sb = doc.connectors.find(c => c.id === b)?.style
+  const made = sa && sa === sb ? doc.styles.find(s => s.id === sa)?.wirings : undefined
+  return made?.length ? made.map((w, k) => ({ key: `made${k}`, name: w.name, to: i => w.to[i - 1] })) : [STRAIGHT, REVERSED]
+}
+
+/** The wires that run straight from a pin of connector `a` to a pin of connector `b`. */
+export const wiresBetween = (doc: Doc, a: string, b: string): Wire[] => doc.wires.filter(w =>
+  (pinConnector(w.from) === a && pinConnector(w.to) === b) || (pinConnector(w.from) === b && pinConnector(w.to) === a))
+
+/** How `a` is wired to `b` now: the key of a mapping on offer, 'other', or null for not at all. */
+export function mappingOf(doc: Doc, a: string, b: string): string | null {
+  const ws = wiresBetween(doc, a, b)
+  const ca = doc.connectors.find(c => c.id === a), cb = doc.connectors.find(c => c.id === b)
+  if (!ws.length || !ca || !cb) return null
+  const n = Math.min(pinCount(doc, ca), pinCount(doc, cb))
+  const pairs = new Set(ws.map(w => (pinConnector(w.from) === a ? [w.from, w.to] : [w.to, w.from]).map(e => e.slice(e.indexOf('.') + 1)).join('>')))
+  for (const mode of mappingsFor(doc, a, b)) {
+    if (pairs.size === n && ws.length === n && Array.from({ length: n }, (_, k) => k + 1).every(i => pairs.has(`${i}>${mode.to(i, n)}`))) return mode.key
+  }
+  return 'other'
+}
 
 /** Wire connector `a` to connector `b` pin by pin: straight (1-1, 2-2, ...) or reversed (1-N, 2-(N-1),
- *  ...), over as many pins as the smaller one has. Pairs already joined are left alone. Returns the
- *  new document and how many wires were added. */
-export function mapPins(doc: Doc, a: string, b: string, mode: Mapping): [Doc, number] {
+ *  ...), over as many pins as the smaller one has. This is how the two are wired afterwards: wires
+ *  already running between them are replaced, each new wire keeping the signal, colour and gauge its
+ *  pin of `a` had. Returns the new document, the wires added, and the wires taken away. */
+export function mapPins(doc: Doc, a: string, b: string, mode: Mapping): [Doc, number, number] {
   const ca = doc.connectors.find(c => c.id === a), cb = doc.connectors.find(c => c.id === b)
-  if (!ca || !cb || a === b) return [doc, 0]
+  if (!ca || !cb || a === b) return [doc, 0, 0]
   const n = Math.min(pinCount(doc, ca), pinCount(doc, cb))
-  let next = doc, added = 0
+  const old = wiresBetween(doc, a, b)
+  const was = new Map(old.map(w => [pinConnector(w.from) === a ? w.from : w.to, w]))
+  let next: Doc = { ...doc, wires: doc.wires.filter(w => !old.includes(w)) }
   for (let i = 1; i <= n; i++) {
-    const from = `${a}.${i}`, to = `${b}.${mode === 'straight' ? i : n + 1 - i}`
-    if (next.wires.some(w => (w.from === from && w.to === to) || (w.from === to && w.to === from))) continue
-    next = addWire(next, from, to)[0]
-    added++
+    const from = `${a}.${i}`
+    const far = mode.to(i, n)
+    if (!far) continue
+    const [d, id] = addWire(next, from, `${b}.${far}`)
+    const { signal, color, awg, cable } = was.get(from) ?? {}
+    const kept = Object.fromEntries(Object.entries({ signal, color, awg, cable }).filter(([, v]) => v != null))
+    next = { ...d, wires: d.wires.map(w => (w.id === id ? { ...w, ...kept } : w)) }
   }
-  return [next, added]
+  return [next, n, old.length]
 }
 
 export function addNode(doc: Doc, pos: Pos): [Doc, string] {
@@ -363,8 +407,17 @@ export function addWire(doc: Doc, from: string, to: string): [Doc, string] {
   // a new wire continues whatever net it joins: inherit signal/colour/gauge from a wire already there
   const peer = doc.wires.find(w => [w.from, w.to].some(e => e === from || e === to))
   const wire: Wire = { id, from, to }
-  if (peer?.signal) wire.signal = peer.signal
-  if (peer?.color) wire.color = peer.color
+  // ... or, on a connector with a fixed pinout, starts with that pin's signal and colour
+  const fixed = [from, to].map(end => {
+    const k = doc.connectors.find(c => end.startsWith(c.id + '.'))
+    const style = k && doc.styles.find(s => s.id === k.style)
+    const i = k ? Number(end.slice(k.id.length + 1)) - 1 : -1
+    return { signal: style?.signals?.[i], color: style?.colors?.[i] }
+  })
+  const signal = peer?.signal ?? fixed[0].signal ?? fixed[1].signal
+  const color = peer?.color ?? fixed[0].color ?? fixed[1].color
+  if (signal) wire.signal = signal
+  if (color) wire.color = color
   if (peer?.awg != null) wire.awg = peer.awg
   return [{ ...doc, wires: [...doc.wires, wire] }, id]
 }

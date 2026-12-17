@@ -1,0 +1,328 @@
+# JST SH series (1.0 mm pitch) wire-side crimp housings, and the Qwiic / STEMMA QT convention on the
+# 4-way SH. Research notes only: nothing here is in catalogue.yaml yet. Read on 2026-12-17.
+# "drawn" = read off the maker's sheet itself; "inferred" = worked out from what is drawn; anything that
+# could not be confirmed from a primary document is listed under not_verified and must not be relied on.
+
+family:
+  name: JST SH
+  maker: JST (J.S.T. Mfg. Co., Ltd.)
+  kind: wire-to-board, crimp style, single row
+  pitch_mm: 1.0
+  circuits_available: [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 20]
+  circuits_note: >-
+    Housing "with protrusions" (SHR-nnV-S-B): 2 to 16 and 20. Housing "without protrusions" (SHR-nnV-S):
+    2 to 15 only. Top-entry header BMnnB-SRSS-TB: 2 to 16 (no 20). Side-entry header SMnnB-SRSS-TB:
+    2 to 15 and 20 (no 16).
+  housing_material: PBT, natural (white)
+  rating: {current_A: 1.0, current_note: "with AWG #28", voltage_V: 50, temp_C: [-25, 85]}
+  part_number_scheme: >-
+    SHR-nnV-S[-B]: SH series, R = for receptacle contact, nn = circuits, S = natural (white),
+    -B = with protrusions, no suffix = without protrusions (sheet p.4 "Model number allocation").
+    Headers: BM = SMT top entry, SM = SMT side entry, nnB, SRSS, -TB = embossed tape.
+
+sources:
+- id: jst-esh
+  url: https://www.jst-mfg.com/product/pdf/eng/eSH.pdf
+  served_by: JST's own site (jst-mfg.com). Plain curl gets HTTP 403; a normal fetch got the PDF.
+  document: >-
+    "SH CONNECTOR - 1.0 mm pitch / Wire-to-Board connectors / Crimp style and Mating style", 4 pages.
+    No document number or revision is printed on it; the PDF's own creation date is 2024-10-04.
+  read:
+    p1: >-
+      specifications (rating, wire range), isometric figure of a 15-way housing above a top-entry header,
+      PC board layout / assembly layout with mated reference heights
+    p2: >-
+      contact SSH-003T-P0.2-H table and crimp tooling; housing drawings (with / without protrusions) and
+      the housing table (model numbers, A, B, quantity per box)
+    p3: header drawings (top entry, side entry) and header table
+    p4: model number allocation
+  how: text extracted with PyMuPDF and the housing/header drawings rendered at 250 to 400 dpi and looked at
+- id: jst-product-page
+  url: https://www.jst-mfg.com/product/index.php?series=231
+  document: JST product page for the SH series (Japanese), read through a text fetch
+  read: >-
+    positions list (2..16, 20), "weak lock", wire AWG #32/#30/#28, and a per-part table of CAD downloads
+    (IGES zip, STEP zip, 3D-PDF, 2D-PDF). Nothing was downloaded.
+- id: sparkfun-qwiic
+  url: https://www.sparkfun.com/qwiic
+  document: SparkFun "Qwiic" page with its FAQ
+  read: signal order, wire colours, 3.3 V rule, board and cable connector part numbers
+- id: sparkfun-eagle-lib
+  url: https://raw.githubusercontent.com/sparkfun/SparkFun-Eagle-Libraries/main/SparkFun-Connectors.lbr
+  document: SparkFun's own Eagle library, file last changed 2024-02-16 (commit c361788)
+  read: >-
+    deviceset QWIIC_CONNECTOR (symbol I2C_STANDARD): pin "1" sits on the row labelled GND, "2" on VCC,
+    "3" on SDA, "4" on SCL; pins 1..4 connect to pads 1..4 of packages JST04_1MM_RA and JST04_1MM_VERT.
+- id: sparkfun-kicad-lib
+  url: https://raw.githubusercontent.com/sparkfun/SparkFun-KiCad-Libraries/main/symbols/SparkFun-Connector.kicad_sym
+  document: SparkFun's KiCad library
+  read: >-
+    symbols Qwiic_Horizontal / Qwiic_Vertical have pins named only Pin_1..Pin_4 (no signal names) and give
+    eSH.pdf as the datasheet. Adds nothing on which pin is which.
+- id: adafruit-stemma
+  url: https://learn.adafruit.com/introducing-adafruit-stemma-qt?view=all
+  document: Adafruit Learn guide "What is STEMMA?" (Introducing Adafruit STEMMA & STEMMA QT)
+  read: connector type, wire colours, voltage range, level shifting, compatibility with Qwiic
+- id: cse
+  url: https://componentsearchengine.com/part-view/<PART>/JST
+  document: Component Search Engine part pages, opened in a browser without signing in; nothing downloaded
+  read: whether each address stays a part page offering a 3D model or redirects to a "model-request" page
+
+fixed:
+  pitch_mm: 1.0
+  housing_thickness_mm: 2.8      # drawn, p2 side view (the small dimension of the housing, across the wide faces)
+  housing_length_mm: 5.0         # drawn, p2 side view (along the wire / mating direction)
+  A_means: centre of circuit 1 to centre of circuit N = (circuits - 1) x 1.0 mm (drawn, p2)
+  B_means: >-
+    overall width of the housing (drawn, p2). With protrusions it is measured across the two ears:
+    circuits + 3 mm. Without protrusions: circuits + 1 mm.
+  features:
+    protrusions: >-
+      -B housings only: one ear on each narrow side, at the wire-entry end, each sticking out 1.0 mm
+      ((B_with - B_without) / 2, from the table). That the ear end is the wire-entry end is drawn in the p1
+      isometric figure (the wires come out of the ear end).
+    marked_face: >-
+      One wide face carries the moulded triangle "Mark of No. 1 circuit" and the moulded circuit numbers,
+      in a band at the wire-entry end; below the band the same face has one open slot per circuit through
+      which the contacts show (drawn, p2 and p1 isometric).
+    lock: >-
+      No latch. JST's product page calls it "weak lock" (friction). The p2 side view shows a U-shaped
+      slot, open towards the mating end, on the narrow side of the housing; the sheet does not label it.
+    polarising: not described on the sheet (see not_verified)
+  mated_reference_mm:            # p1 "Assembly layout", values in brackets = reference
+    top_entry_height_above_board: 6.3
+    side_entry_height_above_board: 2.95
+    side_entry_depth: 6.25
+  header_mm:                     # p3
+    top_entry: {height: 4.25, depth: 2.9, lead_beyond_body: 0.7}
+    side_entry: {height: 2.9, depth: 4.25, lead_beyond_body: 0.7}
+    A: same as housing A
+    B: circuits + 2 (one B column for both header types)
+  terminal:
+    part: SSH-003T-P0.2-H
+    wire_awg: [32, 28]           # "#32 to #28 (0.032 to 0.081 mm2)"; the product page lists #32, #30, #28
+    insulation_od_mm: [0.4, 0.8]
+    material: copper alloy, tin-plated (gold-plated on request)
+    size_mm: {length: 3.9, height: 1.35, width: 0.8}
+    supplied: strip form, 23000 per reel
+    tooling: {crimping_machine: AP-K2N, applicator: MKS-L-10-3, dies: APLMK SSH/L003-02}
+
+# One item per circuit count from 2 to 10. Dimensions are the tabulated ones (jst-esh p2 and p3), +-0.1 not stated
+# for the housing. cad.cse: what the Component Search Engine address did on 2026-12-17 (model = part page
+# that shows a 3D model preview and "Use the download button to access the <part> 3D model";
+# none = redirected to a model-request page, "No models are available for download").
+parts:
+- circuits: 2
+  housing_with_protrusions: SHR-02V-S-B
+  housing_without_protrusions: SHR-02V-S
+  terminal: SSH-003T-P0.2-H
+  wire_awg: [32, 28]
+  header_top_entry: BM02B-SRSS-TB
+  header_side_entry: SM02B-SRSS-TB
+  A_mm: 1.0
+  B_with_protrusions_mm: 5.0
+  B_without_protrusions_mm: 3.0
+  header_B_mm: 4.0
+  cad: {jst_step: "listed for both housings", cse: {SHR-02V-S-B: model, SHR-02V-S: none}}
+- circuits: 3
+  housing_with_protrusions: SHR-03V-S-B
+  housing_without_protrusions: SHR-03V-S
+  terminal: SSH-003T-P0.2-H
+  wire_awg: [32, 28]
+  header_top_entry: BM03B-SRSS-TB
+  header_side_entry: SM03B-SRSS-TB
+  A_mm: 2.0
+  B_with_protrusions_mm: 6.0
+  B_without_protrusions_mm: 4.0
+  header_B_mm: 5.0
+  cad: {jst_step: "listed for both housings", cse: {SHR-03V-S-B: model, SHR-03V-S: none}}
+- circuits: 4
+  housing_with_protrusions: SHR-04V-S-B
+  housing_without_protrusions: SHR-04V-S
+  terminal: SSH-003T-P0.2-H
+  wire_awg: [32, 28]
+  header_top_entry: BM04B-SRSS-TB
+  header_side_entry: SM04B-SRSS-TB
+  A_mm: 3.0
+  B_with_protrusions_mm: 7.0
+  B_without_protrusions_mm: 5.0
+  header_B_mm: 6.0
+  cad: {jst_step: "listed for both housings", cse: {SHR-04V-S-B: none, SHR-04V-S: model}}
+- circuits: 5
+  housing_with_protrusions: SHR-05V-S-B
+  housing_without_protrusions: SHR-05V-S
+  terminal: SSH-003T-P0.2-H
+  wire_awg: [32, 28]
+  header_top_entry: BM05B-SRSS-TB
+  header_side_entry: SM05B-SRSS-TB
+  A_mm: 4.0
+  B_with_protrusions_mm: 8.0
+  B_without_protrusions_mm: 6.0
+  header_B_mm: 7.0
+  cad: {jst_step: "listed for both housings", cse: {SHR-05V-S-B: model, SHR-05V-S: model}}
+- circuits: 6
+  housing_with_protrusions: SHR-06V-S-B
+  housing_without_protrusions: SHR-06V-S
+  terminal: SSH-003T-P0.2-H
+  wire_awg: [32, 28]
+  header_top_entry: BM06B-SRSS-TB
+  header_side_entry: SM06B-SRSS-TB
+  A_mm: 5.0
+  B_with_protrusions_mm: 9.0
+  B_without_protrusions_mm: 7.0
+  header_B_mm: 8.0
+  cad: {jst_step: "listed for both housings", cse: {SHR-06V-S-B: none, SHR-06V-S: none}}
+- circuits: 7
+  housing_with_protrusions: SHR-07V-S-B
+  housing_without_protrusions: SHR-07V-S
+  terminal: SSH-003T-P0.2-H
+  wire_awg: [32, 28]
+  header_top_entry: BM07B-SRSS-TB
+  header_side_entry: SM07B-SRSS-TB
+  A_mm: 6.0
+  B_with_protrusions_mm: 10.0
+  B_without_protrusions_mm: 8.0
+  header_B_mm: 9.0
+  cad: {jst_step: "listed for both housings", cse: {SHR-07V-S-B: none, SHR-07V-S: none}}
+- circuits: 8
+  housing_with_protrusions: SHR-08V-S-B
+  housing_without_protrusions: SHR-08V-S
+  terminal: SSH-003T-P0.2-H
+  wire_awg: [32, 28]
+  header_top_entry: BM08B-SRSS-TB
+  header_side_entry: SM08B-SRSS-TB
+  A_mm: 7.0
+  B_with_protrusions_mm: 11.0
+  B_without_protrusions_mm: 9.0
+  header_B_mm: 10.0
+  cad: {jst_step: "listed for both housings", cse: {SHR-08V-S-B: model, SHR-08V-S: none}}
+- circuits: 9
+  housing_with_protrusions: SHR-09V-S-B
+  housing_without_protrusions: SHR-09V-S
+  terminal: SSH-003T-P0.2-H
+  wire_awg: [32, 28]
+  header_top_entry: BM09B-SRSS-TB
+  header_side_entry: SM09B-SRSS-TB
+  A_mm: 8.0
+  B_with_protrusions_mm: 12.0
+  B_without_protrusions_mm: 10.0
+  header_B_mm: 11.0
+  cad: {jst_step: "listed for both housings", cse: {SHR-09V-S-B: model, SHR-09V-S: none}}
+- circuits: 10
+  housing_with_protrusions: SHR-10V-S-B
+  housing_without_protrusions: SHR-10V-S
+  terminal: SSH-003T-P0.2-H
+  wire_awg: [32, 28]
+  header_top_entry: BM10B-SRSS-TB
+  header_side_entry: SM10B-SRSS-TB
+  A_mm: 9.0
+  B_with_protrusions_mm: 13.0
+  B_without_protrusions_mm: 11.0
+  header_B_mm: 12.0
+  cad: {jst_step: "listed for both housings", cse: {SHR-10V-S-B: model, SHR-10V-S: none}}
+
+# Beyond 10 (same sheet, same rule A = n-1, B = n+3 / n+1): 11, 12, 13, 14, 15 in both housing styles;
+# 16 (A 15.0, B 19.0) and 20 (A 19.0, B 23.0) with protrusions only.
+
+cad:
+  jst: >-
+    JST's product page (jst-product-page) lists an IGES zip, a STEP zip, a 3D-PDF and a 2D-PDF for every
+    SHR-02..16V-S-B, SHR-20V-S-B and SHR-02..15V-S (link form
+    index.php?type=10&series=231&doc=2&filename=<PART>.zip for STEP). The page text mentions no sign-in or
+    terms. Not downloaded, so what the link asks for when clicked is not known (see not_verified).
+    The contact SSH-003T-P0.2-H has a 2D-PDF only.
+  cse_summary: >-
+    3D model shown for SHR-02V-S-B, 03V-S-B, 05V-S-B, 08V-S-B, 09V-S-B, 10V-S-B, SHR-04V-S and SHR-05V-S.
+    No model (redirect to model-request) for SHR-04V-S-B, 06V-S-B, 07V-S-B and SHR-02/03/06/07/08/09/10V-S.
+    plain curl gets a bot-check page (HTTP 403) for every address, so this was read in a browser.
+
+pin1:
+  mark: >-
+    A moulded triangle labelled "Mark of No. 1 circuit" on the wide marked face, in the band at the
+    wire-entry end, directly over circuit 1; the other cavities carry moulded numbers 2, 3 .. N.
+  view: >-
+    Looking at the marked wide face (the one with the triangle, the numbers and the contact slots), with
+    the wire-entry end (the end with the ears on a -B housing) UP and the mating end down: circuit 1 is
+    at the LEFT and the numbers run left to right, 1..N. In this orientation the moulded numbers are
+    upside down.
+  with_wires_down: >-
+    The same face with the wires leaving at the BOTTOM (the catalogue's `exit: down`): circuit 1 is at
+    the RIGHT, numbers run right to left, and the moulded numbers read upright.
+  numbering: single row, 1..N counted away from the triangle
+  basis:
+    drawn: >-
+      jst-esh p2, both housing drawings: the triangle with its label, the dimension "1" between the first two
+      cavities at that end, and the numbers 2, 3, N (printed inverted) along the same band; ears at the top
+      of the view. p1 isometric: 15-way housing with the wires coming out of the ear end, triangle at one
+      end and 2..15 moulded along the face.
+    inferred: >-
+      That the top of the p2 view is the wire-entry end (the sheet does not label the ends; taken from
+      the p1 isometric and from the ears). The wires-down statement is the drawn view turned 180 degrees.
+  header: >-
+    jst-esh p3 marks "No. 1 circuit" at the left end of both header drawings (top entry: elevation with the
+    solder leads at the bottom; side entry: view into the mating opening with the board at the bottom).
+    Not carried across to the housing here: check the mating direction on a model before using it.
+  confidence: high for the mark and the direction on the marked face; medium for which end is the wire end
+
+conventions:
+  qwiic:
+    owner: SparkFun
+    signals_in_order: [GND, 3.3V, SDA, SCL]          # sparkfun-qwiic: "GND / 3.3V / SDA / SCL"
+    pin_assignment: {1: GND, 2: 3.3V, 3: SDA, 4: SCL}
+    pin_assignment_basis: >-
+      sparkfun-eagle-lib: SparkFun's QWIIC_CONNECTOR symbol labels pin 1 GND, 2 VCC, 3 SDA, 4 SCL and ties
+      them to footprint pads 1..4. The sparkfun-qwiic page gives the same order but does not number the
+      pins. That SparkFun's pad 1 is JST's "No. 1 circuit" was not checked (see not_verified).
+    wire_colours: {GND: black, 3.3V: red, SDA: blue, SCL: yellow}   # sparkfun-qwiic FAQ
+    voltage: 3.3 V only ("Boards must be 3.3V")
+    board_part: "SM04B-SRSS-TB(LF)(SN) or equivalent"   # side entry; SparkFun also has a vertical footprint
+    cable_part: "SHR-04V-S or equivalent"               # the housing WITHOUT protrusions
+    terminal: SSH-003T-P0.2-H                            # from jst-esh; SparkFun does not name the terminal
+    connector_colour: black preferred, white accepted (FAQ)
+  stemma_qt:
+    owner: Adafruit
+    connector: 4 pin JST SH, 1.0 mm pitch (no JST part number given in the guide)
+    signals_in_order: [GND, V+, SDA, SCL]
+    pin_assignment: >-
+      same as Qwiic by Adafruit's statement ("we follow the Qwiic convention", pin order the same)
+    wire_colours: {GND: black, V+: red, SDA: blue, SCL: yellow}
+    voltage: V+ may be anything from 3 to 5 V DC; controllers may supply 3 V or 5 V
+    board_part: not stated by Adafruit
+    cable_part: not stated by Adafruit (only "JST-SH female 4-pin")
+  differences:
+  - >-
+    Supply: Qwiic is 3.3 V only; STEMMA QT allows 3 to 5 V on the red wire and expects every device to
+    carry its own regulator and level shifting. A bare Qwiic device on a 5 V STEMMA QT controller is the
+    case to watch.
+  - Connector, signal order and wire colours are the same; the two are cross-compatible by both makers' statements.
+  - >-
+    Not to be confused with Adafruit's larger STEMMA (JST PH, 2.0 mm, 4 pin), which uses green for SCL
+    and white for SDA.
+
+not_verified:
+- >-
+  eSH.pdf carries no document number or revision; only the PDF creation date (2024-10-04) identifies the
+  edition read.
+- >-
+  JST's per-part 2D drawings (2D-PDF on the product page) were not read: the link returned the product
+  page, not a PDF, to an automated fetch. All dimensions here are the catalogue's, which calls its
+  layout dimensions "reference values" and gives no tolerance for the housing.
+- >-
+  Polarising / keying features of the housing and which wide face lies against the board in a side-entry
+  header (marked face up or down) are not stated on the sheet.
+- >-
+  What the U-shaped slot on the housing's narrow side is for, and whether the ears have any function
+  beyond a grip, is not stated.
+- >-
+  Whether JST's STEP download needs a sign-in or acceptance of terms (not clicked), and whether the
+  Component Search Engine models are JST's own or third-party builds. CSE needs an account to download.
+- >-
+  Qwiic: that pad 1 of SparkFun's footprint is JST's No. 1 circuit on SM04B-SRSS-TB, and therefore that
+  the black (GND) wire sits in the cavity under the housing's triangle. Likely, but not read from a
+  primary document; check a real cable or SparkFun's footprint against jst-esh p1/p3 before marking pins.
+- >-
+  Qwiic cable housing: the sparkfun-qwiic page says SHR-04V-S; a SparkFun hookup guide
+  (learn.sparkfun.com, RedBoard Qwiic) is quoted in search results as saying "SHR04V-S-B", but that page
+  answered HTTP 403 and was not read.
+- STEMMA QT: Adafruit names no JST part numbers and no circuit numbers; only "same pin order as Qwiic".
+- Wire gauge used in Qwiic / STEMMA QT cables (not looked up).

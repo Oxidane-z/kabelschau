@@ -1,0 +1,61 @@
+# Picture view and pin marks for the JST PH housings that have a STEP model. Worked out 2026-12-17
+# with build.py --views / --sheet on a private copy of the entries; the catalogue itself was not touched.
+family: "JST PH 2.0"
+entries:            # set these keys and drop `draw: housing` / `body_mm` (a model wins anyway)
+  - id: jst-ph-02
+    params: {view: front, pin1: right, pin_y: 0.45, exit: down}
+    confidence: high
+  - id: jst-ph-03
+    params: {view: front, pin1: right, pin_y: 0.45, exit: down}
+    confidence: high
+  - id: jst-ph-04
+    params: {view: front, pin1: right, pin_y: 0.45, exit: down}
+    confidence: high
+  - id: jst-ph-05
+    params: {view: front, pin1: right, pin_y: 0.45, exit: down}
+    confidence: high
+  - id: jst-ph-06
+    params: {view: front, pin1: right, pin_y: 0.45, exit: down}
+    confidence: high
+  - id: jst-ph-09
+    params: {view: front, pin1: right, pin_y: 0.45, exit: down}
+    confidence: medium      # same geometry and rule as the others, but see `unverified`: the model's logo
+  - id: jst-ph-10
+    params: {view: front, pin1: right, pin_y: 0.45, exit: down}
+    confidence: high
+# No turns, no offset_mm: `front` already has the wire end at the bottom, and the housing is symmetric
+# across the circuits (the marks fall midway between the wire-end projections at 2.0 mm pitch).
+evidence: >
+  Source: JST ePH.pdf page 3 (https://www.jst-mfg.com/product/pdf/eng/ePH.pdf, fetched with the series page
+  as Referer), housing drawing, re-read here at 700 dpi. Its main view shows the broad face with the lance
+  slots, wide flanged end up, "No. 1 circuit" at the LEFT beside the moulded "H JST". Its side view
+  (third-angle, so the slotted face is its left edge) shows: the wire-end flange overhanging the slotted
+  face by about 0.45 mm, and on the opposite (back) face a raised strip about 0.6 mm thick that stops short
+  of the mating end.
+  Model (all seven parts, six views each of PHR-2/-4/-9/-10, front view of the rest): Z is the mating axis,
+  wire end at -Z (flange, projections between cavities, large cavity openings seen from below; small post
+  holes seen from above). The +Y face carries a centred raised slab 0.6 mm thick that stops short of the
+  mating end; the flange flares 0.4 mm towards -Y only. So the slab is the drawing's back strip and the
+  -Y face (`view: front`) is the slotted face the drawing uses for circuit 1. The slab's width (narrow on
+  PHR-2, wide and centred on 3+) also matches the cut-out in the header wall on the same page, and the
+  header's "Mark of No. 1 circuit" (right, seen through that cut-out) agrees with circuit 1 on the right when
+  the housing is seen from its back with wires up, i.e. on the LEFT from the slotted face with wires up.
+  `front` shows that slotted face with the wires leaving at the bottom, which is the drawing's main view
+  turned 180 degrees in its own plane: circuit 1 moves from left to RIGHT. Hence pin1: right for every part.
+  All seven models use the same axes (checked per part, not assumed).
+  The models are simplified third-party SolidWorks models: the lance slots themselves, the moulded
+  lettering and the detent on the strip are NOT modelled, and the mating-end chamfer sits on the slab side
+  whereas the drawing has it on the slotted side. The face was therefore identified from the strip and the
+  flange overhang (two features, both matching in size), not from the slots. pin_y 0.45 puts the marks
+  where the lance slots are on the real part (the drawn face is blank there).
+unverified:
+  - >-
+    PHR-9 only: this model has a horizontal "JST" logo on the pictured face at the LEFT (wires down), i.e.
+    at the circuit-9 end by the result above. On the real part the lettering ("H JST", running along the
+    wire axis) is beside circuit 1. The logo is taken to be the modeller's decoration, not the moulded mark
+    (wrong orientation, wrong style, absent from the six other models), so the drawing was followed; but the
+    built picture then shows a logo at the end opposite pin 1, which can mislead. Consider keeping
+    jst-ph-09 drawn from dimensions, or accept the picture knowing this.
+  - The lance slots are not in any model, so "this is the slotted face" rests on the profile match (strip + flange), not on seeing the slots.
+  - That the wide flanged end is the wire end is not labelled on JST's sheet; it follows from the cavity sizes in the model and the header drawings.
+  - PHR-7 and PHR-8 have no model and were not looked at.

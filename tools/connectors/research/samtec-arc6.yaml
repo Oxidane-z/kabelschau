@@ -1,0 +1,159 @@
+# Samtec AcceleRate slim cable assembly ARC6 (mates ARF6) -- pin facts.
+# Researched 2026-12-17 from Samtec's own PDFs only. Every fact cites [source-id, sheet/page].
+# "not found" = looked for in these documents and absent; nothing here is guessed.
+
+sources:
+  - id: ARC6-PRINT-T
+    title: "ARC6 CABLE ASSEMBLY, DWG NO ARC6-X-XX-XX.X-XX-XX-XX-X, REVISION T (7 sheets, by JOE Z, orig. 08/12/2017)"
+    url: https://suddendocs.samtec.com/prints/arc6-x-xx-xx.x-xx-xx-xx-x-mkt.pdf
+    note: newest print found; sheets 1-4 read (sheets 5-7 = other signal-mapping tables, not transcribed)
+  - id: ARC6-PRINT-M
+    title: "ARC6 CABLE ASSEMBLY, DWG NO ARC6-XX-XX.X-XX-XX-XX-X, REVISION M (4 sheets)"
+    url: https://suddendocs.samtec.com/prints/arc6-xx-xx.x-xx-xx-xx-x-mkt.pdf
+    note: older; adds -2R/-3R; consistent with rev T
+  - id: ARC6-PRINT-D
+    title: "ARC6 CABLE ASSEMBLY, DWG NO ARC6-XX-XX.X-XX-XX-X-X, REVISION D (3 sheets)"
+    url: https://suddendocs.samtec.com/prints/arc6-xx-xx.x-xx-xx-x-x-mkt.pdf
+    note: oldest; only -2/-3; labels grounds plain "G" and says "ALL GROUNDS ARE COMMON AND CONNECTED TO CABLE SHIELD"
+  - id: ARC6-CATALOG
+    title: "Samtec catalogue page F-226 'SLIM, DIRECT ATTACH CABLE ASSEMBLIES' (ARC6/ARF6), PDF created 2025-10-23"
+    url: https://suddendocs.samtec.com/catalog_english/arc6.pdf
+    note: the 69-page file is a catalogue section; ARC6/ARF6 are its PDF pages 1-2
+  - id: ARF6-PRINT-H
+    title: "ARF6 ASSEMBLY (vertical socket), DWG NO ARF6-XX-X-X-A-K-XR, REVISION H (1 sheet)"
+    url: https://suddendocs.samtec.com/prints/arf6-xx-x-x-a-k-xr-mkt.pdf
+  - id: ARF6-RA-PRINT-K
+    title: "ACCELERATE-RA ASSEMBLY (right-angle socket), DWG NO ARF6-XX-X-RA-XR, REVISION K (2 sheets)"
+    url: https://suddendocs.samtec.com/prints/arf6-xx-x-ra-xr-mkt.pdf
+
+part_number:
+  format_current: "ARC6-[STYLE-]NN-LL.L-E1-E2-W-C"      # [ARC6-PRINT-T sh.1], [ARC6-CATALOG p.2]
+  example: "ARC6-08-12.0-LU-LU-3-1 = DP style, 8 pairs, 12.0 in, both ends latch up, wiring -3, cable style -1"
+  fields:
+    STYLE:                                              # [ARC6-PRINT-T sh.1]
+      blank: "DP (DIFFERENTIAL PAIR)"
+      S: "SE (SINGLE ENDED)"
+      M: "MIXED DP & SE"
+    NN:
+      meaning: '"No OF PAIRS (DP ONLY)" = total differential pairs in the assembly (both rows together, NN/2 per row)'
+      dp_values: ["08", "16", "24"]                     # [ARC6-PRINT-T sh.1]
+      s_m_values: ["13", "25", "37"]                    # "No OF POSITIONS (-S/-M ONLY)"
+      exists_02: false                                  # no -02 size in any ARC6/ARF6 document read; smallest is -08
+    LL.L: "CABLE LENGTH -XX.X (INCHES), 03.0 [76.2] MIN; max standard 5 m; >40.0 in not supported by SI test data"  # [ARC6-PRINT-T sh.1 notes 3,6]
+    E1: {LU: "LATCH UP"}                                # END 1 = J1; only -LU offered
+    E2: {LU: "LATCH UP", LD: "LATCH DOWN (not with -M style)"}   # END 2 = J2
+    W: see wiring_options
+    C:                                                  # CABLE STYLE [ARC6-PRINT-T sh.1]; descriptions [ARC6-CATALOG p.2]
+      "1": "34100 (TwinAx) = 34 AWG, 100 ohm ultra low skew twinax (DP only)"
+      "2": "3492 (TwinAx) (DP only; no longer flagged 'not released' in rev T, not listed in catalogue)"
+      "3": "3492 (ThinAx) = 34 AWG, 92 ohm Thinax ultra low skew twinax (DP only)"
+      "4": "3450 (COAX) = 34 AWG, 50 ohm ThinSE coax (-S only)"
+      "5": "3250 (COAX) (-S only, NOT RELEASED)"
+      "6": "3492 (ThinAx) & 3450 (COAX) (-M only)"
+      "7": "3492 (ThinAx) & 3250 (COAX) (-M only, NOT RELEASED)"
+      "8": "3292 (ThinAx) (DP, only with -16 pairs, NOT RELEASED)"
+  sold_as: finished assemblies only (ordered by length; 100% hi-pot 300 V and shorts/opens tested)  # [ARC6-PRINT-T sh.1 notes 1-2]
+  mating_board_connector: "ARF6-NN-(S|STL)-D-A-K-(TR|FR) vertical; ARF6-NN-(S|H)-RA-(TR|FR) right angle"  # [ARF6-PRINT-H], [ARF6-RA-PRINT-K]
+  amf6: "not a mate of ARC6 in these documents (catalogue lists only ARF6 as board mate; AMF6 pairs with ARM6)"
+
+wiring_options:
+  # Exact Samtec wording [ARC6-PRINT-T sh.1]. J1 = END 1, J2 = END 2. N = 26 / 50 / 74 for -08 / -16 / -24.
+  "2":
+    samtec_text: "PIN 1 TO PIN 2 (ONLY WITH END 2 -LD OPTION)"
+    kind: row swap -- J1 position p goes to J2 position p+1 (p odd) / p-1 (p even); same index along the row
+    rule: "odd p -> p+1 ; even p -> p-1"
+  "3":
+    samtec_text: "PIN 1 TO PIN N-1 (ONLY WITH END 2 -LU OPTION)"
+    kind: reversed along the row, same row -- J1 odd row -> J2 odd row, even -> even
+    rule: "odd p -> N-p ; even p -> N+2-p"
+  "2R":
+    samtec_text: "PIN 1 TO PIN 2 (REVERSE POLARITY) (ONLY WITH END 2 -LD OPTION) (06.0 INCHES [152.4] MIN CABLE LENGTH)"
+    kind: as -2 but the two wires of every other pair are swapped (highlighted cells in the table); DP style only
+  "3R":
+    samtec_text: "PIN 1 TO PIN N-1 (REVERSE POLARITY) (ONLY WITH END 2 -LU OPTION) (06.0 INCHES [152.4] MIN CABLE LENGTH)"
+    kind: as -3 but the two wires of every other pair are swapped; DP style only
+  notes:
+    - '"J1" is laser marked on the housing for -2R and -3R only'            # [ARC6-PRINT-T sh.1 note 5]
+  # Transcribed from "ARC6-08-XX.X-XX-XX-XX-X SIGNAL MAPPING" [ARC6-PRINT-T sh.4]; J1 position: J2 position
+  nn08_j1_to_j2:
+    "2":  {1: 2, 3: 4, 5: 6, 7: 8, 9: 10, 11: 12, 13: 14, 15: 16, 17: 18, 19: 20, 21: 22, 23: 24, 25: 26,
+           2: 1, 4: 3, 6: 5, 8: 7, 10: 9, 12: 11, 14: 13, 16: 15, 18: 17, 20: 19, 22: 21, 24: 23, 26: 25}
+    "3":  {1: 25, 3: 23, 5: 21, 7: 19, 9: 17, 11: 15, 13: 13, 15: 11, 17: 9, 19: 7, 21: 5, 23: 3, 25: 1,
+           2: 26, 4: 24, 6: 22, 8: 20, 10: 18, 12: 16, 14: 14, 16: 12, 18: 10, 20: 8, 22: 6, 24: 4, 26: 2}
+    "2R": {1: 2, 3: 6, 5: 4, 7: 8, 9: 10, 11: 12, 13: 14, 15: 18, 17: 16, 19: 20, 21: 22, 23: 24, 25: 26,
+           2: 1, 4: 3, 6: 5, 8: 7, 10: 11, 12: 9, 14: 13, 16: 15, 18: 17, 20: 19, 22: 23, 24: 21, 26: 25}
+    "3R": {1: 25, 3: 21, 5: 23, 7: 19, 9: 17, 11: 15, 13: 13, 15: 9, 17: 11, 19: 7, 21: 5, 23: 3, 25: 1,
+           2: 26, 4: 24, 6: 22, 8: 20, 10: 16, 12: 18, 14: 14, 16: 12, 18: 10, 20: 8, 22: 4, 24: 6, 26: 2}
+  nn16: "same rules with N = 50 (table on [ARC6-PRINT-T sh.4]); swapped pairs for -2R: J1 3/5, 15/17, 27/29, 39/41 and 10/12, 22/24, 34/36, 46/48"
+  nn24: "same rules with N = 74 for -2/-3 ([ARC6-PRINT-D sh.3]); rev T table for -24 (sheets 5-7) not transcribed"
+
+positions:
+  rows: 2
+  pitch_mm: 0.635                                       # [ARC6-CATALOG p.1], [ARF6-PRINT-H]
+  row_spacing_mm: not found                             # no contact row-to-row dimension on any print read
+  per_size:                                             # N, N-1 from TABLE 2 [ARC6-PRINT-T sh.1]; pins/row [ARC6-CATALOG p.2]
+    "08": {total: 26, per_row: 13, span_first_to_last_mm: 7.62}
+    "16": {total: 50, per_row: 25, span_first_to_last_mm: 15.24}
+    "24": {total: 74, per_row: 37, span_first_to_last_mm: 22.86}
+    "02": does not exist
+  numbering:
+    scheme: odd numbers in one row (1,3,..,N-1), even numbers in the other (2,4,..,N); 1 and 2 face each other at one end, N-1 and N at the other
+    latch_relation: >
+      read from the mating-face end views (J1, [ARC6-PRINT-T sh.1], zoomed): the EVEN row (02..N) is the
+      row on the latch side of the plug, the ODD row (01..N-1) is the row away from the latch. Looking into
+      J1's mating face with the latch on the right, 01 is top-left and 02 top-right. J2 is numbered the same
+      way relative to its own latch (the J2 view on a -LU-LU cable is simply drawn rotated 180 deg).
+    board_connector: "ARF6 prints mark PIN 1, PIN 2, PIN N and a PIN 1 INDICATOR on the shield; same numbers as the plug"  # [ARF6-PRINT-H], [ARF6-RA-PRINT-K]
+
+pattern:
+  per_row: "G-S-S-G-S-S-G-S-S-G-S-S-G for -08 (13 positions: 5 grounds + 4 pairs per row)"   # [ARC6-PRINT-T sh.4]
+  general: "ground at every 3rd position of each row, starting and ending on ground; 4 / 8 / 12 pairs per row"
+  ground_names:
+    GND1: all grounds of the odd row
+    GND2: all grounds of the even row
+    samtec_notes:
+      - "ALL LIKE NAMED GROUNDS ARE COMMON AND TIED TO CABLE SHIELD"
+      - "ON THE MATING BOARD ASSEMBLY, SAMTEC RECOMMENDS IMPLEMENTING A GND REFERENCE TYING ALL GND'S TOGETHER"
+  pair_names: not given -- Samtec labels every pair only "PAIR"; no pair numbers and no P/N polarity
+  nn08_position_function:
+    1: GND1
+    3: PAIR (with 5)
+    5: PAIR (with 3)
+    7: GND1
+    9: PAIR (with 11)
+    11: PAIR (with 9)
+    13: GND1
+    15: PAIR (with 17)
+    17: PAIR (with 15)
+    19: GND1
+    21: PAIR (with 23)
+    23: PAIR (with 21)
+    25: GND1
+    2: GND2
+    4: PAIR (with 6)
+    6: PAIR (with 4)
+    8: GND2
+    10: PAIR (with 12)
+    12: PAIR (with 10)
+    14: GND2
+    16: PAIR (with 18)
+    18: PAIR (with 16)
+    20: GND2
+    22: PAIR (with 24)
+    24: PAIR (with 22)
+    26: GND2
+  nn08_pairs: [[3, 5], [9, 11], [15, 17], [21, 23], [4, 6], [10, 12], [16, 18], [22, 24]]
+  nn08_grounds: {GND1: [1, 7, 13, 19, 25], GND2: [2, 8, 14, 20, 26]}
+  electrical:
+    wire_gauge: 34 AWG                                  # [ARC6-CATALOG p.1-2]
+    impedance_ohm: {style_1: 100, style_3: 92, style_4_coax: 50}
+    current: "1.2 A (1 pin powered)"
+    voltage: "135 VAC / 191 VDC"
+
+unverified:
+  - "Contact row-to-row spacing: not found on the cable or ARF6 marketing prints (ARF6 footprint PDFs returned HTTP 403)."
+  - "Which row is odd/even relative to the latch is read off a small drawing view, not stated in words by Samtec; check against a physical part or the ARF6 footprint before relying on it."
+  - "samtec.com/products/arc6 web page was not read; all facts come from the PDFs listed in sources."
+  - "ARF6 footprint/land-pattern drawing not obtained, so pad numbering on the PCB side is unconfirmed beyond the PIN 1/2/N callouts."
+  - "-S / -M (single-ended, mixed) position functions and the rev T -24 tables (sheets 5-7) were not transcribed."
+  - "Impedance/gauge of cable styles -2, -5, -7, -8 are only given as cable codes (3492, 3250, 3292), not spelled out."

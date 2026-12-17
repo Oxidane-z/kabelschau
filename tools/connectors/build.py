@@ -29,8 +29,9 @@ import sys
 import tempfile
 from pathlib import Path
 
-import yaml
 from PIL import Image, ImageDraw
+
+from catalogue import load
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
@@ -58,12 +59,12 @@ def freecad() -> str:
     sys.exit("FreeCADCmd not found: install FreeCAD or set FREECADCMD to its headless executable")
 
 
-def extract(model, views: dict) -> dict:
+def extract(model, views: dict, stretch: str = "", end: str = "") -> dict:
     """Run fc_extract.py on a model (a file, or boxes as a string); ``views`` is ``{name: "v/u"}``."""
     with tempfile.TemporaryDirectory() as tmp:
         out = Path(tmp) / "views.json"
         source = {"KP_BOXES": model} if isinstance(model, str) else {"KP_IN": str(model)}
-        env = dict(os.environ, **source, KP_OUT=str(out),
+        env = dict(os.environ, **source, KP_OUT=str(out), KP_STRETCH=stretch, KP_END=end,
                    KP_VIEWS=";".join("%s=%s" % kv for kv in views.items()))
         run = subprocess.run([freecad(), str(HERE / "fc_extract.py")], env=env, capture_output=True, text=True)
         if not out.exists():
@@ -160,6 +161,8 @@ def find_pins(entry: dict, view: dict):
         ys = [y1 - (y1 - y0) * (1 - down if upside_down else down) + dy]
     else:                                              # looking into the cavities: row 1 is the top row
         ys = [cy + (rows - 1) * row_pitch / 2 - j * row_pitch for j in range(rows)]
+        if entry.get("first_row") == "bottom":
+            ys.reverse()
     xs = [cx - (cols - 1) * pitch / 2 + i * pitch for i in range(cols)]
     if (entry.get("pin1", "left") == "right") != upside_down:
         xs.reverse()
@@ -206,7 +209,7 @@ def dupont(entry: dict):
 
 
 def dupont_boxes(entry: dict) -> str:
-    """The same housing as solid boxes, for the three-quarter view. x across, y towards the mating end, z up."""
+    """That housing as solid boxes: x across, y towards the mating end, z up."""
     pins, rows, pitch = int(entry["pins"]), int(entry.get("rows", 1)), 2.54
     cols = -(-pins // rows)
     boxes = ["+0,0,0,%g,14,%g" % (cols * pitch, rows * pitch)]
@@ -224,30 +227,20 @@ def dupont_boxes(entry: dict) -> str:
 
 
 def housing(entry: dict):
-    """A single-row crimp housing drawn from its catalogue dimensions, for families whose maker gives
-    a dimension table but no model we may use: ``body_mm: [width, depth, height]`` (across the
-    circuits, along the wire, and through), seen from above with the wires leaving at the bottom.
-
-    The outline is true to size. What is inside it is a diagram, the same for every family: each
-    cavity's wire entry and the window its terminal's lance shows through, and with ``lock: true``
-    the locking arm on top. Returns a view and the pin centres."""
+    """A single-row crimp housing nobody publishes a model of, built as boxes from its dimensions:
+    ``body_mm: [width, depth, height]`` (across the circuits, along the wire, and through). The
+    picture is of that solid from above, wires leaving at the bottom, so this gives no view of its
+    own, only where the pins are: on the lance windows."""
     pins, pitch = int(entry["pins"]), float(entry["pitch_mm"])
     w, d, _ = (float(v) for v in entry["body_mm"])
     xs = [w / 2 - (pins - 1) * pitch / 2 + i * pitch for i in range(pins)]
     if entry.get("pin1", "left") == "right":
         xs.reverse()
-    half = min(0.3 * pitch, 0.45)
-    sharp = [[(x - half, 0), (x - half, 0.16 * d), (x + half, 0.16 * d), (x + half, 0)] for x in xs]   # where the wire goes in
-    sharp += [rect(x - half, 0.62 * d, x + half, 0.84 * d) for x in xs]                              # the lance windows
-    sharp += [[(x + pitch / 2, d), (x + pitch / 2, 0.9 * d)] for x in sorted(xs)[:-1]]               # between the cavities
-    if entry.get("lock"):                              # the arm that latches onto the header
-        a, b = 0.5 * w - min(0.3 * w, 0.5 * (pins - 1) * pitch + 0.4 * pitch), 0.24 * d
-        sharp += [rect(a, b, w - a, 0.52 * d), [(a, 0.44 * d), (w - a, 0.44 * d)]]
-    return {"bbox": [0, 0, w, d], "outline": [rect(0, 0, w, d)], "sharp": sharp}, [(x, 0.73 * d) for x in xs]
+    return None, [(x, 0.73 * d) for x in xs]
 
 
 def housing_boxes(entry: dict) -> str:
-    """The same housing as solid boxes, for the three-quarter view. x across, y towards the mating end, z up."""
+    """That housing as solid boxes: x across, y towards the mating end, z up."""
     pins, pitch = int(entry["pins"]), float(entry["pitch_mm"])
     w, d, h = (float(v) for v in entry["body_mm"])
     half = min(0.3 * pitch, 0.45)
@@ -278,10 +271,27 @@ def model_of(entry: dict, models: Path):
     return None
 
 
+def stretch_of(entry: dict, models: Path):
+    """For an entry with no model of its own but ``from: {part, pins}``: that other circuit count's
+    model, and how to make this one out of it (see fc_extract.py's KP_STRETCH)."""
+    src = entry.get("from")
+    model = model_of(src, models) if src else None
+    if not model:
+        return None, ""
+    v, u = ([float(c) for c in t.split(",")] for t in view_spec(entry).split("/"))
+    across = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]
+    axis = u if int(entry.get("turns", 0)) % 2 else across            # the row runs across the finished picture
+    cells = int(entry["pins"]) - int(src["pins"])
+    return model, "%s,%d,%s" % (entry["pitch_mm"], cells, ",".join("%g" % c for c in axis)) if cells else ""
+
+
 def style(entry: dict) -> dict:
-    keep = ("id", "gender", "maker", "part", "family", "rows", "pitch_mm", "row_pitch_mm", "terminal", "mates", "prebuilt", "note", "source", "signals", "colors")
+    keep = ("id", "gender", "maker", "part", "family", "rows", "pitch_mm", "row_pitch_mm", "terminal", "mates", "prebuilt", "note", "source", "signals", "colors", "wirings")
     s = {"id": entry["id"], "model": entry["model"], "pincount": int(entry["pins"])}
     s.update({k: entry[k] for k in keep if entry.get(k) not in (None, "")})
+    made = entry.get("from")
+    if made and int(made["pins"]) != int(entry["pins"]):
+        s["note"] = ("Picture made from the maker's %d-circuit model, with the middle repeated or cut by whole pitches. %s" % (made["pins"], s.get("note", ""))).strip()
     return s
 
 
@@ -291,15 +301,18 @@ def main(argv=None) -> int:
     ap.add_argument("--only", nargs="*", help="ids to (re)build; default all")
     ap.add_argument("--sheet", type=Path, help="write a review sheet with the pin marks")
     ap.add_argument("--views", help="draw all six views of this id into --sheet and stop")
+    ap.add_argument("--catalogue", type=Path, default=HERE / "catalogue.yaml", help="another catalogue file, to try entries out")
+    ap.add_argument("--out", type=Path, default=OUT, help="where the pictures and connectors.json go (default: the editor's library)")
     args = ap.parse_args(argv)
-    catalogue = yaml.safe_load((HERE / "catalogue.yaml").read_text(encoding="utf-8"))["connectors"]
-    OUT.mkdir(parents=True, exist_ok=True)
-    index = OUT / "connectors.json"
+    catalogue = load(args.catalogue)
+    out = args.out
+    out.mkdir(parents=True, exist_ok=True)
+    index = out / "connectors.json"
     built = {s["id"]: s for s in (json.loads(index.read_text(encoding="utf-8")) if index.exists() else [])}
 
     if args.views:
         entry = next(e for e in catalogue if e["id"] == args.views)
-        views = extract(model_of(entry, args.models), {n: "%s/%s" % VIEWS[n] for n in VIEWS})
+        views = extract(model_of(entry, args.models), {n: "%s/%s" % VIEWS[n] for n in VIEWS}, end=entry.get("end", ""))
         tiles = []
         for name, v in views.items():
             im = draw(v, Frame(v["bbox"], 0))
@@ -312,28 +325,31 @@ def main(argv=None) -> int:
     for entry in catalogue:
         if args.only and entry["id"] not in args.only:
             continue
-        model = None if entry.get("draw") else model_of(entry, args.models)
+        model, stretch = (model_of(entry, args.models), "") if (entry.get("part") or entry.get("file")) and not entry.get("from") else (None, "")
+        if not model:
+            model, stretch = stretch_of(entry, args.models)
         if not model and not entry.get("draw"):
             missing.append(entry)
             s = style(entry)
             photo = ROOT / entry["photo"] if entry.get("photo") else None
             if photo and photo.exists():               # until there is a model: the photo, pins unmarked
-                shutil.copyfile(photo, OUT / (entry["id"] + photo.suffix))
+                shutil.copyfile(photo, out / (entry["id"] + photo.suffix))
                 s.update(image=entry["id"] + photo.suffix, image_size=list(Image.open(photo).size))
             built[entry["id"]] = s
             continue
-        if entry.get("draw"):
+        if not model:
             view, centres = DRAWN[entry["draw"]](entry)
             flat = dict(entry, view="0,1,0/0,0,1", looking="along") if int(entry.get("rows", 1)) > 1 else dict(entry, view="top")
-            iso = extract(BOXES[entry["draw"]](entry), {"iso": iso_spec(flat)})["iso"]
+            both = extract(BOXES[entry["draw"]](entry), {"iso": iso_spec(flat), "v": "%s/%s" % VIEWS["top"]})
+            iso, view = both["iso"], view or both["v"]
         else:
-            both = extract(model, {"v": view_spec(entry), "iso": iso_spec(entry)})
+            both = extract(model, {"v": view_spec(entry), "iso": iso_spec(entry)}, stretch, entry.get("end", ""))
             view, iso = both["v"], both["iso"]
             centres = find_pins(entry, view) if entry.get("mark_pins", True) else []
         frame = Frame(view["bbox"], int(entry.get("turns", 0)))
         img = draw(view, frame)
-        img.save(OUT / (entry["id"] + ".png"), optimize=True)
-        thumb(iso).save(OUT / (entry["id"] + "-iso.png"), optimize=True)
+        img.save(out / (entry["id"] + ".png"), optimize=True)
+        thumb(iso).save(out / (entry["id"] + "-iso.png"), optimize=True)
         s = style(entry)
         s.update(thumb=entry["id"] + "-iso.png")
         s.update(image=entry["id"] + ".png", image_size=list(frame.size), exit=entry.get("exit", "down"),

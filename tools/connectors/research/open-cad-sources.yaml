@@ -1,0 +1,119 @@
+# Open / freely downloadable CAD for WIRE-SIDE crimp housings.
+# Research date: 2026-12-17. Read-only web research: file listings and licence
+# texts were opened; no CAD or archive was downloaded, so file CONTENTS are unverified.
+# "verified" says how each statement was established.
+
+sources:
+  - family: JST SH 1.0 mm
+    url: https://www.jst-mfg.com/product/index.php?series=231
+    file_url_pattern: "https://www.jst-mfg.com/product/index.php?type=10&series=231&doc=2&filename=<MODEL>.zip"
+    covers: "SHR-02V-S ... SHR-15V-S and SHR-02V-S-B ... SHR-20V-S-B (as listed on the page)"
+    format: "STEP in a ZIP (doc=2); also IGES (doc=1), 3D-PDF (doc=3), 2D-PDF (doc=4)"
+    cable_side_housing: true
+    login_required: false
+    licence: "none stated - manufacturer copyright; page footer only says 'Copyright(C) 1999-2026 J.S.T. Mfg. Co., Ltd.'"
+    licence_url: null
+    usable_in_mit_project: "unclear - no open licence, no terms-of-use link found on the page; redistribution of the STEP is not granted"
+    verified: "page listing read; column->doc mapping inferred from table order (IGES, STEP, 3D-PDF, 2D-PDF); archives not opened"
+
+  - family: JST GH 1.25 mm
+    url: https://www.jst-mfg.com/product/index.php?series=105
+    file_url_pattern: "https://www.jst-mfg.com/product/index.php?type=10&series=105&doc=2&filename=<MODEL>.zip"
+    covers: "GHR-02V-S ... GHR-15V-S"
+    format: "STEP in a ZIP; also IGES, 3D-PDF, 2D-PDF"
+    cable_side_housing: true
+    login_required: false
+    licence: "none stated - manufacturer copyright (J.S.T. Mfg. Co., Ltd.)"
+    licence_url: null
+    usable_in_mit_project: "unclear - same as JST SH entry"
+    verified: "page listing read; archives not opened"
+
+  - family: JST ZH 1.5 mm
+    url: https://www.jst-mfg.com/product/index.php?series=287
+    file_url_pattern: "https://www.jst-mfg.com/product/index.php?type=10&series=287&doc=2&filename=<MODEL>.zip"
+    covers: "ZHR-2 ... ZHR-13"
+    format: "STEP in a ZIP; also IGES, 3D-PDF, 2D-PDF"
+    cable_side_housing: true
+    login_required: false
+    licence: "none stated - manufacturer copyright (J.S.T. Mfg. Co., Ltd.)"
+    licence_url: null
+    usable_in_mit_project: "unclear - same as JST SH entry"
+    verified: "page listing read; archives not opened"
+
+  - family: JST PH 2.0 mm
+    url: https://www.jst-mfg.com/product/index.php?series=199
+    file_url_pattern: "https://www.jst-mfg.com/product/index.php?type=10&series=199&doc=2&filename=<MODEL>.zip"
+    covers: "PHR-2 ... PHR-16"
+    format: "STEP in a ZIP; also IGES, 3D-PDF, 2D-PDF"
+    cable_side_housing: true
+    login_required: false
+    licence: "none stated - manufacturer copyright (J.S.T. Mfg. Co., Ltd.)"
+    licence_url: null
+    usable_in_mit_project: "unclear - same as JST SH entry"
+    verified: "page listing read; archives not opened"
+
+# Checked and found to hold NO cable-side housings for the requested families
+# (recorded so nobody re-checks them).
+checked_headers_only:
+  - name: KiCad kicad-packages3D
+    url: https://gitlab.com/kicad/libraries/kicad-packages3D/-/tree/master/Connector_JST.3dshapes
+    licence: "CC-BY-SA 4.0 with KiCad library exception"
+    licence_url: https://gitlab.com/kicad/libraries/kicad-packages3D/-/blob/master/LICENSE.md
+    login_required: false
+    finding: >
+      Connector_JST.3dshapes (all 3 listing pages read): only board headers - EH, GH (BM/SM..GHS),
+      PH (B..B-PH-K / S..B-PH-K), SH (BM/SM..SRSS-TB), XH. No SHR/GHR/ZHR/PHR, and no ZH models at all.
+      Connector_Molex.3dshapes: PicoBlade is 53261 (horizontal header) and 53398 (vertical header) only; no 51021.
+  - name: easyw/kicad-3d-models-in-freecad (CadQuery generators behind the KiCad models)
+    url: https://github.com/easyw/kicad-3d-models-in-freecad/tree/master/cadquery/FCAD_script_generator
+    licence: "GPL-2.0 (repo LICENSE)"
+    licence_url: https://github.com/easyw/kicad-3d-models-in-freecad/blob/master/LICENSE
+    login_required: false
+    finding: "jst/ has eh, gh, ph, xh header generators; molex/ has picoblade_53261 and _53398 headers. No wire-housing generators."
+  - name: FreeCAD/FreeCAD-library
+    url: https://github.com/FreeCAD/FreeCAD-library/tree/master/Electronics%20Parts/Connectors
+    licence: "CC-BY-3.0 (LICENSE-Assets)"
+    licence_url: https://github.com/FreeCAD/FreeCAD-library/blob/master/LICENSE-Assets
+    login_required: false
+    finding: "Full tree searched: no JST, Molex, PicoBlade or Grove parts. Only 2.54 mm Dupont-style housings (dupont-connectors/, power-connectors/housing-2-54mm-2p.step)."
+  - name: adafruit/Adafruit_CAD_Parts
+    url: https://github.com/adafruit/Adafruit_CAD_Parts
+    licence: "MIT"
+    licence_url: https://github.com/adafruit/Adafruit_CAD_Parts/blob/main/LICENSE
+    login_required: false
+    finding: "Full tree searched: STEMMA / STEMMA QT boards (JST SH/PH headers soldered on boards) only. No standalone JST cable housings, no STEMMA QT/Qwiic or Grove cable models."
+  - name: sparkfun/3D_Models
+    url: https://github.com/sparkfun/3D_Models/tree/master/production_parts/connectors/JST
+    licence: "CC BY-SA 4.0 (LICENSE.md)"
+    licence_url: https://github.com/sparkfun/3D_Models/blob/master/LICENSE.md
+    login_required: false
+    finding: "JST folder holds board headers only (JST-2-SMD, JST-2-PTH, S2B-PH, JST-3/4-PTH-VERT), as SKP/STL/SLDPRT/IGS - no STEP, no housings, no Qwiic or Grove cable."
+  - name: Seeed-Studio/OPL_Kicad_Library
+    url: https://github.com/Seeed-Studio/OPL_Kicad_Library
+    licence: "CC-BY-SA-4.0"
+    licence_url: https://github.com/Seeed-Studio/OPL_Kicad_Library/blob/master/LICENSE
+    login_required: false
+    finding: "Only 4 STEP files in the tree (LoRa-E5 / Wio modules, Grove Vision AI). No Grove connector or cable-plug model."
+
+not_verified:
+  - name: Molex part page 51021 (e.g. 0510210400)
+    url: https://www.molex.com/en-us/products/part-detail/510210400
+    note: >
+      molex.com did not answer from this network (timeouts), so whether a STEP link works without login
+      and what the model terms say could NOT be checked. Terms page to read: https://www.molex.com/en-us/about/terms-of-use
+  - name: GitHub code search for part-number file names
+    note: "Needs a signed-in account; only unauthenticated repository search was used (no relevant repos returned)."
+
+account_required_not_checked:
+  - 3dcontentcentral.com
+  - traceparts.com
+  - snapeda.com (SnapMagic)
+  - grabcad.com
+
+nothing_found:
+  - family: Molex PicoBlade 1.25 mm (51021-0200 ... 51021-1000)
+    note: "No open-licensed or login-free wire-housing CAD found; open libraries carry only the 53261/53398 board headers. Molex's own page unverified (unreachable)."
+  - family: Seeed Grove 4-pin cable plug (2.0 mm, latched)
+    note: "No CAD found in Seeed's GitHub or the other libraries checked; a 2016 Seeed forum reply (seen via search result only) said Seeed had no 3D model of the connector."
+  - family: JST SH / GH / ZH / PH under an OPEN licence
+    note: "Wire-side housings exist only as JST's own login-free STEP downloads (no licence stated). No CC/MIT/GPL-licensed housing model found."

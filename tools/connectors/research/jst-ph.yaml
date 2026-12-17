@@ -1,0 +1,146 @@
+# Research notes for adding the JST PH wire-side housings (PHR-n) to catalogue.yaml.
+# Read on 2026-12-17. Nothing here is a guess: what was not on a primary document is under not_verified.
+# `drawn` = read off the sheet itself; `inferred` = worked out from the sheet, not labelled on it.
+
+family: "JST PH 2.0"
+maker: JST (J.S.T. Mfg. Co., Ltd.)
+kind: wire-to-board, crimp style, single row
+pitch_mm: 2.0
+rows: 1
+
+sources:
+- id: ePH
+  url: https://www.jst-mfg.com/product/pdf/eng/ePH.pdf
+  served_by: >-
+    JST's own site. A plain scripted request gets 403; the same request with the series page as
+    Referer (https://www.jst-mfg.com/product/index.php?series=199) returns the PDF. No distributor copy was needed.
+  document: >-
+    "PH CONNECTOR - 2.0 mm pitch / Wire-to-Board connectors / Crimp style and Mating style", 5 pages.
+    No document number or revision is printed; PDF metadata gives creation date 2026-01-27.
+  read:
+    page_1: specifications (2 A at AWG 24, 100 V, -40 to +105 C, wire AWG 32 to 24, insulation O.D. 0.5 to 1.5 mm); through-hole PC board layouts with "No. 1 circuit"
+    page_2: contact table (model, wire range, insulation O.D., reel quantity), crimp applicators, SMT board layouts
+    page_3: housing drawing and PHR table (circuits 2 to 16, A, B, quantity per bag, material); through-hole header table
+    page_4: SMT header tables
+    page_5: model number allocation (colour suffixes)
+- id: jst-series-page
+  url: https://www.jst-mfg.com/product/index.php?series=199&lang=en
+  document: JST product information page, PH connector (series 199)
+  read: >-
+    The "3D/2D Data" table: for every PHR-2 to PHR-16 it offers IGES (zip), STEP (zip), 3D-PDF and 2D-PDF.
+    The contacts (SPH-...) have 2D-PDF only. Nothing was downloaded: every one of these links first shows a
+    licence page that must be agreed to and asks for company, department, name, address, phone and e-mail.
+- id: cse
+  url: https://componentsearchengine.com/part-view/<PART>/JST
+  read: >-
+    Whether a part page exists, without signing in or downloading. Scripted requests get 403 (bot check);
+    the pages open in a normal browser.
+
+ratings:            # ePH page 1
+  current_A: 2      # "2 A AC/DC (AWG #24)"
+  voltage_V: 100
+  temperature_C: [-40, 105]
+  wire_awg: [32, 24]
+  insulation_od_mm: [0.5, 1.5]
+  board_thickness_mm: [0.8, 1.6]
+
+terminals:          # ePH page 2; copper alloy, tin-plated, strip form
+- {part: SPH-002T-P0.5S, awg: [30, 24], mm2: [0.05, 0.22], insulation_od_mm: [0.8, 1.5], qty_per_reel: 8000, note: "standard; the usual choice"}
+- {part: SPH-004T-P0.5S, awg: [32, 28], mm2: [0.032, 0.08], insulation_od_mm: [0.5, 0.9], qty_per_reel: 10000, note: "standard, fine wire"}
+- {part: SPH-002T-P0.5L, awg: [28, 24], mm2: [0.08, 0.22], insulation_od_mm: [0.8, 1.5], qty_per_reel: 8000,
+   note: "low insertion force type; JST notes it is less resistant to vibration and has a different crimp height"}
+terminal_note: >-
+  The reel quantities are printed as 10,000 and 8,000 against three rows; which of the two the L type shares
+  was read as 8,000 from the row order and should be rechecked before it is relied on.
+
+fixed:              # ePH page 3, housing drawing (drawn)
+  thickness_mm: 4.5       # the side view's width: front face to back face
+  length_mm: 6.85         # along the mating direction, wire end to mating end
+  pitch_mm: 2.0
+  width_rule: "B = A + 3.8; A = (circuits - 1) x 2.0"
+  A_means: centre of circuit 1 to centre of the last circuit
+  B_means: overall width of the housing, measured across the wide (flanged) end
+  material: "PA, natural (white)"
+  colours: >-
+    Suffix on the housing number (page 5): none = natural white, BK black, BL blue, D orange, DPK dark pink,
+    FY fluorescent yellow, H gray, L lemon yellow, LE light blue, M green, N brown, P purple, PK pink, R red,
+    TR tomato red, Y yellow. Example form: PHR-2-BK.
+  features:
+    drawn: >-
+      The main view shows one broad face with a slot per circuit (the contact-lance windows) and the moulded
+      lettering "H JST" beside circuit 1. One end is wider (dimension B) with small projections between the
+      cavities; the other end is the plain narrower body.
+    inferred: >-
+      The wide end is the wire-entry end and the narrow end goes into the header: the sheet does not label
+      the ends. The side view shows a raised strip along the face opposite the slotted one; the sheet does
+      not name it, so "polarising ribs on the back face" is not confirmed here.
+
+available_circuits: [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]   # every row of the PHR table
+
+# width_mm = B. mates: through-hole top entry / side entry, then SMT top / side (ePH pages 3 and 4).
+parts:
+- {part: PHR-2,  pins: 2,  A_mm: 2.0,  width_mm: 5.8,  qty_per_bag: 2000, mates: {tht_top: B2B-PH-K-S,  tht_side: S2B-PH-K-S,  smt_top: B2B-PH-SM4-TB,  smt_side: S2B-PH-SM4-TB}}
+- {part: PHR-3,  pins: 3,  A_mm: 4.0,  width_mm: 7.8,  qty_per_bag: 2000, mates: {tht_top: B3B-PH-K-S,  tht_side: S3B-PH-K-S,  smt_top: B3B-PH-SM4-TB,  smt_side: S3B-PH-SM4-TB}}
+- {part: PHR-4,  pins: 4,  A_mm: 6.0,  width_mm: 9.8,  qty_per_bag: 2000, mates: {tht_top: B4B-PH-K-S,  tht_side: S4B-PH-K-S,  smt_top: B4B-PH-SM4-TB,  smt_side: S4B-PH-SM4-TB}}
+- {part: PHR-5,  pins: 5,  A_mm: 8.0,  width_mm: 11.8, qty_per_bag: 2000, mates: {tht_top: B5B-PH-K-S,  tht_side: S5B-PH-K-S,  smt_top: B5B-PH-SM4-TB,  smt_side: S5B-PH-SM4-TB}}
+- {part: PHR-6,  pins: 6,  A_mm: 10.0, width_mm: 13.8, qty_per_bag: 2000, mates: {tht_top: B6B-PH-K-S,  tht_side: S6B-PH-K-S,  smt_top: B6B-PH-SM4-TB,  smt_side: S6B-PH-SM4-TB}}
+- {part: PHR-7,  pins: 7,  A_mm: 12.0, width_mm: 15.8, qty_per_bag: 2000, mates: {tht_top: B7B-PH-K-S,  tht_side: S7B-PH-K-S,  smt_top: B7B-PH-SM4-TB,  smt_side: S7B-PH-SM4-TB}}
+- {part: PHR-8,  pins: 8,  A_mm: 14.0, width_mm: 17.8, qty_per_bag: 1000, mates: {tht_top: B8B-PH-K-S,  tht_side: S8B-PH-K-S,  smt_top: B8B-PH-SM4-TB,  smt_side: S8B-PH-SM4-TB}}
+- {part: PHR-9,  pins: 9,  A_mm: 16.0, width_mm: 19.8, qty_per_bag: 1000, mates: {tht_top: B9B-PH-K-S,  tht_side: S9B-PH-K-S,  smt_top: B9B-PH-SM4-TB,  smt_side: S9B-PH-SM4-TB}}
+- {part: PHR-10, pins: 10, A_mm: 18.0, width_mm: 21.8, qty_per_bag: 1000, mates: {tht_top: B10B-PH-K-S, tht_side: S10B-PH-K-S, smt_top: B10B-PH-SM4-TB, smt_side: S10B-PH-SM4-TB}}
+# Also tabulated, same rule, not expanded here: PHR-11 (A 20.0, B 23.8) to PHR-16 (A 30.0, B 33.8).
+# Headers: BnB-PH-K-S and SnB-PH-K-S exist for 2 to 16; BnB-PH-SM4-TB for 2 to 16; SnB-PH-SM4-TB for 2 to 15.
+
+pin1:
+  drawn: >-
+    ePH page 3, housing: the main view carries a leader "No. 1 circuit" pointing at the first cavity at the
+    LEFT end, the end where "H JST" is moulded. The view is of the broad face with the lance slots, drawn
+    with the wide end up. The 2 mm pitch dimension starts from that cavity. No triangle or other moulded
+    pin-1 mark is called out on the housing (the headers do have a "Mark of No. 1 circuit").
+  numbering: >-
+    Single row. Only circuit 1 is labelled; that the others count 2..n away from it along the row is the
+    only possible order but is not written on the sheet.
+  stated_for_the_catalogue:
+    view: looking at the broad face that has the lance slots, wires leaving at the top
+    pin1: left
+    with_wires_leaving_down: >-
+      Inferred, by turning that same view 180 degrees: circuit 1 is then at the right. This depends on the
+      wide end being the wire end (see fixed.features.inferred).
+  status: >-
+    Position of circuit 1 on the slotted face: drawn. Which end the wires leave from, and so left/right in
+    the catalogue's own picture: inferred. Check against the built picture before setting pin1.
+
+cad:
+  jst: >-
+    Yes for every PHR-2 to PHR-16: IGES, STEP, 3D-PDF and 2D-PDF on the series page, behind a licence
+    agreement plus a contact-details form. JST's terms there say the material may not be copied or disclosed
+    to third parties and that the CAD shape is simplified and not guaranteed. Read them before publishing
+    drawings made from the model.
+  component_search_engine:
+    page_with_3d_model: [PHR-2, PHR-3, PHR-4, PHR-5, PHR-6, PHR-9, PHR-10]
+    no_part_page_at_that_url: [PHR-7, PHR-8]
+    note: >-
+      Checked 2026-12-17 without signing in. PHR-4 was opened in a browser (title "PHR-4 footprint, schematic
+      symbol and 3D model by JST"); the others were checked by their page title. For PHR-7 and PHR-8 the URL
+      /part-view/<PART>/JST returned the site's generic page, so the model may still exist under another URL.
+      The download itself needs an account and was not tried.
+
+confusion:
+- >-
+  Grove (Seeed) is also 4 pins at 2.0 mm but is a different, latched housing; see grove.yaml. No primary
+  document was found that states whether the two mate.
+- >-
+  "JST 2.0" LiPo leads are normally the 2-circuit PH (PHR-2). JST's catalogue assigns no function to either
+  circuit. SparkFun's "Single Cell LiPo Battery Care" tutorial (learn.sparkfun.com, page "JST-PH Connectors")
+  gives its own convention, pin 1 = +VBATT (red), pin 2 = ground (black), and warns that depending on the
+  manufacturer the wires may be reversed. So polarity is a vendor convention, not part of the connector.
+
+not_verified:
+- Document number and revision of ePH.pdf (none printed; only the PDF creation date is known).
+- Which end of the housing is the wire-entry end, as a labelled fact (the sheet does not label it).
+- The name, number and exact face of the polarising ribs (a raised strip is drawn on the back face, unlabelled).
+- The per-part 2D drawings (PHR-n.pdf) were not read, because they sit behind JST's licence form; they may show a pin-1 mark and the ribs in more detail.
+- Whether the STEP models are complete and correctly named (nothing was downloaded).
+- Component Search Engine pages for PHR-7 and PHR-8.
+- The Component Search Engine page for PHR-4 carries an FAQ saying "24-20 AWG" and "3A per contact". That contradicts JST's sheet (AWG 32 to 24, 2 A) and should be ignored.
+- Any statement from JST or Seeed on whether a PH housing fits a Grove socket.

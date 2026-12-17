@@ -5,7 +5,7 @@ import {
   pinLocal, pinWorld, pinsOf, pinConnector, segCurve, styleOf, throat, turns, wireCss,
   addNode, addSegment, addWire, move, moveBy,
 } from './doc'
-import { laneOrder } from './lanes'
+import { type Lanes, laneOrder } from './lanes'
 
 export interface View { tx: number; ty: number; k: number }
 export type Tool = 'select' | 'hand'
@@ -72,7 +72,7 @@ function fan(from: Pos, to: Pos, dir: Pos, n = 12): Pos[] {
  *  where it changes direction at a junction it is given room: a rounded corner for a moderate turn.
  *  For a turn back towards where it came from it does what a real wire does: it carries straight on
  *  through the junction, comes round in a loop, and crosses its own path to leave along the next run. */
-export function joinRuns(parts: { pts: Pos[]; off: number }[]): Pos[] {
+export function joinRuns(parts: { pts: Pos[]; off: number; offEnd?: number }[]): Pos[] {
   const unit = (a: Pos, b: Pos): Pos => { const x = b[0] - a[0], y = b[1] - a[1], l = Math.hypot(x, y) || 1; return [x / l, y / l] }
   const far = (pts: Pos[], from: Pos, r: number) => {          // first index at least r away, within the first half
     let i = 1
@@ -80,10 +80,10 @@ export function joinRuns(parts: { pts: Pos[]; off: number }[]): Pos[] {
     return i
   }
   let out = [...parts[0].pts]
-  let offIn = parts[0].off
-  for (const { pts: next, off: offOut } of parts.slice(1)) {
+  let offIn = parts[0].offEnd ?? parts[0].off
+  for (const { pts: next, off: offOut, offEnd } of parts.slice(1)) {
     const offA = offIn
-    offIn = offOut
+    offIn = offEnd ?? offOut
     const n = out.length
     if (n < 6 || next.length < 6) { out.push(...next); continue }
     const joint = out[n - 1], start = next[0]
@@ -163,7 +163,7 @@ export function Canvas({ doc, report, sel, setSel, multi, setMulti, tool, panKey
 
   const curves = useMemo(() => new Map(doc.topology.segments.map(s => [s.id, segCurve(doc, s)])), [doc])
 
-  const lanes = useMemo(() => (report ? laneOrder(doc, report, curves) : new Map<string, string[]>()), [doc, report, curves])
+  const lanes = useMemo(() => (report ? laneOrder(doc, report, curves) : new Map<string, Lanes>()), [doc, report, curves])
 
   /** A splice sits just off the node (or the connector's throat) it belongs to. */
   const splicePos = (id: string): Pos => {
@@ -196,17 +196,18 @@ export function Canvas({ doc, report, sel, setSel, multi, setMulti, tool, panKey
         out.push({ w, d: curveD(c) })
         continue
       }
-      const parts: { pts: Pos[]; off: number }[] = []
+      const parts: { pts: Pos[]; off: number; offEnd: number }[] = []
       let ok = true
       for (const sid of route) {
         const seg = segs.get(sid), curve = curves.get(sid)
         if (!seg || !curve || !seg.between.includes(at)) { ok = false; break }   // report is a beat behind
-        const load = lanes.get(sid) ?? report.segment_load[sid] ?? []
-        const off = (load.indexOf(w.id) - (load.length - 1) / 2) * LANE
-        const pts = offsetSamples(curve, off)
+        const load = report.segment_load[sid] ?? [], order = lanes.get(sid) ?? { a: load, b: load }
+        const place = (list: string[]) => (list.indexOf(w.id) - (list.length - 1) / 2) * LANE
+        const off = place(order.a), offB = place(order.b)   // its lane at each end; it changes over mid-way
+        const pts = offsetSamples(curve, off, 28, offB)
         const forward: boolean = at === seg.between[0]
-        // `off` as seen along the wire's own direction of travel
-        parts.push(forward ? { pts, off } : { pts: pts.reverse(), off: -off })
+        // the offsets as seen along the wire's own direction of travel
+        parts.push(forward ? { pts, off, offEnd: offB } : { pts: pts.reverse(), off: -offB, offEnd: -off })
         at = forward ? seg.between[1] : seg.between[0]
       }
       if (!ok) continue

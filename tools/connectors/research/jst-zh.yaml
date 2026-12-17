@@ -1,0 +1,372 @@
+# JST ZH series (1.5 mm pitch), wire-side crimp housings ZHR-n. Research notes, 2026-12-17.
+# Every value is read from JST's own catalogue sheet unless a field says "computed" or "inferred".
+# A_mm / B_mm are transcribed from the table on page 3 (they equal 1.5*(n-1) and A+3.0; the script that
+# wrote this file generated them by that rule and they were compared with the table: all 12 rows agree).
+family:
+  name: JST ZH
+  maker: JST (J.S.T. Mfg. Co., Ltd.)
+  pitch_mm: 1.5
+  rows: 1
+  kind: wire-to-board, crimp style; receptacle housing on the wire
+  circuits_available: 2 to 13, every count (12 housings, ZHR-2 .. ZHR-13)
+  housing_material: PA 66, natural (white)
+  housing_colour_codes: 'suffix after the count: blank natural (white), K black, R red, E blue, M green, L lemon
+    yellow (model number allocation, page 6)'
+  rating: '1.0 A AC/DC (AWG #26), 50 V AC/DC, -25 to +85 degC'
+  wire: 'conductor AWG #32 to #26, insulation O.D. 0.5 to 1.1 mm'
+  note: The same socket also mates the IDC-type ZR connector (page 1).
+sources:
+- url: https://www.jst-mfg.com/product/pdf/eng/eZH.pdf
+  host: manufacturer (JST's own site; plain curl gets 403, a fetch tool was served the file)
+  document: ZH CONNECTOR catalogue sheet, 6 pages. No document number or revision is printed on it; PDF metadata
+    creation date 2024-03-11.
+  read:
+    page 1: ratings, wire range, board thickness
+    page 2: 'PC board layouts and mated assembly sections (top entry: 5.9 high, 3.5 deep; side entry: 3.7 high,
+      7.4 deep); ''No. 1 circuit'' on each layout'
+    page 3: contact table and drawing; housing drawing (two views) and table ZHR-2..ZHR-13 with A and B
+    page 4: through-hole headers B*B-ZR(-3.4), S*B-ZR(-3.4)
+    page 5: SMT headers S*B-ZR-SM2-TF, B*B-ZR-SM4-TF, S*B-ZR-SM4A-TF
+    page 6: model number allocation (colour suffixes)
+  how: text extracted and pages rendered at 300-700 dpi with PyMuPDF, drawings read by eye; no copy kept in the
+    repository
+- url: https://www.jst-mfg.com/product/index.php?series=287
+  host: manufacturer
+  document: ZH series product page (Japanese)
+  read: 'the 3D/2D data table: columns IGES, STEP, 3D-PDF, 2D-PDF; ZHR-2..ZHR-13 each have all four links; the two
+    contacts have 2D-PDF only. Nothing downloaded; whether the download step asks for registration or terms was
+    not tested.'
+- url: https://componentsearchengine.com/part-view/ZHR-<n>/JST
+  host: third party (CAD aggregator)
+  read: opened in a browser without signing in (scripted requests get 403). The address redirects to .../JST (JAPAN
+    SOLDERLESS TERMINALS). ZHR-2,3,4,5,6,10 show a part page titled 'footprint, schematic symbol and 3D model';
+    ZHR-7,8,9 redirect to a model-request form, i.e. no model there.
+fixed:
+  thickness_mm:
+    value: 3.4
+    note: 'side view, page 3: the short dimension across the two broad faces'
+  body_height_mm:
+    value: 4.2
+    note: 'side view, page 3: along the insertion direction, without the two 0.3 steps'
+  step_at_wire_end_mm:
+    value: 0.3
+    note: the row of bosses standing above the flange
+  step_at_mating_end_mm:
+    value: 0.3
+    note: dimensioned at the bottom of the side view
+  overall_height_mm:
+    value: 4.8
+    note: computed 0.3 + 4.2 + 0.3; not a dimension printed on the sheet
+  pitch_mm: 1.5
+  end_to_circuit_1_mm:
+    value: 1.5
+    note: from the outer end of dimension B to the centre line of circuit 1; so B = A + 3.0
+  A_means: centre of circuit 1 to centre of the last circuit
+  B_means: overall width, measured across the flange at the wire-entry end (the widest part of the housing)
+  features:
+  - Flange along the wire-entry end, wider than the body below it; B is measured over it. That it is the wire-entry
+    end is read from the mated sections on page 2, where the wire leaves the flanged end.
+  - 'On the flange''s end face, a row of small bosses 0.3 high: one between each pair of adjacent circuits and a
+    wider one at each end (front view, page 3).'
+  - One broad face carries the circuit numbers moulded in (1, 2, 3 ... drawn on the 7-circuit example) and one open
+    slot per circuit running in from the mating end.
+  - No latch or lock arm on the housing; it is held by friction in the shrouded header. The header layouts call
+    one long side the 'Locking side' (page 2).
+  - 'Housing lance: the contact is held by a lance in the housing (page 1 text).'
+  mated:
+    top_entry: 5.9 mm above the board, 3.5 mm deep (reference dimensions, page 2)
+    side_entry: 3.7 mm above the board, 7.4 mm deep (reference dimensions, page 2)
+terminals:
+- part: SZH-002T-P0.5
+  awg: 28 to 26
+  mm2: 0.08 to 0.13
+  insulation_od_mm: 0.8 to 1.1
+- part: SZH-003T-P0.5
+  awg: 32 to 28
+  mm2: 0.032 to 0.08
+  insulation_od_mm: 0.5 to 0.9
+- common: phosphor bronze, tin-plated, strip form; overall length 4 mm (contact drawing, page 3)
+parts:
+- circuits: 2
+  housing: ZHR-2
+  A_mm: 1.5
+  B_mm: 4.5
+  terminals:
+  - SZH-002T-P0.5
+  - SZH-003T-P0.5
+  mates:
+    top_entry_tht:
+    - B2B-ZR
+    - B2B-ZR-3.4
+    side_entry_tht:
+    - S2B-ZR
+    - S2B-ZR-3.4
+    top_entry_smt:
+    - B2B-ZR-SM4-TF
+    side_entry_smt:
+    - S2B-ZR-SM4A-TF
+    - S2B-ZR-SM2-TF
+  jst_cad: IGES, STEP, 3D-PDF and 2D-PDF links listed on JST's series page (not downloaded)
+  componentsearchengine: part page
+- circuits: 3
+  housing: ZHR-3
+  A_mm: 3.0
+  B_mm: 6.0
+  terminals:
+  - SZH-002T-P0.5
+  - SZH-003T-P0.5
+  mates:
+    top_entry_tht:
+    - B3B-ZR
+    - B3B-ZR-3.4
+    side_entry_tht:
+    - S3B-ZR
+    - S3B-ZR-3.4
+    top_entry_smt:
+    - B3B-ZR-SM4-TF
+    side_entry_smt:
+    - S3B-ZR-SM4A-TF
+    - S3B-ZR-SM2-TF
+  jst_cad: IGES, STEP, 3D-PDF and 2D-PDF links listed on JST's series page (not downloaded)
+  componentsearchengine: part page
+- circuits: 4
+  housing: ZHR-4
+  A_mm: 4.5
+  B_mm: 7.5
+  terminals:
+  - SZH-002T-P0.5
+  - SZH-003T-P0.5
+  mates:
+    top_entry_tht:
+    - B4B-ZR
+    - B4B-ZR-3.4
+    side_entry_tht:
+    - S4B-ZR
+    - S4B-ZR-3.4
+    top_entry_smt:
+    - B4B-ZR-SM4-TF
+    side_entry_smt:
+    - S4B-ZR-SM4A-TF
+    - S4B-ZR-SM2-TF
+  jst_cad: IGES, STEP, 3D-PDF and 2D-PDF links listed on JST's series page (not downloaded)
+  componentsearchengine: part page
+- circuits: 5
+  housing: ZHR-5
+  A_mm: 6.0
+  B_mm: 9.0
+  terminals:
+  - SZH-002T-P0.5
+  - SZH-003T-P0.5
+  mates:
+    top_entry_tht:
+    - B5B-ZR
+    - B5B-ZR-3.4
+    side_entry_tht:
+    - S5B-ZR
+    - S5B-ZR-3.4
+    top_entry_smt:
+    - B5B-ZR-SM4-TF
+    side_entry_smt:
+    - S5B-ZR-SM4A-TF
+    - S5B-ZR-SM2-TF
+  jst_cad: IGES, STEP, 3D-PDF and 2D-PDF links listed on JST's series page (not downloaded)
+  componentsearchengine: part page
+- circuits: 6
+  housing: ZHR-6
+  A_mm: 7.5
+  B_mm: 10.5
+  terminals:
+  - SZH-002T-P0.5
+  - SZH-003T-P0.5
+  mates:
+    top_entry_tht:
+    - B6B-ZR
+    - B6B-ZR-3.4
+    side_entry_tht:
+    - S6B-ZR
+    - S6B-ZR-3.4
+    top_entry_smt:
+    - B6B-ZR-SM4-TF
+    side_entry_smt:
+    - S6B-ZR-SM4A-TF
+    - S6B-ZR-SM2-TF
+  jst_cad: IGES, STEP, 3D-PDF and 2D-PDF links listed on JST's series page (not downloaded)
+  componentsearchengine: part page
+- circuits: 7
+  housing: ZHR-7
+  A_mm: 9.0
+  B_mm: 12.0
+  terminals:
+  - SZH-002T-P0.5
+  - SZH-003T-P0.5
+  mates:
+    top_entry_tht:
+    - B7B-ZR
+    - B7B-ZR-3.4
+    side_entry_tht:
+    - S7B-ZR
+    - S7B-ZR-3.4
+    top_entry_smt:
+    - B7B-ZR-SM4-TF
+    side_entry_smt:
+    - S7B-ZR-SM4A-TF
+    - S7B-ZR-SM2-TF
+  jst_cad: IGES, STEP, 3D-PDF and 2D-PDF links listed on JST's series page (not downloaded)
+  componentsearchengine: 'no model: redirects to model-request'
+- circuits: 8
+  housing: ZHR-8
+  A_mm: 10.5
+  B_mm: 13.5
+  terminals:
+  - SZH-002T-P0.5
+  - SZH-003T-P0.5
+  mates:
+    top_entry_tht:
+    - B8B-ZR
+    - B8B-ZR-3.4
+    side_entry_tht:
+    - S8B-ZR
+    - S8B-ZR-3.4
+    top_entry_smt:
+    - B8B-ZR-SM4-TF
+    side_entry_smt:
+    - S8B-ZR-SM4A-TF
+    - S8B-ZR-SM2-TF
+  jst_cad: IGES, STEP, 3D-PDF and 2D-PDF links listed on JST's series page (not downloaded)
+  componentsearchengine: 'no model: redirects to model-request'
+- circuits: 9
+  housing: ZHR-9
+  A_mm: 12.0
+  B_mm: 15.0
+  terminals:
+  - SZH-002T-P0.5
+  - SZH-003T-P0.5
+  mates:
+    top_entry_tht:
+    - B9B-ZR
+    - B9B-ZR-3.4
+    side_entry_tht:
+    - S9B-ZR
+    - S9B-ZR-3.4
+    top_entry_smt:
+    - B9B-ZR-SM4-TF
+    side_entry_smt:
+    - S9B-ZR-SM4A-TF
+    - S9B-ZR-SM2-TF
+  jst_cad: IGES, STEP, 3D-PDF and 2D-PDF links listed on JST's series page (not downloaded)
+  componentsearchengine: 'no model: redirects to model-request'
+- circuits: 10
+  housing: ZHR-10
+  A_mm: 13.5
+  B_mm: 16.5
+  terminals:
+  - SZH-002T-P0.5
+  - SZH-003T-P0.5
+  mates:
+    top_entry_tht:
+    - B10B-ZR
+    - B10B-ZR-3.4
+    side_entry_tht:
+    - S10B-ZR
+    - S10B-ZR-3.4
+    top_entry_smt:
+    - B10B-ZR-SM4-TF
+    side_entry_smt:
+    - S10B-ZR-SM4A-TF
+    - S10B-ZR-SM2-TF
+  jst_cad: IGES, STEP, 3D-PDF and 2D-PDF links listed on JST's series page (not downloaded)
+  componentsearchengine: part page
+- circuits: 11
+  housing: ZHR-11
+  A_mm: 15.0
+  B_mm: 18.0
+  terminals:
+  - SZH-002T-P0.5
+  - SZH-003T-P0.5
+  mates:
+    top_entry_tht:
+    - B11B-ZR
+    - B11B-ZR-3.4
+    side_entry_tht:
+    - S11B-ZR
+    - S11B-ZR-3.4
+    top_entry_smt:
+    - B11B-ZR-SM4-TF
+    side_entry_smt:
+    - S11B-ZR-SM4A-TF
+    - S11B-ZR-SM2-TF
+  jst_cad: IGES, STEP, 3D-PDF and 2D-PDF links listed on JST's series page (not downloaded)
+  componentsearchengine: not checked (outside the 2-10 range asked for)
+- circuits: 12
+  housing: ZHR-12
+  A_mm: 16.5
+  B_mm: 19.5
+  terminals:
+  - SZH-002T-P0.5
+  - SZH-003T-P0.5
+  mates:
+    top_entry_tht:
+    - B12B-ZR
+    - B12B-ZR-3.4
+    side_entry_tht:
+    - S12B-ZR
+    - S12B-ZR-3.4
+    top_entry_smt:
+    - B12B-ZR-SM4-TF
+    side_entry_smt:
+    - S12B-ZR-SM4A-TF
+    - S12B-ZR-SM2-TF
+  jst_cad: IGES, STEP, 3D-PDF and 2D-PDF links listed on JST's series page (not downloaded)
+  componentsearchengine: not checked (outside the 2-10 range asked for)
+- circuits: 13
+  housing: ZHR-13
+  A_mm: 18.0
+  B_mm: 21.0
+  terminals:
+  - SZH-002T-P0.5
+  - SZH-003T-P0.5
+  mates:
+    top_entry_tht:
+    - B13B-ZR
+    - B13B-ZR-3.4
+    side_entry_tht:
+    - S13B-ZR
+    - S13B-ZR-3.4
+    top_entry_smt:
+    - B13B-ZR-SM4-TF
+    side_entry_smt:
+    - S13B-ZR-SM4A-TF
+    - S13B-ZR-SM2-TF
+  jst_cad: IGES, STEP, 3D-PDF and 2D-PDF links listed on JST's series page (not downloaded)
+  componentsearchengine: not checked (outside the 2-10 range asked for)
+pin1:
+  marking: Circuit numbers are moulded into one broad face of the housing; there is no triangle. The leader 'No.
+    1 circuit' points at the cavity under the moulded '1'.
+  as_drawn: 'Page 3 front view: the numbered broad face, wire-entry end (flange and bosses) at the top, mating end
+    at the bottom. Circuit 1 is at the LEFT and the numbers run 1..n to the right. The numerals are drawn upside
+    down in this view.'
+  wires_down: 'The same face turned 180 degrees, wires leaving at the bottom (the catalogue.yaml convention): the
+    numerals read upright and circuit 1 is at the RIGHT, counting to the left.'
+  numbering: single row, 1..n in order along the row
+  drawn_or_inferred:
+    drawn: position of circuit 1, numbering direction, moulded numerals, in the view as printed
+    inferred: which end is the wire entry (from the mated sections on page 2, not labelled on the housing drawing);
+      the wires-down statement (a 180 degree turn of the drawn view)
+  header_side: Each header drawing and PC board layout on pages 2, 4 and 5 also labels 'No. 1 circuit' at one end;
+    not carried across to the housing here, check each half on its own drawing.
+  confidence: high for the drawn view; medium for the wires-down statement until compared with a model or a part
+    in hand
+not_verified:
+- No document number or revision is printed on the catalogue sheet; only the PDF creation date (2024-03-11) identifies
+  the edition.
+- JST's individual 2D-PDF drawings for ZHR-n (linked on the series page) were not opened; the housing facts come
+  from the catalogue's one generic drawing, drawn for 7 circuits.
+- Overall housing height 4.8 mm is a sum of three printed dimensions, not a printed dimension.
+- Which broad face carries the numerals relative to the header's 'Locking side' was not worked out.
+- Whether the 2-circuit housing differs in shape (the headers have a separate 2-circuit drawing; the housing section
+  shows only one drawing).
+- 'Whether JST''s STEP download needs registration or acceptance of terms: links seen, not followed.'
+- 'Component Search Engine: a part page exists for ZHR-2,3,4,5,6,10 and none for ZHR-7,8,9, but that a downloadable
+  STEP is actually in the zip was not confirmed (no sign-in, no download). ZHR-11..13 not checked.'
+- 'Tolerances: the housing drawing gives none.'
+- 'Hand crimp tool: the sheet lists only the AP-K2N machine with MKS-L applicator and dies APLMK SZH002-05 / SZH003-05.'

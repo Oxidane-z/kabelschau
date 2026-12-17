@@ -1059,21 +1059,221 @@
  {
   "id": "cs-2502ea23",
   "model": "AcceleRate cable, 8 differential pairs",
-  "pincount": 16,
+  "pincount": 26,
   "maker": "Samtec",
   "part": "ARC6-08-xx.x-LU-LU-3-1",
   "family": "AcceleRate",
-  "mates": "ARF6-08-S-RA-TR",
+  "rows": 2,
+  "pitch_mm": 0.635,
+  "row_pitch_mm": 2.0,
+  "mates": "ARF6-08",
   "prebuilt": true,
-  "note": "Bought as a finished cable assembly; xx.x is its length in inches.",
+  "note": "One end of the cable, seen into its mating face; a finished assembly, xx.x is its length in inches. Two rows of 13 at 0.635 mm: odd numbers in one row, even in the other, each row ground-pair-pair-ground. Grounds join the cable shield. Samtec does not name the pairs or their polarity: P1-P8 and a/b are this catalogue's. Which row sits on the latch side is read from a small drawing view and NOT verified; the row spacing in the picture is estimated.",
+  "signals": [
+   "GND",
+   "GND",
+   "P1a",
+   "P5a",
+   "P1b",
+   "P5b",
+   "GND",
+   "GND",
+   "P2a",
+   "P6a",
+   "P2b",
+   "P6b",
+   "GND",
+   "GND",
+   "P3a",
+   "P7a",
+   "P3b",
+   "P7b",
+   "GND",
+   "GND",
+   "P4a",
+   "P8a",
+   "P4b",
+   "P8b",
+   "GND",
+   "GND"
+  ],
+  "wirings": [
+   {
+    "name": "-3: pin 1 to pin 25 (both latches up)",
+    "to": [
+     25,
+     26,
+     23,
+     24,
+     21,
+     22,
+     19,
+     20,
+     17,
+     18,
+     15,
+     16,
+     13,
+     14,
+     11,
+     12,
+     9,
+     10,
+     7,
+     8,
+     5,
+     6,
+     3,
+     4,
+     1,
+     2
+    ]
+   },
+   {
+    "name": "-2: pin 1 to pin 2 (far latch down; order ...-LU-LD-2-...)",
+    "to": [
+     2,
+     1,
+     4,
+     3,
+     6,
+     5,
+     8,
+     7,
+     10,
+     9,
+     12,
+     11,
+     14,
+     13,
+     16,
+     15,
+     18,
+     17,
+     20,
+     19,
+     22,
+     21,
+     24,
+     23,
+     26,
+     25
+    ]
+   }
+  ],
   "thumb": "cs-2502ea23-iso.png",
   "image": "cs-2502ea23.png",
   "image_size": [
    640,
-   227
+   421
   ],
   "exit": "down",
-  "pin_at": {}
+  "pin_at": {
+   "1": [
+    0.1822,
+    0.7412
+   ],
+   "2": [
+    0.1822,
+    0.4876
+   ],
+   "3": [
+    0.2352,
+    0.7412
+   ],
+   "4": [
+    0.2352,
+    0.4876
+   ],
+   "5": [
+    0.2882,
+    0.7412
+   ],
+   "6": [
+    0.2882,
+    0.4876
+   ],
+   "7": [
+    0.3411,
+    0.7412
+   ],
+   "8": [
+    0.3411,
+    0.4876
+   ],
+   "9": [
+    0.3941,
+    0.7412
+   ],
+   "10": [
+    0.3941,
+    0.4876
+   ],
+   "11": [
+    0.447,
+    0.7412
+   ],
+   "12": [
+    0.447,
+    0.4876
+   ],
+   "13": [
+    0.5,
+    0.7412
+   ],
+   "14": [
+    0.5,
+    0.4876
+   ],
+   "15": [
+    0.553,
+    0.7412
+   ],
+   "16": [
+    0.553,
+    0.4876
+   ],
+   "17": [
+    0.6059,
+    0.7412
+   ],
+   "18": [
+    0.6059,
+    0.4876
+   ],
+   "19": [
+    0.6589,
+    0.7412
+   ],
+   "20": [
+    0.6589,
+    0.4876
+   ],
+   "21": [
+    0.7118,
+    0.7412
+   ],
+   "22": [
+    0.7118,
+    0.4876
+   ],
+   "23": [
+    0.7648,
+    0.7412
+   ],
+   "24": [
+    0.7648,
+    0.4876
+   ],
+   "25": [
+    0.8178,
+    0.7412
+   ],
+   "26": [
+    0.8178,
+    0.4876
+   ]
+  }
  },
  {
   "id": "cs-b7aea173",
@@ -2039,6 +2239,2127 @@
    "10": [
     0.8636,
     0.6998
+   ]
+  }
+ },
+ {
+  "id": "jst-sh-02",
+  "model": "JST SH 1.0 mm, 2 circuits",
+  "pincount": 2,
+  "maker": "JST",
+  "part": "SHR-02V-S-B",
+  "family": "JST SH 1.0",
+  "pitch_mm": 1,
+  "terminal": "SSH-003T-P0.2-H",
+  "mates": "SM02B-SRSS-TB (side) / BM02B-SRSS-TB (top)",
+  "note": "Picture made from the maker's 5-circuit model, with the middle repeated or cut by whole pitches. Without the ears: SHR-02V-S. AWG 32-28.",
+  "thumb": "jst-sh-02-iso.png",
+  "image": "jst-sh-02.png",
+  "image_size": [
+   640,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.5909,
+    0.5
+   ],
+   "2": [
+    0.4091,
+    0.5
+   ]
+  }
+ },
+ {
+  "id": "jst-sh-03",
+  "model": "JST SH 1.0 mm, 3 circuits",
+  "pincount": 3,
+  "maker": "JST",
+  "part": "SHR-03V-S-B",
+  "family": "JST SH 1.0",
+  "pitch_mm": 1,
+  "terminal": "SSH-003T-P0.2-H",
+  "mates": "SM03B-SRSS-TB (side) / BM03B-SRSS-TB (top)",
+  "note": "Picture made from the maker's 5-circuit model, with the middle repeated or cut by whole pitches. Without the ears: SHR-03V-S. AWG 32-28.",
+  "thumb": "jst-sh-03-iso.png",
+  "image": "jst-sh-03.png",
+  "image_size": [
+   640,
+   543
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.6515,
+    0.5
+   ],
+   "2": [
+    0.5,
+    0.5
+   ],
+   "3": [
+    0.3485,
+    0.5
+   ]
+  }
+ },
+ {
+  "id": "jst-sh-04",
+  "model": "JST SH 1.0 mm, 4 circuits",
+  "pincount": 4,
+  "maker": "JST",
+  "part": "SHR-04V-S-B",
+  "family": "JST SH 1.0",
+  "pitch_mm": 1,
+  "terminal": "SSH-003T-P0.2-H",
+  "mates": "SM04B-SRSS-TB (side) / BM04B-SRSS-TB (top)",
+  "note": "Picture made from the maker's 5-circuit model, with the middle repeated or cut by whole pitches. Without the ears: SHR-04V-S. AWG 32-28.",
+  "thumb": "jst-sh-04-iso.png",
+  "image": "jst-sh-04.png",
+  "image_size": [
+   640,
+   474
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.6948,
+    0.4998
+   ],
+   "2": [
+    0.5649,
+    0.4998
+   ],
+   "3": [
+    0.4351,
+    0.4998
+   ],
+   "4": [
+    0.3052,
+    0.4998
+   ]
+  }
+ },
+ {
+  "id": "jst-sh-05",
+  "model": "JST SH 1.0 mm, 5 circuits",
+  "pincount": 5,
+  "maker": "JST",
+  "part": "SHR-05V-S-B",
+  "family": "JST SH 1.0",
+  "pitch_mm": 1,
+  "terminal": "SSH-003T-P0.2-H",
+  "mates": "SM05B-SRSS-TB (side) / BM05B-SRSS-TB (top)",
+  "note": "Without the ears: SHR-05V-S. AWG 32-28.",
+  "thumb": "jst-sh-05-iso.png",
+  "image": "jst-sh-05.png",
+  "image_size": [
+   640,
+   422
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.7273,
+    0.4998
+   ],
+   "2": [
+    0.6136,
+    0.4998
+   ],
+   "3": [
+    0.5,
+    0.4998
+   ],
+   "4": [
+    0.3864,
+    0.4998
+   ],
+   "5": [
+    0.2727,
+    0.4998
+   ]
+  }
+ },
+ {
+  "id": "jst-sh-06",
+  "model": "JST SH 1.0 mm, 6 circuits",
+  "pincount": 6,
+  "maker": "JST",
+  "part": "SHR-06V-S-B",
+  "family": "JST SH 1.0",
+  "pitch_mm": 1,
+  "terminal": "SSH-003T-P0.2-H",
+  "mates": "SM06B-SRSS-TB (side) / BM06B-SRSS-TB (top)",
+  "note": "Picture made from the maker's 5-circuit model, with the middle repeated or cut by whole pitches. Without the ears: SHR-06V-S. AWG 32-28.",
+  "thumb": "jst-sh-06-iso.png",
+  "image": "jst-sh-06.png",
+  "image_size": [
+   640,
+   381
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.7525,
+    0.5005
+   ],
+   "2": [
+    0.6515,
+    0.5005
+   ],
+   "3": [
+    0.5505,
+    0.5005
+   ],
+   "4": [
+    0.4495,
+    0.5005
+   ],
+   "5": [
+    0.3485,
+    0.5005
+   ],
+   "6": [
+    0.2475,
+    0.5005
+   ]
+  }
+ },
+ {
+  "id": "jst-sh-07",
+  "model": "JST SH 1.0 mm, 7 circuits",
+  "pincount": 7,
+  "maker": "JST",
+  "part": "SHR-07V-S-B",
+  "family": "JST SH 1.0",
+  "pitch_mm": 1,
+  "terminal": "SSH-003T-P0.2-H",
+  "mates": "SM07B-SRSS-TB (side) / BM07B-SRSS-TB (top)",
+  "note": "Picture made from the maker's 5-circuit model, with the middle repeated or cut by whole pitches. Without the ears: SHR-07V-S. AWG 32-28.",
+  "thumb": "jst-sh-07-iso.png",
+  "image": "jst-sh-07.png",
+  "image_size": [
+   640,
+   349
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.7727,
+    0.5001
+   ],
+   "2": [
+    0.6818,
+    0.5001
+   ],
+   "3": [
+    0.5909,
+    0.5001
+   ],
+   "4": [
+    0.5,
+    0.5001
+   ],
+   "5": [
+    0.4091,
+    0.5001
+   ],
+   "6": [
+    0.3182,
+    0.5001
+   ],
+   "7": [
+    0.2273,
+    0.5001
+   ]
+  }
+ },
+ {
+  "id": "jst-sh-08",
+  "model": "JST SH 1.0 mm, 8 circuits",
+  "pincount": 8,
+  "maker": "JST",
+  "part": "SHR-08V-S-B",
+  "family": "JST SH 1.0",
+  "pitch_mm": 1,
+  "terminal": "SSH-003T-P0.2-H",
+  "mates": "SM08B-SRSS-TB (side) / BM08B-SRSS-TB (top)",
+  "note": "Picture made from the maker's 5-circuit model, with the middle repeated or cut by whole pitches. Without the ears: SHR-08V-S. AWG 32-28.",
+  "thumb": "jst-sh-08-iso.png",
+  "image": "jst-sh-08.png",
+  "image_size": [
+   640,
+   323
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.7893,
+    0.4994
+   ],
+   "2": [
+    0.7066,
+    0.4994
+   ],
+   "3": [
+    0.624,
+    0.4994
+   ],
+   "4": [
+    0.5413,
+    0.4994
+   ],
+   "5": [
+    0.4587,
+    0.4994
+   ],
+   "6": [
+    0.376,
+    0.4994
+   ],
+   "7": [
+    0.2934,
+    0.4994
+   ],
+   "8": [
+    0.2107,
+    0.4994
+   ]
+  }
+ },
+ {
+  "id": "jst-sh-09",
+  "model": "JST SH 1.0 mm, 9 circuits",
+  "pincount": 9,
+  "maker": "JST",
+  "part": "SHR-09V-S-B",
+  "family": "JST SH 1.0",
+  "pitch_mm": 1,
+  "terminal": "SSH-003T-P0.2-H",
+  "mates": "SM09B-SRSS-TB (side) / BM09B-SRSS-TB (top)",
+  "note": "Picture made from the maker's 5-circuit model, with the middle repeated or cut by whole pitches. Without the ears: SHR-09V-S. AWG 32-28.",
+  "thumb": "jst-sh-09-iso.png",
+  "image": "jst-sh-09.png",
+  "image_size": [
+   640,
+   301
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.803,
+    0.4993
+   ],
+   "2": [
+    0.7273,
+    0.4993
+   ],
+   "3": [
+    0.6515,
+    0.4993
+   ],
+   "4": [
+    0.5758,
+    0.4993
+   ],
+   "5": [
+    0.5,
+    0.4993
+   ],
+   "6": [
+    0.4242,
+    0.4993
+   ],
+   "7": [
+    0.3485,
+    0.4993
+   ],
+   "8": [
+    0.2727,
+    0.4993
+   ],
+   "9": [
+    0.197,
+    0.4993
+   ]
+  }
+ },
+ {
+  "id": "jst-sh-10",
+  "model": "JST SH 1.0 mm, 10 circuits",
+  "pincount": 10,
+  "maker": "JST",
+  "part": "SHR-10V-S-B",
+  "family": "JST SH 1.0",
+  "pitch_mm": 1,
+  "terminal": "SSH-003T-P0.2-H",
+  "mates": "SM10B-SRSS-TB (side) / BM10B-SRSS-TB (top)",
+  "note": "Picture made from the maker's 5-circuit model, with the middle repeated or cut by whole pitches. Without the ears: SHR-10V-S. AWG 32-28.",
+  "thumb": "jst-sh-10-iso.png",
+  "image": "jst-sh-10.png",
+  "image_size": [
+   640,
+   282
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.8147,
+    0.4999
+   ],
+   "2": [
+    0.7448,
+    0.4999
+   ],
+   "3": [
+    0.6748,
+    0.4999
+   ],
+   "4": [
+    0.6049,
+    0.4999
+   ],
+   "5": [
+    0.535,
+    0.4999
+   ],
+   "6": [
+    0.465,
+    0.4999
+   ],
+   "7": [
+    0.3951,
+    0.4999
+   ],
+   "8": [
+    0.3252,
+    0.4999
+   ],
+   "9": [
+    0.2552,
+    0.4999
+   ],
+   "10": [
+    0.1853,
+    0.4999
+   ]
+  }
+ },
+ {
+  "id": "jst-gh-02",
+  "model": "JST GH 1.25 mm, 2 circuits",
+  "pincount": 2,
+  "maker": "JST",
+  "part": "GHR-02V-S",
+  "family": "JST GH 1.25",
+  "pitch_mm": 1.25,
+  "terminal": "SSHL-002T-P0.2",
+  "mates": "SM02B-GHS-TB (side) / BM02B-GHS-TBT (top)",
+  "note": "Seen from the latch side. Locking; AWG 30-26. Does not mate with Molex PicoBlade (also 1.25 mm).",
+  "thumb": "jst-gh-02-iso.png",
+  "image": "jst-gh-02.png",
+  "image_size": [
+   441,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.3553,
+    0.6818
+   ],
+   "2": [
+    0.6446,
+    0.6818
+   ]
+  }
+ },
+ {
+  "id": "jst-gh-03",
+  "model": "JST GH 1.25 mm, 3 circuits",
+  "pincount": 3,
+  "maker": "JST",
+  "part": "GHR-03V-S",
+  "family": "JST GH 1.25",
+  "pitch_mm": 1.25,
+  "terminal": "SSHL-002T-P0.2",
+  "mates": "SM03B-GHS-TB (side) / BM03B-GHS-TBT (top)",
+  "note": "Seen from the latch side. Locking; AWG 30-26. Does not mate with Molex PicoBlade (also 1.25 mm).",
+  "thumb": "jst-gh-03-iso.png",
+  "image": "jst-gh-03.png",
+  "image_size": [
+   569,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.2754,
+    0.6818
+   ],
+   "2": [
+    0.4996,
+    0.6818
+   ],
+   "3": [
+    0.7238,
+    0.6818
+   ]
+  }
+ },
+ {
+  "id": "jst-gh-04",
+  "model": "JST GH 1.25 mm, 4 circuits",
+  "pincount": 4,
+  "maker": "JST",
+  "part": "GHR-04V-S",
+  "family": "JST GH 1.25",
+  "pitch_mm": 1.25,
+  "terminal": "SSHL-002T-P0.2",
+  "mates": "SM04B-GHS-TB (side) / BM04B-GHS-TBT (top)",
+  "note": "Seen from the latch side. Locking; AWG 30-26. Does not mate with Molex PicoBlade (also 1.25 mm).",
+  "thumb": "jst-gh-04-iso.png",
+  "image": "jst-gh-04.png",
+  "image_size": [
+   640,
+   589
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.2273,
+    0.68
+   ],
+   "2": [
+    0.4091,
+    0.68
+   ],
+   "3": [
+    0.5909,
+    0.68
+   ],
+   "4": [
+    0.7727,
+    0.68
+   ]
+  }
+ },
+ {
+  "id": "jst-gh-05",
+  "model": "JST GH 1.25 mm, 5 circuits",
+  "pincount": 5,
+  "maker": "JST",
+  "part": "GHR-05V-S",
+  "family": "JST GH 1.25",
+  "pitch_mm": 1.25,
+  "terminal": "SSHL-002T-P0.2",
+  "mates": "SM05B-GHS-TB (side) / BM05B-GHS-TBT (top)",
+  "note": "Picture made from the maker's 6-circuit model, with the middle repeated or cut by whole pitches. Seen from the latch side. Locking; AWG 30-26. Does not mate with Molex PicoBlade (also 1.25 mm).",
+  "thumb": "jst-gh-05-iso.png",
+  "image": "jst-gh-05.png",
+  "image_size": [
+   640,
+   500
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.197,
+    0.6772
+   ],
+   "2": [
+    0.3485,
+    0.6772
+   ],
+   "3": [
+    0.5,
+    0.6772
+   ],
+   "4": [
+    0.6515,
+    0.6772
+   ],
+   "5": [
+    0.803,
+    0.6772
+   ]
+  }
+ },
+ {
+  "id": "jst-gh-06",
+  "model": "JST GH 1.25 mm, 6 circuits",
+  "pincount": 6,
+  "maker": "JST",
+  "part": "GHR-06V-S",
+  "family": "JST GH 1.25",
+  "pitch_mm": 1.25,
+  "terminal": "SSHL-002T-P0.2",
+  "mates": "SM06B-GHS-TB (side) / BM06B-GHS-TBT (top)",
+  "note": "Seen from the latch side. Locking; AWG 30-26. Does not mate with Molex PicoBlade (also 1.25 mm).",
+  "thumb": "jst-gh-06-iso.png",
+  "image": "jst-gh-06.png",
+  "image_size": [
+   640,
+   437
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.1753,
+    0.6737
+   ],
+   "2": [
+    0.3052,
+    0.6737
+   ],
+   "3": [
+    0.4351,
+    0.6737
+   ],
+   "4": [
+    0.5649,
+    0.6737
+   ],
+   "5": [
+    0.6948,
+    0.6737
+   ],
+   "6": [
+    0.8247,
+    0.6737
+   ]
+  }
+ },
+ {
+  "id": "jst-gh-07",
+  "model": "JST GH 1.25 mm, 7 circuits",
+  "pincount": 7,
+  "maker": "JST",
+  "part": "GHR-07V-S",
+  "family": "JST GH 1.25",
+  "pitch_mm": 1.25,
+  "terminal": "SSHL-002T-P0.2",
+  "mates": "SM07B-GHS-TB (side) / BM07B-GHS-TBT (top)",
+  "note": "Picture made from the maker's 6-circuit model, with the middle repeated or cut by whole pitches. Seen from the latch side. Locking; AWG 30-26. Does not mate with Molex PicoBlade (also 1.25 mm).",
+  "thumb": "jst-gh-07-iso.png",
+  "image": "jst-gh-07.png",
+  "image_size": [
+   640,
+   390
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.1591,
+    0.6698
+   ],
+   "2": [
+    0.2727,
+    0.6698
+   ],
+   "3": [
+    0.3864,
+    0.6698
+   ],
+   "4": [
+    0.5,
+    0.6698
+   ],
+   "5": [
+    0.6136,
+    0.6698
+   ],
+   "6": [
+    0.7273,
+    0.6698
+   ],
+   "7": [
+    0.8409,
+    0.6698
+   ]
+  }
+ },
+ {
+  "id": "jst-gh-08",
+  "model": "JST GH 1.25 mm, 8 circuits",
+  "pincount": 8,
+  "maker": "JST",
+  "part": "GHR-08V-S",
+  "family": "JST GH 1.25",
+  "pitch_mm": 1.25,
+  "terminal": "SSHL-002T-P0.2",
+  "mates": "SM08B-GHS-TB (side) / BM08B-GHS-TBT (top)",
+  "note": "Picture made from the maker's 6-circuit model, with the middle repeated or cut by whole pitches. Seen from the latch side. Locking; AWG 30-26. Does not mate with Molex PicoBlade (also 1.25 mm).",
+  "thumb": "jst-gh-08-iso.png",
+  "image": "jst-gh-08.png",
+  "image_size": [
+   640,
+   353
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.1465,
+    0.667
+   ],
+   "2": [
+    0.2475,
+    0.667
+   ],
+   "3": [
+    0.3485,
+    0.667
+   ],
+   "4": [
+    0.4495,
+    0.667
+   ],
+   "5": [
+    0.5505,
+    0.667
+   ],
+   "6": [
+    0.6515,
+    0.667
+   ],
+   "7": [
+    0.7525,
+    0.667
+   ],
+   "8": [
+    0.8535,
+    0.667
+   ]
+  }
+ },
+ {
+  "id": "jst-gh-09",
+  "model": "JST GH 1.25 mm, 9 circuits",
+  "pincount": 9,
+  "maker": "JST",
+  "part": "GHR-09V-S",
+  "family": "JST GH 1.25",
+  "pitch_mm": 1.25,
+  "terminal": "SSHL-002T-P0.2",
+  "mates": "SM09B-GHS-TB (side) / BM09B-GHS-TBT (top)",
+  "note": "Picture made from the maker's 6-circuit model, with the middle repeated or cut by whole pitches. Seen from the latch side. Locking; AWG 30-26. Does not mate with Molex PicoBlade (also 1.25 mm).",
+  "thumb": "jst-gh-09-iso.png",
+  "image": "jst-gh-09.png",
+  "image_size": [
+   640,
+   323
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.1364,
+    0.665
+   ],
+   "2": [
+    0.2273,
+    0.665
+   ],
+   "3": [
+    0.3182,
+    0.665
+   ],
+   "4": [
+    0.4091,
+    0.665
+   ],
+   "5": [
+    0.5,
+    0.665
+   ],
+   "6": [
+    0.5909,
+    0.665
+   ],
+   "7": [
+    0.6818,
+    0.665
+   ],
+   "8": [
+    0.7727,
+    0.665
+   ],
+   "9": [
+    0.8636,
+    0.665
+   ]
+  }
+ },
+ {
+  "id": "jst-gh-10",
+  "model": "JST GH 1.25 mm, 10 circuits",
+  "pincount": 10,
+  "maker": "JST",
+  "part": "GHR-10V-S",
+  "family": "JST GH 1.25",
+  "pitch_mm": 1.25,
+  "terminal": "SSHL-002T-P0.2",
+  "mates": "SM10B-GHS-TB (side) / BM10B-GHS-TBT (top)",
+  "note": "Seen from the latch side. Locking; AWG 30-26. Does not mate with Molex PicoBlade (also 1.25 mm).",
+  "thumb": "jst-gh-10-iso.png",
+  "image": "jst-gh-10.png",
+  "image_size": [
+   640,
+   299
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.1281,
+    0.662
+   ],
+   "2": [
+    0.2107,
+    0.662
+   ],
+   "3": [
+    0.2934,
+    0.662
+   ],
+   "4": [
+    0.376,
+    0.662
+   ],
+   "5": [
+    0.4587,
+    0.662
+   ],
+   "6": [
+    0.5413,
+    0.662
+   ],
+   "7": [
+    0.624,
+    0.662
+   ],
+   "8": [
+    0.7066,
+    0.662
+   ],
+   "9": [
+    0.7893,
+    0.662
+   ],
+   "10": [
+    0.8719,
+    0.662
+   ]
+  }
+ },
+ {
+  "id": "jst-zh-02",
+  "model": "JST ZH 1.5 mm, 2 circuits",
+  "pincount": 2,
+  "maker": "JST",
+  "part": "ZHR-2",
+  "family": "JST ZH 1.5",
+  "pitch_mm": 1.5,
+  "terminal": "SZH-002T-P0.5 / SZH-003T-P0.5",
+  "mates": "S2B-ZR (side) / B2B-ZR (top)",
+  "note": "Circuit numbers are moulded on the housing; no latch. AWG 28-26 (SZH-002T) or 32-28 (SZH-003T).",
+  "thumb": "jst-zh-02-iso.png",
+  "image": "jst-zh-02.png",
+  "image_size": [
+   604,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.6502,
+    0.4545
+   ],
+   "2": [
+    0.3492,
+    0.4545
+   ]
+  }
+ },
+ {
+  "id": "jst-zh-03",
+  "model": "JST ZH 1.5 mm, 3 circuits",
+  "pincount": 3,
+  "maker": "JST",
+  "part": "ZHR-3",
+  "family": "JST ZH 1.5",
+  "pitch_mm": 1.5,
+  "terminal": "SZH-002T-P0.5 / SZH-003T-P0.5",
+  "mates": "S3B-ZR (side) / B3B-ZR (top)",
+  "note": "Circuit numbers are moulded on the housing; no latch. AWG 28-26 (SZH-002T) or 32-28 (SZH-003T).",
+  "thumb": "jst-zh-03-iso.png",
+  "image": "jst-zh-03.png",
+  "image_size": [
+   640,
+   524
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.7273,
+    0.4552
+   ],
+   "2": [
+    0.5,
+    0.4552
+   ],
+   "3": [
+    0.2727,
+    0.4552
+   ]
+  }
+ },
+ {
+  "id": "jst-zh-04",
+  "model": "JST ZH 1.5 mm, 4 circuits",
+  "pincount": 4,
+  "maker": "JST",
+  "part": "ZHR-4",
+  "family": "JST ZH 1.5",
+  "pitch_mm": 1.5,
+  "terminal": "SZH-002T-P0.5 / SZH-003T-P0.5",
+  "mates": "S4B-ZR (side) / B4B-ZR (top)",
+  "note": "Circuit numbers are moulded on the housing; no latch. AWG 28-26 (SZH-002T) or 32-28 (SZH-003T).",
+  "thumb": "jst-zh-04-iso.png",
+  "image": "jst-zh-04.png",
+  "image_size": [
+   640,
+   431
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.7727,
+    0.4563
+   ],
+   "2": [
+    0.5909,
+    0.4563
+   ],
+   "3": [
+    0.4091,
+    0.4563
+   ],
+   "4": [
+    0.2273,
+    0.4563
+   ]
+  }
+ },
+ {
+  "id": "jst-zh-05",
+  "model": "JST ZH 1.5 mm, 5 circuits",
+  "pincount": 5,
+  "maker": "JST",
+  "part": "ZHR-5",
+  "family": "JST ZH 1.5",
+  "pitch_mm": 1.5,
+  "terminal": "SZH-002T-P0.5 / SZH-003T-P0.5",
+  "mates": "S5B-ZR (side) / B5B-ZR (top)",
+  "note": "Circuit numbers are moulded on the housing; no latch. AWG 28-26 (SZH-002T) or 32-28 (SZH-003T).",
+  "thumb": "jst-zh-05-iso.png",
+  "image": "jst-zh-05.png",
+  "image_size": [
+   640,
+   368
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.803,
+    0.4585
+   ],
+   "2": [
+    0.6515,
+    0.4585
+   ],
+   "3": [
+    0.5,
+    0.4585
+   ],
+   "4": [
+    0.3485,
+    0.4585
+   ],
+   "5": [
+    0.197,
+    0.4585
+   ]
+  }
+ },
+ {
+  "id": "jst-zh-06",
+  "model": "JST ZH 1.5 mm, 6 circuits",
+  "pincount": 6,
+  "maker": "JST",
+  "part": "ZHR-6",
+  "family": "JST ZH 1.5",
+  "pitch_mm": 1.5,
+  "terminal": "SZH-002T-P0.5 / SZH-003T-P0.5",
+  "mates": "S6B-ZR (side) / B6B-ZR (top)",
+  "note": "Circuit numbers are moulded on the housing; no latch. AWG 28-26 (SZH-002T) or 32-28 (SZH-003T).",
+  "thumb": "jst-zh-06-iso.png",
+  "image": "jst-zh-06.png",
+  "image_size": [
+   640,
+   324
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.8247,
+    0.4592
+   ],
+   "2": [
+    0.6948,
+    0.4592
+   ],
+   "3": [
+    0.5649,
+    0.4592
+   ],
+   "4": [
+    0.4351,
+    0.4592
+   ],
+   "5": [
+    0.3052,
+    0.4592
+   ],
+   "6": [
+    0.1753,
+    0.4592
+   ]
+  }
+ },
+ {
+  "id": "jst-zh-07",
+  "model": "JST ZH 1.5 mm, 7 circuits",
+  "pincount": 7,
+  "maker": "JST",
+  "part": "ZHR-7",
+  "family": "JST ZH 1.5",
+  "pitch_mm": 1.5,
+  "terminal": "SZH-002T-P0.5 / SZH-003T-P0.5",
+  "mates": "S7B-ZR (side) / B7B-ZR (top)",
+  "note": "Picture made from the maker's 6-circuit model, with the middle repeated or cut by whole pitches. Circuit numbers are moulded on the housing; no latch. AWG 28-26 (SZH-002T) or 32-28 (SZH-003T).",
+  "thumb": "jst-zh-07-iso.png",
+  "image": "jst-zh-07.png",
+  "image_size": [
+   640,
+   291
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.8409,
+    0.4599
+   ],
+   "2": [
+    0.7273,
+    0.4599
+   ],
+   "3": [
+    0.6136,
+    0.4599
+   ],
+   "4": [
+    0.5,
+    0.4599
+   ],
+   "5": [
+    0.3864,
+    0.4599
+   ],
+   "6": [
+    0.2727,
+    0.4599
+   ],
+   "7": [
+    0.1591,
+    0.4599
+   ]
+  }
+ },
+ {
+  "id": "jst-zh-08",
+  "model": "JST ZH 1.5 mm, 8 circuits",
+  "pincount": 8,
+  "maker": "JST",
+  "part": "ZHR-8",
+  "family": "JST ZH 1.5",
+  "pitch_mm": 1.5,
+  "terminal": "SZH-002T-P0.5 / SZH-003T-P0.5",
+  "mates": "S8B-ZR (side) / B8B-ZR (top)",
+  "note": "Picture made from the maker's 6-circuit model, with the middle repeated or cut by whole pitches. Circuit numbers are moulded on the housing; no latch. AWG 28-26 (SZH-002T) or 32-28 (SZH-003T).",
+  "thumb": "jst-zh-08-iso.png",
+  "image": "jst-zh-08.png",
+  "image_size": [
+   640,
+   265
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.8535,
+    0.4611
+   ],
+   "2": [
+    0.7525,
+    0.4611
+   ],
+   "3": [
+    0.6515,
+    0.4611
+   ],
+   "4": [
+    0.5505,
+    0.4611
+   ],
+   "5": [
+    0.4495,
+    0.4611
+   ],
+   "6": [
+    0.3485,
+    0.4611
+   ],
+   "7": [
+    0.2475,
+    0.4611
+   ],
+   "8": [
+    0.1465,
+    0.4611
+   ]
+  }
+ },
+ {
+  "id": "jst-zh-09",
+  "model": "JST ZH 1.5 mm, 9 circuits",
+  "pincount": 9,
+  "maker": "JST",
+  "part": "ZHR-9",
+  "family": "JST ZH 1.5",
+  "pitch_mm": 1.5,
+  "terminal": "SZH-002T-P0.5 / SZH-003T-P0.5",
+  "mates": "S9B-ZR (side) / B9B-ZR (top)",
+  "note": "Picture made from the maker's 6-circuit model, with the middle repeated or cut by whole pitches. Circuit numbers are moulded on the housing; no latch. AWG 28-26 (SZH-002T) or 32-28 (SZH-003T).",
+  "thumb": "jst-zh-09-iso.png",
+  "image": "jst-zh-09.png",
+  "image_size": [
+   640,
+   244
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.8636,
+    0.4626
+   ],
+   "2": [
+    0.7727,
+    0.4626
+   ],
+   "3": [
+    0.6818,
+    0.4626
+   ],
+   "4": [
+    0.5909,
+    0.4626
+   ],
+   "5": [
+    0.5,
+    0.4626
+   ],
+   "6": [
+    0.4091,
+    0.4626
+   ],
+   "7": [
+    0.3182,
+    0.4626
+   ],
+   "8": [
+    0.2273,
+    0.4626
+   ],
+   "9": [
+    0.1364,
+    0.4626
+   ]
+  }
+ },
+ {
+  "id": "jst-zh-10",
+  "model": "JST ZH 1.5 mm, 10 circuits",
+  "pincount": 10,
+  "maker": "JST",
+  "part": "ZHR-10",
+  "family": "JST ZH 1.5",
+  "pitch_mm": 1.5,
+  "terminal": "SZH-002T-P0.5 / SZH-003T-P0.5",
+  "mates": "S10B-ZR (side) / B10B-ZR (top)",
+  "note": "Circuit numbers are moulded on the housing; no latch. AWG 28-26 (SZH-002T) or 32-28 (SZH-003T).",
+  "thumb": "jst-zh-10-iso.png",
+  "image": "jst-zh-10.png",
+  "image_size": [
+   640,
+   227
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.8719,
+    0.4637
+   ],
+   "2": [
+    0.7893,
+    0.4637
+   ],
+   "3": [
+    0.7066,
+    0.4637
+   ],
+   "4": [
+    0.624,
+    0.4637
+   ],
+   "5": [
+    0.5413,
+    0.4637
+   ],
+   "6": [
+    0.4587,
+    0.4637
+   ],
+   "7": [
+    0.376,
+    0.4637
+   ],
+   "8": [
+    0.2934,
+    0.4637
+   ],
+   "9": [
+    0.2107,
+    0.4637
+   ],
+   "10": [
+    0.1281,
+    0.4637
+   ]
+  }
+ },
+ {
+  "id": "jst-ph-02",
+  "model": "JST PH 2.0 mm, 2 circuits",
+  "pincount": 2,
+  "maker": "JST",
+  "part": "PHR-2",
+  "family": "JST PH 2.0",
+  "pitch_mm": 2,
+  "terminal": "SPH-002T-P0.5S",
+  "mates": "S2B-PH-K-S (side) / B2B-PH-K-S (top)",
+  "note": "The housing has no circuit-1 mark (the header has). AWG 30-24. Not the Grove connector, which is also 2.0 mm.",
+  "thumb": "jst-ph-02-iso.png",
+  "image": "jst-ph-02.png",
+  "image_size": [
+   551,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.654,
+    0.4545
+   ],
+   "2": [
+    0.3457,
+    0.4545
+   ]
+  }
+ },
+ {
+  "id": "jst-ph-03",
+  "model": "JST PH 2.0 mm, 3 circuits",
+  "pincount": 3,
+  "maker": "JST",
+  "part": "PHR-3",
+  "family": "JST PH 2.0",
+  "pitch_mm": 2,
+  "terminal": "SPH-002T-P0.5S",
+  "mates": "S3B-PH-K-S (side) / B3B-PH-K-S (top)",
+  "note": "The housing has no circuit-1 mark (the header has). AWG 30-24. Not the Grove connector, which is also 2.0 mm.",
+  "thumb": "jst-ph-03-iso.png",
+  "image": "jst-ph-03.png",
+  "image_size": [
+   640,
+   569
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.7331,
+    0.4552
+   ],
+   "2": [
+    0.5,
+    0.4552
+   ],
+   "3": [
+    0.2669,
+    0.4552
+   ]
+  }
+ },
+ {
+  "id": "jst-ph-04",
+  "model": "JST PH 2.0 mm, 4 circuits",
+  "pincount": 4,
+  "maker": "JST",
+  "part": "PHR-4",
+  "family": "JST PH 2.0",
+  "pitch_mm": 2,
+  "terminal": "SPH-002T-P0.5S",
+  "mates": "S4B-PH-K-S (side) / B4B-PH-K-S (top)",
+  "note": "The housing has no circuit-1 mark (the header has). AWG 30-24. Not the Grove connector, which is also 2.0 mm.",
+  "thumb": "jst-ph-04-iso.png",
+  "image": "jst-ph-04.png",
+  "image_size": [
+   640,
+   465
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.7783,
+    0.4561
+   ],
+   "2": [
+    0.5928,
+    0.4561
+   ],
+   "3": [
+    0.4072,
+    0.4561
+   ],
+   "4": [
+    0.2217,
+    0.4561
+   ]
+  }
+ },
+ {
+  "id": "jst-ph-05",
+  "model": "JST PH 2.0 mm, 5 circuits",
+  "pincount": 5,
+  "maker": "JST",
+  "part": "PHR-5",
+  "family": "JST PH 2.0",
+  "pitch_mm": 2,
+  "terminal": "SPH-002T-P0.5S",
+  "mates": "S5B-PH-K-S (side) / B5B-PH-K-S (top)",
+  "note": "The housing has no circuit-1 mark (the header has). AWG 30-24. Not the Grove connector, which is also 2.0 mm.",
+  "thumb": "jst-ph-05-iso.png",
+  "image": "jst-ph-05.png",
+  "image_size": [
+   640,
+   396
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.8082,
+    0.4573
+   ],
+   "2": [
+    0.6541,
+    0.4573
+   ],
+   "3": [
+    0.5,
+    0.4573
+   ],
+   "4": [
+    0.3459,
+    0.4573
+   ],
+   "5": [
+    0.1918,
+    0.4573
+   ]
+  }
+ },
+ {
+  "id": "jst-ph-06",
+  "model": "JST PH 2.0 mm, 6 circuits",
+  "pincount": 6,
+  "maker": "JST",
+  "part": "PHR-6",
+  "family": "JST PH 2.0",
+  "pitch_mm": 2,
+  "terminal": "SPH-002T-P0.5S",
+  "mates": "S6B-PH-K-S (side) / B6B-PH-K-S (top)",
+  "note": "The housing has no circuit-1 mark (the header has). AWG 30-24. Not the Grove connector, which is also 2.0 mm.",
+  "thumb": "jst-ph-06-iso.png",
+  "image": "jst-ph-06.png",
+  "image_size": [
+   640,
+   347
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.8294,
+    0.4584
+   ],
+   "2": [
+    0.6976,
+    0.4584
+   ],
+   "3": [
+    0.5659,
+    0.4584
+   ],
+   "4": [
+    0.4341,
+    0.4584
+   ],
+   "5": [
+    0.3024,
+    0.4584
+   ],
+   "6": [
+    0.1706,
+    0.4584
+   ]
+  }
+ },
+ {
+  "id": "jst-ph-07",
+  "model": "JST PH 2.0 mm, 7 circuits",
+  "pincount": 7,
+  "maker": "JST",
+  "part": "PHR-7",
+  "family": "JST PH 2.0",
+  "pitch_mm": 2,
+  "terminal": "SPH-002T-P0.5S",
+  "mates": "S7B-PH-K-S (side) / B7B-PH-K-S (top)",
+  "note": "Picture made from the maker's 6-circuit model, with the middle repeated or cut by whole pitches. The housing has no circuit-1 mark (the header has). AWG 30-24. Not the Grove connector, which is also 2.0 mm.",
+  "thumb": "jst-ph-07-iso.png",
+  "image": "jst-ph-07.png",
+  "image_size": [
+   640,
+   310
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.8452,
+    0.46
+   ],
+   "2": [
+    0.7301,
+    0.46
+   ],
+   "3": [
+    0.6151,
+    0.46
+   ],
+   "4": [
+    0.5,
+    0.46
+   ],
+   "5": [
+    0.3849,
+    0.46
+   ],
+   "6": [
+    0.2699,
+    0.46
+   ],
+   "7": [
+    0.1548,
+    0.46
+   ]
+  }
+ },
+ {
+  "id": "jst-ph-08",
+  "model": "JST PH 2.0 mm, 8 circuits",
+  "pincount": 8,
+  "maker": "JST",
+  "part": "PHR-8",
+  "family": "JST PH 2.0",
+  "pitch_mm": 2,
+  "terminal": "SPH-002T-P0.5S",
+  "mates": "S8B-PH-K-S (side) / B8B-PH-K-S (top)",
+  "note": "Picture made from the maker's 6-circuit model, with the middle repeated or cut by whole pitches. The housing has no circuit-1 mark (the header has). AWG 30-24. Not the Grove connector, which is also 2.0 mm.",
+  "thumb": "jst-ph-08-iso.png",
+  "image": "jst-ph-08.png",
+  "image_size": [
+   640,
+   282
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.8575,
+    0.4604
+   ],
+   "2": [
+    0.7554,
+    0.4604
+   ],
+   "3": [
+    0.6532,
+    0.4604
+   ],
+   "4": [
+    0.5511,
+    0.4604
+   ],
+   "5": [
+    0.4489,
+    0.4604
+   ],
+   "6": [
+    0.3468,
+    0.4604
+   ],
+   "7": [
+    0.2446,
+    0.4604
+   ],
+   "8": [
+    0.1425,
+    0.4604
+   ]
+  }
+ },
+ {
+  "id": "jst-ph-09",
+  "model": "JST PH 2.0 mm, 9 circuits",
+  "pincount": 9,
+  "maker": "JST",
+  "part": "PHR-9",
+  "family": "JST PH 2.0",
+  "pitch_mm": 2,
+  "terminal": "SPH-002T-P0.5S",
+  "mates": "S9B-PH-K-S (side) / B9B-PH-K-S (top)",
+  "note": "Picture made from the maker's 10-circuit model, with the middle repeated or cut by whole pitches. The housing has no circuit-1 mark (the header has). AWG 30-24. Not the Grove connector, which is also 2.0 mm.",
+  "thumb": "jst-ph-09-iso.png",
+  "image": "jst-ph-09.png",
+  "image_size": [
+   640,
+   259
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.8673,
+    0.462
+   ],
+   "2": [
+    0.7755,
+    0.462
+   ],
+   "3": [
+    0.6837,
+    0.462
+   ],
+   "4": [
+    0.5918,
+    0.462
+   ],
+   "5": [
+    0.5,
+    0.462
+   ],
+   "6": [
+    0.4082,
+    0.462
+   ],
+   "7": [
+    0.3163,
+    0.462
+   ],
+   "8": [
+    0.2245,
+    0.462
+   ],
+   "9": [
+    0.1327,
+    0.462
+   ]
+  }
+ },
+ {
+  "id": "jst-ph-10",
+  "model": "JST PH 2.0 mm, 10 circuits",
+  "pincount": 10,
+  "maker": "JST",
+  "part": "PHR-10",
+  "family": "JST PH 2.0",
+  "pitch_mm": 2,
+  "terminal": "SPH-002T-P0.5S",
+  "mates": "S10B-PH-K-S (side) / B10B-PH-K-S (top)",
+  "note": "The housing has no circuit-1 mark (the header has). AWG 30-24. Not the Grove connector, which is also 2.0 mm.",
+  "thumb": "jst-ph-10-iso.png",
+  "image": "jst-ph-10.png",
+  "image_size": [
+   640,
+   241
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.8753,
+    0.4621
+   ],
+   "2": [
+    0.7919,
+    0.4621
+   ],
+   "3": [
+    0.7085,
+    0.4621
+   ],
+   "4": [
+    0.6251,
+    0.4621
+   ],
+   "5": [
+    0.5417,
+    0.4621
+   ],
+   "6": [
+    0.4583,
+    0.4621
+   ],
+   "7": [
+    0.3749,
+    0.4621
+   ],
+   "8": [
+    0.2915,
+    0.4621
+   ],
+   "9": [
+    0.2081,
+    0.4621
+   ],
+   "10": [
+    0.1247,
+    0.4621
+   ]
+  }
+ },
+ {
+  "id": "qwiic",
+  "model": "Qwiic / STEMMA QT (JST SH, 4 circuits)",
+  "pincount": 4,
+  "maker": "JST",
+  "part": "SHR-04V-S",
+  "family": "Qwiic / Grove",
+  "pitch_mm": 1.0,
+  "terminal": "SSH-003T-P0.2-H",
+  "mates": "SM04B-SRSS-TB (side) / BM04B-SRSS-TB (top)",
+  "note": "Picture made from the maker's 5-circuit model, with the middle repeated or cut by whole pitches. I2C on a 4-way JST SH. Qwiic (SparkFun) is 3.3 V only; STEMMA QT (Adafruit) uses the same pins and colours with 3-5 V on pin 2.",
+  "signals": [
+   "GND",
+   "3V3",
+   "SDA",
+   "SCL"
+  ],
+  "colors": [
+   "BK",
+   "RD",
+   "BU",
+   "YE"
+  ],
+  "thumb": "qwiic-iso.png",
+  "image": "qwiic.png",
+  "image_size": [
+   640,
+   474
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.6948,
+    0.4998
+   ],
+   "2": [
+    0.5649,
+    0.4998
+   ],
+   "3": [
+    0.4351,
+    0.4998
+   ],
+   "4": [
+    0.3052,
+    0.4998
+   ]
+  }
+ },
+ {
+  "id": "grove",
+  "model": "Grove, 4 pins, 2.0 mm",
+  "pincount": 4,
+  "maker": "Seeed",
+  "family": "Qwiic / Grove",
+  "pitch_mm": 2.0,
+  "mates": "110990030 (vertical socket) / 110990037 (right angle)",
+  "note": "Seeed publishes no drawing of the cable-end housing: this outline is approximate and which end is pin 1 is NOT verified. On a real cable the yellow wire is pin 1. Pins 1-2 are D/D, A/A, RX/TX or SCL/SDA by port type; pin 3 VCC, pin 4 GND. Bought as finished cables; does not mate with JST PH.",
+  "signals": [
+   "SIG1",
+   "SIG2",
+   "VCC",
+   "GND"
+  ],
+  "colors": [
+   "YE",
+   "WH",
+   "RD",
+   "BK"
+  ],
+  "thumb": "grove-iso.png",
+  "image": "grove.png",
+  "image_size": [
+   640,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.1591,
+    0.2909
+   ],
+   "2": [
+    0.3864,
+    0.2909
+   ],
+   "3": [
+    0.6136,
+    0.2909
+   ],
+   "4": [
+    0.8409,
+    0.2909
+   ]
+  }
+ },
+ {
+  "id": "picoblade-02",
+  "model": "PicoBlade 1.25 mm, 2 circuits",
+  "pincount": 2,
+  "maker": "Molex",
+  "part": "51021-0200",
+  "family": "PicoBlade 1.25",
+  "pitch_mm": 1.25,
+  "terminal": "50079-8001 (AWG 28-26) / 50058-8001 (AWG 32-28)",
+  "mates": "53048-0210 (right angle) / 53047-0210 (vertical)",
+  "note": "Picture made from the maker's 4-circuit model, with the middle repeated or cut by whole pitches. Friction lock. A moulded 1 marks circuit 1. Does not mate with JST GH (also 1.25 mm).",
+  "thumb": "picoblade-02-iso.png",
+  "image": "picoblade-02.png",
+  "image_size": [
+   640,
+   599
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.3663,
+    0.4277
+   ],
+   "2": [
+    0.6337,
+    0.4277
+   ]
+  }
+ },
+ {
+  "id": "picoblade-03",
+  "model": "PicoBlade 1.25 mm, 3 circuits",
+  "pincount": 3,
+  "maker": "Molex",
+  "part": "51021-0300",
+  "family": "PicoBlade 1.25",
+  "pitch_mm": 1.25,
+  "terminal": "50079-8001 (AWG 28-26) / 50058-8001 (AWG 32-28)",
+  "mates": "53048-0310 (right angle) / 53047-0310 (vertical)",
+  "note": "Friction lock. A moulded 1 marks circuit 1. Does not mate with JST GH (also 1.25 mm).",
+  "thumb": "picoblade-03-iso.png",
+  "image": "picoblade-03.png",
+  "image_size": [
+   640,
+   476
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.2934,
+    0.4298
+   ],
+   "2": [
+    0.5,
+    0.4298
+   ],
+   "3": [
+    0.7066,
+    0.4298
+   ]
+  }
+ },
+ {
+  "id": "picoblade-04",
+  "model": "PicoBlade 1.25 mm, 4 circuits",
+  "pincount": 4,
+  "maker": "Molex",
+  "part": "51021-0400",
+  "family": "PicoBlade 1.25",
+  "pitch_mm": 1.25,
+  "terminal": "50079-8001 (AWG 28-26) / 50058-8001 (AWG 32-28)",
+  "mates": "53048-0410 (right angle) / 53047-0410 (vertical)",
+  "note": "Friction lock. A moulded 1 marks circuit 1. Does not mate with JST GH (also 1.25 mm).",
+  "thumb": "picoblade-04-iso.png",
+  "image": "picoblade-04.png",
+  "image_size": [
+   640,
+   399
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.2475,
+    0.4313
+   ],
+   "2": [
+    0.4158,
+    0.4313
+   ],
+   "3": [
+    0.5842,
+    0.4313
+   ],
+   "4": [
+    0.7525,
+    0.4313
+   ]
+  }
+ },
+ {
+  "id": "picoblade-05",
+  "model": "PicoBlade 1.25 mm, 5 circuits",
+  "pincount": 5,
+  "maker": "Molex",
+  "part": "51021-0500",
+  "family": "PicoBlade 1.25",
+  "pitch_mm": 1.25,
+  "terminal": "50079-8001 (AWG 28-26) / 50058-8001 (AWG 32-28)",
+  "mates": "53048-0510 (right angle) / 53047-0510 (vertical)",
+  "note": "Friction lock. A moulded 1 marks circuit 1. Does not mate with JST GH (also 1.25 mm).",
+  "thumb": "picoblade-05-iso.png",
+  "image": "picoblade-05.png",
+  "image_size": [
+   640,
+   345
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.2159,
+    0.434
+   ],
+   "2": [
+    0.358,
+    0.434
+   ],
+   "3": [
+    0.5,
+    0.434
+   ],
+   "4": [
+    0.642,
+    0.434
+   ],
+   "5": [
+    0.7841,
+    0.434
+   ]
+  }
+ },
+ {
+  "id": "picoblade-06",
+  "model": "PicoBlade 1.25 mm, 6 circuits",
+  "pincount": 6,
+  "maker": "Molex",
+  "part": "51021-0600",
+  "family": "PicoBlade 1.25",
+  "pitch_mm": 1.25,
+  "terminal": "50079-8001 (AWG 28-26) / 50058-8001 (AWG 32-28)",
+  "mates": "53048-0610 (right angle) / 53047-0610 (vertical)",
+  "note": "Friction lock. A moulded 1 marks circuit 1. Does not mate with JST GH (also 1.25 mm).",
+  "thumb": "picoblade-06-iso.png",
+  "image": "picoblade-06.png",
+  "image_size": [
+   640,
+   307
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.1929,
+    0.4347
+   ],
+   "2": [
+    0.3157,
+    0.4347
+   ],
+   "3": [
+    0.4386,
+    0.4347
+   ],
+   "4": [
+    0.5614,
+    0.4347
+   ],
+   "5": [
+    0.6843,
+    0.4347
+   ],
+   "6": [
+    0.8071,
+    0.4347
+   ]
+  }
+ },
+ {
+  "id": "picoblade-07",
+  "model": "PicoBlade 1.25 mm, 7 circuits",
+  "pincount": 7,
+  "maker": "Molex",
+  "part": "51021-0700",
+  "family": "PicoBlade 1.25",
+  "pitch_mm": 1.25,
+  "terminal": "50079-8001 (AWG 28-26) / 50058-8001 (AWG 32-28)",
+  "mates": "53048-0710 (right angle) / 53047-0710 (vertical)",
+  "note": "Friction lock. A moulded 1 marks circuit 1. Does not mate with JST GH (also 1.25 mm).",
+  "thumb": "picoblade-07-iso.png",
+  "image": "picoblade-07.png",
+  "image_size": [
+   640,
+   277
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.1753,
+    0.4369
+   ],
+   "2": [
+    0.2835,
+    0.4369
+   ],
+   "3": [
+    0.3918,
+    0.4369
+   ],
+   "4": [
+    0.5,
+    0.4369
+   ],
+   "5": [
+    0.6082,
+    0.4369
+   ],
+   "6": [
+    0.7165,
+    0.4369
+   ],
+   "7": [
+    0.8247,
+    0.4369
+   ]
+  }
+ },
+ {
+  "id": "picoblade-08",
+  "model": "PicoBlade 1.25 mm, 8 circuits",
+  "pincount": 8,
+  "maker": "Molex",
+  "part": "51021-0800",
+  "family": "PicoBlade 1.25",
+  "pitch_mm": 1.25,
+  "terminal": "50079-8001 (AWG 28-26) / 50058-8001 (AWG 32-28)",
+  "mates": "53048-0810 (right angle) / 53047-0810 (vertical)",
+  "note": "Friction lock. A moulded 1 marks circuit 1. Does not mate with JST GH (also 1.25 mm).",
+  "thumb": "picoblade-08-iso.png",
+  "image": "picoblade-08.png",
+  "image_size": [
+   640,
+   253
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.1636,
+    0.4376
+   ],
+   "2": [
+    0.2597,
+    0.4376
+   ],
+   "3": [
+    0.3558,
+    0.4376
+   ],
+   "4": [
+    0.4519,
+    0.4376
+   ],
+   "5": [
+    0.5481,
+    0.4376
+   ],
+   "6": [
+    0.6442,
+    0.4376
+   ],
+   "7": [
+    0.7403,
+    0.4376
+   ],
+   "8": [
+    0.8364,
+    0.4376
+   ]
+  }
+ },
+ {
+  "id": "picoblade-09",
+  "model": "PicoBlade 1.25 mm, 9 circuits",
+  "pincount": 9,
+  "maker": "Molex",
+  "part": "51021-0900",
+  "family": "PicoBlade 1.25",
+  "pitch_mm": 1.25,
+  "terminal": "50079-8001 (AWG 28-26) / 50058-8001 (AWG 32-28)",
+  "mates": "53048-0910 (right angle) / 53047-0910 (vertical)",
+  "note": "Friction lock. A moulded 1 marks circuit 1. Does not mate with JST GH (also 1.25 mm).",
+  "thumb": "picoblade-09-iso.png",
+  "image": "picoblade-09.png",
+  "image_size": [
+   640,
+   235
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.1503,
+    0.4397
+   ],
+   "2": [
+    0.2378,
+    0.4397
+   ],
+   "3": [
+    0.3252,
+    0.4397
+   ],
+   "4": [
+    0.4126,
+    0.4397
+   ],
+   "5": [
+    0.5,
+    0.4397
+   ],
+   "6": [
+    0.5874,
+    0.4397
+   ],
+   "7": [
+    0.6748,
+    0.4397
+   ],
+   "8": [
+    0.7622,
+    0.4397
+   ],
+   "9": [
+    0.8497,
+    0.4397
+   ]
+  }
+ },
+ {
+  "id": "picoblade-10",
+  "model": "PicoBlade 1.25 mm, 10 circuits",
+  "pincount": 10,
+  "maker": "Molex",
+  "part": "51021-1000",
+  "family": "PicoBlade 1.25",
+  "pitch_mm": 1.25,
+  "terminal": "50079-8001 (AWG 28-26) / 50058-8001 (AWG 32-28)",
+  "mates": "53048-1010 (right angle) / 53047-1010 (vertical)",
+  "note": "Picture made from the maker's 9-circuit model, with the middle repeated or cut by whole pitches. Friction lock. A moulded 1 marks circuit 1. Does not mate with JST GH (also 1.25 mm).",
+  "thumb": "picoblade-10-iso.png",
+  "image": "picoblade-10.png",
+  "image_size": [
+   640,
+   219
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.1411,
+    0.4421
+   ],
+   "2": [
+    0.2209,
+    0.4421
+   ],
+   "3": [
+    0.3006,
+    0.4421
+   ],
+   "4": [
+    0.3804,
+    0.4421
+   ],
+   "5": [
+    0.4601,
+    0.4421
+   ],
+   "6": [
+    0.5399,
+    0.4421
+   ],
+   "7": [
+    0.6196,
+    0.4421
+   ],
+   "8": [
+    0.6994,
+    0.4421
+   ],
+   "9": [
+    0.7791,
+    0.4421
+   ],
+   "10": [
+    0.8589,
+    0.4421
    ]
   }
  }

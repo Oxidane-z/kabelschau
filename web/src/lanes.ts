@@ -1,20 +1,25 @@
-// Which wire takes which lane in each segment, chosen so wires cross as little as possible.
+// Which wire takes which lane in each segment, at each of its two ends.
 //
-// A wire's lane should follow from where it goes at each end of the segment: one that turns off to
-// the left at the far node belongs on the left of the bundle, one bound for a connector's first pin
-// belongs on that pin's side. Each wire gets a "leaning" at both ends (how far to the side its
-// continuation lies) and the wires are sorted by the sum. Wires that lean the same way are kept in
-// the order they have in the neighbouring segment, so a group stays in formation through a node.
+// A wire's lane at one end of a segment follows from where it goes there: one that turns off to the
+// left at the node belongs on the left of the bundle, one bound for a connector's first pin belongs on
+// that pin's side. So each end has its own order, and at each end the wires fan out without crossing.
+// Where the two ends agree the lanes run straight through. Where they do not (two connectors wired
+// 1 to 1 whose pin 1s are on opposite sides, say), the wires change lanes together in the middle of
+// the segment: all the crossing is in one tidy place instead of scattered over both fans. Wires that
+// lean the same way at an end keep the order they have in the neighbouring segment, and failing
+// that the order of the segment's other end, so a group stays in formation through a node.
 import { type Curve, type Doc, type Pos, type Report, pinConnector, pinWorld } from './doc'
 
 const unit = (x: number, y: number): Pos => { const l = Math.hypot(x, y) || 1; return [x / l, y / l] }
 
-export function laneOrder(doc: Doc, report: Report, curves: Map<string, Curve | null>): Map<string, string[]> {
+export interface Lanes { a: string[]; b: string[] }      // the order at the segment's first end, and its second
+
+export function laneOrder(doc: Doc, report: Report, curves: Map<string, Curve | null>): Map<string, Lanes> {
   const segs = new Map(doc.topology.segments.map(s => [s.id, s]))
   const nodeOf = (end: string) => doc.splices.find(s => s.id === end)?.at ?? pinConnector(end)
 
   // every wire's passage through every segment of its route, in order
-  interface Pass { wire: string; sid: string; forward: boolean; before: Pass | string; after: Pass | string; lean: number }
+  interface Pass { wire: string; sid: string; forward: boolean; before: Pass | string; after: Pass | string }
   const passes = new Map<string, Pass[]>()            // by segment
   for (const w of doc.wires) {
     const route = report.routes[w.id]
@@ -25,7 +30,7 @@ export function laneOrder(doc: Doc, report: Report, curves: Map<string, Curve | 
       const seg = segs.get(sid)
       if (!seg || !curves.get(sid) || !seg.between.includes(at)) { mine.length = 0; break }
       const forward: boolean = at === seg.between[0]
-      mine.push({ wire: w.id, sid, forward, before: w.from, after: w.to, lean: 0 })
+      mine.push({ wire: w.id, sid, forward, before: w.from, after: w.to })
       at = forward ? seg.between[1] : seg.between[0]
     }
     mine.forEach((p, i) => {
@@ -58,22 +63,30 @@ export function laneOrder(doc: Doc, report: Report, curves: Map<string, Curve | 
     }
     return Math.atan2(d[0] * n[0] + d[1] * n[1], d[0] * out[0] + d[1] * out[1])
   }
+  // each pass at each end of its segment (0 = the segment's first end, 1 = its second): who it meets
+  // there, how far to the side that is, and its place across the bundle, -0.5 to 0.5
+  const meets = (p: Pass, end: number) => ((end === 1) === p.forward ? p.after : p.before)
+  const lean = new Map<Pass, [number, number]>()
+  const rank = new Map<Pass, [number, number]>()
   for (const list of passes.values()) {
-    for (const p of list) p.lean = leaning(p, p.before, !p.forward) + leaning(p, p.after, p.forward)
+    for (const p of list) { lean.set(p, [leaning(p, meets(p, 0), false), leaning(p, meets(p, 1), true)]); rank.set(p, [0, 0]) }
   }
-
-  // rank: each pass's place across its segment, -0.5 to 0.5 in the segment's own frame
-  const rank = new Map<Pass, number>()
-  const order = new Map<string, string[]>()
+  const order = new Map<string, Lanes>()
   for (let round = 0; round < 4; round++) {
     for (const [sid, list] of passes) {
-      // a neighbour's rank, seen from this segment: the side of travel carries over from run to run
-      const carried = (p: Pass, q: Pass | string) =>
-        typeof q === 'string' ? 0 : (rank.get(q) ?? 0) * (q.forward === p.forward ? 1 : -1)
-      const key = new Map(list.map(p => [p, p.lean + 0.05 * (carried(p, p.before) + carried(p, p.after))]))
-      const sorted = [...list].sort((a, b) => key.get(a)! - key.get(b)! || a.wire.localeCompare(b.wire, undefined, { numeric: true }))
-      sorted.forEach((p, i) => rank.set(p, sorted.length > 1 ? i / (sorted.length - 1) - 0.5 : 0))
-      order.set(sid, sorted.map(p => p.wire))
+      const ends = [0, 1].map(end => {
+        const node = segs.get(sid)!.between[end]
+        // the neighbour's place at this same node: the side of travel carries over from run to run
+        const carried = (p: Pass) => {
+          const q = meets(p, end)
+          if (typeof q === 'string') return 0
+          return rank.get(q)![segs.get(q.sid)!.between[0] === node ? 0 : 1] * (q.forward === p.forward ? 1 : -1)
+        }
+        const key = new Map(list.map(p => [p, lean.get(p)![end] + 0.05 * carried(p) + 0.002 * rank.get(p)![1 - end]]))
+        return [...list].sort((x, y) => key.get(x)! - key.get(y)! || x.wire.localeCompare(y.wire, undefined, { numeric: true }))
+      })
+      ends.forEach((sorted, end) => sorted.forEach((p, i) => { rank.get(p)![end] = sorted.length > 1 ? i / (sorted.length - 1) - 0.5 : 0 }))
+      order.set(sid, { a: ends[0].map(p => p.wire), b: ends[1].map(p => p.wire) })
     }
   }
   return order

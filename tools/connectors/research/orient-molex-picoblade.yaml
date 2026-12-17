@@ -1,0 +1,50 @@
+# Picture view and pin marks for Molex PicoBlade 51021 housings, worked out 2026-12-17 from the STEP models
+# and Molex sales drawing 510210000-SD rev C (sheet 1). Tried in a private catalogue; catalogue.yaml not touched.
+family: molex-picoblade
+entries:            # with these, also drop `draw: housing` (harmless if kept: a model wins)
+  - id: picoblade-03
+    params: {view: top, turns: 2, pin1: left, pin_y: 0.42, exit: down}
+    confidence: high
+  - id: picoblade-04
+    params: {view: top, turns: 2, pin1: left, pin_y: 0.42, exit: down}
+    confidence: high
+  - id: picoblade-05
+    params: {view: top, turns: 2, pin1: left, pin_y: 0.42, exit: down}
+    confidence: high
+  - id: picoblade-06
+    params: {view: top, turns: 2, pin1: left, pin_y: 0.42, exit: down}
+    confidence: high
+  - id: picoblade-07
+    params: {view: top, turns: 2, pin1: left, pin_y: 0.42, exit: down}
+    confidence: high
+  - id: picoblade-08
+    params: {view: top, turns: 2, pin1: left, pin_y: 0.42, exit: down}
+    confidence: high
+  - id: picoblade-09
+    params: {view: top, turns: 2, pin1: left, pin_y: 0.42, exit: down}
+    confidence: high
+evidence: >
+  Face shown: the window face (one open slot per circuit, the terminal-lance side), which is the face of the
+  drawing's main view (the one dimensioned A). All six views of every model 03..09 were drawn and looked at: in
+  each, the model's `top` view is this face with the wide flange (wire end) at the top and the forked slot ends
+  towards the mating end, the same as the drawing's main view; `bottom` is the opposite face with the friction-lock
+  bumps (1 on the 3-circuit, 2 on 4..9, as note 4 of the drawing says); `back` looks into the wire end, `front`
+  into the mating face (small rib on each narrow end, lock bumps at the lower edge, as in the drawing's
+  mating-face view). The axis convention is the same for all seven parts. turns: 2 puts the flange, and so the
+  wires, at the bottom.
+  Circuit 1: the drawing is third-angle. Its mating-face view, projected below the main view, has the window
+  slots at its upper edge and the locks at its lower edge and labels the RIGHT cavity CIRCUIT 1; its wire-end
+  view, projected above, has the CIRCUIT 1 INDICATOR MARK at the right. So in the main view (window face, flange
+  up) circuit 1 is at the right, and after the half turn (wires down) it is at the LEFT. This rests only on which
+  broad face is shown and where the flange is, both plain in the model, so it does not depend on the model's
+  left/right. The built pictures put mark 1 at the left, on the slots, at 1.25 mm pitch (pins are centred: the
+  housing is symmetric end to end, 0.85 + 0.65 mm each side). pin_y 0.42 puts the marks on the open windows.
+unverified:
+  - "picoblade-02: the file models/51021-0200/51021-0200.stp is NOT a PicoBlade housing. Its STEP header and
+    product name say 5055670670 (a 6-circuit Molex Micro-Lock Plus board header) and its views show six pins.
+    No parameters given; keep `draw: housing` for picoblade-02 (and do not let build.py pick this file up) until
+    the right model is fetched. With the right model the same parameters are expected to apply, not checked."
+  - The moulded "1" on the flange is not in the models (the wire-end view shows no mark), so pin 1 could not be
+    matched on the mark itself, only through the faces as described above.
+  - "Drawing read from a third-party copy (extranet.mandieselturbo.com, 510210400_sd.pdf, rev C); it draws a
+    5-circuit example only. No part in hand."

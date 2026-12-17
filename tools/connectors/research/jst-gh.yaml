@@ -1,0 +1,213 @@
+# Research notes for adding the JST GH wire-side crimp housings (GHR-xxV-S) to catalogue.yaml.
+# Read on 2026-12-17. Nothing here is a guess: what could not be read from a maker's document is
+# listed under not_verified.
+
+family:
+  name: JST GH
+  maker: JST (J.S.T. Mfg. Co., Ltd.)
+  kind: wire-to-board, crimp style, single row, locking (outer latch)
+  pitch_mm: 1.25
+  circuits_available: [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+  housing_part_pattern: "GHR-nnV-S (nn = circuits, two digits; -S = natural/white)"
+  housing_material: PBT, natural (white)
+  current_rating: 1.0 A AC/DC (AWG 26)
+  voltage_rating: 50 V AC/DC
+  temperature_range_c: [-40, 105]
+  wire_range_awg: [30, 26]
+  wire_conductor_mm2: [0.05, 0.13]
+  wire_insulation_od_mm: [0.76, 1.0]
+  colours: >-
+    The model-number key (page 6) lists housing colour suffixes S natural (white), LE light blue, TR tomato
+    red, K black, E blue, O orange, L lemon yellow, MG moss green, DPK dark pink, DP dark purple. Only the
+    -S parts are tabulated with dimensions.
+  keyed_variants: >-
+    Separate keyed housings exist in 2, 4 and 5 circuits only: keying pattern A = GHR-02V-2P / -04V-2P /
+    -05V-2P (purple, mate with BMnnB-GHP-A-TBT / SMnnB-GHP-A-TB; no side-entry header for 2 circuits) and
+    keying pattern B = GHR-02V-3HD / -04V-3HD / -05V-3HD (dark gray, mate with BMnnB-GHHD-B-TBT /
+    SMnnB-GHHD-B-TB). Same A, B, 5.7 and 4.15 dimensions as the -S parts (pages 4 and 5).
+
+sources:
+- id: jst-egh
+  url: https://www.jst-mfg.com/product/pdf/eng/eGH.pdf
+  host: JST's own site (served to a plain HTTP request that carried a browser user agent and the product page as referer)
+  document: >-
+    "GH CONNECTOR - 1.25 mm pitch / Wire-to-Board connectors / Crimp style and Mating style", 6 pages.
+    The sheet carries no document number and no revision; the PDF's own creation date is 2026-04-10.
+  read:
+    page_1: specifications (current, voltage, temperature, wire range), feature list
+    page_2: board layouts with "No. 1 circuit", assembly layouts (mated heights), contact SSHL-002T-P0.2 table and notes, crimp tooling
+    page_3: housing drawing and table GHR-02V-S to GHR-15V-S (A, B), header drawings and table BMnnB-GHS-TBT / SMnnB-GHS-TB
+    page_4: keying pattern A housings and headers
+    page_5: keying pattern B housings and headers
+    page_6: model number allocation (colour suffixes, header type codes)
+- id: jst-product-page
+  url: https://www.jst-mfg.com/product/index.php?series=105
+  host: JST's own site (Japanese page)
+  read: >-
+    The "3D/2D data" table: IGES, STEP, 3D-PDF and 2D-PDF download links for GHR-02V-S to GHR-15V-S;
+    2D-PDF only for the contact and for the keyed housings (the 3D columns show "+"). Each link opens a
+    licence page first (see cad.jst).
+- id: cse
+  url: https://componentsearchengine.com/part-view/<PART>/JST
+  host: Component Search Engine (third party; opened in a browser, not signed in, nothing downloaded)
+  read: whether a part page with a 3D model exists (see parts[].cse_page)
+- id: molex-picoblade
+  url: https://www.literature.molex.com/SQLImages/kelmscott/Molex/PDF_Images/987651-3691.PDF
+  host: Molex's own literature server
+  document: 'Molex datasheet "PicoBlade Connector System", Order No. 987651-3691 Rev. 4 (2019.05), 2 pages'
+  read:
+    page_2: ordering table (51021, 50058, 50079, 53047, 53048, 53261, 53398), specifications
+
+fixed:
+  # from the housing drawing on page 3 of jst-egh; no tolerances are given on it
+  pitch_mm: 1.25
+  length_mm: 5.7
+  length_meaning: along the mating direction, from the wire-entry end to the mating end, as drawn
+  thickness_mm: 4.15
+  thickness_meaning: >-
+    across the housing from the latch face to the opposite face, measured at the wire-entry end where the
+    latch's press tab stands out; the dimension includes the latch
+  width_mm: B (per part)
+  width_rule: "B = A + 2.50; A = 1.25 x (circuits - 1). Holds for every row of the table."
+  A_meaning: centre of the first circuit to centre of the last circuit
+  B_meaning: overall width of the housing
+  latch: >-
+    One wide outer latch on one of the two broad faces, covering the middle of that face (the catalogue
+    text calls it a "large outer latch for positive lock"). In the side view it is a separate arm joined to
+    the body near the mating end, with its free end / press tab at the wire-entry end. The drawing does not
+    label it.
+  polarising: >-
+    The catalogue states "Housings are designed to prevent incorrect mating" but the drawing does not
+    label any polarising rib or key, so the feature and its face are not recorded here. The latch on one
+    broad face only makes the housing asymmetric.
+  mated_height_top_entry_mm: 7.3   # reference value in brackets on page 2, housing on BMnnB header, above the board
+  mated_height_side_entry_mm: 4.35  # reference, housing on SMnnB header
+  mated_depth_side_entry_mm: 7.15   # reference, header plus housing, along the board
+  contact:
+    part: SSHL-002T-P0.2
+    length_mm: 4.8
+    width_mm: 0.8
+    height_mm: 0.55
+    material: copper alloy, tin-plated
+    supplied: strip, 35,000 per reel
+    note: >-
+      JST note: contact SSHL-003( )-P0.2 cannot be used with GH connectors. Gold-plated contacts: "contact JST".
+    tooling: "crimping machine AP-K2N, applicator MKS-L-10-3, applicator with dies APLMK SSHL002-02"
+
+parts:
+# All rows: terminal SSHL-002T-P0.2, wire AWG 30 to 26 (0.05 to 0.13 mm2), insulation OD 0.76 to 1.0 mm.
+# A_mm, B_mm, qty_per_bag: page 3 housing table. header_*: page 3 header table (its own B is the header's
+# width, given here as header_width_mm). cse_page: what https://componentsearchengine.com/part-view/<part>/JST
+# showed on 2026-12-17: "3d-model" = a part page offering a 3D model (no symbol or footprint);
+# "none" = the address redirected to the site's model-request form, so there is no model.
+- {circuits: 2,  part: GHR-02V-S, A_mm: 1.25,  B_mm: 3.75,  qty_per_bag: 9000, terminal: SSHL-002T-P0.2, wire_awg: [30, 26], header_top_entry: BM02B-GHS-TBT, header_side_entry: SM02B-GHS-TB, header_width_mm: 5.75,  jst_step: offered, cse_page: 3d-model}
+- {circuits: 3,  part: GHR-03V-S, A_mm: 2.50,  B_mm: 5.00,  qty_per_bag: 9000, terminal: SSHL-002T-P0.2, wire_awg: [30, 26], header_top_entry: BM03B-GHS-TBT, header_side_entry: SM03B-GHS-TB, header_width_mm: 7.00,  jst_step: offered, cse_page: 3d-model}
+- {circuits: 4,  part: GHR-04V-S, A_mm: 3.75,  B_mm: 6.25,  qty_per_bag: 6000, terminal: SSHL-002T-P0.2, wire_awg: [30, 26], header_top_entry: BM04B-GHS-TBT, header_side_entry: SM04B-GHS-TB, header_width_mm: 8.25,  jst_step: offered, cse_page: 3d-model}
+- {circuits: 5,  part: GHR-05V-S, A_mm: 5.00,  B_mm: 7.50,  qty_per_bag: 6000, terminal: SSHL-002T-P0.2, wire_awg: [30, 26], header_top_entry: BM05B-GHS-TBT, header_side_entry: SM05B-GHS-TB, header_width_mm: 9.50,  jst_step: offered, cse_page: none}
+- {circuits: 6,  part: GHR-06V-S, A_mm: 6.25,  B_mm: 8.75,  qty_per_bag: 6000, terminal: SSHL-002T-P0.2, wire_awg: [30, 26], header_top_entry: BM06B-GHS-TBT, header_side_entry: SM06B-GHS-TB, header_width_mm: 10.75, jst_step: offered, cse_page: 3d-model}
+- {circuits: 7,  part: GHR-07V-S, A_mm: 7.50,  B_mm: 10.00, qty_per_bag: 6000, terminal: SSHL-002T-P0.2, wire_awg: [30, 26], header_top_entry: BM07B-GHS-TBT, header_side_entry: SM07B-GHS-TB, header_width_mm: 12.00, jst_step: offered, cse_page: none}
+- {circuits: 8,  part: GHR-08V-S, A_mm: 8.75,  B_mm: 11.25, qty_per_bag: 4500, terminal: SSHL-002T-P0.2, wire_awg: [30, 26], header_top_entry: BM08B-GHS-TBT, header_side_entry: SM08B-GHS-TB, header_width_mm: 13.25, jst_step: offered, cse_page: none}
+- {circuits: 9,  part: GHR-09V-S, A_mm: 10.00, B_mm: 12.50, qty_per_bag: 3500, terminal: SSHL-002T-P0.2, wire_awg: [30, 26], header_top_entry: BM09B-GHS-TBT, header_side_entry: SM09B-GHS-TB, header_width_mm: 14.50, jst_step: offered, cse_page: none}
+- {circuits: 10, part: GHR-10V-S, A_mm: 11.25, B_mm: 13.75, qty_per_bag: 3500, terminal: SSHL-002T-P0.2, wire_awg: [30, 26], header_top_entry: BM10B-GHS-TBT, header_side_entry: SM10B-GHS-TB, header_width_mm: 15.75, jst_step: offered, cse_page: 3d-model}
+
+parts_beyond_10:
+# same sheet, same terminal and header patterns (BMnnB-GHS-TBT / SMnnB-GHS-TB); cse_page not checked
+- {circuits: 11, part: GHR-11V-S, A_mm: 12.50, B_mm: 15.00, qty_per_bag: 3000, header_width_mm: 17.00, jst_step: offered}
+- {circuits: 12, part: GHR-12V-S, A_mm: 13.75, B_mm: 16.25, qty_per_bag: 3000, header_width_mm: 18.25, jst_step: offered}
+- {circuits: 13, part: GHR-13V-S, A_mm: 15.00, B_mm: 17.50, qty_per_bag: 3000, header_width_mm: 19.50, jst_step: offered}
+- {circuits: 14, part: GHR-14V-S, A_mm: 16.25, B_mm: 18.75, qty_per_bag: 3000, header_width_mm: 20.75, jst_step: offered}
+- {circuits: 15, part: GHR-15V-S, A_mm: 17.50, B_mm: 20.00, qty_per_bag: 3000, header_width_mm: 22.00, jst_step: offered}
+
+headers:
+  top_entry: "BMnnB-GHS-TBT: SMT, top entry, with suction tape (T); 4.25 deep x 4.05 high + 0.7 / 0.15 as drawn"
+  side_entry: "SMnnB-GHS-TB: SMT, side entry; 4.05 deep x 4.25 high + 0.8 / 0.1 as drawn"
+  material: "base housing PA (heat resistant), natural (ivory); contacts and reinforcement copper alloy, tin-plated"
+  pin1_mark: >-
+    The top-entry header's drawing shows a triangle at the No. 1 circuit end of its top face. The
+    side-entry header's drawing labels No. 1 circuit with a leader only.
+
+pin1:
+  drawn: >-
+    Page 3, housing drawing, main view: the broad face that carries the latch faces the viewer, the
+    wire-entry end (the flanged end, 4.15 wide in the side view) is up and the mating end is down.
+    A leader labelled "No. 1 circuit" points at the rightmost cavity. Dimension A runs from that cavity to
+    the leftmost one, with the 1.25 pitch dimensioned at the left end.
+  which_end_is_wire_entry: >-
+    Read from the assembly layout on page 2: the wire leaves the housing at the flanged end, and the
+    narrow end sits in the header. This is drawn, not inferred.
+  inferred_views:
+    latch_face_wires_down: >-
+      The same face turned 180 degrees in the page (latch face towards the viewer, wires leaving at the
+      bottom, as catalogue.yaml draws a single-row housing): circuit 1 is at the LEFT.
+    into_wire_entry_latch_up: >-
+      Looking into the wire-entry face with the latch face up: circuit 1 is at the LEFT.
+    into_mating_face_latch_up: >-
+      Looking into the mating face with the latch face up: circuit 1 is at the RIGHT.
+  numbering: >-
+    Single row. Only circuit 1 is labelled on the housing drawing; that the rest count 2..n away from it
+    along the row is the ordinary reading, not something the sheet states.
+  mark_on_housing: >-
+    None is labelled. The drawing shows a small rectangle on the latch near the circuit-1 side, without
+    any note saying what it is, so it is not recorded as a circuit-1 mark.
+  cross_check: >-
+    Page 2 board layouts (viewed from the mounting surface) and page 3 header drawings also label
+    "No. 1 circuit" at one end; these were not carried through a mated pair to confirm the housing reading.
+  confidence: >-
+    high that circuit 1 is the rightmost cavity in JST's own main view; the three inferred views follow
+    from that by turning the part and should be re-checked against the built picture.
+
+cad:
+  jst: >-
+    JST offers IGES, STEP, 3D-PDF and 2D-PDF for every GHR-02V-S to GHR-15V-S on its product page
+    (jst-product-page). Each download first shows a licence that must be agreed to and a form with
+    required company, department, name, address, telephone and e-mail. Its terms say the material may not
+    be reproduced or disclosed to third parties, that competitors should not download, and that the CAD
+    shape is simplified and not guaranteed to match the product. Nothing was submitted or downloaded.
+  component_search_engine: >-
+    Part pages with a 3D model exist for GHR-02V-S, -03V-S, -04V-S, -06V-S and -10V-S. For -05V-S,
+    -07V-S, -08V-S and -09V-S the address redirects to a model-request form (no model). Whether the
+    listed model is a STEP file could not be seen without signing in.
+  warning: >-
+    The Component Search Engine page for GHR-04V-S carries an "FAQ" saying AWG 20-18 and 3 A per contact.
+    JST's sheet says AWG 30 to 26 and 1.0 A. Do not take electrical data from that page.
+
+related:
+- name: Molex PicoBlade
+  pitch_mm: 1.25
+  lock: friction lock (no latch)
+  housing: "51021-xx00 (xx = circuits; 2 to 15 and 17), PBT, natural"
+  terminals:
+  - {part: "50079-8000 / 50079-8100", wire_awg: [28, 26], plating: tin}
+  - {part: "50058-8000 / 50058-8100", wire_awg: [32, 28], plating: tin}
+  - {part: "50079-8025 (AWG 26-28), 50058-8025 (AWG 28-32)", plating: "gold 0.38 um"}
+  headers: "53047 (through hole, vertical), 53048 (through hole, right angle), 53398 (SMT, vertical), 53261 (SMT, right angle)"
+  source: molex-picoblade
+  does_not_mate_with_gh: >-
+    Treat PicoBlade and GH as separate systems that do not mate and do not share terminals. Each maker's
+    sheet lists only its own mating parts (51021 mates to 53047/53048/53261/53398; GHR mates to
+    BMnnB-GHS / SMnnB-GHS), PicoBlade is a friction-lock housing and GH an outer-latch housing, and the
+    terminals differ (50058/50079 against SSHL-002T-P0.2). Neither sheet names the other family, so the
+    statement "does not mate" is a conclusion from those facts, not a quoted line.
+
+not_verified:
+- >-
+  Document number and revision of the JST sheet: none is printed on it. Only the PDF creation date
+  (2026-04-10) identifies the copy read.
+- >-
+  The polarising feature of the housing (what it is and on which face): stated to exist, not labelled on
+  the drawing.
+- >-
+  Any moulded circuit-1 mark on the GHR housing: none is labelled. JST's per-part 2D drawing
+  (2D-PDF on the product page) may show one, but it sits behind the licence form and was not read.
+- The numbering direction beyond circuit 1 is not written on the sheet (only circuit 1 is labelled).
+- Tolerances of the housing dimensions (5.7, 4.15, A, B): none given on the catalogue sheet.
+- >-
+  That the Component Search Engine models are STEP files, and their quality: pages were viewed signed out.
+  Pages for 11 to 15 circuits were not checked.
+- >-
+  "PicoBlade does not mate with GH" is not a quoted statement from Molex or JST (see related). Molex's
+  part-detail pages on molex.com did not answer and were not read; the Molex datasheet was.
+- >-
+  "Used on Pixhawk-family flight controllers" was taken from the task description; no JST document says
+  so and no Pixhawk standard document was read.
+- Part numbers of the other colour housings (for example GHR-04V-K): the suffix key is on page 6, but only -S parts are tabulated.

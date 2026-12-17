@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { isoFor, partOf } from './shelf'
 import {
   type Align, type Doc, type Report, type Sel, type Wire,
-  type Mapping, WIRE_COLORS, drawnRatio, exitOf, rotate, addSplice, mapPins, patchCable, patchConnector, patchSegment, patchSplice, patchWire,
+  WIRE_COLORS, drawnRatio, exitOf, rotate, addSplice, mapPins, mappingOf, mappingsFor, wiresBetween, patchCable, patchConnector, patchSegment, patchSplice, patchWire,
   pinConnector, pinCount, pinsOf, remove, wireCss,
 } from './doc'
 
@@ -92,30 +92,36 @@ function Wires({ wires, title, sel, ...c }: Common & { wires: Wire[]; title: str
 function MapTo({ doc, from, commit, say }: { doc: Doc; from: string; commit: (d: Doc) => void; say: (m: string) => void }) {
   const others = doc.connectors.filter(c => c.id !== from)
   const [to, setTo] = useState('')
-  const [mode, setMode] = useState<Mapping>('straight')
+  const [picked, setMode] = useState<string | null>(null)
   const target = others.some(c => c.id === to) ? to : others[0]?.id ?? ''
   if (!others.length) return null
   const a = doc.connectors.find(c => c.id === from)!, b = doc.connectors.find(c => c.id === target)!
   const n = Math.min(pinCount(doc, a), pinCount(doc, b))
+  // the menu shows how the two are wired now; picking the other mapping offers to change over to it
+  const now = mappingOf(doc, from, target), had = wiresBetween(doc, from, target).length
+  const modes = mappingsFor(doc, from, target)
+  const mode = modes.find(m => m.key === (picked ?? now)) ?? modes[0]
+  const name = mode.name
   return (
     <>
       <h4>Wire to another connector</h4>
       <label className="field"><span>To</span>
-        <select value={target} onChange={e => setTo(e.target.value)}>
+        <select value={target} onChange={e => { setTo(e.target.value); setMode(null) }}>
           {others.map(c => <option key={c.id} value={c.id}>{c.label ? `${c.id} · ${c.label}` : c.id}</option>)}
         </select></label>
       <label className="field"><span>Mapping</span>
-        <select value={mode} onChange={e => setMode(e.target.value as Mapping)}>
-          <option value="straight">1 to 1 (1→1, 2→2 … {n}→{n})</option>
-          <option value="reversed">1 to N (1→{n}, 2→{Math.max(n - 1, 1)} … {n}→1)</option>
+        <select value={mode.key} onChange={e => setMode(e.target.value)}>
+          {modes.map(m => <option key={m.key} value={m.key}>{m.key === 'straight' ? `1 to 1 (1→1, 2→2 … ${n}→${n})` : m.key === 'reversed' ? `1 to N (1→${n}, 2→${Math.max(n - 1, 1)} … ${n}→1)` : m.name}</option>)}
         </select></label>
       <div className="row">
-        <button onClick={() => {
-          const [d, added] = mapPins(doc, from, target, mode)
+        <button disabled={now === mode.key} onClick={() => {
+          const [d, added, removed] = mapPins(doc, from, target, mode)
           commit(d)
-          say(added ? `Added ${added} wire${added > 1 ? 's' : ''} to ${target}.` : 'Those pins are already wired that way.')
-        }}>Add {n} wire{n > 1 ? 's' : ''}</button>
+          setMode(null)
+          say(removed ? `${from} to ${target} is now wired ${name}: ${added} wires in place of ${removed}.` : `Added ${added} wire${added > 1 ? 's' : ''} to ${target}.`)
+        }}>{now === mode.key ? `Wired ${name}` : had ? `Rewire ${name}` : `Add ${n} wire${n > 1 ? 's' : ''}`}</button>
       </div>
+      {had > 0 && now !== mode.key && <p className="muted">Replaces the {had} wire{had > 1 ? 's' : ''} now between {from} and {target}; signals and colours stay with {from}'s pins.</p>}
     </>
   )
 }
@@ -228,7 +234,7 @@ export function Inspector({ doc, sel, multi, report, commit, setSel, say, onAlig
             {partOf(model) && <>Part: <b className="part">{partOf(model)}</b></>}
             {model.terminal ? <> · terminal {String(model.terminal)}</> : null}
             {model.mates ? <> · mates with {String(model.mates)}</> : null}
-            {model.prebuilt ? <><br /><span className="note">Bought as a finished cable assembly: its wiring is fixed and cannot be changed by hand.</span></> : null}
+            {model.prebuilt ? <><br /><span className="note">Bought as a finished cable assembly: its wiring is fixed: choose which of the maker's wirings it has under “Wire to another connector”.</span></> : null}
           </p>
         )}
         {!k.style && (

@@ -69,3 +69,23 @@ not read from the model, so every part has to be checked once against the maker'
 
 A part is only "verified" when the drawing itself was read. A mating part's numbering follows the
 header it plugs into, mirrored, so check each half on its own drawing.
+
+## Series, and circuit counts nobody publishes a model of
+
+A family that comes in many circuit counts is one `catalogue.yaml` entry with `counts: 2-10`: in its
+text values `{n}` is the count and `{n:02}` the count on two digits, a value like `"=1.25*n+1.25"` is
+worked out, and `each: {7: {...}, "5,8-10": {...}}` holds what differs for some counts.
+`catalogue.py` writes the series out; `build.py` only ever sees single connectors. Adding a family is
+one entry.
+
+Every picture comes from CAD. Where the maker's model of one circuit count is missing, wrong or too
+crude, `from: {part, pins}` makes the picture from another count's model: the two ends are kept and
+the middle, which repeats every pitch, is lengthened or cut by whole pitches (`KP_STRETCH` in
+`fc_extract.py`). The note shown in the editor says so. A housing with no model at all
+(`draw: housing`) is built as plain boxes from `body_mm` and drawn the same way.
+
+`research/` holds what each family's entries were written from: part numbers, dimension tables and
+circuit-1 position as read from the maker's catalogue sheet (`<family>.yaml`), and how each model's
+view and pin order were matched to that sheet (`orient-<family>.yaml`). Models from Component Search
+Engine are not all good: check the product name in the STEP header against the part number, and
+look at the six views before trusting one.

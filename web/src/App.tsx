@@ -7,7 +7,7 @@ import { Icon } from './Icons'
 import { PART_MIME, type Part, Parts } from './Parts'
 import { BUILTIN, fromBuiltin, loadLibrary, saveLibrary, withStyle } from './shelf'
 import {
-  type Align, type Doc, type Pos, type Sel, PANEL_HEAD, PANEL_W, ROW, addConnector, addNode, addSplice, align, bodySize, duplicate,
+  type Align, type Doc, type Pos, type Sel, PANEL_HEAD, PANEL_W, ROW, addConnector, addSegment, mapPins, mappingsFor, addNode, addSplice, align, bodySize, duplicate,
   emptyDoc, footprint, moveBy, remove, removeMany, rotate,
 } from './doc'
 import { download, fromYaml, slug, toYaml, useDocStore, useEngine } from './store'
@@ -164,7 +164,15 @@ export function App() {
       const [x, y] = spot(w, top + body.h + 18 + PANEL_HEAD + n * ROW + 6)
       pos = [Math.round(x + (w - body.w) / 2), y + top]
     }
-    const [d, id] = addConnector(base, pos, style ? { style: style.id } : { pincount: n })
+    let [d, id] = addConnector(base, pos, style ? { style: style.id } : { pincount: n })
+    if (style?.prebuilt) {
+      // a bought cable assembly has two ends: put the other one facing this one, with the cable between
+      const gap = 200, down = (style.exit ?? 'up') !== 'up'
+      const [d2, far] = addConnector(d, [pos[0], pos[1] + (down ? 1 : -1) * (body.h + gap)], { style: style.id })
+      d = { ...d2, connectors: d2.connectors.map(c => c.id === far ? { ...c, rot: 180 } : c) }
+      d = addSegment(d, id, far)[0]
+      if (style.wirings?.length) d = mapPins(d, id, far, mappingsFor(d, id, far)[0])[0]
+    }
     store.commit(d)
     setSel({ kind: 'connector', id })
   }

@@ -1,0 +1,50 @@
+# JST ZH 1.5 mm (ZHR-n): picture view and pin marks for the entries that have a STEP model. 2026-12-17.
+family: jst-zh
+entries:            # also drop `draw: housing` (harmless if left: a model wins) and keep exit: down
+  - id: jst-zh-02
+    params: {view: front, turns: 0, pin1: right, pin_y: 0.45}
+    confidence: medium
+  - id: jst-zh-03
+    params: {view: front, turns: 0, pin1: right, pin_y: 0.45}
+    confidence: medium
+  - id: jst-zh-04
+    params: {view: front, turns: 0, pin1: right, pin_y: 0.45}
+    confidence: medium
+  - id: jst-zh-05
+    params: {view: front, turns: 0, pin1: right, pin_y: 0.45}
+    confidence: medium
+  - id: jst-zh-06
+    params: {view: front, turns: 0, pin1: right, pin_y: 0.45}
+    confidence: medium
+  - id: jst-zh-10
+    params: {view: front, turns: 0, pin1: right, pin_y: 0.45}
+    confidence: medium
+evidence: >
+  Model axes (identical in all six models; the six-view sheet of every part was looked at, the end
+  profiles are the same): X = along the row, Y = thickness, Z = insertion; the flange with its row of
+  0.3 mm bosses (wire-entry end) is at -Z, the round contact openings at +Z. `front` looks at the -Y
+  broad face with +Z up, so the flange and wires are already at the bottom: turns 0.
+  Which broad face is the numbered one: the models are simplified, with no moulded numerals and no
+  per-circuit slots (the -Y face carries one full-width groove instead), so the face was identified
+  from the end profile. JST's catalogue sheet eZH.pdf page 3 (re-opened and rendered at 600 dpi) shows
+  in its side view (a) the 0.3 mm step at the mating end standing on one face's side, with a chamfer
+  towards the other face, and (b) a small bump low on the OTHER face, about 20-33 % of the height up
+  from the mating end. The slot recess in that side view (it matches the half-slots at the two ends of
+  the numbered front view, same height range) is on the same side as the 0.3 step, so the numbered /
+  slotted face is the step side and the bump is on the back. The model's left/right views show the
+  same two features: the 0.3 step with its chamfer flush with the -Y face, and a bump at 20-32 % of
+  the height on the +Y face. Hence -Y (`front`) is the numbered face.
+  Pin 1: the drawing shows that face with the flange up and circuit 1 at the left (numerals upside
+  down); turned 180 degrees so the wires leave downwards, circuit 1 is at the RIGHT. The face is
+  mirror-symmetric apart from the numerals, so left/right rests entirely on the face identification
+  above. Pitch check: the marks fall midway between the flange bosses, as in the drawing (one boss
+  between each pair of circuits), with 1.5 mm from the flange end to circuit 1.
+  pin_y 0.45 puts the marks on the plain body below the groove; it is cosmetic.
+unverified:
+  - No numerals or slots in the models, so the numbered face is identified by two profile features
+    (0.3 step side, bump side), not by the marking itself; not compared with a part in hand.
+  - The model's -Y face has a full-width groove where the real housing has one slot per circuit; the
+    picture therefore looks plainer than JST's drawing.
+  - Wire-entry end = flanged end is taken from the mated sections on page 2 and the rectangular
+    cavities at that end of the model.
+  - ZHR-7, -8, -9 have no model and stay drawn from dimensions (pin1: right there is the same claim).

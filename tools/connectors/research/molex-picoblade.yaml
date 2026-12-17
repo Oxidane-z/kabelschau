@@ -1,0 +1,461 @@
+# Molex PicoBlade (1.25 mm pitch), wire-side receptacle crimp housings 51021-nn00. Research notes, 2026-12-17.
+# Every value is read from Molex's sales drawing 510210000-SD rev C or from molex.com product data unless a field
+# says 'inferred' or it is listed under not_verified. A_mm / B_mm / C_mm are transcribed from the drawing's table.
+family:
+  name: Molex PicoBlade
+  maker: Molex
+  series: '51021'
+  pitch_mm: 1.25
+  rows: 1
+  kind: wire-to-board and wire-to-wire, crimp; receptacle housing on the wire
+  circuits_available: '2 to 15, every count (14 housings, 51021-0200 .. 51021-1500). No 1-circuit or 16-circuit part:
+    molex.com has no page for 510210100 or 510211600.'
+  part_number_notations: 51021-0400 (engineering number) = 0510210400 (SAP/order number) = 510210400 (as printed on
+    the drawing and in molex.com URLs)
+  housing_material: Polyester (PBT), UL94V-0, natural (white) (drawing Table 1)
+  lock: friction lock (Molex description); no latch arm
+  temperature: -40 to +105 degC (Molex part detail, housing)
+  packing: polybag (drawing); packing spec SPK-51021-001
+sources:
+- url: https://extranet.mandieselturbo.com/electronics/datasheets/Molex/51021%20Series/510210400_sd.pdf
+  host: third party (MAN Energy Solutions' datasheet extranet), not Molex and not a distributor. molex.com lists the
+    same file name (510210400_sd.pdf) on the part page but does not answer scripted requests; the copy on molex.com
+    was not opened, so that it is still at revision C was not checked.
+  document: Molex PRODUCT CUSTOMER DRAWING 510210000-SD, doc type PSD, doc part 000, revision C, 'PICOBLADE 1.25 RECEPTACLE
+    HOUSING', sheets 1 and 2 of 2, release date 2025/02/27, EC NO 813370; initial revision drawn 2021/12/15. Third-angle
+    projection, mm, NTS, general tolerance +/-0.2. (The PDF has a third, empty page added by the host.)
+  read:
+    sheet 1: all views of the housing (5-circuit example), the dimension table A/B/C for 510210200..510211500, fixed
+      dimensions, CIRCUIT 1 / CIRCUIT N labels, CIRCUIT 1 INDICATOR MARK, TRADE MARK, lock figures for 2-3 and 4+
+      circuits, terminal assembly section, material table
+    sheet 2: applicable terminals with plating and AWG, mating part number patterns (tin and gold), product and application
+      specification numbers
+  how: text extracted and pages rendered at 110-700 dpi with PyMuPDF, drawings read by eye; no copy kept in the repository
+- url: https://www.molex.com/en-us/products/part-detail/510210400
+  host: manufacturer (opened in a browser without signing in; plain curl gets no answer)
+  document: Molex part page, read 2026-12-17
+  read: 'description, status, documents list (Drawing 510210400_sd.pdf; 3D Model STEP AP242 / SOLIDWORKS / Creo; 510210400.dxf),
+    ''Mates with'' (53047 vertical THT, 53048 right-angle THT, 53261 right-angle SMT, 53398 vertical SMT, 51047 plug
+    housing), ''Use with'' (terminals 50058, 50079; pre-crimped leads 214920, 214921, 79758 parts), PCN 513527 (2023:
+    production moved from a Japan vendor to Ansan, Korea)'
+- url: https://search.molex.com/api/search/productdetails?q=<10-digit part>
+  host: manufacturer (the product-data service the part page itself loads)
+  read: web description, status, wire size and insulation diameter for terminals 500588000/8100/8001/8020/8025 and
+    500798000/8100/8001/8020/8025; description and status for housings 510210200..510211000 and for headers 53047nn10,
+    53048nn10, 53398nn71, 53398nn67, 53261nn71 with nn = 02..10 (45 headers, all found, all Active)
+- url: https://extranet.mandieselturbo.com/electronics/datasheets/Molex/51021%20Series/510210400.pdf
+  host: third party copy of Molex's generated part-detail PDF ('This document was generated on Mar 23, 2026')
+  read: same documents list and mates/use-with as the live page; cross-check only
+- url: https://docs.rs-online.com/2f2c/A700000015454958.pdf
+  host: distributor (RS) copy of Molex's generated part-detail PDF for plug housing 510471000 (generated Sep 22, 2025)
+  read: 51047 mates with 51021 and OTS cable assemblies 15134; uses male terminals 50125, 50133; pre-crimped leads
+    214922, 214923
+- url: https://componentsearchengine.com/part-view/51021-0400/Molex and https://componentsearchengine.com/part-view/0510210400/Molex
+  host: third party (CAD aggregator); opened in a browser without signing in (scripted requests get 403)
+  read: both addresses show a part page with a '3D models' section and a 'Download ... Model' button; nothing downloaded
+- url: https://www.jst-mfg.com/product/pdf/eng/eGH.pdf
+  host: manufacturer (JST)
+  document: GH CONNECTOR catalogue sheet, 6 pages, no document number printed
+  read: 'for the GH comparison under related: locking description (page 1), housing table and dimensions GHR-02V-S..GHR-15V-S
+    (page 3)'
+fixed:
+  pitch_mm: 1.25
+  overall_length_mm:
+    value: 3.95
+    note: 'side view: along the insertion direction, wire-entry end to mating end'
+  thickness_at_flange_mm:
+    value: 3.2
+    note: 'side view: across the two broad faces at the wire-entry flange (the thickest part)'
+  thickness_of_body_mm:
+    value: 2.3
+    note: 'side view: across the body at the mating end, lock feature not included'
+  flange_overhang_each_end_mm:
+    value: 0.65
+    note: dimensioned at one end of the mating-face view; A = C + 1.30 in every table row, so it is the same at both
+      ends
+  body_end_to_end_circuit_mm:
+    value: 0.85
+    note: basic dimension from datum Y (the body's end at circuit N) to the centre of circuit N; C = B + 1.70 in every
+      row
+  rear_face_to_cavity_centre_mm:
+    value: 0.775
+    note: basic dimension from datum Z (the body's lock-side face) to the centre line of the cavities, mating-face
+      view
+  lock_width_mm:
+    value: 0.9
+    note: mating-face view
+  cavity_position_tolerance_mm: 0.5 to datums Y and Z
+  general_tolerance_mm: 0.2
+  A_means: overall width, over the flange at the wire-entry end (the widest part)
+  B_means: centre of circuit 1 to centre of circuit N = 1.25 x (N - 1)
+  C_means: width of the body below the flange (the part that enters the header)
+  table_check: 'all 14 rows transcribed from sheet 1 and checked against B = 1.25(N-1), C = B + 1.70, A = C + 1.30:
+    all agree'
+  features:
+  - 'Flange along the wire-entry end, wider (A) and thicker (3.2) than the body. That this is the wire end is drawn:
+    the terminal assembly section shows the wire leaving the flanged end.'
+  - One broad face (call it the window face) has an open slot per circuit, running from below the flange towards the
+    mating end; the terminal assembly section draws the terminal's lance on this side. This is the face shown in the
+    main view with dimension A.
+  - 'The opposite broad face (the lock face, datum Z) carries the friction-lock features, near the mating end: one
+    for 2 and 3 circuits, two for 4 and more (note 4; the sheet calls them ''locking window'', and the side view draws
+    them standing proud of the face). In the 5-circuit example the two sit between circuits 1-2 and 4-5.'
+  - A small rib on each narrow end face of the body (mating-face view and isometric view); not labelled on the sheet.
+  - 'Flange end face (wire side): TRADE MARK at the circuit-N end, CIRCUIT 1 INDICATOR MARK at the circuit-1 end.'
+  - 'Molex part data: ''Polarized to Mating Part: Yes'', ''Keying to Mating Part: None'', ''Lock to Mating Part: Yes''.
+    Which feature does the polarising is not labelled on the drawing.'
+terminals:
+- series: '50058'
+  awg: 32 to 28
+  insulation_od_mm: 0.50 to 1.00 (Molex part data; 50058-8020 says 1.00 max)
+  source_for_awg: drawing sheet 2 (#28-32) and Molex part data (28, 30, 32)
+  orderable:
+  - part: 50058-8001
+    ten_digit: 0500588001
+    plating: tin
+    packing: reel
+    status: Active
+  - part: 50058-8000
+    ten_digit: 0500588000
+    plating: tin
+    packing: reel
+    status: Not Recommended For New Design
+  - part: 50058-8100
+    ten_digit: 0500588100
+    plating: tin
+    packing: bag (loose)
+    status: Not Recommended For New Design
+  - part: 50058-8020
+    ten_digit: 0500588020
+    plating: gold flash
+    packing: reel
+    status: Active
+  - part: 50058-8025
+    ten_digit: 0500588025
+    plating: gold 0.38 micrometre
+    packing: reel
+    status: Obsolete
+- series: '50079'
+  awg: 28 to 26
+  insulation_od_mm: 0.50 to 1.04 (Molex part data; some entries say 1.04 max)
+  source_for_awg: drawing sheet 2 (#26-28) and Molex part data (26, 28)
+  orderable:
+  - part: 50079-8001
+    ten_digit: 0500798001
+    plating: tin
+    packing: reel
+    status: Active
+  - part: 50079-8000
+    ten_digit: 0500798000
+    plating: tin
+    packing: reel
+    status: Not Recommended For New Design
+  - part: 50079-8100
+    ten_digit: 0500798100
+    plating: tin
+    packing: bag (loose)
+    status: Not Recommended For New Design
+  - part: 50079-8020
+    ten_digit: 0500798020
+    plating: gold flash
+    packing: reel
+    status: Active
+  - part: 50079-8025
+    ten_digit: 0500798025
+    plating: gold 0.38 micrometre
+    packing: reel
+    status: Obsolete
+- common: female crimp terminal, phosphor bronze; statuses and packing from molex.com product data on 2026-12-17.
+    The drawing lists the tin parts as 500588*0* / 500798*0*. Both series fit every housing 2..15.
+mating_patterns:
+  source: drawing sheet 2 (** = circuit count), orientation of each series confirmed on molex.com
+  tin:
+    vertical_smt_with_vacuum_cap: 53398**67
+    vertical_smt_without_cap: 53398**71
+    right_angle_smt: 53261**71 (printed '53621**71' on the sheet, see not_verified)
+    vertical_tht: 53047**10
+    right_angle_tht: 53048**10
+    wire_to_wire: 51047**00
+  gold:
+    vertical_smt: 5339840** (flash), 5339850** (0.38 um)
+    right_angle_smt: 5326140** (flash), '5362170**' as printed (0.38 um)
+    vertical_tht: 53047**60 (flash), 53047**70 (0.38 um)
+    right_angle_tht: 53048**60 (flash), 53048**50 (0.38 um)
+parts:
+- circuits: 2
+  housing: 51021-0200
+  housing_10_digit: '0510210200'
+  A_mm: 4.25
+  B_mm: 1.25
+  C_mm: 2.95
+  locks: 1
+  housing_status: Active (molex.com product data, 2026-12-17)
+  mates:
+    vertical_tht: 53047-0210
+    right_angle_tht: 53048-0210
+    vertical_smt:
+    - 53398-0271
+    - 53398-0267 (with cover / vacuum cap)
+    right_angle_smt: 53261-0271
+    wire_to_wire_plug_housing: 51047-0200
+  mates_checked: '53047/53048/53398/53261 numbers: each has an Active entry in molex.com product data with this circuit
+    count and orientation. 51047 number: pattern 51047**00 from sheet 2 of the drawing; this count''s page was not
+    opened.'
+- circuits: 3
+  housing: 51021-0300
+  housing_10_digit: '0510210300'
+  A_mm: 5.5
+  B_mm: 2.5
+  C_mm: 4.2
+  locks: 1
+  housing_status: Active (molex.com product data, 2026-12-17)
+  mates:
+    vertical_tht: 53047-0310
+    right_angle_tht: 53048-0310
+    vertical_smt:
+    - 53398-0371
+    - 53398-0367 (with cover / vacuum cap)
+    right_angle_smt: 53261-0371
+    wire_to_wire_plug_housing: 51047-0300
+  mates_checked: '53047/53048/53398/53261 numbers: each has an Active entry in molex.com product data with this circuit
+    count and orientation. 51047 number: pattern 51047**00 from sheet 2 of the drawing; this count''s page was not
+    opened.'
+- circuits: 4
+  housing: 51021-0400
+  housing_10_digit: '0510210400'
+  A_mm: 6.75
+  B_mm: 3.75
+  C_mm: 5.45
+  locks: 2
+  housing_status: Active (molex.com product data, 2026-12-17)
+  mates:
+    vertical_tht: 53047-0410
+    right_angle_tht: 53048-0410
+    vertical_smt:
+    - 53398-0471
+    - 53398-0467 (with cover / vacuum cap)
+    right_angle_smt: 53261-0471
+    wire_to_wire_plug_housing: 51047-0400
+  mates_checked: '53047/53048/53398/53261 numbers: each has an Active entry in molex.com product data with this circuit
+    count and orientation. 51047 number: pattern 51047**00 from sheet 2 of the drawing; its molex.com page was opened.'
+  cad:
+    molex: 'part page lists 3D Model: STEP AP242, SOLIDWORKS, Creo, and 2D DXF (seen without signing in; nothing downloaded)'
+    componentsearchengine: part pages exist at .../part-view/51021-0400/Molex and .../part-view/0510210400/Molex,
+      both titled 'footprint, schematic symbol and 3D model' with a 3D-models section; download needs sign-in (not
+      done)
+- circuits: 5
+  housing: 51021-0500
+  housing_10_digit: '0510210500'
+  A_mm: 8
+  B_mm: 5
+  C_mm: 6.7
+  locks: 2
+  housing_status: Active (molex.com product data, 2026-12-17)
+  mates:
+    vertical_tht: 53047-0510
+    right_angle_tht: 53048-0510
+    vertical_smt:
+    - 53398-0571
+    - 53398-0567 (with cover / vacuum cap)
+    right_angle_smt: 53261-0571
+    wire_to_wire_plug_housing: 51047-0500
+  mates_checked: '53047/53048/53398/53261 numbers: each has an Active entry in molex.com product data with this circuit
+    count and orientation. 51047 number: pattern 51047**00 from sheet 2 of the drawing; this count''s page was not
+    opened.'
+- circuits: 6
+  housing: 51021-0600
+  housing_10_digit: '0510210600'
+  A_mm: 9.25
+  B_mm: 6.25
+  C_mm: 7.95
+  locks: 2
+  housing_status: Active (molex.com product data, 2026-12-17)
+  mates:
+    vertical_tht: 53047-0610
+    right_angle_tht: 53048-0610
+    vertical_smt:
+    - 53398-0671
+    - 53398-0667 (with cover / vacuum cap)
+    right_angle_smt: 53261-0671
+    wire_to_wire_plug_housing: 51047-0600
+  mates_checked: '53047/53048/53398/53261 numbers: each has an Active entry in molex.com product data with this circuit
+    count and orientation. 51047 number: pattern 51047**00 from sheet 2 of the drawing; this count''s page was not
+    opened.'
+- circuits: 7
+  housing: 51021-0700
+  housing_10_digit: '0510210700'
+  A_mm: 10.5
+  B_mm: 7.5
+  C_mm: 9.2
+  locks: 2
+  housing_status: Active (molex.com product data, 2026-12-17)
+  mates:
+    vertical_tht: 53047-0710
+    right_angle_tht: 53048-0710
+    vertical_smt:
+    - 53398-0771
+    - 53398-0767 (with cover / vacuum cap)
+    right_angle_smt: 53261-0771
+    wire_to_wire_plug_housing: 51047-0700
+  mates_checked: '53047/53048/53398/53261 numbers: each has an Active entry in molex.com product data with this circuit
+    count and orientation. 51047 number: pattern 51047**00 from sheet 2 of the drawing; this count''s page was not
+    opened.'
+- circuits: 8
+  housing: 51021-0800
+  housing_10_digit: 0510210800
+  A_mm: 11.75
+  B_mm: 8.75
+  C_mm: 10.45
+  locks: 2
+  housing_status: Active (molex.com product data, 2026-12-17)
+  mates:
+    vertical_tht: 53047-0810
+    right_angle_tht: 53048-0810
+    vertical_smt:
+    - 53398-0871
+    - 53398-0867 (with cover / vacuum cap)
+    right_angle_smt: 53261-0871
+    wire_to_wire_plug_housing: 51047-0800
+  mates_checked: '53047/53048/53398/53261 numbers: each has an Active entry in molex.com product data with this circuit
+    count and orientation. 51047 number: pattern 51047**00 from sheet 2 of the drawing; this count''s page was not
+    opened.'
+- circuits: 9
+  housing: 51021-0900
+  housing_10_digit: 0510210900
+  A_mm: 13
+  B_mm: 10
+  C_mm: 11.7
+  locks: 2
+  housing_status: Active (molex.com product data, 2026-12-17)
+  mates:
+    vertical_tht: 53047-0910
+    right_angle_tht: 53048-0910
+    vertical_smt:
+    - 53398-0971
+    - 53398-0967 (with cover / vacuum cap)
+    right_angle_smt: 53261-0971
+    wire_to_wire_plug_housing: 51047-0900
+  mates_checked: '53047/53048/53398/53261 numbers: each has an Active entry in molex.com product data with this circuit
+    count and orientation. 51047 number: pattern 51047**00 from sheet 2 of the drawing; this count''s page was not
+    opened.'
+- circuits: 10
+  housing: 51021-1000
+  housing_10_digit: '0510211000'
+  A_mm: 14.25
+  B_mm: 11.25
+  C_mm: 12.95
+  locks: 2
+  housing_status: Active (molex.com product data, 2026-12-17)
+  mates:
+    vertical_tht: 53047-1010
+    right_angle_tht: 53048-1010
+    vertical_smt:
+    - 53398-1071
+    - 53398-1067 (with cover / vacuum cap)
+    right_angle_smt: 53261-1071
+    wire_to_wire_plug_housing: 51047-1000
+  mates_checked: '53047/53048/53398/53261 numbers: each has an Active entry in molex.com product data with this circuit
+    count and orientation. 51047 number: pattern 51047**00 from sheet 2 of the drawing; this count''s page was not
+    opened.'
+- circuits: 11
+  housing: 51021-1100
+  housing_10_digit: '0510211100'
+  A_mm: 15.5
+  B_mm: 12.5
+  C_mm: 14.2
+  locks: 2
+  note: 'outside the 2-10 range asked for: dimensions from the drawing table; mating part numbers not expanded or
+    checked'
+- circuits: 12
+  housing: 51021-1200
+  housing_10_digit: '0510211200'
+  A_mm: 16.75
+  B_mm: 13.75
+  C_mm: 15.45
+  locks: 2
+  note: 'outside the 2-10 range asked for: dimensions from the drawing table; mating part numbers not expanded or
+    checked'
+- circuits: 13
+  housing: 51021-1300
+  housing_10_digit: '0510211300'
+  A_mm: 18
+  B_mm: 15
+  C_mm: 16.7
+  locks: 2
+  note: 'outside the 2-10 range asked for: dimensions from the drawing table; mating part numbers not expanded or
+    checked'
+- circuits: 14
+  housing: 51021-1400
+  housing_10_digit: '0510211400'
+  A_mm: 19.25
+  B_mm: 16.25
+  C_mm: 17.95
+  locks: 2
+  note: 'outside the 2-10 range asked for: dimensions from the drawing table; mating part numbers not expanded or
+    checked'
+- circuits: 15
+  housing: 51021-1500
+  housing_10_digit: '0510211500'
+  A_mm: 20.5
+  B_mm: 17.5
+  C_mm: 19.2
+  locks: 2
+  note: 'outside the 2-10 range asked for: dimensions from the drawing table; mating part numbers not expanded or
+    checked'
+pin1:
+  marking: A moulded mark on the flange's end face (the face the wires come out of), beside the circuit-1 cavity,
+    labelled 'CIRCUIT 1 INDICATOR MARK'. It is drawn as a numeral 1 (upside down in the view as printed), not a triangle.
+    The other end of that face carries the trade mark. No other circuit numbers are drawn.
+  as_drawn: 'Sheet 1, third-angle. Main view: the window face, flange (wire end) at the top, mating end at the bottom.
+    The view above it (looking into the wire end) has the indicator mark at the RIGHT; the view below it (looking
+    into the mating face) labels the right-hand cavity CIRCUIT 1 and the left-hand one CIRCUIT N. So in the main view
+    circuit 1 is at the right.'
+  wires_down: 'Looking down on the window face (the one with the open slots / lances) with the wires leaving towards
+    you, i.e. at the bottom of the picture (the catalogue.yaml convention): circuit 1 is at the LEFT, counting 1..N
+    to the right. Looking at the lock face instead, wires at the bottom: circuit 1 is at the RIGHT.'
+  numbering: single row, 1..N in order along the row, starting at the end with the indicator mark
+  drawn_or_inferred:
+    drawn: the mark and its label; CIRCUIT 1 and CIRCUIT N on the mating-face view; which end the wire leaves (terminal
+      assembly section); locks on the face opposite the main view (side view and mating-face view)
+    inferred: the main view's left/right (it has no circuit label; taken from the two views projected above and below
+      it); the wires-down statement (a 180 degree turn of the main view); that the open slots are the lance side (from
+      the section, which is not cross-referenced to a face by name)
+  confidence: high for circuit 1 being at the mark and for left/right in the labelled views; medium-high for the wires-down
+    statement until compared with the STEP model or a part in hand
+related:
+  jst_gh: 'Not interchangeable with JST GH, although both are 1.25 mm pitch. Neither maker''s document says so in
+    words: Molex''s mate list for 51021 names only its own series (53047, 53048, 53261, 53398, 51047), and the two
+    housings are different shapes on the makers'' own sheets: PicoBlade is a friction-lock housing whose entering
+    body is B + 1.70 wide and 2.3 thick; JST''s GHR housing is B + 2.50 wide, 4.05 to 4.25 across, with a ''large
+    outer latch for positive lock''.'
+  pre_crimped_leads: 'Molex part page ''Use with'': 214920 (PicoBlade female to female) and 214921 (female to pigtail)
+    families; single parts 79758-0006 (150 mm, 26 AWG, black), 79758-0014 (300 mm, 26 AWG, black), 79758-1059 (152
+    mm, 28 AWG, red), 79758-1060 (304 mm, 28 AWG, red), all female to female, and 79758-1061 (304 mm, 28 AWG, red,
+    female to pigtail).'
+  cable_assemblies: '15134: PicoBlade female-to-female off-the-shelf cable assemblies (named on the 51047 plug housing''s
+    part detail as a mating part).'
+  wire_to_wire: plug housing 51047-nn00 with male terminals 50125 / 50133; male pre-crimped leads 214922, 214923.
+  specs: application specifications 510210000-AS (wire-to-board) and 510210001-AS (wire-to-wire); product specifications
+    listed on drawing sheet 2.
+not_verified:
+- The drawing copy read is hosted by a third party, not Molex or a distributor; revision C (2025-02-27) may not be
+  the current one on molex.com.
+- Sheet 2 prints the tin right-angle SMT header as '53621**71' and one gold one as '5362170**'. molex.com has no part
+  536210471, lists 53261 as the right-angle SMT header, and has 53261nn71 for nn = 02..10, so 53261 is used here;
+  the sheet's 53621 is taken to be a misprint. The same sheet prints '51021111-PS' where the pattern of its neighbours
+  suggests 510211111-PS.
+- Existence of each 51047-nn00 plug housing other than 51047-0400, and of the gold-plated header numbers, was not
+  checked part by part.
+- 'Housings and headers for 11 to 15 circuits: dimensions transcribed, part pages not opened (except 510211500, seen
+  in the drawing table and in distributor part-detail PDFs).'
+- 'What does the polarising, and the purpose of the small rib on each end face: not labelled on the drawing.'
+- 'Whether the lock features are raised bumps, windows, or both: the sheet''s note says ''locking window'', the side
+  view draws a projection.'
+- The drawing shows a 5-circuit example only, plus lock-face figures for 2-3 and 4+ circuits; the exact lock positions
+  for other counts are not dimensioned.
+- 'STEP: only the 4-circuit part''s Molex page and Component Search Engine pages were opened; nothing was downloaded,
+  so the model files themselves and the terms attached to them were not seen. Other counts not checked on either site.'
+- No primary document states in words that PicoBlade and JST GH do not mate; the statement under related rests on
+  the two makers' dimensions and mate lists.
+- Current rating and voltage are not on the sales drawing and were not read from the product specifications.
+- Hand crimp tool part numbers were not researched.

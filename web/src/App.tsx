@@ -3,10 +3,11 @@ import { demoDoc } from './demo'
 import { Canvas, type Tool, type View } from './Canvas'
 import { Bottom, Inspector } from './Panels'
 import { Library } from './Library'
+import { BUILTIN, fromBuiltin, loadLibrary, saveLibrary, withStyle } from './shelf'
 import { type Doc, type Pos, type Sel, PANEL_HEAD, PANEL_W, ROW, addConnector, addNode, bodySize, emptyDoc, footprint, remove, rotate } from './doc'
 import { download, fromYaml, slug, toYaml, useDocStore, useEngine } from './store'
 
-const CUT_COLS = ['wire', 'signal', 'color', 'awg', 'cable', 'from', 'to', 'length_mm', 'route'] as const
+const CUT_COLS = ['wire', 'signal', 'color', 'awg', 'cable', 'from', 'to', 'length_mm', 'cut_mm', 'route'] as const
 
 export function App() {
   const store = useDocStore()
@@ -20,6 +21,18 @@ export function App() {
   const [library, setLibrary] = useState(false)
   const [toast, setToast] = useState('')
   const [showPins, setShowPins] = useState(true)
+  const [mine, setMineState] = useState(loadLibrary)   // connector models kept for every design
+  const setMine = (list: typeof mine) => {
+    setMineState(list)
+    if (!saveLibrary(list)) say('Your library is too big for this browser to keep. Export it to a file, or remove some pictures.')
+  }
+  // Choosing a model that is on a shelf rather than in the design brings it into the design first.
+  const pickModel = async (value: string) => {
+    const [shelf, sid] = value.includes(':') ? value.split(/:(.*)/) : ['', value]
+    if (shelf === 'mine') { const s = mine.find(x => x.id === sid); if (s) store.commit(withStyle(doc, s)) }
+    if (shelf === 'builtin') { const b = BUILTIN.find(x => x.id === sid); if (b) store.commit(withStyle(doc, await fromBuiltin(b))) }
+    setModel(sid)
+  }
   const stage = useRef<HTMLDivElement>(null)
   const file = useRef<HTMLInputElement>(null)
 
@@ -113,6 +126,24 @@ export function App() {
     download(`${slug(doc.name)}-cutlist.csv`, [CUT_COLS.join(','), ...rows].join('\n') + '\n', 'text/csv')
   }
 
+  // The manufacturing drawing: saved as an SVG file, or opened in a new tab to print (or save as PDF).
+  const drawing = async (print: boolean) => {
+    if (engine.state !== 'ready') return say(engine.state === 'failed' ? 'The drawing needs the checking engine, which could not start.' : 'The engine is still starting; try again in a moment.')
+    const tab = print ? window.open('', '_blank') : null      // opened now, while the click still allows it
+    try {
+      const svg = await engine.draw(doc)
+      if (!print) return download(`${slug(doc.name)}-drawing.svg`, svg, 'image/svg+xml')
+      if (!tab) return say('The browser blocked the print window. Allow pop-ups for this page, or save the SVG instead.')
+      tab.document.write(`<!doctype html><title>${doc.name.replace(/[<&]/g, '')}</title><style>@page{margin:8mm}body{margin:0}svg{width:100%;height:auto}</style>${svg}`)
+      tab.document.close()
+      tab.focus()
+      tab.print()
+    } catch (err) {
+      tab?.close()
+      say(`Could not make the drawing: ${err instanceof Error ? err.message.split('\n').pop() : err}`)
+    }
+  }
+
   return (
     <div className="app">
       <header className="bar">
@@ -123,9 +154,11 @@ export function App() {
         </div>
         <div className="group">
           <button onClick={addConn}>+ Connector</button>
-          <select value={style ? style.id : ''} onChange={e => setModel(e.target.value)} aria-label="Model of the next connector" title="Model of the next connector">
+          <select value={style ? style.id : ''} onChange={e => void pickModel(e.target.value)} aria-label="Model of the next connector" title="Model of the next connector">
             <option value="">Plain</option>
-            {doc.styles.map(s => <option key={s.id} value={s.id}>{s.model || s.id}</option>)}
+            {doc.styles.length > 0 && <optgroup label="In this design">{doc.styles.map(s => <option key={s.id} value={s.id}>{s.model || s.id}</option>)}</optgroup>}
+            {mine.some(s => !doc.styles.some(d => d.id === s.id)) && <optgroup label="My library">{mine.filter(s => !doc.styles.some(d => d.id === s.id)).map(s => <option key={s.id} value={`mine:${s.id}`}>{s.model || s.id}</option>)}</optgroup>}
+            <optgroup label="Built in">{BUILTIN.filter(b => !doc.styles.some(d => d.id === b.id)).map(b => <option key={b.id} value={`builtin:${b.id}`}>{b.model}</option>)}</optgroup>
           </select>
           {!style && (
             <label className="pins" title="Pins on the next connector">
@@ -160,13 +193,15 @@ export function App() {
           <button onClick={() => replaceDoc({ ...emptyDoc(), styles: doc.styles })} title="Start an empty design; the connector library is kept">New</button>
           <button onClick={() => replaceDoc(demoDoc())}>Demo</button>
           <button onClick={() => file.current?.click()}>Open…</button>
-          <button onClick={() => download(`${slug(doc.name)}.yaml`, toYaml(doc), 'text/yaml')}>Save YAML</button>
-          <button onClick={exportCsv}>Cut list CSV</button>
+          <button onClick={() => download(`${slug(doc.name)}.yaml`, toYaml(doc), 'text/yaml')} title="Save the design as a YAML file">Save</button>
+          <button onClick={exportCsv} title="The cut list as a spreadsheet">CSV</button>
+          <button onClick={() => void drawing(false)} title="Manufacturing drawing: dimensioned layout, pin tables and cut list (SVG)">Drawing</button>
+          <button onClick={() => void drawing(true)} title="Open the drawing to print it, or save it as PDF">Print</button>
         </div>
         <Inspector doc={doc} sel={sel} report={engine.report} commit={store.commit} setSel={setSel} say={say} />
       </div>
       <Bottom doc={doc} report={engine.report} setSel={setSel} engine={engine} stale={engine.stale} />
-      {library && <Library doc={doc} commit={store.commit} onClose={() => setLibrary(false)} say={say} />}
+      {library && <Library doc={doc} commit={store.commit} onClose={() => setLibrary(false)} say={say} mine={mine} setMine={setMine} />}
     </div>
   )
 }

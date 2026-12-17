@@ -58,7 +58,8 @@ Segment and wire ids are optional (`S1`, `S2`, … and `W1`, `W2`, … by positi
 **Topology is a graph.** Loops and parallel segments are allowed: anything you can build, you can
 describe. A node is usually a branch point but may sit mid-run, for example to place a splice or
 split a segment into two lengths. A wire takes the **shortest** path between its ends (by length,
-then by fewest segments); there is no way yet to force a wire down a longer path.
+then by fewest segments), unless it has `via`: a list of node or segment ids it must pass, in
+order. It then takes the shortest path from each to the next.
 
 **Wire ends** are `CONNECTOR.PIN` or a splice id. Pins are numbers or names (`J1.A1`). A numbered
 pin beyond the connector's `pincount` is an error.
@@ -71,6 +72,18 @@ pin beyond the connector's `pincount` is an error.
 
 More than two wires on one pin is a warning.
 
+**Cables.** Wires with the same `cable` are the cores of one multi-core cable. An optional top-level
+`cables` list describes them: `{id: C1, type: "2-core 26 AWG", shield: true, twisted: true}`. The
+cores of a cable should all take the same route.
+
+**Coverings.** A segment may name what goes over the bundle there: `covering: braid`. The lengths
+are totalled per covering.
+
+**Allowance.** Top-level `allowance: {per_end_mm: 10, percent: 3}` adds to every wire's length when
+it is cut, and a wire's own `extra_mm` adds to that wire only (a service loop, say):
+
+    cut = routed x (1 + percent / 100) + 2 x per_end_mm + extra_mm
+
 ## What is derived
 
 | | |
@@ -79,19 +92,22 @@ More than two wires on one pin is a warning.
 | **Length** | The sum of `length_mm` along the route. Unknown if any segment on it has no length. |
 | **Nets** | The groups of pins joined by wires and splices, named after the wires' `signal`. |
 | **Segment load** | Which wires run through each segment. |
-| **Cut list** | One row per wire: ends, colour, gauge, length, route. |
-
-Lengths are the routed distance only. There is no allowance for stripping, crimping or slack.
+| **Cut list** | One row per wire: ends, colour, gauge, routed length, cut length, route. |
+| **Bundle diameter** | Per segment, estimated from the wires' AWG (typical insulated diameters, packed), and the minimum bend radius that follows from it: 6 diameters. A rule of thumb, not a measurement. |
+| **Coverings, cables** | The length of each covering, and of each cable (its longest core), to order. |
+| **Drawing** | `kabelplot draw` puts all of the above on one sheet, with the layout drawn square and dimensioned. Runs are drawn in proportion where the labels leave room, but the sheet is not to scale. A segment that closes a loop is drawn dashed. |
 
 ## Checks
 
 Errors (the affected wire or segment is dropped from the results): duplicate or malformed ids,
 unknown style, segment end or splice location; a wire end that is not a pin or splice; a
-pin out of range; a wire with no route between its ends.
+pin out of range; a wire with no route between its ends; a `via` that names nothing; an allowance
+that is not a number.
 
 Warnings: segment without a length; more than two wires on a pin; a splice joining fewer than two
 wires; a connector with no wires; a segment no wire runs through; one net carrying several signal
-names.
+names; a segment shorter than its bundle's minimum bend radius; a cable whose cores take different
+routes.
 
 ## Converting a point-to-point cable list
 
@@ -100,7 +116,6 @@ becomes one segment between two connectors, each conductor one wire tagged with 
 
 ## Not in the format yet
 
-- Multi-conductor cables, shielding and twisted pairs as first-class items (`cable:` on a wire is
-  only a tag).
-- Coverings on a segment (sleeve, braid, tape) and bundle diameter.
-- Length allowances.
+- Terminals, seals and other parts per pin (a bill of materials).
+- Labels and markers along a run.
+- Connector pictures at any angle other than quarter turns.

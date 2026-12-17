@@ -9,8 +9,12 @@ Three layers, authored separately:
   a node).
 
 Everything else is DERIVED, never authored: a wire's route is the shortest path between its two
-ends, its length is the sum of the segments on that path, nets are the groups of pins joined by
-wires and splices, and the cut list falls out of those.
+ends (through the nodes or segments named in its ``via``, if any), its length is the sum of the
+segments on that path, nets are the groups of pins joined by wires and splices, and the cut list
+falls out of those.
+
+Optional detail: ``cables`` (multi-core cables that wires belong to), a segment's ``covering``
+(sleeve, braid, heat-shrink ...), and ``allowance`` (extra length added to every cut).
 
 :class:`Design` never raises on bad content; it records :class:`Issue` objects (``errors`` block
 the derived results they touch, ``warnings`` do not). See ``docs/format-v2.md`` for the format.
@@ -46,6 +50,21 @@ def _fmt_len(v: float) -> float | int:
     return int(v) if float(v).is_integer() else round(v, 3)
 
 
+# Typical outside diameter of an insulated hook-up wire, in mm, by AWG. An ESTIMATE for sizing
+# bundles: real wire varies with insulation type, so treat the derived diameters as a guide.
+_WIRE_OD_MM = {32: 0.6, 30: 0.8, 28: 0.9, 26: 1.0, 24: 1.2, 22: 1.4, 20: 1.6, 18: 2.0, 16: 2.4,
+               14: 2.9, 12: 3.6, 10: 4.5}
+_DEFAULT_OD_MM = 1.0        # a wire with no (or an unlisted) AWG
+BEND_FACTOR = 6             # minimum bend radius = this many bundle diameters (rule of thumb)
+
+
+def wire_od_mm(awg) -> float:
+    try:
+        return _WIRE_OD_MM.get(int(float(awg)), _DEFAULT_OD_MM)
+    except (TypeError, ValueError):
+        return _DEFAULT_OD_MM
+
+
 class Design:
     """A parsed harness. Attributes ``styles``, ``connectors``, ``nodes``, ``splices`` are dicts by
     id; ``segments`` and ``wires`` are lists of dicts in file order; ``issues`` is every problem
@@ -61,7 +80,10 @@ class Design:
         self.splices: dict = {}
         self.segments: list = []
         self.wires: list = []
+        self.cables: dict = {}
+        self.allowance: dict = {"per_end_mm": 0.0, "percent": 0.0}
         self._adj: dict = {}           # node id -> [(neighbour id, segment)]
+        self._routes: dict = {}        # wire id -> route (filled on demand)
         self._parse(doc)
 
     # ---- loading -------------------------------------------------------------------------------
@@ -153,6 +175,29 @@ class Design:
                 continue
             self.splices[sid] = dict(s, id=sid, at=str(at))
 
+        for c in self._items(doc.get("cables"), "cables"):
+            cid = c.get("id")
+            if cid in (None, ""):
+                self._issue("error", "missing-id", "cables", "a cable has no id")
+            elif str(cid) in self.cables:
+                self._issue("error", "duplicate-id", cid, "duplicate cable id")
+            else:
+                self.cables[str(cid)] = dict(c, id=str(cid))
+
+        al = doc.get("allowance")
+        if al is not None and not isinstance(al, dict):
+            self._issue("error", "bad-allowance", "allowance", "'allowance' must be a mapping")
+        elif al:
+            for key in ("per_end_mm", "percent"):
+                if al.get(key) is None:
+                    continue
+                v = _num(al.get(key))
+                if v is None:
+                    self._issue("error", "bad-allowance", "allowance",
+                                "%s must be a non-negative number (found %r)" % (key, al.get(key)))
+                else:
+                    self.allowance[key] = v
+
         self._parse_wires(self._items(doc.get("wires"), "wires"))
         self._check_usage()
 
@@ -228,7 +273,19 @@ class Design:
             if a["key"] == b["key"]:
                 self._issue("error", "bad-wire", wid, "wire starts and ends at the same place")
                 continue
-            self.wires.append(dict(w, id=wid, _from=a, _to=b))
+            via = w.get("via")
+            via = [] if via in (None, "") else via if isinstance(via, list) else [via]
+            via = [str(v) for v in via]
+            seg_ids = {s["id"] for s in self.segments}
+            unknown = [v for v in via if v not in self.nodes and v not in seg_ids]
+            if unknown:
+                self._issue("error", "bad-via", wid,
+                            "via names %s, which is not a node or a segment" % ", ".join(unknown))
+                via = [v for v in via if v not in unknown]
+            if w.get("extra_mm") is not None and _num(w.get("extra_mm")) is None:
+                self._issue("error", "bad-allowance", wid,
+                            "extra_mm must be a non-negative number (found %r)" % w.get("extra_mm"))
+            self.wires.append(dict(w, id=wid, _from=a, _to=b, _via=via))
 
     def _check_usage(self) -> None:
         per_pin: dict = {}
@@ -259,6 +316,23 @@ class Design:
         for seg in self.segments:
             if not load[seg["id"]]:
                 self._issue("warning", "empty-segment", seg["id"], "no wire runs through this segment")
+        info = self.segment_info()
+        for seg in self.segments:
+            need = info[seg["id"]]["min_bend_mm"]
+            if seg["length_mm"] is not None and need and seg["length_mm"] < need:
+                self._issue("warning", "tight-segment", seg["id"],
+                            "%s mm is shorter than the bundle's minimum bend radius (about %s mm); "
+                            "the harness cannot change direction along it"
+                            % (_fmt_len(seg["length_mm"]), need))
+        routes_by_cable: dict = {}
+        for w in self.wires:
+            if w.get("cable") not in (None, ""):
+                routes_by_cable.setdefault(str(w["cable"]), set()).add(
+                    tuple(s["id"] for s in self.route(w) or []))
+        for cid, routes in routes_by_cable.items():
+            if len(routes) > 1:
+                self._issue("warning", "cable-split", cid,
+                            "the wires of this cable do not all take the same route")
         for net in self.nets():
             if len(net["signals"]) > 1:
                 self._issue("warning", "signal-conflict", net["name"],
@@ -282,11 +356,9 @@ class Design:
         except (TypeError, ValueError):
             return 0
 
-    def route(self, wire: dict) -> list | None:
-        """The segments a wire runs through, in order from its ``from`` end: the SHORTEST path by
-        length (fewest segments breaks a tie, then file order). A segment without a length counts
-        as zero. ``[]`` when both ends sit at the same node; None when nothing connects them."""
-        start, goal = wire["_from"]["node"], wire["_to"]["node"]
+    def _shortest(self, start: str, goal: str) -> list | None:
+        """Shortest path of segments from one node to another (by length, then fewest segments,
+        then file order). A segment without a length counts as zero."""
         if start == goal:
             return []
         best: dict = {start: (0.0, 0)}
@@ -314,12 +386,109 @@ class Design:
             path.append(seg)
         return path[::-1]
 
+    def route(self, wire: dict) -> list | None:
+        """The segments a wire runs through, in order from its ``from`` end: the shortest path,
+        made to pass through each node or segment in the wire's ``via`` in turn. ``[]`` when both
+        ends sit at the same node and there is no ``via``; None when nothing connects them."""
+        wid = wire["id"]
+        if wid in self._routes:
+            return self._routes[wid]
+        by_id = {s["id"]: s for s in self.segments}
+        at, path = wire["_from"]["node"], []
+        for v in wire.get("_via") or []:
+            if v in by_id:                      # a segment: reach its nearer end, then cross it
+                seg = by_id[v]
+                a, b = seg["between"]
+                legs = [(self._shortest(at, a), b), (self._shortest(at, b), a)]
+                legs = [(leg, far) for leg, far in legs if leg is not None]
+                if not legs:
+                    path = None
+                    break
+                leg, far = min(legs, key=lambda x: (sum(s["length_mm"] or 0.0 for s in x[0]), len(x[0])))
+                path += leg + [seg]
+                at = far
+            else:                               # a node: pass through it
+                leg = self._shortest(at, v)
+                if leg is None:
+                    path = None
+                    break
+                path += leg
+                at = v
+        if path is not None:
+            last = self._shortest(at, wire["_to"]["node"])
+            path = None if last is None else path + last
+        self._routes[wid] = path
+        return path
+
     def wire_length(self, wire: dict) -> float | None:
         """Routed length in mm, or None if there is no route or a segment on it has no length."""
         path = self.route(wire)
         if path is None or any(s["length_mm"] is None for s in path):
             return None
         return sum(s["length_mm"] for s in path)
+
+    def cut_length(self, wire: dict) -> float | None:
+        """Length to cut: the routed length plus the design's allowance (a percentage and a fixed
+        amount at each end) and the wire's own ``extra_mm``. None when the routed length is unknown."""
+        length = self.wire_length(wire)
+        if length is None:
+            return None
+        return (length * (1 + self.allowance["percent"] / 100.0) + 2 * self.allowance["per_end_mm"]
+                + (_num(wire.get("extra_mm")) or 0.0))
+
+    def segment_info(self) -> dict:
+        """``{segment id: {wires, diameter_mm, min_bend_mm}}``: an estimate of each bundle's
+        diameter from its wires' AWG, and the bend radius that implies. 0 for an empty segment."""
+        by_id = {w["id"]: w for w in self.wires}
+        out = {}
+        for sid, ids in self.segment_load().items():
+            ods = [wire_od_mm(by_id[i].get("awg")) for i in ids]
+            if not ods:
+                d = 0.0
+            elif len(ods) == 1:
+                d = ods[0]
+            else:
+                d = 1.2 * sum(o * o for o in ods) ** 0.5      # bundled round wires, with packing gaps
+            out[sid] = {"wires": len(ids), "diameter_mm": round(d, 1),
+                        "min_bend_mm": round(d * BEND_FACTOR, 1)}
+        return out
+
+    def coverings(self) -> list:
+        """How much of each covering the harness needs: ``[{covering, segments, total_mm, unknown}]``
+        (``unknown`` counts covered segments without a length)."""
+        acc: dict = {}
+        for seg in self.segments:
+            name = str(seg.get("covering") or "").strip()
+            if not name:
+                continue
+            a = acc.setdefault(name, {"covering": name, "segments": [], "total_mm": 0.0, "unknown": 0})
+            a["segments"].append(seg["id"])
+            if seg["length_mm"] is None:
+                a["unknown"] += 1
+            else:
+                a["total_mm"] += seg["length_mm"]
+        return [dict(a, total_mm=_fmt_len(a["total_mm"])) for _k, a in sorted(acc.items())]
+
+    def cable_list(self) -> list:
+        """One row per cable that has wires: ``[{cable, type, shield, twisted, wires, length_mm,
+        cut_mm}]``. A cable is cut once, to its longest wire."""
+        groups: dict = {}
+        for w in self.wires:
+            if w.get("cable") not in (None, ""):
+                groups.setdefault(str(w["cable"]), []).append(w)
+        rows = []
+        for cid, ws in groups.items():
+            spec = self.cables.get(cid, {})
+            lengths, cuts = [self.wire_length(w) for w in ws], [self.cut_length(w) for w in ws]
+            known = None not in lengths
+            rows.append({
+                "cable": cid, "type": str(spec.get("type") or ""),
+                "shield": bool(spec.get("shield")), "twisted": bool(spec.get("twisted")),
+                "wires": [w["id"] for w in ws],
+                "length_mm": _fmt_len(max(lengths)) if known else None,
+                "cut_mm": _fmt_len(max(cuts)) if known else None,
+            })
+        return rows
 
     def segment_load(self) -> dict:
         """``{segment id: [wire id, ...]}`` -- which wires run through each segment."""
@@ -379,7 +548,7 @@ class Design:
         """One row per wire: what to cut and where it goes. ``length_mm`` is None when unknown."""
         rows = []
         for w in self.wires:
-            length = self.wire_length(w)
+            length, cut = self.wire_length(w), self.cut_length(w)
             rows.append({
                 "wire": w["id"],
                 "signal": str(w.get("signal") or ""),
@@ -389,23 +558,24 @@ class Design:
                 "from": w["_from"]["key"],
                 "to": w["_to"]["key"],
                 "length_mm": None if length is None else _fmt_len(length),
+                "cut_mm": None if cut is None else _fmt_len(cut),
                 "route": " > ".join(s["id"] for s in self.route(w) or []),
             })
         return rows
 
     def cut_summary(self) -> list:
-        """Totals per (awg, color): ``[{awg, color, wires, total_mm, unknown}]``; ``unknown`` counts
-        wires whose length could not be computed (they are not in ``total_mm``)."""
+        """Totals per (awg, color): ``[{awg, color, wires, total_mm, unknown}]``, summing the cut
+        lengths; ``unknown`` counts wires whose length could not be computed (not in ``total_mm``)."""
         acc: dict = {}
         for r in self.cut_list():
             a = acc.setdefault((str(r["awg"]), r["color"]),
                                {"awg": r["awg"], "color": r["color"], "wires": 0,
                                 "total_mm": 0.0, "unknown": 0})
             a["wires"] += 1
-            if r["length_mm"] is None:
+            if r["cut_mm"] is None:
                 a["unknown"] += 1
             else:
-                a["total_mm"] += r["length_mm"]
+                a["total_mm"] += r["cut_mm"]
         return [dict(a, total_mm=_fmt_len(a["total_mm"])) for _k, a in sorted(acc.items())]
 
     def report(self) -> dict:
@@ -420,4 +590,7 @@ class Design:
             "double_crimps": self.double_crimps(),
             "cut_list": self.cut_list(),
             "cut_summary": self.cut_summary(),
+            "segments": self.segment_info(),
+            "coverings": self.coverings(),
+            "cables": self.cable_list(),
         }

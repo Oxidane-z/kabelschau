@@ -159,7 +159,7 @@ def test_cli_check_and_cutlist(tmp_path, capsys):
     assert "0 error(s), 0 warning(s)" in capsys.readouterr().out
     out = tmp_path / "cut.csv"
     assert main(["cutlist", str(DEMO), "-o", str(out)]) == 0
-    assert out.read_text(encoding="utf-8").splitlines()[1] == "W1,5V,RD,26,,J1.1,J2.1,230,S1 > S2"
+    assert out.read_text(encoding="utf-8").splitlines()[1] == "W1,5V,RD,26,,J1.1,J2.1,230,230,S1 > S2"
     bad = tmp_path / "bad.yaml"
     bad.write_text(yaml.safe_dump(_doc(wires=[{"from": "J9.1", "to": "J2.1"}])), encoding="utf-8")
     assert main(["check", str(bad)]) == 1 and main(["cutlist", str(bad)]) == 1
@@ -169,5 +169,77 @@ def test_report_is_json_serialisable():
     import json
     rep = json.loads(json.dumps(Design.load(DEMO).report()))
     assert rep["routes"]["W5"] == ["S3", "S4"] and rep["issues"] == []
-    assert sorted(rep) == ["cut_list", "cut_summary", "double_crimps", "issues", "nets", "routes",
-                           "segment_load"]
+    assert sorted(rep) == ["cables", "coverings", "cut_list", "cut_summary", "double_crimps",
+                           "issues", "nets", "routes", "segment_load", "segments"]
+
+
+def test_via_forces_a_route():
+    doc = _doc()
+    doc["topology"]["segments"].append({"id": "x", "between": ["J2", "J3"], "length_mm": 60})
+    doc["wires"].append({"from": "J2.2", "to": "J3.2", "via": "B"})          # round by the branch
+    doc["wires"].append({"from": "J1.1", "to": "J2.2", "via": ["c", "x"]})   # the long way, by J3
+    d = Design(doc)
+    rows = {r["wire"]: (r["route"], r["length_mm"]) for r in d.cut_list()}
+    assert rows["W3"] == ("b > c", 80)
+    assert rows["W4"] == ("a > c > x", 210)
+    assert _codes(d, "error") == []
+    bad = Design(_doc(wires=[{"from": "J1.1", "to": "J2.1", "via": "nowhere"}]))
+    assert "bad-via" in _codes(bad, "error")
+
+
+def test_allowance_and_extra_length():
+    doc = _doc(allowance={"per_end_mm": 10, "percent": 5})
+    doc["wires"][0]["extra_mm"] = 7
+    d = Design(doc)
+    rows = {r["wire"]: (r["length_mm"], r["cut_mm"]) for r in d.cut_list()}
+    assert rows["W1"] == (130, 163.5)          # 130 * 1.05 + 2 * 10 + 7
+    assert rows["W2"] == (150, 177.5)
+    assert sum(t["total_mm"] for t in d.cut_summary()) == 341
+    assert "bad-allowance" in _codes(Design(_doc(allowance={"percent": -1})), "error")
+    plain = {r["wire"]: r["cut_mm"] for r in Design(_doc()).cut_list()}
+    assert plain == {"W1": 130, "W2": 150}     # no allowance: cut length is the routed length
+
+
+def test_cables_and_coverings():
+    doc = _doc(cables=[{"id": "C1", "type": "2-core shielded", "shield": True}])
+    doc["wires"] = [{"from": "J1.1", "to": "J2.1", "cable": "C1"},
+                    {"from": "J1.2", "to": "J2.2", "cable": "C1"}]
+    doc["topology"]["segments"][0]["covering"] = "braid"
+    doc["topology"]["segments"][1]["covering"] = "braid"
+    d = Design(doc)
+    assert d.cable_list() == [{"cable": "C1", "type": "2-core shielded", "shield": True,
+                               "twisted": False, "wires": ["W1", "W2"], "length_mm": 130,
+                               "cut_mm": 130}]
+    assert d.coverings() == [{"covering": "braid", "segments": ["a", "b"], "total_mm": 130,
+                              "unknown": 0}]
+    doc["wires"][1]["to"] = "J3.1"             # one core now leaves by another branch
+    assert "cable-split" in _codes(Design(doc), "warning")
+
+
+def test_bundle_diameter_and_tight_segments():
+    doc = _doc()
+    for w in doc["wires"]:
+        w["awg"] = 22
+    info = Design(doc).segment_info()
+    assert info["a"] == {"wires": 2, "diameter_mm": 2.4, "min_bend_mm": 14.3}   # 1.2 * sqrt(2 * 1.4^2)
+    assert info["b"] == {"wires": 1, "diameter_mm": 1.4, "min_bend_mm": 8.4}
+    doc["topology"]["segments"][0]["length_mm"] = 10
+    assert "tight-segment" in _codes(Design(doc), "warning")
+
+
+def test_drawing_shows_every_run_connector_and_wire(tmp_path):
+    from kabelplot.drawing import draw
+    d = Design.load(DEMO)
+    svg = draw(d)
+    assert svg == draw(Design.load(DEMO))                   # depends only on the design
+    import xml.dom.minidom
+    xml.dom.minidom.parseString(svg)                        # well-formed
+    for needle in ("Branch demo", "CUT LIST", "SPLICES", ">150<", ">J1<", ">W7<", "S1 &gt; S3 &gt; S5"):
+        assert needle in svg, needle
+    looped = _doc()
+    looped["topology"]["segments"].append({"id": "x", "between": ["J2", "J3"], "length_mm": 60})
+    assert "closes a loop" in draw(Design(looped))
+    assert draw(Design({})).startswith("<svg")              # an empty design still draws a sheet
+    out = tmp_path / "sheet.svg"
+    assert main(["draw", str(DEMO), "-o", str(out), "--no-date"]) == 0
+    assert out.read_text(encoding="utf-8") == svg

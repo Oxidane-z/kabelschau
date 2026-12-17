@@ -1,7 +1,7 @@
 """KabelPlot command line.
 
 Point-to-point cable lists (format 1):  render, list, convert.
-Branching harness designs (format 2):   check, cutlist.
+Branching harness designs (format 2):   check, cutlist, draw.
 """
 from __future__ import annotations
 
@@ -76,7 +76,7 @@ def _cmd_check(args) -> int:
     return 1 if d.errors else 0
 
 
-_CUT_COLS = ("wire", "signal", "color", "awg", "cable", "from", "to", "length_mm", "route")
+_CUT_COLS = ("wire", "signal", "color", "awg", "cable", "from", "to", "length_mm", "cut_mm", "route")
 
 
 def _cmd_cutlist(args) -> int:
@@ -103,6 +103,18 @@ def _cmd_cutlist(args) -> int:
         note = "  (+%d of unknown length)" % t["unknown"] if t["unknown"] else ""
         print("  AWG %-4s %-6s %3d wire(s)  %s mm%s"
               % (t["awg"] or "?", t["color"] or "-", t["wires"], t["total_mm"], note), file=out)
+    return 0
+
+
+def _cmd_draw(args) -> int:
+    import datetime
+    from .drawing import draw
+    d = Design.load(args.design)
+    for issue in d.errors:
+        print(issue, file=sys.stderr)
+    date = "" if args.no_date else datetime.date.today().isoformat()
+    Path(args.out).write_text(draw(d, date), encoding="utf-8", newline="\n")
+    print("wrote %s (%d error(s), %d warning(s) in the design)" % (args.out, len(d.errors), len(d.warnings)))
     return 0
 
 
@@ -159,6 +171,12 @@ def main(argv: list[str] | None = None) -> int:
     k.add_argument("design", help="design YAML file")
     k.add_argument("-o", "--out", help="CSV file (default: print to stdout)")
     k.set_defaults(fn=_cmd_cutlist)
+
+    g = sub.add_parser("draw", help="manufacturing drawing (SVG) of a branching design")
+    g.add_argument("design", help="design YAML file")
+    g.add_argument("-o", "--out", required=True, help="SVG file to write")
+    g.add_argument("--no-date", action="store_true", help="leave today's date off the sheet")
+    g.set_defaults(fn=_cmd_draw)
 
     v = sub.add_parser("convert", help="convert a point-to-point cable list to a format-2 design")
     v.add_argument("harness", help="format-1 harness YAML file")

@@ -43,17 +43,24 @@ export type EngineState = 'loading' | 'ready' | 'failed'
 export function useEngine(doc: Doc) {
   const worker = useRef<Worker | null>(null)
   const seq = useRef(0)
+  const drawSeq = useRef(0)
   const [state, setState] = useState<EngineState>('loading')
   const [error, setError] = useState('')
   const [report, setReport] = useState<Report | null>(null)
   const [stale, setStale] = useState(true)
+  const drawings = useRef(new Map<number, { ok: (svg: string) => void; fail: (e: Error) => void }>())
 
   useEffect(() => {
     const w = new Worker(new URL('./engine.worker.ts', import.meta.url), { type: 'module' })
     worker.current = w
     w.onmessage = e => {
       const m = e.data
-      if (m.ready) setState('ready')
+      if (m.drawn !== undefined) {
+        const d = drawings.current.get(m.drawn)
+        drawings.current.delete(m.drawn)
+        if (m.svg) d?.ok(m.svg); else d?.fail(new Error(m.error))
+      }
+      else if (m.ready) setState('ready')
       else if (m.fatal) { setState('failed'); setError(m.fatal) }
       else if (m.seq === seq.current) {
         if (m.report) { setReport(m.report); setError('') } else setError(m.error)
@@ -66,12 +73,23 @@ export function useEngine(doc: Doc) {
 
   useEffect(() => {
     setStale(true)
-    const t = setTimeout(() => worker.current?.postMessage({ seq: ++seq.current, doc: JSON.stringify(doc) }), 120)
+    const t = setTimeout(() => worker.current?.postMessage({ seq: ++seq.current, doc: forEngine(doc) }), 120)
     return () => clearTimeout(t)
   }, [doc])
 
-  return { state, error, report, stale }
+  /** The manufacturing drawing of a document, as SVG text (drawn by the Python code). */
+  const draw = useCallback((d: Doc) => new Promise<string>((ok, fail) => {
+    const id = --drawSeq.current
+    drawings.current.set(id, { ok, fail })
+    worker.current?.postMessage({ seq: id, doc: forEngine(d), draw: new Date().toISOString().slice(0, 10) })
+  }), [])
+
+  return { state, error, report, stale, draw }
 }
+
+/** The document as the engine needs it: without the pictures, which it ignores and which are large. */
+const forEngine = (doc: Doc): string =>
+  JSON.stringify({ ...doc, styles: doc.styles.map(({ image: _i, pin_at: _p, ...s }) => s) })
 
 // ---- files -----------------------------------------------------------------------------------
 /** YAML in the documented layout: one compact line per item, sections in the documented order. */
@@ -79,7 +97,8 @@ export function toYaml(doc: Doc): string {
   const part = (key: keyof Doc, flowLevel: number) =>
     yaml.dump({ [key]: doc[key] }, { flowLevel, lineWidth: 160, noRefs: true })
   return [part('kabelplot', -1), part('name', -1), part('styles', 2), part('connectors', 2),
-          part('topology', 3), part('splices', 2), part('wires', 2)].join('')
+          part('topology', 3), part('splices', 2), ...(doc.cables?.length ? [part('cables', 2)] : []),
+          ...(doc.allowance && Object.keys(doc.allowance).length ? [part('allowance', 2)] : []), part('wires', 2)].join('')
 }
 
 export const fromYaml = (text: string): Doc => normalize(yaml.load(text))

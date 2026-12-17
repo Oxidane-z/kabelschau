@@ -13,9 +13,11 @@ export interface Style { exit?: Exit;
 export type Exit = 'up' | 'right' | 'down' | 'left'
 export interface Connector { id: string; label?: string; style?: string; model?: string; pincount?: number; pos?: Pos; exit?: Exit; rot?: number; [k: string]: unknown }
 export interface TNode { id: string; pos?: Pos; [k: string]: unknown }
-export interface Segment { id: string; between: [string, string]; length_mm?: number | null; [k: string]: unknown }
+export interface Segment { id: string; between: [string, string]; length_mm?: number | null; covering?: string; [k: string]: unknown }
 export interface Splice { id: string; at: string; label?: string; [k: string]: unknown }
-export interface Wire { id: string; from: string; to: string; signal?: string; color?: string; awg?: number; cable?: string; [k: string]: unknown }
+export interface Wire { id: string; from: string; to: string; signal?: string; color?: string; awg?: number; cable?: string; via?: string[]; extra_mm?: number; [k: string]: unknown }
+/** A multi-core cable that wires can belong to (by its id, in their `cable`). */
+export interface Cable { id: string; type?: string; shield?: boolean; twisted?: boolean; [k: string]: unknown }
 
 export interface Doc {
   kabelplot: 2
@@ -25,6 +27,9 @@ export interface Doc {
   topology: { nodes: TNode[]; segments: Segment[] }
   splices: Splice[]
   wires: Wire[]
+  cables?: Cable[]
+  /** Extra length added to every cut: a percentage, and a fixed amount at each end. */
+  allowance?: { per_end_mm?: number; percent?: number }
 }
 
 export type Sel =
@@ -34,7 +39,7 @@ export type Sel =
 // What the Python engine derives from a Doc (Design.report()).
 export interface Issue { level: 'error' | 'warning'; code: string; where: string; message: string }
 export interface Net { name: string; pins: string[]; splices: string[]; wires: string[]; signals: string[] }
-export interface CutRow { wire: string; signal: string; color: string; awg: number | string; cable: string; from: string; to: string; length_mm: number | null; route: string }
+export interface CutRow { wire: string; signal: string; color: string; awg: number | string; cable: string; from: string; to: string; length_mm: number | null; cut_mm: number | null; route: string }
 export interface Report {
   issues: Issue[]
   nets: Net[]
@@ -43,6 +48,9 @@ export interface Report {
   double_crimps: Record<string, string[]>
   cut_list: CutRow[]
   cut_summary: { awg: number | string; color: string; wires: number; total_mm: number; unknown: number }[]
+  segments: Record<string, { wires: number; diameter_mm: number; min_bend_mm: number }>
+  coverings: { covering: string; segments: string[]; total_mm: number; unknown: number }[]
+  cables: { cable: string; type: string; shield: boolean; twisted: boolean; wires: string[]; length_mm: number | null; cut_mm: number | null }[]
 }
 
 // ---- geometry ----------------------------------------------------------------------------------
@@ -157,6 +165,7 @@ export function footprint(doc: Doc, c: Connector): [number, number, number, numb
 }
 
 export type Curve = [Pos, Pos, Pos, Pos]
+const PARALLEL_GAP = 90     // how far apart the control points of parallel runs are pushed
 
 /** A segment's centre line: a cubic that leaves each connector along its exit direction, the way a
  *  cable leaves a housing before it bends towards where it is going. Null if an end is missing. */
@@ -193,7 +202,35 @@ export function segCurve(doc: Doc, seg: Segment): Curve | null {
   if (!a || !b) return null
   const k = Math.max(20, Math.min(170, Math.hypot(b[0] - a[0], b[1] - a[1]) * 0.42))
   const ta = leave(seg.between[0], a, b), tb = leave(seg.between[1], b, a)
-  return [a, [a[0] + ta[0] * k, a[1] + ta[1] * k], [b[0] + tb[0] * k, b[1] + tb[1] * k], b]
+  // Several runs between the same two points (a loop of two, or alternative ways) bow apart, so each
+  // can be seen and picked. The bow is measured in a frame that does not depend on which end is first.
+  const twins = doc.topology.segments.filter(s => s.between.includes(seg.between[0]) && s.between.includes(seg.between[1]) && s.between[0] !== s.between[1])
+  let bx = 0, by = 0
+  if (twins.length > 1) {
+    const flip = seg.between[0] < seg.between[1] ? 1 : -1
+    const d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1
+    const bow = (twins.findIndex(s => s.id === seg.id) - (twins.length - 1) / 2) * PARALLEL_GAP * flip
+    bx = (-(b[1] - a[1]) / d) * bow
+    by = ((b[0] - a[0]) / d) * bow
+  }
+  return [a, [a[0] + ta[0] * k + bx, a[1] + ta[1] * k + by], [b[0] + tb[0] * k + bx, b[1] + tb[1] * k + by], b]
+}
+
+/** How long a segment is drawn on the canvas, in canvas units. */
+export function drawnLength(doc: Doc, seg: Segment): number {
+  const c = segCurve(doc, seg)
+  if (!c) return 0
+  let len = 0, prev = c[0]
+  for (let i = 1; i <= 24; i++) { const p = bezier(c, i / 24); len += Math.hypot(p[0] - prev[0], p[1] - prev[1]); prev = p }
+  return len
+}
+
+/** How a segment's drawn length compares with the others, given their real lengths: 1 means in
+ *  proportion, 2 means drawn twice as long as its `length_mm` suggests. Null if it cannot be told. */
+export function drawnRatio(doc: Doc, seg: Segment): number | null {
+  const rates = doc.topology.segments.filter(s => s.length_mm).map(s => drawnLength(doc, s) / s.length_mm!).filter(r => r > 0).sort((a, b) => a - b)
+  if (rates.length < 3 || !seg.length_mm) return null
+  return drawnLength(doc, seg) / seg.length_mm / rates[rates.length >> 1]
 }
 
 export const bezier = (c: Curve, t: number): Pos => {
@@ -363,7 +400,21 @@ export const patchConnector = (d: Doc, id: string, p: Patch<Connector>): Doc => 
 export const patchSplice = (d: Doc, id: string, p: Patch<Splice>): Doc => ({ ...d, splices: patchIn(d.splices, id, p) })
 export const patchWire = (d: Doc, id: string, p: Patch<Wire>): Doc => ({ ...d, wires: patchIn(d.wires, id, p) })
 export const patchSegment = (d: Doc, id: string, p: Patch<Segment>): Doc =>
-  ({ ...d, topology: { ...d.topology, segments: d.topology.segments.map(s => (s.id === id ? { ...s, ...p } as Segment : s)) } })
+  ({ ...d, topology: { ...d.topology, segments: d.topology.segments.map(s => {
+    if (s.id !== id) return s
+    const next: Record<string, unknown> = { ...s, ...p }
+    if (p.covering === '' || ('covering' in p && p.covering === undefined)) delete next.covering
+    return next as Segment
+  }) } })
+
+/** Set (or, with every field blank, drop) the description of a cable. */
+export function patchCable(d: Doc, id: string, p: Partial<Cable>): Doc {
+  const cur = d.cables?.find(c => c.id === id) ?? { id }
+  const next: Record<string, unknown> = { ...cur, ...p }
+  for (const k of Object.keys(next)) if (next[k] === '' || next[k] === false || next[k] === undefined) delete next[k]
+  const rest = (d.cables ?? []).filter(c => c.id !== id)
+  return { ...d, cables: Object.keys(next).length > 1 ? [...rest, next as Cable] : rest }
+}
 
 /** Delete the selected item and everything that cannot exist without it. */
 export function remove(doc: Doc, sel: NonNullable<Sel>): Doc {
@@ -412,6 +463,8 @@ export function normalize(raw: unknown): Doc {
     },
     splices: list(r.splices).map(s => ({ ...s, id: String(s.id), at: String(s.at) })) as Splice[],
     wires: list(r.wires).map((w, i) => ({ ...w, id: String(w.id ?? `W${i + 1}`), from: String(w.from), to: String(w.to) })) as Wire[],
+    ...(list(r.cables).length ? { cables: list(r.cables).map(c => ({ ...c, id: String(c.id) })) as Cable[] } : {}),
+    ...(r.allowance && typeof r.allowance === 'object' ? { allowance: r.allowance as Doc['allowance'] } : {}),
   }
   const placed = [...doc.connectors, ...doc.topology.nodes].every(x => Array.isArray(x.pos) && x.pos.length === 2)
   if (!placed) return autoLayout(doc)

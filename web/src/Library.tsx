@@ -1,29 +1,17 @@
 import { useRef, useState } from 'react'
 import { type Doc, type Exit, type Style, addStyle, patchStyle, removeStyle } from './doc'
-
-const MAX_SIDE = 640      // pictures are scaled down to this before being stored in the design
-
-/** Read a picture file, scale it down, and return it as a data URL with its size. */
-async function readImage(file: File): Promise<{ image: string; image_size: [number, number] }> {
-  const bitmap = await createImageBitmap(file)
-  const k = Math.min(1, MAX_SIDE / Math.max(bitmap.width, bitmap.height))
-  const w = Math.round(bitmap.width * k), h = Math.round(bitmap.height * k)
-  const canvas = document.createElement('canvas')
-  canvas.width = w
-  canvas.height = h
-  canvas.getContext('2d')!.drawImage(bitmap, 0, 0, w, h)
-  // PNG keeps transparent renders transparent; photos are much smaller as JPEG
-  const image = file.type === 'image/png' ? canvas.toDataURL('image/png') : canvas.toDataURL('image/jpeg', 0.85)
-  return { image, image_size: [w, h] }
-}
+import { BUILTIN, type Builtin, fromBuiltin, libraryFromYaml, libraryToYaml, readImage, withStyle } from './shelf'
+import { download } from './store'
 
 /** The connector library: models with a picture and the position of every pin on it. */
-export function Library({ doc, commit, onClose, say }: {
+export function Library({ doc, commit, onClose, say, mine, setMine }: {
   doc: Doc; commit: (d: Doc) => void; onClose: () => void; say: (m: string) => void
+  mine: Style[]; setMine: (list: Style[]) => void
 }) {
   const [id, setId] = useState<string | null>(doc.styles[0]?.id ?? null)
   const [pin, setPin] = useState('1')                 // the pin the next click on the picture places
   const file = useRef<HTMLInputElement>(null)
+  const libFile = useRef<HTMLInputElement>(null)
   const style = doc.styles.find(s => s.id === id)
   const n = Math.max(1, Math.floor(Number(style?.pincount ?? 1)) || 1)
   const pins = Array.from({ length: n }, (_, i) => String(i + 1))
@@ -55,6 +43,25 @@ export function Library({ doc, commit, onClose, say }: {
 
   const placed = pins.filter(p => style?.pin_at?.[p]).length
 
+  // take a model off a shelf into this design
+  const take = (s: Style) => { commit(withStyle(doc, s)); setId(s.id); setPin('1') }
+  const takeBuiltin = async (b: Builtin) => take(await fromBuiltin(b))
+  const keep = () => {
+    if (!style) return
+    setMine([...mine.filter(s => s.id !== style.id), style])
+    say(`${style.model || style.id} is in your library, for any design in this browser.`)
+  }
+  const importLib = async (f: File | undefined) => {
+    if (!f) return
+    try {
+      const got = libraryFromYaml(await f.text())
+      if (!got.length) return say(`${f.name} has no connector models in it.`)
+      setMine([...mine.filter(s => !got.some(g => g.id === s.id)), ...got])
+      say(`Added ${got.length} model${got.length > 1 ? 's' : ''} to your library.`)
+    } catch { say(`Could not read ${f.name}.`) }
+  }
+  const inDesign = (sid: string) => doc.styles.some(s => s.id === sid)
+
   return (
     <div className="modal-back" onPointerDown={e => { if (e.target === e.currentTarget) onClose() }}>
       <div className="modal" role="dialog" aria-label="Connector library">
@@ -64,6 +71,7 @@ export function Library({ doc, commit, onClose, say }: {
         </header>
         <div className="lib">
           <nav>
+            <h5>In this design</h5>
             {doc.styles.map(s => (
               <button key={s.id} className={s.id === id ? 'on' : ''} onClick={() => { setId(s.id); setPin('1') }}>
                 {s.image ? <img src={s.image} alt="" /> : <span className="noimg" />}
@@ -73,6 +81,30 @@ export function Library({ doc, commit, onClose, say }: {
             <button className="add" onClick={() => { const [d, sid] = addStyle(doc); commit(d); setId(sid); setPin('1') }}>
               + New model
             </button>
+            <h5>My library</h5>
+            {mine.length === 0 && <p className="muted">Empty. Save a model here to use it in other designs.</p>}
+            {mine.map(s => (
+              <div key={s.id} className="shelf">
+                <button onClick={() => take(s)} title="Add to this design">
+                  {s.image ? <img src={s.image} alt="" /> : <span className="noimg" />}
+                  <span>{s.model || s.id}<small>{s.pincount ?? '?'} pins{inDesign(s.id) ? ' · in design' : ''}</small></span>
+                </button>
+                <button className="x" title="Remove from my library" onClick={() => setMine(mine.filter(x => x.id !== s.id))}>×</button>
+              </div>
+            ))}
+            <div className="row">
+              <button onClick={() => libFile.current?.click()}>Import…</button>
+              <button disabled={!mine.length} onClick={() => download('kabelplot-library.yaml', libraryToYaml(mine), 'text/yaml')}>Export</button>
+            </div>
+            <input ref={libFile} type="file" accept=".yaml,.yml" hidden
+                   onChange={e => { void importLib(e.target.files?.[0]); e.target.value = '' }} />
+            <h5>Built in</h5>
+            {BUILTIN.map(b => (
+              <button key={b.id} onClick={() => void takeBuiltin(b)} title="Add to this design">
+                {b.url ? <img src={b.url} alt="" loading="lazy" /> : <span className="noimg" />}
+                <span>{b.model}<small>{b.pincount} pins{inDesign(b.id) ? ' · in design' : ''}</small></span>
+              </button>
+            ))}
           </nav>
 
           {!style ? (
@@ -93,6 +125,7 @@ export function Library({ doc, commit, onClose, say }: {
                 <button onClick={() => file.current?.click()}>{style.image ? 'Replace picture…' : 'Choose picture…'}</button>
                 <input ref={file} type="file" accept="image/*" hidden
                        onChange={e => { void onFile(e.target.files?.[0]); e.target.value = '' }} />
+                <button onClick={keep} title="Keep this model, with its picture and pin marks, for other designs">Save to my library</button>
                 <button className="danger" disabled={used(style.id) > 0}
                         title={used(style.id) ? `Used by ${used(style.id)} connector(s)` : ''}
                         onClick={() => { commit(removeStyle(doc, style.id)); setId(doc.styles.find(s => s.id !== style.id)?.id ?? null) }}>

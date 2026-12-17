@@ -50,24 +50,28 @@ for name, svg in harness.render().items():
 svg = kabelplot.from_dict({"cables": [...]}).render_all()
 ```
 
-## Branching harnesses (in progress)
+## Branching harnesses
 
 The diagrams above cover point-to-point cables. A second format describes a harness with a trunk
 and branches: nodes, segments with lengths, splices, and pin-to-pin wires. Wire routes, lengths
-and the cut list are computed from it. It has a model and validation but **no renderer yet** —
-see [docs/format-v2.md](docs/format-v2.md).
+and the cut list are computed from it, and `draw` makes the sheet to build it from: the layout
+drawn square with every run dimensioned, a pin table per connector, the splices, the cut list, and
+the cables and coverings to order. See [docs/format-v2.md](docs/format-v2.md).
 
 ```
 kabelplot check   examples/branch-demo/harness.yaml
 kabelplot cutlist examples/branch-demo/harness.yaml
+kabelplot draw    examples/branch-demo/harness.yaml -o harness.svg
 ```
 
-### Editor (in progress)
+### Editor
 
 `web/` is a browser editor for branching designs: place connectors and branch nodes, join them
 with segments, drag from pin to pin to wire them (or wire two connectors 1 to 1 or 1 to N in one
 step). A connector model can carry a photo or render with each pin marked on it, so selecting a pin
-shows where it is on the real part. It is a static app — the Python model above runs
+shows where it is on the real part. Models can be kept in a library that every design in the
+browser shares (and exported to a file), and a set of common connectors is built in. **Drawing**
+saves the manufacturing drawing as SVG; **Print** opens it to print or save as PDF. It is a static app — the Python model above runs
 in the browser through Pyodide, so there is no server and a design never leaves your machine.
 
 ```
@@ -77,7 +81,7 @@ npm run dev
 ```
 
 The first load fetches Pyodide (about 10 MB) from jsDelivr; validation and the cut list appear once
-it is up. Editing, opening and saving YAML work without it.
+it is up. Editing, opening and saving YAML work without it; the drawing needs it.
 
 ## Input format
 
@@ -145,7 +149,13 @@ output.
 ```
 pip install -e ".[dev]"
 pytest
+
+cd web
+npm test          # the editor's own tests
+npm run build     # type check and build the static site into web/dist
 ```
+
+`.github/workflows/` runs both on every push and publishes the editor to GitHub Pages.
 
 The snapshot tests compare the example's output byte-for-byte. After an intended rendering change,
 refresh them with `KABELPLOT_UPDATE_SNAPSHOTS=1 pytest` and review the SVG diff.

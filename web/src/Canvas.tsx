@@ -60,7 +60,7 @@ function fan(from: Pos, to: Pos, dir: Pos, n = 12): Pos[] {
  *  where it changes direction at a junction it is given room: a rounded corner for a moderate turn.
  *  For a turn back towards where it came from it does what a real wire does: it carries straight on
  *  through the junction, comes round in a loop, and crosses its own path to leave along the next run. */
-function joinRuns(parts: { pts: Pos[]; off: number }[]): Pos[] {
+export function joinRuns(parts: { pts: Pos[]; off: number }[]): Pos[] {
   const unit = (a: Pos, b: Pos): Pos => { const x = b[0] - a[0], y = b[1] - a[1], l = Math.hypot(x, y) || 1; return [x / l, y / l] }
   const far = (pts: Pos[], from: Pos, r: number) => {          // first index at least r away, within the first half
     let i = 1

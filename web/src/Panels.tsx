@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import {
   type Doc, type Report, type Sel, type Wire,
-  type Mapping, WIRE_COLORS, exitOf, rotate, addSplice, mapPins, patchConnector, patchSegment, patchSplice, patchWire,
+  type Mapping, WIRE_COLORS, drawnRatio, exitOf, rotate, addSplice, mapPins, patchCable, patchConnector, patchSegment, patchSplice, patchWire,
   pinConnector, pinCount, remove, wireCss,
 } from './doc'
 
@@ -115,6 +115,12 @@ export function Inspector({ doc, sel, report, commit, setSel, say }: Common & { 
           {doc.connectors.length} connectors · {doc.topology.nodes.length} branch nodes ·{' '}
           {doc.topology.segments.length} segments · {doc.wires.length} wires · {doc.splices.length} splices
         </p>
+        <h4>Cut allowance</h4>
+        <Field label="Each end" type="number" value={doc.allowance?.per_end_mm} placeholder="0 mm"
+               onCommit={v => commit({ ...doc, allowance: { ...doc.allowance, per_end_mm: num(v) } })} />
+        <Field label="Plus" type="number" value={doc.allowance?.percent} placeholder="0 %"
+               onCommit={v => commit({ ...doc, allowance: { ...doc.allowance, percent: num(v) } })} />
+        <p className="muted">Added to every wire's routed length to give its cut length: millimetres at each end, and a percentage.</p>
         <h4>How to build a harness</h4>
         <ol className="steps">
           <li><b>Place</b> connectors and branch nodes, and drag them where you want them.</li>
@@ -175,12 +181,21 @@ export function Inspector({ doc, sel, report, commit, setSel, say }: Common & { 
     const s = doc.topology.segments.find(x => x.id === sel.id)
     if (!s) return <aside className="inspector" />
     const ids = report?.segment_load[s.id] ?? []
+    const info = report?.segments?.[s.id], ratio = drawnRatio(doc, s)
     return (
       <aside className="inspector">
         <h3>Segment {s.id}</h3>
         <p className="muted">{s.between[0]} ↔ {s.between[1]}</p>
         <Field label="Length (mm)" type="number" value={s.length_mm} placeholder="not set"
                onCommit={v => commit(patchSegment(doc, s.id, { length_mm: num(v) ?? null }))} />
+        <Field label="Covering" value={s.covering} placeholder="e.g. braid, heat-shrink 6 mm"
+               onCommit={v => commit(patchSegment(doc, s.id, { covering: v }))} />
+        {info && info.wires > 0 && (
+          <p className="muted">Bundle about ⌀{info.diameter_mm} mm (estimated from the wires' AWG); keep bends to a radius of at least {info.min_bend_mm} mm.</p>
+        )}
+        {ratio != null && (ratio > 1.8 || ratio < 0.55) && (
+          <p className="muted note">Drawn about {ratio > 1 ? ratio.toFixed(1) + '× longer' : (1 / ratio).toFixed(1) + '× shorter'} than its length suggests, compared with the other segments. The picture is not to scale, but this one may mislead.</p>
+        )}
         <div className="row">{del('Delete segment')}</div>
         <Wires wires={doc.wires.filter(w => ids.includes(w.id))} title="Wires running through" sel={sel} {...c} />
       </aside>
@@ -221,8 +236,28 @@ export function Inspector({ doc, sel, report, commit, setSel, say }: Common & { 
       <h3>Wire {w.id}</h3>
       <WireRow w={w} active {...c} />
       <p className="muted">
-        {row ? <>Route: {row.route || 'same node'} · Length: {row.length_mm == null ? 'unknown' : row.length_mm + ' mm'}</> : 'Not routed yet.'}
+        {row ? <>Route: {row.route || 'same node'} · Routed: {row.length_mm == null ? 'unknown' : row.length_mm + ' mm'}
+          {row.cut_mm != null && row.cut_mm !== row.length_mm && <> · Cut: {row.cut_mm} mm</>}</> : 'Not routed yet.'}
       </p>
+      <h4>Routing</h4>
+      <Field label="Via" value={(w.via ?? []).join(', ')} placeholder="shortest way"
+             onCommit={v => { const via = v.split(/[\s,]+/).filter(Boolean); commit(patchWire(doc, w.id, { via: via.length ? via : undefined })) }} />
+      <p className="muted">Node or segment ids, in order, that this wire must pass. Leave empty for the shortest way.</p>
+      <Field label="Extra (mm)" type="number" value={w.extra_mm} placeholder="0"
+             onCommit={v => commit(patchWire(doc, w.id, { extra_mm: num(v) }))} />
+      <h4>Cable</h4>
+      <Field label="Cable" value={w.cable} placeholder="none (a single wire)" onCommit={v => commit(patchWire(doc, w.id, { cable: v }))} />
+      {w.cable && (() => {
+        const cable = doc.cables?.find(x => x.id === w.cable)
+        return (
+          <>
+            <Field label="Type" value={cable?.type} placeholder="e.g. 2-core shielded" onCommit={v => commit(patchCable(doc, w.cable!, { type: v }))} />
+            <label className="check"><input type="checkbox" checked={!!cable?.shield} onChange={e => commit(patchCable(doc, w.cable!, { shield: e.target.checked }))} /> Shielded</label>
+            <label className="check"><input type="checkbox" checked={!!cable?.twisted} onChange={e => commit(patchCable(doc, w.cable!, { twisted: e.target.checked }))} /> Twisted</label>
+            <p className="muted">Every wire with the same cable name is a core of one cable: {doc.wires.filter(x => x.cable === w.cable).map(x => x.id).join(', ')}.</p>
+          </>
+        )
+      })()}
     </aside>
   )
 }
@@ -263,13 +298,14 @@ export function Bottom({ doc, report, setSel, engine, stale }: {
   } else if (tab === 'cut') {
     body = (
       <table>
-        <thead><tr><th>Wire</th><th>Signal</th><th>Colour</th><th>AWG</th><th>From</th><th>To</th><th>Length</th><th>Route</th></tr></thead>
+        <thead><tr><th>Wire</th><th>Signal</th><th>Colour</th><th>AWG</th><th>From</th><th>To</th><th>Routed</th><th>Cut</th><th>Route</th></tr></thead>
         <tbody>{report.cut_list.map(r => (
           <tr key={r.wire} onClick={() => setSel({ kind: 'wire', id: r.wire })}>
             <td>{r.wire}</td><td>{r.signal}</td>
             <td><span className="chip-lg" style={{ background: wireCss(r.color) }} /> {r.color}</td>
             <td>{r.awg}</td><td>{r.from}</td><td>{r.to}</td>
             <td className={r.length_mm == null ? 'warn' : ''}>{r.length_mm == null ? 'unknown' : r.length_mm + ' mm'}</td>
+            <td>{r.cut_mm == null ? '' : r.cut_mm + ' mm'}</td>
             <td>{r.route}</td>
           </tr>))}</tbody>
       </table>

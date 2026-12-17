@@ -235,3 +235,9 @@ input, select { background: var(--card); }
 .part { font-family: var(--mono); font-weight: 600; color: var(--ink); }
 .muted .note { color: var(--hot); }
 .check.inline { margin: 0; }
+
+/* the three-quarter view that goes with a built-in model's flat picture */
+.iso, .lib-iso { display: block; background: #fff; border: 1px solid var(--line); border-radius: 8px; object-fit: contain; }
+.iso { width: 100%; height: 96px; padding: 6px; margin: 4px 0 8px; }
+.lib-iso { float: right; width: 150px; height: 110px; padding: 6px; margin: 0 0 8px 12px; }
+:root[data-theme=dark] .iso, :root[data-theme=dark] .lib-iso { filter: invert(1) hue-rotate(180deg); border-color: #cfd3d8; }

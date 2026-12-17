@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { partOf } from './shelf'
+import { isoOf, partOf } from './shelf'
 import {
   type Doc, type Report, type Sel, type Wire,
   type Mapping, WIRE_COLORS, drawnRatio, exitOf, rotate, addSplice, mapPins, patchCable, patchConnector, patchSegment, patchSplice, patchWire,
@@ -172,6 +172,7 @@ export function Inspector({ doc, sel, report, commit, setSel, say }: Common & { 
             <option value="">Plain (no picture)</option>
             {doc.styles.map(s => <option key={s.id} value={s.id}>{s.model || s.id}</option>)}
           </select></label>
+        {isoOf(k.style) && <img className="iso" src={isoOf(k.style)} alt="" />}
         {model && (partOf(model) || model.prebuilt) && (
           <p className="muted">
             {partOf(model) && <>Part: <b className="part">{partOf(model)}</b></>}

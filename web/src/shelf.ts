@@ -48,20 +48,23 @@ export function libraryFromYaml(text: string): Style[] {
 
 // ---- built in --------------------------------------------------------------------------------
 /** A model that ships with KabelPlot: everything a style has, with its picture as a file to fetch. */
-export type Builtin = Style & { model: string; pincount: number; url?: string }
+export type Builtin = Style & { model: string; pincount: number; url?: string; iso?: string }
 
 const pictures = import.meta.glob('./builtin/*.png', { eager: true, query: '?url', import: 'default' }) as Record<string, string>
 
 /** The built-in connector models, made by tools/connectors/build.py from the manufacturers' CAD
  *  models: a line drawing true to scale with every pin placed, and the part number to order. Those
  *  still waiting for a model have a photo and no pins marked. */
-export const BUILTIN: Builtin[] = (JSON.parse(catalogue) as (Style & { image?: string })[])
-  .map(({ image, ...s }) => ({ ...s, model: s.model ?? s.id, pincount: Number(s.pincount ?? 1), url: image ? pictures[`./builtin/${image}`] : undefined }))
+export const BUILTIN: Builtin[] = (JSON.parse(catalogue) as (Style & { image?: string; thumb?: string })[])
+  .map(({ image, thumb, ...s }) => ({
+    ...s, model: s.model ?? s.id, pincount: Number(s.pincount ?? 1),
+    url: image ? pictures[`./builtin/${image}`] : undefined, iso: thumb ? pictures[`./builtin/${thumb}`] : undefined,
+  }))
   .sort((a, b) => a.model.localeCompare(b.model, undefined, { numeric: true }))
 
 /** A built-in model as a full style, with its picture loaded and embedded. */
 export async function fromBuiltin(b: Builtin): Promise<Style> {
-  const { url, ...rest } = b
+  const { url, iso: _, ...rest } = b
   const style: Style = rest
   if (!url) return style
   try {
@@ -69,6 +72,10 @@ export async function fromBuiltin(b: Builtin): Promise<Style> {
     return { ...style, image, image_size: style.image_size }
   } catch { return style }                              // no picture is better than no model
 }
+
+/** The three-quarter view of a built-in model, by id: what the flat picture cannot show, such as
+ *  whether it is the male or the female half. Nothing for a model of your own. */
+export const isoOf = (id: string | undefined): string | undefined => BUILTIN.find(b => b.id === id)?.iso
 
 /** What to order for a model, as one line: maker and part number, if it has them. */
 export const partOf = (s: Style | undefined): string =>

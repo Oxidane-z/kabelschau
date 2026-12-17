@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { type Doc, type Exit, type Style, addStyle, patchStyle, removeStyle } from './doc'
-import { BUILTIN, type Builtin, fromBuiltin, partOf, libraryFromYaml, libraryToYaml, readImage, withStyle } from './shelf'
+import { BUILTIN, type Builtin, fromBuiltin, isoOf, partOf, libraryFromYaml, libraryToYaml, readImage, withStyle } from './shelf'
 import { download } from './store'
 
 /** The connector library: models with a picture and the position of every pin on it. */
@@ -74,7 +74,7 @@ export function Library({ doc, commit, onClose, say, mine, setMine }: {
             <h5>In this design</h5>
             {doc.styles.map(s => (
               <button key={s.id} className={s.id === id ? 'on' : ''} onClick={() => { setId(s.id); setPin('1') }}>
-                {s.image ? <img src={s.image} alt="" /> : <span className="noimg" />}
+                {isoOf(s.id) ?? s.image ? <img src={isoOf(s.id) ?? s.image} alt="" /> : <span className="noimg" />}
                 <span>{s.model || s.id}<small>{s.pincount ?? '?'} pins</small></span>
               </button>
             ))}
@@ -101,7 +101,7 @@ export function Library({ doc, commit, onClose, say, mine, setMine }: {
             <h5>Built in</h5>
             {BUILTIN.map(b => (
               <button key={b.id} onClick={() => void takeBuiltin(b)} title="Add to this design">
-                {b.url ? <img src={b.url} alt="" loading="lazy" /> : <span className="noimg" />}
+                {b.iso ?? b.url ? <img src={b.iso ?? b.url} alt="" loading="lazy" /> : <span className="noimg" />}
                 <span>{b.model}<small>{partOf(b) || `${b.pincount} pins`}{b.prebuilt ? ' · pre-built' : ''}{inDesign(b.id) ? ' · in design' : ''}</small></span>
               </button>
             ))}
@@ -152,6 +152,7 @@ export function Library({ doc, commit, onClose, say, mine, setMine }: {
                     ))}
                     <button onClick={() => { patch({ pin_at: {} }); setPin('1') }}>Clear all</button>
                   </div>
+                  {isoOf(style.id) && <img className="lib-iso" src={isoOf(style.id)} alt="Three-quarter view" title="Three-quarter view" />}
                   <div className="lib-image" onClick={place}>
                     <img src={style.image} alt={style.model ?? 'connector'} draggable={false} />
                     {pins.map(p => {

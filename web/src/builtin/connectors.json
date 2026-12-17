@@ -9,6 +9,7 @@
   "pitch_mm": 1.0,
   "terminal": "503765",
   "mates": "503763",
+  "thumb": "cs-9f1a27d8-iso.png",
   "image": "cs-9f1a27d8.png",
   "image_size": [
    640,
@@ -36,6 +37,7 @@
   "pitch_mm": 1.0,
   "terminal": "503765",
   "mates": "503763",
+  "thumb": "cs-b9f167e1-iso.png",
   "image": "cs-b9f167e1.png",
   "image_size": [
    640,
@@ -67,6 +69,7 @@
   "pitch_mm": 1.0,
   "terminal": "503765",
   "mates": "503763",
+  "thumb": "cs-8634b461-iso.png",
   "image": "cs-8634b461.png",
   "image_size": [
    640,
@@ -102,6 +105,7 @@
   "pitch_mm": 1.0,
   "terminal": "503765",
   "mates": "503763",
+  "thumb": "cs-0452e5bb-iso.png",
   "image": "cs-0452e5bb.png",
   "image_size": [
    640,
@@ -141,6 +145,7 @@
   "pitch_mm": 1.0,
   "terminal": "503765",
   "mates": "503763",
+  "thumb": "cs-6bc3b5bc-iso.png",
   "image": "cs-6bc3b5bc.png",
   "image_size": [
    640,
@@ -184,6 +189,7 @@
   "pitch_mm": 1.5,
   "terminal": "504052",
   "mates": "504050",
+  "thumb": "cs-68d83ca2-iso.png",
   "image": "cs-68d83ca2.png",
   "image_size": [
    640,
@@ -231,6 +237,7 @@
   "pitch_mm": 2.0,
   "terminal": "205342",
   "mates": "205338",
+  "thumb": "cs-bec1d5ec-iso.png",
   "image": "cs-bec1d5ec.png",
   "image_size": [
    596,
@@ -258,6 +265,7 @@
   "pitch_mm": 2.0,
   "terminal": "205342",
   "mates": "205338",
+  "thumb": "cs-0f3be9ee-iso.png",
   "image": "cs-0f3be9ee.png",
   "image_size": [
    640,
@@ -301,6 +309,7 @@
   "pitch_mm": 1.25,
   "terminal": "214524",
   "mates": "204532 / 505565",
+  "thumb": "cs-a8970112-iso.png",
   "image": "cs-a8970112.png",
   "image_size": [
    355,
@@ -328,6 +337,7 @@
   "pitch_mm": 1.25,
   "terminal": "214524",
   "mates": "204532 / 505565",
+  "thumb": "cs-7937f936-iso.png",
   "image": "cs-7937f936.png",
   "image_size": [
    409,
@@ -358,6 +368,7 @@
   "family": "Micro-Lock Plus 1.25",
   "pitch_mm": 1.25,
   "mates": "214525 / 505567 / 505568",
+  "thumb": "cs-5074e47f-iso.png",
   "image": "cs-5074e47f.png",
   "image_size": [
    487,
@@ -384,6 +395,7 @@
   "family": "Micro-Lock Plus 1.25",
   "pitch_mm": 1.25,
   "mates": "214525 / 505567 / 505568",
+  "thumb": "cs-49ef4ebb-iso.png",
   "image": "cs-49ef4ebb.png",
   "image_size": [
    607,
@@ -415,11 +427,119 @@
   "rows": 2,
   "pitch_mm": 1.25,
   "row_pitch_mm": 1.25,
+  "thumb": "cs-a531963f-iso.png",
   "image": "cs-a531963f.png",
   "image_size": [
-   616,
-   351
-  ]
+   640,
+   210
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.1373,
+    0.4075
+   ],
+   "2": [
+    0.1978,
+    0.4075
+   ],
+   "3": [
+    0.2582,
+    0.4075
+   ],
+   "4": [
+    0.3187,
+    0.4075
+   ],
+   "5": [
+    0.3791,
+    0.4075
+   ],
+   "6": [
+    0.4396,
+    0.4075
+   ],
+   "7": [
+    0.5,
+    0.4075
+   ],
+   "8": [
+    0.5604,
+    0.4075
+   ],
+   "9": [
+    0.6209,
+    0.4075
+   ],
+   "10": [
+    0.6813,
+    0.4075
+   ],
+   "11": [
+    0.7418,
+    0.4075
+   ],
+   "12": [
+    0.8022,
+    0.4075
+   ],
+   "13": [
+    0.8627,
+    0.4075
+   ],
+   "14": [
+    0.1373,
+    0.5917
+   ],
+   "15": [
+    0.1978,
+    0.5917
+   ],
+   "16": [
+    0.2582,
+    0.5917
+   ],
+   "17": [
+    0.3187,
+    0.5917
+   ],
+   "18": [
+    0.3791,
+    0.5917
+   ],
+   "19": [
+    0.4396,
+    0.5917
+   ],
+   "20": [
+    0.5,
+    0.5917
+   ],
+   "21": [
+    0.5604,
+    0.5917
+   ],
+   "22": [
+    0.6209,
+    0.5917
+   ],
+   "23": [
+    0.6813,
+    0.5917
+   ],
+   "24": [
+    0.7418,
+    0.5917
+   ],
+   "25": [
+    0.8022,
+    0.5917
+   ],
+   "26": [
+    0.8627,
+    0.5917
+   ]
+  }
  },
  {
   "id": "cs-39c904ad",
@@ -431,11 +551,119 @@
   "rows": 2,
   "pitch_mm": 1.25,
   "row_pitch_mm": 1.25,
+  "thumb": "cs-39c904ad-iso.png",
   "image": "cs-39c904ad.png",
   "image_size": [
-   625,
-   250
-  ]
+   640,
+   163
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.3111,
+    0.438
+   ],
+   "2": [
+    0.3426,
+    0.438
+   ],
+   "3": [
+    0.3741,
+    0.438
+   ],
+   "4": [
+    0.4056,
+    0.438
+   ],
+   "5": [
+    0.437,
+    0.438
+   ],
+   "6": [
+    0.4685,
+    0.438
+   ],
+   "7": [
+    0.5,
+    0.438
+   ],
+   "8": [
+    0.5315,
+    0.438
+   ],
+   "9": [
+    0.563,
+    0.438
+   ],
+   "10": [
+    0.5944,
+    0.438
+   ],
+   "11": [
+    0.6259,
+    0.438
+   ],
+   "12": [
+    0.6574,
+    0.438
+   ],
+   "13": [
+    0.6889,
+    0.438
+   ],
+   "14": [
+    0.3111,
+    0.5616
+   ],
+   "15": [
+    0.3426,
+    0.5616
+   ],
+   "16": [
+    0.3741,
+    0.5616
+   ],
+   "17": [
+    0.4056,
+    0.5616
+   ],
+   "18": [
+    0.437,
+    0.5616
+   ],
+   "19": [
+    0.4685,
+    0.5616
+   ],
+   "20": [
+    0.5,
+    0.5616
+   ],
+   "21": [
+    0.5315,
+    0.5616
+   ],
+   "22": [
+    0.563,
+    0.5616
+   ],
+   "23": [
+    0.5944,
+    0.5616
+   ],
+   "24": [
+    0.6259,
+    0.5616
+   ],
+   "25": [
+    0.6574,
+    0.5616
+   ],
+   "26": [
+    0.6889,
+    0.5616
+   ]
+  }
  },
  {
   "id": "cs-e5e128c5",
@@ -447,11 +675,151 @@
   "rows": 2,
   "pitch_mm": 1.25,
   "row_pitch_mm": 1.25,
+  "thumb": "cs-e5e128c5-iso.png",
   "image": "cs-e5e128c5.png",
   "image_size": [
-   570,
-   349
-  ]
+   640,
+   178
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.118,
+    0.4141
+   ],
+   "2": [
+    0.1658,
+    0.4141
+   ],
+   "3": [
+    0.2135,
+    0.4141
+   ],
+   "4": [
+    0.2613,
+    0.4141
+   ],
+   "5": [
+    0.309,
+    0.4141
+   ],
+   "6": [
+    0.3568,
+    0.4141
+   ],
+   "7": [
+    0.4045,
+    0.4141
+   ],
+   "8": [
+    0.4523,
+    0.4141
+   ],
+   "9": [
+    0.5,
+    0.4141
+   ],
+   "10": [
+    0.5477,
+    0.4141
+   ],
+   "11": [
+    0.5955,
+    0.4141
+   ],
+   "12": [
+    0.6432,
+    0.4141
+   ],
+   "13": [
+    0.691,
+    0.4141
+   ],
+   "14": [
+    0.7387,
+    0.4141
+   ],
+   "15": [
+    0.7865,
+    0.4141
+   ],
+   "16": [
+    0.8342,
+    0.4141
+   ],
+   "17": [
+    0.882,
+    0.4141
+   ],
+   "18": [
+    0.118,
+    0.5857
+   ],
+   "19": [
+    0.1658,
+    0.5857
+   ],
+   "20": [
+    0.2135,
+    0.5857
+   ],
+   "21": [
+    0.2613,
+    0.5857
+   ],
+   "22": [
+    0.309,
+    0.5857
+   ],
+   "23": [
+    0.3568,
+    0.5857
+   ],
+   "24": [
+    0.4045,
+    0.5857
+   ],
+   "25": [
+    0.4523,
+    0.5857
+   ],
+   "26": [
+    0.5,
+    0.5857
+   ],
+   "27": [
+    0.5477,
+    0.5857
+   ],
+   "28": [
+    0.5955,
+    0.5857
+   ],
+   "29": [
+    0.6432,
+    0.5857
+   ],
+   "30": [
+    0.691,
+    0.5857
+   ],
+   "31": [
+    0.7387,
+    0.5857
+   ],
+   "32": [
+    0.7865,
+    0.5857
+   ],
+   "33": [
+    0.8342,
+    0.5857
+   ],
+   "34": [
+    0.882,
+    0.5857
+   ]
+  }
  },
  {
   "id": "cs-e1aaeff0",
@@ -463,11 +831,215 @@
   "rows": 2,
   "pitch_mm": 1.25,
   "row_pitch_mm": 1.25,
+  "thumb": "cs-e1aaeff0-iso.png",
   "image": "cs-e1aaeff0.png",
   "image_size": [
-   643,
-   343
-  ]
+   640,
+   143
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.0966,
+    0.4231
+   ],
+   "2": [
+    0.1302,
+    0.4231
+   ],
+   "3": [
+    0.1638,
+    0.4231
+   ],
+   "4": [
+    0.1974,
+    0.4231
+   ],
+   "5": [
+    0.231,
+    0.4231
+   ],
+   "6": [
+    0.2647,
+    0.4231
+   ],
+   "7": [
+    0.2983,
+    0.4231
+   ],
+   "8": [
+    0.3319,
+    0.4231
+   ],
+   "9": [
+    0.3655,
+    0.4231
+   ],
+   "10": [
+    0.3991,
+    0.4231
+   ],
+   "11": [
+    0.4328,
+    0.4231
+   ],
+   "12": [
+    0.4664,
+    0.4231
+   ],
+   "13": [
+    0.5,
+    0.4231
+   ],
+   "14": [
+    0.5336,
+    0.4231
+   ],
+   "15": [
+    0.5672,
+    0.4231
+   ],
+   "16": [
+    0.6009,
+    0.4231
+   ],
+   "17": [
+    0.6345,
+    0.4231
+   ],
+   "18": [
+    0.6681,
+    0.4231
+   ],
+   "19": [
+    0.7017,
+    0.4231
+   ],
+   "20": [
+    0.7353,
+    0.4231
+   ],
+   "21": [
+    0.769,
+    0.4231
+   ],
+   "22": [
+    0.8026,
+    0.4231
+   ],
+   "23": [
+    0.8362,
+    0.4231
+   ],
+   "24": [
+    0.8698,
+    0.4231
+   ],
+   "25": [
+    0.9034,
+    0.4231
+   ],
+   "26": [
+    0.0966,
+    0.5736
+   ],
+   "27": [
+    0.1302,
+    0.5736
+   ],
+   "28": [
+    0.1638,
+    0.5736
+   ],
+   "29": [
+    0.1974,
+    0.5736
+   ],
+   "30": [
+    0.231,
+    0.5736
+   ],
+   "31": [
+    0.2647,
+    0.5736
+   ],
+   "32": [
+    0.2983,
+    0.5736
+   ],
+   "33": [
+    0.3319,
+    0.5736
+   ],
+   "34": [
+    0.3655,
+    0.5736
+   ],
+   "35": [
+    0.3991,
+    0.5736
+   ],
+   "36": [
+    0.4328,
+    0.5736
+   ],
+   "37": [
+    0.4664,
+    0.5736
+   ],
+   "38": [
+    0.5,
+    0.5736
+   ],
+   "39": [
+    0.5336,
+    0.5736
+   ],
+   "40": [
+    0.5672,
+    0.5736
+   ],
+   "41": [
+    0.6009,
+    0.5736
+   ],
+   "42": [
+    0.6345,
+    0.5736
+   ],
+   "43": [
+    0.6681,
+    0.5736
+   ],
+   "44": [
+    0.7017,
+    0.5736
+   ],
+   "45": [
+    0.7353,
+    0.5736
+   ],
+   "46": [
+    0.769,
+    0.5736
+   ],
+   "47": [
+    0.8026,
+    0.5736
+   ],
+   "48": [
+    0.8362,
+    0.5736
+   ],
+   "49": [
+    0.8698,
+    0.5736
+   ],
+   "50": [
+    0.9034,
+    0.5736
+   ]
+  }
  },
  {
   "id": "cs-5b88b5da",
@@ -494,11 +1066,14 @@
   "mates": "ARF6-08-S-RA-TR",
   "prebuilt": true,
   "note": "Bought as a finished cable assembly; xx.x is its length in inches.",
+  "thumb": "cs-2502ea23-iso.png",
   "image": "cs-2502ea23.png",
   "image_size": [
-   277,
-   226
-  ]
+   640,
+   227
+  ],
+  "exit": "down",
+  "pin_at": {}
  },
  {
   "id": "cs-b7aea173",
@@ -554,5 +1129,917 @@
    289,
    288
   ]
+ },
+ {
+  "id": "dupont-f-1x1",
+  "model": "Dupont 2.54 mm, 1 way, female",
+  "pincount": 1,
+  "gender": "female",
+  "family": "Dupont 2.54",
+  "pitch_mm": 2.54,
+  "note": "Generic jumper-wire housing; made by many, so no part number.",
+  "thumb": "dupont-f-1x1-iso.png",
+  "image": "dupont-f-1x1.png",
+  "image_size": [
+   164,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.4992,
+    0.3052
+   ]
+  }
+ },
+ {
+  "id": "dupont-f-1x2",
+  "model": "Dupont 2.54 mm, 2 way, female",
+  "pincount": 2,
+  "gender": "female",
+  "family": "Dupont 2.54",
+  "pitch_mm": 2.54,
+  "note": "Generic jumper-wire housing; made by many, so no part number.",
+  "thumb": "dupont-f-1x2-iso.png",
+  "image": "dupont-f-1x2.png",
+  "image_size": [
+   269,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.3043,
+    0.3052
+   ],
+   "2": [
+    0.6968,
+    0.3052
+   ]
+  }
+ },
+ {
+  "id": "dupont-f-1x3",
+  "model": "Dupont 2.54 mm, 3 way, female",
+  "pincount": 3,
+  "gender": "female",
+  "family": "Dupont 2.54",
+  "pitch_mm": 2.54,
+  "note": "Generic jumper-wire housing; made by many, so no part number.",
+  "thumb": "dupont-f-1x3-iso.png",
+  "image": "dupont-f-1x3.png",
+  "image_size": [
+   375,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.2183,
+    0.3052
+   ],
+   "2": [
+    0.4998,
+    0.3052
+   ],
+   "3": [
+    0.7813,
+    0.3052
+   ]
+  }
+ },
+ {
+  "id": "dupont-f-1x4",
+  "model": "Dupont 2.54 mm, 4 way, female",
+  "pincount": 4,
+  "gender": "female",
+  "family": "Dupont 2.54",
+  "pitch_mm": 2.54,
+  "note": "Generic jumper-wire housing; made by many, so no part number.",
+  "thumb": "dupont-f-1x4-iso.png",
+  "image": "dupont-f-1x4.png",
+  "image_size": [
+   480,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.1706,
+    0.3052
+   ],
+   "2": [
+    0.3905,
+    0.3052
+   ],
+   "3": [
+    0.6104,
+    0.3052
+   ],
+   "4": [
+    0.8303,
+    0.3052
+   ]
+  }
+ },
+ {
+  "id": "dupont-f-1x5",
+  "model": "Dupont 2.54 mm, 5 way, female",
+  "pincount": 5,
+  "gender": "female",
+  "family": "Dupont 2.54",
+  "pitch_mm": 2.54,
+  "note": "Generic jumper-wire housing; made by many, so no part number.",
+  "thumb": "dupont-f-1x5-iso.png",
+  "image": "dupont-f-1x5.png",
+  "image_size": [
+   586,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.1397,
+    0.3052
+   ],
+   "2": [
+    0.3198,
+    0.3052
+   ],
+   "3": [
+    0.5,
+    0.3052
+   ],
+   "4": [
+    0.6801,
+    0.3052
+   ],
+   "5": [
+    0.8602,
+    0.3052
+   ]
+  }
+ },
+ {
+  "id": "dupont-f-1x6",
+  "model": "Dupont 2.54 mm, 6 way, female",
+  "pincount": 6,
+  "gender": "female",
+  "family": "Dupont 2.54",
+  "pitch_mm": 2.54,
+  "note": "Generic jumper-wire housing; made by many, so no part number.",
+  "thumb": "dupont-f-1x6-iso.png",
+  "image": "dupont-f-1x6.png",
+  "image_size": [
+   640,
+   593
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.1212,
+    0.3066
+   ],
+   "2": [
+    0.2727,
+    0.3066
+   ],
+   "3": [
+    0.4242,
+    0.3066
+   ],
+   "4": [
+    0.5758,
+    0.3066
+   ],
+   "5": [
+    0.7273,
+    0.3066
+   ],
+   "6": [
+    0.8788,
+    0.3066
+   ]
+  }
+ },
+ {
+  "id": "dupont-f-1x8",
+  "model": "Dupont 2.54 mm, 8 way, female",
+  "pincount": 8,
+  "gender": "female",
+  "family": "Dupont 2.54",
+  "pitch_mm": 2.54,
+  "note": "Generic jumper-wire housing; made by many, so no part number.",
+  "thumb": "dupont-f-1x8-iso.png",
+  "image": "dupont-f-1x8.png",
+  "image_size": [
+   640,
+   459
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.1023,
+    0.3129
+   ],
+   "2": [
+    0.2159,
+    0.3129
+   ],
+   "3": [
+    0.3295,
+    0.3129
+   ],
+   "4": [
+    0.4432,
+    0.3129
+   ],
+   "5": [
+    0.5568,
+    0.3129
+   ],
+   "6": [
+    0.6705,
+    0.3129
+   ],
+   "7": [
+    0.7841,
+    0.3129
+   ],
+   "8": [
+    0.8977,
+    0.3129
+   ]
+  }
+ },
+ {
+  "id": "dupont-f-1x10",
+  "model": "Dupont 2.54 mm, 10 way, female",
+  "pincount": 10,
+  "gender": "female",
+  "family": "Dupont 2.54",
+  "pitch_mm": 2.54,
+  "note": "Generic jumper-wire housing; made by many, so no part number.",
+  "thumb": "dupont-f-1x10-iso.png",
+  "image": "dupont-f-1x10.png",
+  "image_size": [
+   640,
+   379
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.0909,
+    0.3185
+   ],
+   "2": [
+    0.1818,
+    0.3185
+   ],
+   "3": [
+    0.2727,
+    0.3185
+   ],
+   "4": [
+    0.3636,
+    0.3185
+   ],
+   "5": [
+    0.4545,
+    0.3185
+   ],
+   "6": [
+    0.5455,
+    0.3185
+   ],
+   "7": [
+    0.6364,
+    0.3185
+   ],
+   "8": [
+    0.7273,
+    0.3185
+   ],
+   "9": [
+    0.8182,
+    0.3185
+   ],
+   "10": [
+    0.9091,
+    0.3185
+   ]
+  }
+ },
+ {
+  "id": "dupont-m-1x1",
+  "model": "Dupont 2.54 mm, 1 way, male",
+  "pincount": 1,
+  "gender": "male",
+  "family": "Dupont 2.54",
+  "pitch_mm": 2.54,
+  "note": "Generic jumper-wire housing; made by many, so no part number.",
+  "thumb": "dupont-m-1x1-iso.png",
+  "image": "dupont-m-1x1.png",
+  "image_size": [
+   132,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.5003,
+    0.5
+   ]
+  }
+ },
+ {
+  "id": "dupont-m-1x2",
+  "model": "Dupont 2.54 mm, 2 way, male",
+  "pincount": 2,
+  "gender": "male",
+  "family": "Dupont 2.54",
+  "pitch_mm": 2.54,
+  "note": "Generic jumper-wire housing; made by many, so no part number.",
+  "thumb": "dupont-m-1x2-iso.png",
+  "image": "dupont-m-1x2.png",
+  "image_size": [
+   206,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.3206,
+    0.5
+   ],
+   "2": [
+    0.6793,
+    0.5
+   ]
+  }
+ },
+ {
+  "id": "dupont-m-1x3",
+  "model": "Dupont 2.54 mm, 3 way, male",
+  "pincount": 3,
+  "gender": "male",
+  "family": "Dupont 2.54",
+  "pitch_mm": 2.54,
+  "note": "Generic jumper-wire housing; made by many, so no part number.",
+  "thumb": "dupont-m-1x3-iso.png",
+  "image": "dupont-m-1x3.png",
+  "image_size": [
+   280,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.2358,
+    0.5
+   ],
+   "2": [
+    0.4997,
+    0.5
+   ],
+   "3": [
+    0.7636,
+    0.5
+   ]
+  }
+ },
+ {
+  "id": "dupont-m-1x4",
+  "model": "Dupont 2.54 mm, 4 way, male",
+  "pincount": 4,
+  "gender": "male",
+  "family": "Dupont 2.54",
+  "pitch_mm": 2.54,
+  "note": "Generic jumper-wire housing; made by many, so no part number.",
+  "thumb": "dupont-m-1x4-iso.png",
+  "image": "dupont-m-1x4.png",
+  "image_size": [
+   354,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.1865,
+    0.5
+   ],
+   "2": [
+    0.3953,
+    0.5
+   ],
+   "3": [
+    0.604,
+    0.5
+   ],
+   "4": [
+    0.8127,
+    0.5
+   ]
+  }
+ },
+ {
+  "id": "dupont-m-1x5",
+  "model": "Dupont 2.54 mm, 5 way, male",
+  "pincount": 5,
+  "gender": "male",
+  "family": "Dupont 2.54",
+  "pitch_mm": 2.54,
+  "note": "Generic jumper-wire housing; made by many, so no part number.",
+  "thumb": "dupont-m-1x5-iso.png",
+  "image": "dupont-m-1x5.png",
+  "image_size": [
+   428,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.1543,
+    0.5
+   ],
+   "2": [
+    0.3269,
+    0.5
+   ],
+   "3": [
+    0.4996,
+    0.5
+   ],
+   "4": [
+    0.6722,
+    0.5
+   ],
+   "5": [
+    0.8449,
+    0.5
+   ]
+  }
+ },
+ {
+  "id": "dupont-m-1x6",
+  "model": "Dupont 2.54 mm, 6 way, male",
+  "pincount": 6,
+  "gender": "male",
+  "family": "Dupont 2.54",
+  "pitch_mm": 2.54,
+  "note": "Generic jumper-wire housing; made by many, so no part number.",
+  "thumb": "dupont-m-1x6-iso.png",
+  "image": "dupont-m-1x6.png",
+  "image_size": [
+   502,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.1315,
+    0.5
+   ],
+   "2": [
+    0.2787,
+    0.5
+   ],
+   "3": [
+    0.4259,
+    0.5
+   ],
+   "4": [
+    0.5731,
+    0.5
+   ],
+   "5": [
+    0.7203,
+    0.5
+   ],
+   "6": [
+    0.8675,
+    0.5
+   ]
+  }
+ },
+ {
+  "id": "dupont-m-1x8",
+  "model": "Dupont 2.54 mm, 8 way, male",
+  "pincount": 8,
+  "gender": "male",
+  "family": "Dupont 2.54",
+  "pitch_mm": 2.54,
+  "note": "Generic jumper-wire housing; made by many, so no part number.",
+  "thumb": "dupont-m-1x8-iso.png",
+  "image": "dupont-m-1x8.png",
+  "image_size": [
+   640,
+   631
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.1023,
+    0.4999
+   ],
+   "2": [
+    0.2159,
+    0.4999
+   ],
+   "3": [
+    0.3295,
+    0.4999
+   ],
+   "4": [
+    0.4432,
+    0.4999
+   ],
+   "5": [
+    0.5568,
+    0.4999
+   ],
+   "6": [
+    0.6705,
+    0.4999
+   ],
+   "7": [
+    0.7841,
+    0.4999
+   ],
+   "8": [
+    0.8977,
+    0.4999
+   ]
+  }
+ },
+ {
+  "id": "dupont-m-1x10",
+  "model": "Dupont 2.54 mm, 10 way, male",
+  "pincount": 10,
+  "gender": "male",
+  "family": "Dupont 2.54",
+  "pitch_mm": 2.54,
+  "note": "Generic jumper-wire housing; made by many, so no part number.",
+  "thumb": "dupont-m-1x10-iso.png",
+  "image": "dupont-m-1x10.png",
+  "image_size": [
+   640,
+   516
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.0909,
+    0.5003
+   ],
+   "2": [
+    0.1818,
+    0.5003
+   ],
+   "3": [
+    0.2727,
+    0.5003
+   ],
+   "4": [
+    0.3636,
+    0.5003
+   ],
+   "5": [
+    0.4545,
+    0.5003
+   ],
+   "6": [
+    0.5455,
+    0.5003
+   ],
+   "7": [
+    0.6364,
+    0.5003
+   ],
+   "8": [
+    0.7273,
+    0.5003
+   ],
+   "9": [
+    0.8182,
+    0.5003
+   ],
+   "10": [
+    0.9091,
+    0.5003
+   ]
+  }
+ },
+ {
+  "id": "dupont-f-2x3",
+  "model": "Dupont 2.54 mm, 2 x 3 way, female",
+  "pincount": 6,
+  "gender": "female",
+  "family": "Dupont 2.54",
+  "rows": 2,
+  "pitch_mm": 2.54,
+  "row_pitch_mm": 2.54,
+  "note": "Generic jumper-wire housing, seen end on; made by many, so no part number.",
+  "thumb": "dupont-f-2x3-iso.png",
+  "image": "dupont-f-2x3.png",
+  "image_size": [
+   640,
+   446
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.197,
+    0.2826
+   ],
+   "2": [
+    0.197,
+    0.7175
+   ],
+   "3": [
+    0.5,
+    0.2826
+   ],
+   "4": [
+    0.5,
+    0.7175
+   ],
+   "5": [
+    0.803,
+    0.2826
+   ],
+   "6": [
+    0.803,
+    0.7175
+   ]
+  }
+ },
+ {
+  "id": "dupont-f-2x4",
+  "model": "Dupont 2.54 mm, 2 x 4 way, female",
+  "pincount": 8,
+  "gender": "female",
+  "family": "Dupont 2.54",
+  "rows": 2,
+  "pitch_mm": 2.54,
+  "row_pitch_mm": 2.54,
+  "note": "Generic jumper-wire housing, seen end on; made by many, so no part number.",
+  "thumb": "dupont-f-2x4-iso.png",
+  "image": "dupont-f-2x4.png",
+  "image_size": [
+   640,
+   349
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.1591,
+    0.2917
+   ],
+   "2": [
+    0.1591,
+    0.7085
+   ],
+   "3": [
+    0.3864,
+    0.2917
+   ],
+   "4": [
+    0.3864,
+    0.7085
+   ],
+   "5": [
+    0.6136,
+    0.2917
+   ],
+   "6": [
+    0.6136,
+    0.7085
+   ],
+   "7": [
+    0.8409,
+    0.2917
+   ],
+   "8": [
+    0.8409,
+    0.7085
+   ]
+  }
+ },
+ {
+  "id": "dupont-f-2x5",
+  "model": "Dupont 2.54 mm, 2 x 5 way, female",
+  "pincount": 10,
+  "gender": "female",
+  "family": "Dupont 2.54",
+  "rows": 2,
+  "pitch_mm": 2.54,
+  "row_pitch_mm": 2.54,
+  "note": "Generic jumper-wire housing, seen end on; made by many, so no part number.",
+  "thumb": "dupont-f-2x5-iso.png",
+  "image": "dupont-f-2x5.png",
+  "image_size": [
+   640,
+   291
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.1364,
+    0.2999
+   ],
+   "2": [
+    0.1364,
+    0.6998
+   ],
+   "3": [
+    0.3182,
+    0.2999
+   ],
+   "4": [
+    0.3182,
+    0.6998
+   ],
+   "5": [
+    0.5,
+    0.2999
+   ],
+   "6": [
+    0.5,
+    0.6998
+   ],
+   "7": [
+    0.6818,
+    0.2999
+   ],
+   "8": [
+    0.6818,
+    0.6998
+   ],
+   "9": [
+    0.8636,
+    0.2999
+   ],
+   "10": [
+    0.8636,
+    0.6998
+   ]
+  }
+ },
+ {
+  "id": "dupont-m-2x3",
+  "model": "Dupont 2.54 mm, 2 x 3 way, male",
+  "pincount": 6,
+  "gender": "male",
+  "family": "Dupont 2.54",
+  "rows": 2,
+  "pitch_mm": 2.54,
+  "row_pitch_mm": 2.54,
+  "note": "Generic jumper-wire housing, seen end on; made by many, so no part number.",
+  "thumb": "dupont-m-2x3-iso.png",
+  "image": "dupont-m-2x3.png",
+  "image_size": [
+   640,
+   446
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.197,
+    0.2826
+   ],
+   "2": [
+    0.197,
+    0.7175
+   ],
+   "3": [
+    0.5,
+    0.2826
+   ],
+   "4": [
+    0.5,
+    0.7175
+   ],
+   "5": [
+    0.803,
+    0.2826
+   ],
+   "6": [
+    0.803,
+    0.7175
+   ]
+  }
+ },
+ {
+  "id": "dupont-m-2x4",
+  "model": "Dupont 2.54 mm, 2 x 4 way, male",
+  "pincount": 8,
+  "gender": "male",
+  "family": "Dupont 2.54",
+  "rows": 2,
+  "pitch_mm": 2.54,
+  "row_pitch_mm": 2.54,
+  "note": "Generic jumper-wire housing, seen end on; made by many, so no part number.",
+  "thumb": "dupont-m-2x4-iso.png",
+  "image": "dupont-m-2x4.png",
+  "image_size": [
+   640,
+   349
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.1591,
+    0.2917
+   ],
+   "2": [
+    0.1591,
+    0.7085
+   ],
+   "3": [
+    0.3864,
+    0.2917
+   ],
+   "4": [
+    0.3864,
+    0.7085
+   ],
+   "5": [
+    0.6136,
+    0.2917
+   ],
+   "6": [
+    0.6136,
+    0.7085
+   ],
+   "7": [
+    0.8409,
+    0.2917
+   ],
+   "8": [
+    0.8409,
+    0.7085
+   ]
+  }
+ },
+ {
+  "id": "dupont-m-2x5",
+  "model": "Dupont 2.54 mm, 2 x 5 way, male",
+  "pincount": 10,
+  "gender": "male",
+  "family": "Dupont 2.54",
+  "rows": 2,
+  "pitch_mm": 2.54,
+  "row_pitch_mm": 2.54,
+  "note": "Generic jumper-wire housing, seen end on; made by many, so no part number.",
+  "thumb": "dupont-m-2x5-iso.png",
+  "image": "dupont-m-2x5.png",
+  "image_size": [
+   640,
+   291
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.1364,
+    0.2999
+   ],
+   "2": [
+    0.1364,
+    0.6998
+   ],
+   "3": [
+    0.3182,
+    0.2999
+   ],
+   "4": [
+    0.3182,
+    0.6998
+   ],
+   "5": [
+    0.5,
+    0.2999
+   ],
+   "6": [
+    0.5,
+    0.6998
+   ],
+   "7": [
+    0.6818,
+    0.2999
+   ],
+   "8": [
+    0.6818,
+    0.6998
+   ],
+   "9": [
+    0.8636,
+    0.2999
+   ],
+   "10": [
+    0.8636,
+    0.6998
+   ]
+  }
  }
 ]

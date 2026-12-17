@@ -7,6 +7,8 @@
 #   pins, rows, pitch_mm, row_pitch_mm
 #   terminal, mates   the crimp terminal and the mating part, where known
 #   prebuilt      true if the harness cannot be made by hand: it is bought as a finished cable assembly
+#   draw          dupont: no model, drawn from the standard dimensions (with gender: male | female)
+#   mark_pins     false: draw it but place no pins (a finished cable shown whole)
 #   photo         a picture to show until there is a model to draw from
 #   view          top/bottom/front/back/left/right in the model's axes (or "vx,vy,vz/ux,uy,uz")
 #   turns         quarter turns clockwise of the picture, so the cable leaves towards `exit`
@@ -41,19 +43,63 @@ connectors:
 - {id: cs-49ef4ebb, model: "Micro-Lock Plus 1.25 mm, 3 circuits, receptacle", maker: Molex, part: 505565-0301, family: "Micro-Lock Plus 1.25",
    pins: 3, pitch_mm: 1.25, terminal: "", mates: "214525 / 505567 / 505568", view: bottom, pin1: right, pin_y: 0.7, exit: down, photo: examples/move-iiia/assets/connectors/cs-49ef4ebb-housing.png}
 - {id: cs-a531963f, model: "Gecko 1.25 mm, 26 contacts, cable housing with latches", maker: Harwin, part: G125-2042696L0, family: "Gecko G125",
-   pins: 26, rows: 2, pitch_mm: 1.25, row_pitch_mm: 1.25, looking: along, view: front, exit: down, photo: examples/move-iiia/assets/connectors/cs-a531963f-housing.png}
+   pins: 26, rows: 2, pitch_mm: 1.25, row_pitch_mm: 1.25, looking: along, view: top, exit: down, photo: examples/move-iiia/assets/connectors/cs-a531963f-housing.png}
 - {id: cs-39c904ad, model: "Gecko 1.25 mm, 26 contacts, panel mount", maker: Harwin, part: G125-2242696F5, family: "Gecko G125",
    pins: 26, rows: 2, pitch_mm: 1.25, row_pitch_mm: 1.25, looking: along, view: front, exit: down, photo: examples/move-iiia/assets/connectors/cs-39c904ad-housing.png}
 - {id: cs-e5e128c5, model: "Gecko 1.25 mm, 34 contacts, cable housing with latches", maker: Harwin, part: G125-2043496L0, family: "Gecko G125",
-   pins: 34, rows: 2, pitch_mm: 1.25, row_pitch_mm: 1.25, looking: along, view: front, exit: down, photo: examples/move-iiia/assets/connectors/cs-e5e128c5-housing.png}
+   pins: 34, rows: 2, pitch_mm: 1.25, row_pitch_mm: 1.25, looking: along, view: top, exit: down, photo: examples/move-iiia/assets/connectors/cs-e5e128c5-housing.png}
 - {id: cs-e1aaeff0, model: "Gecko 1.25 mm, 50 contacts, cable housing with latches", maker: Harwin, part: G125-2045096L0, family: "Gecko G125",
-   pins: 50, rows: 2, pitch_mm: 1.25, row_pitch_mm: 1.25, looking: along, view: front, exit: down, photo: examples/move-iiia/assets/connectors/cs-e1aaeff0-housing.png}
+   pins: 50, rows: 2, pitch_mm: 1.25, row_pitch_mm: 1.25, looking: along, view: top, exit: down, photo: examples/move-iiia/assets/connectors/cs-e1aaeff0-housing.png}
 - {id: cs-5b88b5da, model: "AcceleRate cable, 2 differential pairs", maker: Samtec, family: AcceleRate, pins: 4, prebuilt: true,
    mates: AMF6-02-S-RA-TR, note: "Bought as a finished cable assembly; its part number is not known yet.", photo: examples/move-iiia/assets/connectors/cs-5b88b5da-housing.png}
-- {id: cs-2502ea23, model: "AcceleRate cable, 8 differential pairs", maker: Samtec, part: ARC6-08-xx.x-LU-LU-3-1, family: AcceleRate, pins: 16, prebuilt: true,
+- {id: cs-2502ea23, model: "AcceleRate cable, 8 differential pairs", maker: Samtec, part: ARC6-08-xx.x-LU-LU-3-1, file: ARC6-08-12.0-LU-LU-3-1.stp, view: front, mark_pins: false, family: AcceleRate, pins: 16, prebuilt: true,
    mates: ARF6-08-S-RA-TR, note: "Bought as a finished cable assembly; xx.x is its length in inches.", photo: examples/move-iiia/assets/connectors/cs-2502ea23-housing.png}
 - {id: cs-b7aea173, model: "MMCX, right angle", family: RF coax, pins: 1, photo: examples/move-iiia/assets/connectors/cs-b7aea173-housing.png}
 - {id: cs-5ab04926, model: "MMCX, straight", family: RF coax, pins: 1, photo: examples/move-iiia/assets/connectors/cs-5ab04926-housing.png}
 - {id: cs-e8944dec, model: "MCX, right angle", family: RF coax, pins: 1, photo: examples/move-iiia/assets/connectors/cs-e8944dec-housing.png}
 - {id: cs-edd06fbe, model: "MCX, straight", family: RF coax, pins: 1, photo: examples/move-iiia/assets/connectors/cs-edd06fbe-housing.png}
 - {id: cs-71554b88, model: "UMRF", family: RF coax, pins: 1, photo: examples/move-iiia/assets/connectors/cs-71554b88-housing.png}
+- {id: dupont-f-1x1, model: "Dupont 2.54 mm, 1 way, female", family: "Dupont 2.54", draw: dupont, gender: female,
+   pins: 1, pitch_mm: 2.54, exit: down, note: "Generic jumper-wire housing; made by many, so no part number."}
+- {id: dupont-f-1x2, model: "Dupont 2.54 mm, 2 way, female", family: "Dupont 2.54", draw: dupont, gender: female,
+   pins: 2, pitch_mm: 2.54, exit: down, note: "Generic jumper-wire housing; made by many, so no part number."}
+- {id: dupont-f-1x3, model: "Dupont 2.54 mm, 3 way, female", family: "Dupont 2.54", draw: dupont, gender: female,
+   pins: 3, pitch_mm: 2.54, exit: down, note: "Generic jumper-wire housing; made by many, so no part number."}
+- {id: dupont-f-1x4, model: "Dupont 2.54 mm, 4 way, female", family: "Dupont 2.54", draw: dupont, gender: female,
+   pins: 4, pitch_mm: 2.54, exit: down, note: "Generic jumper-wire housing; made by many, so no part number."}
+- {id: dupont-f-1x5, model: "Dupont 2.54 mm, 5 way, female", family: "Dupont 2.54", draw: dupont, gender: female,
+   pins: 5, pitch_mm: 2.54, exit: down, note: "Generic jumper-wire housing; made by many, so no part number."}
+- {id: dupont-f-1x6, model: "Dupont 2.54 mm, 6 way, female", family: "Dupont 2.54", draw: dupont, gender: female,
+   pins: 6, pitch_mm: 2.54, exit: down, note: "Generic jumper-wire housing; made by many, so no part number."}
+- {id: dupont-f-1x8, model: "Dupont 2.54 mm, 8 way, female", family: "Dupont 2.54", draw: dupont, gender: female,
+   pins: 8, pitch_mm: 2.54, exit: down, note: "Generic jumper-wire housing; made by many, so no part number."}
+- {id: dupont-f-1x10, model: "Dupont 2.54 mm, 10 way, female", family: "Dupont 2.54", draw: dupont, gender: female,
+   pins: 10, pitch_mm: 2.54, exit: down, note: "Generic jumper-wire housing; made by many, so no part number."}
+- {id: dupont-m-1x1, model: "Dupont 2.54 mm, 1 way, male", family: "Dupont 2.54", draw: dupont, gender: male,
+   pins: 1, pitch_mm: 2.54, exit: down, note: "Generic jumper-wire housing; made by many, so no part number."}
+- {id: dupont-m-1x2, model: "Dupont 2.54 mm, 2 way, male", family: "Dupont 2.54", draw: dupont, gender: male,
+   pins: 2, pitch_mm: 2.54, exit: down, note: "Generic jumper-wire housing; made by many, so no part number."}
+- {id: dupont-m-1x3, model: "Dupont 2.54 mm, 3 way, male", family: "Dupont 2.54", draw: dupont, gender: male,
+   pins: 3, pitch_mm: 2.54, exit: down, note: "Generic jumper-wire housing; made by many, so no part number."}
+- {id: dupont-m-1x4, model: "Dupont 2.54 mm, 4 way, male", family: "Dupont 2.54", draw: dupont, gender: male,
+   pins: 4, pitch_mm: 2.54, exit: down, note: "Generic jumper-wire housing; made by many, so no part number."}
+- {id: dupont-m-1x5, model: "Dupont 2.54 mm, 5 way, male", family: "Dupont 2.54", draw: dupont, gender: male,
+   pins: 5, pitch_mm: 2.54, exit: down, note: "Generic jumper-wire housing; made by many, so no part number."}
+- {id: dupont-m-1x6, model: "Dupont 2.54 mm, 6 way, male", family: "Dupont 2.54", draw: dupont, gender: male,
+   pins: 6, pitch_mm: 2.54, exit: down, note: "Generic jumper-wire housing; made by many, so no part number."}
+- {id: dupont-m-1x8, model: "Dupont 2.54 mm, 8 way, male", family: "Dupont 2.54", draw: dupont, gender: male,
+   pins: 8, pitch_mm: 2.54, exit: down, note: "Generic jumper-wire housing; made by many, so no part number."}
+- {id: dupont-m-1x10, model: "Dupont 2.54 mm, 10 way, male", family: "Dupont 2.54", draw: dupont, gender: male,
+   pins: 10, pitch_mm: 2.54, exit: down, note: "Generic jumper-wire housing; made by many, so no part number."}
+- {id: dupont-f-2x3, model: "Dupont 2.54 mm, 2 x 3 way, female", family: "Dupont 2.54", draw: dupont, gender: female,
+   pins: 6, rows: 2, pitch_mm: 2.54, row_pitch_mm: 2.54, numbering: zigzag, note: "Generic jumper-wire housing, seen end on; made by many, so no part number."}
+- {id: dupont-f-2x4, model: "Dupont 2.54 mm, 2 x 4 way, female", family: "Dupont 2.54", draw: dupont, gender: female,
+   pins: 8, rows: 2, pitch_mm: 2.54, row_pitch_mm: 2.54, numbering: zigzag, note: "Generic jumper-wire housing, seen end on; made by many, so no part number."}
+- {id: dupont-f-2x5, model: "Dupont 2.54 mm, 2 x 5 way, female", family: "Dupont 2.54", draw: dupont, gender: female,
+   pins: 10, rows: 2, pitch_mm: 2.54, row_pitch_mm: 2.54, numbering: zigzag, note: "Generic jumper-wire housing, seen end on; made by many, so no part number."}
+- {id: dupont-m-2x3, model: "Dupont 2.54 mm, 2 x 3 way, male", family: "Dupont 2.54", draw: dupont, gender: male,
+   pins: 6, rows: 2, pitch_mm: 2.54, row_pitch_mm: 2.54, numbering: zigzag, note: "Generic jumper-wire housing, seen end on; made by many, so no part number."}
+- {id: dupont-m-2x4, model: "Dupont 2.54 mm, 2 x 4 way, male", family: "Dupont 2.54", draw: dupont, gender: male,
+   pins: 8, rows: 2, pitch_mm: 2.54, row_pitch_mm: 2.54, numbering: zigzag, note: "Generic jumper-wire housing, seen end on; made by many, so no part number."}
+- {id: dupont-m-2x5, model: "Dupont 2.54 mm, 2 x 5 way, male", family: "Dupont 2.54", draw: dupont, gender: male,
+   pins: 10, rows: 2, pitch_mm: 2.54, row_pitch_mm: 2.54, numbering: zigzag, note: "Generic jumper-wire housing, seen end on; made by many, so no part number."}

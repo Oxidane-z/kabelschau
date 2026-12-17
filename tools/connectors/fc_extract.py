@@ -5,6 +5,7 @@ the visible edges after hidden-line removal, as polylines in the picture's own x
 
 Parameters come in environment variables, because FreeCADCmd's own argument handling gets in the way:
     KP_IN     the model (.stp/.step/.igs/.brep)
+    KP_BOXES  instead of KP_IN: boxes to add (+) and cut away (-), "+x,y,z,dx,dy,dz;-..."
     KP_OUT    the JSON file to write
     KP_VIEWS  "name=vx,vy,vz/ux,uy,uz;..." - for each view, the direction from the part towards the
               viewer and the direction that is up in the picture
@@ -44,8 +45,16 @@ def polylines(shape, deflection):
 
 
 def main():
-    shape = Part.Shape()
-    shape.read(os.environ["KP_IN"])
+    if os.environ.get("KP_BOXES"):                     # a connector described as boxes: "+x,y,z,dx,dy,dz;-..."
+        shape = None
+        for item in os.environ["KP_BOXES"].split(";"):
+            x, y, z, dx, dy, dz = [float(v) for v in item[1:].split(",")]
+            box = Part.makeBox(dx, dy, dz, App.Vector(x, y, z))
+            shape = box if shape is None else (shape.fuse(box) if item[0] == "+" else shape.cut(box))
+        shape = shape.removeSplitter()
+    else:
+        shape = Part.Shape()
+        shape.read(os.environ["KP_IN"])
     if shape.isNull():
         App.Console.PrintError("KP_ERR empty model\n")
         return

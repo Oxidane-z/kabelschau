@@ -1,10 +1,5 @@
 # Kabelschau
 
-Wiring-harness diagrams as SVG, from a YAML cable list. Pure Python — no Graphviz.
-
-The name: *Kabel* is cable, *Schau* is a show or a look, and said aloud it is close to *Kabeljau*,
-the cod, which is why the mascot is a fish.
-
 Kabelschau draws each connector as a schematic socket with its mating plug, and each cable as a
 bundle of parallel wires:
 

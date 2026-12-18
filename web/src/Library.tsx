@@ -1,7 +1,12 @@
-import { useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { type Doc, type Exit, type Style, addStyle, patchStyle, removeStyle } from './doc'
-import { BUILTIN, type Builtin, fromBuiltin, isoOf, partOf, libraryFromYaml, libraryToYaml, readImage, withStyle } from './shelf'
+import { BUILTIN, type Builtin, fromBuiltin, isoFor, isoOf, libraryFromYaml, libraryToYaml, readImage, withStyle } from './shelf'
 import { download } from './store'
+import { Icon } from './Icons'
+import {
+  EMPTY_QUERY, FamilyBrowser, FinderBar, FinderEmpty, type FinderQuery, FinderRow, FinderSection,
+  differs, finderKeys, isActive, matches, modelItem,
+} from './Finder'
 
 /** The connector library: models with a picture and the position of every pin on it. */
 export function Library({ doc, commit, onClose, say, mine, setMine }: {
@@ -44,23 +49,70 @@ export function Library({ doc, commit, onClose, say, mine, setMine }: {
   const placed = pins.filter(p => style?.pin_at?.[p]).length
 
   // take a model off a shelf into this design
-  const take = (s: Style) => { commit(withStyle(doc, s)); setId(s.id); setPin('1') }
+  const select = (sid: string) => { setId(sid); setPin('1') }
+  const take = (s: Style) => { commit(withStyle(doc, s)); select(s.id) }
   const takeBuiltin = async (b: Builtin) => take(await fromBuiltin(b))
+  const same = (a: Style, b: Style) => JSON.stringify(a) === JSON.stringify(b)
+  // A model the design already has is opened, not taken again: its copy may have been changed here.
+  const pickBuiltin = (b: Builtin) => (doc.styles.some(s => s.id === b.id) ? select(b.id) : void takeBuiltin(b))
+  const takeMine = (s: Style) => {
+    const copy = doc.styles.find(x => x.id === s.id)
+    if (!copy) return take(s)
+    if (same(copy, s)) return select(s.id)
+    const name = copy.model || copy.id
+    if (window.confirm(`“${name}” is already in this design, and differs from the one in your library.\n\nReplace the design's copy with the one from your library?`)) take(s)
+    else select(s.id)
+  }
   const keep = () => {
     if (!style) return
+    const had = mine.some(s => s.id === style.id)
     setMine([...mine.filter(s => s.id !== style.id), style])
-    say(`${style.model || style.id} is in your library, for any design in this browser.`)
+    say(had
+      ? `${style.model || style.id} is updated in your library.`
+      : `${style.model || style.id} is in your library, for any design in this browser.`)
   }
   const importLib = async (f: File | undefined) => {
     if (!f) return
     try {
       const got = libraryFromYaml(await f.text())
       if (!got.length) return say(`${f.name} has no connector models in it.`)
-      setMine([...mine.filter(s => !got.some(g => g.id === s.id)), ...got])
-      say(`Added ${got.length} model${got.length > 1 ? 's' : ''} to your library.`)
+      // models of yours that the file would overwrite with something different are asked about first
+      const clash = got.filter(g => mine.some(s => s.id === g.id && !same(s, g)))
+      const skip = clash.length > 0 && !window.confirm(
+        `${clash.length} model${clash.length > 1 ? 's' : ''} in ${f.name} would replace ${clash.length > 1 ? 'models' : 'a model'} already in your library:\n\n`
+        + `${clash.slice(0, 8).map(g => `• ${g.model || g.id}`).join('\n')}${clash.length > 8 ? '\n…' : ''}\n\nReplace ${clash.length > 1 ? 'them' : 'it'}? Cancel keeps yours and adds only the rest.`)
+      const add = skip ? got.filter(g => !clash.includes(g)) : got
+      if (!add.length) return say('Nothing added: your library was left as it is.')
+      setMine([...mine.filter(s => !add.some(g => g.id === s.id)), ...add])
+      say(`Added ${add.length} model${add.length > 1 ? 's' : ''} to your library${skip ? `, kept ${clash.length} of yours` : ''}.`)
     } catch { say(`Could not read ${f.name}.`) }
   }
-  const inDesign = (sid: string) => doc.styles.some(s => s.id === sid)
+
+  // the model list: what is in the design, on your shelf and built in, narrowed by one search
+  const [query, setQuery] = useState<FinderQuery>(EMPTY_QUERY)
+  const shelves = useMemo(() => {
+    const inDesign = new Map(doc.styles.map(s => [s.id, s]))
+    const design = doc.styles.map(s => {
+      const b = BUILTIN.find(x => x.id === s.id), iso = isoFor(s)
+      return modelItem('design', s, { img: iso ?? s.image, drawn: !!iso, tag: !b ? 'custom' : differs(s, b) ? 'edited' : undefined })
+    })
+    const own = mine.map(s => {
+      const copy = inDesign.get(s.id), iso = isoFor(s)
+      return modelItem('mine', s, { img: iso ?? s.image, drawn: !!iso, inDesign: !!copy,
+        note: copy ? (same(copy, s) ? 'in design' : 'in design, differs') : undefined })
+    })
+    const builtin = BUILTIN.map(b => {
+      const copy = inDesign.get(b.id)
+      return modelItem('builtin', b, { img: b.iso ?? b.url, drawn: true, inDesign: !!copy,
+        note: copy ? (differs(copy, b) ? 'in design, edited' : 'in design') : undefined })
+    })
+    return { design, own, builtin }
+  }, [doc.styles, mine])
+  const active = isActive(query)
+  const design = shelves.design.filter(it => matches(it, query))
+  const own = shelves.own.filter(it => matches(it, query))
+  const found = useMemo(() => shelves.builtin.filter(it => matches(it, query)).length, [shelves, query])
+  const count = design.length + own.length + found
 
   return (
     <div className="modal-back" onPointerDown={e => { if (e.target === e.currentTarget) onClose() }}>
@@ -70,41 +122,48 @@ export function Library({ doc, commit, onClose, say, mine, setMine }: {
           <button onClick={onClose}>Done</button>
         </header>
         <div className="lib">
-          <nav>
-            <h5>In this design</h5>
-            {doc.styles.map(s => (
-              <button key={s.id} className={s.id === id ? 'on' : ''} onClick={() => { setId(s.id); setPin('1') }}>
-                {isoOf(s.id) ?? s.image ? <img src={isoOf(s.id) ?? s.image} alt="" /> : <span className="noimg" />}
-                <span>{s.model || s.id}<small>{s.pincount ?? '?'} pins</small></span>
-              </button>
-            ))}
-            <button className="add" onClick={() => { const [d, sid] = addStyle(doc); commit(d); setId(sid); setPin('1') }}>
-              + New model
-            </button>
-            <h5>My library</h5>
-            {mine.length === 0 && <p className="muted">Empty. Save a model here to use it in other designs.</p>}
-            {mine.map(s => (
-              <div key={s.id} className="shelf">
-                <button onClick={() => take(s)} title="Add to this design">
-                  {s.image ? <img src={s.image} alt="" /> : <span className="noimg" />}
-                  <span>{s.model || s.id}<small>{s.pincount ?? '?'} pins{inDesign(s.id) ? ' · in design' : ''}</small></span>
-                </button>
-                <button className="x" title="Remove from my library" onClick={() => setMine(mine.filter(x => x.id !== s.id))}>×</button>
-              </div>
-            ))}
-            <div className="row">
-              <button onClick={() => libFile.current?.click()}>Import…</button>
-              <button disabled={!mine.length} onClick={() => download('kabelschau-library.yaml', libraryToYaml(mine), 'text/yaml')}>Export</button>
+          <nav className="fd fd-nav" aria-label="Connector models" data-fd-scope>
+            <FinderBar query={query} onChange={setQuery} count={count} label="Search connector models" />
+            <div className="fd-list" onKeyDown={finderKeys}>
+              <FinderSection title="In this design" count={design.length}>
+                <ul className="fd-items">
+                  {design.map(it => (
+                    <FinderRow key={it.key} item={it} mode="pick" selected={it.id === id} hint="Edit this model"
+                               onActivate={() => select(it.id)} />
+                  ))}
+                </ul>
+                <div className="fd-actions">
+                  <button className="fd-new" onClick={() => { const [d, sid] = addStyle(doc); commit(d); select(sid) }}>
+                    + New model
+                  </button>
+                </div>
+              </FinderSection>
+              <FinderSection title="My library" count={own.length}>
+                {mine.length === 0 && <p className="fd-note">Empty. Save a model here to use it in other designs.</p>}
+                <ul className="fd-items">
+                  {own.map(it => (
+                    <FinderRow key={it.key} item={it} mode="pick"
+                               hint={it.inDesign ? 'Already in this design: open its copy' : 'Add to this design'}
+                               onActivate={() => { const s = mine.find(x => x.id === it.id); if (s) takeMine(s) }}>
+                      <button className="fd-x" title="Remove from my library" aria-label={`Remove ${it.title} from my library`}
+                              onClick={() => setMine(mine.filter(x => x.id !== it.id))}><Icon name="close" size={13} /></button>
+                    </FinderRow>
+                  ))}
+                </ul>
+                <div className="fd-actions">
+                  <button onClick={() => libFile.current?.click()}>Import…</button>
+                  <button disabled={!mine.length} onClick={() => download('kabelschau-library.yaml', libraryToYaml(mine), 'text/yaml')}>Export</button>
+                </div>
+                <input ref={libFile} type="file" accept=".yaml,.yml" hidden
+                       onChange={e => { void importLib(e.target.files?.[0]); e.target.value = '' }} />
+              </FinderSection>
+              <FinderSection title="Catalogue" count={found} hidden={found === 0}>
+                <FamilyBrowser items={shelves.builtin} query={query} mode="pick"
+                               hint={it => (it.inDesign ? 'Already in this design: open its copy' : 'Add to this design')}
+                               onActivate={it => { const b = BUILTIN.find(x => x.id === it.id); if (b) pickBuiltin(b) }} />
+              </FinderSection>
+              {active && count === 0 && <FinderEmpty query={query} onReset={() => setQuery(EMPTY_QUERY)} />}
             </div>
-            <input ref={libFile} type="file" accept=".yaml,.yml" hidden
-                   onChange={e => { void importLib(e.target.files?.[0]); e.target.value = '' }} />
-            <h5>Built in</h5>
-            {BUILTIN.map(b => (
-              <button key={b.id} onClick={() => void takeBuiltin(b)} title="Add to this design">
-                {b.iso ?? b.url ? <img src={b.iso ?? b.url} alt="" loading="lazy" /> : <span className="noimg" />}
-                <span>{b.model}<small>{partOf(b) || `${b.pincount} pins`}{b.prebuilt ? ' · pre-built' : ''}{inDesign(b.id) ? ' · in design' : ''}</small></span>
-              </button>
-            ))}
           </nav>
 
           {!style ? (

@@ -1,7 +1,11 @@
-import { useMemo, useState } from 'react'
+import { type DragEvent, useMemo, useState } from 'react'
 import { Icon } from './Icons'
-import { BUILTIN, isoFor, partOf } from './shelf'
+import { BUILTIN, isoFor } from './shelf'
 import type { Doc, Style } from './doc'
+import {
+  EMPTY_QUERY, FamilyBrowser, FinderBar, FinderEmpty, type FinderItem, type FinderQuery, FinderRow, FinderSection, Stepper,
+  differs, finderKeys, isActive, matches, modelItem,
+} from './Finder'
 
 /** What is being dragged out of the parts panel (or asked for with a double click). */
 export type Part =
@@ -20,73 +24,98 @@ interface Props {
   onClose: () => void
 }
 
+const BUILTIN_BY_ID = new Map(BUILTIN.map(b => [b.id, b]))
+const HINT = 'Drag onto the canvas, or double-click to add'
+const NODE: FinderItem = { key: 'node', id: 'node', title: 'Branch node' }
+const PLAIN: FinderItem = { key: 'plain', id: 'plain', title: 'Plain connector' }
+
 /** The parts you build a harness from, to drag onto the canvas: a branch node, a plain connector,
- *  and every connector model in the design, in your library and built in. */
+ *  and every connector model in the design, in your library and built in. The built-in ones are
+ *  filed by family, closed until asked for or until a search finds something in them. */
 export function Parts({ doc, mine, onAdd, onManage, onClose }: Props) {
-  const [q, setQ] = useState('')
+  const [query, setQuery] = useState<FinderQuery>(EMPTY_QUERY)
   const [pins, setPins] = useState(4)
-  const match = (s: { model?: string; id: string; maker?: unknown; part?: unknown; family?: unknown }) => {
-    const words = q.toLowerCase().split(/\s+/).filter(Boolean)
-    const text = `${s.model ?? ''} ${s.id} ${s.maker ?? ''} ${s.part ?? ''} ${s.family ?? ''}`.toLowerCase()
-    return words.every(w => text.includes(w))
+
+  // every model as a row, and the part each row stands for
+  const shelves = useMemo(() => {
+    const inDesign = new Map(doc.styles.map(s => [s.id, s]))
+    const parts = new Map<string, Part>()
+    const row = (it: FinderItem, p: Part) => { parts.set(it.key, p); return it }
+    const design = doc.styles.map(s => {
+      const b = BUILTIN_BY_ID.get(s.id), iso = isoFor(s)
+      // a model of your own, or a built-in one changed in this design, says so
+      return row(modelItem('design', s, { img: iso ?? s.image, drawn: !!iso, tag: !b ? 'custom' : differs(s, b) ? 'edited' : undefined }),
+        { kind: 'design', id: s.id })
+    })
+    const own = mine.filter(s => !inDesign.has(s.id)).map(s => {
+      const iso = isoFor(s)
+      return row(modelItem('mine', s, { img: iso ?? s.image, drawn: !!iso }), { kind: 'mine', id: s.id })
+    })
+    // A built-in model the design already has a copy of stays in its family, marked; placing it
+    // uses the design's copy, so a copy that was changed is never swapped for the original.
+    const builtin = BUILTIN.map(b => {
+      const copy = inDesign.get(b.id)
+      return row(modelItem('builtin', b, {
+        img: b.iso ?? b.url, drawn: true, inDesign: !!copy,
+        note: copy ? (differs(copy, b) ? 'in design, edited' : 'in design') : undefined,
+      }), copy ? { kind: 'design', id: b.id } : { kind: 'builtin', id: b.id })
+    })
+    return { design, own, builtin, parts }
+  }, [doc.styles, mine])
+
+  const active = isActive(query)
+  const design = shelves.design.filter(it => matches(it, query))
+  const own = shelves.own.filter(it => matches(it, query))
+  const found = useMemo(() => shelves.builtin.filter(it => matches(it, query)).length, [shelves, query])
+  const count = design.length + own.length + found
+
+  const partFor = (it: FinderItem): Part => shelves.parts.get(it.key)!
+  const drag = (p: Part) => (e: DragEvent<HTMLElement>) => {
+    e.dataTransfer.setData(PART_MIME, JSON.stringify(p))
+    e.dataTransfer.effectAllowed = 'copy'
   }
-  const inDesign = new Set(doc.styles.map(s => s.id))
-  const families = useMemo(() => {
-    const groups = new Map<string, typeof BUILTIN>()
-    for (const b of BUILTIN) {
-      if (inDesign.has(b.id) || !match(b)) continue
-      const f = String(b.family ?? 'Other')
-      groups.set(f, [...(groups.get(f) ?? []), b])
-    }
-    return [...groups].sort((a, b) => a[0].localeCompare(b[0]))
-  }, [q, doc.styles])
-
-  const item = (part: Part, key: string, title: string, sub: string, img: string | undefined, glyph?: string) => (
-    <li key={key} draggable tabIndex={0} title="Drag onto the canvas, or double-click to add"
-        onDragStart={e => { e.dataTransfer.setData(PART_MIME, JSON.stringify(part)); e.dataTransfer.effectAllowed = 'copy' }}
-        onDoubleClick={() => onAdd(part)} onKeyDown={e => { if (e.key === 'Enter') onAdd(part) }}>
-      {img ? <img src={img} alt="" loading="lazy" draggable={false} /> : <span className="glyph"><Icon name={glyph ?? 'plug'} size={22} /></span>}
-      <span>{title}<small>{sub}</small></span>
-    </li>
+  const modelRow = (it: FinderItem) => (
+    <FinderRow key={it.key} item={it} mode="place" hint={HINT} onActivate={() => onAdd(partFor(it))} onDragStart={drag(partFor(it))} />
   )
-  const styleItem = (kind: 'design' | 'mine', s: Style) =>
-    item({ kind, id: s.id }, `${kind}:${s.id}`, s.model || s.id, partOf(s) || `${s.pincount ?? '?'} pins`, isoFor(s) ?? s.image)
+  const plain: Part = { kind: 'plain', pins }
 
-  const design = doc.styles.filter(match), own = mine.filter(s => !inDesign.has(s.id) && match(s))
   return (
-    <aside className="parts" aria-label="Parts">
-      <header>
+    <aside className="parts fd fd-side" aria-label="Parts" data-fd-scope>
+      <header className="fd-top">
         <h3>Parts</h3>
         <button className="ghost" onClick={onManage} title="Edit connector models: pictures, pin positions, part numbers">Manage…</button>
         <button className="ghost icon-only" onClick={onClose} title="Hide parts (C)" aria-label="Hide parts"><Icon name="close" size={16} /></button>
       </header>
-      <label className="search"><Icon name="search" size={15} />
-        <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search model or part number" aria-label="Search parts" /></label>
-      <div className="parts-list">
-        {!q && (
-          <ul>
-            {item({ kind: 'node' }, 'node', 'Branch node', 'where the harness forks', undefined, 'node')}
-            <li draggable tabIndex={0} title="Drag onto the canvas, or double-click to add"
-                onDragStart={e => { e.dataTransfer.setData(PART_MIME, JSON.stringify({ kind: 'plain', pins })); e.dataTransfer.effectAllowed = 'copy' }}
-                onDoubleClick={() => onAdd({ kind: 'plain', pins })} onKeyDown={e => { if (e.key === 'Enter') onAdd({ kind: 'plain', pins }) }}>
-              <span className="glyph"><Icon name="plug" size={22} /></span>
-              <span>Plain connector<small>no picture</small></span>
-              <label className="stepper" onDoubleClick={e => e.stopPropagation()} title="Pins">
-                <input type="number" min={1} max={200} value={pins} aria-label="Pins"
-                       onChange={e => setPins(Math.max(1, Math.min(200, Math.floor(Number(e.target.value)) || 1)))} /> pins
-              </label>
-            </li>
-          </ul>
+      <FinderBar query={query} onChange={setQuery} count={count} label="Search parts" />
+      <div className="fd-list" onKeyDown={finderKeys}>
+        {!active && (
+          <section className="fd-sec" aria-label="Basic parts">
+            <ul className="fd-items fd-quick">
+              <FinderRow item={NODE} glyph="node" compact mode="place" hint={`Where the harness forks. ${HINT}`}
+                         onActivate={() => onAdd({ kind: 'node' })} onDragStart={drag({ kind: 'node' })} />
+              <FinderRow item={PLAIN} glyph="plug" compact mode="place"
+                         hint={`A connector with no picture, ${pins} pin${pins === 1 ? '' : 's'}. ${HINT}`}
+                         onActivate={() => onAdd(plain)} onDragStart={drag(plain)}>
+                <Stepper value={pins} onChange={setPins} min={1} max={200} label="Pins of the plain connector" />
+              </FinderRow>
+            </ul>
+          </section>
         )}
-        {design.length > 0 && <><h5>In this design</h5><ul>{design.map(s => styleItem('design', s))}</ul></>}
-        {own.length > 0 && <><h5>My library</h5><ul>{own.map(s => styleItem('mine', s))}</ul></>}
-        {families.map(([family, list]) => (
-          <div key={family}>
-            <h5>{family}</h5>
-            <ul>{list.map(b => item({ kind: 'builtin', id: b.id }, `b:${b.id}`, b.model, `${partOf(b) || `${b.pincount} pins`}${b.prebuilt ? ' · pre-built' : ''}`, b.iso ?? b.url))}</ul>
-          </div>
-        ))}
-        {q && !design.length && !own.length && !families.length && <p className="muted pad">Nothing matches “{q}”.</p>}
+        {design.length > 0 && (
+          <FinderSection title="In this design" count={design.length}>
+            <ul className="fd-items">{design.map(modelRow)}</ul>
+          </FinderSection>
+        )}
+        {own.length > 0 && (
+          <FinderSection title="My library" count={own.length}>
+            <ul className="fd-items">{own.map(modelRow)}</ul>
+          </FinderSection>
+        )}
+        <FinderSection title="Catalogue" count={found} hidden={found === 0}>
+          <FamilyBrowser items={shelves.builtin} query={query} mode="place" hint={HINT}
+                         onActivate={it => onAdd(partFor(it))} onDragStart={(e, it) => drag(partFor(it))(e)} />
+        </FinderSection>
+        {active && count === 0 && <FinderEmpty query={query} onReset={() => setQuery(EMPTY_QUERY)} />}
       </div>
     </aside>
   )

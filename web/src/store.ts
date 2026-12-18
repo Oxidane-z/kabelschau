@@ -27,9 +27,18 @@ function initial(): Doc {
 export function useDocStore() {
   const [hist, setHist] = useState(() => ({ past: [] as Doc[], doc: initial(), future: [] as Doc[] }))
 
+  const [saveState, setSaveState] = useState<'saving' | 'saved' | 'failed'>('saving')
   useEffect(() => {
-    const t = setTimeout(() => localStorage.setItem(KEY, JSON.stringify(hist.doc)), 300)
-    return () => clearTimeout(t)
+    setSaveState('saving')
+    const save = () => {
+      try {
+        localStorage.setItem(KEY, JSON.stringify(hist.doc))
+        setSaveState('saved')
+      } catch { setSaveState('failed') }
+    }
+    const t = setTimeout(save, 300)
+    window.addEventListener('pagehide', save)
+    return () => { clearTimeout(t); window.removeEventListener('pagehide', save) }
   }, [hist.doc])
 
   const commit = useCallback((doc: Doc) =>
@@ -42,7 +51,7 @@ export function useDocStore() {
   const redo = useCallback(() => setHist(h =>
     h.future.length ? { past: [...h.past, h.doc], doc: h.future[0], future: h.future.slice(1) } : h), [])
 
-  return { doc: hist.doc, commit, checkpoint, live, undo, redo, canUndo: hist.past.length > 0, canRedo: hist.future.length > 0 }
+  return { doc: hist.doc, saveState, commit, checkpoint, live, undo, redo, canUndo: hist.past.length > 0, canRedo: hist.future.length > 0 }
 }
 
 export type EngineState = 'loading' | 'ready' | 'failed'
@@ -72,7 +81,8 @@ export function useEngine(doc: Doc) {
       else if (m.ready) setState('ready')
       else if (m.fatal) { setState('failed'); setError(m.fatal) }
       else if (m.seq === seq.current) {
-        if (m.report) { setReport(m.report); setError('') } else setError(m.error)
+        if (m.report) { setReport(m.report); setError('') }
+        else { setReport(null); setError(m.error) }
         setStale(false)
       }
     }
@@ -80,11 +90,14 @@ export function useEngine(doc: Doc) {
     return () => w.terminate()
   }, [])
 
+  // Moving or turning a part only changes the canvas. Do not send a new graph on every pointer event.
+  const input = forEngine(doc)
   useEffect(() => {
+    const id = ++seq.current
     setStale(true)
-    const t = setTimeout(() => worker.current?.postMessage({ seq: ++seq.current, doc: forEngine(doc) }), 120)
+    const t = setTimeout(() => worker.current?.postMessage({ seq: id, doc: input }), 100)
     return () => clearTimeout(t)
-  }, [doc])
+  }, [input])
 
   /** The manufacturing drawing of a document, as SVG text (drawn by the Python code). */
   const draw = useCallback((d: Doc) => new Promise<string>((ok, fail) => {
@@ -98,7 +111,12 @@ export function useEngine(doc: Doc) {
 
 /** The document as the engine needs it: without the pictures, which it ignores and which are large. */
 const forEngine = (doc: Doc): string =>
-  JSON.stringify({ ...doc, styles: doc.styles.map(({ image: _i, pin_at: _p, ...s }) => s) })
+  JSON.stringify({
+    ...doc,
+    styles: doc.styles.map(({ image: _i, pin_at: _p, ...s }) => s),
+    connectors: doc.connectors.map(({ pos, exit, rot, ...c }) => c),
+    topology: { ...doc.topology, nodes: doc.topology.nodes.map(({ pos, ...n }) => n) },
+  })
 
 // ---- files -----------------------------------------------------------------------------------
 /** YAML in the documented layout: one compact line per item, sections in the documented order. */

@@ -8,13 +8,13 @@
 // the segment: all the crossing is in one tidy place instead of scattered over both fans. Wires that
 // lean the same way at an end keep the order they have in the neighbouring segment, and failing
 // that the order of the segment's other end, so a group stays in formation through a node.
-import { type Curve, type Doc, type Pos, type Report, pinConnector, pinWorld } from './doc'
+import { type Doc, type Pos, type Report, pinConnector, pinWorld } from './doc'
 
 const unit = (x: number, y: number): Pos => { const l = Math.hypot(x, y) || 1; return [x / l, y / l] }
 
 export interface Lanes { a: string[]; b: string[] }      // the order at the segment's first end, and its second
 
-export function laneOrder(doc: Doc, report: Report, curves: Map<string, Curve | null>): Map<string, Lanes> {
+export function laneOrder(doc: Doc, report: Report, curves: Map<string, Pos[] | null>): Map<string, Lanes> {
   const segs = new Map(doc.topology.segments.map(s => [s.id, s]))
   const nodeOf = (end: string) => doc.splices.find(s => s.id === end)?.at ?? pinConnector(end)
   const cableOf = new Map(doc.wires.filter(w => w.cable).map(w => [w.id, w.cable!]))
@@ -45,10 +45,10 @@ export function laneOrder(doc: Doc, report: Report, curves: Map<string, Curve | 
   // of the segment where it meets that neighbour. Positive is the side of the higher lanes.
   const leaning = (p: Pass, other: Pass | string, atB: boolean): number => {
     const c = curves.get(p.sid)!
-    const t = atB ? unit(c[3][0] - c[2][0], c[3][1] - c[2][1]) : unit(c[1][0] - c[0][0], c[1][1] - c[0][1])
+    const t = atB ? unit(c[c.length - 1][0] - c[c.length - 2][0], c[c.length - 1][1] - c[c.length - 2][1]) : unit(c[1][0] - c[0][0], c[1][1] - c[0][1])
     const n: Pos = [-t[1], t[0]]
     const out: Pos = atB ? t : [-t[0], -t[1]]         // onwards, past this end of the segment
-    const here = atB ? c[3] : c[0]
+    const here = atB ? c[c.length - 1] : c[0]
     let d: Pos
     if (typeof other === 'string') {
       const pin = pinConnector(other) ? pinWorld(doc, other) : null
@@ -60,7 +60,7 @@ export function laneOrder(doc: Doc, report: Report, curves: Map<string, Curve | 
       const node = segs.get(p.sid)!.between[atB ? 1 : 0]
       d = segs.get(other.sid)!.between[0] === node
         ? unit(o[1][0] - o[0][0], o[1][1] - o[0][1])
-        : unit(o[2][0] - o[3][0], o[2][1] - o[3][1])
+        : unit(o[o.length - 2][0] - o[o.length - 1][0], o[o.length - 2][1] - o[o.length - 1][1])
     }
     return Math.atan2(d[0] * n[0] + d[1] * n[1], d[0] * out[0] + d[1] * out[1])
   }

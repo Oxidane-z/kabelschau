@@ -1,10 +1,11 @@
 import { useMemo, useRef, useState } from 'react'
 import {
   type Curve, type Doc, type Pos, type Report, type Sel, type Wire,
-  PANEL_HEAD, PANEL_W, ROW, THROAT, bezier, bodyOf, center, exitDir, exitOf, imageBox, foldCurve, offsetSamples, pairMates, panelBox, panelPos, pinRadius, pinSpacing,
-  pinLocal, pinWorld, pinsOf, pinConnector, segCurve, styleOf, throat, turns, wireCss,
+  PANEL_HEAD, PANEL_W, ROW, THROAT, bezier, bodyOf, center, exitDir, exitOf, imageBox, housings, pairMates, panelBox, panelPos, pinRadius, pinSpacing,
+  pinLocal, pinWorld, pinsOf, pinConnector, segPath, styleOf, throat, turns, wireCss,
   addNode, addSegment, addWire, move, moveBy,
 } from './doc'
+import { LANE, distances, offsetPath } from './routing'
 import { type Lanes, laneOrder } from './lanes'
 
 export interface View { tx: number; ty: number; k: number }
@@ -43,7 +44,7 @@ interface Props {
 }
 
 const CABLE_TINTS = ['#e5484d', '#f08c2e', '#e6c229', '#46a758', '#3e9bd6', '#8e6ad8', '#d6609b', '#2bb3a3']
-const LANE = 3.6          // spacing between neighbouring wires in a bundle
+
 
 /** What a pointer event landed on, read from the data-* attributes the canvas writes. */
 function hit(el: Element | null): Target {
@@ -164,8 +165,11 @@ export function Canvas({ doc, report, sel, setSel, multi, setMulti, tool, panKey
     return { pins, segs, wires }
   }, [sel, doc.wires, wiresAt, report])
 
-  const curves = useMemo(() => new Map(doc.topology.segments.map(s => [s.id, segCurve(doc, s)])), [doc])
-
+  const curves = useMemo(() => {
+    const boxes = housings(doc)
+    return new Map(doc.topology.segments.map(s => [s.id, segPath(doc, s, report?.segment_load[s.id]?.length, boxes)]))
+  }, [doc, report])
+  const lengths = useMemo(() => new Map([...curves].map(([sid, path]) => [sid, path && distances(path)])), [curves])
   const lanes = useMemo(() => (report ? laneOrder(doc, report, curves) : new Map<string, Lanes>()), [doc, report, curves])
 
   /** How a wire leaves each pin. A pin with another row of pins in front of it (towards where the
@@ -190,21 +194,6 @@ export function Canvas({ doc, report, sel, setSel, multi, setMulti, tool, panKey
     return { out, radius }
   }, [doc])
   const leave = (key: string, from: Pos): Pos[] => ways.out.get(key) ?? [from]
-
-  /** The segments whose wires arrive in exactly the opposite order to the one they left in. Each is
-   *  drawn folded: a flat cable turned over a diagonal crease, which is what reverses the order. */
-  const folds = useMemo(() => new Map([...lanes].flatMap(([sid, o]) => {
-    const c = curves.get(sid)
-    if (!c || o.a.length < 2 || !o.a.every((id, i) => id === o.b[o.b.length - 1 - i])) return []
-    const f = foldCurve(c), n1: Pos = [-f.d1[1], f.d1[0]], turn = f.d2[0] * n1[0] + f.d2[1] * n1[1] >= 0 ? 1 : -1
-    return [[sid, { ...f, n1, turn, half: (o.a.length - 1) * LANE / 2 + LANE * 0.7 }] as const]
-  })), [lanes, curves])
-
-  /** The centre line of a segment as drawn: one curve, or two that meet at a fold. */
-  const runD = (sid: string, c: Curve) => {
-    const f = folds.get(sid)
-    return f ? `${curveD(f.pieces[0])} C${f.pieces[1][1]} ${f.pieces[1][2]} ${f.pieces[1][3]}` : curveD(c)
-  }
 
   /** A wire with no colour of its own: the cores of one cable share a tint, so a pair reads as a pair. */
   const tint = (w: Wire) => {
@@ -238,7 +227,6 @@ export function Canvas({ doc, report, sel, setSel, multi, setMulti, tool, panKey
     const conn = (end: string) => doc.connectors.find(c => c.id === pinConnector(end))
     const nodeOf = (end: string) => doc.splices.find(s => s.id === end)?.at ?? pinConnector(end)
     const out: { w: Wire; d: string; bar?: boolean }[] = []
-    const out2 = out
     for (const w of doc.wires) {
       const route = report.routes[w.id]
       const a = endPoint(w.from), b = endPoint(w.to)
@@ -250,8 +238,8 @@ export function Canvas({ doc, report, sel, setSel, multi, setMulti, tool, panKey
         // a pin tied to the cable's shield: straight out of the connector to the bar, then along it
         const pin = joint[0] ? b : a, at = joint[0] ? a : b, e = exitDir(doc, (ca ?? cb)!)
         const way = leave(joint[0] ? w.to : w.from, pin), last = way[way.length - 1]
-        const out = (at[0] - last[0]) * e[0] + (at[1] - last[1]) * e[1]
-        out2.push({ w, d: polyD([...way, [last[0] + e[0] * out, last[1] + e[1] * out], at]), bar: true })
+        const reach = (at[0] - last[0]) * e[0] + (at[1] - last[1]) * e[1]
+        out.push({ w, d: polyD([...way, [last[0] + e[0] * reach, last[1] + e[1] * reach], at]), bar: true })
         continue
       }
       if (!route.length) {                                   // both ends at one place: a short loop
@@ -260,7 +248,7 @@ export function Canvas({ doc, report, sel, setSel, multi, setMulti, tool, panKey
         out.push({ w, d: curveD(c) })
         continue
       }
-      const parts: { pts: Pos[]; off: number; offEnd: number }[] = [], cuts: [Pos, Pos][] = []
+      const parts: { pts: Pos[]; off: number; offEnd: number }[] = []
       let ok = true
       for (const sid of route) {
         const seg = segs.get(sid), curve = curves.get(sid)
@@ -268,28 +256,7 @@ export function Canvas({ doc, report, sel, setSel, multi, setMulti, tool, panKey
         const load = report.segment_load[sid] ?? [], order = lanes.get(sid) ?? { a: load, b: load }
         const place = (list: string[]) => (list.indexOf(w.id) - (list.length - 1) / 2) * LANE
         const off = place(order.a), offB = place(order.b)   // its lane at each end; it changes over mid-way
-        const fold = folds.get(sid)
-        let pts: Pos[]
-        if (fold) {
-          // into the fold on its own lane, a square corner on the crease, then out underneath the
-          // cable: hidden until it is clear of the cable's far edge
-          const { pieces, d1, d2, n1, turn, half } = fold, f = pieces[0][3]
-          const corner: Pos = [f[0] + n1[0] * off + d1[0] * turn * off, f[1] + n1[1] * off + d1[1] * turn * off]
-          const under = half - turn * off + 2
-          // the corner is rounded. Only the wire on the outside of the fold shows all of it; the
-          // others dip under the cable after the first of the turn
-          const outer = under < LANE * 1.5, R = outer ? 16 : 5, show = outer ? R : LANE * 0.5
-          const arc = Array.from({ length: 13 }, (_, i) => {
-            const t = i / 12, u = 1 - t, x = -R * u * u, y = R * t * t        // back along d1, on along d2
-            return { y, p: [corner[0] + d1[0] * x + d2[0] * y, corner[1] + d1[1] * x + d2[1] * y] as Pos }
-          }).filter(q => q.y <= show).map(q => q.p)
-          const before = offsetSamples(pieces[0], off, 32).filter(q => (q[0] - corner[0]) * d1[0] + (q[1] - corner[1]) * d1[1] < -R - 1)
-          const from = outer ? R : under
-          const out: Pos = [corner[0] + d2[0] * from, corner[1] + d2[1] * from]
-          const after = offsetSamples(pieces[1], offB, 32).filter(q => (q[0] - out[0]) * d2[0] + (q[1] - out[1]) * d2[1] > 1)
-          pts = outer ? [...before, ...arc, ...after] : [...before, ...arc, out, ...after]
-          if (!outer) cuts.push([arc[arc.length - 1], out])
-        } else pts = offsetSamples(curve, off, 28, offB)
+        const pts = offsetPath(curve, lengths.get(sid)!, off, offB)
         const forward: boolean = at === seg.between[0]
         // the offsets as seen along the wire's own direction of travel
         parts.push(forward ? { pts, off, offEnd: offB } : { pts: pts.reverse(), off: -offB, offEnd: -off })
@@ -300,13 +267,10 @@ export function Canvas({ doc, report, sel, setSel, multi, setMulti, tool, panKey
       const wa = leave(w.from, a), wb = leave(w.to, b)
       const head = ca ? [...wa.slice(0, -1), ...fan(wa[wa.length - 1], run[0], exitDir(doc, ca))] : [a]
       const tail = cb ? [...wb.slice(0, -1), ...fan(wb[wb.length - 1], run[run.length - 1], exitDir(doc, cb))].reverse() : [b]
-      // a wire is not drawn where it lies under a folded cable
-      const whole = [...head, ...run, ...tail]
-      const gaps = cuts.map(([p, q]) => [whole.indexOf(p), whole.indexOf(q)].sort((x, y) => x - y)).filter(([i, j]) => i >= 0 && j === i + 1).map(g => g[0]).sort((x, y) => x - y)
-      out.push({ w, d: [...gaps, whole.length - 1].map((end, k) => polyD(whole.slice(k ? gaps[k - 1] + 1 : 0, end + 1))).join(' ') })
+      out.push({ w, d: polyD([...head, ...run, ...tail]) })
     }
     return out
-  }, [doc, report, curves, lanes, ways, folds])
+  }, [doc, report, curves, lanes, ways, lengths])
 
   const onDown = (e: React.PointerEvent) => {
     if (e.button === 2) return                           // the context menu's business
@@ -493,8 +457,8 @@ export function Canvas({ doc, report, sel, setSel, multi, setMulti, tool, panKey
           return (
             <g key={s.id} data-seg={s.id}
                className={`seg${is('segment', s.id) ? ' selected' : ''}${hot.segs.has(s.id) ? ' hot' : ''}${load ? '' : ' bare'}`}>
-              <path d={runD(s.id, c)} className="seg-hit" />
-              <path d={runD(s.id, c)} className="seg-sleeve" strokeWidth={Math.max(9, load * LANE + 9)} />
+              <path d={polyD(c)} className="seg-hit" />
+              <path d={polyD(c)} className="seg-sleeve" strokeWidth={Math.max(9, load * LANE + 9)} />
             </g>
           )
         })}
@@ -530,10 +494,6 @@ export function Canvas({ doc, report, sel, setSel, multi, setMulti, tool, panKey
           )
         })}
 
-        {[...folds].map(([sid, { pieces, d1, n1, turn, half }]) => {
-          const f = pieces[0][3], x = (n1[0] + d1[0] * turn) * half, y = (n1[1] + d1[1] * turn) * half
-          return <path key={sid} className="crease" d={`M${f[0] - x},${f[1] - y} L${f[0] + x},${f[1] + y}`} />
-        })}
         <g className={dim ? 'wires dim' : 'wires'}>
           {wirePaths.map(({ w, d, bar }) => (
             <g key={w.id} data-wire={w.id}
@@ -550,7 +510,9 @@ export function Canvas({ doc, report, sel, setSel, multi, setMulti, tool, panKey
           if (!c) return null
           const load = report?.segment_load[s.id]?.length ?? 0
           const twins = twinsOf(s.between)
-          const [mx, my] = folds.has(s.id) ? bezier(folds.get(s.id)!.pieces[1], 0.5) : bezier(c, (twins.indexOf(s.id) + 1) / (twins.length + 1))
+          const len = lengths.get(s.id)!
+          const target = len[len.length - 1] * (twins.indexOf(s.id) + 1) / (twins.length + 1)
+          const [mx, my] = c[len.findIndex(d => d >= target)]
           const label = s.length_mm == null ? 'length?' : `${s.length_mm} mm`
           const wide = label.length * 6.4 + 16
           return (

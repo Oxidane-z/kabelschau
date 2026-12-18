@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import {
-  offsetSamples, pairMates, pinGrid, setPair,
+  pairMates, pinGrid, setPair,
   type Doc, type Pos, type Report, addConnector, addNode, addSegment, addSplice, addWire, bezier, bodyOf,
   drawnRatio, emptyDoc, exitDir, mapPins, mappingOf, mappingsFor, normalize, REVERSED, STRAIGHT, patchCable, patchSegment, patchWire, pinWorld, remove,
   rotate, segCurve, throat,
 } from '../src/doc'
+import { distances, offsetPath } from '../src/routing'
 import { joinRuns } from '../src/Canvas'
 import { laneOrder } from '../src/lanes'
 import { fromYaml, toYaml } from '../src/store'
@@ -276,7 +277,8 @@ describe('two rows, pairs, tight bends', () => {
   it('an offset lane never runs backwards on the inside of a tight bend', () => {
     const hairpin: [Pos, Pos, Pos, Pos] = [[0, 0], [-60, 0], [-60, 30], [0, 30]]
     for (const off of [-40, 40]) {
-      const pts = offsetSamples(hairpin, off, 40)
+      const path = Array.from({ length: 41 }, (_, i) => bezier(hairpin, i / 40))
+      const pts = offsetPath(path, distances(path), off)
       let turned = 0
       for (let i = 2; i < pts.length; i++) {
         const ax = pts[i - 1][0] - pts[i - 2][0], ay = pts[i - 1][1] - pts[i - 2][1], bx = pts[i][0] - pts[i - 1][0], by = pts[i][1] - pts[i - 1][1]

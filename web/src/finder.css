@@ -1,0 +1,130 @@
+/* The connector finder (Finder.tsx): the parts sidebar and the library dialog's model list.
+   Everything here hangs off .fd, so it leaves the rest of the editor alone. Colours come from the
+   app's variables only, so the light and the dark look both follow. */
+
+.fd { font-size: 12.5px; line-height: 1.35; color: var(--ink); }
+.fd button { font-size: inherit; }
+
+/* ---- where it sits ---- */
+.parts.fd-side { display: flex; flex-direction: column; min-height: 0; background: var(--card); border-right: 1px solid var(--line); }
+@media (min-width: 721px) {
+  .app.with-parts:has(.fd-side) { --parts: 268px; }
+  .parts.fd-side { width: 268px; }
+}
+.lib > nav.fd-nav { display: flex; flex-direction: column; gap: 0; min-width: 0; min-height: 0; padding: 0; overflow: hidden;
+                    background: var(--card); border-right: 1px solid var(--line); }
+
+.fd .fd-top { display: flex; align-items: center; gap: 2px; padding: 8px 6px 8px 12px; }
+.fd .fd-top h3 { flex: 1; margin: 0; font-size: 13px; font-weight: 600; letter-spacing: -.005em; }
+.fd .fd-top button { font-size: 12.5px; padding: 4px 8px; border-radius: 6px; }
+.fd .fd-top button.icon-only { padding: 5px; }
+
+/* ---- search, pin filter, count, reset ---- */
+.fd .fd-bar { display: grid; gap: 6px; padding: 0 10px 8px; border-bottom: 1px solid var(--line); flex: none; }
+.fd.fd-nav .fd-bar { padding-top: 10px; }
+.fd .fd-search { display: flex; align-items: center; gap: 6px; height: 30px; margin: 0; padding: 0 8px; border: 1px solid var(--line);
+                 border-radius: 6px; background: var(--card); color: var(--muted); }
+.fd .fd-search:focus-within { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+.fd .fd-search input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: none; background: none; color: var(--ink); font-size: 12.5px; }
+.fd .fd-search input::placeholder { color: var(--muted); opacity: 1; }
+.fd .fd-filter { display: flex; align-items: center; gap: 8px; min-height: 24px; }
+.fd .fd-pins { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; }
+.fd .fd-pins input { width: 52px; height: 24px; padding: 0 2px 0 6px; border: 1px solid var(--line); border-radius: 5px; background: var(--card);
+                     color: var(--ink); font: 12px var(--mono); }
+.fd .fd-pins input::placeholder { color: var(--muted); font-family: inherit; opacity: 1; }
+.fd .fd-pins input:focus-visible { outline: none; border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+.fd .fd-pins input.set { border-color: var(--accent); background: var(--accent-soft); }
+.fd .fd-count { flex: 1; min-width: 0; text-align: right; color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fd .fd-count.hit { color: var(--ink); font-weight: 500; }
+.fd .fd-reset { flex: none; padding: 2px 6px; border: 1px solid transparent; border-radius: 5px; background: none; color: var(--accent); font-size: 12px; }
+.fd .fd-reset:hover:not(:disabled) { background: var(--accent-soft); }
+.fd .fd-reset:disabled { color: var(--muted); opacity: .55; }
+
+/* ---- the scrolling list ---- */
+.fd .fd-list { flex: 1; min-height: 0; overflow: auto; padding: 6px 8px 16px; scrollbar-width: thin; }
+.fd .fd-sec + .fd-sec { margin-top: 8px; }
+.fd .fd-sec[hidden] { display: none; }
+.fd .fd-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0; padding: 6px 6px 4px;
+            font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.fd .fd-n { flex: none; min-width: 22px; padding: 0 5px; border: 1px solid var(--line); border-radius: 9px; background: var(--card);
+            color: var(--muted); font: 11px/16px var(--mono); letter-spacing: 0; text-align: center; }
+.fd .fd-n.hit { border-color: transparent; background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+
+/* ---- rows ---- */
+.fd .fd-items { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 1px; }
+.fd .fd-item { position: relative; display: flex; align-items: center; gap: 4px; margin: 0; padding: 0; border: 0; border-radius: 6px; background: none; cursor: default; }
+.fd .fd-item:hover { background: none; border: 0; }
+.fd .fd-row { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 4px 6px;
+              border: 1px solid transparent; border-radius: 6px; cursor: pointer; outline-offset: -2px; user-select: none; }
+.fd .fd-row[draggable=true] { cursor: grab; }
+.fd .fd-row[draggable=true]:active { cursor: grabbing; }
+.fd .fd-row:hover { background: var(--soft); }
+.fd .fd-item.on > .fd-row { background: var(--accent-soft); border-color: var(--accent); }
+
+.fd .fd-thumb { position: relative; flex: none; display: grid; place-items: center; width: 40px; height: 30px; padding: 2px;
+                border: 1px solid var(--line); border-radius: 4px; background: var(--paper, #fff); color: var(--muted); }
+.fd .fd-thumb img { display: block; width: 100%; height: 100%; padding: 0; border: 0; border-radius: 0; background: none; object-fit: contain; filter: none; }
+.fd .fd-thumb.drawn { background: #fff; }
+.fd .fd-thumb.none { background: var(--soft); border-style: dashed; }
+/* a model that already has a copy in the design */
+.fd .fd-thumb.in::after { content: ''; position: absolute; top: -3px; right: -3px; width: 7px; height: 7px; border-radius: 50%;
+                          background: var(--accent); box-shadow: 0 0 0 1.5px var(--card); }
+/* line drawings on white turn inside out in the dark look, and their black ground drops away */
+:root[data-theme=dark] .fd .fd-thumb.drawn { background: var(--soft); }
+:root[data-theme=dark] .fd .fd-thumb.drawn img { filter: invert(1) hue-rotate(180deg); mix-blend-mode: screen; }
+
+.fd .fd-text { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.3; text-align: left; }
+.fd .fd-title { font-weight: 500; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow-wrap: anywhere; }
+.fd .fd-text small { display: block; color: var(--muted); font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fd .fd-pc { flex: none; min-width: 22px; color: var(--muted); font: 11px var(--mono); text-align: right; }
+.fd .fd-tag { flex: none; padding: 0 5px; border: 1px solid var(--line); border-radius: 3px; color: var(--muted); font-size: 11px; line-height: 16px; }
+
+/* the quick way in for a mouse: shows in place of the pin count */
+.fd .fd-add { position: absolute; right: 5px; top: 50%; transform: translateY(-50%); display: none; place-items: center; width: 24px; height: 24px; padding: 0;
+              border: 1px solid var(--line); border-radius: 5px; background: var(--card); color: var(--accent); }
+.fd .fd-add:hover:not(:disabled) { background: var(--accent-soft); border-color: var(--accent); }
+.fd .fd-item:hover > .fd-add, .fd .fd-item:focus-within > .fd-add { display: grid; }
+.fd .fd-x { flex: none; display: grid; place-items: center; width: 24px; height: 24px; margin-right: 2px; padding: 0; border: 1px solid transparent; border-radius: 5px;
+            background: none; color: var(--muted); }
+.fd .fd-x:hover:not(:disabled) { border-color: var(--line); background: var(--soft); color: var(--danger); }
+
+/* ---- shortcuts: a branch node and a plain connector, one low line each ---- */
+.fd .fd-quick { gap: 0; padding: 2px; border: 1px solid var(--line); border-radius: 6px; background: var(--soft); }
+.fd .fd-item.compact { padding-right: 3px; }
+.fd .fd-item.compact > .fd-row { min-height: 28px; padding: 2px 5px; }
+.fd .fd-item.compact > .fd-row:hover { background: var(--card); border-color: var(--line); }
+.fd .fd-glyph { flex: none; display: grid; place-items: center; width: 22px; height: 22px; color: var(--accent); }
+.fd .fd-item.compact .fd-title { display: block; white-space: nowrap; text-overflow: ellipsis; }
+.fd .fd-item.compact > .fd-add { position: static; transform: none; display: grid; width: 22px; height: 22px; }
+
+.fd .fd-step { flex: none; display: inline-flex; align-items: stretch; height: 22px; border: 1px solid var(--line); border-radius: 5px; background: var(--card); overflow: hidden; }
+.fd .fd-step:focus-within { border-color: var(--accent); }
+.fd .fd-step button { display: grid; place-items: center; width: 18px; padding: 0; border: 0; border-radius: 0; background: none; color: var(--muted); }
+.fd .fd-step button:hover:not(:disabled) { background: var(--soft); color: var(--ink); }
+.fd .fd-step input { width: 30px; padding: 0; border: 0; border-inline: 1px solid var(--line); border-radius: 0; outline: none; background: none; color: var(--ink);
+                     font: 12px var(--mono); text-align: center; appearance: textfield; -moz-appearance: textfield; }
+.fd .fd-step input::-webkit-inner-spin-button, .fd .fd-step input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+
+/* ---- families: one closed line each, opened with a click ---- */
+.fd .fd-fam + .fd-fam { border-top: 1px solid var(--line); }
+.fd .fd-head { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 40px; padding: 4px 4px 4px 6px; border: 0; border-radius: 6px;
+               background: none; color: var(--ink); text-align: left; cursor: pointer; outline-offset: -2px; }
+.fd .fd-head:hover:not(:disabled) { background: var(--soft); }
+.fd .fd-head .fd-title { font-weight: 600; display: block; white-space: nowrap; text-overflow: ellipsis; }
+.fd .fd-chev { flex: none; color: var(--muted); transform: rotate(-90deg); transition: transform .12s ease; }
+.fd .fd-fam.open > .fd-head { position: sticky; top: 0; z-index: 1; background: var(--card); }
+.fd .fd-fam.open > .fd-head:hover { background: var(--soft); }
+.fd .fd-fam.open > .fd-head .fd-chev { transform: none; }
+.fd .fd-fam > .fd-items { margin: 0 0 6px 11px; padding-left: 6px; border-left: 1px solid var(--line); }
+@media (prefers-reduced-motion: reduce) { .fd .fd-chev { transition: none; } }
+
+/* ---- nothing found, and the library dialog's own buttons ---- */
+.fd .fd-empty { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 28px 14px; color: var(--muted); text-align: center; }
+.fd .fd-empty b { color: var(--ink); font-size: 13px; font-weight: 600; }
+.fd .fd-empty .fd-reset { margin-top: 2px; padding: 4px 10px; border-color: var(--line); }
+.fd .fd-note { margin: 2px 6px 6px; color: var(--muted); font-size: 12px; }
+.fd .fd-actions { display: flex; gap: 6px; margin: 6px 0 0; }
+.fd .fd-actions button { flex: 1; min-width: 0; padding: 4px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); text-align: center; }
+.fd .fd-actions button:hover:not(:disabled) { background: var(--soft); }
+.fd .fd-actions .fd-new { border-style: dashed; color: var(--accent); }
+.fd .fd-actions .fd-new:hover:not(:disabled) { border-color: var(--accent); background: var(--accent-soft); }

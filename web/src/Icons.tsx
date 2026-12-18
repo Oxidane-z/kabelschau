@@ -1,5 +1,12 @@
 // The editor's icons: 18 px line drawings on a 24 px grid, coloured by the text around them.
 const paths: Record<string, string> = {
+  inspector: 'M3 4h18v16H3zM14 4v16M17 8h1M17 12h1',
+  check: 'M5 12l4 4L19 6',
+  warning: 'M12 3L2 20h20zM12 9v4M12 16v.2',
+  nets: 'M3 10h4v4H3zM17 3h4v4h-4zM17 17h4v4h-4zM7 12h5V5h5M12 12v7h5',
+  save: 'M4 3h13l3 3v15H4zM8 3v6h8V3M8 21v-7h8v7',
+  open: 'M3 18V5h7l2 3h8v3M3 19l3-8h16l-3 8z',
+  route: 'M3 6h5v5H3zM16 13h5v5h-5zM8 8.5h8a2 2 0 0 1 0 4H9a2 2 0 0 0 0 4h7',
   select: 'M5 3l13 8-6 1.5L9.5 19z',
   hand: 'M8 12V6.5a1.5 1.5 0 013 0V11m0-5.5v-1a1.5 1.5 0 013 0V11m0-5a1.5 1.5 0 013 0v8.5c0 3.6-2.4 6.5-6 6.5-2.6 0-4-1.2-5.2-3.2L4 14.500c-.7-1.2.9-2.5 2-1.500L8 15',
   parts: 'M4 5h7v6H4zM13 5h7v6h-7zM4 13h7v6H4zM16.5 13v6M13.5 16h6',

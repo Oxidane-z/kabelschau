@@ -1,0 +1,168 @@
+// Canvas paths describe the shape of a physical run, independently of its specified cut length.
+import type { Curve, Pos } from './doc'
+
+export type Bounds = [number, number, number, number]
+export const LANE = 3.6
+const step = (a: Pos, v: Pos, d: number): Pos => [a[0] + v[0] * d, a[1] + v[1] * d]
+const distance = (a: Pos, b: Pos) => Math.hypot(a[0] - b[0], a[1] - b[1])
+const unit = (a: Pos, b: Pos): Pos => {
+  const d = distance(a, b) || 1
+  return [(b[0] - a[0]) / d, (b[1] - a[1]) / d]
+}
+const dot = (a: Pos, b: Pos) => a[0] * b[0] + a[1] * b[1]
+const dirs: Pos[] = [[1, 0], [0, 1], [-1, 0], [0, -1]]
+const inside = ([x, y]: Pos, [l, t, r, b]: Bounds) => x > l && x < r && y > t && y < b
+const padded = ([l, t, r, b]: Bounds, margin: number): Bounds => [l - margin, t - margin, r + margin, b + margin]
+
+// For connectors almost touching, reserve room for both fans instead of extending each
+// throat through the opposite body. Keep the port on the connector's own exit axis.
+export function port(rim: Pos, dir: Pos, reach: number, boxes: Bounds[]): Pos {
+  const axis = dir[0] ? 0 : 1, across = 1 - axis
+  for (const box of boxes) {
+    if (rim[across] < box[across] || rim[across] > box[across + 2]) continue
+    const gap = (box[dir[axis] > 0 ? axis : axis + 2] - rim[axis]) * dir[axis]
+    if (gap > 0) reach = Math.min(reach, gap * 0.38)
+  }
+  return step(rim, dir, reach)
+}
+
+/** Search a rectilinear grid through the ports and the edges of the inflated housings.
+ *  Keep arrival direction in the state: a slightly longer leg can save two bends later. */
+function detour(start: Pos, end: Pos, startDir: Pos | null, endDir: Pos | null, boxes: Bounds[], lead: number): Pos[] | null {
+  if (boxes.some(b => inside(start, b) || inside(end, b))) return null
+  const axis = (i: number) => {
+    const vals = [start[i], end[i], (start[i] + end[i]) / 2, ...boxes.flatMap(b => [b[i], b[i + 2]])]
+    for (const p of [start, end]) vals.push(p[i] - lead, p[i] + lead)
+    return [...new Set(vals)].sort((a, b) => a - b)
+  }
+  const xs = axis(0), ys = axis(1)
+  const direction = (v: Pos | null) => dirs.findIndex(d => v && dot(v, d) > 0.99)
+  const first = direction(startDir), last = direction(endDir)
+  type State = { x: number; y: number; dir: number; cost: number; score: number; prev?: State }
+  const open: State[] = [], best = new Map<number, number>()
+  const key = (x: number, y: number, dir: number) => (y * xs.length + x) * 4 + dir
+  const push = (x: number, y: number, dir: number, cost: number, prev?: State) => {
+    const k = key(x, y, dir)
+    if (cost >= (best.get(k) ?? Infinity)) return
+    best.set(k, cost)
+    const score = cost + Math.abs(xs[x] - end[0]) + Math.abs(ys[y] - end[1])
+    let lo = 0, hi = open.length
+    while (lo < hi) {
+      const m = (lo + hi) >> 1
+      if (open[m].score > score) lo = m + 1
+      else hi = m
+    }
+    open.splice(lo, 0, { x, y, dir, cost, score, prev })
+  }
+  push(xs.indexOf(start[0]), ys.indexOf(start[1]), -1, 0)
+  while (open.length) {
+    const p = open.pop()!
+    if (best.get(key(p.x, p.y, p.dir)) !== p.cost) continue
+    const here: Pos = [xs[p.x], ys[p.y]]
+    if (here[0] === end[0] && here[1] === end[1]) {
+      const path = [end]
+      for (let q = p; q.prev; q = q.prev) {
+        if (q.prev.dir !== q.dir) path.push([xs[q.prev.x], ys[q.prev.y]])
+      }
+      return path.reverse()
+    }
+    dirs.forEach(([dx, dy], dir) => {
+      if (p.dir < 0 ? first >= 0 && dir !== first : (p.dir + 2) % 4 === dir) return
+      const x = p.x + dx, y = p.y + dy
+      if (xs[x] == null || ys[y] == null) return
+      const next: Pos = [xs[x], ys[y]]
+      if (next[0] === end[0] && next[1] === end[1] && last >= 0 && dir !== (last + 2) % 4) return
+      // Grid edges cannot cross a box boundary between vertices.
+      const mid: Pos = [(here[0] + next[0]) / 2, (here[1] + next[1]) / 2]
+      if (boxes.some(b => inside(mid, b))) return
+      const bend = p.dir >= 0 && p.dir !== dir
+      const short = bend && ((first >= 0 && distance(here, start) < lead) || (last >= 0 && distance(here, end) < lead))
+      push(x, y, dir, p.cost + distance(here, next) + (bend ? 42 : 0) + (short ? 32 : 0), p)
+    })
+  }
+  return null
+}
+
+// Fillet each turn. The radius is limited by the shorter neighbouring leg. Circular
+// arcs preserve lane spacing through a bend better than a single cubic over the run.
+function roundTurns(path: Pos[], radius: number): Pos[] {
+  const pts = [path[0]]
+  for (let i = 1; i < path.length - 1; i++) {
+    const a = path[i - 1], b = path[i], c = path[i + 1]
+    const r = Math.min(radius, distance(a, b) * 0.49, distance(b, c) * 0.49)
+    const u = unit(b, a), v = unit(b, c)
+    const centre = step(step(b, u, r), v, r)
+    for (let j = 0; j <= 10; j++) {
+      const angle = j * Math.PI / 20
+      pts.push(step(step(centre, v, -r * Math.cos(angle)), u, -r * Math.sin(angle)))
+    }
+  }
+  pts.push(path[path.length - 1])
+  return pts
+}
+
+/** Prefer a natural curve for uncomplicated runs. Reject reversals, near-cusps and
+ *  paths that cut across a housing. Only spend time on a grid when actually needed. */
+export function planPath(curve: Curve, smooth: Pos[], a: Pos | null, b: Pos | null, obstacles: Bounds[], width: number, stagger: number): Pos[] {
+  const start = curve[0], end = curve[3], span = distance(start, end)
+  if (span < 0.01) return [start, end]
+  const padding = Math.min(28, 8 + width)
+  const safe = obstacles.map(box => padded(box, padding))
+  const forward = unit(start, end)
+  const clear = smooth.every((point, i) => {
+    if (safe.some(box => inside(point, box))) return false
+    if (!i) return true
+    const v = unit(smooth[i - 1], point)
+    return dot(v, forward) >= -0.02 && (i < 2 || dot(v, unit(smooth[i - 2], smooth[i - 1])) > 0.94)
+  })
+  if (clear) return smooth
+
+  // Keep the outside of a rounded bundle clear, then progressively relax the spacing
+  // for narrow channels. A last resort lets a blocked port turn at the throat.
+  for (const gap of [Math.min(32, 16 + width + stagger), 8, 1]) {
+    const boxes = obstacles.map(box => padded(box, gap))
+    const path = detour(start, end, a, b, boxes, 32 + stagger)
+      ?? (gap === 1 ? detour(start, end, null, null, boxes, 32) : null)
+    if (path) return roundTurns(path, Math.min(46, gap * 2.4))
+  }
+  // Overlapping parts can cover a port completely. Avoid loops while they are being moved.
+  return [start, end]
+}
+
+/** Equal arc-length spacing along long straights gives lane changes room to happen. */
+export function resample(points: Pos[], spacing = 7): Pos[] {
+  const pts = [points[0]]
+  for (const p of points.slice(1)) {
+    const prev = pts[pts.length - 1], len = distance(prev, p)
+    if (len < 0.001) continue
+    const steps = Math.min(256, Math.ceil(len / spacing)), v = unit(prev, p)
+    for (let i = 1; i < steps; i++) pts.push(step(prev, v, len * i / steps))
+    pts.push(p)
+  }
+  return pts.length > 1 ? pts : [points[0], points[points.length - 1]]
+}
+
+export function distances(pts: Pos[]): number[] {
+  const lengths = [0]
+  for (let i = 1; i < pts.length; i++) lengths.push(lengths[i - 1] + distance(pts[i - 1], pts[i]))
+  return lengths
+}
+
+/** The wire changes lanes in a short section of the run. Even a total reversal
+ *  stays on the routed centre line, without forcing a crease through a housing. */
+export function offsetPath(pts: Pos[], lengths: number[], offset: number, to = offset): Pos[] {
+  const total = lengths[lengths.length - 1], half = Math.max(1, Math.min(38, total * 0.22))
+  const out: Pos[] = []
+  for (let i = 0; i < pts.length; i++) {
+    const prev = pts[Math.max(0, i - 1)], next = pts[Math.min(pts.length - 1, i + 1)]
+    const t = unit(prev, next)
+    const s = Math.min(1, Math.max(0, (lengths[i] - total * 0.32 + half) / (2 * half)))
+    const off = offset + (to - offset) * s * s * (3 - 2 * s)
+    const p = step(pts[i], [-t[1], t[0]], off)
+    // Drop backwards samples on the inside of a turn tighter than the lane offset.
+    const last = out[out.length - 1]
+    if (last && i < pts.length - 1 && dot(unit(last, p), t) <= 0) continue
+    out.push(p)
+  }
+  return out
+}

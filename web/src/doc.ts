@@ -1,3 +1,5 @@
+import { type Bounds, LANE, distances, planPath, port, resample } from './routing'
+
 // The design document (format 2, see docs/format-v2.md) and the pure edits the editor makes to it.
 // Every edit returns a new Doc; nothing here mutates its input.
 
@@ -269,26 +271,41 @@ export function segCurve(doc: Doc, seg: Segment): Curve | null {
     bx = (-(b[1] - a[1]) / d) * bow
     by = ((b[0] - a[0]) / d) * bow
   }
-  // A connector whose wires leave away from where the run is going: the run swings out to one side
-  // and comes back round the housing, instead of doubling back over it.
-  const handle = (id: string, p: Pos, t: Pos, far: Pos): Pos => {
-    const c = doc.connectors.find(c => c.id === id)
-    const dx = far[0] - p[0], dy = far[1] - p[1], d = Math.hypot(dx, dy) || 1
-    if (!c || (t[0] * dx + t[1] * dy) / d > -0.25) return [p[0] + t[0] * k + bx, p[1] + t[1] * k + by]
-    const { w, h } = bodyOf(doc, c), side = (Math.abs(t[1]) * w + Math.abs(t[0]) * h) / 2
-    const sg = -t[1] * dx + t[0] * dy >= 0 ? 1 : -1, out = side + 70
-    return [p[0] + t[0] * 80 - t[1] * sg * out + bx, p[1] + t[1] * 80 + t[0] * sg * out + by]
-  }
-  return [a, handle(seg.between[0], a, ta, b), handle(seg.between[1], b, tb, a), b]
+  return [a, [a[0] + ta[0] * k + bx, a[1] + ta[1] * k + by],
+    [b[0] + tb[0] * k + bx, b[1] + tb[1] * k + by], b]
+}
+
+export function housings(doc: Doc): Bounds[] {
+  return doc.connectors.map(c => {
+    const [x, y] = c.pos ?? [0, 0], { w, h } = bodyOf(doc, c)
+    return [x, y, x + w, y + h]
+  })
+}
+
+/** One path shared by the sleeve, hit target, label, lane ordering and individual wires. */
+export function segPath(doc: Doc, seg: Segment, count = 0, boxes = housings(doc)): Pos[] | null {
+  const curve = segCurve(doc, seg)
+  if (!curve) return null
+  const exits = seg.between.map((id, i) => {
+    const c = doc.connectors.find(item => item.id === id)
+    if (!c) return null
+    const dir = exitDir(doc, c), index = i ? 3 : 0, t = curve[index]
+    const rim: Pos = [t[0] - dir[0] * THROAT, t[1] - dir[1] * THROAT]
+    curve[index] = port(rim, dir, THROAT, boxes)
+    return dir
+  })
+  const samples = Array.from({ length: 41 }, (_, i) => bezier(curve, i / 40))
+  const twins = doc.topology.segments.filter(s => seg.between.every(id => s.between.includes(id)))
+  const stagger = Math.max(0, twins.findIndex(s => s.id === seg.id)) * 12
+  const half = Math.max(0, (count - 1) * LANE / 2)
+  return resample(planPath(curve, samples, exits[0], exits[1], boxes, half, stagger))
 }
 
 /** How long a segment is drawn on the canvas, in canvas units. */
 export function drawnLength(doc: Doc, seg: Segment): number {
-  const c = segCurve(doc, seg)
-  if (!c) return 0
-  let len = 0, prev = c[0]
-  for (let i = 1; i <= 24; i++) { const p = bezier(c, i / 24); len += Math.hypot(p[0] - prev[0], p[1] - prev[1]); prev = p }
-  return len
+  const path = segPath(doc, seg)
+  if (!path) return 0
+  return distances(path)[path.length - 1]
 }
 
 /** How a segment's drawn length compares with the others, given their real lengths: 1 means in
@@ -302,54 +319,6 @@ export function drawnRatio(doc: Doc, seg: Segment): number | null {
 export const bezier = (c: Curve, t: number): Pos => {
   const u = 1 - t, a = u * u * u, b = 3 * u * u * t, d = 3 * u * t * t, e = t * t * t
   return [a * c[0][0] + b * c[1][0] + d * c[2][0] + e * c[3][0], a * c[0][1] + b * c[1][1] + d * c[2][1] + e * c[3][1]]
-}
-
-/** `n + 1` points along a curve, each pushed `offset` sideways (to the left of travel when negative).
- *  With `to`, the offset goes over smoothly from `offset` to `to` in a short stretch a third of the
- *  way along: short, so that wires changing lanes together read as one twist in the bundle, and off
- *  centre, to stay clear of the segment's label. */
-export function offsetSamples(c: Curve, offset: number, n = 28, to = offset): Pos[] {
-  const out: Pos[] = []
-  const half = Math.min(0.2, 34 / (Math.hypot(c[3][0] - c[0][0], c[3][1] - c[0][1]) || 1)), mid = 0.3
-  if (to !== offset) n = Math.max(n, Math.ceil(8 / half))
-  for (let i = 0; i <= n; i++) {
-    const t = i / n, u = 1 - t
-    const p = bezier(c, t)
-    let tx = 3 * u * u * (c[1][0] - c[0][0]) + 6 * u * t * (c[2][0] - c[1][0]) + 3 * t * t * (c[3][0] - c[2][0])
-    let ty = 3 * u * u * (c[1][1] - c[0][1]) + 6 * u * t * (c[2][1] - c[1][1]) + 3 * t * t * (c[3][1] - c[2][1])
-    const l = Math.hypot(tx, ty) || 1
-    tx /= l; ty /= l
-    const s = Math.min(1, Math.max(0, (t - mid + half) / (2 * half))), off = offset + (to - offset) * s * s * (3 - 2 * s)
-    const q: Pos = [p[0] - ty * off, p[1] + tx * off], last = out[out.length - 1]
-    // on the inside of a bend tighter than the offset, the offset curve runs backwards and ties
-    // itself in a knot: leave those points out, and the lane turns a plain corner there instead
-    if (last && i < n && (q[0] - last[0]) * tx + (q[1] - last[1]) * ty <= 0) continue
-    out.push(q)
-  }
-  return out
-}
-
-/** A segment's centre line with a fold in it, for a bundle whose wires arrive in the opposite order
- *  to the one they left in. A flat cable folded over a diagonal crease turns a right angle and comes
- *  out with its wires the other way round; so the run is two curves that meet at a right angle, half
- *  way along. `d1` and `d2` are the directions of travel into and out of the fold. */
-export function foldCurve(c: Curve): { pieces: [Curve, Curve]; d1: Pos; d2: Pos } {
-  const unit = (x: number, y: number): Pos => { const l = Math.hypot(x, y) || 1; return [x / l, y / l] }
-  const f = bezier(c, 0.5), ahead = bezier(c, 0.52)
-  // the cable runs square to the page on both sides of the fold: its heading there, taken to the nearest diagonal
-  const t = unit(ahead[0] - f[0] >= 0 ? 1 : -1, ahead[1] - f[1] >= 0 ? 1 : -1)
-  const ta = unit(c[1][0] - c[0][0], c[1][1] - c[0][1]), tb = unit(c[3][0] - c[2][0], c[3][1] - c[2][1])
-  const r = Math.SQRT1_2, left: Pos = [(t[0] + t[1]) * r, (t[1] - t[0]) * r], right: Pos = [(t[0] - t[1]) * r, (t[1] + t[0]) * r]
-  // of the two ways to turn, the one that sets off most nearly as the run started and ends as it arrives
-  const fit = (a: Pos, b: Pos) => a[0] * ta[0] + a[1] * ta[1] + b[0] * tb[0] + b[1] * tb[1]
-  const [d1, d2] = fit(left, right) >= fit(right, left) ? [left, right] : [right, left]
-  // long handles at the fold, so that the cable runs straight into and out of it
-  const k1 = Math.hypot(f[0] - c[0][0], f[1] - c[0][1]) * 0.42, k2 = Math.hypot(c[3][0] - f[0], c[3][1] - f[1]) * 0.42
-  const h1 = Math.max(k1 * 1.5, 120), h2 = Math.max(k2 * 1.5, 120)
-  return { d1, d2, pieces: [
-    [c[0], [c[0][0] + ta[0] * k1, c[0][1] + ta[1] * k1], [f[0] - d1[0] * h1, f[1] - d1[1] * h1], f],
-    [f, [f[0] + d2[0] * h2, f[1] + d2[1] * h2], [c[3][0] - tb[0] * k2, c[3][1] - tb[1] * k2], c[3]],
-  ] }
 }
 
 export const emptyDoc = (): Doc => ({
@@ -524,9 +493,24 @@ export function addSegment(doc: Doc, a: string, b: string): [Doc, string] {
   const id = nextId('S', doc.topology.segments.map(s => s.id))
   const seg: Segment = { id, between: [a, b], length_mm: null }
   // a connector's first run decides which way its wires leave, unless that was already chosen
-  const connectors = doc.connectors.map(c =>
-    !undecided(doc, c) || (c.id !== a && c.id !== b) ? c : { ...c, exit: facing(doc, c.id, c.id === a ? b : a) })
+  const connectors = doc.connectors.map(c => {
+    if ((c.id !== a && c.id !== b) || c.exit || c.rot != null || doc.topology.segments.some(s => s.between.includes(c.id))) return c
+    const exit = facing(doc, c.id, c.id === a ? b : a)
+    if (undecided(doc, c)) return { ...c, exit }
+    const rot = (ORDER.indexOf(exit) - ORDER.indexOf(exitOf(doc, c)) + 4) % 4
+    let next = doc
+    for (let i = 0; i < rot; i++) next = rotate(next, c.id)
+    return next.connectors.find(item => item.id === c.id)!
+  })
   return [{ ...doc, connectors, topology: { ...doc.topology, segments: [...doc.topology.segments, seg] } }, id]
+}
+
+/** A single pin gesture can connect two loose parts. Leave a routed harness alone:
+ *  adding a shortcut to an existing network could change every wire's cut length. */
+export function joinLooseParts(doc: Doc, a: string, b: string): Doc {
+  if (!a || !b || a === b || ![a, b].every(id => doc.connectors.some(c => c.id === id))) return doc
+  if (doc.topology.segments.some(s => s.between.includes(a) || s.between.includes(b))) return doc
+  return addSegment(doc, a, b)[0]
 }
 
 export function addSplice(doc: Doc, at: string): [Doc, string] {
@@ -712,7 +696,8 @@ export function normalize(raw: unknown): Doc {
       segments: list(topo.segments).map((s, i) => ({ ...s, id: String(s.id ?? `S${i + 1}`) })) as Segment[],
     },
     splices: list(r.splices).map(s => ({ ...s, id: String(s.id), at: String(s.at) })) as Splice[],
-    wires: list(r.wires).map((w, i) => ({ ...w, id: String(w.id ?? `W${i + 1}`), from: String(w.from), to: String(w.to) })) as Wire[],
+    wires: list(r.wires).map((w, i) => ({ ...w, id: String(w.id ?? `W${i + 1}`), from: String(w.from), to: String(w.to),
+      ...(w.via != null ? { via: (Array.isArray(w.via) ? w.via : [w.via]).map(String).filter(Boolean) } : {}) })) as Wire[],
     ...(list(r.cables).length ? { cables: list(r.cables).map(c => ({ ...c, id: String(c.id) })) as Cable[] } : {}),
     ...(r.allowance && typeof r.allowance === 'object' ? { allowance: r.allowance as Doc['allowance'] } : {}),
   }

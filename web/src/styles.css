@@ -382,3 +382,11 @@ details.more h4 { display: none; }
 .wire.bar .wire-case { stroke-width: 4; }
 .panel-rule { stroke: var(--line); stroke-width: 1; fill: none; }
 .seg-sleeve, .seg-hit { stroke-linejoin: round; }
+
+/* a fold in a run: the crease across the cable and the grip it is dragged by */
+.fold { cursor: move; }
+.fold .crease { stroke: var(--muted); stroke-width: 1.2; fill: none; }
+.fold-hit { fill: transparent; }
+.fold-grip { fill: var(--card); stroke: var(--muted); stroke-width: 1.5; }
+.fold:hover .fold-grip, .fold.selected .fold-grip { stroke: var(--accent); fill: var(--accent-soft); }
+.seg-sleeve, .seg-hit { stroke-linejoin: round; }

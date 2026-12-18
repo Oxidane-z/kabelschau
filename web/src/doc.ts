@@ -25,7 +25,9 @@ export interface Style { exit?: Exit;
 export type Exit = 'up' | 'right' | 'down' | 'left'
 export interface Connector { id: string; label?: string; style?: string; model?: string; pincount?: number; pos?: Pos; exit?: Exit; rot?: number; [k: string]: unknown }
 export interface TNode { id: string; pos?: Pos; [k: string]: unknown }
-export interface Segment { id: string; between: [string, string]; length_mm?: number | null; covering?: string; [k: string]: unknown }
+export interface Segment { id: string; between: [string, string]; length_mm?: number | null; covering?: string;
+  /** Where the run is folded over, as a flat cable is: it turns a right angle there and its wires come out in the opposite order. */
+  fold?: Pos; [k: string]: unknown }
 export interface Splice { id: string; at: string; label?: string; [k: string]: unknown }
 export interface Wire { id: string; from: string; to: string; signal?: string; color?: string; awg?: number; cable?: string; via?: string[]; extra_mm?: number; [k: string]: unknown }
 /** A multi-core cable that wires can belong to (by its id, in their `cable`). */
@@ -282,8 +284,8 @@ export function housings(doc: Doc): Bounds[] {
   })
 }
 
-/** One path shared by the sleeve, hit target, label, lane ordering and individual wires. */
-export function segPath(doc: Doc, seg: Segment, count = 0, boxes = housings(doc)): Pos[] | null {
+/** A segment's centre line between the ports of its two ends, and the way each end's wires leave. */
+function ends(doc: Doc, seg: Segment, boxes: Bounds[]): { curve: Curve; exits: (Pos | null)[] } | null {
   const curve = segCurve(doc, seg)
   if (!curve) return null
   const exits = seg.between.map((id, i) => {
@@ -294,11 +296,72 @@ export function segPath(doc: Doc, seg: Segment, count = 0, boxes = housings(doc)
     curve[index] = port(rim, dir, THROAT, boxes)
     return dir
   })
+  return { curve, exits }
+}
+
+/** A folded run: two legs that meet square at the fold, the first arriving along `d1` and the second
+ *  leaving along `d2`. Of the eight ways to turn a right angle there, it takes the one that makes the
+ *  shortest run. Null for a run with no fold. */
+export function segFold(doc: Doc, seg: Segment, count = 0, boxes = housings(doc)): { legs: [Pos[], Pos[]]; d1: Pos; d2: Pos } | null {
+  const e = seg.fold ? ends(doc, seg, boxes) : null
+  if (!e || !seg.fold) return null
+  const f = seg.fold, [a, a1, b1, b] = e.curve
+  const unit = (x: number, y: number): Pos => { const l = Math.hypot(x, y) || 1; return [x / l, y / l] }
+  const ta = unit(a1[0] - a[0], a1[1] - a[1]), tb = unit(b1[0] - b[0], b1[1] - b[1])
+  const k1 = Math.max(30, Math.hypot(f[0] - a[0], f[1] - a[1]) * 0.42), k2 = Math.max(30, Math.hypot(b[0] - f[0], b[1] - f[1]) * 0.42)
+  const sample = (c: Curve) => Array.from({ length: 41 }, (_, i) => bezier(c, i / 40))
+  const axes: Pos[] = [[1, 0], [0, 1], [-1, 0], [0, -1]]
+  // the cable lies straight and square to the page for a little way on both sides of the fold
+  const half = Math.max(0, (count - 1) * LANE / 2), flat = half + 26
+  let best: { cost: number; d1: Pos; d2: Pos; c1: Curve; c2: Curve; s1: Pos[]; s2: Pos[] } | null = null
+  for (const d1 of axes) for (const turn of [1, -1]) {
+    const d2: Pos = [-d1[1] * turn, d1[0] * turn]
+    const p: Pos = [f[0] - d1[0] * flat, f[1] - d1[1] * flat], q: Pos = [f[0] + d2[0] * flat, f[1] + d2[1] * flat]
+    const c1: Curve = [a, [a[0] + ta[0] * k1, a[1] + ta[1] * k1], [p[0] - d1[0] * k1, p[1] - d1[1] * k1], p]
+    const c2: Curve = [q, [q[0] + d2[0] * k2, q[1] + d2[1] * k2], [b[0] + tb[0] * k2, b[1] + tb[1] * k2], b]
+    const s1 = sample(c1), s2 = sample(c2), l1 = distances(s1), l2 = distances(s2)
+    const cost = l1[l1.length - 1] + l2[l2.length - 1]
+    if (!best || cost < best.cost - 0.5) best = { cost, d1, d2, c1, c2, s1, s2 }
+  }
+  const { d1, d2, c1, c2, s1, s2 } = best!
+  return { d1, d2, legs: [
+    resample([...planPath(c1, s1, e.exits[0], [-d1[0], -d1[1]], boxes, half, 0), f]),
+    resample([f, ...planPath(c2, s2, d2, e.exits[1], boxes, half, 0)]),
+  ] }
+}
+
+/** One path shared by the sleeve, hit target, label, lane ordering and individual wires. */
+export function segPath(doc: Doc, seg: Segment, count = 0, boxes = housings(doc)): Pos[] | null {
+  const folded = segFold(doc, seg, count, boxes)
+  if (folded) return [...folded.legs[0], ...folded.legs[1].slice(1)]
+  const e = ends(doc, seg, boxes)
+  if (!e) return null
+  const { curve, exits } = e
   const samples = Array.from({ length: 41 }, (_, i) => bezier(curve, i / 40))
   const twins = doc.topology.segments.filter(s => seg.between.every(id => s.between.includes(id)))
   const stagger = Math.max(0, twins.findIndex(s => s.id === seg.id)) * 12
   const half = Math.max(0, (count - 1) * LANE / 2)
   return resample(planPath(curve, samples, exits[0], exits[1], boxes, half, stagger))
+}
+
+/** Fold a run at a point (by default half way along it as drawn), or with `null` take the fold out. */
+export function setFold(doc: Doc, id: string, at?: Pos | null): Doc {
+  const seg = doc.topology.segments.find(s => s.id === id)
+  if (!seg) return doc
+  let fold: Pos | undefined
+  if (at) fold = [Math.round(at[0]), Math.round(at[1])]
+  else if (at === undefined) {
+    const path = segPath(doc, { ...seg, fold: undefined })
+    if (!path) return doc
+    const l = distances(path), mid = path[l.findIndex(x => x >= l[l.length - 1] / 2)]
+    fold = [Math.round(mid[0]), Math.round(mid[1])]
+  }
+  const segments = doc.topology.segments.map(s => {
+    if (s.id !== id) return s
+    const { fold: _, ...rest } = s
+    return (fold ? { ...rest, fold } : rest) as Segment
+  })
+  return { ...doc, topology: { ...doc.topology, segments } }
 }
 
 /** How long a segment is drawn on the canvas, in canvas units. */

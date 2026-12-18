@@ -115,7 +115,7 @@ const forEngine = (doc: Doc): string =>
     ...doc,
     styles: doc.styles.map(({ image: _i, pin_at: _p, ...s }) => s),
     connectors: doc.connectors.map(({ pos, exit, rot, ...c }) => c),
-    topology: { ...doc.topology, nodes: doc.topology.nodes.map(({ pos, ...n }) => n) },
+    topology: { nodes: doc.topology.nodes.map(({ pos, ...n }) => n), segments: doc.topology.segments.map(({ fold, ...s }) => s) },
   })
 
 // ---- files -----------------------------------------------------------------------------------

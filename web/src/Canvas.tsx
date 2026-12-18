@@ -3,7 +3,7 @@ import {
   type Curve, type Doc, type Pos, type Report, type Sel, type Wire,
   PANEL_HEAD, PANEL_W, ROW, THROAT, bezier, bodyOf, center, exitDir, exitOf, imageBox, housings, pairMates, panelBox, panelPos, pinRadius, pinSpacing,
   pinLocal, pinWorld, pinsOf, pinConnector, segPath, styleOf, throat, turns, wireCss,
-  addNode, addSegment, addWire, joinLooseParts, move, moveBy,
+  addNode, addSegment, addWire, joinLooseParts, move, moveBy, segFold, setFold,
 } from './doc'
 import { LANE, distances, offsetPath } from './routing'
 import { type Lanes, laneOrder } from './lanes'
@@ -18,6 +18,7 @@ type Drag =
   | { type: 'move'; id: string; ox: number; oy: number; moved: boolean }
   | { type: 'group'; ids: string[]; base: Doc; start: Pos; moved: boolean }
   | { type: 'marquee'; start: Pos; at: Pos; add: boolean }
+  | { type: 'fold'; id: string; ox: number; oy: number; moved: boolean }
   | { type: 'segment'; from: string; start: Pos; at: Pos; over?: string }   // `over`: what it would join if let go now
   | { type: 'wire'; from: string; start: Pos; at: Pos; moved: boolean; over?: string }
 
@@ -170,6 +171,16 @@ export function Canvas({ doc, report, loading, sel, setSel, multi, setMulti, too
     const boxes = housings(doc)
     return new Map(doc.topology.segments.map(s => [s.id, segPath(doc, s, report?.segment_load[s.id]?.length, boxes)]))
   }, [doc, report])
+  /** The folded runs: their two legs, and which way the cable turns at the fold. */
+  const folds = useMemo(() => {
+    const boxes = housings(doc)
+    return new Map(doc.topology.segments.flatMap(s => {
+      const n = report?.segment_load[s.id]?.length ?? 0, f = segFold(doc, s, n, boxes)
+      if (!f) return []
+      const n1: Pos = [-f.d1[1], f.d1[0]], turn = f.d2[0] * n1[0] + f.d2[1] * n1[1] >= 0 ? 1 : -1
+      return [[s.id, { ...f, at: s.fold!, n1, turn, half: Math.max(0, n - 1) * LANE / 2 + LANE * 0.7 }] as const]
+    }))
+  }, [doc, report])
   const lengths = useMemo(() => new Map([...curves].map(([sid, path]) => [sid, path && distances(path)])), [curves])
   const lanes = useMemo(() => (report ? laneOrder(doc, report, curves) : new Map<string, Lanes>()), [doc, report, curves])
 
@@ -253,7 +264,7 @@ export function Canvas({ doc, report, loading, sel, setSel, multi, setMulti, too
         out.push({ w, d: curveD(c) })
         continue
       }
-      const parts: { pts: Pos[]; off: number; offEnd: number }[] = []
+      const parts: { pts: Pos[]; off: number; offEnd: number }[] = [], cuts: [Pos, Pos][] = []
       let ok = true
       for (const sid of route) {
         const seg = segs.get(sid), curve = curves.get(sid)
@@ -261,7 +272,28 @@ export function Canvas({ doc, report, loading, sel, setSel, multi, setMulti, too
         const load = report.segment_load[sid] ?? [], order = lanes.get(sid) ?? { a: load, b: load }
         const place = (list: string[]) => (list.indexOf(w.id) - (list.length - 1) / 2) * LANE
         const off = place(order.a), offB = place(order.b)   // its lane at each end; it changes over mid-way
-        const pts = offsetPath(curve, lengths.get(sid)!, off, offB)
+        const fold = folds.get(sid)
+        let pts: Pos[]
+        if (fold) {
+          // Into the fold on its own lane; a rounded corner on the crease; then out underneath the
+          // cable, hidden until it is clear of the cable's far edge. Folding turns the cable over, so
+          // the wire leaves in the mirror of its lane, and goes over to its lane at the far end after.
+          const { legs, d1, d2, n1, turn, half, at: f } = fold
+          const corner: Pos = [f[0] + n1[0] * off + d1[0] * turn * off, f[1] + n1[1] * off + d1[1] * turn * off]
+          const under = half - turn * off + 2, outer = under < LANE * 1.5, R = outer ? 16 : 5, show = outer ? R : LANE * 0.5
+          const arc = Array.from({ length: 13 }, (_, i) => {
+            const t = i / 12, u = 1 - t, x = -R * u * u, y = R * t * t        // back along d1, on along d2
+            return { y, p: [corner[0] + d1[0] * x + d2[0] * y, corner[1] + d1[1] * x + d2[1] * y] as Pos }
+          }).filter(q => q.y <= show).map(q => q.p)
+          const from = outer ? R : under
+          const out: Pos = [corner[0] + d2[0] * from, corner[1] + d2[1] * from]
+          const before = offsetPath(legs[0], distances(legs[0]), off)
+          while (before.length > 1 && (before[before.length - 1][0] - corner[0]) * d1[0] + (before[before.length - 1][1] - corner[1]) * d1[1] > -R - 1) before.pop()
+          const after = offsetPath(legs[1], distances(legs[1]), -off, offB)
+          while (after.length > 1 && (after[0][0] - out[0]) * d2[0] + (after[0][1] - out[1]) * d2[1] < 1) after.shift()
+          pts = outer ? [...before, ...arc, ...after] : [...before, ...arc, out, ...after]
+          if (!outer) cuts.push([arc[arc.length - 1], out])
+        } else pts = offsetPath(curve, lengths.get(sid)!, off, offB)
         const forward: boolean = at === seg.between[0]
         // the offsets as seen along the wire's own direction of travel
         parts.push(forward ? { pts, off, offEnd: offB } : { pts: pts.reverse(), off: -offB, offEnd: -off })
@@ -272,17 +304,25 @@ export function Canvas({ doc, report, loading, sel, setSel, multi, setMulti, too
       const wa = leave(w.from, a), wb = leave(w.to, b)
       const head = ca ? [...wa.slice(0, -1), ...fan(wa[wa.length - 1], run[0], exitDir(doc, ca))] : [a]
       const tail = cb ? [...wb.slice(0, -1), ...fan(wb[wb.length - 1], run[run.length - 1], exitDir(doc, cb))].reverse() : [b]
-      out.push({ w, d: polyD([...head, ...run, ...tail]) })
+      // a wire is not drawn where it lies under a folded cable
+      const whole = [...head, ...run, ...tail]
+      const gaps = cuts.map(([p, q]) => [whole.indexOf(p), whole.indexOf(q)].sort((x, y) => x - y)).filter(([i, j]) => i >= 0 && j === i + 1).map(g => g[0]).sort((x, y) => x - y)
+      out.push({ w, d: [...gaps, whole.length - 1].map((end, k) => polyD(whole.slice(k ? gaps[k - 1] + 1 : 0, end + 1))).join(' ') })
     }
     return out
-  }, [doc, report, curves, lanes, ways, lengths, loading])
+  }, [doc, report, curves, lanes, ways, lengths, loading, folds])
 
   const onDown = (e: React.PointerEvent) => {
     if (e.button === 2) return                           // the context menu's business
     svg.current!.setPointerCapture(e.pointerId)
     const h = hit(e.target as Element)
     const p = world(e)
-    if (e.button === 1 || tool === 'hand' || panKey) {
+    const foldId = e.button === 0 && tool !== 'hand' && !panKey ? ((e.target as Element).closest('[data-fold]') as HTMLElement | null)?.dataset.fold : undefined
+    if (foldId) {
+      setSel({ kind: 'segment', id: foldId })
+      const at = doc.topology.segments.find(s => s.id === foldId)?.fold ?? p
+      setDrag({ type: 'fold', id: foldId, ox: p[0] - at[0], oy: p[1] - at[1], moved: false })
+    } else if (e.button === 1 || tool === 'hand' || panKey) {
       setDrag({ type: 'pan', sx: e.clientX, sy: e.clientY, tx: view.tx, ty: view.ty, moved: false })
     } else if (e.button !== 0) {
       return
@@ -359,6 +399,9 @@ export function Canvas({ doc, report, loading, sel, setSel, multi, setMulti, too
     } else if (drag.type === 'move') {
       if (!drag.moved) { checkpoint(); setDrag({ ...drag, moved: true }) }   // one undo step per drag
       live(move(doc, drag.id, [Math.round(p[0] - drag.ox), Math.round(p[1] - drag.oy)]))
+    } else if (drag.type === 'fold') {
+      if (!drag.moved) { checkpoint(); setDrag({ ...drag, moved: true }) }
+      live(setFold(doc, drag.id, [p[0] - drag.ox, p[1] - drag.oy]))
     } else if (drag.type === 'group') {
       if (!drag.moved) { checkpoint(); setDrag({ ...drag, moved: true }) }
       live(moveBy(drag.base, drag.ids, p[0] - drag.start[0], p[1] - drag.start[1]))
@@ -568,13 +611,28 @@ export function Canvas({ doc, report, loading, sel, setSel, multi, setMulti, too
           ))}
         </g>
 
+        {/* each fold: its crease across the cable, and a grip to drag it by */}
+        {[...folds].map(([sid, { at, d1, n1, turn, half }]) => {
+          const x = (n1[0] + d1[0] * turn) * half, y = (n1[1] + d1[1] * turn) * half
+          const gx = at[0] - (n1[0] + d1[0] * turn) * (half + 12), gy = at[1] - (n1[1] + d1[1] * turn) * (half + 12)
+          return (
+            <g key={sid} data-fold={sid} className={`fold${is('segment', sid) ? ' selected' : ''}`}>
+              <path d={`M${at[0] - x},${at[1] - y} L${at[0] + x},${at[1] + y}`} className="crease" />
+              <path d={`M${at[0] - x},${at[1] - y} L${gx},${gy}`} className="crease" />
+              <circle cx={gx} cy={gy} r={11} className="fold-hit" />
+              <rect x={gx - 5} y={gy - 5} width={10} height={10} rx={2} transform={`rotate(45 ${gx} ${gy})`} className="fold-grip" />
+              <title>Fold: drag to move it</title>
+            </g>
+          )
+        })}
+
         {doc.topology.segments.map(s => {
           const c = curves.get(s.id)
           if (!c) return null
           const load = report?.segment_load[s.id]?.length ?? 0
           const twins = twinsOf(s.between)
           const len = lengths.get(s.id)!
-          const target = len[len.length - 1] * (twins.indexOf(s.id) + 1) / (twins.length + 1)
+          const target = len[len.length - 1] * (s.fold ? 0.78 : (twins.indexOf(s.id) + 1) / (twins.length + 1))   // clear of a fold
           const [mx, my] = c[len.findIndex(d => d >= target)]
           const label = s.length_mm == null ? 'length?' : `${s.length_mm} mm`
           const wide = label.length * 7.3 + 16

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  pairMates, pinGrid, setPair,
+  pairMates, pinGrid, segFold, segPath, setFold, setPair,
   type Doc, type Pos, type Report, addConnector, addNode, addSegment, addSplice, addWire, bezier, bodyOf,
   drawnRatio, emptyDoc, exitDir, mapPins, mappingOf, mappingsFor, normalize, REVERSED, STRAIGHT, patchCable, patchSegment, patchWire, pinWorld, remove,
   rotate, segCurve, throat,
@@ -286,6 +286,36 @@ describe('two rows, pairs, tight bends', () => {
       }
       expect(Math.abs(turned)).toBeLessThan(Math.PI * 1.2)            // half a turn, not a knot
     }
+  })
+})
+
+describe('folds', () => {
+  const pair = () => {
+    let d = addConnector(emptyDoc(), [0, 0], { pincount: 4, exit: 'down' })[0]
+    d = addConnector(d, [300, 400], { pincount: 4, exit: 'up' })[0]
+    const [a, b] = d.connectors.map(c => c.id)
+    return addSegment(d, a, b)[0]
+  }
+  it('a folded run goes through its fold and turns a right angle there', () => {
+    let d = pair()
+    const sid = d.topology.segments[0].id
+    expect(segFold(d, d.topology.segments[0])).toBeNull()
+    d = setFold(d, sid)
+    const seg = d.topology.segments[0], f = segFold(d, seg)!
+    expect(seg.fold).toBeDefined()
+    expect(f.d1[0] * f.d2[0] + f.d1[1] * f.d2[1]).toBeCloseTo(0)
+    expect(f.legs[0][f.legs[0].length - 1]).toEqual(seg.fold)
+    expect(f.legs[1][0]).toEqual(seg.fold)
+    const path = segPath(d, seg)!
+    expect(path.some(p => p[0] === seg.fold![0] && p[1] === seg.fold![1])).toBe(true)
+    d = setFold(d, sid, [120, 260])                                   // dragged somewhere else
+    expect(d.topology.segments[0].fold).toEqual([120, 260])
+    d = setFold(d, sid, null)
+    expect('fold' in d.topology.segments[0]).toBe(false)
+  })
+  it('a fold is kept in the saved file', () => {
+    const d = setFold(pair(), 'S1', [150, 200])
+    expect(fromYaml(toYaml(d)).topology.segments[0].fold).toEqual([150, 200])
   })
 })
 })

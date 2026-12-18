@@ -3,7 +3,7 @@ import { Icon } from './Icons'
 import { isoFor, partOf } from './shelf'
 import {
   type Align, type Doc, type Report, type Sel, type Wire,
-  WIRE_COLORS, joinLooseParts, drawnRatio, exitOf, rotate, addSplice, mapPins, mappingOf, mappingsFor, pairMates, setPair, wiresBetween, patchCable, patchConnector, patchSegment, patchSplice, patchWire,
+  WIRE_COLORS, joinLooseParts, drawnRatio, exitOf, rotate, addSplice, mapPins, mappingOf, mappingsFor, pairMates, setFold, setPair, wiresBetween, patchCable, patchConnector, patchSegment, patchSplice, patchWire,
   pinConnector, pinCount, pinsOf, remove, wireCss,
 } from './doc'
 
@@ -297,6 +297,13 @@ export function Inspector({ doc, sel, multi, report, commit, setSel, say, onAlig
                onCommit={v => commit(patchSegment(doc, s.id, { length_mm: num(v) ?? null }))} />
         <Field label="Covering" value={s.covering} placeholder="e.g. braid, heat-shrink 6 mm"
                onCommit={v => commit(patchSegment(doc, s.id, { covering: v }))} />
+        <h4>Fold</h4>
+        {s.fold
+          ? <button onClick={() => commit(setFold(doc, s.id, null))}>Remove the fold</button>
+          : <button onClick={() => commit(setFold(doc, s.id))}>Fold this run</button>}
+        <p className="muted">{s.fold
+          ? 'The cable is folded over here, as a flat cable is: it turns a right angle and its wires come out in the opposite order. Drag the diamond beside the crease to move the fold.'
+          : 'For a flat cable folded over on the way. Its wires then arrive in the opposite order, which takes the place of a crossing when the two ends face opposite ways.'}</p>
         {info && info.wires > 0 && (
           <p className="muted">Bundle about ⌀{info.diameter_mm} mm (estimated from the wires' AWG); keep bends to a radius of at least {info.min_bend_mm} mm.</p>
         )}

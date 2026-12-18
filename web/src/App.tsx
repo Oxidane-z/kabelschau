@@ -1,4 +1,6 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { version } from '../package.json'
+import { lengthPreview, measured } from './lengthPreview'
 import mark from './mark.svg'
 import yaml from 'js-yaml'
 import { demoDoc } from './demo'
@@ -73,6 +75,11 @@ export function App() {
   const store = useDocStore()
   const { doc } = store
   const engine = useEngine(doc)
+  const [trueLength, setTrueLength] = useState(false)
+  const canScale = doc.topology.segments.some(measured)
+  const preview = useMemo(() => trueLength && canScale ? lengthPreview(doc, engine.report?.segment_load) : null,
+    [trueLength, canScale, doc, engine.report])
+  const displayed = preview?.doc ?? doc
   const [summary, setSummary] = useState<Summary | null>(null)
   const [busy, setBusy] = useState('')
   const [sel, setSelState] = useState<Sel>(null)
@@ -188,7 +195,7 @@ export function App() {
 
   // The stage already excludes the sidebars. Fit actual housings and their routes,
   // only reserving space for pin tables when they are visible.
-  const fit = (d: Doc = doc, tables = showPins, only?: Set<string>) => {
+  const fit = (d: Doc = displayed, tables = showPins, only?: Set<string>) => {
     const { width, height } = stage.current!.getBoundingClientRect()
     const rects = housings(d)
     const all = (tables ? boxes(d).slice(0, d.connectors.length) : rects.map(([x, y, r, b], i) => {
@@ -210,7 +217,7 @@ export function App() {
     if (!all.length) return setView({ tx: 80, ty: 80, k: 1 })
     const x0 = Math.min(...all.map(b => b[0])), y0 = Math.min(...all.map(b => b[1]))
     const x1 = Math.max(...all.map(b => b[2])), y1 = Math.max(...all.map(b => b[3]))
-    const k = Math.min(1.35, Math.max(0.02, Math.min((width - 56) / (x1 - x0), (height - 90) / (y1 - y0))))
+    const k = Math.min(1.35, Math.max(preview ? 0.001 : 0.02, Math.min((width - 56) / (x1 - x0), (height - 90) / (y1 - y0))))
     setView({ k, tx: (width - (x0 + x1) * k) / 2, ty: (height - 26 - (y0 + y1) * k) / 2 })
   }
   const focusGroup = (s: Sel = sel) => {
@@ -220,7 +227,7 @@ export function App() {
       : s.kind === 'pin' || s.kind === 'splice' ? endpoint(s.id) : s.id
     const ids = connectedGroups(doc).find(group => root && group.includes(root))
     if (!ids) return say('Select a connector or wire to focus its group.')
-    fit(doc, false, new Set(ids))
+    fit(displayed, false, new Set(ids))
   }
   const fitNow = useRef(fit)
   fitNow.current = fit
@@ -229,10 +236,19 @@ export function App() {
     resize.observe(stage.current!)
     return () => resize.disconnect()
   }, [])
-  useLayoutEffect(() => { fitNow.current() }, [showPins])
+  const previousView = useRef<View | null>(null)
+  useLayoutEffect(() => {
+    if (preview && !previousView.current) previousView.current = view
+    if (!preview && previousView.current) {
+      setView(previousView.current)
+      previousView.current = null
+    } else fitNow.current()
+  }, [showPins, preview])
+  useEffect(() => { if (!canScale) setTrueLength(false) }, [canScale])
 
   /** Put a part on the canvas: where it was dropped (`at`, its middle), or at the nearest free spot. */
   const place = async (part: Part, at?: Pos) => {
+    if (preview) { say('Turn off True length to place parts.'); return }
     if (part.kind === 'node') {
       const [x, y] = at ?? (() => { const [sx, sy] = spot(60, 60); return [sx + 30, sy + 30] as Pos })()
       const [d, id] = addNode(doc, [Math.round(x), Math.round(y)])
@@ -280,7 +296,7 @@ export function App() {
 
   const zoomTo = (k: number) => {
     const r = stage.current!.getBoundingClientRect(), cx = r.width / 2, cy = r.height / 2
-    const next = Math.min(3, Math.max(0.02, k))
+    const next = Math.min(3, Math.max(preview ? 0.001 : 0.02, k))
     setView({ k: next, tx: cx - ((cx - view.tx) / view.k) * next, ty: cy - ((cy - view.ty) / view.k) * next })
   }
 
@@ -358,7 +374,9 @@ export function App() {
   const shown = useRef(store.current)
   useEffect(() => {
     if (shown.current === store.current) return
+    previousView.current = null
     shown.current = store.current
+    setTrueLength(false)
     setSel(null); setMulti([]); fit(doc)
   }, [store.current])
 
@@ -374,6 +392,8 @@ export function App() {
       const typing = ['INPUT', 'SELECT', 'TEXTAREA'].includes((e.target as HTMLElement).tagName)
       const mod = e.ctrlKey || e.metaKey, key = e.key.toLowerCase()
       if (typing && !(mod && ['s', 'o'].includes(key))) return
+      if (preview && key === 'escape') { setTrueLength(false); return }
+      if (preview && e.key.startsWith('Arrow')) return
       if (mod && key === 'z') { e.preventDefault(); e.shiftKey ? store.redo() : store.undo() }
       else if (mod && key === 'y') { e.preventDefault(); store.redo() }
       else if (mod && key === 's') { e.preventDefault(); save() }
@@ -398,7 +418,7 @@ export function App() {
       }
       else if (e.key === ' ') { e.preventDefault(); setPanKey(true) }
       else if (key === 'r' && sel?.kind === 'connector') store.commit(rotate(doc, sel.id, e.shiftKey))
-      else if (key === 'v') setTool('select')
+      else if (key === 'v') { setTrueLength(false); setTool('select') }
       else if (key === 'h') setTool('hand')
       else if (key === 'f') e.shiftKey ? focusGroup() : fit()
       else if (key === 'c') setParts(!parts)
@@ -495,7 +515,9 @@ export function App() {
   }
 
   const blank = doc.connectors.length + doc.topology.nodes.length === 0
-  const hint = multi.length > 1 ? `${multi.length} selected · drag to move together · arrows nudge · right-click to line up`
+  const scaleMark = preview ? 10 ** Math.floor(Math.log10(140 / (preview.scale * view.k))) : 1
+  const hint = preview ? 'Preview only. Press Esc to return to the original layout.'
+    : multi.length > 1 ? `${multi.length} selected · drag to move together · arrows nudge · right-click to line up`
     : sel?.kind === 'connector' ? 'Drag ⊕ to run the harness from here · drag a pin onto another pin to wire · R turns it'
     : sel?.kind === 'node' ? 'Drag ⊕ to run another segment from this node'
     : sel?.kind === 'segment' ? 'Type the length on the right · double-click a segment to jump straight to it'
@@ -505,7 +527,7 @@ export function App() {
   return (
     <div className={`app${parts || list ? ' with-parts' : ''}${inspect ? ' with-inspector' : ''}`} onPointerDown={() => menu && setMenu(null)}>
       <header className="top">
-        <strong className="brand"><img src={mark} width={51} height={29} alt="" /><span>Kabelschau</span></strong>
+        <strong className="brand"><img src={mark} width={51} height={29} alt="" /><span>Kabelschau</span><small>v{version}</small></strong>
         <span className="sep" />
         <input className="docname" value={doc.name} aria-label="Design name" title="Design name"
                onChange={e => store.live({ ...doc, name: e.target.value })} onFocus={store.checkpoint}
@@ -518,6 +540,13 @@ export function App() {
         <button className="ghost icon-only" disabled={!store.canUndo} onClick={store.undo} title="Undo (Ctrl+Z)" aria-label="Undo"><Icon name="undo" /></button>
         <button className="ghost icon-only" disabled={!store.canRedo} onClick={store.redo} title="Redo (Ctrl+Shift+Z)" aria-label="Redo"><Icon name="redo" /></button>
         <span className="grow" />
+        <a className="issue-link" href={`https://github.com/Oxidane-z/kabelschau/issues/new?body=Kabelschau%20v${version}%0A%0A`}
+           target="_blank" rel="noopener noreferrer" title={`Report an issue on GitHub (v${version})`} aria-label="Report an issue on GitHub">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+            <circle cx="8" cy="8" r="6.5" stroke="currentColor" strokeWidth="1.5" fill="none" /><circle cx="8" cy="8" r="2" />
+          </svg>
+          <span>GitHub Issue &#8599;</span>
+        </a>
         <Menu label="File" icon="file" title="New, open, save" items={[
           { label: 'New harness', run: newHarness },
           { label: 'Open…', keys: 'Ctrl+O', run: () => file.current?.click() },
@@ -545,12 +574,11 @@ export function App() {
       </header>
 
       <nav className="rail" aria-label="Tools">
-        <button className={tool === 'select' && !panKey ? 'on' : ''} onClick={() => setTool('select')} title="Select and move (V)" aria-label="Select"><Icon name="select" /></button>
-        <button className={tool === 'hand' || panKey ? 'on' : ''} onClick={() => setTool('hand')} title="Pan (H, or hold Space)" aria-label="Pan"><Icon name="hand" /></button>
+        <button className={!preview && tool === 'select' && !panKey ? 'on' : ''} onClick={() => { setTrueLength(false); setTool('select') }} title="Select and move (V)" aria-label="Select"><Icon name="select" /></button>
+        <button className={preview || tool === 'hand' || panKey ? 'on' : ''} onClick={() => setTool('hand')} title="Pan (H, or hold Space)" aria-label="Pan"><Icon name="hand" /></button>
         <hr />
         <button className={list ? 'on' : ''} aria-pressed={list} onClick={() => setList(!list)} title="Harnesses: the designs kept here, and which one is open (L)" aria-label="Harnesses"><Icon name="harness" /></button>
         <button className={parts ? 'on' : ''} aria-pressed={parts} onClick={() => setParts(!parts)} title="Parts: connectors and branch nodes to drag in (C)" aria-label="Parts"><Icon name="parts" /></button>
-        <button onClick={() => setLibrary(true)} title="Connector library: pictures, pin positions, part numbers" aria-label="Connector library"><Icon name="library" /></button>
       </nav>
       {list && <Harnesses items={store.harnesses} current={store.current} onSelect={store.select} onNew={newHarness}
                           action={networkAction} onAction={networks}
@@ -560,10 +588,18 @@ export function App() {
 
       <div className="stage" ref={stage} onDrop={onDrop}
            onDragOver={e => { if (e.dataTransfer.types.includes(PART_MIME)) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy' } }}>
-        <Canvas doc={doc} report={engine.report} loading={engine.state === 'loading'} sel={sel} setSel={setSel} multi={multi} setMulti={setMulti} tool={tool} panKey={panKey}
+        <Canvas key={preview ? "preview" : "edit"} unscaled={preview?.approximate} doc={displayed} report={engine.report} loading={engine.state === 'loading'} sel={sel} setSel={setSel} multi={multi} setMulti={setMulti} tool={preview ? 'hand' : tool} panKey={panKey}
                 onMenu={onMenu} onOpen={open} showPins={showPins}
                 view={view} setView={setView} commit={store.commit} live={store.live}
                 checkpoint={store.checkpoint} say={say} />
+        {preview && <div className="scale-note" role="status">
+          <span>True length &middot; drag to pan</span>
+          <span className="scale-bar" style={{ width: scaleMark * preview.scale * view.k }} />{scaleMark} mm
+          {!!preview.approximate.length && <span className="scale-warning" title={preview.approximate.join(', ')}>
+            {preview.approximate.length} unscaled
+          </span>}
+          <button className="ghost" onClick={() => setTrueLength(false)}>Exit</button>
+        </div>}
         {blank && (
           <div className="welcome">
             <svg className="example" viewBox="0 0 304 120" aria-hidden="true" fill="none" strokeLinecap="round" strokeLinejoin="round">
@@ -602,6 +638,9 @@ export function App() {
       <div className="status">
         {!blank && <span className="hintline">{hint}</span>}
         <div className="zoom" role="group" aria-label="Zoom">
+          <button className={`ghost${preview ? ' on' : ''}`} aria-pressed={!!preview} disabled={!canScale}
+                  title={canScale ? 'Preview routed lengths at one scale. Connector symbols keep their size.' : 'Enter a positive segment length first'}
+                  onClick={() => setTrueLength(!preview)}>True length</button>
           {(sel || multi.length > 0) && <button className="ghost" onClick={() => focusGroup()} title="Fit connected group (Shift+F)">Fit group</button>}
           <button className="ghost icon-only" onClick={() => zoomTo(view.k / 1.25)} title="Zoom out (Ctrl −)" aria-label="Zoom out"><Icon name="minus" size={16} /></button>
           <button className="ghost pct" onClick={() => zoomTo(1)} title="Zoom to 100 % (Ctrl 0)">{Math.round(view.k * 100)}%</button>

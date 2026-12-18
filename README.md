@@ -14,7 +14,7 @@ bundle of parallel wires:
 - **Proportional length** — a cable's drawn run tracks its `length_mm`.
 - **Reference photos** — a connector style can carry housing and socket photos, embedded in the SVG.
 
-Status: **0.1, early.** The layout was tuned on one real harness (the example below). Expect rough
+Status: **0.1.1, early.** The layout was tuned on one real harness (the example below). Expect rough
 edges on harnesses shaped differently, and expect the input format to change.
 
 ## Install
@@ -63,6 +63,15 @@ kabelschau draw    examples/branch-demo/harness.yaml -o harness.svg
 ```
 
 ### Editor
+
+[Open the editor](https://oxidane-z.github.io/kabelschau/) or
+[report an issue](https://github.com/Oxidane-z/kabelschau/issues/new).
+
+Use **True length** beside the zoom controls to compare segment lengths at a common
+scale. The ruler tracks zoom. Measurements follow each routed centre line through
+bends and folds. Connector symbols keep their diagram dimensions. Runs marked
+**NTS** are outside the 0.5% tolerance or lack a positive length. Press **Esc** to
+return to the original layout. The preview leaves YAML, cut lists and drawings unchanged.
 
 `web/` is a browser editor for branching designs: place connectors and branch nodes, join them
 with segments, drag from pin to pin to wire them (or wire two connectors 1 to 1 or 1 to N in one

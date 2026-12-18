@@ -1,3 +1,4 @@
+import { lengthPreview } from '../src/lengthPreview'
 import { describe, expect, it } from 'vitest'
 import yaml from 'js-yaml'
 import source from '../../examples/move-iiia/cables.yaml?raw'
@@ -32,6 +33,19 @@ describe('MOVE-IIIa layout', () => {
   const doc = fixture()
   const segments = doc.topology.segments
   const count = (id: string) => doc.wires.filter(w => w.via?.[0] === id).length
+  it('scales the routed MOVE-IIIa runs together without editing the original', () => {
+    const before = JSON.stringify(doc)
+    const load = Object.fromEntries(segments.map(s => [s.id, doc.wires.filter(w => w.via?.[0] === s.id).map(w => w.id)]))
+    const result = lengthPreview(doc, load)
+    expect(JSON.stringify(doc)).toEqual(before)
+    expect(result.approximate).toEqual(['K03', 'K46', 'K47'])
+    for (const s of result.doc.topology.segments) {
+      if (!s.length_mm) continue
+      const path = segPath(result.doc, s, count(s.id))!
+      const actual = distances(path).at(-1)!
+      expect(Math.abs(actual / (s.length_mm! * result.scale) - 1), s.id).toBeLessThan(0.005)
+    }
+  })
   it('packs the components and separates runs even on the two-row headers', () => {
     expect([doc.connectors.length, segments.length, doc.wires.length]).toEqual([99, 54, 220])
     expect(connectedGroups(doc)).toHaveLength(45)

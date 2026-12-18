@@ -14,7 +14,6 @@ const paths: Record<string, string> = {
   select: 'M5 3l13 8-6 1.5L9.5 19z',
   hand: 'M8 12V6.5a1.5 1.5 0 013 0V11m0-5.5v-1a1.5 1.5 0 013 0V11m0-5a1.5 1.5 0 013 0v8.5c0 3.6-2.4 6.5-6 6.5-2.6 0-4-1.2-5.2-3.2L4 14.500c-.7-1.2.9-2.5 2-1.500L8 15',
   parts: 'M4 5h7v6H4zM13 5h7v6h-7zM4 13h7v6H4zM16.5 13v6M13.5 16h6',
-  library: 'M5 4v16M9 4v16M13 5l5 14M4 20h16',
   undo: 'M9 7L4 12l5 5M4 12h10a5 5 0 010 10h-2',
   redo: 'M15 7l5 5-5 5M20 12H10a5 5 0 000 10h2',
   file: 'M6 3h8l4 4v14H6zM14 3v4h4',

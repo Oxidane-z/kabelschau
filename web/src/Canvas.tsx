@@ -23,6 +23,7 @@ type Drag =
   | { type: 'wire'; from: string; start: Pos; at: Pos; moved: boolean; over?: string }
 
 interface Props {
+  unscaled?: string[]
   doc: Doc
   report: Report | null
   loading: boolean
@@ -127,7 +128,7 @@ export function joinRuns(parts: { pts: Pos[]; off: number; offEnd?: number }[]):
   return out
 }
 
-export function Canvas({ doc, report, loading, sel, setSel, multi, setMulti, tool, panKey, onMenu, onOpen, showPins, view, setView, commit, live, checkpoint, say }: Props) {
+export function Canvas({ unscaled, doc, report, loading, sel, setSel, multi, setMulti, tool, panKey, onMenu, onOpen, showPins, view, setView, commit, live, checkpoint, say }: Props) {
   const svg = useRef<SVGSVGElement>(null)
   const [drag, setDrag] = useState<Drag | null>(null)
   const preview = useRef<SVGPathElement>(null)
@@ -555,7 +556,7 @@ export function Canvas({ doc, report, loading, sel, setSel, multi, setMulti, too
 
   const onWheel = (e: React.WheelEvent) => {
     const r = svg.current!.getBoundingClientRect()
-    const k = Math.min(3, Math.max(0.02, view.k * (e.deltaY < 0 ? 1.1 : 1 / 1.1)))
+    const k = Math.min(3, Math.max(unscaled ? 0.001 : 0.02, view.k * (e.deltaY < 0 ? 1.1 : 1 / 1.1)))
     const mx = e.clientX - r.left, my = e.clientY - r.top
     // keep the point under the cursor fixed while zooming
     setView({ k, tx: mx - ((mx - view.tx) / view.k) * k, ty: my - ((my - view.ty) / view.k) * k })
@@ -612,11 +613,11 @@ export function Canvas({ doc, report, loading, sel, setSel, multi, setMulti, too
   return (
     <svg ref={svg} className={`canvas tool-${panKey ? 'hand' : tool}${drag?.type === 'pan' ? ' panning' : ''}${drag?.type === 'segment' ? ' running' : ''}`}
          onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={() => setDrag(null)} onWheel={onWheel}
-         onContextMenu={e => { e.preventDefault(); onMenu(e.clientX, e.clientY, hit(e.target as Element)) }}
+         onContextMenu={e => { e.preventDefault(); if (!unscaled) onMenu(e.clientX, e.clientY, hit(e.target as Element)) }}
          onDoubleClick={e => {
            const element = document.elementFromPoint(e.clientX, e.clientY)
            const fold = element?.closest('[data-fold]')?.getAttribute('data-fold')
-           if (fold) { commit(setFold(doc, fold)); return }
+           if (fold && !unscaled) { commit(setFold(doc, fold)); return }
            const h = hit(element)
            if (h?.kind === 'seg') onOpen({ kind: 'segment', id: h.id })
            else if (h?.kind === 'pin') onOpen({ kind: 'pin', id: h.id })
@@ -731,10 +732,10 @@ export function Canvas({ doc, report, loading, sel, setSel, multi, setMulti, too
           const len = lengths.get(s.id)!
           const target = len[len.length - 1] * (s.fold ? 0.78 : (twins.indexOf(s.id) + 1) / (twins.length + 1))   // clear of a fold
           const [mx, my] = c[len.findIndex(d => d >= target)]
-          const label = (blocked.has(s.id) ? '⚠ ' : '') + (s.length_mm == null ? 'length?' : `${s.length_mm} mm`)
+          const label = (unscaled?.includes(s.id) ? 'NTS ' : '') + (blocked.has(s.id) ? '⚠ ' : '') + (s.length_mm == null ? 'length?' : `${s.length_mm} mm`)
           const wide = label.length * 7.3 + 16
           return (
-            <g key={s.id} data-seg={s.id} transform={`translate(${mx},${my}) scale(${Math.min(1.45, Math.max(0.7, 1 / view.k))})`} className={`seg-label${is('segment', s.id) ? ' selected' : ''}${s.length_mm == null ? ' missing' : ''}`}>
+            <g key={s.id} data-seg={s.id} transform={`translate(${mx},${my}) scale(${Math.min(unscaled ? 4 : 1.45, Math.max(0.7, 1 / view.k))})`} className={`seg-label${is('segment', s.id) ? ' selected' : ''}${s.length_mm == null ? ' missing' : ''}`}>
               {blocked.has(s.id) && <title>Route through a housing. Move the fold or rotate the connector.</title>}
               <rect x={-wide / 2} y={-10} width={wide} height={20} rx={10} style={blocked.has(s.id) ? { stroke: 'var(--danger)' } : undefined} />
               <text x={0} y={4} textAnchor="middle">{label}</text>

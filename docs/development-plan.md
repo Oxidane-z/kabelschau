@@ -1,5 +1,13 @@
 # Editor development plan
 
+## v0.1.1
+
+- True length compares routed segment lengths at a common scale. The MOVE-IIIa
+  regression checks all 51 measured runs and flags K03, K46 and K47 as unscaled.
+- The toolbar shows the package version and opens GitHub Issues with that version.
+- Next, improve proportional layouts for loops and parallel runs with incompatible
+  lengths. Keep marking out-of-tolerance runs until the geometry can be verified.
+
 ## System network projects
 
 - [x] Reuse the CLI system grouping in the editor and preserve network membership on conversion.
@@ -29,14 +37,13 @@
 - [x] Resolve v1 fold directions after layout, including older conversions that stored flags in `fold`. Save the resolved position, keep explicit coordinates and ignore invalid points.
 - [x] Add a harness list with independent undo histories, local autosave and multi-file import. Support draggable folds, rounded bends and the cable-drawn logo.
 - [x] Run the Python matrix on Ubuntu 24.04 with independent results for 3.9 and 3.13. Use file output compatible with both interpreters.
-- [x] Check the Pages settings before building a deployment. Leave the source repository private. CI tests and builds the editor even when publication is skipped.
+- [x] Check the Pages settings before building a deployment. CI tests and builds the editor even when publication is skipped.
 
 ### Publication status
 
-GitHub rejected Pages activation for this private repository on its current plan (HTTP 422).
-There is no public deployment. The Pages workflow reports the reason for skipping publication.
-If Pages becomes available, select GitHub Actions under Settings → Pages and run the Pages
-workflow on `main`. Only the deploy job receives permission to publish `web/dist`.
+The [public editor](https://oxidane-z.github.io/kabelschau/) uses GitHub Pages.
+Pushes to `main` trigger the Pages workflow. Only the deploy job receives permission to publish
+`web/dist`. Check the toolbar version and load the demo after publishing.
 
 ### Verification
 

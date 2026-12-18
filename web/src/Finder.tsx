@@ -51,7 +51,7 @@ export function parsePins(raw: string): number | null {
 
 /** Model, part number, maker and family, each folded, kept apart so no word matches across two. */
 const haystack = (it: FinderItem): string =>
-  [it.title, it.part, it.maker, it.family].map(fold).filter(Boolean).join(' ')
+  [it.title, it.part, it.maker, it.family, it.id].map(fold).filter(Boolean).join(' ')
 
 /** Every word of the search is somewhere in the item, and its pin count is exactly the one asked for. */
 export function matches(it: FinderItem, q: FinderQuery): boolean {
@@ -174,7 +174,7 @@ export function FinderBar({ query, onChange, count, label = 'Search connectors',
   const active = isActive(query)
   const dirty = active || query.text !== ''
   const toRows = (e: KeyboardEvent<HTMLInputElement>) => {
-    const first = scopeOf(e.currentTarget)?.querySelector<HTMLElement>('[data-fd-row]')
+    const first = scopeOf(e.currentTarget)?.querySelector<HTMLElement>(active ? '.fd-sec:not([hidden]) .fd-row' : '[data-fd-row]')
     if (first) { e.preventDefault(); first.focus() }
   }
   return (
@@ -235,7 +235,7 @@ export function FinderRow({ item, glyph, mode, onActivate, onDragStart, selected
     item.inDesign ? 'in this design' : ''].filter(Boolean).join(', ')
   return (
     <li className={`fd-item${selected ? ' on' : ''}${compact ? ' compact' : ''}`}>
-      <div className="fd-row" data-fd-row role="button" tabIndex={0} title={hint} aria-label={name}
+      <div className="fd-row" data-fd-row role="button" tabIndex={0} title={[name, hint].filter(Boolean).join('\n')} aria-label={name}
            aria-current={selected ? 'true' : undefined} draggable={!!onDragStart} onDragStart={onDragStart}
            onClick={mode === 'pick' ? onActivate : undefined} onDoubleClick={mode === 'place' ? onActivate : undefined}
            onKeyDown={e => {

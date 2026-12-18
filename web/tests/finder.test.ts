@@ -108,8 +108,8 @@ describe('matches', () => {
     expect(matches(odd, q('', 1))).toBe(false)
     expect(matches(odd, q('bench'))).toBe(true)
   })
-  it('does not search the id', () => {
-    expect(matches(item('cs-9f1a27d8', 'Header', 'Dupont', 3), q('9f1a'))).toBe(false)
+  it('keeps the original id lookup for saved designs', () => {
+    expect(matches(item('cs-9f1a27d8', 'Header', 'Dupont', 3), q('9f1a'))).toBe(true)
   })
 })
 

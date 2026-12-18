@@ -89,7 +89,7 @@ function roundTurns(path: Pos[], radius: number): Pos[] {
   const pts = [path[0]]
   for (let i = 1; i < path.length - 1; i++) {
     const a = path[i - 1], b = path[i], c = path[i + 1]
-    const r = Math.min(radius, distance(a, b) * 0.49, distance(b, c) * 0.49)
+    const r = Math.min(radius, distance(a, b) * (i === 1 ? 0.95 : 0.49), distance(b, c) * (i === path.length - 2 ? 0.95 : 0.49))
     const u = unit(b, a), v = unit(b, c)
     const centre = step(step(b, u, r), v, r)
     for (let j = 0; j <= 10; j++) {
@@ -121,7 +121,7 @@ export function planPath(curve: Curve, smooth: Pos[], a: Pos | null, b: Pos | nu
   // for narrow channels. A last resort lets a blocked port turn at the throat.
   for (const gap of [Math.min(32, 16 + width + stagger), 8, 1]) {
     const boxes = obstacles.map(box => padded(box, gap))
-    const path = detour(start, end, a, b, boxes, 32 + stagger)
+    const path = detour(start, end, a, b, boxes, Math.max(32, width + 20) + stagger)
       ?? (gap === 1 ? detour(start, end, null, null, boxes, 32) : null)
     if (path) return roundTurns(path, Math.min(46, gap * 2.4))
   }

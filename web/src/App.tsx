@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import mark from './mark.svg'
 import { demoDoc } from './demo'
 import { Canvas, type Target, type Tool, type View } from './Canvas'
 import { Bottom, Inspector } from './Panels'
@@ -8,7 +9,7 @@ import { PART_MIME, type Part, Parts } from './Parts'
 import { BUILTIN, fromBuiltin, loadLibrary, refreshBuiltins, saveLibrary, withStyle } from './shelf'
 import {
   type Align, type Doc, type Pos, type Sel, PANEL_HEAD, PANEL_W, ROW, addConnector, addSegment, mapPins, mappingsFor, addNode, addSplice, align, bodySize, duplicate,
-  emptyDoc, footprint, moveBy, remove, removeMany, rotate,
+  emptyDoc, exitOf, footprint, housings, segPath, moveBy, remove, removeMany, rotate,
 } from './doc'
 import { download, fromYaml, slug, toYaml, useDocStore, useEngine } from './store'
 
@@ -19,7 +20,9 @@ type MenuItem = { label: string; keys?: string; danger?: boolean; run: () => voi
 const SHORTCUTS: [string, string][] = [
   ['Drag a part from the left', 'place a connector or branch node'],
   ['Drag the ⊕ on a connector or node', 'run a harness segment; let go on empty canvas for a new branch node'],
-  ['Drag pin to pin', 'add a wire'],
+  ['Drag pin to pin', 'add a wire and join two loose parts'],
+  ['/', 'search all connector families'],
+  ['I', 'show or hide the inspector'],
   ['Double-click a segment', 'type its length'],
   ['Drag on empty canvas · Shift+click', 'select several'],
   ['Space+drag · middle button · H', 'pan'],
@@ -38,8 +41,8 @@ const SHORTCUTS: [string, string][] = [
 function Menu({ label, icon, items, title }: { label: string; icon: string; items: MenuItem[]; title: string }) {
   const [open, setOpen] = useState(false)
   return (
-    <div className="menu" onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false) }}>
-      <button className="ghost" aria-haspopup="menu" aria-expanded={open} title={title} onClick={() => setOpen(!open)}>
+    <div className="menu" onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); setOpen(false); e.currentTarget.querySelector('button')?.focus() } }} onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false) }}>
+      <button className={icon === 'export' ? 'primary' : 'ghost'} aria-haspopup="menu" aria-expanded={open} title={title} onClick={() => setOpen(!open)}>
         <Icon name={icon} /> {label} <Icon name="chevron" size={14} />
       </button>
       {open && (
@@ -80,7 +83,31 @@ export function App() {
   const [clip, setClip] = useState<string[]>([])
   const [toast, setToast] = useState('')
   const [showPins, setShowPins] = useFlag('kabelschau.pintables', false)   // every table, or only the selected connector's
-  const [parts, setParts] = useFlag('kabelschau.parts', true)
+  const [inspect, setInspect] = useFlag('kabelschau.inspector', window.innerWidth >= 1100)
+  const [parts, toggleParts] = useFlag('kabelschau.parts', window.innerWidth >= 720)
+  const setParts = (open: boolean) => {
+    if (open && window.innerWidth < 960) setInspect(false)
+    toggleParts(open)
+  }
+  const toggleInspector = () => {
+    if (!inspect && window.innerWidth < 960) toggleParts(false)
+    setInspect(!inspect)
+  }
+  const findPart = () => {
+    const focus = () => document.querySelector<HTMLInputElement>('.parts .search input')?.select()
+    if (parts) focus()
+    else { setParts(true); requestAnimationFrame(focus) }
+  }
+  // Do not cover the canvas with both drawers after resizing a desktop window.
+  useEffect(() => {
+    const narrow = matchMedia('(max-width: 720px)')
+    const collapse = () => {
+      if (narrow.matches) { toggleParts(false); setInspect(false) }
+    }
+    collapse()
+    narrow.addEventListener('change', collapse)
+    return () => narrow.removeEventListener('change', collapse)
+  }, [])
   const [theme, setTheme] = useState<'light' | 'dark'>(() => {
     const saved = localStorage.getItem('kabelschau.theme')
     return saved === 'dark' || saved === 'light' ? saved : window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
@@ -142,19 +169,39 @@ export function App() {
     return [Math.round(cx), Math.round(cy)]
   }
 
-  // Scale and centre the view so the whole harness is on screen.
-  const fit = (d: Doc = doc) => {
-    const r = stage.current!.getBoundingClientRect()
-    const all = boxes(d)
+  // The stage already excludes the sidebars. Fit actual housings and their routes,
+  // only reserving space for pin tables when they are visible.
+  const fit = (d: Doc = doc, tables = showPins) => {
+    const { width, height } = stage.current!.getBoundingClientRect()
+    const rects = housings(d)
+    const all = tables ? boxes(d) : rects.map(([x, y, r, b], i) => {
+      const vertical = ['up', 'down'].includes(exitOf(d, d.connectors[i]))
+      return [x - (vertical ? 176 : 34), y - 32, r + 34, b + 32]
+    })
+    for (const n of d.topology.nodes) {
+      const [x, y] = n.pos ?? [0, 0]
+      all.push([x - 30, y - 40, x + 70, y + 32])
+    }
+    for (const seg of d.topology.segments) {
+      const p = segPath(d, seg, engine.report?.segment_load[seg.id]?.length, rects)
+      if (!p) continue
+      const x = p.map(q => q[0]), y = p.map(q => q[1])
+      all.push([Math.min(...x) - 36, Math.min(...y) - 28, Math.max(...x) + 36, Math.max(...y) + 28])
+    }
     if (!all.length) return setView({ tx: 80, ty: 80, k: 1 })
     const x0 = Math.min(...all.map(b => b[0])), y0 = Math.min(...all.map(b => b[1]))
     const x1 = Math.max(...all.map(b => b[2])), y1 = Math.max(...all.map(b => b[3]))
-    // keep clear of the floating toolbar (top), inspector (right) and dock (bottom)
-    const L = (parts ? 320 : 70), T = 70, R = Math.min(340, r.width * 0.4), B = 70
-    const w = r.width - L - R, h = r.height - T - B
-    const k = Math.min(1.25, Math.max(0.2, Math.min(w / (x1 - x0), h / (y1 - y0))))
-    setView({ k, tx: L + w / 2 - ((x0 + x1) / 2) * k, ty: T + h / 2 - ((y0 + y1) / 2) * k })
+    const k = Math.min(1.35, Math.max(0.1, Math.min((width - 56) / (x1 - x0), (height - 90) / (y1 - y0))))
+    setView({ k, tx: (width - (x0 + x1) * k) / 2, ty: (height - 26 - (y0 + y1) * k) / 2 })
   }
+  const fitNow = useRef(fit)
+  fitNow.current = fit
+  useLayoutEffect(() => {
+    const resize = new ResizeObserver(() => fitNow.current())
+    resize.observe(stage.current!)
+    return () => resize.disconnect()
+  }, [])
+  useLayoutEffect(() => { fitNow.current() }, [showPins])
 
   /** Put a part on the canvas: where it was dropped (`at`, its middle), or at the nearest free spot. */
   const place = async (part: Part, at?: Pos) => {
@@ -162,11 +209,12 @@ export function App() {
       const [x, y] = at ?? (() => { const [sx, sy] = spot(60, 60); return [sx + 30, sy + 30] as Pos })()
       const [d, id] = addNode(doc, [Math.round(x), Math.round(y)])
       store.commit(d)
+      if (window.innerWidth <= 720) setParts(false)
       return setSel({ kind: 'node', id })
     }
     let base = doc
     if (part.kind === 'mine') { const s = mine.find(x => x.id === part.id); if (s) base = withStyle(doc, s) }
-    if (part.kind === 'builtin') { const b = BUILTIN.find(x => x.id === part.id); if (b) base = withStyle(doc, await fromBuiltin(b)) }
+    if (part.kind === 'builtin') { const b = BUILTIN.find(x => x.id === part.id); if (b) { const built = await fromBuiltin(b); base = withStyle(latest.current, built) } }
     const style = part.kind === 'plain' ? undefined : base.styles.find(s => s.id === part.id)
     if (part.kind !== 'plain' && !style) return say('That model could not be loaded.')
     const n = part.kind === 'plain' ? part.pins : Number(style!.pincount ?? 1)
@@ -189,6 +237,8 @@ export function App() {
       if (style.wirings?.length) d = mapPins(d, id, far, mappingsFor(d, id, far)[0])[0]
     }
     store.commit(d)
+    if (window.innerWidth <= 720) setParts(false)
+    if (!at || style?.prebuilt) fit(d)
     setSel({ kind: 'connector', id })
   }
 
@@ -202,7 +252,7 @@ export function App() {
 
   const zoomTo = (k: number) => {
     const r = stage.current!.getBoundingClientRect(), cx = r.width / 2, cy = r.height / 2
-    const next = Math.min(3, Math.max(0.2, k))
+    const next = Math.min(3, Math.max(0.1, k))
     setView({ k: next, tx: cx - ((cx - view.tx) / view.k) * next, ty: cy - ((cy - view.ty) / view.k) * next })
   }
 
@@ -226,6 +276,7 @@ export function App() {
   /** Select something and put the cursor in the field you most likely want to type in. */
   const open = (s: NonNullable<Sel>) => {
     setSel(s)
+    if (!inspect) toggleInspector()
     setTimeout(() => (document.querySelector('.inspector input:not([type=checkbox]):not(:disabled)') as HTMLInputElement | null)?.select(), 60)
   }
 
@@ -262,13 +313,20 @@ export function App() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const typing = library || ['INPUT', 'SELECT', 'TEXTAREA'].includes((e.target as HTMLElement).tagName)
+      if (e.defaultPrevented) return
+      if (library || help) {
+        if (e.key === 'Escape') { setLibrary(false); setHelp(false) }
+        return
+      }
+      const typing = ['INPUT', 'SELECT', 'TEXTAREA'].includes((e.target as HTMLElement).tagName)
       const mod = e.ctrlKey || e.metaKey, key = e.key.toLowerCase()
+      if (typing && !(mod && ['s', 'o'].includes(key))) return
       if (mod && key === 'z') { e.preventDefault(); e.shiftKey ? store.redo() : store.undo() }
       else if (mod && key === 'y') { e.preventDefault(); store.redo() }
       else if (mod && key === 's') { e.preventDefault(); save() }
       else if (mod && key === 'o') { e.preventDefault(); file.current?.click() }
-      else if (typing) return
+      else if (!mod && key === '/') { e.preventDefault(); findPart() }
+      else if (!mod && key === 'i') toggleInspector()
       else if (mod && key === 'a') { e.preventDefault(); selectAll() }
       else if (mod && key === 'd') { e.preventDefault(); dup() }
       else if (mod && key === 'c') { if (group.length) { setClip(group); say(`Copied ${group.length} item${group.length > 1 ? 's' : ''}.`) } }
@@ -278,7 +336,7 @@ export function App() {
       else if (mod && key === '-') { e.preventDefault(); zoomTo(view.k / 1.25) }
       else if (mod) return
       else if ((e.key === 'Delete' || e.key === 'Backspace') && (sel || multi.length)) deleteSel()
-      else if (e.key === 'Escape') { setTool('select'); setSel(null); setMenu(null); setHelp(false) }
+      else if (e.key === 'Escape') { if (menu) setMenu(null); else { setTool('select'); setSel(null) } }
       else if (e.key.startsWith('Arrow') && group.length) {
         e.preventDefault()
         const step = e.shiftKey ? 10 : 1
@@ -294,10 +352,12 @@ export function App() {
       else if (key === 't') setShowPins(!showPins)
       else if (e.key === '?') setHelp(!help)
     }
+    const resetPan = () => setPanKey(false)
+    window.addEventListener('blur', resetPan)
     const onUp = (e: KeyboardEvent) => { if (e.key === ' ') setPanKey(false) }
     window.addEventListener('keydown', onKey)
     window.addEventListener('keyup', onUp)
-    return () => { window.removeEventListener('keydown', onKey); window.removeEventListener('keyup', onUp) }
+    return () => { window.removeEventListener('blur', resetPan); window.removeEventListener('keydown', onKey); window.removeEventListener('keyup', onUp) }
   })
 
   const onImport = async (f: File | undefined) => {
@@ -310,7 +370,9 @@ export function App() {
   }
 
   const exportCsv = () => {
-    if (!engine.report) return say('The cut list is not ready yet.')
+    if (engine.error || engine.state === 'failed') return say('The cut list is unavailable. Check Problems for details.')
+    if (!engine.report || engine.stale) return say('Still checking the wiring. Try again when the check finishes.')
+    if (engine.report.issues.some(i => i.level === 'error')) return say('Resolve the errors in Problems before exporting the cut list.')
     const cell = (v: unknown) => { const s = v == null ? '' : String(v); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s }
     const rows = engine.report.cut_list.map(r => CUT_COLS.map(c => cell(r[c])).join(','))
     download(`${slug(doc.name)}-cutlist.csv`, [CUT_COLS.join(','), ...rows].join('\n') + '\n', 'text/csv')
@@ -343,12 +405,17 @@ export function App() {
     : 'Drag parts in from the left · drag ⊕ to run the harness · drag pin to pin to wire'
 
   return (
-    <div className={`app${parts ? ' with-parts' : ''}`} onPointerDown={() => menu && setMenu(null)}>
+    <div className={`app${parts ? ' with-parts' : ''}${inspect ? ' with-inspector' : ''}`} onPointerDown={() => menu && setMenu(null)}>
       <header className="top">
-        <strong className="brand">Kabelschau</strong>
+        <strong className="brand"><img src={mark} width={30} height={30} alt="" /><span>Kabelschau</span></strong>
+        <span className="sep" />
         <input className="docname" value={doc.name} aria-label="Design name" title="Design name"
                onChange={e => store.live({ ...doc, name: e.target.value })} onFocus={store.checkpoint}
                onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }} />
+        <button className={`ghost save-state ${store.saveState}`} onClick={save} title="Save a YAML file (Ctrl+S)">
+          <Icon name={store.saveState === 'failed' ? 'warning' : 'save'} size={15} />
+          <span>{store.saveState === 'saved' ? 'Saved locally' : store.saveState === 'saving' ? 'Saving…' : 'Save failed · download YAML'}</span>
+        </button>
         <span className="sep" />
         <button className="ghost icon-only" disabled={!store.canUndo} onClick={store.undo} title="Undo (Ctrl+Z)" aria-label="Undo"><Icon name="undo" /></button>
         <button className="ghost icon-only" disabled={!store.canRedo} onClick={store.redo} title="Redo (Ctrl+Shift+Z)" aria-label="Redo"><Icon name="redo" /></button>
@@ -360,11 +427,8 @@ export function App() {
           null,
           { label: 'Load the demo harness', run: () => replaceDoc(demoDoc()) },
         ]} />
-        <Menu label="Export" icon="export" title="Drawing, print, cut list" items={[
-          { label: 'Manufacturing drawing (SVG)', run: () => void drawing(false) },
-          { label: 'Print, or save as PDF…', run: () => void drawing(true) },
-          { label: 'Cut list (CSV)', run: exportCsv },
-        ]} />
+        <button className={`ghost icon-only${inspect ? ' on' : ''}`} aria-pressed={inspect} onClick={toggleInspector}
+                title="Inspector (I)" aria-label="Inspector"><Icon name="inspector" /></button>
         <span className="sep" />
         <button className={`ghost icon-only${showPins ? ' on' : ''}`} aria-pressed={showPins} onClick={() => setShowPins(!showPins)}
                 title={showPins ? 'Pin tables: all shown. Click to show only the selected connector’s (T)' : 'Pin tables: only the selected connector’s. Click to show all (T)'}
@@ -372,6 +436,11 @@ export function App() {
         <button className="ghost icon-only" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
                 title={theme === 'dark' ? 'Light look' : 'Dark look'} aria-label="Light or dark look"><Icon name={theme === 'dark' ? 'sun' : 'moon'} /></button>
         <button className={`ghost icon-only${help ? ' on' : ''}`} onClick={() => setHelp(!help)} title="How to, and shortcuts (?)" aria-label="Help"><Icon name="help" /></button>
+        <Menu label="Export" icon="export" title="Drawing, print, cut list" items={[
+          { label: 'Manufacturing drawing (SVG)', run: () => void drawing(false) },
+          { label: 'Print, or save as PDF…', run: () => void drawing(true) },
+          { label: 'Cut list (CSV)', run: exportCsv },
+        ]} />
         <input ref={file} type="file" accept=".yaml,.yml" hidden
                onChange={e => { void onImport(e.target.files?.[0]); e.target.value = '' }} />
       </header>
@@ -387,36 +456,47 @@ export function App() {
 
       <div className="stage" ref={stage} onDrop={onDrop}
            onDragOver={e => { if (e.dataTransfer.types.includes(PART_MIME)) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy' } }}>
-        <Canvas doc={doc} report={engine.report} sel={sel} setSel={setSel} multi={multi} setMulti={setMulti} tool={tool} panKey={panKey}
+        <Canvas doc={doc} report={engine.report} loading={engine.state === 'loading'} sel={sel} setSel={setSel} multi={multi} setMulti={setMulti} tool={tool} panKey={panKey}
                 onMenu={onMenu} onOpen={open} showPins={showPins}
                 view={view} setView={setView} commit={store.commit} live={store.live}
                 checkpoint={store.checkpoint} say={say} />
         {blank && (
           <div className="welcome">
+            <svg className="example" viewBox="0 0 304 120" aria-hidden="true" fill="none" strokeLinecap="round" strokeLinejoin="round">
+              {['#149b8c','#397dcc','#ef9c32','#d95853'].map((stroke, i) => {
+                const end = i < 2 ? 26 + 9 * i : 85 + 9 * (i - 2)
+                return <path key={stroke} d={`M60 ${46.5 + 9 * i} H110 C166 ${46.5 + 9 * i} 145 ${end} 202 ${end} H245`} stroke={stroke} strokeWidth="4" />
+              })}
+              {[[18, 30, 4], [286, 9.5, 2], [286, 68.5, 2]].map(([x, y, n]) => (
+                <g key={y} transform={`translate(${x} ${y}) scale(${x < 100 ? 1 : -1} 1)`} fill="var(--card)" stroke="currentColor" strokeWidth="1.8">
+                  <rect width="48" height={24 + n * 9} rx="6" /><path d={`M9 0 v${24 + n * 9} M39 0 v${24 + n * 9}`}/>
+                  {Array.from({ length: n }, (_, i) => <rect key={i} x="17" y={14 + i * 9} width="14" height="5" rx="1"/>)}
+                </g>
+              ))}
+            </svg>
             <h2>Start a harness</h2>
-            <ol>
-              <li><b>Drag a connector</b> from Parts onto the canvas.</li>
-              <li><b>Drag its ⊕</b> to another connector to run the harness between them.</li>
-              <li><b>Drag from pin to pin</b> to add the wires.</li>
-            </ol>
+            <p>Drag a connector onto the canvas or open an existing design.</p>
             <div className="row">
-              {!parts && <button onClick={() => setParts(true)}>Show parts</button>}
-              <button onClick={() => replaceDoc(demoDoc())}>Load the demo</button>
-              <button onClick={() => file.current?.click()}>Open a file…</button>
+              {!parts && <button onClick={findPart}>Browse parts</button>}
+              <button className="primary" onClick={() => replaceDoc(demoDoc())}><Icon name="route" size={16}/>Load the demo</button>
+              <button onClick={() => file.current?.click()}><Icon name="open" size={16} />Open YAML</button>
             </div>
-          </div>
+            </div>
         )}
         {toast && <div className="toast" role="status">{toast}</div>}
       </div>
 
-      <div className="right">
-        <Inspector doc={doc} sel={sel} multi={multi} report={engine.report} commit={store.commit} setSel={setSel} say={say}
+      {inspect && <div className="right">
+        <div className="inspector-head"><Icon name="inspector" size={16}/> Inspector<span className="grow" />
+          <button className="ghost icon-only" onClick={toggleInspector} title="Hide inspector (I)" aria-label="Hide inspector"><Icon name="close" size={16}/></button>
+        </div>
+        <Inspector key={sel ? sel.kind + sel.id : 'design'} doc={doc} sel={sel} multi={multi} report={engine.report} commit={store.commit} setSel={setSel} say={say}
                    onAlign={lineUp} onDuplicate={() => dup()} onDelete={deleteSel} />
-      </div>
+      </div>}
 
       <Bottom doc={doc} report={engine.report} setSel={setSel} engine={engine} stale={engine.stale} />
       <div className="status">
-        <span className="hintline">{hint}</span>
+        {!blank && <span className="hintline">{hint}</span>}
         <div className="zoom" role="group" aria-label="Zoom">
           <button className="ghost icon-only" onClick={() => zoomTo(view.k / 1.25)} title="Zoom out (Ctrl −)" aria-label="Zoom out"><Icon name="minus" size={16} /></button>
           <button className="ghost pct" onClick={() => zoomTo(1)} title="Zoom to 100 % (Ctrl 0)">{Math.round(view.k * 100)}%</button>

@@ -87,6 +87,15 @@ npm run dev
 The first load fetches Pyodide (about 10 MB) from jsDelivr; validation and the cut list appear once
 it is up. Editing, opening and saving YAML work without it; the drawing needs it.
 
+Press `/` to search Parts by family, model or part number. Filter by pin count, then drag two
+connectors onto the canvas. Drag from one pin to the other to add a wire. If neither connector
+belongs to a segment yet, the editor also creates the first segment. Double-click its label to
+set the physical length in millimetres.
+
+Press `R` to rotate a selected connector, `F` to fit the drawing, `I` to toggle the inspector
+and `T` to show all pin tables. Moving or rotating a connector changes the path on screen.
+The cut list uses the segment lengths you enter.
+
 ## Input format
 
 ```yaml
@@ -159,7 +168,8 @@ npm test          # the editor's own tests
 npm run build     # type check and build the static site into web/dist
 ```
 
-`.github/workflows/` runs both on every push and publishes the editor to GitHub Pages.
+See the [editor development plan](docs/development-plan.md) for the latest checks and open work.
+The workflows in `.github/workflows/` run CI and publish the editor to GitHub Pages.
 
 The snapshot tests compare the example's output byte-for-byte. After an intended rendering change,
 refresh them with `KABELSCHAU_UPDATE_SNAPSHOTS=1 pytest` and review the SVG diff.

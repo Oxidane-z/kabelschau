@@ -125,7 +125,7 @@ export function Library({ doc, commit, onClose, say, mine, setMine }: {
           <nav className="fd fd-nav" aria-label="Connector models" data-fd-scope>
             <FinderBar query={query} onChange={setQuery} count={count} label="Search connector models" />
             <div className="fd-list" onKeyDown={finderKeys}>
-              <FinderSection title="In this design" count={design.length}>
+              <FinderSection title="In this design" count={design.length} hidden={active && !design.length}>
                 <ul className="fd-items">
                   {design.map(it => (
                     <FinderRow key={it.key} item={it} mode="pick" selected={it.id === id} hint="Edit this model"
@@ -138,7 +138,7 @@ export function Library({ doc, commit, onClose, say, mine, setMine }: {
                   </button>
                 </div>
               </FinderSection>
-              <FinderSection title="My library" count={own.length}>
+              <FinderSection title="My library" count={own.length} hidden={active && !own.length}>
                 {mine.length === 0 && <p className="fd-note">Empty. Save a model here to use it in other designs.</p>}
                 <ul className="fd-items">
                   {own.map(it => (

@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
+import { Icon } from './Icons'
 import { isoFor, partOf } from './shelf'
 import {
   type Align, type Doc, type Report, type Sel, type Wire,
-  WIRE_COLORS, drawnRatio, exitOf, rotate, addSplice, mapPins, mappingOf, mappingsFor, pairMates, setPair, wiresBetween, patchCable, patchConnector, patchSegment, patchSplice, patchWire,
+  WIRE_COLORS, joinLooseParts, drawnRatio, exitOf, rotate, addSplice, mapPins, mappingOf, mappingsFor, pairMates, setPair, wiresBetween, patchCable, patchConnector, patchSegment, patchSplice, patchWire,
   pinConnector, pinCount, pinsOf, remove, wireCss,
 } from './doc'
 
@@ -115,7 +116,7 @@ function MapTo({ doc, from, commit, say }: { doc: Doc; from: string; commit: (d:
         </select></label>
       <div className="row">
         <button disabled={now === mode.key} onClick={() => {
-          const [d, added, removed] = mapPins(doc, from, target, mode)
+          const [d, added, removed] = mapPins(joinLooseParts(doc, from, target), from, target, mode)
           commit(d)
           setMode(null)
           say(removed ? `${from} to ${target} is now wired ${name}: ${added} wires in place of ${removed}.` : `Added ${added} wire${added > 1 ? 's' : ''} to ${target}.`)
@@ -199,17 +200,28 @@ export function Inspector({ doc, sel, multi, report, commit, setSel, say, onAlig
   if (!sel) {
     return (
       <aside className="inspector slim">
-        <h3>Design</h3>
-        <p className="muted">
-          {doc.connectors.length} connectors · {doc.topology.nodes.length} branch nodes ·{' '}
-          {doc.topology.segments.length} segments · {doc.wires.length} wires · {doc.splices.length} splices
-        </p>
+        <h3>Design overview</h3>
+        <dl className="summary">
+          {[
+            ['Connectors', doc.connectors.length], ['Branch nodes', doc.topology.nodes.length],
+            ['Segments', doc.topology.segments.length], ['Wires', doc.wires.length],
+            ['Splices', doc.splices.length], ['Nets', report?.nets.length ?? '—'],
+          ].map(([label, count]) => <div key={label}><dt>{label}</dt><dd>{count}</dd></div>)}
+        </dl>
         <h4>Cut allowance</h4>
         <Field label="Each end" type="number" value={doc.allowance?.per_end_mm} placeholder="0 mm"
                onCommit={v => commit({ ...doc, allowance: { ...doc.allowance, per_end_mm: num(v) } })} />
         <Field label="Plus" type="number" value={doc.allowance?.percent} placeholder="0 %"
                onCommit={v => commit({ ...doc, allowance: { ...doc.allowance, percent: num(v) } })} />
-        <p className="muted">Added to every wire's routed length to give its cut length: millimetres at each end, and a percentage.</p>
+        <p className="muted">Applied to each wire when you export the cut list.</p>
+        <h4>Canvas controls</h4>
+        <ul className="gestures">
+          <li><kbd>Drag ⊕</kbd>Connect two parts</li>
+          <li><kbd>Pin → pin</kbd>Add a wire</li>
+          <li><kbd>R</kbd>Rotate the selection</li>
+          <li><kbd>F</kbd>Fit diagram</li>
+          <li><kbd>/</kbd>Find a part</li>
+        </ul>
       </aside>
     )
   }
@@ -237,6 +249,7 @@ export function Inspector({ doc, sel, multi, report, commit, setSel, say, onAlig
             {model.prebuilt ? <><br /><span className="note">Bought as a finished cable assembly: its wiring is fixed: choose which of the maker's wirings it has under “Wire to another connector”.</span></> : null}
           </p>
         )}
+        {!!model?.note && <details className="more"><summary>Model notes</summary><p className="muted">{String(model.note)}</p></details>}
         {!k.style && (
           <Field label="Pins" type="number" value={pinCount(doc, k)}
                  onCommit={v => { const n = num(v); if (n && n >= 1) commit(patchConnector(doc, k.id, { pincount: Math.floor(n) })) }} />
@@ -396,8 +409,8 @@ export function Bottom({ doc, report, setSel, engine, stale }: {
   const errors = issues.filter(i => i.level === 'error').length
 
   let body
-  if (engine.state === 'failed') {
-    body = <p className="muted pad">The checking engine could not start, so there is no validation or cut list. Editing and export still work. ({engine.error})</p>
+  if (engine.state === 'failed' || engine.error) {
+    body = <p className="muted pad">Checking is unavailable. You can still edit and save YAML. Dashed wires show the endpoints only. ({engine.error})</p>
   } else if (!report) {
     body = <p className="muted pad">Starting the checking engine (first load downloads about 10 MB)…</p>
   } else if (tab === 'issues') {
@@ -438,12 +451,12 @@ export function Bottom({ doc, report, setSel, engine, stale }: {
     <section className={open ? 'bottom open' : 'bottom'}>
       <nav>
         <button className={open && tab === 'issues' ? 'on' : ''} onClick={() => pick('issues')}>
-          Problems{report ? ` (${issues.length})` : ''}{errors > 0 && <span className="dot" />}
+          <Icon name="warning" size={15}/>Problems{report && <b>{issues.length}</b>}{errors > 0 && <span className="dot" />}
         </button>
-        <button className={open && tab === 'cut' ? 'on' : ''} onClick={() => pick('cut')}>Cut list{report ? ` (${report.cut_list.length})` : ''}</button>
-        <button className={open && tab === 'nets' ? 'on' : ''} onClick={() => pick('nets')}>Nets{report ? ` (${report.nets.length})` : ''}</button>
-        <span className={`engine ${engine.state}`}>
-          {engine.state === 'loading' ? 'engine starting…' : engine.state === 'failed' ? 'engine unavailable' : stale ? 'checking…' : 'checked'}
+        <button className={open && tab === 'cut' ? 'on' : ''} onClick={() => pick('cut')}><Icon name="table" size={15}/>Cut list{report && <b>{report.cut_list.length}</b>}</button>
+        <button className={open && tab === 'nets' ? 'on' : ''} onClick={() => pick('nets')}><Icon name="nets" size={15}/>Nets{report && <b>{report.nets.length}</b>}</button>
+        <span className={`engine ${engine.error ? 'failed' : engine.state}`} role="status">
+          {engine.state === 'loading' ? 'Starting…' : engine.error || engine.state === 'failed' ? 'Engine unavailable' : stale ? 'Checking…' : errors ? 'Check errors' : 'Checked'}
         </span>
       </nav>
       {open && <div className="bottom-body">{body}</div>}

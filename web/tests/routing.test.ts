@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { type Exit, type Pos, emptyDoc, exitDir, housings, segPath, throat, normalize } from '../src/doc'
+import { type Exit, type Pos, emptyDoc, exitDir, housings, segPath, throat, normalize, joinLooseParts } from '../src/doc'
 import { distances, offsetPath } from '../src/routing'
 
 const runs = (a: Exit, b: Exit, at: Pos, obstacle = false) => ({
@@ -58,5 +58,18 @@ describe('canvas routes', () => {
   })
   it('accepts a single via id from a hand-written design in the inspector', () => {
     expect(normalize({ wires: [{ from: 'A.1', to: 'B.1', via: 'B1' }] }).wires[0].via).toEqual(['B1'])
+  })
+})
+
+describe('connecting loose parts', () => {
+  it('creates one run for the first wire, without changing an existing topology', () => {
+    const d = { ...runs('right', 'left', [280, 0]), topology: { nodes: [], segments: [] } }
+    const joined = joinLooseParts(d, 'A', 'B')
+    expect(joined.topology.segments).toEqual([{ id: 'S1', between: ['A', 'B'], length_mm: null }])
+    expect(joinLooseParts(joined, 'A', 'B')).toBe(joined)
+    expect(joinLooseParts(d, 'A', 'A')).toBe(d)
+    expect(joinLooseParts(d, 'A', 'SP1')).toBe(d)
+    const fork = runs('right', 'left', [280, 0], true)
+    expect(joinLooseParts(fork, 'A', 'C')).toBe(fork)
   })
 })

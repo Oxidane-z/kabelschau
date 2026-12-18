@@ -1,0 +1,86 @@
+import { describe, expect, it } from 'vitest'
+import yaml from 'js-yaml'
+import source from '../../examples/move-iiia/cables.yaml?raw'
+import { BUILTIN } from '../src/shelf'
+import { type Pos, connectedGroups, freeFold, housings, moveBy, normalize, rotate, segFold, segPath } from '../src/doc'
+import { distances, LANE, offsetPath } from '../src/routing'
+
+// Project the real endpoint and pin data onto the canvas without needing a Python
+// installation in the web job. The CLI conversion itself is covered in test_design.py.
+function fixture() {
+  const data = yaml.load(source) as {
+    connectors: { id: string; style_ref?: string }[]
+    cables: { id: string; from: { cref?: string }; to: { cref?: string }; fold?: boolean
+      length_mm?: number; wires: { from_pin?: number; to_pin?: number }[] }[]
+  }
+  const ids = new Set<string>()
+  const segments = data.cables.map(c => {
+    const between = [c.from.cref ?? c.id + '-a', c.to.cref ?? c.id + '-b']
+    between.forEach(id => ids.add(id))
+    return { id: c.id, between, length_mm: c.length_mm, fold_hint: c.fold ? 'auto' : undefined }
+  })
+  const wires = data.cables.flatMap((c, i) => c.wires.map((w, j) => ({
+    from: segments[i].between[0] + '.' + (w.from_pin ?? j + 1),
+    to: segments[i].between[1] + '.' + (w.to_pin ?? j + 1), via: [c.id],
+  })))
+  const connectors = [...ids].map(id => ({ id, style: data.connectors.find(c => c.id === id)?.style_ref }))
+  const styles = BUILTIN.map(b => ({ ...b, image: b.url }))
+  return normalize({ connectors, styles, topology: { segments }, wires })
+}
+
+describe('MOVE-IIIa layout', () => {
+  const doc = fixture()
+  const segments = doc.topology.segments
+  const count = (id: string) => doc.wires.filter(w => w.via?.[0] === id).length
+  it('packs the components and separates runs even on the two-row headers', () => {
+    expect([doc.connectors.length, segments.length, doc.wires.length]).toEqual([99, 54, 220])
+    expect(connectedGroups(doc)).toHaveLength(45)
+    const boxes = housings(doc)
+    expect(Math.max(...boxes.map(b => b[3]))).toBeLessThan(4000)
+    const paths = segments.map(s => segPath(doc, s, count(s.id), boxes)!)
+    for (const [i, path] of paths.entries()) {
+      expect(path.flat().every(Number.isFinite)).toBe(true)
+      for (let j = 0; j < i; j++) {
+        const close = path.some(([x, y]) => paths[j].some(([u, v]) => Math.abs(x - u) < 8 && Math.abs(y - v) < 8))
+        expect(close, segments[i].id + '/' + segments[j].id).toBe(false)
+      }
+    }
+  })
+  for (const id of ['K03', 'K21', 'K27', 'K25']) {
+    it(id + ' clears housings at both outer lanes across all 16 orientations', () => {
+      const seg = segments.find(s => s.id === id)!, n = count(id)
+      let turned = doc
+      for (let i = 0; i < 16; i++) {
+        const boxes = housings(turned)
+        const legs = segFold(turned, seg, n, boxes)?.legs ?? [segPath(turned, seg, n, boxes)!]
+        for (const leg of legs) {
+          // Check the bend on each side separately, excluding the intended crease.
+          const smooth = leg.slice(2).every(([x, y], j) => {
+            const [a, b] = leg[j], [u, v] = leg[j + 1]
+            const dot = (x - u) * (u - a) + (y - v) * (v - b)
+            return dot >= Math.cos(0.6) * Math.hypot(x - u, y - v) * Math.hypot(u - a, v - b)
+          })
+          expect(smooth, 'sharp turn at orientation ' + i).toBe(true)
+        }
+        for (const leg of legs) for (const side of [-1, 0, 1]) {
+          const lane = offsetPath(leg, distances(leg), side * LANE * (n - 1) / 2)
+          expect(lane.every(([x, y]) => Number.isFinite(x + y) &&
+            !boxes.some(([l, t, r, b]) => x > l && x < r && y > t && y < b)), 'orientation ' + i).toBe(true)
+        }
+        turned = rotate(turned, seg.between[0])
+        if (i % 4 === 3) turned = rotate(turned, seg.between[1])
+      }
+      expect(housings(turned)).toEqual(housings(doc))
+    })
+  }
+  it('moves a crease with the whole group and preserves cable lengths', () => {
+    const s = segments.find(s => s.id === 'K21')!
+    const moved = moveBy(doc, s.between, 60, -35)
+    const fold = moved.topology.segments.find(v => v.id === s.id)!
+    expect(fold.fold).toEqual([s.fold![0] + 60, s.fold![1] - 35])
+    expect(fold.length_mm).toBe(170)
+    const p: Pos = [20, 20]
+    expect(freeFold(p, [[0, 0, 60, 80]], 4)).not.toEqual(p)
+    expect(freeFold(p, [], 4)).toEqual(p)
+  })
+})

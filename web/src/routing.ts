@@ -40,7 +40,7 @@ function detour(start: Pos, end: Pos, startDir: Pos | null, endDir: Pos | null, 
   const first = direction(startDir), last = direction(endDir)
   type State = { x: number; y: number; dir: number; cost: number; score: number; prev?: State }
   const open: State[] = [], best = new Map<number, number>()
-  const key = (x: number, y: number, dir: number) => (y * xs.length + x) * 4 + dir
+  const key = (x: number, y: number, dir: number) => (y * xs.length + x) * 5 + dir
   const push = (x: number, y: number, dir: number, cost: number, prev?: State) => {
     const k = key(x, y, dir)
     if (cost >= (best.get(k) ?? Infinity)) return
@@ -101,13 +101,50 @@ function roundTurns(path: Pos[], radius: number): Pos[] {
   return pts
 }
 
+/** Split sharp corners left by obstacle projection without changing either tangent.
+ *  Reject cuts that would consume the space reserved for the outside lane. */
+export function softenLeg(points: Pos[], boxes: Bounds[], clearance: number): Pos[] {
+  let pts = points
+  for (let pass = 0; pass < 6; pass++) {
+    const next = [pts[0]]
+    for (let i = 1; i < pts.length - 1; i++) {
+      const a = pts[i - 1], b = pts[i], c = pts[i + 1]
+      const u = unit(b, a), v = unit(b, c)
+      if (dot(u, v) > -0.97) {
+        const reach = 0.35 * Math.min(distance(a, b), distance(b, c))
+        const p = step(b, u, reach), q = step(b, v, reach)
+        const mid: Pos = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]
+        if (reach > 0.002 && !boxes.some(box => inside(mid, padded(box, clearance)))) {
+          next.push(p, q)
+          continue
+        }
+      }
+      next.push(b)
+    }
+    next.push(pts[pts.length - 1])
+    if (next.length === pts.length) break
+    pts = next
+  }
+  return pts
+}
+
 /** Prefer a natural curve for uncomplicated runs. Reject reversals, near-cusps and
  *  paths that cut across a housing. Only spend time on a grid when actually needed. */
 export function planPath(curve: Curve, smooth: Pos[], a: Pos | null, b: Pos | null, obstacles: Bounds[], width: number, stagger: number): Pos[] {
   const start = curve[0], end = curve[3], span = distance(start, end)
   if (span < 0.01) return [start, end]
-  const padding = Math.min(28, 8 + width)
-  const safe = obstacles.map(box => padded(box, padding))
+  // Keep the search local. If a detour leaves this window, repeat with every obstacle.
+  const margin = 180 + width * 2 + stagger
+  const l = Math.min(start[0], end[0]) - margin, r = Math.max(start[0], end[0]) + margin
+  const t = Math.min(start[1], end[1]) - margin, bottom = Math.max(start[1], end[1]) + margin
+  const nearby = obstacles.filter(box => box[0] < r && box[2] > l && box[1] < bottom && box[3] > t)
+  // A wide bundle must still leave its own port. Limit inflation locally at either end.
+  const inflate = (box: Bounds, gap: number) => {
+    const room = ([x, y]: Pos) => Math.max(box[0] - x, x - box[2], box[1] - y, y - box[3])
+    return padded(box, Math.min(gap, Math.max(1, Math.min(room(start), room(end)) - 1)))
+  }
+  const padding = 8 + width
+  const safe = nearby.map(box => inflate(box, padding))
   const forward = unit(start, end)
   const clear = smooth.every((point, i) => {
     if (safe.some(box => inside(point, box))) return false
@@ -117,13 +154,31 @@ export function planPath(curve: Curve, smooth: Pos[], a: Pos | null, b: Pos | nu
   })
   if (clear) return smooth
 
+  // Ports facing the same way can share one broad U instead of two small elbows.
+  if (a && b && dot(a, b) > 0.99 && Math.abs(dot(a, forward)) < 0.65 && span > 60 + 2 * width) {
+    const reach = Math.min(240, span * 0.58) + stagger
+    const bow = Array.from({ length: 49 }, (_, i) => {
+      const u = i / 48, v = u * u * (3 - 2 * u)
+      return step(step(start, forward, span * v), a, 3 * reach * u * (1 - u))
+    })
+    if (bow.every(p => !safe.some(box => inside(p, box)))) return bow
+  }
+
   // Keep the outside of a rounded bundle clear, then progressively relax the spacing
   // for narrow channels. A last resort lets a blocked port turn at the throat.
-  for (const gap of [Math.min(32, 16 + width + stagger), 8, 1]) {
-    const boxes = obstacles.map(box => padded(box, gap))
+  for (const gap of [18 + width + stagger, 8, 1]) {
+    const boxes = nearby.map(box => inflate(box, gap))
     const path = detour(start, end, a, b, boxes, Math.max(32, width + 20) + stagger)
       ?? (gap === 1 ? detour(start, end, null, null, boxes, 32) : null)
-    if (path) return roundTurns(path, Math.min(46, gap * 2.4))
+    if (path) {
+      if (nearby.length !== obstacles.length && path.some(([x, y]) =>
+        x < l + gap || x > r - gap || y < t + gap || y > bottom - gap)) {
+        const full = detour(start, end, a, b, obstacles.map(box => inflate(box, gap)), Math.max(32, width + 20) + stagger)
+        if (full) return roundTurns(full, Math.min(46, gap * 2.4))
+        continue
+      }
+      return roundTurns(path, Math.min(46, gap * 2.4))
+    }
   }
   // Overlapping parts can cover a port completely. Avoid loops while they are being moved.
   return [start, end]
@@ -176,7 +231,11 @@ export function settle(points: Pos[], obstacles: Bounds[], clearance: number): P
   if (n < pin * 2 + 3) return points
   const first = points[0], last = points[n - 1]
   // a housing an end sits against is the part the wire comes out of: nothing to go round
-  const boxes = obstacles.map(b => padded(b, clearance)).filter(b => !inside(first, b) && !inside(last, b))
+  const xs = points.map(p => p[0]), ys = points.map(p => p[1])
+  const left = Math.min(...xs) - 100, right = Math.max(...xs) + 100
+  const top = Math.min(...ys) - 100, bottom = Math.max(...ys) + 100
+  const boxes = obstacles.map(b => padded(b, clearance)).filter(b => b[0] < right && b[2] > left &&
+    b[1] < bottom && b[3] > top && !inside(first, b) && !inside(last, b))
   if (!boxes.some(b => points.some(p => inside(p, b)))) return points
   const pts = points.map(p => [p[0], p[1]] as Pos)
   for (let round = 0; round < 400; round++) {
@@ -190,6 +249,11 @@ export function settle(points: Pos[], obstacles: Bounds[], clearance: number): P
         need[0] = Math.max(need[0], pts[i][0] - l); need[1] = Math.max(need[1], r - pts[i][0])
         need[2] = Math.max(need[2], pts[i][1] - t); need[3] = Math.max(need[3], b - pts[i][1])
       }
+      // When the leg enters and exits on opposite faces, pushing back towards
+      // either face just leaves a single long edge through the housing.
+      const before = pts[caught[0] - 1], after = pts[caught[caught.length - 1] + 1]
+      if (Math.min(before[0], after[0]) <= l && Math.max(before[0], after[0]) >= r) need[0] = need[1] = Infinity
+      else if (Math.min(before[1], after[1]) <= t && Math.max(before[1], after[1]) >= b) need[2] = need[3] = Infinity
       const side = need.indexOf(Math.min(...need))
       for (const i of caught) {
         if (side === 0) pts[i][0] = l

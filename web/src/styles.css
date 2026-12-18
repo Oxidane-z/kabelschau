@@ -64,7 +64,8 @@ button.link { border: 0; padding: 2px 0; color: var(--accent); display: block; b
 .conn:hover .conn-halo { fill: rgba(var(--tint), .04); }
 .conn.selected .conn-halo { fill: rgba(12, 156, 142, .07); stroke: var(--accent); stroke-dasharray: 4 3; }
 /* a photo's white background drops out against the canvas */
-.conn-img { mix-blend-mode: multiply; filter: contrast(1.4); }
+.conn-img { mix-blend-mode: multiply; }
+.conn-img.cad { filter: invert(1) brightness(2) invert(1); }
 .conn-housing { fill: var(--housing); stroke: var(--housing-edge); stroke-width: 1.2; }
 .conn-tag { font-size: 13px; fill: var(--muted); paint-order: stroke; stroke: var(--bg); stroke-width: 3px; }
 .conn-tag .id, .panel-title .id { font: 700 12px var(--mono); fill: var(--ink); }

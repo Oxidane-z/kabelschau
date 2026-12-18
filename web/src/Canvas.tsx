@@ -3,7 +3,7 @@ import {
   type Curve, type Doc, type Pos, type Report, type Sel, type Wire,
   PANEL_HEAD, PANEL_W, ROW, THROAT, bezier, bodyOf, center, exitDir, exitOf, imageBox, housings, pairMates, panelBox, panelPos, pinRadius, pinSpacing,
   pinLocal, pinWorld, pinsOf, pinConnector, segPath, styleOf, throat, turns, wireCss,
-  addNode, addSegment, addWire, joinLooseParts, move, moveBy, segFold, setFold, FOLD_R,
+  addNode, addSegment, addWire, joinLooseParts, move, moveBy, segFold, setFold, freeFold, FOLD_R,
 } from './doc'
 import { LANE, distances, offsetPath } from './routing'
 import { type Lanes, laneOrder } from './lanes'
@@ -66,7 +66,8 @@ const polyD = (pts: Pos[]) => 'M' + pts.map(p => `${p[0].toFixed(1)},${p[1].toFi
 
 /** A wire's free run between a pin and the bundle: it leaves and arrives travelling along `dir`. */
 function fan(from: Pos, to: Pos, dir: Pos, n = 12): Pos[] {
-  const l = Math.hypot(to[0] - from[0], to[1] - from[1])
+  const dx = to[0] - from[0], dy = to[1] - from[1]
+  const l = Math.min(Math.hypot(dx, dy), Math.max(0, dx * dir[0] + dy * dir[1]) * 1.4)
   const c: Curve = [from, [from[0] + dir[0] * l * 0.5, from[1] + dir[1] * l * 0.5],
                     [to[0] - dir[0] * l * 0.45, to[1] - dir[1] * l * 0.45], to]
   return Array.from({ length: n }, (_, i) => bezier(c, i / n))
@@ -129,6 +130,8 @@ export function joinRuns(parts: { pts: Pos[]; off: number; offEnd?: number }[]):
 export function Canvas({ doc, report, loading, sel, setSel, multi, setMulti, tool, panKey, onMenu, onOpen, showPins, view, setView, commit, live, checkpoint, say }: Props) {
   const svg = useRef<SVGSVGElement>(null)
   const [drag, setDrag] = useState<Drag | null>(null)
+  const preview = useRef<SVGPathElement>(null)
+  const pending = useRef<Doc | null>(null)
 
   const world = (e: { clientX: number; clientY: number }): Pos => {
     const r = svg.current!.getBoundingClientRect()
@@ -167,15 +170,11 @@ export function Canvas({ doc, report, loading, sel, setSel, multi, setMulti, too
     return { pins, segs, wires }
   }, [sel, doc.wires, wiresAt, report])
 
-  const curves = useMemo(() => {
-    const boxes = housings(doc)
-    return new Map(doc.topology.segments.map(s => [s.id, segPath(doc, s, report?.segment_load[s.id]?.length, boxes)]))
-  }, [doc, report])
+  const bodies = useMemo(() => housings(doc), [doc])
   /** The folded runs: their two legs, and which way the cable turns at the fold. */
   const folds = useMemo(() => {
-    const boxes = housings(doc)
     return new Map(doc.topology.segments.flatMap(s => {
-      const n = report?.segment_load[s.id]?.length ?? 0, f = segFold(doc, s, n, boxes)
+      const n = report?.segment_load[s.id]?.length ?? 0, f = segFold(doc, s, n, bodies)
       if (!f) return []
       // the crease halves the angle between the way in and the way back out; `cn` is how square it lies to the cable
       const { d1, d2 } = f, at = s.fold!, n1: Pos = [-d1[1], d1[0]], n2: Pos = [-d2[1], d2[0]]
@@ -203,7 +202,14 @@ export function Canvas({ doc, report, loading, sel, setSel, multi, setMulti, too
       const clip = `M${at[0] - 1e5},${at[1] - 1e5} h2e5 v2e5 h-2e5 Z M${cut.map(q => q.join(',')).join(' L')} Z`
       return [[s.id, { ...f, at, n1, n2, c, cn, half, a, b, apex, clip, phi, roll }] as const]
     }))
-  }, [doc, report])
+  }, [doc, report, bodies])
+  const curves = useMemo(() => new Map(doc.topology.segments.map(s => {
+    const legs = folds.get(s.id)?.legs
+    return [s.id, legs ? [...legs[0], ...legs[1].slice(1)] : segPath(doc, s, report?.segment_load[s.id]?.length, bodies)] as const
+  })), [doc, report, folds, bodies])
+  const blocked = useMemo(() => new Set([...curves].filter(([, path]) =>
+    path?.some(([x, y]) => bodies.some(([l, t, r, b]) => x > l && x < r && y > t && y < b))
+  ).map(([id]) => id)), [curves, bodies])
   const lengths = useMemo(() => new Map([...curves].map(([sid, path]) => [sid, path && distances(path)])), [curves])
   const lanes = useMemo(() => (report ? laneOrder(doc, report, curves) : new Map<string, Lanes>()), [doc, report, curves])
 
@@ -348,6 +354,7 @@ export function Canvas({ doc, report, loading, sel, setSel, multi, setMulti, too
 
   const onDown = (e: React.PointerEvent) => {
     if (e.button === 2) return                           // the context menu's business
+    pending.current = null
     svg.current!.setPointerCapture(e.pointerId)
     const h = hit(e.target as Element)
     const p = world(e)
@@ -427,6 +434,33 @@ export function Canvas({ doc, report, loading, sel, setSel, multi, setMulti, too
   const onMove = (e: React.PointerEvent) => {
     if (!drag) return
     const p = world(e)
+    // On large drawings preview only the moving parts and their routes. Rebuild
+    // the full lane order and SVG once, when the pointer is released.
+    if (preview.current && (drag.type === 'fold' || drag.type === 'move' || drag.type === 'group')) {
+      const ids = new Set(drag.type === 'group' ? drag.ids : drag.type === 'move' ? [drag.id] : [])
+      let next: Doc
+      if (drag.type === 'group') next = moveBy(drag.base, drag.ids, p[0] - drag.start[0], p[1] - drag.start[1])
+      else if (drag.type === 'move') next = move(doc, drag.id, [Math.round(p[0] - drag.ox), Math.round(p[1] - drag.oy)])
+      else {
+        const q: Pos = [p[0] - drag.ox, p[1] - drag.oy]
+        next = setFold(doc, drag.id, e.altKey ? q : freeFold(q, bodies, report?.segment_load[drag.id]?.length ?? 0))
+      }
+      const boxes = housings(next), lines: string[] = []
+      next.connectors.forEach((c, i) => {
+        if (!ids.has(c.id)) return
+        const [l, t, r, b] = boxes[i]
+        lines.push(`M${l},${t}H${r}V${b}H${l}Z`)
+      })
+      for (const n of next.topology.nodes) if (ids.has(n.id) && n.pos) lines.push(`M${n.pos}m-8,0h16m-8,-8v16`)
+      for (const s of next.topology.segments) {
+        if (drag.type === 'fold' ? s.id !== drag.id : !s.between.some(id => ids.has(id))) continue
+        const path = segPath(next, s, report?.segment_load[s.id]?.length, boxes)
+        if (path) lines.push(polyD(path))
+      }
+      preview.current.setAttribute('d', lines.join(' '))
+      pending.current = next
+      return
+    }
     if (drag.type === 'pan') {
       setView({ ...view, tx: drag.tx + e.clientX - drag.sx, ty: drag.ty + e.clientY - drag.sy })
       if (!drag.moved) setDrag({ ...drag, moved: true })
@@ -435,7 +469,8 @@ export function Canvas({ doc, report, loading, sel, setSel, multi, setMulti, too
       live(move(doc, drag.id, [Math.round(p[0] - drag.ox), Math.round(p[1] - drag.oy)]))
     } else if (drag.type === 'fold') {
       if (!drag.moved) { checkpoint(); setDrag({ ...drag, moved: true }) }
-      live(setFold(doc, drag.id, [p[0] - drag.ox, p[1] - drag.oy]))
+      const target: Pos = [p[0] - drag.ox, p[1] - drag.oy]
+      live(setFold(doc, drag.id, e.altKey ? target : freeFold(target, bodies, report?.segment_load[drag.id]?.length ?? 0)))
     } else if (drag.type === 'group') {
       if (!drag.moved) { checkpoint(); setDrag({ ...drag, moved: true }) }
       live(moveBy(drag.base, drag.ids, p[0] - drag.start[0], p[1] - drag.start[1]))
@@ -470,6 +505,11 @@ export function Canvas({ doc, report, loading, sel, setSel, multi, setMulti, too
     const d = drag
     setDrag(null)
     if (!d) return
+    if (pending.current) {
+      commit(pending.current)
+      pending.current = null
+      return
+    }
     const h = hit(document.elementFromPoint(e.clientX, e.clientY))
     if (d.type === 'pan') {
       if (!d.moved && tool !== 'hand' && !panKey) setSel(null)
@@ -515,7 +555,7 @@ export function Canvas({ doc, report, loading, sel, setSel, multi, setMulti, too
 
   const onWheel = (e: React.WheelEvent) => {
     const r = svg.current!.getBoundingClientRect()
-    const k = Math.min(3, Math.max(0.1, view.k * (e.deltaY < 0 ? 1.1 : 1 / 1.1)))
+    const k = Math.min(3, Math.max(0.02, view.k * (e.deltaY < 0 ? 1.1 : 1 / 1.1)))
     const mx = e.clientX - r.left, my = e.clientY - r.top
     // keep the point under the cursor fixed while zooming
     setView({ k, tx: mx - ((mx - view.tx) / view.k) * k, ty: my - ((my - view.ty) / view.k) * k })
@@ -568,18 +608,22 @@ export function Canvas({ doc, report, loading, sel, setSel, multi, setMulti, too
     return placed
   }, [doc, curves, showPins, sel, view])
 
+  const grid = 32 * view.k * 2 ** Math.max(0, Math.ceil(Math.log2(0.5 / view.k)))
   return (
     <svg ref={svg} className={`canvas tool-${panKey ? 'hand' : tool}${drag?.type === 'pan' ? ' panning' : ''}${drag?.type === 'segment' ? ' running' : ''}`}
          onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={() => setDrag(null)} onWheel={onWheel}
          onContextMenu={e => { e.preventDefault(); onMenu(e.clientX, e.clientY, hit(e.target as Element)) }}
          onDoubleClick={e => {
-           const h = hit(document.elementFromPoint(e.clientX, e.clientY))
+           const element = document.elementFromPoint(e.clientX, e.clientY)
+           const fold = element?.closest('[data-fold]')?.getAttribute('data-fold')
+           if (fold) { commit(setFold(doc, fold)); return }
+           const h = hit(element)
            if (h?.kind === 'seg') onOpen({ kind: 'segment', id: h.id })
            else if (h?.kind === 'pin') onOpen({ kind: 'pin', id: h.id })
            else if (h?.kind === 'node') onOpen({ kind: doc.connectors.some(c => c.id === h.id) ? 'connector' : 'node', id: h.id })
          }}>
       <defs>
-        <pattern id="grid" width={32 * view.k} height={32 * view.k} patternUnits="userSpaceOnUse"
+        <pattern id="grid" width={grid} height={grid} patternUnits="userSpaceOnUse"
                  x={view.tx} y={view.ty}>
           <circle cx="1" cy="1" r="1" className="grid-dot" />
         </pattern>
@@ -624,7 +668,7 @@ export function Canvas({ doc, report, loading, sel, setSel, multi, setMulti, too
                     // the picture keeps its own shape and is turned about the middle of the body
                     const q = turns(doc, c), iw = q % 2 ? h : w, ih = q % 2 ? w : h, cx = x + w / 2, cy = y + h / 2
                     return <image href={style!.image} x={cx - iw / 2} y={cy - ih / 2} width={iw} height={ih}
-                                  transform={`rotate(${q * 90} ${cx} ${cy})`} className="conn-img" />
+                                  transform={`rotate(${q * 90} ${cx} ${cy})`} className={style?.pitch_mm ? 'conn-img cad' : 'conn-img'} />
                   })()
                 : <rect x={x} y={y} width={w} height={h} rx={6} className="conn-housing" />}
               <text x={side ? x - 12 : x + w / 2} y={side ? y + h / 2 + 4 : y - 12}
@@ -672,9 +716,9 @@ export function Canvas({ doc, report, loading, sel, setSel, multi, setMulti, too
           return (
             <g key={sid} data-fold={sid} className={`fold${is('segment', sid) ? ' selected' : ''}`}>
               <path d={`M${at[0] - c[0] * (reach - 13)},${at[1] - c[1] * (reach - 13)} L${gx},${gy}`} className="stalk" />
-              <circle cx={gx} cy={gy} r={11} className="fold-hit" />
+              <circle cx={gx} cy={gy} r={Math.min(25, Math.max(11, 10 / view.k))} className="fold-hit" />
               <rect x={gx - 5} y={gy - 5} width={10} height={10} rx={2} transform={`rotate(45 ${gx} ${gy})`} className="fold-grip" />
-              <title>Fold: drag to move it</title>
+              <title>Drag to move the fold. Hold Alt for exact placement. Double-click to reset.</title>
             </g>
           )
         })}
@@ -687,11 +731,12 @@ export function Canvas({ doc, report, loading, sel, setSel, multi, setMulti, too
           const len = lengths.get(s.id)!
           const target = len[len.length - 1] * (s.fold ? 0.78 : (twins.indexOf(s.id) + 1) / (twins.length + 1))   // clear of a fold
           const [mx, my] = c[len.findIndex(d => d >= target)]
-          const label = s.length_mm == null ? 'length?' : `${s.length_mm} mm`
+          const label = (blocked.has(s.id) ? '⚠ ' : '') + (s.length_mm == null ? 'length?' : `${s.length_mm} mm`)
           const wide = label.length * 7.3 + 16
           return (
             <g key={s.id} data-seg={s.id} transform={`translate(${mx},${my}) scale(${Math.min(1.45, Math.max(0.7, 1 / view.k))})`} className={`seg-label${is('segment', s.id) ? ' selected' : ''}${s.length_mm == null ? ' missing' : ''}`}>
-              <rect x={-wide / 2} y={-10} width={wide} height={20} rx={10} />
+              {blocked.has(s.id) && <title>Route through a housing. Move the fold or rotate the connector.</title>}
+              <rect x={-wide / 2} y={-10} width={wide} height={20} rx={10} style={blocked.has(s.id) ? { stroke: 'var(--danger)' } : undefined} />
               <text x={0} y={4} textAnchor="middle">{label}</text>
               {load > 0 && <text x={0} y={23} textAnchor="middle" className="count">{load} wire{load > 1 ? 's' : ''}</text>}
             </g>
@@ -804,6 +849,9 @@ export function Canvas({ doc, report, loading, sel, setSel, multi, setMulti, too
           <line x1={drag.start[0]} y1={drag.start[1]} x2={rubberEnd()[0]} y2={rubberEnd()[1]}
                 className={`rubber ${drag.type}${over ? ' snapped' : ''}`} />
         )}
+        {doc.topology.segments.length >= 30 && (drag?.type === 'fold' || drag?.type === 'move' || drag?.type === 'group') &&
+          <path ref={preview} fill="none" stroke="var(--accent)" strokeWidth={3} strokeLinejoin="round"
+                vectorEffect="non-scaling-stroke" pointerEvents="none" />}
         {drag?.type === 'marquee' && (
           <rect x={Math.min(drag.start[0], drag.at[0])} y={Math.min(drag.start[1], drag.at[1])}
                 width={Math.abs(drag.at[0] - drag.start[0])} height={Math.abs(drag.at[1] - drag.start[1])} className="marquee" />

@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import mark from './mark.svg'
+import yaml from 'js-yaml'
 import { demoDoc } from './demo'
 import { Harnesses } from './Harnesses'
 import { Canvas, type Target, type Tool, type View } from './Canvas'
@@ -10,9 +11,9 @@ import { PART_MIME, type Part, Parts } from './Parts'
 import { BUILTIN, fromBuiltin, loadLibrary, refreshBuiltins, saveLibrary, withStyle } from './shelf'
 import {
   type Align, type Doc, type Pos, type Sel, PANEL_HEAD, PANEL_W, ROW, addConnector, addSegment, mapPins, mappingsFor, addNode, addSplice, align, bodySize, duplicate,
-  emptyDoc, exitOf, footprint, housings, segPath, moveBy, remove, removeMany, rotate,
+  emptyDoc, exitOf, footprint, housings, segPath, moveBy, remove, removeMany, rotate, normalize, connectedGroups, pinConnector,
 } from './doc'
-import { download, fromYaml, slug, toYaml, useDocStore, useEngine } from './store'
+import { download, slug, toYaml, useDocStore, useEngine } from './store'
 
 const CUT_COLS = ['wire', 'signal', 'color', 'awg', 'cable', 'from', 'to', 'length_mm', 'cut_mm', 'route'] as const
 
@@ -28,6 +29,8 @@ const SHORTCUTS: [string, string][] = [
   ['Drag on empty canvas · Shift+click', 'select several'],
   ['Space+drag · middle button · H', 'pan'],
   ['Wheel · Ctrl +/− · Ctrl 0 · F', 'zoom, 100 %, show everything'],
+  ['Shift+F', 'fit the connected group of the selection'],
+  ['Fold grip', 'drag clear of housings, Alt to override, double-click to reset'],
   ['Arrow keys (Shift = 10)', 'nudge the selection'],
   ['R / Shift+R', 'turn a connector'],
   ['Ctrl+D · Ctrl+C / Ctrl+V', 'duplicate'],
@@ -180,18 +183,20 @@ export function App() {
 
   // The stage already excludes the sidebars. Fit actual housings and their routes,
   // only reserving space for pin tables when they are visible.
-  const fit = (d: Doc = doc, tables = showPins) => {
+  const fit = (d: Doc = doc, tables = showPins, only?: Set<string>) => {
     const { width, height } = stage.current!.getBoundingClientRect()
     const rects = housings(d)
-    const all = tables ? boxes(d) : rects.map(([x, y, r, b], i) => {
+    const all = (tables ? boxes(d).slice(0, d.connectors.length) : rects.map(([x, y, r, b], i) => {
       const vertical = ['up', 'down'].includes(exitOf(d, d.connectors[i]))
       return [x - (vertical ? 176 : 34), y - 32, r + 34, b + 32]
-    })
+    })).filter((_, i) => !only || only.has(d.connectors[i].id))
     for (const n of d.topology.nodes) {
+      if (only && !only.has(n.id)) continue
       const [x, y] = n.pos ?? [0, 0]
       all.push([x - 30, y - 40, x + 70, y + 32])
     }
     for (const seg of d.topology.segments) {
+      if (only && !only.has(seg.between[0])) continue
       const p = segPath(d, seg, engine.report?.segment_load[seg.id]?.length, rects)
       if (!p) continue
       const x = p.map(q => q[0]), y = p.map(q => q[1])
@@ -200,8 +205,17 @@ export function App() {
     if (!all.length) return setView({ tx: 80, ty: 80, k: 1 })
     const x0 = Math.min(...all.map(b => b[0])), y0 = Math.min(...all.map(b => b[1]))
     const x1 = Math.max(...all.map(b => b[2])), y1 = Math.max(...all.map(b => b[3]))
-    const k = Math.min(1.35, Math.max(0.1, Math.min((width - 56) / (x1 - x0), (height - 90) / (y1 - y0))))
+    const k = Math.min(1.35, Math.max(0.02, Math.min((width - 56) / (x1 - x0), (height - 90) / (y1 - y0))))
     setView({ k, tx: (width - (x0 + x1) * k) / 2, ty: (height - 26 - (y0 + y1) * k) / 2 })
+  }
+  const focusGroup = (s: Sel = sel) => {
+    const endpoint = (key?: string) => key && (pinConnector(key) ?? doc.splices.find(v => v.id === key)?.at)
+    const root = !s ? multi[0] : s.kind === 'segment' ? doc.topology.segments.find(v => v.id === s.id)?.between[0]
+      : s.kind === 'wire' ? endpoint(doc.wires.find(v => v.id === s.id)?.from)
+      : s.kind === 'pin' || s.kind === 'splice' ? endpoint(s.id) : s.id
+    const ids = connectedGroups(doc).find(group => root && group.includes(root))
+    if (!ids) return say('Select a connector or wire to focus its group.')
+    fit(doc, false, new Set(ids))
   }
   const fitNow = useRef(fit)
   fitNow.current = fit
@@ -261,7 +275,7 @@ export function App() {
 
   const zoomTo = (k: number) => {
     const r = stage.current!.getBoundingClientRect(), cx = r.width / 2, cy = r.height / 2
-    const next = Math.min(3, Math.max(0.1, k))
+    const next = Math.min(3, Math.max(0.02, k))
     setView({ k: next, tx: cx - ((cx - view.tx) / view.k) * next, ty: cy - ((cy - view.ty) / view.k) * next })
   }
 
@@ -314,6 +328,10 @@ export function App() {
     } else {
       items.push({ label: 'Paste', keys: 'Ctrl+V', run: () => dup(clip) }, { label: 'Select all', keys: 'Ctrl+A', run: selectAll },
         null, { label: 'Show everything', keys: 'F', run: () => fit() }, { label: 'Zoom to 100 %', keys: 'Ctrl+0', run: () => zoomTo(1) })
+    }
+    if (at) {
+      const kind = at.kind === 'seg' ? 'segment' : at.kind === 'handle' ? 'node' : at.kind
+      items.unshift({ label: 'Fit connected group', keys: 'Shift+F', run: () => focusGroup({ kind, id: at.id }) })
     }
     setMenu({ x, y, items })
   }
@@ -375,7 +393,7 @@ export function App() {
       else if (key === 'r' && sel?.kind === 'connector') store.commit(rotate(doc, sel.id, e.shiftKey))
       else if (key === 'v') setTool('select')
       else if (key === 'h') setTool('hand')
-      else if (key === 'f') fit()
+      else if (key === 'f') e.shiftKey ? focusGroup() : fit()
       else if (key === 'c') setParts(!parts)
       else if (key === 'l') setList(!list)
       else if (key === 't') setShowPins(!showPins)
@@ -392,7 +410,13 @@ export function App() {
   const onImport = async (files: File[]) => {
     for (const [i, f] of files.entries()) {
       try {
-        const next = fromYaml(await f.text())
+        // Resolve catalogue pictures before layout. Their dimensions and exit sides
+        // can differ from the plain housings in a converted cable list.
+        const raw = yaml.load(await f.text()) as Partial<Doc> | null
+        const updated = Array.isArray(raw?.styles)
+          ? await refreshBuiltins({ ...emptyDoc(), styles: raw.styles.filter(s => s?.id) }).catch(() => null)
+          : null
+        const next = normalize(updated ? { ...raw, styles: updated.styles } : raw)
         if (i === 0) openDoc(next); else store.add(next)
       } catch (err) {
         say(`Could not read ${f.name}: ${err instanceof Error ? err.message.split('\n')[0] : err}`)
@@ -533,6 +557,7 @@ export function App() {
       <div className="status">
         {!blank && <span className="hintline">{hint}</span>}
         <div className="zoom" role="group" aria-label="Zoom">
+          {(sel || multi.length > 0) && <button className="ghost" onClick={() => focusGroup()} title="Fit connected group (Shift+F)">Fit group</button>}
           <button className="ghost icon-only" onClick={() => zoomTo(view.k / 1.25)} title="Zoom out (Ctrl −)" aria-label="Zoom out"><Icon name="minus" size={16} /></button>
           <button className="ghost pct" onClick={() => zoomTo(1)} title="Zoom to 100 % (Ctrl 0)">{Math.round(view.k * 100)}%</button>
           <button className="ghost icon-only" onClick={() => zoomTo(view.k * 1.25)} title="Zoom in (Ctrl +)" aria-label="Zoom in"><Icon name="plus" size={16} /></button>

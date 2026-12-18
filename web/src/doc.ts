@@ -1,4 +1,4 @@
-import { type Bounds, LANE, distances, planPath, port, resample, settle } from './routing'
+import { type Bounds, LANE, distances, planPath, port, resample, settle, softenLeg } from './routing'
 
 // The design document (format 2, see docs/format-v2.md) and the pure edits the editor makes to it.
 // Every edit returns a new Doc; nothing here mutates its input.
@@ -103,16 +103,22 @@ export const exitDir = (doc: Doc, c: Connector): Pos => DIRS[exitOf(doc, c)]
 /** True if nothing says which way this connector's wires leave, so the editor may choose. */
 const undecided = (doc: Doc, c: Connector) => !c.exit && !fixedModel(doc, c)
 
+// Styles are immutable. Compute the quadratic pin-distance check once per model.
+const imageSizes = new WeakMap<Style, { w: number; h: number }>()
 /** Drawn size of a style's picture, or null if it has none. */
 export function imageBox(style: Style | undefined): { w: number; h: number } | null {
   if (!style?.image || !style.image_size) return null
+  const cached = imageSizes.get(style)
+  if (cached) return cached
   const [w, h] = style.image_size
   let k = Math.min(IMG_MAX_W / w, IMG_MAX_H / h)
   // fine-pitch parts are drawn larger, until their pins stand clear of each other and a wire from a
   // row behind can pass between two pins of the row in front
   const near = nearest(Object.values(style.pin_at ?? {}).map(([fx, fy]) => [fx * w, fy * h] as Pos))
   if (near * k < PIN_GAP) k = Math.min(PIN_GAP / near, IMG_CAP_W / w, IMG_CAP_H / h)
-  return { w: Math.round(w * k), h: Math.round(h * k) }
+  const size = { w: Math.round(w * k), h: Math.round(h * k) }
+  imageSizes.set(style, size)
+  return size
 }
 /** The smallest distance between any two of some points (infinite for fewer than two). */
 function nearest(pts: Pos[]): number {
@@ -177,6 +183,44 @@ export function throat(doc: Doc, c: Connector): Pos {
   return [x + w / 2 + d[0] * (w / 2 + THROAT), y + h / 2 + d[1] * (h / 2 + THROAT)]
 }
 
+// Separate runs sharing a large connector where their own pin groups emerge.
+// A through route or a splice without a pin group still uses the common throat.
+function pinGroupPort(doc: Doc, c: Connector, seg: Segment): Pos {
+  const p = throat(doc, c)
+  if (!doc.topology.segments.some(s => s.id !== seg.id && s.between.includes(c.id))) return p
+  const axis = exitDir(doc, c)[0] ? 1 : 0
+  const other = seg.between.find(id => id !== c.id)
+  let sum = 0, count = 0
+  for (const w of doc.wires) {
+    const from = pinConnector(w.from) === c.id
+    if (!from && pinConnector(w.to) !== c.id) continue
+    if (w.via?.length ? w.via[from ? 0 : w.via.length - 1] !== seg.id
+      : pinConnector(from ? w.to : w.from) !== other) continue
+    const pin = pinWorld(doc, from ? w.from : w.to)
+    if (pin) { sum += pin[axis]; count++ }
+  }
+  if (count) p[axis] = sum / count
+  return p
+}
+
+function runPort(doc: Doc, c: Connector, seg: Segment): Pos {
+  const runs = doc.topology.segments.filter(s => s.between.includes(c.id))
+  if (runs.length < 2) return throat(doc, c)
+  const p = pinGroupPort(doc, c, seg)
+  // Two rows can put several pin groups on almost the same axis. Give each
+  // direct cable its own exit strip in the physical order of the groups.
+  const axis = exitDir(doc, c)[0] ? 1 : 0
+  if (runs.length >= 3 && runs.every(s => doc.wires.some(w => w.via?.length === 1 && w.via[0] === s.id))) {
+    const order = runs.map(s => ({ id: s.id, at: pinGroupPort(doc, c, s)[axis] })).sort((a, b) => a.at - b.at)
+    if (order.some((v, i) => i && v.at - order[i - 1].at < 26)) {
+      const { w, h } = bodyOf(doc, c)
+      const offset = (order.findIndex(s => s.id === seg.id) + 0.5) / order.length - 0.5
+      p[axis] = throat(doc, c)[axis] + offset * (axis ? h : w)
+    }
+  }
+  return p
+}
+
 /** A connector's pins as its pin table lists them: one line per position along the housing, with a
  *  column for each row of pins, so a two-row part reads as two columns (1 | 2, 3 | 4 for a zigzag
  *  count). The column of pin 1 comes first and the lines start from pin 1's end. */
@@ -232,7 +276,7 @@ const PARALLEL_GAP = 90     // how far apart the control points of parallel runs
 export function segCurve(doc: Doc, seg: Segment): Curve | null {
   const at = (id: string): Pos | null => {
     const c = doc.connectors.find(c => c.id === id)
-    if (c) return throat(doc, c)
+    if (c) return runPort(doc, c, seg)
     const n = doc.topology.nodes.find(n => n.id === id)
     return n ? (n.pos ?? [0, 0]) : null
   }
@@ -344,7 +388,13 @@ export function segFold(doc: Doc, seg: Segment, count = 0, boxes = housings(doc)
   const leave = (from: Pos, t: Pos, to: Pos, k: number): Pos => {
     const dx = to[0] - from[0], dy = to[1] - from[1], l = Math.hypot(dx, dy) || 1
     if ((t[0] * dx + t[1] * dy) / l > -0.2) return [from[0] + t[0] * k, from[1] + t[1] * k]
-    const side = -t[1] * dx + t[0] * dy >= 0 ? 1 : -1, out = Math.max(110, k * 0.8)
+    // A pin group near the end of a tall header should turn around the nearer
+    // edge. Starting off the other way produces a hairpin when the leg settles.
+    const rim = [from[0] - t[0] * (THROAT + 1), from[1] - t[1] * (THROAT + 1)]
+    const housing = boxes.find(([l, top, r, bottom]) => rim[0] >= l && rim[0] <= r && rim[1] >= top && rim[1] <= bottom)
+    const nx = housing ? from[0] - (housing[0] + housing[2]) / 2 : 0
+    const ny = housing ? from[1] - (housing[1] + housing[3]) / 2 : 0
+    const side = -t[1] * (dx + 2 * nx) + t[0] * (dy + 2 * ny) >= 0 ? 1 : -1, out = Math.max(110, k * 0.8)
     return [from[0] + t[0] * 70 - t[1] * side * out, from[1] + t[1] * 70 + t[0] * side * out]
   }
   const c1: Curve = [a, leave(a, ta, p, k1), [p[0] - d1[0] * k1, p[1] - d1[1] * k1], p]
@@ -352,9 +402,10 @@ export function segFold(doc: Doc, seg: Segment, count = 0, boxes = housings(doc)
   // Each leg is laid as a smooth curve and let settle clear of the housings. It is never squared off
   // round them as a plain run may be: it has to come to the fold with the heading the fold is drawn with.
   const clear = Math.min(28, 8 + half)
+  const leg = (c: Curve) => softenLeg(settle(resample(sample(c), 9), boxes, clear), boxes, half + 1)
   return { d1, d2, legs: [
-    resample([...settle(resample(sample(c1), 9), boxes, clear), f]),
-    resample([f, ...settle(resample(sample(c2), 9), boxes, clear)]),
+    resample([...leg(c1), f]),
+    resample([f, ...leg(c2)]),
   ] }
 }
 
@@ -373,6 +424,19 @@ export function segPath(doc: Doc, seg: Segment, count = 0, boxes = housings(doc)
 }
 
 type FoldHint = 'auto' | 'up' | 'down'
+
+/** Keep the crease and its rolled edge clear while dragging. Alt allows exact placement. */
+export function freeFold(point: Pos, boxes: Bounds[], count: number): Pos {
+  const gap = Math.ceil(FOLD_R + 12 + count * LANE / 2)
+  const [x, y] = point
+  const clear = ([u, v]: Pos) => !boxes.some(([l, t, r, b]) =>
+    u > l - gap && u < r + gap && v > t - gap && v < b + gap)
+  if (clear(point)) return point
+  const choices = boxes.flatMap(([l, t, r, b]): Pos[] =>
+    [[l - gap, y], [r + gap, y], [x, t - gap], [x, b + gap]])
+  const distance = ([u, v]: Pos) => Math.hypot(u - x, v - y)
+  return choices.filter(clear).sort((a, b) => distance(a) - distance(b))[0] ?? point
+}
 
 /** Place a fold at a point or near a right angle on the requested side. Pass null to remove it. */
 export function setFold(doc: Doc, id: string, at: Pos | FoldHint | null = 'auto'): Doc {
@@ -403,6 +467,27 @@ export function setFold(doc: Doc, id: string, at: Pos | FoldHint | null = 'auto'
       point = next
     }
     fold = [Math.round(point[0]), Math.round(point[1])]
+    if (at === 'auto') {
+      // Score both sides against neighbouring runs. Never move a user-placed crease.
+      const boxes = housings(doc)
+      const neighbours = doc.topology.segments.filter(s => s.id !== id && s.between.some(k => seg.between.includes(k)))
+        .flatMap(s => segPath(doc, s, 0, boxes) ?? [])
+      const cost = (pos: Pos) => {
+        const path = segPath(doc, { ...seg, fold: pos }, 0, boxes) ?? []
+        let score = 0
+        for (const [x, y] of path) {
+          if (boxes.some(([l, t, r, b]) => x > l - 8 && x < r + 8 && y > t - 8 && y < b + 8)) score += 100
+          if (neighbours.some(([u, v]) => Math.abs(x - u) < 18 && Math.abs(y - v) < 18)) score++
+        }
+        return score
+      }
+      const score = cost(fold)
+      if (score) {
+        const other = setFold(doc, id, fold[1] < my ? 'down' : 'up')
+        const alt = other.topology.segments.find(s => s.id === id)?.fold
+        if (alt && cost(alt) < score) return other
+      }
+    }
   }
   const segments = doc.topology.segments.map(s => {
     if (s.id !== id) return s
@@ -448,12 +533,21 @@ export const pinConnector = (key: string): string | null =>
   key.includes('.') ? key.slice(0, key.lastIndexOf('.')) : null
 export const pinName = (key: string) => key.slice(key.lastIndexOf('.') + 1)
 
+// Moving a connector leaves the immutable wire list alone. Avoid scanning every wire
+// again for each pin, housing measurement and lane comparison during a drag.
+const pinLists = new WeakMap<Wire[], Map<string, string[]>>()
 /** The pins to draw for a connector: 1..pincount, then any named pins its wires use. */
 export function pinsOf(doc: Doc, c: Connector): string[] {
-  const out = Array.from({ length: pinCount(doc, c) }, (_, i) => String(i + 1))
+  let lists = pinLists.get(doc.wires)
+  if (!lists) { lists = new Map(); pinLists.set(doc.wires, lists) }
+  const n = pinCount(doc, c), key = n + ':' + c.id
+  const cached = lists.get(key)
+  if (cached) return cached
+  const out = Array.from({ length: n }, (_, i) => String(i + 1))
   for (const w of doc.wires) for (const end of [w.from, w.to]) {
     if (pinConnector(end) === c.id && !out.includes(pinName(end))) out.push(pinName(end))
   }
+  lists.set(key, out)
   return out
 }
 
@@ -659,7 +753,9 @@ export function rotate(doc: Doc, id: string, back = false): Doc {
     ? { ...rest, rot: ((turns(doc, c) + step) % 4) * 90 }
     : { ...c, exit: ORDER[(ORDER.indexOf(exitOf(doc, c)) + step) % 4] }
   const was = bodyOf(doc, c), now = bodyOf(doc, next), [x, y] = c.pos ?? [0, 0]
-  next.pos = [Math.round(x + (was.w - now.w) / 2), Math.round(y + (was.h - now.h) / 2)]
+  // Keep the centre fixed, including odd-sized CAD images. Rounding each turn
+  // makes a connector creep across the canvas when rotated repeatedly.
+  next.pos = [x + (was.w - now.w) / 2, y + (was.h - now.h) / 2]
   return { ...doc, connectors: doc.connectors.map(k => (k.id === id ? next : k)) }
 }
 
@@ -676,7 +772,9 @@ export function moveBy(doc: Doc, ids: string[], dx: number, dy: number): Doc {
   const set = new Set(ids)
   const shift = <T extends { id: string; pos?: Pos }>(x: T): T =>
     set.has(x.id) ? { ...x, pos: [Math.round((x.pos?.[0] ?? 0) + dx), Math.round((x.pos?.[1] ?? 0) + dy)] } : x
-  return { ...doc, connectors: doc.connectors.map(shift), topology: { ...doc.topology, nodes: doc.topology.nodes.map(shift) } }
+  const segments = doc.topology.segments.map(s => s.fold && s.between.every(id => set.has(id))
+    ? { ...s, fold: [s.fold[0] + Math.round(dx), s.fold[1] + Math.round(dy)] as Pos } : s)
+  return { ...doc, connectors: doc.connectors.map(shift), topology: { nodes: doc.topology.nodes.map(shift), segments } }
 }
 
 /** Copy connectors and branch nodes, with the segments that run between two of them, shifted by
@@ -702,7 +800,8 @@ export function duplicate(doc: Doc, ids: string[], dx = 40, dy = 40): [Doc, stri
     const [a, b] = s.between
     if (!twin.has(a) || !twin.has(b)) continue
     const sid = nextId('S', next.topology.segments.map(x => x.id))
-    next = { ...next, topology: { ...next.topology, segments: [...next.topology.segments, { ...s, id: sid, between: [twin.get(a)!, twin.get(b)!] }] } }
+    const fold = s.fold ? { fold: [s.fold[0] + dx, s.fold[1] + dy] as Pos } : {}
+    next = { ...next, topology: { ...next.topology, segments: [...next.topology.segments, { ...s, ...fold, id: sid, between: [twin.get(a)!, twin.get(b)!] }] } }
   }
   return [next, [...twin.values()]]
 }
@@ -830,13 +929,67 @@ export function normalize(raw: unknown): Doc {
     ? { ...doc, connectors: doc.connectors.map(c => (!undecided(doc, c) || !next(c.id) ? c : { ...c, exit: facing(doc, c.id, next(c.id)!) })) }
     : autoLayout(doc)
   for (const [id, hint] of pendingFolds) ready = setFold(ready, id, hint)
-  return ready
+  return placed ? ready : packComponents(ready)
+}
+
+/** Connected components of the physical topology, independent of signal names. */
+export function connectedGroups(doc: Doc): string[][] {
+  const nodes = new Set([...doc.connectors, ...doc.topology.nodes].map(c => c.id))
+  const adj = new Map<string, string[]>()
+  for (const { between: [a, b] } of doc.topology.segments) {
+    adj.set(a, [...adj.get(a) ?? [], b])
+    adj.set(b, [...adj.get(b) ?? [], a])
+  }
+  const groups: string[][] = []
+  for (const id of nodes) {
+    const ids = [id]
+    nodes.delete(id)
+    for (const key of ids) for (const to of adj.get(key) ?? []) {
+      if (nodes.delete(to)) ids.push(to)
+    }
+    groups.push(ids)
+  }
+  return groups
+}
+
+/** Pack independent diagrams by their actual extents, including tall headers and folds. */
+function packComponents(doc: Doc): Doc {
+  const components = connectedGroups(doc)
+  if (components.length < 2) return doc
+  const rects = housings(doc)
+  const bounds = new Map(doc.connectors.map((c, i) => [c.id, rects[i]]))
+  for (const n of doc.topology.nodes) {
+    const [x, y] = n.pos!
+    bounds.set(n.id, [x - 20, y - 20, x + 20, y + 20])
+  }
+  for (const { between: [a], fold } of doc.topology.segments) {
+    const box = bounds.get(a)
+    if (box && fold) {
+      box[0] = Math.min(box[0], fold[0] - 60); box[1] = Math.min(box[1], fold[1] - 60)
+      box[2] = Math.max(box[2], fold[0] + 60); box[3] = Math.max(box[3], fold[1] + 60)
+    }
+  }
+  const groups = components.map(ids => {
+    const boxes = ids.map(key => bounds.get(key)!)
+    const x = Math.min(...boxes.map(b => b[0])), y = Math.min(...boxes.map(b => b[1]))
+    return { ids, x, y, w: Math.max(...boxes.map(b => b[2])) - x + 200,
+      h: Math.max(...boxes.map(b => b[3])) - y + 144 }
+  })
+  const height = Math.max(...groups.map(g => g.h), Math.sqrt(groups.reduce((a, g) => a + g.w * g.h, 0) / 1.5))
+  let x = 0, y = 0, width = 0
+  for (const g of groups) {
+    if (y + g.h > height) { x += width; y = width = 0 }
+    doc = moveBy(doc, g.ids, x - g.x, y - g.y)
+    width = Math.max(width, g.w)
+    y += g.h
+  }
+  return doc
 }
 
 /** A plain left-to-right layout: each tree's first connector on the left, branches to the right,
  *  every connector turned so its wires leave towards the rest of the harness. */
 export function autoLayout(doc: Doc): Doc {
-  const DX = 380, DY = 330
+  const DX = doc.styles.some(s => s.image) ? 550 : 380, DY = 330
   const adj = new Map<string, string[]>()
   for (const s of doc.topology.segments) {
     const [a, b] = s.between
@@ -848,24 +1001,46 @@ export function autoLayout(doc: Doc): Doc {
   const place = (id: string, d: number, from: string | null): number => {
     at.set(id, [0, 0])                                  // mark visited before recursing
     depth.set(id, d)
-    const kids = (adj.get(id) ?? []).filter(k => k !== from && !at.has(k))
-    const ys = kids.map(k => place(k, d + 1, id))
+    const ys: number[] = []
+    for (const k of adj.get(id) ?? []) if (k !== from && !at.has(k)) ys.push(place(k, d + 1, id))
     const y = ys.length ? (ys[0] + ys[ys.length - 1]) / 2 : row++ * DY
     at.set(id, [d * DX, y])
     return y
   }
   for (const id of [...doc.connectors, ...doc.topology.nodes].map(x => x.id)) if (!at.has(id)) place(id, 0, null)
-  return {
+  const laid: Doc = {
     ...doc,
     connectors: doc.connectors.map(c => {
       const [x, y] = at.get(c.id)!
       const next = (adj.get(c.id) ?? [])[0]
-      const turned = undecided(doc, c) ? { ...c, exit: (next && depth.get(next)! < depth.get(c.id)! ? 'left' : 'right') as Exit } : c
+      const exit: Exit = next && depth.get(next)! < depth.get(c.id)! ? 'left' : 'right'
+      const turned = undecided(doc, c) ? { ...c, exit }
+        : next && fixedModel(doc, c) && c.rot == null && !c.exit
+          ? { ...c, rot: ((ORDER.indexOf(exit) - ORDER.indexOf(exitOf(doc, c)) + 4) % 4) * 90 } : c
       const { w, h } = bodyOf(doc, turned)
       return { ...turned, pos: [Math.round(x - w / 2), Math.round(y - h / 2)] as Pos }
     }),
     topology: { ...doc.topology, nodes: doc.topology.nodes.map(n => ({ ...n, pos: at.get(n.id)! })) },
   }
+  // Only reorder independent leaves. Keep the order and positions of subtrees.
+  for (const hub of laid.connectors) {
+    if ((adj.get(hub.id)?.length ?? 0) < 2) continue
+    const leaves = laid.topology.segments.flatMap(s => {
+      if (!s.between.includes(hub.id)) return []
+      const id = s.between.find(k => k !== hub.id)!
+      const c = laid.connectors.find(item => item.id === id)
+      if (!c || adj.get(id)?.length !== 1 || depth.get(id)! <= depth.get(hub.id)!) return []
+      return [{ c, y: pinGroupPort(laid, hub, s)[1] }]
+    })
+    if (leaves.length < 2 || leaves.length !== adj.get(hub.id)?.length) continue
+    leaves.sort((a, b) => a.y - b.y)
+    const heights = leaves.map(({ c }) => bodyOf(laid, c).h)
+    const spacing = Math.max(DY, ...heights) + 10
+    leaves.forEach(({ c }, i) => {
+      c.pos = [c.pos![0], Math.round(at.get(hub.id)![1] + (i - (leaves.length - 1) / 2) * spacing - heights[i] / 2)]
+    })
+  }
+  return laid
 }
 
 // ---- wire colours (DIN/IEC two-letter codes, as the Python renderer reads them) ----------------

@@ -91,6 +91,11 @@ Press `R` to rotate a selected connector, `F` to fit the drawing, `I` to toggle 
 and `T` to show all pin tables. Moving or rotating a connector changes the path on screen.
 The cut list uses the segment lengths you enter.
 
+On a large drawing, select a wire or connector and press `Shift+F` to fit its connected group.
+Press `F` to return to the whole design. Drag a fold by its diamond, hold `Alt` to override
+housing clearance or double-click the diamond to recalculate its position. Drawings with 30
+or more segments preview the moving outlines and paths until you release the pointer.
+
 ## Input format
 
 ```yaml

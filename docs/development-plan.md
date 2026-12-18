@@ -1,5 +1,19 @@
 # Editor development plan
 
+## Dense layout checkpoint
+
+- Import unplaced designs with catalogue dimensions and group runs by physical connectivity.
+  The MOVE-IIIa example has 7 named networks, 45 connected components, 99 connectors and
+  54 segments. Use Shift+F on a selection to focus one component and F to return to the overview.
+- Run `npm test -- tests/move.test.ts` in `web/` to check exit separation, movement and the
+  16 orientations of each of K03, K21, K27 and K25. The test samples the centre and outer lanes
+  along each leg. It does not certify continuous clearance of the entire sleeve.
+- The browser check used the CLI conversion of MOVE-IIIa. The 220 exported wire records matched
+  the Python cut list, including missing lengths on K03, K46 and K47.
+- Next, check the full sleeve outline at tight bends. K21 and K25 still approach housings in
+  some rotations. Compare pointer latency on larger designs and make partial layouts preserve
+  manually positioned groups when importing unplaced parts.
+
 ## Conversion, editor and CI checkpoint
 
 - [x] Convert every v1 conductor with an explicit `via` pointing at its source segment. Preserve parallel cable lengths and allow opposite traversal of the same chain without a split warning.
@@ -40,7 +54,7 @@ workflow on `main`. Only the deploy job receives permission to publish `web/dist
 ## Follow-up priorities
 
 1. **Protect existing designs.** Add a review step for old conversions with parallel paths and no explicit `via`. Show the current and suggested routes and lengths before making changes. Preserve intentional shortest-path routing in hand-written v2 designs.
-2. **Handle crowded drawings.** Extend the geometry tests to wide overlapping bundles, parallel detours, and branch nodes very close to a housing. Add an explicit visual warning if a port is blocked. Consider draggable routing waypoints stored as layout hints, independent of physical `via` and `length_mm`. Compare cut lists before and after each layout edit.
+2. **Handle crowded drawings.** Extend the geometry tests to wide overlapping bundles, parallel detours, and branch nodes very close to a housing. Extend the centre-line warning to the full sleeve. Consider draggable routing waypoints stored as layout hints, independent of physical `via` and `length_mm`. Compare cut lists before and after each layout edit.
 3. **Maintain interaction coverage.** Automate browser checks for YAML round trips, search and drag, multi-select, undo, pin mapping, theme switching and failed engine loads. Use separate browser contexts to protect existing drafts. Record frame times while dragging the converted MOVE-IIIa harness before adding caches.
 4. **Connector provenance.** Verify Grove pin 1 and the ARC6 latch-side row against manufacturer drawings before changing the marks. Keep existing style ids stable and check the generated pin maps in addition to the counts. Update the notes shown in the inspector as each model is verified.
 

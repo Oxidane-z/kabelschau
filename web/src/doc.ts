@@ -1,4 +1,4 @@
-import { type Bounds, LANE, distances, planPath, port, resample } from './routing'
+import { type Bounds, LANE, distances, planPath, port, resample, settle } from './routing'
 
 // The design document (format 2, see docs/format-v2.md) and the pure edits the editor makes to it.
 // Every edit returns a new Doc; nothing here mutates its input.
@@ -299,9 +299,33 @@ function ends(doc: Doc, seg: Segment, boxes: Bounds[]): { curve: Curve; exits: (
   return { curve, exits }
 }
 
-/** A folded run: two legs that meet square at the fold, the first arriving along `d1` and the second
- *  leaving along `d2`. Of the eight ways to turn a right angle there, it takes the one that makes the
- *  shortest run. Null for a run with no fold. */
+/** The radius a wire is bent to where its cable is folded over. */
+export const FOLD_R = 14
+
+/** The headings into and out of a fold at `f`, on a run from `a` (which it leaves along `ta`) to `b`
+ *  (left along `tb`), and the angle `phi` it turns by. A fold is at rest as a right angle. Otherwise
+ *  it gives, like a spring: it opens or closes half way towards the angle its two legs ask for, and
+ *  the legs bend for the rest. */
+export function foldHeadings(a: Pos, ta: Pos, f: Pos, b: Pos, tb: Pos): { d1: Pos; d2: Pos; phi: number; asked: number } {
+  const unit = (x: number, y: number): Pos => { const l = Math.hypot(x, y) || 1; return [x / l, y / l] }
+  const turned = (d: Pos, by: number): Pos => [d[0] * Math.cos(by) - d[1] * Math.sin(by), d[0] * Math.sin(by) + d[1] * Math.cos(by)]
+  // The heading a wire comes to the fold with, were it free there: one that sets off along `t` and
+  // swings round to the fold evenly arrives with that heading mirrored in the straight line between
+  // the two. Half way from the straight line to that, since the fold pulls it straight as well.
+  const natural = (from: Pos, to: Pos, t: Pos): Pos => {
+    const u = unit(to[0] - from[0], to[1] - from[1]), along = t[0] * u[0] + t[1] * u[1]
+    const x = 2 * along * u[0] - t[0] + u[0], y = 2 * along * u[1] - t[1] + u[1]
+    return Math.hypot(x, y) < 0.3 ? u : unit(x, y)
+  }
+  const u1 = natural(a, f, ta), back = natural(b, f, tb), u2: Pos = [-back[0], -back[1]]
+  const asked = Math.atan2(u1[0] * u2[1] - u1[1] * u2[0], u1[0] * u2[0] + u1[1] * u2[1]), right = Math.PI / 2
+  const phi = Math.min(right * 1.5, Math.max(right / 2, right + (Math.abs(asked) - right) / 2))
+  const give = (asked < 0 ? -phi : phi) - asked
+  return { d1: turned(u1, -give / 2), d2: turned(u2, give / 2), phi, asked: Math.abs(asked) }
+}
+
+/** A folded run: two legs that meet at the fold, the first arriving along `d1` and the second leaving
+ *  along `d2` (see foldHeadings). Null for a run with no fold. */
 export function segFold(doc: Doc, seg: Segment, count = 0, boxes = housings(doc)): { legs: [Pos[], Pos[]]; d1: Pos; d2: Pos } | null {
   const e = seg.fold ? ends(doc, seg, boxes) : null
   if (!e || !seg.fold) return null
@@ -310,23 +334,27 @@ export function segFold(doc: Doc, seg: Segment, count = 0, boxes = housings(doc)
   const ta = unit(a1[0] - a[0], a1[1] - a[1]), tb = unit(b1[0] - b[0], b1[1] - b[1])
   const k1 = Math.max(30, Math.hypot(f[0] - a[0], f[1] - a[1]) * 0.42), k2 = Math.max(30, Math.hypot(b[0] - f[0], b[1] - f[1]) * 0.42)
   const sample = (c: Curve) => Array.from({ length: 41 }, (_, i) => bezier(c, i / 40))
-  const axes: Pos[] = [[1, 0], [0, 1], [-1, 0], [0, -1]]
-  // the cable lies straight and square to the page for a little way on both sides of the fold
-  const half = Math.max(0, (count - 1) * LANE / 2), flat = half + 26
-  let best: { cost: number; d1: Pos; d2: Pos; c1: Curve; c2: Curve; s1: Pos[]; s2: Pos[] } | null = null
-  for (const d1 of axes) for (const turn of [1, -1]) {
-    const d2: Pos = [-d1[1] * turn, d1[0] * turn]
-    const p: Pos = [f[0] - d1[0] * flat, f[1] - d1[1] * flat], q: Pos = [f[0] + d2[0] * flat, f[1] + d2[1] * flat]
-    const c1: Curve = [a, [a[0] + ta[0] * k1, a[1] + ta[1] * k1], [p[0] - d1[0] * k1, p[1] - d1[1] * k1], p]
-    const c2: Curve = [q, [q[0] + d2[0] * k2, q[1] + d2[1] * k2], [b[0] + tb[0] * k2, b[1] + tb[1] * k2], b]
-    const s1 = sample(c1), s2 = sample(c2), l1 = distances(s1), l2 = distances(s2)
-    const cost = l1[l1.length - 1] + l2[l2.length - 1]
-    if (!best || cost < best.cost - 0.5) best = { cost, d1, d2, c1, c2, s1, s2 }
+  const { d1, d2, phi } = foldHeadings(a, ta, f, b, tb)
+  // the cable lies straight for a little way on both sides of the fold: as far as its crease and
+  // the bends of its wires reach, and some
+  const half = Math.max(0, (count - 1) * LANE / 2), flat = (half + LANE) / Math.tan(phi / 2) + FOLD_R * Math.tan(phi / 2) + 22
+  const p: Pos = [f[0] - d1[0] * flat, f[1] - d1[1] * flat], q: Pos = [f[0] + d2[0] * flat, f[1] + d2[1] * flat]
+  // An end whose wires leave away from the fold: the leg swings out to one side there and comes back
+  // round the part, instead of doubling back over it.
+  const leave = (from: Pos, t: Pos, to: Pos, k: number): Pos => {
+    const dx = to[0] - from[0], dy = to[1] - from[1], l = Math.hypot(dx, dy) || 1
+    if ((t[0] * dx + t[1] * dy) / l > -0.2) return [from[0] + t[0] * k, from[1] + t[1] * k]
+    const side = -t[1] * dx + t[0] * dy >= 0 ? 1 : -1, out = Math.max(110, k * 0.8)
+    return [from[0] + t[0] * 70 - t[1] * side * out, from[1] + t[1] * 70 + t[0] * side * out]
   }
-  const { d1, d2, c1, c2, s1, s2 } = best!
+  const c1: Curve = [a, leave(a, ta, p, k1), [p[0] - d1[0] * k1, p[1] - d1[1] * k1], p]
+  const c2: Curve = [q, [q[0] + d2[0] * k2, q[1] + d2[1] * k2], leave(b, tb, q, k2), b]
+  // Each leg is laid as a smooth curve and let settle clear of the housings. It is never squared off
+  // round them as a plain run may be: it has to come to the fold with the heading the fold is drawn with.
+  const clear = Math.min(28, 8 + half)
   return { d1, d2, legs: [
-    resample([...planPath(c1, s1, e.exits[0], [-d1[0], -d1[1]], boxes, half, 0), f]),
-    resample([f, ...planPath(c2, s2, d2, e.exits[1], boxes, half, 0)]),
+    resample([...settle(resample(sample(c1), 9), boxes, clear), f]),
+    resample([f, ...settle(resample(sample(c2), 9), boxes, clear)]),
   ] }
 }
 
@@ -351,10 +379,27 @@ export function setFold(doc: Doc, id: string, at?: Pos | null): Doc {
   let fold: Pos | undefined
   if (at) fold = [Math.round(at[0]), Math.round(at[1])]
   else if (at === undefined) {
-    const path = segPath(doc, { ...seg, fold: undefined })
-    if (!path) return doc
-    const l = distances(path), mid = path[l.findIndex(x => x >= l[l.length - 1] / 2)]
-    fold = [Math.round(mid[0]), Math.round(mid[1])]
+    // where the fold is at rest: a corner from which the two ends are seen at a right angle,
+    // square to the page when they are not in line, and on the side the run sets off towards
+    const c = segCurve(doc, seg)
+    if (!c) return doc
+    const [a, a1, , b] = c, dx = b[0] - a[0], dy = b[1] - a[1], mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2
+    const corners: Pos[] = Math.min(Math.abs(dx), Math.abs(dy)) > 40
+      ? [[b[0], a[1]], [a[0], b[1]]]
+      : [[mx - dy / 2, my + dx / 2], [mx + dy / 2, my - dx / 2]]
+    const towards = (q: Pos) => (q[0] - a[0]) * (a1[0] - a[0]) + (q[1] - a[1]) * (a1[1] - a[1])
+    let at = towards(corners[0]) >= towards(corners[1]) ? corners[0] : corners[1]
+    // from there, to the nearest place where the legs ask for a right angle exactly
+    const l1 = Math.hypot(a1[0] - a[0], a1[1] - a[1]) || 1, l2 = Math.hypot(c[2][0] - b[0], c[2][1] - b[1]) || 1
+    const ta: Pos = [(a1[0] - a[0]) / l1, (a1[1] - a[1]) / l1], tb: Pos = [(c[2][0] - b[0]) / l2, (c[2][1] - b[1]) / l2]
+    const off = (q: Pos) => Math.abs(foldHeadings(a, ta, q, b, tb).asked - Math.PI / 2)
+    for (let step = 64; step >= 0.5; step /= 2) for (let again = 0; again < 8; again++) {
+      const next = ([[step, 0], [-step, 0], [0, step], [0, -step]] as Pos[]).map(([x, y]) => [at[0] + x, at[1] + y] as Pos)
+        .reduce((best, q) => (off(q) < off(best) ? q : best), at)
+      if (next === at) break
+      at = next
+    }
+    fold = [Math.round(at[0]), Math.round(at[1])]
   }
   const segments = doc.topology.segments.map(s => {
     if (s.id !== id) return s

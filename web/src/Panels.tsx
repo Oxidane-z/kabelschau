@@ -302,7 +302,7 @@ export function Inspector({ doc, sel, multi, report, commit, setSel, say, onAlig
           ? <button onClick={() => commit(setFold(doc, s.id, null))}>Remove the fold</button>
           : <button onClick={() => commit(setFold(doc, s.id))}>Fold this run</button>}
         <p className="muted">{s.fold
-          ? 'The cable is folded over here, as a flat cable is: it turns a right angle and its wires come out in the opposite order. Drag the diamond beside the crease to move the fold.'
+          ? 'The cable is folded over here, as a flat cable is: it turns and its wires come out in the opposite order. At rest the turn is a right angle; it opens and closes as you move the fold or the parts at its ends. Drag the diamond beside the fold to move it.'
           : 'For a flat cable folded over on the way. Its wires then arrive in the opposite order, which takes the place of a crossing when the two ends face opposite ways.'}</p>
         {info && info.wires > 0 && (
           <p className="muted">Bundle about ⌀{info.diameter_mm} mm (estimated from the wires' AWG); keep bends to a radius of at least {info.min_bend_mm} mm.</p>

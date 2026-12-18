@@ -3,9 +3,9 @@ import {
   pairMates, pinGrid, segFold, segPath, setFold, setPair,
   type Doc, type Pos, type Report, addConnector, addNode, addSegment, addSplice, addWire, bezier, bodyOf,
   drawnRatio, emptyDoc, exitDir, mapPins, mappingOf, mappingsFor, normalize, REVERSED, STRAIGHT, patchCable, patchSegment, patchWire, pinWorld, remove,
-  rotate, segCurve, throat,
+  rotate, segCurve, throat, housings,
 } from '../src/doc'
-import { distances, offsetPath } from '../src/routing'
+import { distances, offsetPath, settle } from '../src/routing'
 import { addDoc, duplicateDoc, edit as editProject, moveDoc, projectOf, removeDoc, selectDoc } from '../src/project'
 import { joinRuns } from '../src/Canvas'
 import { laneOrder } from '../src/lanes'
@@ -309,6 +309,12 @@ describe('folds', () => {
     expect(f.legs[1][0]).toEqual(seg.fold)
     const path = segPath(d, seg)!
     expect(path.some(p => p[0] === seg.fold![0] && p[1] === seg.fold![1])).toBe(true)
+    // moved off its place of rest it gives, but only so far
+    for (const at of [[150, 200], [-200, 200], [600, 300], [150, 900]] as Pos[]) {
+      const g = segFold(d, { ...seg, fold: at })!, cos = g.d1[0] * g.d2[0] + g.d1[1] * g.d2[1]
+      expect(cos).toBeLessThanOrEqual(Math.cos(Math.PI / 4) + 1e-9)
+      expect(cos).toBeGreaterThanOrEqual(Math.cos(Math.PI * 3 / 4) - 1e-9)
+    }
     d = setFold(d, sid, [120, 260])                                   // dragged somewhere else
     expect(d.topology.segments[0].fold).toEqual([120, 260])
     d = setFold(d, sid, null)
@@ -348,6 +354,43 @@ describe('several harnesses', () => {
     expect(p.order).toHaveLength(1)
     expect(p.hists[p.current].doc.connectors).toEqual([])
     expect(moveDoc(projectOf([['a', named('A')], ['b', named('B')], ['c', named('C')]]), 'c', 'a').order).toEqual(['c', 'a', 'b'])
+  })
+})
+
+describe('a fold wherever it is put', () => {
+  const dir = (p: Pos, q: Pos): Pos => { const l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1; return [(q[0] - p[0]) / l, (q[1] - p[1]) / l] }
+  it('each leg comes to the fold with the heading the fold is drawn with, and stays out of the housings', () => {
+    for (const exit of ['down', 'up', 'left', 'right'] as const) for (const far of [[640, 80], [-300, 420], [60, -380]] as Pos[]) {
+      let d = addConnector(emptyDoc(), [0, 0], { pincount: 6, exit })[0]
+      let nid: string
+      ;[d, nid] = addNode(d, far)
+      d = addSegment(d, d.connectors[0].id, nid)[0]
+      d = { ...d, connectors: d.connectors.map(c => ({ ...c, exit })) }      // as it was asked for, whatever the run chose
+      const boxes = housings(d)
+      for (const at of [[330, 140], [330, -140], [-260, 60], [40, 300], [40, -300], [500, 400], [200, 120]] as Pos[]) {
+        const f = segFold(d, { ...d.topology.segments[0], fold: at }, 6)
+        if (!f) continue
+        const [l0, l1] = f.legs, where = `${exit} ${far} ${at}`
+        const in1 = dir(l0[l0.length - 4], l0[l0.length - 1]), out2 = dir(l1[0], l1[3])
+        expect(in1[0] * f.d1[0] + in1[1] * f.d1[1], where).toBeGreaterThan(0.99)
+        expect(out2[0] * f.d2[0] + out2[1] * f.d2[1], where).toBeGreaterThan(0.99)
+        const cos = f.d1[0] * f.d2[0] + f.d1[1] * f.d2[1]
+        expect(cos, where).toBeLessThanOrEqual(Math.cos(Math.PI / 4) + 1e-9)
+        expect(cos, where).toBeGreaterThanOrEqual(Math.cos(Math.PI * 3 / 4) - 1e-9)
+        // no doubling back sharply anywhere along a leg
+        for (const leg of f.legs) for (let i = 2; i < leg.length; i++) {
+          const u = dir(leg[i - 2], leg[i - 1]), v = dir(leg[i - 1], leg[i])
+          expect(u[0] * v[0] + u[1] * v[1], where + ' kink').toBeGreaterThan(0.6)
+        }
+      }
+    }
+  })
+  it('a leg laid through a housing settles clear of it', () => {
+    const line = Array.from({ length: 41 }, (_, i) => [i * 10, 0] as Pos)
+    const out = settle(line, [[150, -40, 250, 30]], 10)
+    expect(out[0]).toEqual([0, 0])
+    expect(out[40]).toEqual([400, 0])
+    for (const p of out) expect(p[0] > 141 && p[0] < 259 && p[1] > -49 && p[1] < 39).toBe(false)
   })
 })
 })

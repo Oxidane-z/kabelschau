@@ -26,7 +26,7 @@ topology:
     - { id: S1, between: [J1, B1], length_mm: 150 }
     - { id: S2, between: [B1, J2], length_mm: 80 }
     # fold: [x, y]   optional, set in the editor: where a flat cable is folded over on this run.
-    #                It turns a right angle there and its wires come out in the opposite order.
+    #                It turns there and its wires come out in the opposite order.
 
 # 3. connectivity: what is joined to what ---------------------------------------------------------
 splices:                                  # a joint inside the harness, located at a node

@@ -166,3 +166,44 @@ export function offsetPath(pts: Pos[], lengths: number[], offset: number, to = o
   }
   return out
 }
+
+/** A wire let settle: where the line it was laid along runs through a housing it is pushed out to
+ *  one side of it, and its own stiffness and tension smooth the rest. Its first and last few points
+ *  stay where they are, so it still leaves and arrives the way it was laid. Never squared off: this
+ *  is for runs that must keep their heading at the ends, such as the two legs of a fold. */
+export function settle(points: Pos[], obstacles: Bounds[], clearance: number): Pos[] {
+  const n = points.length, pin = 3
+  if (n < pin * 2 + 3) return points
+  const first = points[0], last = points[n - 1]
+  // a housing an end sits against is the part the wire comes out of: nothing to go round
+  const boxes = obstacles.map(b => padded(b, clearance)).filter(b => !inside(first, b) && !inside(last, b))
+  if (!boxes.some(b => points.some(p => inside(p, b)))) return points
+  const pts = points.map(p => [p[0], p[1]] as Pos)
+  for (let round = 0; round < 400; round++) {
+    for (const [l, t, r, b] of boxes) {
+      const caught = []
+      for (let i = pin; i < n - pin; i++) if (inside(pts[i], [l, t, r, b])) caught.push(i)
+      if (!caught.length) continue
+      // all of it goes out by the one side that takes the least pushing
+      const need = [0, 0, 0, 0]
+      for (const i of caught) {
+        need[0] = Math.max(need[0], pts[i][0] - l); need[1] = Math.max(need[1], r - pts[i][0])
+        need[2] = Math.max(need[2], pts[i][1] - t); need[3] = Math.max(need[3], b - pts[i][1])
+      }
+      const side = need.indexOf(Math.min(...need))
+      for (const i of caught) {
+        if (side === 0) pts[i][0] = l
+        else if (side === 1) pts[i][0] = r
+        else if (side === 2) pts[i][1] = t
+        else pts[i][1] = b
+      }
+    }
+    const prev = pts.map(p => [p[0], p[1]] as Pos)
+    for (let i = pin; i < n - pin; i++) for (const k of [0, 1]) {
+      const tension = (prev[i - 1][k] + prev[i + 1][k]) / 2 - prev[i][k]
+      const bend = prev[i - 2][k] - 4 * prev[i - 1][k] + 6 * prev[i][k] - 4 * prev[i + 1][k] + prev[i + 2][k]
+      pts[i][k] += tension * 0.12 - bend * 0.05
+    }
+  }
+  return pts
+}

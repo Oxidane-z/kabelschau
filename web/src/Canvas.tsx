@@ -3,7 +3,7 @@ import {
   type Curve, type Doc, type Pos, type Report, type Sel, type Wire,
   PANEL_HEAD, PANEL_W, ROW, THROAT, bezier, bodyOf, center, exitDir, exitOf, imageBox, housings, pairMates, panelBox, panelPos, pinRadius, pinSpacing,
   pinLocal, pinWorld, pinsOf, pinConnector, segPath, styleOf, throat, turns, wireCss,
-  addNode, addSegment, addWire, joinLooseParts, move, moveBy, segFold, setFold,
+  addNode, addSegment, addWire, joinLooseParts, move, moveBy, segFold, setFold, FOLD_R,
 } from './doc'
 import { LANE, distances, offsetPath } from './routing'
 import { type Lanes, laneOrder } from './lanes'
@@ -177,8 +177,31 @@ export function Canvas({ doc, report, loading, sel, setSel, multi, setMulti, too
     return new Map(doc.topology.segments.flatMap(s => {
       const n = report?.segment_load[s.id]?.length ?? 0, f = segFold(doc, s, n, boxes)
       if (!f) return []
-      const n1: Pos = [-f.d1[1], f.d1[0]], turn = f.d2[0] * n1[0] + f.d2[1] * n1[1] >= 0 ? 1 : -1
-      return [[s.id, { ...f, at: s.fold!, n1, turn, half: Math.max(0, n - 1) * LANE / 2 + LANE * 0.7 }] as const]
+      // the crease halves the angle between the way in and the way back out; `cn` is how square it lies to the cable
+      const { d1, d2 } = f, at = s.fold!, n1: Pos = [-d1[1], d1[0]], n2: Pos = [-d2[1], d2[0]]
+      const l = Math.hypot(d1[0] + d2[0], d1[1] + d2[1]) || 1, c: Pos = [(d1[0] + d2[0]) / l, (d1[1] + d2[1]) / l]
+      const cn = c[0] * n1[0] + c[1] * n1[1], half = Math.max(9, n * LANE + 9) / 2      // half the width of the sleeve
+      // where the folded-over part lies on the part it came from: between the crease and the corner
+      // where the edges of the two parts meet
+      let a: Pos = [at[0] + c[0] * half / cn, at[1] + c[1] * half / cn], b: Pos = [at[0] - c[0] * half / cn, at[1] - c[1] * half / cn]
+      const x = d1[0] * d2[1] - d1[1] * d2[0]
+      let back = ((a[0] - b[0]) * d2[1] - (a[1] - b[1]) * d2[0]) / x
+      if (back < 0) { [a, b] = [b, a]; back = -back }
+      const apex: Pos = [a[0] - d1[0] * back, a[1] - d1[1] * back]
+      // nothing of the cable lies past the crease: that corner is cut off the sleeve
+      const ml = Math.hypot(at[0] - apex[0], at[1] - apex[1]) || 1, m: Pos = [(at[0] - apex[0]) / ml, (at[1] - apex[1]) / ml]
+      // The wires are not creased but bent to a radius, so the cable is rolled over: its edge there
+      // is the line of the tops of those bends, a little inside where a crease would be.
+      const phi = Math.acos(Math.max(-1, Math.min(1, d1[0] * d2[0] + d1[1] * d2[1])))
+      const inset = FOLD_R * (1 / Math.cos(phi / 2) - 1) - LANE * 0.7
+      const shift = (q: Pos): Pos => [q[0] - m[0] * inset, q[1] - m[1] * inset]
+      const roll = shift(at)
+      a = shift(a); b = shift(b)
+      const far = half / Math.abs(cn) + half * 2, deep = half * 4
+      const cut = [[roll[0] + c[0] * far, roll[1] + c[1] * far], [roll[0] - c[0] * far, roll[1] - c[1] * far],
+        [roll[0] - c[0] * far + m[0] * deep, roll[1] - c[1] * far + m[1] * deep], [roll[0] + c[0] * far + m[0] * deep, roll[1] + c[1] * far + m[1] * deep]]
+      const clip = `M${at[0] - 1e5},${at[1] - 1e5} h2e5 v2e5 h-2e5 Z M${cut.map(q => q.join(',')).join(' L')} Z`
+      return [[s.id, { ...f, at, n1, n2, c, cn, half, a, b, apex, clip, phi, roll }] as const]
     }))
   }, [doc, report])
   const lengths = useMemo(() => new Map([...curves].map(([sid, path]) => [sid, path && distances(path)])), [curves])
@@ -238,7 +261,7 @@ export function Canvas({ doc, report, loading, sel, setSel, multi, setMulti, too
     const segs = new Map(doc.topology.segments.map(s => [s.id, s]))
     const conn = (end: string) => doc.connectors.find(c => c.id === pinConnector(end))
     const nodeOf = (end: string) => doc.splices.find(s => s.id === end)?.at ?? pinConnector(end)
-    const out: { w: Wire; d: string; bar?: boolean; preview?: boolean }[] = []
+    const out: { w: Wire; d: string; bar?: boolean; preview?: boolean; fades?: [Pos, Pos][] }[] = []
     for (const w of doc.wires) {
       const route = report?.routes[w.id]
       const a = endPoint(w.from), b = endPoint(w.to)
@@ -264,7 +287,7 @@ export function Canvas({ doc, report, loading, sel, setSel, multi, setMulti, too
         out.push({ w, d: curveD(c) })
         continue
       }
-      const parts: { pts: Pos[]; off: number; offEnd: number }[] = [], cuts: [Pos, Pos][] = []
+      const parts: { pts: Pos[]; off: number; offEnd: number }[] = [], cuts: [Pos, Pos][] = [], fades: [Pos, Pos][] = []
       let ok = true
       for (const sid of route) {
         const seg = segs.get(sid), curve = curves.get(sid)
@@ -275,24 +298,35 @@ export function Canvas({ doc, report, loading, sel, setSel, multi, setMulti, too
         const fold = folds.get(sid)
         let pts: Pos[]
         if (fold) {
-          // Into the fold on its own lane; a rounded corner on the crease; then out underneath the
-          // cable, hidden until it is clear of the cable's far edge. Folding turns the cable over, so
-          // the wire leaves in the mirror of its lane, and goes over to its lane at the far end after.
-          const { legs, d1, d2, n1, turn, half, at: f } = fold
-          const corner: Pos = [f[0] + n1[0] * off + d1[0] * turn * off, f[1] + n1[1] * off + d1[1] * turn * off]
-          const under = half - turn * off + 2, outer = under < LANE * 1.5, R = outer ? 16 : 5, show = outer ? R : LANE * 0.5
-          const arc = Array.from({ length: 13 }, (_, i) => {
-            const t = i / 12, u = 1 - t, x = -R * u * u, y = R * t * t        // back along d1, on along d2
-            return { y, p: [corner[0] + d1[0] * x + d2[0] * y, corner[1] + d1[1] * x + d2[1] * y] as Pos }
-          }).filter(q => q.y <= show).map(q => q.p)
-          const from = outer ? R : under
-          const out: Pos = [corner[0] + d2[0] * from, corner[1] + d2[1] * from]
+          // Up to the fold on its own lane, round a bend of the fold's radius, and away on the
+          // mirror of that lane, since folding turns the cable over. The cable is rolled over there:
+          // the part folded over lies on top, so a wire is not drawn from where it goes under that
+          // part until it comes over the top of the roll, half way round its bend.
+          const { legs, d1, d2, n2, c, cn, half, at: f, phi } = fold
+          const p: Pos = [f[0] + c[0] * off / cn, f[1] + c[1] * off / cn]             // where a crease would be
+          const reach = FOLD_R * Math.tan(phi / 2), side = d1[0] * d2[1] - d1[1] * d2[0] >= 0 ? 1 : -1
+          const start: Pos = [p[0] - d1[0] * reach, p[1] - d1[1] * reach], end: Pos = [p[0] + d2[0] * reach, p[1] + d2[1] * reach]
+          const centre: Pos = [start[0] - d1[1] * side * FOLD_R, start[1] + d1[0] * side * FOLD_R]
+          const bend = (from: number): Pos[] => Array.from({ length: 9 }, (_, k) => {
+            const t = from + (phi - from) * k / 8, cs = Math.cos(t) * FOLD_R, sn = Math.sin(t) * FOLD_R
+            return [centre[0] + d1[1] * side * cs + d1[0] * sn, centre[1] - d1[0] * side * cs + d1[1] * sn] as Pos
+          })
+          const across = d1[0] * n2[0] + d1[1] * n2[1]
+          const under = Math.max((-off - half) / across, (-off + half) / across)
+          const covered = under > reach + 1
+          // going under, it runs on a little way and fades out over that stretch
+          const on = covered ? Math.min(7, under - reach - 1) : 0
+          const stop: Pos = covered ? [p[0] - d1[0] * (under - on), p[1] - d1[1] * (under - on)] : start
+          const seen: Pos = [stop[0] - d1[0] * (on + 12), stop[1] - d1[1] * (on + 12)]
+          if (covered) fades.push([seen, stop])
           const before = offsetPath(legs[0], distances(legs[0]), off)
-          while (before.length > 1 && (before[before.length - 1][0] - corner[0]) * d1[0] + (before[before.length - 1][1] - corner[1]) * d1[1] > -R - 1) before.pop()
+          const last = covered ? seen : stop
+          while (before.length > 1 && (before[before.length - 1][0] - last[0]) * d1[0] + (before[before.length - 1][1] - last[1]) * d1[1] > -1) before.pop()
           const after = offsetPath(legs[1], distances(legs[1]), -off, offB)
-          while (after.length > 1 && (after[0][0] - out[0]) * d2[0] + (after[0][1] - out[1]) * d2[1] < 1) after.shift()
-          pts = outer ? [...before, ...arc, ...after] : [...before, ...arc, out, ...after]
-          if (!outer) cuts.push([arc[arc.length - 1], out])
+          while (after.length > 1 && (after[0][0] - end[0]) * d2[0] + (after[0][1] - end[1]) * d2[1] < 1) after.shift()
+          const round = bend(covered ? phi / 2 : 0)
+          pts = covered ? [...before, seen, ...round, ...after] : [...before, ...round, ...after]
+          if (covered) cuts.push([seen, round[0]])
         } else pts = offsetPath(curve, lengths.get(sid)!, off, offB)
         const forward: boolean = at === seg.between[0]
         // the offsets as seen along the wire's own direction of travel
@@ -307,7 +341,7 @@ export function Canvas({ doc, report, loading, sel, setSel, multi, setMulti, too
       // a wire is not drawn where it lies under a folded cable
       const whole = [...head, ...run, ...tail]
       const gaps = cuts.map(([p, q]) => [whole.indexOf(p), whole.indexOf(q)].sort((x, y) => x - y)).filter(([i, j]) => i >= 0 && j === i + 1).map(g => g[0]).sort((x, y) => x - y)
-      out.push({ w, d: [...gaps, whole.length - 1].map((end, k) => polyD(whole.slice(k ? gaps[k - 1] + 1 : 0, end + 1))).join(' ') })
+      out.push({ w, d: [...gaps, whole.length - 1].map((end, k) => polyD(whole.slice(k ? gaps[k - 1] + 1 : 0, end + 1))).join(' '), fades: fades.length ? fades : undefined })
     }
     return out
   }, [doc, report, curves, lanes, ways, lengths, loading, folds])
@@ -564,7 +598,14 @@ export function Canvas({ doc, report, loading, sel, setSel, multi, setMulti, too
             <g key={s.id} data-seg={s.id}
                className={`seg${is('segment', s.id) ? ' selected' : ''}${hot.segs.has(s.id) ? ' hot' : ''}${load ? '' : ' bare'}`}>
               <path d={polyD(c)} className="seg-hit" />
-              <path d={polyD(c)} className="seg-sleeve" strokeWidth={Math.max(9, load * LANE + 9)} />
+              {folds.has(s.id) && <clipPath id={`fold-${s.id}`}><path d={folds.get(s.id)!.clip} clipRule="evenodd" /></clipPath>}
+              <path d={polyD(c)} className="seg-sleeve" strokeWidth={Math.max(9, load * LANE + 9)}
+                    clipPath={folds.has(s.id) && load ? `url(#fold-${CSS.escape(s.id)})` : undefined} />
+              {folds.has(s.id) && load > 0 && (({ a, b, apex }) => <>
+                <path d={`M${a[0]},${a[1]} L${b[0]},${b[1]} L${apex[0]},${apex[1]} Z`} className="fold-face" />
+                <path d={`M${apex[0]},${apex[1]} L${b[0]},${b[1]}`} className="fold-lip" />
+                <path d={`M${a[0]},${a[1]} L${b[0]},${b[1]}`} className="crease" />
+              </>)(folds.get(s.id)!)}
             </g>
           )
         })}
@@ -601,24 +642,36 @@ export function Canvas({ doc, report, loading, sel, setSel, multi, setMulti, too
         })}
 
         <g className={dim ? 'wires dim' : 'wires'}>
-          {wirePaths.map(({ w, d, bar, preview }) => (
+          {wirePaths.map(({ w, d, bar, preview, fades }, wi) => (
             <g key={w.id} data-wire={w.id}
                className={`wire${preview ? ' preview' : ''}${bar ? ' bar' : ''}${is('wire', w.id) ? ' selected' : ''}${hot.wires.has(w.id) ? ' hot' : ''}`}>
               <path d={d} className="wire-hit" />
               <path d={d} className="wire-case" />
               <path d={d} className="wire-core" stroke={w.color ? wireCss(w.color) : tint(w)} />
+              {/* going under a folded cable: the last stretch in sight fades out */}
+              {fades?.map(([a, b], i) => {
+                const ends = { gradientUnits: 'userSpaceOnUse', x1: a[0], y1: a[1], x2: b[0], y2: b[1] } as const
+                const core = w.color ? wireCss(w.color) : tint(w), line = `M${a[0]},${a[1]} L${b[0]},${b[1]}`
+                return (
+                  <g key={i} className="wire-fade">
+                    <linearGradient id={`wf${wi}-${i}a`} {...ends}><stop offset="0" style={{ stopColor: 'var(--case)' }} /><stop offset="1" style={{ stopColor: 'var(--case)' }} stopOpacity="0" /></linearGradient>
+                    <linearGradient id={`wf${wi}-${i}b`} {...ends}><stop offset="0" style={{ stopColor: core }} /><stop offset="1" style={{ stopColor: core }} stopOpacity="0" /></linearGradient>
+                    <path d={line} className="wire-case" style={{ stroke: `url(#wf${wi}-${i}a)` }} />
+                    <path d={line} className="wire-core" style={{ stroke: `url(#wf${wi}-${i}b)` }} />
+                  </g>
+                )
+              })}
             </g>
           ))}
         </g>
 
         {/* each fold: its crease across the cable, and a grip to drag it by */}
-        {[...folds].map(([sid, { at, d1, n1, turn, half }]) => {
-          const x = (n1[0] + d1[0] * turn) * half, y = (n1[1] + d1[1] * turn) * half
-          const gx = at[0] - (n1[0] + d1[0] * turn) * (half + 12), gy = at[1] - (n1[1] + d1[1] * turn) * (half + 12)
+        {[...folds].map(([sid, { at, c, cn, half }]) => {
+          const reach = half / Math.abs(cn) + 13
+          const gx = at[0] - c[0] * reach, gy = at[1] - c[1] * reach
           return (
             <g key={sid} data-fold={sid} className={`fold${is('segment', sid) ? ' selected' : ''}`}>
-              <path d={`M${at[0] - x},${at[1] - y} L${at[0] + x},${at[1] + y}`} className="crease" />
-              <path d={`M${at[0] - x},${at[1] - y} L${gx},${gy}`} className="crease" />
+              <path d={`M${at[0] - c[0] * (reach - 13)},${at[1] - c[1] * (reach - 13)} L${gx},${gy}`} className="stalk" />
               <circle cx={gx} cy={gy} r={11} className="fold-hit" />
               <rect x={gx - 5} y={gy - 5} width={10} height={10} rx={2} transform={`rotate(45 ${gx} ${gy})`} className="fold-grip" />
               <title>Fold: drag to move it</title>

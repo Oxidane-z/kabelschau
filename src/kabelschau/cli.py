@@ -15,6 +15,12 @@ from .design import Design
 from .render import build_svg
 
 
+def _write_text(path: Path, text: str) -> None:
+    # Path.write_text only gained the newline argument in Python 3.10.
+    with path.open("w", encoding="utf-8", newline="\n") as out:
+        out.write(text)
+
+
 def _theme(args) -> dict | None:
     t = {k: v for k, v in (("accent", args.accent), ("accent_light", args.accent_light),
                            ("accent_mid", args.accent_mid), ("font", args.font)) if v}
@@ -57,7 +63,7 @@ def _cmd_render(args) -> int:
             stem = "%s_%d" % (slug(name), i)
         used.add(stem)
         dest = out / (stem + ".svg")
-        dest.write_text(build_svg(po, theme=theme), encoding="utf-8", newline="\n")
+        _write_text(dest, build_svg(po, theme=theme))
         print("%-28s %3d connectors  %3d cables  -> %s"
               % (name[:28], po["_stats"]["connectors"], po["_stats"]["cables"], dest))
     return 0
@@ -113,7 +119,7 @@ def _cmd_draw(args) -> int:
     for issue in d.errors:
         print(issue, file=sys.stderr)
     date = "" if args.no_date else datetime.date.today().isoformat()
-    Path(args.out).write_text(draw(d, date), encoding="utf-8", newline="\n")
+    _write_text(Path(args.out), draw(d, date))
     print("wrote %s (%d error(s), %d warning(s) in the design)" % (args.out, len(d.errors), len(d.warnings)))
     return 0
 
@@ -126,9 +132,8 @@ def _cmd_convert(args) -> int:
     lib = Path(args.connectors) if args.connectors else src.parent / "connectors.yaml"
     styles = (yaml.safe_load(lib.read_text(encoding="utf-8")) or {}).get("styles") if lib.exists() else None
     v2 = v1_to_v2(doc, styles, args.name or src.stem)
-    Path(args.out).write_text(
-        yaml.safe_dump(v2, allow_unicode=True, sort_keys=False, default_flow_style=None, width=110),
-        encoding="utf-8", newline="\n")
+    _write_text(Path(args.out), yaml.safe_dump(
+        v2, allow_unicode=True, sort_keys=False, default_flow_style=None, width=110))
     d = Design(v2)
     print("wrote %s: %d connectors, %d segments, %d wires; %d error(s), %d warning(s)"
           % (args.out, len(d.connectors), len(d.segments), len(d.wires), len(d.errors), len(d.warnings)))

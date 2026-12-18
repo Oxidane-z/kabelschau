@@ -7,8 +7,10 @@ on:
 
 jobs:
   python:
-    runs-on: ubuntu-latest
+    # setup-python provides CPython 3.9 for 24.04, but not for 26.04.
+    runs-on: ubuntu-24.04
     strategy:
+      fail-fast: false
       matrix:
         python: ["3.9", "3.13"]
     steps:

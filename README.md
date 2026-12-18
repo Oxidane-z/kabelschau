@@ -164,7 +164,9 @@ npm run build     # type check and build the static site into web/dist
 ```
 
 See the [editor development plan](docs/development-plan.md) for the latest checks and open work.
-The workflows in `.github/workflows/` run CI and publish the editor to GitHub Pages.
+CI tests Python 3.9 and 3.13 and builds the editor. The Pages workflow publishes `web/dist`
+when the repository has Pages enabled with GitHub Actions as its source. Otherwise it reports
+the skipped deployment in the workflow summary.
 
 The snapshot tests compare the example's output byte-for-byte. After an intended rendering change,
 refresh them with `KABELSCHAU_UPDATE_SNAPSHOTS=1 pytest` and review the SVG diff.

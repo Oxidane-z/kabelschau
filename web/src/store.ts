@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import yaml from 'js-yaml'
-import { type Doc, type Report, emptyDoc, normalize } from './doc'
+import { type Doc, type Report, normalize } from './doc'
+import { type Hist, type Project, addDoc, duplicateDoc, edit, moveDoc, newId, projectOf, removeDoc, selectDoc } from './project'
 
 // The project was first called KabelPlot: carry over what a browser kept under that name
 // (the old copy is left where it is).
@@ -11,47 +12,87 @@ for (const k of ['design.v2', 'library.v1', 'theme', 'pintables', 'parts']) {
   } catch { /* storage unavailable */ }
 }
 
-const KEY = 'kabelschau.design.v2'
+const LEGACY = 'kabelschau.design.v2'          // the one design the editor kept before it held several
+const PROJECT = 'kabelschau.project.v1'       // which harnesses there are, in order, and the one that is open
+const docKey = (id: string) => `kabelschau.harness.${id}`
 const LIMIT = 200
 
-function initial(): Doc {
+function initial(): Project {
+  const read = (key: string): Doc | null => {
+    try {
+      const saved = localStorage.getItem(key)
+      return saved ? normalize(JSON.parse(saved)) : null
+    } catch { return null }     // a corrupt autosave is not worth failing to start over
+  }
   try {
-    const saved = localStorage.getItem(KEY)
-    if (saved) return normalize(JSON.parse(saved))
-  } catch { /* a corrupt autosave is not worth failing to start over */ }
-  return emptyDoc()
+    const saved = JSON.parse(localStorage.getItem(PROJECT) ?? 'null') as { order?: unknown; current?: unknown } | null
+    const ids = Array.isArray(saved?.order) ? saved.order.map(String) : []
+    const docs = ids.map(id => [id, read(docKey(id))] as const).filter((e): e is [string, Doc] => !!e[1])
+    if (docs.length) return projectOf(docs, String(saved?.current ?? ''))
+  } catch { /* start from the single design, or empty */ }
+  const old = read(LEGACY)
+  return projectOf(old ? [[newId(), old]] : [])
 }
 
-/** The document with undo/redo and autosave. `commit` records history; `live` does not (used while
- *  dragging, after one `checkpoint` at the start of the drag). */
+export interface HarnessInfo { id: string; name: string; connectors: number; wires: number }
+
+/** The harnesses with undo/redo and autosave; one of them is open. `commit` records history; `live`
+ *  does not (used while dragging, after one `checkpoint` at the start of the drag). */
 export function useDocStore() {
-  const [hist, setHist] = useState(() => ({ past: [] as Doc[], doc: initial(), future: [] as Doc[] }))
+  const [project, setProject] = useState(initial)
+  const hist = project.hists[project.current]
+  const setHist = useCallback((change: (h: Hist) => Hist) => setProject(p => edit(p, change)), [])
 
   const [saveState, setSaveState] = useState<'saving' | 'saved' | 'failed'>('saving')
+  const write = (id: string, doc: Doc): boolean => {
+    try { localStorage.setItem(docKey(id), JSON.stringify(doc)); return true } catch { return false }
+  }
   useEffect(() => {
     setSaveState('saving')
-    const save = () => {
-      try {
-        localStorage.setItem(KEY, JSON.stringify(hist.doc))
-        setSaveState('saved')
-      } catch { setSaveState('failed') }
-    }
+    const id = project.current
+    const save = () => setSaveState(write(id, hist.doc) ? 'saved' : 'failed')
     const t = setTimeout(save, 300)
     window.addEventListener('pagehide', save)
     return () => { clearTimeout(t); window.removeEventListener('pagehide', save) }
-  }, [hist.doc])
+  }, [project.current, hist.doc])
+  // going over to another harness: what was open is written at once, not left to the timer above
+  const latest = useRef(project)
+  latest.current = project
+  useEffect(() => {
+    const id = project.current
+    return () => { const h = latest.current.hists[id]; if (h) write(id, h.doc) }
+  }, [project.current])
+  useEffect(() => {
+    try { localStorage.setItem(PROJECT, JSON.stringify({ order: project.order, current: project.current })) } catch { /* shown by the save state */ }
+  }, [project.order, project.current])
 
   const commit = useCallback((doc: Doc) =>
-    setHist(h => (doc === h.doc ? h : { past: [...h.past, h.doc].slice(-LIMIT), doc, future: [] })), [])
+    setHist(h => (doc === h.doc ? h : { past: [...h.past, h.doc].slice(-LIMIT), doc, future: [] })), [setHist])
   const checkpoint = useCallback(() =>
-    setHist(h => ({ past: [...h.past, h.doc].slice(-LIMIT), doc: h.doc, future: [] })), [])
-  const live = useCallback((doc: Doc) => setHist(h => ({ ...h, doc })), [])
+    setHist(h => ({ past: [...h.past, h.doc].slice(-LIMIT), doc: h.doc, future: [] })), [setHist])
+  const live = useCallback((doc: Doc) => setHist(h => ({ ...h, doc })), [setHist])
   const undo = useCallback(() => setHist(h =>
-    h.past.length ? { past: h.past.slice(0, -1), doc: h.past[h.past.length - 1], future: [h.doc, ...h.future] } : h), [])
+    h.past.length ? { past: h.past.slice(0, -1), doc: h.past[h.past.length - 1], future: [h.doc, ...h.future] } : h), [setHist])
   const redo = useCallback(() => setHist(h =>
-    h.future.length ? { past: [...h.past, h.doc], doc: h.future[0], future: h.future.slice(1) } : h), [])
+    h.future.length ? { past: [...h.past, h.doc], doc: h.future[0], future: h.future.slice(1) } : h), [setHist])
 
-  return { doc: hist.doc, saveState, commit, checkpoint, live, undo, redo, canUndo: hist.past.length > 0, canRedo: hist.future.length > 0 }
+  const harnesses: HarnessInfo[] = project.order.map(id => {
+    const d = project.hists[id].doc
+    return { id, name: d.name, connectors: d.connectors.length, wires: d.wires.length }
+  })
+  const select = useCallback((id: string) => setProject(p => selectDoc(p, id)), [])
+  const add = useCallback((doc: Doc) => setProject(p => addDoc(p, doc)), [])
+  const duplicate = useCallback((id: string) => setProject(p => duplicateDoc(p, id)), [])
+  const move = useCallback((id: string, to: string) => setProject(p => moveDoc(p, id, to)), [])
+  const rename = useCallback((id: string, name: string) => setProject(p => edit(p, h =>
+    name === h.doc.name ? h : { past: [...h.past, h.doc].slice(-LIMIT), doc: { ...h.doc, name }, future: [] }, id)), [])
+  const discard = useCallback((id: string) => {
+    setProject(p => removeDoc(p, id))
+    try { localStorage.removeItem(docKey(id)) } catch { /* nothing to remove */ }
+  }, [])
+
+  return { doc: hist.doc, saveState, commit, checkpoint, live, undo, redo, canUndo: hist.past.length > 0, canRedo: hist.future.length > 0,
+           harnesses, current: project.current, select, add, duplicate, move, rename, discard }
 }
 
 export type EngineState = 'loading' | 'ready' | 'failed'

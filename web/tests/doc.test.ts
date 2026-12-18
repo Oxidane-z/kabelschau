@@ -6,6 +6,7 @@ import {
   rotate, segCurve, throat,
 } from '../src/doc'
 import { distances, offsetPath } from '../src/routing'
+import { addDoc, duplicateDoc, edit as editProject, moveDoc, projectOf, removeDoc, selectDoc } from '../src/project'
 import { joinRuns } from '../src/Canvas'
 import { laneOrder } from '../src/lanes'
 import { fromYaml, toYaml } from '../src/store'
@@ -316,6 +317,37 @@ describe('folds', () => {
   it('a fold is kept in the saved file', () => {
     const d = setFold(pair(), 'S1', [150, 200])
     expect(fromYaml(toYaml(d)).topology.segments[0].fold).toEqual([150, 200])
+  })
+})
+
+describe('several harnesses', () => {
+  const named = (name: string) => ({ ...emptyDoc(), name })
+  it('adds after the open one, goes to it, and keeps names apart', () => {
+    let p = projectOf([['a', named('Loom')], ['b', named('Other')]], 'a')
+    p = addDoc(p, named('Loom'), 'c')
+    expect(p.order).toEqual(['a', 'c', 'b'])
+    expect(p.current).toBe('c')
+    expect(p.hists.c.doc.name).toBe('Loom 2')
+    p = duplicateDoc(p, 'b', 'd')
+    expect(p.order).toEqual(['a', 'c', 'b', 'd'])
+    expect(p.hists.d.doc.name).toBe('Other copy')
+  })
+  it('keeps one history per harness', () => {
+    let p = projectOf([['a', named('A')], ['b', named('B')]], 'a')
+    p = editProject(p, h => ({ past: [...h.past, h.doc], doc: { ...h.doc, name: 'A2' }, future: [] }))
+    p = selectDoc(p, 'b')
+    expect(p.hists.a.past).toHaveLength(1)
+    expect(p.hists.b.past).toHaveLength(0)
+    expect(p.hists[p.current].doc.name).toBe('B')
+  })
+  it('removing goes to a neighbour, and never leaves the editor without a harness', () => {
+    let p = projectOf([['a', named('A')], ['b', named('B')], ['c', named('C')]], 'c')
+    p = removeDoc(p, 'c')
+    expect(p.current).toBe('b')
+    p = removeDoc(removeDoc(p, 'a'), 'b')
+    expect(p.order).toHaveLength(1)
+    expect(p.hists[p.current].doc.connectors).toEqual([])
+    expect(moveDoc(projectOf([['a', named('A')], ['b', named('B')], ['c', named('C')]]), 'c', 'a').order).toEqual(['c', 'a', 'b'])
   })
 })
 })

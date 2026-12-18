@@ -2,6 +2,10 @@
 const paths: Record<string, string> = {
   inspector: 'M3 4h18v16H3zM14 4v16M17 8h1M17 12h1',
   check: 'M5 12l4 4L19 6',
+  harness: 'M3 7h5a4 4 0 014 4v2a4 4 0 004 4h5M12 12h9M3 17h4',
+  pencil: 'M4 20l1-4L16 5l3 3L8 19zM14 7l3 3',
+  copy: 'M9 9h11v11H9zM5 15H4V4h11v1',
+  trash: 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13',
   warning: 'M12 3L2 20h20zM12 9v4M12 16v.2',
   nets: 'M3 10h4v4H3zM17 3h4v4h-4zM17 17h4v4h-4zM7 12h5V5h5M12 12v7h5',
   save: 'M4 3h13l3 3v15H4zM8 3v6h8V3M8 21v-7h8v7',

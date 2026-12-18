@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import mark from './mark.svg'
 import { demoDoc } from './demo'
+import { Harnesses } from './Harnesses'
 import { Canvas, type Target, type Tool, type View } from './Canvas'
 import { Bottom, Inspector } from './Panels'
 import { Library } from './Library'
@@ -85,12 +86,20 @@ export function App() {
   const [showPins, setShowPins] = useFlag('kabelschau.pintables', false)   // every table, or only the selected connector's
   const [inspect, setInspect] = useFlag('kabelschau.inspector', window.innerWidth >= 1100)
   const [parts, toggleParts] = useFlag('kabelschau.parts', window.innerWidth >= 720)
+  const [list, toggleList] = useFlag('kabelschau.harnesses', false)
+  // the harness list and the parts share the one place beside the tools
   const setParts = (open: boolean) => {
     if (open && window.innerWidth < 960) setInspect(false)
+    if (open) toggleList(false)
     toggleParts(open)
   }
+  const setList = (open: boolean) => {
+    if (open && window.innerWidth < 960) setInspect(false)
+    if (open) toggleParts(false)
+    toggleList(open)
+  }
   const toggleInspector = () => {
-    if (!inspect && window.innerWidth < 960) toggleParts(false)
+    if (!inspect && window.innerWidth < 960) { toggleParts(false); toggleList(false) }
     setInspect(!inspect)
   }
   const findPart = () => {
@@ -102,7 +111,7 @@ export function App() {
   useEffect(() => {
     const narrow = matchMedia('(max-width: 720px)')
     const collapse = () => {
-      if (narrow.matches) { toggleParts(false); setInspect(false) }
+      if (narrow.matches) { toggleParts(false); toggleList(false); setInspect(false) }
     }
     collapse()
     narrow.addEventListener('change', collapse)
@@ -310,6 +319,25 @@ export function App() {
   }
 
   const replaceDoc = (next: Doc) => { store.commit(next); setSel(null); fit(next) }
+  const isBlank = (d: Doc) => !d.connectors.length && !d.topology.nodes.length && !d.wires.length
+  /** A design from outside: it takes the place of an empty harness, and otherwise joins the list. */
+  const openDoc = (next: Doc) => { if (isBlank(doc)) replaceDoc(next); else store.add(next) }
+  const newHarness = () => store.add({ ...emptyDoc(), styles: doc.styles })
+  const removeHarness = (id: string) => {
+    const h = store.harnesses.find(x => x.id === id)
+    if (!h) return
+    const empty = !h.connectors && !h.wires
+    if (!empty && !window.confirm(`Delete the harness "${h.name}"? It is removed from this browser and cannot be brought back.`)) return
+    store.discard(id)
+    say(`Deleted "${h.name}".`)
+  }
+  // another harness on the canvas: nothing of the last one stays selected, and it is brought into view
+  const shown = useRef(store.current)
+  useEffect(() => {
+    if (shown.current === store.current) return
+    shown.current = store.current
+    setSel(null); setMulti([]); fit(doc)
+  }, [store.current])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -349,6 +377,7 @@ export function App() {
       else if (key === 'h') setTool('hand')
       else if (key === 'f') fit()
       else if (key === 'c') setParts(!parts)
+      else if (key === 'l') setList(!list)
       else if (key === 't') setShowPins(!showPins)
       else if (e.key === '?') setHelp(!help)
     }
@@ -360,12 +389,14 @@ export function App() {
     return () => { window.removeEventListener('blur', resetPan); window.removeEventListener('keydown', onKey); window.removeEventListener('keyup', onUp) }
   })
 
-  const onImport = async (f: File | undefined) => {
-    if (!f) return
-    try {
-      replaceDoc(fromYaml(await f.text()))
-    } catch (err) {
-      say(`Could not read ${f.name}: ${err instanceof Error ? err.message.split('\n')[0] : err}`)
+  const onImport = async (files: File[]) => {
+    for (const [i, f] of files.entries()) {
+      try {
+        const next = fromYaml(await f.text())
+        if (i === 0) openDoc(next); else store.add(next)
+      } catch (err) {
+        say(`Could not read ${f.name}: ${err instanceof Error ? err.message.split('\n')[0] : err}`)
+      }
     }
   }
 
@@ -405,7 +436,7 @@ export function App() {
     : 'Drag parts in from the left · drag ⊕ to run the harness · drag pin to pin to wire'
 
   return (
-    <div className={`app${parts ? ' with-parts' : ''}${inspect ? ' with-inspector' : ''}`} onPointerDown={() => menu && setMenu(null)}>
+    <div className={`app${parts || list ? ' with-parts' : ''}${inspect ? ' with-inspector' : ''}`} onPointerDown={() => menu && setMenu(null)}>
       <header className="top">
         <strong className="brand"><img src={mark} width={30} height={30} alt="" /><span>Kabelschau</span></strong>
         <span className="sep" />
@@ -421,11 +452,11 @@ export function App() {
         <button className="ghost icon-only" disabled={!store.canRedo} onClick={store.redo} title="Redo (Ctrl+Shift+Z)" aria-label="Redo"><Icon name="redo" /></button>
         <span className="grow" />
         <Menu label="File" icon="file" title="New, open, save" items={[
-          { label: 'New design', run: () => replaceDoc({ ...emptyDoc(), styles: doc.styles }) },
+          { label: 'New harness', run: newHarness },
           { label: 'Open…', keys: 'Ctrl+O', run: () => file.current?.click() },
           { label: 'Save as YAML', keys: 'Ctrl+S', run: save },
           null,
-          { label: 'Load the demo harness', run: () => replaceDoc(demoDoc()) },
+          { label: 'Load the demo harness', run: () => openDoc(demoDoc()) },
         ]} />
         <button className={`ghost icon-only${inspect ? ' on' : ''}`} aria-pressed={inspect} onClick={toggleInspector}
                 title="Inspector (I)" aria-label="Inspector"><Icon name="inspector" /></button>
@@ -441,17 +472,21 @@ export function App() {
           { label: 'Print, or save as PDF…', run: () => void drawing(true) },
           { label: 'Cut list (CSV)', run: exportCsv },
         ]} />
-        <input ref={file} type="file" accept=".yaml,.yml" hidden
-               onChange={e => { void onImport(e.target.files?.[0]); e.target.value = '' }} />
+        <input ref={file} type="file" accept=".yaml,.yml" multiple hidden
+               onChange={e => { void onImport([...(e.target.files ?? [])]); e.target.value = '' }} />
       </header>
 
       <nav className="rail" aria-label="Tools">
         <button className={tool === 'select' && !panKey ? 'on' : ''} onClick={() => setTool('select')} title="Select and move (V)" aria-label="Select"><Icon name="select" /></button>
         <button className={tool === 'hand' || panKey ? 'on' : ''} onClick={() => setTool('hand')} title="Pan (H, or hold Space)" aria-label="Pan"><Icon name="hand" /></button>
         <hr />
+        <button className={list ? 'on' : ''} aria-pressed={list} onClick={() => setList(!list)} title="Harnesses: the designs kept here, and which one is open (L)" aria-label="Harnesses"><Icon name="harness" /></button>
         <button className={parts ? 'on' : ''} aria-pressed={parts} onClick={() => setParts(!parts)} title="Parts: connectors and branch nodes to drag in (C)" aria-label="Parts"><Icon name="parts" /></button>
         <button onClick={() => setLibrary(true)} title="Connector library: pictures, pin positions, part numbers" aria-label="Connector library"><Icon name="library" /></button>
       </nav>
+      {list && <Harnesses items={store.harnesses} current={store.current} onSelect={store.select} onNew={newHarness}
+                          onOpen={() => file.current?.click()} onRename={store.rename} onDuplicate={store.duplicate}
+                          onRemove={removeHarness} onMove={store.move} onClose={() => setList(false)} />}
       {parts && <Parts doc={doc} mine={mine} onAdd={p => void place(p)} onManage={() => setLibrary(true)} onClose={() => setParts(false)} />}
 
       <div className="stage" ref={stage} onDrop={onDrop}

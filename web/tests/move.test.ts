@@ -4,7 +4,7 @@ import yaml from 'js-yaml'
 import source from '../../examples/move-iiia/cables.yaml?raw'
 import { BUILTIN } from '../src/shelf'
 import { type Pos, connectedGroups, freeFold, housings, moveBy, normalize, rotate, segFold, segPath } from '../src/doc'
-import { distances, LANE, offsetPath } from '../src/routing'
+import { distances, LANE, offsetPath, sleeveHits } from '../src/routing'
 
 // Project the real endpoint and pin data onto the canvas without needing a Python
 // installation in the web job. The CLI conversion itself is covered in test_design.py.
@@ -59,6 +59,11 @@ describe('MOVE-IIIa layout', () => {
         expect(close, segments[i].id + '/' + segments[j].id).toBe(false)
       }
     }
+  })
+  it('keeps the full width of every bundle out of every housing as laid out', () => {
+    const boxes = housings(doc)
+    const hit = segments.filter(s => sleeveHits(segPath(doc, s, count(s.id), boxes)!, (count(s.id) - 1) * LANE / 2, boxes))
+    expect(hit.map(s => s.id)).toEqual([])
   })
   for (const id of ['K03', 'K21', 'K27', 'K25']) {
     it(id + ' clears housings at both outer lanes across all 16 orientations', () => {

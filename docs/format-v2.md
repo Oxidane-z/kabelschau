@@ -1,7 +1,7 @@
 # Design format, version 2 (branching harnesses)
 
-Status: **draft.** There is a model, validation and a cut list. There is no diagram renderer for
-this format yet.
+Status: **draft.** There is a model, validation, a cut list, a bill of materials, a continuity
+test table and a manufacturing drawing. The editor in `web/` reads and writes this format.
 
 A design describes one harness in three layers. You author the layers; routes, lengths, nets and
 the cut list are computed from them.
@@ -50,9 +50,16 @@ It is layout only; nothing is computed from it, and a file without positions is 
 its own `exit` (the side of the picture the cable leaves), and a connector using it is turned with
 `rot` (0, 90, 180 or 270 degrees clockwise) instead. None of these affect the model.
 
-**What to order.** A style may carry `maker` and `part` (the manufacturer's part number), `terminal`
-and `mates`, and `prebuilt: true` if it only comes as a finished cable assembly. They are printed on
-the drawing; nothing is computed from them.
+**What to order.** A style may carry `maker` and `part` (the manufacturer's part number), `terminal`,
+`seal`, `plug` and `mates`, and `prebuilt: true` if it only comes as a finished cable assembly. The
+bill of materials counts one `terminal` and one `seal` for every pin that holds a wire and one
+`plug` for every numbered pin that holds none. A cable described in `cables` may carry a `part` too.
+
+**Extra parts.** Top-level `parts` adds lines to the bill of materials that nothing else implies:
+`- { item: "Cable tie, 100 mm", qty: 6 }`, with optional `part`, `maker`, `unit` and `note`.
+
+**Title block.** Top-level `meta: { part_number: H-001, revision: B, author: ..., date: ... }` is
+printed in the drawing's title block, and `meta.notes` (a list) above its standard notes.
 
 **Pictures.** A style may carry `image` (a data URL), `image_size: [w, h]` and `pin_at`, a map from
 pin to `[x, y]` as fractions of the picture's width and height. The editor writes these; the model
@@ -102,6 +109,8 @@ it is cut, and a wire's own `extra_mm` adds to that wire only (a service loop, s
 | **Cut list** | One row per wire: ends, colour, gauge, routed length, cut length, route. |
 | **Bundle diameter** | Per segment, estimated from the wires' AWG (typical insulated diameters, packed), and the minimum bend radius that follows from it: 6 diameters. A rule of thumb, not a measurement. |
 | **Coverings, cables** | The length of each covering, and of each cable (its longest core), to order. |
+| **Bill of materials** | `kabelschau bom`: connectors by model, terminals, seals and cavity plugs, loose wire by gauge and colour and cable by type (both as cut), coverings, splices and `parts`. The cores of a described cable are not counted again as loose wire. |
+| **Test table** | `kabelschau testtable`: per net, a continuity check from its first pin to each of its others; every numbered pin without a wire is listed as `open`. |
 | **Drawing** | `kabelschau draw` puts all of the above on one sheet, with the layout drawn square and dimensioned. Runs are drawn in proportion where the labels leave room, but the sheet is not to scale. A segment that closes a loop is drawn dashed. |
 
 ## Checks
@@ -114,7 +123,8 @@ that is not a number.
 Warnings: segment without a length; more than two wires on a pin; a splice joining fewer than two
 wires; a connector with no wires; a segment no wire runs through; one net carrying several signal
 names; a segment shorter than its bundle's minimum bend radius; a cable whose cores take different
-routes.
+routes; wires whose `cable` names a run joining their two ends but which are routed another way
+(`cable-off-run`, see below).
 
 ## Converting a point-to-point cable list
 
@@ -123,8 +133,10 @@ has both `cable: K1` and `via: [K1]` for a source cable named K1. This keeps its
 when another cable connects the same pair of connectors or a shorter path crosses other runs.
 Removing `via` restores shortest-path routing.
 
-For files converted before this change, rerun the conversion on the original cable list or add
-`via` to the affected wires in the edited design. Check the route and length columns in the cut
+For files converted before this change, `kabelschau check` warns `cable-off-run` for each affected
+cable, and the editor offers **File > Review cable routes**: it shows each cable's current route
+and length beside its own run and sets `via` only on the ones you tick, as one undoable step.
+You can also rerun the conversion on the original cable list or add `via` by hand. Check the route and length columns in the cut
 list before using it. Existing v2 designs can intentionally route a cable across several segments.
 
 The converter stores a legacy fold request in `fold_hint` (`auto`, `up` or `down`). Once the
@@ -149,8 +161,12 @@ network, then concatenate the cut lists with a leading `network` column. Unknown
 stay blank and are counted separately. Missing projects prevent full export. Duplicate or
 mixed assembly members are rejected. The original whole file is unchanged by child edits.
 
+`kabelschau summary networks --against whole.yaml` compares the projects with the design they were
+split from. Wires are matched by network and id, which a split keeps, and reported as added,
+removed or changed with the fields that differ. Networks with no project are left out.
+
 ## Not in the format yet
 
-- Terminals, seals and other parts per pin (a bill of materials).
+- Terminals chosen by wire gauge, strip lengths and other data per wire end.
 - Labels and markers along a run.
 - Connector pictures at any angle other than quarter turns.

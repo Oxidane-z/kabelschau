@@ -18,14 +18,17 @@
 kabelschau: 2
 name: Pico-Lock demo
 
+# the drawing's title block, and a note printed on it
+meta: { part_number: KS-DEMO-01, revision: A, notes: ["Solder and sleeve the GND splice at B1."] }
+
 allowance: { per_end_mm: 5, percent: 2 }
 
 styles:
-  - { id: pico2, model: "Pico-Lock 1.00 mm, 2 circuits", pincount: 2, maker: Molex, part: 503764-0201 }
-  - { id: pico3, model: "Pico-Lock 1.00 mm, 3 circuits", pincount: 3, maker: Molex, part: 503764-0301 }
-  - { id: pico4, model: "Pico-Lock 1.00 mm, 4 circuits", pincount: 4, maker: Molex, part: 503764-0401 }
-  - { id: pico5, model: "Pico-Lock 1.00 mm, 5 circuits", pincount: 5, maker: Molex, part: 503764-0501 }
-  - { id: pico6, model: "Pico-Lock 1.00 mm, 6 circuits", pincount: 6, maker: Molex, part: 503764-0601 }
+  - { id: pico2, model: "Pico-Lock 1.00 mm, 2 circuits", pincount: 2, maker: Molex, part: 503764-0201, terminal: "503765" }
+  - { id: pico3, model: "Pico-Lock 1.00 mm, 3 circuits", pincount: 3, maker: Molex, part: 503764-0301, terminal: "503765" }
+  - { id: pico4, model: "Pico-Lock 1.00 mm, 4 circuits", pincount: 4, maker: Molex, part: 503764-0401, terminal: "503765" }
+  - { id: pico5, model: "Pico-Lock 1.00 mm, 5 circuits", pincount: 5, maker: Molex, part: 503764-0501, terminal: "503765" }
+  - { id: pico6, model: "Pico-Lock 1.00 mm, 6 circuits", pincount: 6, maker: Molex, part: 503764-0601, terminal: "503765" }
 
 connectors:
   - { id: J1, style: pico6, label: Controller }
@@ -60,6 +63,10 @@ splices:
 cables:
   - { id: C1, type: "2-core 28 AWG, shielded", shield: true, twisted: true, pair: true }
   - { id: C2, type: "2-core 28 AWG" }
+
+# bought with the rest: lines the bill of materials would not otherwise have
+parts:
+  - { item: "Cable tie, 100 mm", qty: 6 }
 
 wires:
   # 5V: two wires crimped into J1 pin 1. The radio's feed is kept off the signal trunk: `via`

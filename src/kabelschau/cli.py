@@ -1,7 +1,7 @@
 """Kabelschau command line.
 
 Point-to-point cable lists (format 1):  render, list, convert.
-Branching harness designs (format 2):   check, cutlist, draw.
+Branching harness designs (format 2):   check, cutlist, bom, testtable, draw, summary.
 """
 from __future__ import annotations
 
@@ -112,6 +112,41 @@ def _cmd_cutlist(args) -> int:
     return 0
 
 
+def _table(args, cols, rows_of, what) -> int:
+    """Print or save one of a design's derived tables as CSV."""
+    d = Design.load(args.design)
+    if d.errors:
+        for issue in d.errors:
+            print(issue, file=sys.stderr)
+        print("error: fix the %d error(s) above first (see 'kabelschau check')" % len(d.errors),
+              file=sys.stderr)
+        return 1
+    rows = [{k: ("" if r[k] is None else r[k]) for k in cols} for r in rows_of(d)]
+    if args.out:
+        with open(args.out, "w", encoding="utf-8", newline="") as f:
+            w = csv.DictWriter(f, fieldnames=cols)
+            w.writeheader()
+            w.writerows(rows)
+        print("wrote %d %s -> %s" % (len(rows), what, args.out))
+    else:
+        w = csv.DictWriter(sys.stdout, fieldnames=cols, lineterminator="\n")
+        w.writeheader()
+        w.writerows(rows)
+    return 0
+
+
+_BOM_COLS = ("kind", "item", "maker", "part", "qty", "unit", "note")
+_TEST_COLS = ("net", "from", "to", "expect")
+
+
+def _cmd_bom(args) -> int:
+    return _table(args, _BOM_COLS, lambda d: d.bom(), "BOM line(s)")
+
+
+def _cmd_testtable(args) -> int:
+    return _table(args, _TEST_COLS, lambda d: d.test_table(), "check(s)")
+
+
 def _cmd_draw(args) -> int:
     import datetime
     from .drawing import draw
@@ -176,6 +211,18 @@ def _cmd_summary(args) -> int:
             for row in networks:
                 for cut in row["cuts"]:
                     writer.writerow(dict(cut, network=row["network"]))
+    if args.against:
+        from .assembly import compare
+        original = yaml.safe_load(Path(args.against).read_text(encoding="utf-8"))
+        diff = compare(original, [yaml.safe_load(p.read_text(encoding="utf-8")) for p in files])
+        for c in diff["changes"]:
+            mm = lambda v: "?" if v is None else "%g" % v
+            detail = ("%s -> %s mm" % (mm(c["before_mm"]), mm(c["after_mm"])) if c["change"] == "changed"
+                      else "%s mm" % mm(c["after_mm"] if c["change"] == "added" else c["before_mm"]))
+            print("  %-8s %-24s %-6s %s%s" % (c["change"], c["network"][:24], c["wire"], detail,
+                                              "  (%s)" % ", ".join(c["fields"]) if c["fields"] else ""))
+        print("against %s: %d change(s), %g mm -> %g mm"
+              % (args.against, len(diff["changes"]), diff["before_mm"], diff["after_mm"]))
     return 0
 
 
@@ -216,6 +263,16 @@ def main(argv: list[str] | None = None) -> int:
     k.add_argument("-o", "--out", help="CSV file (default: print to stdout)")
     k.set_defaults(fn=_cmd_cutlist)
 
+    b = sub.add_parser("bom", help="bill of materials (CSV) of a branching design")
+    b.add_argument("design", help="design YAML file")
+    b.add_argument("-o", "--out", help="CSV file (default: print to stdout)")
+    b.set_defaults(fn=_cmd_bom)
+
+    t = sub.add_parser("testtable", help="continuity checks (CSV) of a branching design")
+    t.add_argument("design", help="design YAML file")
+    t.add_argument("-o", "--out", help="CSV file (default: print to stdout)")
+    t.set_defaults(fn=_cmd_testtable)
+
     g = sub.add_parser("draw", help="manufacturing drawing (SVG) of a branching design")
     g.add_argument("design", help="design YAML file")
     g.add_argument("-o", "--out", required=True, help="SVG file to write")
@@ -234,6 +291,7 @@ def main(argv: list[str] | None = None) -> int:
     summary = sub.add_parser("summary", help="recalculate an assembly from its network projects")
     summary.add_argument("directory", help="directory containing the split YAML files")
     summary.add_argument("-o", "--out", help="write the combined cut list as CSV")
+    summary.add_argument("--against", help="the whole design the projects were split from: list what changed")
     summary.set_defaults(fn=_cmd_summary)
 
     args = ap.parse_args(argv)

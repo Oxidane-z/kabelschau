@@ -93,3 +93,45 @@ def summarize(docs: list[dict]) -> dict:
                           unknown=sum(r["cut_mm"] is None for r in cuts), cuts=cuts)
     return dict(name=meta["name"], networks=[rows[n] for n in sorted(rows)],
                 missing=sorted(expected - rows.keys()))
+
+
+_COMPARED = ("from", "to", "signal", "color", "awg", "cable", "cut_mm", "route")
+
+
+def compare(original: dict, docs: list[dict]) -> dict:
+    """What the network projects changed against the whole design they were split from. Wires are
+    matched by network and id, which a split keeps. Networks with no project open are left out."""
+    report = summarize(docs)
+    before_design = Design(original)
+    owner = {}
+    for s in before_design.segments:
+        for node in s["between"]:
+            owner.setdefault(node, str(s.get("network") or ""))
+    present = {n["network"] for n in report["networks"]}
+    before = {}
+    for wire, row in zip(before_design.wires, before_design.cut_list()):
+        network = owner.get(wire["_from"]["node"], "")
+        if network in present:
+            before[(network, row["wire"])] = row
+    after = {(n["network"], r["wire"]): r for n in report["networks"] for r in n["cuts"]}
+    if not before:
+        raise ValueError("The original design shares no network with these projects.")
+    changes = []
+    for key in sorted(before.keys() | after.keys()):
+        old, new = before.get(key), after.get(key)
+        fields = [] if old is None or new is None else [f for f in _COMPARED if old[f] != new[f]]
+        if old is not None and new is not None and not fields:
+            continue
+        changes.append({"network": key[0], "wire": key[1],
+                        "change": "added" if old is None else "removed" if new is None else "changed",
+                        "fields": fields,
+                        "before_mm": None if old is None else old["cut_mm"],
+                        "after_mm": None if new is None else new["cut_mm"],
+                        "signal": (new or old)["signal"], "from": (new or old)["from"], "to": (new or old)["to"]})
+
+    def total(rows):
+        return round(sum(r["cut_mm"] or 0 for r in rows), 4)
+
+    return dict(name=report["name"], missing=report["missing"], changes=changes,
+                before_mm=total(before.values()), after_mm=total(after.values()),
+                wires_before=len(before), wires_after=len(after))

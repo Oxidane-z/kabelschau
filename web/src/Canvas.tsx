@@ -5,7 +5,7 @@ import {
   pinLocal, pinWorld, pinsOf, pinConnector, segPath, styleOf, throat, turns, wireCss,
   addNode, addSegment, addWire, joinLooseParts, move, moveBy, segFold, setFold, freeFold, FOLD_R,
 } from './doc'
-import { LANE, distances, offsetPath } from './routing'
+import { LANE, distances, offsetPath, sleeveHits } from './routing'
 import { type Lanes, laneOrder } from './lanes'
 
 export interface View { tx: number; ty: number; k: number }
@@ -208,9 +208,10 @@ export function Canvas({ unscaled, doc, report, loading, sel, setSel, multi, set
     const legs = folds.get(s.id)?.legs
     return [s.id, legs ? [...legs[0], ...legs[1].slice(1)] : segPath(doc, s, report?.segment_load[s.id]?.length, bodies)] as const
   })), [doc, report, folds, bodies])
-  const blocked = useMemo(() => new Set([...curves].filter(([, path]) =>
-    path?.some(([x, y]) => bodies.some(([l, t, r, b]) => x > l && x < r && y > t && y < b))
-  ).map(([id]) => id)), [curves, bodies])
+  // the whole width of the bundle, not only its centre line: an outer wire can clip a corner the middle clears
+  const blocked = useMemo(() => new Set([...curves].filter(([id, path]) =>
+    path && sleeveHits(path, Math.max(0, ((report?.segment_load[id]?.length ?? 0) - 1) * LANE / 2), bodies)
+  ).map(([id]) => id)), [curves, bodies, report])
   const lengths = useMemo(() => new Map([...curves].map(([sid, path]) => [sid, path && distances(path)])), [curves])
   const lanes = useMemo(() => (report ? laneOrder(doc, report, curves) : new Map<string, Lanes>()), [doc, report, curves])
 
@@ -736,7 +737,7 @@ export function Canvas({ unscaled, doc, report, loading, sel, setSel, multi, set
           const wide = label.length * 7.3 + 16
           return (
             <g key={s.id} data-seg={s.id} transform={`translate(${mx},${my}) scale(${Math.min(unscaled ? 4 : 1.45, Math.max(0.7, 1 / view.k))})`} className={`seg-label${is('segment', s.id) ? ' selected' : ''}${s.length_mm == null ? ' missing' : ''}`}>
-              {blocked.has(s.id) && <title>Route through a housing. Move the fold or rotate the connector.</title>}
+              {blocked.has(s.id) && <title>The bundle runs through a housing. Move the parts apart, move the fold or rotate the connector.</title>}
               <rect x={-wide / 2} y={-10} width={wide} height={20} rx={10} style={blocked.has(s.id) ? { stroke: 'var(--danger)' } : undefined} />
               <text x={0} y={4} textAnchor="middle">{label}</text>
               {load > 0 && <text x={0} y={23} textAnchor="middle" className="count">{load} wire{load > 1 ? 's' : ''}</text>}

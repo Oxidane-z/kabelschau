@@ -1,0 +1,97 @@
+import { readFile } from 'node:fs/promises'
+import { type Page, expect, test } from '@playwright/test'
+
+const connectors = (page: Page) => page.locator('g.conn[data-node]')
+const mod = process.platform === 'darwin' ? 'Meta' : 'Control'
+
+async function demo(page: Page) {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Load the demo' }).click()
+  await expect(connectors(page)).toHaveCount(7)
+}
+
+test('the demo opens laid out and named', async ({ page }) => {
+  await demo(page)
+  await expect(page.getByLabel('Design name')).toHaveValue('Pico-Lock demo')
+  await expect(page.locator('g.seg-label')).toHaveCount(10)
+})
+
+test('delete, undo and redo', async ({ page }) => {
+  await demo(page)
+  await page.locator('.stage').click({ position: { x: 20, y: 20 } })
+  await page.keyboard.press(`${mod}+a`)
+  await page.keyboard.press('Delete')
+  await expect(connectors(page)).toHaveCount(0)
+  await page.keyboard.press(`${mod}+z`)
+  await expect(connectors(page)).toHaveCount(7)
+  await page.keyboard.press(`${mod}+Shift+z`)
+  await expect(connectors(page)).toHaveCount(0)
+})
+
+test('a design survives being saved as YAML and opened again', async ({ page }) => {
+  await demo(page)
+  const [file] = await Promise.all([page.waitForEvent('download'), page.keyboard.press(`${mod}+s`)])
+  expect(file.suggestedFilename()).toBe('Pico_Lock_demo.yaml')
+  const path = await file.path(), text = await readFile(path, 'utf8')
+  expect(text).toContain('kabelschau: 2')
+  expect(text).toContain('fold:')
+  await page.locator('input[type=file]').setInputFiles({ name: 'again.yaml', mimeType: 'text/yaml', buffer: Buffer.from(text) })
+  await expect(page.getByLabel('Design name')).toHaveValue('Pico-Lock demo 2')
+  await expect(connectors(page)).toHaveCount(7)
+  await expect(page.locator('g.seg-label')).toHaveCount(10)
+})
+
+test('the draft is kept in the browser across a reload', async ({ page }) => {
+  await demo(page)
+  await expect(page.getByText('Saved locally')).toBeVisible()
+  await page.reload()
+  await expect(connectors(page)).toHaveCount(7)
+})
+
+test('every harness goes into one archive', async ({ page }) => {
+  await demo(page)
+  await page.getByRole('button', { name: 'File' }).click()
+  const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('menuitem', { name: /Save all 1 harnesses/ }).click()])
+  expect(file.suggestedFilename()).toMatch(/^kabelschau-\d{4}-\d\d-\d\d\.zip$/)
+  const bytes = await readFile(await file.path())
+  expect(bytes.subarray(0, 4)).toEqual(Buffer.from([0x50, 0x4b, 3, 4]))
+  expect(bytes.includes(Buffer.from('Pico_Lock_demo.yaml'))).toBe(true)
+})
+
+test('search finds a connector by part number, with or without the dash', async ({ page }) => {
+  await page.goto('/')
+  await page.keyboard.press('/')
+  const search = page.getByLabel('Search parts')
+  await expect(search).toBeFocused()
+  await search.fill('5037640401')
+  await expect(page.locator('.parts [data-fd-row]').filter({ hasText: '503764-0401' }).first()).toBeVisible()
+})
+
+test('the look switches between light and dark', async ({ page }) => {
+  await page.goto('/')
+  const before = await page.locator('html').getAttribute('data-theme')
+  await page.getByRole('button', { name: 'Light or dark look' }).click()
+  await expect(page.locator('html')).not.toHaveAttribute('data-theme', before!)
+})
+
+test('editing goes on when the checking engine cannot load', async ({ page }) => {
+  await page.route('**/cdn.jsdelivr.net/**', route => route.abort())
+  await demo(page)
+  await expect(page.getByText('Engine unavailable')).toBeVisible({ timeout: 20_000 })
+  await page.keyboard.press(`${mod}+a`)
+  await page.keyboard.press('Delete')
+  await expect(connectors(page)).toHaveCount(0)
+})
+
+test('the engine checks the demo and lists what to buy', async ({ page }) => {
+  test.slow()      // the first load fetches Pyodide
+  await demo(page)
+  await expect(page.locator('.engine')).toHaveText('Checked', { timeout: 80_000 })
+  await page.getByRole('button', { name: /^BOM/ }).click()
+  await expect(page.locator('.bottom-body tr').filter({ hasText: '503764-0601' })).toBeVisible()
+  await page.getByRole('button', { name: 'Export' }).click()
+  const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('menuitem', { name: 'Bill of materials (CSV)' }).click()])
+  const text = await readFile(await file.path(), 'utf8')
+  expect(text.split('\n')[0]).toBe('kind,item,maker,part,qty,unit,note')
+  expect(text).toContain('connector,"Pico-Lock 1.00 mm, 6 circuits",Molex,503764-0601,1,pcs,')
+})

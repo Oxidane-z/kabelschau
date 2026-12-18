@@ -14,7 +14,7 @@ bundle of parallel wires:
 - **Proportional length** — a cable's drawn run tracks its `length_mm`.
 - **Reference photos** — a connector style can carry housing and socket photos, embedded in the SVG.
 
-Status: **0.1.1, early.** The layout was tuned on one real harness (the example below). Expect rough
+Status: **0.2.0, early.** The layout was tuned on one real harness (the example below). Expect rough
 edges on harnesses shaped differently, and expect the input format to change.
 
 ## Install
@@ -57,10 +57,17 @@ drawn square with every run dimensioned, a pin table per connector, the splices,
 the cables and coverings to order. See [docs/format-v2.md](docs/format-v2.md).
 
 ```
-kabelschau check   examples/branch-demo/harness.yaml
-kabelschau cutlist examples/branch-demo/harness.yaml
-kabelschau draw    examples/branch-demo/harness.yaml -o harness.svg
+kabelschau check     examples/picolock-demo/harness.yaml
+kabelschau cutlist   examples/picolock-demo/harness.yaml
+kabelschau bom       examples/picolock-demo/harness.yaml
+kabelschau testtable examples/picolock-demo/harness.yaml
+kabelschau draw      examples/picolock-demo/harness.yaml -o harness.svg
 ```
+
+`bom` lists what to buy: housings by part number, a crimp terminal for every populated pin and a
+cavity plug for every empty one (where the connector model names them), wire by gauge and colour,
+cables, coverings and any extra `parts`. `testtable` lists the continuity checks to make on the
+finished harness, and the pins that must stay open.
 
 ### Editor
 
@@ -96,7 +103,8 @@ it is up. Editing, opening and saving YAML work without it; the drawing needs it
 Open a v1 cable list or a newly converted whole design. In **Harnesses** (L), click **Split into
 7 networks** for MOVE-IIIa. The original remains a snapshot. Each network has its own canvas,
 undo history and YAML file. In any child, open **Assembly summary** to recalculate totals from
-the current projects, switch networks or download **Combined CSV**. Conversion, splitting and
+the current projects, switch networks or download **Combined CSV**. While the original is still
+in the list, the summary also shows every wire that differs from it. Conversion, splitting and
 summaries use the Python engine. Previously converted files without network labels need the
 original cable list for splitting.
 
@@ -104,8 +112,12 @@ To keep an editable directory on disk, run these commands from the repository ro
 
 ```
 kabelschau convert examples/move-iiia/cables.yaml --name MOVE-IIIa -o whole.yaml --split-dir networks
-kabelschau summary networks -o combined.csv
+kabelschau summary networks -o combined.csv --against whole.yaml
 ```
+
+`--against` lists the wires the network projects have added, removed or changed since the split.
+**File > Save all harnesses (ZIP)** downloads every design in the editor at once, with the
+projects of an assembly in one folder that `kabelschau summary` reads once unpacked.
 
 Use an empty output directory. You can open all seven network files together in the editor.
 Save edited networks back to their respective files before running the CLI summary again.
@@ -197,7 +209,11 @@ pytest
 cd web
 npm test          # the editor's own tests
 npm run build     # type check and build the static site into web/dist
+npm run e2e       # browser checks of the built editor (Playwright)
 ```
+
+`npm run e2e` needs a browser once: `npx playwright install chromium`, or set `PW_CHANNEL=chrome`
+to use an installed Chrome. Each test runs in a browser context of its own.
 
 See the [editor development plan](docs/development-plan.md) for the latest checks and open work.
 CI tests Python 3.9 and 3.13 and builds the editor. The Pages workflow publishes `web/dist`

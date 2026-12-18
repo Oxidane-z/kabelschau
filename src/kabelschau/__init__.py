@@ -10,6 +10,6 @@ from .harness import Harness, from_dict, load
 from .model import aggregate_pinout, cref_of, networks, slug
 from .render import build_svg
 
-__version__ = "0.1.1"
+__version__ = "0.2.0"
 __all__ = ["Design", "Issue", "Harness", "load", "from_dict", "build_svg", "aggregate_pinout", "networks", "cref_of",
            "slug", "__version__"]

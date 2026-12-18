@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { type Exit, type Pos, emptyDoc, exitDir, housings, segPath, throat, normalize, joinLooseParts } from '../src/doc'
-import { distances, offsetPath } from '../src/routing'
+import { distances, offsetPath, sleeveHits } from '../src/routing'
 
 const runs = (a: Exit, b: Exit, at: Pos, obstacle = false) => ({
   ...emptyDoc(),
@@ -71,5 +71,21 @@ describe('connecting loose parts', () => {
     expect(joinLooseParts(d, 'A', 'SP1')).toBe(d)
     const fork = runs('right', 'left', [280, 0], true)
     expect(joinLooseParts(fork, 'A', 'C')).toBe(fork)
+  })
+})
+
+describe('the whole width of a bundle', () => {
+  const line: Pos[] = Array.from({ length: 21 }, (_, i) => [i * 10, 0] as Pos)
+  it('is checked against housings, not only its centre line', () => {
+    const beside: [number, number, number, number] = [80, 6, 120, 40]      // 6 away from the centre line
+    expect(sleeveHits(line, 0, [beside])).toBe(false)
+    expect(sleeveHits(line, 4, [beside])).toBe(false)
+    expect(sleeveHits(line, 10, [beside])).toBe(true)
+  })
+  it('catches a part thinner than the spacing of the samples', () => {
+    expect(sleeveHits(line, 0, [[93, -20, 97, 20]])).toBe(true)
+  })
+  it('leaves out the part a run comes out of', () => {
+    expect(sleeveHits(line, 10, [[-30, -20, 5, 20]])).toBe(false)
   })
 })

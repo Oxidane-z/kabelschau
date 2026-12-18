@@ -312,7 +312,13 @@ def draw(d, date: str = "") -> str:
                "+ %d run(s) of unknown length" % c["unknown"] if c["unknown"] else ""]
               for c in d.coverings()], y)
 
-    notes = ["Not to scale. Dimensions in mm, measured along the run between the points shown."]
+    y = full("BILL OF MATERIALS",
+             [("KIND", 86, "start"), ("ITEM", 250, "start"), ("MAKER", 90, "start"), ("PART NO.", 130, "start"),
+              ("QTY", 70, "end"), ("UNIT", 44, "start"), ("NOTE", 280, "start")],
+             [[b["kind"], b["item"][:40], b["maker"][:14], b["part"][:20], _fmt(b["qty"]), b["unit"], b["note"][:46]]
+              for b in d.bom()], y)
+
+    notes = list(d.meta.get("notes") or []) + ["Not to scale. Dimensions in mm, measured along the run between the points shown."]
     if d.allowance["per_end_mm"] or d.allowance["percent"]:
         notes.append("Cut lengths include an allowance of %s%% plus %s mm at each end."
                      % (_fmt(d.allowance["percent"]), _fmt(d.allowance["per_end_mm"])))
@@ -330,7 +336,11 @@ def draw(d, date: str = "") -> str:
                % (len(d.connectors), len(d.nodes) - len(d.connectors), len(d.segments), len(d.wires),
                   len(d.splices)), 11, fill=GREY),
             _t(sheet_w - MARGIN, MARGIN + 14, "HARNESS DRAWING", 11, "end", 700),
-            _t(sheet_w - MARGIN, MARGIN + 30, "  ·  ".join(x for x in ("Kabelschau", date) if x), 10, "end", fill=GREY),
+            _t(sheet_w - MARGIN, MARGIN + 30, "  ·  ".join(x for x in (
+                "P/N %s" % d.meta["part_number"] if d.meta.get("part_number") not in (None, "") else "",
+                "Rev %s" % d.meta["revision"] if d.meta.get("revision") not in (None, "") else "",
+                str(d.meta.get("author") or ""), str(d.meta.get("date") or date or ""), "Kabelschau") if x),
+               10, "end", fill=GREY),
             '<line x1="%d" y1="%d" x2="%.1f" y2="%d" stroke="%s" stroke-width="1.5"/>'
             % (MARGIN, MARGIN + 46, sheet_w - MARGIN, MARGIN + 46, INK)]
     height = y + MARGIN

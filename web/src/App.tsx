@@ -5,18 +5,21 @@ import mark from './mark.svg'
 import yaml from 'js-yaml'
 import { demoDoc } from './demo'
 import { Harnesses } from './Harnesses'
-import { Assembly, type Summary } from './Assembly'
+import { Assembly, type Diff, type Summary } from './Assembly'
 import { Canvas, type Target, type Tool, type View } from './Canvas'
 import { Bottom, Inspector } from './Panels'
 import { Library } from './Library'
+import { Review } from './Review'
+import { applyRouteFixes, routeFixes } from './routeFixes'
 import { Icon } from './Icons'
 import { PART_MIME, type Part, Parts } from './Parts'
 import { BUILTIN, fromBuiltin, loadLibrary, refreshBuiltins, saveLibrary, withStyle } from './shelf'
 import {
-  type Align, type Doc, type Pos, type Sel, PANEL_HEAD, PANEL_W, ROW, addConnector, addSegment, mapPins, mappingsFor, addNode, addSplice, align, bodySize, duplicate,
+  type Align, type Doc, type Pos, type Report, type Sel, PANEL_HEAD, PANEL_W, ROW, addConnector, addSegment, mapPins, mappingsFor, addNode, addSplice, align, bodySize, duplicate,
   emptyDoc, exitOf, footprint, housings, segPath, moveBy, remove, removeMany, rotate, normalize, connectedGroups, pinConnector, packComponents,
 } from './doc'
-import { download, projectStem, slug, toYaml, useDocStore, useEngine } from './store'
+import { archiveFiles, download, projectStem, slug, toYaml, useDocStore, useEngine } from './store'
+import { zip } from './zip'
 
 const CUT_COLS = ['wire', 'signal', 'color', 'awg', 'cable', 'from', 'to', 'length_mm', 'cut_mm', 'route'] as const
 const cell = (v: unknown) => { const s = v == null ? '' : String(v); return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s }
@@ -81,7 +84,16 @@ export function App() {
     [trueLength, canScale, doc, engine.report])
   const displayed = preview?.doc ?? doc
   const [summary, setSummary] = useState<Summary | null>(null)
+  const [review, setReview] = useState(false)
+  const fixes = useMemo(() => (engine.stale ? [] : routeFixes(doc, engine.report)), [doc, engine.report, engine.stale])
   const [busy, setBusy] = useState('')
+  // say so once for each harness that has cables routed off their own run, not on every edit
+  const told = useRef(new Set<string>())
+  useEffect(() => {
+    if (!fixes.length || told.current.has(store.current)) return
+    told.current.add(store.current)
+    setToast(`${fixes.length} cable${fixes.length > 1 ? 's take' : ' takes'} a shorter way than its own run. Review them under File.`)
+  }, [fixes.length, store.current])
   const [sel, setSelState] = useState<Sel>(null)
   const [multi, setMultiState] = useState<string[]>([])   // two or more connectors / nodes selected together
   const setSel = (s: Sel) => { setSelState(s); setMultiState([]) }
@@ -385,6 +397,7 @@ export function App() {
       if (e.defaultPrevented) return
       if (busy) return
       if (summary) { if (e.key === 'Escape') setSummary(null); return }
+      if (review) { if (e.key === 'Escape') setReview(false); return }
       if (library || help) {
         if (e.key === 'Escape') { setLibrary(false); setHelp(false) }
         return
@@ -472,7 +485,12 @@ export function App() {
     try {
       if (doc.assembly) {
         const members = store.members.map(({ doc }) => ({ ...doc, styles: doc.styles.map(({ image, ...s }) => s) }))
-        setSummary(await engine.task<Summary>('summary', members))
+        const report = await engine.task<Summary>('summary', members)
+        // the design these were split from stays in the list as a snapshot: say what has changed since
+        const original = store.all.find(d => !d.assembly && d.name === doc.assembly!.name && d.topology.segments.some(s => s.network))
+        const diff = original && await engine.task<Diff>('compare', { members,
+          original: { ...original, styles: original.styles.map(({ image, ...s }) => s) } }).catch(() => undefined)
+        setSummary({ ...report, diff })
       } else {
         const children = await engine.task<Doc[]>('split', doc)
         store.addBatch(children.map(d => packComponents(normalize(d))))
@@ -486,6 +504,21 @@ export function App() {
   const combinedCsv = (report: Summary) => {
     const rows = report.networks.flatMap(n => n.cuts.map(r => [cell(n.network), ...CUT_COLS.map(k => cell(r[k]))].join(',')))
     download(`${slug(report.name)}-assembly.csv`, ['network,' + CUT_COLS.join(','), ...rows].join('\n') + '\n', 'text/csv')
+  }
+
+  const saveAll = () => {
+    const files = archiveFiles(store.all)
+    download(`kabelschau-${new Date().toISOString().slice(0, 10)}.zip`, zip(files), 'application/zip')
+    say(`Saved ${files.length} harness${files.length > 1 ? 'es' : ''} in one archive.`)
+  }
+
+  /** One of the engine's tables as a CSV file, once the design has been checked and has no errors. */
+  const exportTable = <K extends 'bom' | 'test_table'>(key: K, cols: readonly (keyof Report[K][number])[], stem: string, what: string) => {
+    if (engine.error || engine.state === 'failed') return say(`The ${what} is unavailable. Check Problems for details.`)
+    if (!engine.report || engine.stale) return say('Still checking the wiring. Try again when the check finishes.')
+    if (engine.report.issues.some(i => i.level === 'error')) return say(`Resolve the errors in Problems before exporting the ${what}.`)
+    const rows = (engine.report[key] as Report[K][number][]).map(r => cols.map(c => cell(r[c])).join(','))
+    download(`${projectStem(doc)}-${stem}.csv`, [cols.join(','), ...rows].join('\n') + '\n', 'text/csv')
   }
 
   const exportCsv = () => {
@@ -551,7 +584,9 @@ export function App() {
           { label: 'New harness', run: newHarness },
           { label: 'Open…', keys: 'Ctrl+O', run: () => file.current?.click() },
           { label: 'Save as YAML', keys: 'Ctrl+S', run: save },
+          { label: `Save all ${store.all.length} harnesses (ZIP)`, run: saveAll },
           ...(networkAction ? [{ label: networkAction, run: networks }] : []),
+          ...(fixes.length ? [{ label: `Review ${fixes.length} cable route${fixes.length > 1 ? 's' : ''}…`, run: () => setReview(true) }] : []),
           null,
           { label: 'Load the demo harness', run: () => openDoc(demoDoc()) },
         ]} />
@@ -568,6 +603,8 @@ export function App() {
           { label: 'Manufacturing drawing (SVG)', run: () => void drawing(false) },
           { label: 'Print, or save as PDF…', run: () => void drawing(true) },
           { label: 'Cut list (CSV)', run: exportCsv },
+          { label: 'Bill of materials (CSV)', run: () => exportTable('bom', ['kind', 'item', 'maker', 'part', 'qty', 'unit', 'note'], 'bom', 'bill of materials') },
+          { label: 'Continuity test table (CSV)', run: () => exportTable('test_table', ['net', 'from', 'to', 'expect'], 'testtable', 'test table') },
         ]} />
         <input ref={file} type="file" accept=".yaml,.yml" multiple hidden
                onChange={e => { void onImport([...(e.target.files ?? [])]); e.target.value = '' }} />
@@ -673,6 +710,10 @@ export function App() {
           if (item) store.select(item.id)
           setSummary(null)
         }} />}
+      {review && fixes.length > 0 && <Review fixes={fixes} close={() => setReview(false)} apply={chosen => {
+        store.commit(applyRouteFixes(doc, chosen)); setReview(false)
+        say(`${chosen.length} cable${chosen.length > 1 ? 's' : ''} now follow${chosen.length > 1 ? '' : 's'} their own run. Check the cut list.`)
+      }} />}
       {library && <Library doc={doc} commit={store.commit} onClose={() => setLibrary(false)} say={say} mine={mine} setMine={setMine} />}
     </div>
   )

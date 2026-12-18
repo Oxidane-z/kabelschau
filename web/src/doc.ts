@@ -45,6 +45,10 @@ export interface Doc {
   cables?: Cable[]
   /** Extra length added to every cut: a percentage, and a fixed amount at each end. */
   allowance?: { per_end_mm?: number; percent?: number }
+  /** The drawing's title block, and notes printed on it. */
+  meta?: { part_number?: string; revision?: string; author?: string; date?: string; notes?: string[] | string; [k: string]: unknown }
+  /** Extra lines for the bill of materials: ties, labels, tape. */
+  parts?: { item?: string; part?: string; maker?: string; qty?: number; unit?: string; note?: string }[]
 }
 
 export type Sel =
@@ -66,7 +70,10 @@ export interface Report {
   segments: Record<string, { wires: number; diameter_mm: number; min_bend_mm: number }>
   coverings: { covering: string; segments: string[]; total_mm: number; unknown: number }[]
   cables: { cable: string; type: string; shield: boolean; twisted: boolean; wires: string[]; length_mm: number | null; cut_mm: number | null }[]
+  bom: BomRow[]
+  test_table: { net: string; from: string; to: string; expect: string }[]
 }
+export interface BomRow { kind: string; item: string; maker: string; part: string; qty: number; unit: string; note: string }
 
 // ---- geometry ----------------------------------------------------------------------------------
 // A connector is drawn as its body (its picture, or a generated housing when it has none). `pos` is
@@ -927,6 +934,8 @@ export function normalize(raw: unknown): Doc {
       ...(w.via != null ? { via: (Array.isArray(w.via) ? w.via : [w.via]).map(String).filter(Boolean) } : {}) })) as Wire[],
     ...(list(r.cables).length ? { cables: list(r.cables).map(c => ({ ...c, id: String(c.id) })) as Cable[] } : {}),
     ...(r.allowance && typeof r.allowance === 'object' ? { allowance: r.allowance as Doc['allowance'] } : {}),
+    ...(r.meta && typeof r.meta === 'object' && !Array.isArray(r.meta) ? { meta: r.meta as Doc['meta'] } : {}),
+    ...(list(r.parts).length ? { parts: list(r.parts) as Doc['parts'] } : {}),
   }
   const placed = [...doc.connectors, ...doc.topology.nodes].every(x => Array.isArray(x.pos) && x.pos.length === 2)
   // files from before connectors had an exit direction: turn each towards its first run

@@ -5,15 +5,23 @@ export interface Summary {
   missing: string[]
   networks: { network: string; name: string; connectors: number; segments: number; wires: number
     known_mm: number; unknown: number; cuts: CutRow[] }[]
+  /** What the projects changed against the design they were split from, when that is still here. */
+  diff?: Diff
+}
+export interface Diff {
+  before_mm: number; after_mm: number; wires_before: number; wires_after: number
+  changes: { network: string; wire: string; change: 'added' | 'removed' | 'changed'; fields: string[]
+    before_mm: number | null; after_mm: number | null; signal: string; from: string; to: string }[]
 }
 
 export function Assembly({ report, open, close, download }: {
   report: Summary; open: (network: string) => void; close: () => void; download: () => void
 }) {
-  const rows = report.networks
+  const rows = report.networks, diff = report.diff
   const sum = (key: 'connectors' | 'segments' | 'wires' | 'known_mm' | 'unknown') =>
     rows.reduce((total, row) => total + row[key], 0)
   const mm = (value: number) => value.toLocaleString('en-US', { maximumFractionDigits: 4 })
+  const len = (v: number | null) => (v == null ? '?' : mm(v))
   return <div className="modal-back" onClick={close}>
     <section className="modal assembly" role="dialog" aria-modal="true" aria-label="Assembly summary" onClick={e => e.stopPropagation()}>
       <header><div><span className="muted">Assembly summary</span><h3>{report.name}</h3></div>
@@ -30,6 +38,24 @@ export function Assembly({ report, open, close, download }: {
             <td>{sum('connectors')}</td><td>{sum('segments')}</td><td>{sum('wires')}</td>
             <td>{mm(sum('known_mm'))}</td><td>{sum('unknown')}</td></tr></tfoot>
         </table>
+        {diff && <>
+          <h4 className="diff-head">Changes since the original snapshot</h4>
+          {diff.changes.length === 0
+            ? <p className="muted">None. {diff.wires_after} wires, {mm(diff.after_mm)} mm known cut, as in the original.</p>
+            : <>
+              <p className="muted">{diff.changes.length} wire{diff.changes.length === 1 ? '' : 's'} differ. Known cut {mm(diff.before_mm)} mm → {mm(diff.after_mm)} mm
+                ({diff.after_mm >= diff.before_mm ? '+' : '−'}{mm(Math.abs(diff.after_mm - diff.before_mm))} mm).</p>
+              <table className="diff">
+                <thead><tr><th>Network</th><th>Wire</th><th>Change</th><th>Was (mm)</th><th>Now (mm)</th><th>From → to</th></tr></thead>
+                <tbody>{diff.changes.map(c => <tr key={c.network + '/' + c.wire}>
+                  <th>{c.network}</th><td>{c.wire}{c.signal ? ` · ${c.signal}` : ''}</td>
+                  <td>{c.change}{c.fields.length ? ` (${c.fields.join(', ')})` : ''}</td>
+                  <td>{c.change === 'added' ? '–' : len(c.before_mm)}</td><td>{c.change === 'removed' ? '–' : len(c.after_mm)}</td>
+                  <td>{c.from} → {c.to}</td>
+                </tr>)}</tbody>
+              </table>
+            </>}
+        </>}
       </div>
       <footer><span className="muted">Select a network to edit it. Unknown lengths are excluded from the total.</span>
         <button className="primary" disabled={!!report.missing.length} onClick={download}>Combined CSV</button></footer>

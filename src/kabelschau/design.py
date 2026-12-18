@@ -82,6 +82,8 @@ class Design:
         self.wires: list = []
         self.cables: dict = {}
         self.allowance: dict = {"per_end_mm": 0.0, "percent": 0.0}
+        self.meta: dict = {}           # title block: part_number, revision, author, date, notes
+        self.parts: list = []          # extra items for the bill of materials (ties, labels, tape)
         self._adj: dict = {}           # node id -> [(neighbour id, segment)]
         self._routes: dict = {}        # wire id -> route (filled on demand)
         self._parse(doc)
@@ -197,6 +199,25 @@ class Design:
                                 "%s must be a non-negative number (found %r)" % (key, al.get(key)))
                 else:
                     self.allowance[key] = v
+
+        meta = doc.get("meta")
+        if meta is not None and not isinstance(meta, dict):
+            self._issue("error", "bad-section", "meta", "'meta' must be a mapping")
+        elif meta:
+            self.meta = dict(meta)
+            notes = meta.get("notes")
+            self.meta["notes"] = ([str(n) for n in notes] if isinstance(notes, list)
+                                  else [str(notes)] if notes not in (None, "") else [])
+        for i, it in enumerate(self._items(doc.get("parts"), "parts"), 1):
+            if it.get("item") in (None, "") and it.get("part") in (None, ""):
+                self._issue("error", "bad-part", "parts[%d]" % (i - 1), "a part needs an 'item' or a 'part' number")
+                continue
+            qty = _num(it.get("qty", 1))
+            if qty is None:
+                self._issue("error", "bad-part", "parts[%d]" % (i - 1),
+                            "qty must be a non-negative number (found %r)" % it.get("qty"))
+                continue
+            self.parts.append(dict(it, qty=qty))
 
         self._parse_wires(self._items(doc.get("wires"), "wires"))
         self._check_usage()
@@ -334,6 +355,22 @@ class Design:
             if len(routes) > 1:
                 self._issue("warning", "cable-split", cid,
                             "the wires of this cable do not all take the same route")
+        # A wire whose cable is named after a run joining its two ends came from a point-to-point
+        # cable list. Without `via` it takes the shortest way, which may be another cable's run.
+        by_id = {s["id"]: s for s in self.segments}
+        strayed: dict = {}
+        for w in self.wires:
+            seg = by_id.get(str(w.get("cable") or ""))
+            if seg is None or w["_via"] or set(seg["between"]) != {w["_from"]["node"], w["_to"]["node"]}:
+                continue
+            route = self.route(w)
+            if route is not None and [s["id"] for s in route] != [seg["id"]]:
+                strayed.setdefault(seg["id"], []).append(w["id"])
+        for sid, ids in strayed.items():
+            self._issue("warning", "cable-off-run", sid,
+                        "%s belong%s to this run but %s routed another way; add 'via: [%s]' to keep "
+                        "the cable's own length" % (", ".join(ids), "s" if len(ids) == 1 else "",
+                                                    "is" if len(ids) == 1 else "are", sid))
         for net in self.nets():
             if len(net["signals"]) > 1:
                 self._issue("warning", "signal-conflict", net["name"],
@@ -579,6 +616,88 @@ class Design:
                 a["total_mm"] += r["cut_mm"]
         return [dict(a, total_mm=_fmt_len(a["total_mm"])) for _k, a in sorted(acc.items())]
 
+    def populated(self) -> dict:
+        """``{connector id: [pin, ...]}`` -- the pins of each connector that hold a wire, in the
+        order the wires name them."""
+        out = {cid: [] for cid in self.connectors}
+        for w in self.wires:
+            for ep in (w["_from"], w["_to"]):
+                if ep["connector"] and ep["pin"] not in out[ep["connector"]]:
+                    out[ep["connector"]].append(ep["pin"])
+        return out
+
+    def bom(self) -> list:
+        """The bill of materials: ``[{kind, item, maker, part, qty, unit, note}]``. Connector housings
+        by model; a terminal (and seal) for every populated pin and a cavity plug for every empty
+        one, where the style names them (``terminal``, ``seal``, ``plug``); loose wire by gauge and
+        colour and cable by type, as cut; coverings; splices; and the design's own ``parts``."""
+        rows: dict = {}
+
+        def add(kind, item, qty, unit="pcs", maker="", part="", note=""):
+            key = (kind, str(item), str(maker), str(part), unit)
+            r = rows.setdefault(key, {"kind": kind, "item": str(item), "maker": str(maker),
+                                      "part": str(part), "qty": 0.0, "unit": unit, "notes": []})
+            r["qty"] += qty
+            if note and note not in r["notes"]:
+                r["notes"].append(note)
+
+        populated = self.populated()
+        for cid, c in self.connectors.items():
+            style = self.styles.get(str(c.get("style"))) or {}
+            model = str(style.get("model") or c.get("model") or "%d-pin connector" % self.pincount(cid))
+            add("connector", model, 1, maker=style.get("maker") or "", part=style.get("part") or "",
+                note="pre-built cable assembly, counted per end" if style.get("prebuilt") else "")
+            used = len(populated[cid])
+            empty = max(0, self.pincount(cid) - sum(1 for p in populated[cid] if p.isdigit()))
+            for key, kind, qty in (("terminal", "terminal", used), ("seal", "seal", used), ("plug", "cavity plug", empty)):
+                if style.get(key) and qty and not style.get("prebuilt"):
+                    add(kind, style[key], qty, maker=style.get("maker") or "")
+        in_cable = set()
+        for row in self.cable_list():
+            spec = self.cables.get(row["cable"])
+            if not spec:
+                continue                    # an undescribed cable is just a group of loose wires
+            in_cable.update(row["wires"])
+            name = str(spec.get("type") or "cable %s" % row["cable"])
+            add("cable", name, row["cut_mm"] or 0.0, "mm", part=spec.get("part") or "",
+                note="" if row["cut_mm"] is not None else "+ %s of unknown length" % row["cable"])
+        for w in self.wires:
+            if w["id"] in in_cable:
+                continue
+            cut = self.cut_length(w)
+            awg = w.get("awg")
+            name = " ".join(x for x in ("AWG %s" % awg if awg is not None else "", str(w.get("color") or "")) if x)
+            add("wire", name or "wire", cut or 0.0, "mm", note="" if cut is not None else "+ unknown lengths")
+        for c in self.coverings():
+            add("covering", c["covering"], float(c["total_mm"]), "mm",
+                note="+ %d run(s) of unknown length" % c["unknown"] if c["unknown"] else "")
+        if self.splices:
+            add("splice", "splice", len(self.splices))
+        for it in self.parts:
+            add("part", it.get("item") or it.get("part"), it["qty"], str(it.get("unit") or "pcs"),
+                maker=it.get("maker") or "", part=it.get("part") or "", note=str(it.get("note") or ""))
+        return [{"kind": r["kind"], "item": r["item"], "maker": r["maker"], "part": r["part"],
+                 "qty": _fmt_len(r["qty"]), "unit": r["unit"], "note": "; ".join(r["notes"])}
+                for r in rows.values()]
+
+    def test_table(self) -> list:
+        """What to check with a continuity tester: ``[{net, from, to, expect}]``. Each net is one
+        chain of ``continuity`` checks from its first pin to each of its others; every numbered pin
+        with no wire is listed as ``open``."""
+        rows = []
+        for net in self.nets():
+            pins = net["pins"]
+            for other in pins[1:]:
+                rows.append({"net": net["name"], "from": pins[0], "to": other, "expect": "continuity"})
+            if len(pins) == 1:
+                rows.append({"net": net["name"], "from": pins[0], "to": "", "expect": "open"})
+        populated = self.populated()
+        for cid in self.connectors:
+            for i in range(1, self.pincount(cid) + 1):
+                if str(i) not in populated[cid]:
+                    rows.append({"net": "", "from": "%s.%d" % (cid, i), "to": "", "expect": "open"})
+        return rows
+
     def report(self) -> dict:
         """Everything derived, as plain JSON-serialisable data (what an editor needs to show)."""
         return {
@@ -594,4 +713,6 @@ class Design:
             "segments": self.segment_info(),
             "coverings": self.coverings(),
             "cables": self.cable_list(),
+            "bom": self.bom(),
+            "test_table": self.test_table(),
         }

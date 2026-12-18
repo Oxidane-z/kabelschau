@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from kabelschau.assembly import split_networks, summarize
+from kabelschau.assembly import compare, split_networks, summarize
 from kabelschau.cli import main
 from kabelschau.convert import v1_to_v2
 from kabelschau.design import Design
@@ -56,3 +56,36 @@ def test_split_refuses_shared_physical_endpoint():
     ]})
     with pytest.raises(ValueError, match="shared endpoint"):
         split_networks(doc)
+
+
+def test_compare_lists_what_the_projects_changed(tmp_path, capsys):
+    source = Path(__file__).resolve().parents[1] / "examples/move-iiia/cables.yaml"
+    whole, folder = tmp_path / "whole.yaml", tmp_path / "networks"
+    assert main(["convert", str(source), "-o", str(whole), "--split-dir", str(folder)]) == 0
+    original = yaml.safe_load(whole.read_text(encoding="utf-8"))
+    files = sorted(folder.glob("*.yaml"))
+    parts = [yaml.safe_load(f.read_text(encoding="utf-8")) for f in files]
+    same = compare(original, parts)
+    assert same["changes"] == [] and same["before_mm"] == same["after_mm"] and same["wires_before"] == 220
+
+    sus = next(p for p in parts if p["assembly"]["network"] == "SUS")
+    seg = sus["topology"]["segments"][0]
+    seg["length_mm"] = (seg.get("length_mm") or 0) + 25
+    gone = sus["wires"].pop()
+    diff = compare(original, parts)
+    kinds = [c["change"] for c in diff["changes"]]
+    assert kinds.count("removed") == 1 and "changed" in kinds
+    assert {c["network"] for c in diff["changes"]} == {"SUS"}
+    assert any(c["wire"] == gone["id"] and c["change"] == "removed" for c in diff["changes"])
+    changed = next(c for c in diff["changes"] if c["change"] == "changed")
+    assert changed["fields"] == ["cut_mm"] and changed["after_mm"] == changed["before_mm"] + 25
+    # a network that is not open is left out instead of being reported as removed
+    partial = compare(original, [p for p in parts if p is not sus])
+    assert partial["changes"] == [] and partial["missing"] == ["SUS"]
+
+    for f, p in zip(files, parts):
+        f.write_text(yaml.safe_dump(p, sort_keys=False), encoding="utf-8")
+    capsys.readouterr()
+    assert main(["summary", str(folder), "--against", str(whole)]) == 0
+    assert "change(s)" in capsys.readouterr().out
+

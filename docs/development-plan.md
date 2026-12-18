@@ -1,5 +1,69 @@
 # Editor development plan
 
+## v0.2.0
+
+Trust in existing designs, and the first results of a survey of comparable tools.
+
+- [x] Check the whole width of each bundle against every housing. The canvas flags a run when its
+  centre line or either outer lane enters a housing, including parts thinner than the sampling.
+  The 54 MOVE-IIIa runs and the 10 demo runs are clear as laid out.
+- [x] Review old conversions. `check` warns `cable-off-run` when a converted cable without `via`
+  takes another cable's run. The editor shows current and own-run lengths and changes only the
+  cables you tick. Hand-routed designs keep shortest-path routing.
+- [x] Save every harness in one ZIP archive. Assembly projects share a folder with the CLI's file names.
+- [x] Compare an assembly with the snapshot it was split from, in the summary dialog and with
+  `kabelschau summary --against`.
+- [x] Bill of materials: housings, a terminal and seal per populated pin, a plug per empty pin,
+  wire, cable, coverings, splices and extra `parts`. `kabelschau bom`, a BOM tab, CSV export and a
+  table on the drawing.
+- [x] Continuity test table: `kabelschau testtable` and CSV export.
+- [x] Title block: `meta` with part number, revision, author and notes, editable in the inspector.
+- [x] Browser checks with Playwright against the production build: demo, undo and redo, YAML round
+  trip, autosave across a reload, archive, part search, theme, a blocked engine and a BOM export
+  through the real engine. CI runs them after the unit tests.
+
+### Verification
+
+- Python 3.13 ran 53 tests. The editor passed 99 unit tests, TypeScript checks, the Vite build and
+  9 browser tests in Chrome. The browser tests have not yet run in CI.
+- The archive was read back with Python's `zipfile`, including a non-ASCII design name.
+- Not checked by hand in a browser: the route review dialog, the comparison in the assembly
+  summary and the title block fields. Their logic is covered by unit tests.
+
+### Survey of comparable tools (December 2026)
+
+Three surveys covered WireViz and its ecosystem, other open-source harness tools, and commercial
+products. They agree on what users miss most. Feature lists of the newer open-source projects and
+of the commercial products are taken from their own pages and were not tested.
+
+| Feature | Seen in | Status here |
+|---|---|---|
+| BOM with terminals, seals and cavity plugs | WireViz (`additional_components`), RapidHarness, Zuken E3, Capital | 0.2.0 |
+| Free-standing BOM lines | WireViz (`additional_bom_items`) | 0.2.0 (`parts`) |
+| Continuity or tester table | Zuken, harness-design-studio | 0.2.0 |
+| Title block with revision | WireViz HTML template, RapidHarness | 0.2.0, without a revision history |
+| Revision compare | RapidHarness, Capital | 0.2.0 for assemblies; not for two files of one design |
+| Labels along a run and a label-printer CSV | RapidHarness, Zuken, Altium, Loomo | planned for 0.3 |
+| 1:1 formboard print, tiled with join marks | RapidHarness, Zuken, Capital, EPLAN, HarnessDesigner | planned for 0.3 |
+| Strip length and terminal per wire end | RapidHarness, Zuken, wire-agent | planned for 0.3 |
+| Electrical checks: gauge against current, voltage drop | Arcadia, Capital, EPLAN, wire-agent | planned for 0.3 |
+| Mating connectors and devices carrying several connectors | WireViz (`==`), WireViz issue 325 | open |
+| Jumpers between pins of one connector, bussed pins | WireViz (`loops`), WireViz issue 286 | open; a double crimp covers two wires |
+| Import from WireViz YAML, CSV wire lists, KiCad | Loomo, Splice, RapidHarness | open |
+| Shared connector library files | WireViz issue 220 | partly: the editor's library exports to a file |
+| Distributor lookup, costing, cutting-machine output, 3D routing | Splice, Zuken, Capital, SOLIDWORKS | out of scope |
+
+### Next (0.3)
+
+1. **Labels.** Label objects on a segment or wire end, drawn on the canvas and the sheet, with a
+   CSV for a label printer.
+2. **Formboard.** Print the true-length layout 1:1, tiled over pages with join marks. Loops and
+   parallel runs that cannot be scaled stay marked NTS.
+3. **Per-end data.** Terminal chosen by wire gauge, strip length, and a gauge check against the
+   terminal's range. Add voltage drop per net from a declared current.
+4. **One layout.** Let the manufacturing drawing use the editor's positions and paginate.
+5. **Distribution.** Publish to PyPI. Serve Pyodide from the site for offline use.
+
 ## v0.1.1
 
 - True length compares routed segment lengths at a common scale. The MOVE-IIIa
@@ -14,8 +78,8 @@
 - [x] Split MOVE-IIIa into seven independent projects with local histories and separate files.
 - [x] Check the browser and CLI assembly CSV against the whole design. The 220 records match.
   Known cuts total 25,182.8 mm. Four CDH wires and ten PL SB wires lack lengths.
-- Next, support exporting all edited projects in one archive and comparing a current assembly
-  against the original snapshot. Keep separate versions of the same network out of totals.
+- [x] Export all projects in one archive and compare an assembly against the original snapshot (0.2.0).
+  Separate versions of the same network stay out of totals.
 
 ## Dense layout checkpoint
 

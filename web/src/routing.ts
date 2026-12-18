@@ -330,3 +330,19 @@ export function settle(points: Pos[], obstacles: Bounds[], clearance: number): P
   }
   return pts
 }
+
+/** Does any part of a bundle `half` wide on each side of `pts` lie inside a housing? Checks the
+ *  centre line and both outer lanes, and each lane between its samples, so a thin part cannot slip
+ *  between two of them. A box an end of the run sits in is the part it comes out of. */
+export function sleeveHits(pts: Pos[], half: number, boxes: Bounds[]): boolean {
+  if (pts.length < 2) return false
+  const lengths = distances(pts)
+  const others = boxes.filter(b => !inside(pts[0], b) && !inside(pts[pts.length - 1], b))
+  for (const off of half > 0.5 ? [0, half, -half] : [0]) {
+    const lane = off ? offsetPath(pts, lengths, off) : pts
+    for (let i = 0; i < lane.length; i++) for (const box of others) {
+      if (inside(lane[i], box) || (i && crosses(lane[i - 1], lane[i], box))) return true
+    }
+  }
+  return false
+}

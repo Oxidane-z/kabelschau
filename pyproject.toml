@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "kabelschau"
-version = "0.1.1"
+version = "0.2.0"
 description = "Wiring-harness diagrams as SVG from a YAML cable list - pure Python, no Graphviz."
 readme = "README.md"
 requires-python = ">=3.9"

@@ -116,7 +116,7 @@ export function useDocStore() {
   }, [])
 
   return { doc: hist.doc, saveState, commit, checkpoint, live, undo, redo, canUndo: hist.past.length > 0, canRedo: hist.future.length > 0,
-           harnesses, current: project.current, select, add, addBatch, members, duplicate, move, rename, discard }
+           harnesses, all: project.order.map(id => project.hists[id].doc), current: project.current, select, add, addBatch, members, duplicate, move, rename, discard }
 }
 
 export type EngineState = 'loading' | 'ready' | 'failed'
@@ -175,7 +175,7 @@ export function useEngine(doc: Doc) {
     worker.current.postMessage({ seq: id, doc, op, draw: op ? undefined : new Date().toISOString().slice(0, 10) })
   })
   const draw = (d: Doc) => request(forEngine(d))
-  const task = async <T>(op: 'convert' | 'split' | 'summary', data: unknown): Promise<T> =>
+  const task = async <T>(op: 'convert' | 'split' | 'summary' | 'compare', data: unknown): Promise<T> =>
     JSON.parse(await request(JSON.stringify(data), op))
 
   return { state, error, report, stale, draw, task }
@@ -195,20 +195,35 @@ const forEngine = (doc: Doc): string =>
 export function toYaml(doc: Doc): string {
   const part = (key: keyof Doc, flowLevel: number) =>
     yaml.dump({ [key]: doc[key] }, { flowLevel, lineWidth: 160, noRefs: true })
-  return [part('kabelschau', -1), part('name', -1), ...(doc.assembly ? [part('assembly', 2)] : []),
+  const meta = doc.meta && Object.keys(doc.meta).length ? [part('meta', 2)] : []
+  return [part('kabelschau', -1), part('name', -1), ...meta, ...(doc.assembly ? [part('assembly', 2)] : []),
           part('styles', 2), part('connectors', 2),
           part('topology', 3), part('splices', 2), ...(doc.cables?.length ? [part('cables', 2)] : []),
-          ...(doc.allowance && Object.keys(doc.allowance).length ? [part('allowance', 2)] : []), part('wires', 2)].join('')
+          ...(doc.allowance && Object.keys(doc.allowance).length ? [part('allowance', 2)] : []),
+          ...(doc.parts?.length ? [part('parts', 2)] : []), part('wires', 2)].join('')
 }
 
 export const fromYaml = (text: string): Doc => normalize(yaml.load(text))
 
-export function download(name: string, text: string, type = 'text/plain') {
+export function download(name: string, text: string | Uint8Array, type = 'text/plain') {
   const a = document.createElement('a')
-  a.href = URL.createObjectURL(new Blob([text], { type }))
+  a.href = URL.createObjectURL(new Blob([text as BlobPart], { type }))
   a.download = name
   a.click()
   setTimeout(() => URL.revokeObjectURL(a.href), 1000)
+}
+
+/** Every harness as a YAML file in one archive. The projects of an assembly share a folder, named as
+ *  the command line names them, so `kabelschau summary <folder>` reads it once unpacked. */
+export function archiveFiles(docs: Doc[]): { name: string; text: string }[] {
+  const used = new Set<string>()
+  return docs.map(doc => {
+    const base = (doc.assembly ? slug(doc.assembly.name) + '/' : '') + projectStem(doc)
+    let name = base + '.yaml'
+    for (let i = 2; used.has(name); i++) name = `${base}_${i}.yaml`
+    used.add(name)
+    return { name, text: toYaml(doc) }
+  })
 }
 
 export const slug = (s: string) => s.replace(/[^A-Za-z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'harness'

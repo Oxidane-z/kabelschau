@@ -214,6 +214,15 @@ export function Inspector({ doc, sel, multi, report, commit, setSel, say, onAlig
         <Field label="Plus" type="number" value={doc.allowance?.percent} placeholder="0 %"
                onCommit={v => commit({ ...doc, allowance: { ...doc.allowance, percent: num(v) } })} />
         <p className="muted">Applied to each wire when you export the cut list.</p>
+        <h4>Title block</h4>
+        {([['Part no.', 'part_number'], ['Revision', 'revision'], ['Author', 'author']] as const).map(([label, key]) =>
+          <Field key={key} label={label} value={doc.meta?.[key]} onCommit={v => {
+            const { [key]: _, ...rest } = doc.meta ?? {}
+            const meta = v ? { ...rest, [key]: v } : rest
+            const { meta: __, ...bare } = doc
+            commit(Object.keys(meta).length ? { ...doc, meta } : bare)
+          }} />)}
+        <p className="muted">Printed on the manufacturing drawing.</p>
         <h4>Canvas controls</h4>
         <ul className="gestures">
           <li><kbd>Drag ⊕</kbd>Connect two parts</li>
@@ -409,7 +418,7 @@ export function Bottom({ doc, report, setSel, engine, stale }: {
   doc: Doc; report: Report | null; setSel: (s: Sel) => void
   engine: { state: 'loading' | 'ready' | 'failed'; error: string }; stale: boolean
 }) {
-  const [tab, setTab] = useState<'issues' | 'cut' | 'nets'>('issues')
+  const [tab, setTab] = useState<'issues' | 'cut' | 'bom' | 'nets'>('issues')
   const [open, setOpen] = useState(false)
   const pick = (t: typeof tab) => { setOpen(!(open && t === tab)); setTab(t) }   // the open tab's button closes the dock
   const issues = report?.issues.filter(i => i.code !== 'format-version') ?? []
@@ -442,6 +451,15 @@ export function Bottom({ doc, report, setSel, engine, stale }: {
           </tr>))}</tbody>
       </table>
     )
+  } else if (tab === 'bom') {
+    body = (
+      <table>
+        <thead><tr><th>Kind</th><th>Item</th><th>Maker</th><th>Part no.</th><th>Qty</th><th>Note</th></tr></thead>
+        <tbody>{report.bom.map((r, n) => (
+          <tr key={n}><td>{r.kind}</td><td>{r.item}</td><td>{r.maker}</td><td>{r.part}</td>
+            <td>{r.qty} {r.unit}</td><td>{r.note}</td></tr>))}</tbody>
+      </table>
+    )
   } else {
     body = (
       <table>
@@ -461,6 +479,7 @@ export function Bottom({ doc, report, setSel, engine, stale }: {
           <Icon name="warning" size={15}/>Problems{report && <b>{issues.length}</b>}{errors > 0 && <span className="dot" />}
         </button>
         <button className={open && tab === 'cut' ? 'on' : ''} onClick={() => pick('cut')}><Icon name="table" size={15}/>Cut list{report && <b>{report.cut_list.length}</b>}</button>
+        <button className={open && tab === 'bom' ? 'on' : ''} onClick={() => pick('bom')}><Icon name="parts" size={15}/>BOM{report && <b>{report.bom.length}</b>}</button>
         <button className={open && tab === 'nets' ? 'on' : ''} onClick={() => pick('nets')}><Icon name="nets" size={15}/>Nets{report && <b>{report.nets.length}</b>}</button>
         <span className={`engine ${engine.error ? 'failed' : engine.state}`} role="status">
           {engine.state === 'loading' ? 'Starting…' : engine.error || engine.state === 'failed' ? 'Engine unavailable' : stale ? 'Checking…' : errors ? 'Check errors' : 'Checked'}

@@ -444,3 +444,6 @@ details.more h4 { display: none; }
 .scale-warning { color: var(--hot); }
 @media (max-width: 1050px) { .issue-link span { display: none; } }
 @media (max-width: 490px) { .issue-link { padding: 3px; } .zoom button.ghost { padding: 4px; } }
+.assembly .diff-head { margin: 22px 0 4px; font-size: 14px; }
+.assembly table.diff th, .assembly table.diff td { padding: 6px 8px; font-size: 12.5px; }
+.assembly table.diff td:nth-child(2), .assembly table.diff td:nth-child(3), .assembly table.diff td:last-child { text-align: left; }

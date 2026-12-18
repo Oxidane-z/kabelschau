@@ -22,13 +22,15 @@ const ready = (async () => {
   py.runPython(`
 from kabelschau.design import Design
 def _kp_project(op, data):
-    from kabelschau.assembly import split_networks, summarize
+    from kabelschau.assembly import compare, split_networks, summarize
     from kabelschau.convert import v1_to_v2
     payload = json.loads(data)
     if op == "convert":
         return json.dumps(v1_to_v2(payload["source"], name=payload["name"]))
     if op == "split":
         return json.dumps(split_networks(payload))
+    if op == "compare":
+        return json.dumps(compare(payload["original"], payload["members"]))
     return json.dumps(summarize(payload))
 `)
   py.runPython('import json\ndef _kp_analyze(doc):\n    return json.dumps(Design(json.loads(doc)).report())\n')

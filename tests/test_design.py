@@ -219,8 +219,8 @@ def test_report_is_json_serialisable():
     import json
     rep = json.loads(json.dumps(Design.load(DEMO).report()))
     assert rep["routes"]["W5"] == ["S3", "S4"] and rep["issues"] == []
-    assert sorted(rep) == ["cables", "coverings", "cut_list", "cut_summary", "double_crimps",
-                           "issues", "nets", "routes", "segment_load", "segments"]
+    assert sorted(rep) == ["bom", "cables", "coverings", "cut_list", "cut_summary", "double_crimps",
+                           "issues", "nets", "routes", "segment_load", "segments", "test_table"]
 
 
 def test_via_forces_a_route():
@@ -293,3 +293,79 @@ def test_drawing_shows_every_run_connector_and_wire(tmp_path):
     out = tmp_path / "sheet.svg"
     assert main(["draw", str(DEMO), "-o", str(out), "--no-date"]) == 0
     assert out.read_text(encoding="utf-8") == svg
+
+
+def test_converted_cable_without_via_is_flagged_when_it_strays():
+    doc = {"kabelschau": 2, "connectors": [{"id": "A", "pincount": 2}, {"id": "B", "pincount": 2}],
+           "topology": {"segments": [{"id": "K1", "between": ["A", "B"], "length_mm": 250},
+                                     {"id": "K2", "between": ["A", "B"], "length_mm": 100}]},
+           "wires": [{"from": "A.1", "to": "B.1", "cable": "K1"},
+                     {"from": "A.2", "to": "B.2", "cable": "K2"}]}
+    d = Design(doc)
+    assert [(i.code, i.where) for i in d.warnings if i.code == "cable-off-run"] == [("cable-off-run", "K1")]
+    assert d.cut_list()[0]["length_mm"] == 100
+    doc["wires"][0]["via"] = ["K1"]
+    d = Design(doc)
+    assert not [i for i in d.warnings if i.code == "cable-off-run"]
+    assert d.cut_list()[0]["length_mm"] == 250
+
+
+def _bom_doc():
+    return {"kabelschau": 2, "meta": {"part_number": "H-001", "revision": "B", "author": "ZZ", "notes": "Tin the splice."},
+            "styles": [{"id": "s4", "model": "Four way", "pincount": 4, "maker": "Acme", "part": "A-4",
+                        "terminal": "T-1", "plug": "P-1"}],
+            "connectors": [{"id": "A", "style": "s4"}, {"id": "B", "style": "s4"}, {"id": "C", "pincount": 2}],
+            "topology": {"nodes": [{"id": "N"}], "segments": [
+                {"id": "S1", "between": ["A", "N"], "length_mm": 100, "covering": "braid"},
+                {"id": "S2", "between": ["N", "B"], "length_mm": 50},
+                {"id": "S3", "between": ["N", "C"], "length_mm": 30}]},
+            "splices": [{"id": "SP", "at": "N"}],
+            "cables": [{"id": "C1", "type": "2-core"}],
+            "parts": [{"item": "Cable tie", "qty": 6}, {"part": "LBL-9", "qty": 2, "note": "one per end"}],
+            "wires": [{"from": "A.1", "to": "B.1", "awg": 26, "color": "RD", "cable": "C1"},
+                      {"from": "A.2", "to": "B.2", "awg": 26, "color": "BK", "cable": "C1"},
+                      {"from": "A.3", "to": "SP", "awg": 28, "color": "BK", "signal": "GND"},
+                      {"from": "SP", "to": "B.3", "awg": 28, "color": "BK", "signal": "GND"},
+                      {"from": "SP", "to": "C.1", "awg": 28, "color": "BK", "signal": "GND"}]}
+
+
+def test_bom_counts_terminals_plugs_wire_and_extra_parts():
+    d = Design(_bom_doc())
+    assert not d.errors
+    bom = {(r["kind"], r["item"]): r for r in d.bom()}
+    assert bom[("connector", "Four way")]["qty"] == 2 and bom[("connector", "Four way")]["part"] == "A-4"
+    assert bom[("connector", "2-pin connector")]["qty"] == 1
+    assert bom[("terminal", "T-1")]["qty"] == 6            # three populated pins on each of A and B
+    assert bom[("cavity plug", "P-1")]["qty"] == 2         # pin 4 of each
+    assert bom[("cable", "2-core")]["qty"] == 150 and bom[("cable", "2-core")]["unit"] == "mm"
+    assert bom[("wire", "AWG 28 BK")]["qty"] == 100 + 50 + 30   # the cable's cores are not loose wire
+    assert ("wire", "AWG 26 RD") not in bom
+    assert bom[("covering", "braid")]["qty"] == 100
+    assert bom[("splice", "splice")]["qty"] == 1
+    assert bom[("part", "Cable tie")]["qty"] == 6 and bom[("part", "LBL-9")]["note"] == "one per end"
+    bad = Design(dict(_bom_doc(), parts=[{"qty": 1}, {"item": "x", "qty": "many"}]))
+    assert _codes(bad, "error") == ["bad-part", "bad-part"]
+
+
+def test_test_table_chains_each_net_and_lists_open_pins():
+    rows = Design(_bom_doc()).test_table()
+    assert {"net": "GND", "from": "A.3", "to": "B.3", "expect": "continuity"} in rows
+    assert {"net": "GND", "from": "A.3", "to": "C.1", "expect": "continuity"} in rows
+    assert [r["from"] for r in rows if r["expect"] == "open"] == ["A.4", "B.4", "C.2"]
+    assert sum(r["expect"] == "continuity" for r in rows) == 4
+
+
+def test_title_block_bom_and_cli_tables(tmp_path, capsys):
+    from kabelschau.drawing import draw
+    svg = draw(Design(_bom_doc()))
+    for needle in ("P/N H-001", "Rev B", "ZZ", "Tin the splice.", "BILL OF MATERIALS", ">T-1<"):
+        assert needle in svg, needle
+    assert "P/N" not in draw(Design.load(DEMO))
+    path = tmp_path / "d.yaml"
+    path.write_text(yaml.safe_dump(_bom_doc()), encoding="utf-8")
+    assert main(["bom", str(path)]) == 0
+    assert "terminal,T-1,Acme,,6,pcs," in capsys.readouterr().out
+    out = tmp_path / "t.csv"
+    assert main(["testtable", str(path), "-o", str(out)]) == 0
+    assert out.read_text(encoding="utf-8").splitlines()[0] == "net,from,to,expect"
+

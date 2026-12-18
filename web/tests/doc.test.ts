@@ -477,3 +477,22 @@ describe('the demo harness', () => {
     for (const s of d.topology.segments) expect(segPath(d, s, 4, boxes), s.id).toBeTruthy()
   })
 })
+
+describe('an old conversion with parallel cables and no via', () => {
+  it('offers each strayed cable its own run, and changes nothing until asked', async () => {
+    const { routeFixes, applyRouteFixes } = await import('../src/routeFixes')
+    const d = normalize({ connectors: [{ id: 'A', pincount: 2 }, { id: 'B', pincount: 2 }],
+      topology: { segments: [{ id: 'K1', between: ['A', 'B'], length_mm: 250 }, { id: 'K2', between: ['A', 'B'], length_mm: 100 }] },
+      wires: [{ from: 'A.1', to: 'B.1', cable: 'K1' }, { from: 'A.2', to: 'B.2', cable: 'K2' }, { from: 'A.1', to: 'B.2', cable: 'C9' }] })
+    // what the engine reports: everything takes the shorter cable
+    const report = { routes: { W1: ['K2'], W2: ['K2'], W3: ['K2'] } } as never
+    const fixes = routeFixes(d, report)
+    expect(fixes).toEqual([{ run: 'K1', wires: ['W1'], current: ['K2'], currentMm: 100, runMm: 250 }])
+    expect(routeFixes(d, null)).toEqual([])
+    const fixed = applyRouteFixes(d, fixes)
+    expect(fixed.wires.map(w => w.via)).toEqual([['K1'], undefined, undefined])
+    expect(d.wires[0].via).toBeUndefined()
+    expect(applyRouteFixes(d, [])).toBe(d)
+  })
+})
+

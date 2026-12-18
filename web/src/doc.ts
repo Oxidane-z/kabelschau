@@ -14,6 +14,8 @@ export interface Style { exit?: Exit;
   prebuilt?: boolean
   /** For a finished cable: the ways its two ends are joined; `to[i]` is the far pin for pin i + 1. */
   wirings?: { name: string; to: number[] }[]
+  /** For a finished cable of shielded pairs: each pair's pins, and the pins tied to the pairs' shields. */
+  pairs?: number[][]; shield_pins?: number[]; cable_type?: string
   /** For a connector with a fixed pinout (Qwiic, Grove): each pin's signal and wire colour, pin 1 first. */
   signals?: string[]; colors?: string[]
   [k: string]: unknown
@@ -25,7 +27,7 @@ export interface Segment { id: string; between: [string, string]; length_mm?: nu
 export interface Splice { id: string; at: string; label?: string; [k: string]: unknown }
 export interface Wire { id: string; from: string; to: string; signal?: string; color?: string; awg?: number; cable?: string; via?: string[]; extra_mm?: number; [k: string]: unknown }
 /** A multi-core cable that wires can belong to (by its id, in their `cable`). */
-export interface Cable { id: string; type?: string; shield?: boolean; twisted?: boolean; [k: string]: unknown }
+export interface Cable { id: string; type?: string; shield?: boolean; twisted?: boolean; /** its two cores are a differential pair */ pair?: boolean; [k: string]: unknown }
 
 export interface Doc {
   kabelschau: 2
@@ -68,7 +70,8 @@ export interface Report {
 export const PANEL_W = 176      // floating pin table
 export const ROW = 20
 export const PANEL_HEAD = 24
-const IMG_MAX_W = 150, IMG_MAX_H = 120, CAVITY = 16, THROAT = 34
+const IMG_MAX_W = 150, IMG_MAX_H = 120, CAVITY = 16, PIN_GAP = 18, IMG_CAP_W = 440, IMG_CAP_H = 340
+export const THROAT = 34
 
 const DIRS: Record<Exit, Pos> = { up: [0, -1], right: [1, 0], down: [0, 1], left: [-1, 0] }
 export const styleOf = (doc: Doc, c: Connector): Style | undefined => doc.styles.find(s => s.id === c.style)
@@ -100,9 +103,27 @@ const undecided = (doc: Doc, c: Connector) => !c.exit && !fixedModel(doc, c)
 export function imageBox(style: Style | undefined): { w: number; h: number } | null {
   if (!style?.image || !style.image_size) return null
   const [w, h] = style.image_size
-  const k = Math.min(IMG_MAX_W / w, IMG_MAX_H / h)
+  let k = Math.min(IMG_MAX_W / w, IMG_MAX_H / h)
+  // fine-pitch parts are drawn larger, until their pins stand clear of each other and a wire from a
+  // row behind can pass between two pins of the row in front
+  const near = nearest(Object.values(style.pin_at ?? {}).map(([fx, fy]) => [fx * w, fy * h] as Pos))
+  if (near * k < PIN_GAP) k = Math.min(PIN_GAP / near, IMG_CAP_W / w, IMG_CAP_H / h)
   return { w: Math.round(w * k), h: Math.round(h * k) }
 }
+/** The smallest distance between any two of some points (infinite for fewer than two). */
+function nearest(pts: Pos[]): number {
+  let best = Infinity
+  for (let i = 0; i < pts.length; i++) for (let j = 0; j < i; j++) best = Math.min(best, Math.hypot(pts[i][0] - pts[j][0], pts[i][1] - pts[j][1]))
+  return best
+}
+/** How far apart a connector's closest pins are drawn, and the radius of the dot each gets: smaller
+ *  where pins are close, so that numbers never overlap. */
+export function pinSpacing(doc: Doc, c: Connector): number {
+  const style = styleOf(doc, c), box = imageBox(style)
+  if (!box) return CAVITY
+  return nearest(Object.values(style!.pin_at ?? {}).map(([fx, fy]) => [fx * box.w, fy * box.h] as Pos))
+}
+export const pinRadius = (spacing: number) => Math.max(3.4, Math.min(6.6, spacing / 2 - 2.8))
 
 /** Size of a connector's body, unrotated. A generated housing lies across its exit direction, one
  *  cavity per pin. */
@@ -152,24 +173,51 @@ export function throat(doc: Doc, c: Connector): Pos {
   return [x + w / 2 + d[0] * (w / 2 + THROAT), y + h / 2 + d[1] * (h / 2 + THROAT)]
 }
 
+/** A connector's pins as its pin table lists them: one line per position along the housing, with a
+ *  column for each row of pins, so a two-row part reads as two columns (1 | 2, 3 | 4 for a zigzag
+ *  count). The column of pin 1 comes first and the lines start from pin 1's end. */
+export function pinGrid(doc: Doc, c: Connector): string[][] {
+  const pins = pinsOf(doc, c), at = styleOf(doc, c)?.pin_at
+  const single = pins.map(p => [p])
+  if (!at || pins.some(p => !at[p])) return single
+  const ys = pins.map(p => at[p][1]), span = Math.max(...ys) - Math.min(...ys)
+  const rows: string[][] = []
+  for (const p of [...pins].sort((a, b) => at[a][1] - at[b][1])) {
+    const row = rows[rows.length - 1]
+    if (row && at[p][1] - at[row[row.length - 1]][1] < Math.max(0.02, span * 0.2)) row.push(p); else rows.push([p])
+  }
+  if (rows.length < 2 || rows.length > 4 || rows.some(r => r.length !== rows[0].length)) return single
+  for (const r of rows) r.sort((a, b) => at[a][0] - at[b][0])
+  const first = rows.find(r => r.includes(pins[0]))!
+  if (first.indexOf(pins[0]) > first.length / 2) for (const r of rows) r.reverse()
+  rows.sort((a, b) => pins.indexOf(a[0]) - pins.indexOf(b[0]))
+  return rows[0].map((_, i) => rows.map(r => r[i]))
+}
+const PANEL_COL = 150       // a column of a pin table that has several
+/** Size of a connector's pin table, and the width of each of its columns. */
+export function panelBox(doc: Doc, c: Connector): { w: number; h: number; col: number; grid: string[][] } {
+  const grid = pinGrid(doc, c), cols = grid[0]?.length ?? 1, col = cols > 1 ? PANEL_COL : PANEL_W
+  return { w: col * cols, h: PANEL_HEAD + grid.length * ROW + 6, col, grid }
+}
+
 /** Top-left corner of a connector's floating pin table: on the side its wires do not leave from. */
 export function panelPos(doc: Doc, c: Connector): Pos {
   const { w, h } = bodyOf(doc, c), [x, y] = c.pos ?? [0, 0]
-  const ph = PANEL_HEAD + pinsOf(doc, c).length * ROW + 6, gap = 18
+  const { w: pw, h: ph } = panelBox(doc, c), gap = 18
   switch (exitOf(doc, c)) {
-    case 'up': return [x + w / 2 - PANEL_W / 2, y + h + gap]
-    case 'down': return [x + w / 2 - PANEL_W / 2, y - gap - ph]
+    case 'up': return [x + w / 2 - pw / 2, y + h + gap]
+    case 'down': return [x + w / 2 - pw / 2, y - gap - ph]
     case 'left': return [x + w + gap, y + h / 2 - ph / 2]
-    case 'right': return [x - gap - PANEL_W, y + h / 2 - ph / 2]
+    case 'right': return [x - gap - pw, y + h / 2 - ph / 2]
   }
 }
 
 /** Everything a connector occupies on the canvas (body, throat, pin table): [x0, y0, x1, y1]. */
 export function footprint(doc: Doc, c: Connector): [number, number, number, number] {
   const { w, h } = bodyOf(doc, c), [x, y] = c.pos ?? [0, 0], t = throat(doc, c), p = panelPos(doc, c)
-  const ph = PANEL_HEAD + pinsOf(doc, c).length * ROW + 6
+  const { w: pw, h: ph } = panelBox(doc, c)
   return [Math.min(x, t[0], p[0]), Math.min(y - 22, t[1], p[1]),
-          Math.max(x + w, t[0], p[0] + PANEL_W), Math.max(y + h, t[1], p[1] + ph)]
+          Math.max(x + w, t[0], p[0] + pw), Math.max(y + h, t[1], p[1] + ph)]
 }
 
 export type Curve = [Pos, Pos, Pos, Pos]
@@ -221,7 +269,17 @@ export function segCurve(doc: Doc, seg: Segment): Curve | null {
     bx = (-(b[1] - a[1]) / d) * bow
     by = ((b[0] - a[0]) / d) * bow
   }
-  return [a, [a[0] + ta[0] * k + bx, a[1] + ta[1] * k + by], [b[0] + tb[0] * k + bx, b[1] + tb[1] * k + by], b]
+  // A connector whose wires leave away from where the run is going: the run swings out to one side
+  // and comes back round the housing, instead of doubling back over it.
+  const handle = (id: string, p: Pos, t: Pos, far: Pos): Pos => {
+    const c = doc.connectors.find(c => c.id === id)
+    const dx = far[0] - p[0], dy = far[1] - p[1], d = Math.hypot(dx, dy) || 1
+    if (!c || (t[0] * dx + t[1] * dy) / d > -0.25) return [p[0] + t[0] * k + bx, p[1] + t[1] * k + by]
+    const { w, h } = bodyOf(doc, c), side = (Math.abs(t[1]) * w + Math.abs(t[0]) * h) / 2
+    const sg = -t[1] * dx + t[0] * dy >= 0 ? 1 : -1, out = side + 70
+    return [p[0] + t[0] * 80 - t[1] * sg * out + bx, p[1] + t[1] * 80 + t[0] * sg * out + by]
+  }
+  return [a, handle(seg.between[0], a, ta, b), handle(seg.between[1], b, tb, a), b]
 }
 
 /** How long a segment is drawn on the canvas, in canvas units. */
@@ -262,9 +320,36 @@ export function offsetSamples(c: Curve, offset: number, n = 28, to = offset): Po
     const l = Math.hypot(tx, ty) || 1
     tx /= l; ty /= l
     const s = Math.min(1, Math.max(0, (t - mid + half) / (2 * half))), off = offset + (to - offset) * s * s * (3 - 2 * s)
-    out.push([p[0] - ty * off, p[1] + tx * off])
+    const q: Pos = [p[0] - ty * off, p[1] + tx * off], last = out[out.length - 1]
+    // on the inside of a bend tighter than the offset, the offset curve runs backwards and ties
+    // itself in a knot: leave those points out, and the lane turns a plain corner there instead
+    if (last && i < n && (q[0] - last[0]) * tx + (q[1] - last[1]) * ty <= 0) continue
+    out.push(q)
   }
   return out
+}
+
+/** A segment's centre line with a fold in it, for a bundle whose wires arrive in the opposite order
+ *  to the one they left in. A flat cable folded over a diagonal crease turns a right angle and comes
+ *  out with its wires the other way round; so the run is two curves that meet at a right angle, half
+ *  way along. `d1` and `d2` are the directions of travel into and out of the fold. */
+export function foldCurve(c: Curve): { pieces: [Curve, Curve]; d1: Pos; d2: Pos } {
+  const unit = (x: number, y: number): Pos => { const l = Math.hypot(x, y) || 1; return [x / l, y / l] }
+  const f = bezier(c, 0.5), ahead = bezier(c, 0.52)
+  // the cable runs square to the page on both sides of the fold: its heading there, taken to the nearest diagonal
+  const t = unit(ahead[0] - f[0] >= 0 ? 1 : -1, ahead[1] - f[1] >= 0 ? 1 : -1)
+  const ta = unit(c[1][0] - c[0][0], c[1][1] - c[0][1]), tb = unit(c[3][0] - c[2][0], c[3][1] - c[2][1])
+  const r = Math.SQRT1_2, left: Pos = [(t[0] + t[1]) * r, (t[1] - t[0]) * r], right: Pos = [(t[0] - t[1]) * r, (t[1] + t[0]) * r]
+  // of the two ways to turn, the one that sets off most nearly as the run started and ends as it arrives
+  const fit = (a: Pos, b: Pos) => a[0] * ta[0] + a[1] * ta[1] + b[0] * tb[0] + b[1] * tb[1]
+  const [d1, d2] = fit(left, right) >= fit(right, left) ? [left, right] : [right, left]
+  // long handles at the fold, so that the cable runs straight into and out of it
+  const k1 = Math.hypot(f[0] - c[0][0], f[1] - c[0][1]) * 0.42, k2 = Math.hypot(c[3][0] - f[0], c[3][1] - f[1]) * 0.42
+  const h1 = Math.max(k1 * 1.5, 120), h2 = Math.max(k2 * 1.5, 120)
+  return { d1, d2, pieces: [
+    [c[0], [c[0][0] + ta[0] * k1, c[0][1] + ta[1] * k1], [f[0] - d1[0] * h1, f[1] - d1[1] * h1], f],
+    [f, [f[0] + d2[0] * h2, f[1] + d2[1] * h2], [c[3][0] - tb[0] * k2, c[3][1] - tb[1] * k2], c[3]],
+  ] }
 }
 
 export const emptyDoc = (): Doc => ({
@@ -331,7 +416,9 @@ export const patchStyle = (d: Doc, id: string, p: Partial<Style>): Doc =>
 export const removeStyle = (d: Doc, id: string): Doc => ({ ...d, styles: d.styles.filter(s => s.id !== id) })
 
 /** How two connectors are joined pin by pin: `to(i, n)` is the pin of the second for pin i of the first. */
-export interface Mapping { key: string; name: string; to: (i: number, n: number) => number | undefined }
+export interface Mapping { key: string; name: string; to: (i: number, n: number) => number | undefined
+  /** A cable of shielded pairs: only the pairs run pin to pin, each as its own cable; the shield pins are joined at each end. */
+  pairs?: number[][]; shield?: number[]; cable?: string }
 export const STRAIGHT: Mapping = { key: 'straight', name: '1 to 1', to: i => i }
 export const REVERSED: Mapping = { key: 'reversed', name: '1 to N', to: (i, n) => n + 1 - i }
 
@@ -339,8 +426,10 @@ export const REVERSED: Mapping = { key: 'reversed', name: '1 to N', to: (i, n) =
  *  finished cable, the ways its maker wires it. */
 export function mappingsFor(doc: Doc, a: string, b: string): Mapping[] {
   const sa = doc.connectors.find(c => c.id === a)?.style, sb = doc.connectors.find(c => c.id === b)?.style
-  const made = sa && sa === sb ? doc.styles.find(s => s.id === sa)?.wirings : undefined
-  return made?.length ? made.map((w, k) => ({ key: `made${k}`, name: w.name, to: i => w.to[i - 1] })) : [STRAIGHT, REVERSED]
+  const st = sa && sa === sb ? doc.styles.find(s => s.id === sa) : undefined
+  return st?.wirings?.length
+    ? st.wirings.map((w, k) => ({ key: `made${k}`, name: w.name, to: i => w.to[i - 1], pairs: st.pairs, shield: st.shield_pins, cable: st.cable_type }))
+    : [STRAIGHT, REVERSED]
 }
 
 /** The wires that run straight from a pin of connector `a` to a pin of connector `b`. */
@@ -355,7 +444,8 @@ export function mappingOf(doc: Doc, a: string, b: string): string | null {
   const n = Math.min(pinCount(doc, ca), pinCount(doc, cb))
   const pairs = new Set(ws.map(w => (pinConnector(w.from) === a ? [w.from, w.to] : [w.to, w.from]).map(e => e.slice(e.indexOf('.') + 1)).join('>')))
   for (const mode of mappingsFor(doc, a, b)) {
-    if (pairs.size === n && ws.length === n && Array.from({ length: n }, (_, k) => k + 1).every(i => pairs.has(`${i}>${mode.to(i, n)}`))) return mode.key
+    const pins = mode.pairs?.flat() ?? Array.from({ length: n }, (_, k) => k + 1)
+    if (pairs.size === pins.length && ws.length === pins.length && pins.every(i => pairs.has(`${i}>${mode.to(i, n)}`))) return mode.key
   }
   return 'other'
 }
@@ -368,19 +458,61 @@ export function mapPins(doc: Doc, a: string, b: string, mode: Mapping): [Doc, nu
   const ca = doc.connectors.find(c => c.id === a), cb = doc.connectors.find(c => c.id === b)
   if (!ca || !cb || a === b) return [doc, 0, 0]
   const n = Math.min(pinCount(doc, ca), pinCount(doc, cb))
-  const old = wiresBetween(doc, a, b)
-  const was = new Map(old.map(w => [pinConnector(w.from) === a ? w.from : w.to, w]))
-  let next: Doc = { ...doc, wires: doc.wires.filter(w => !old.includes(w)) }
-  for (let i = 1; i <= n; i++) {
-    const from = `${a}.${i}`
-    const far = mode.to(i, n)
-    if (!far) continue
-    const [d, id] = addWire(next, from, `${b}.${far}`)
-    const { signal, color, awg, cable } = was.get(from) ?? {}
-    const kept = Object.fromEntries(Object.entries({ signal, color, awg, cable }).filter(([, v]) => v != null))
+  // what goes: the wires between the two, and the shield joints a cable of pairs put at them
+  const joints = doc.splices.filter(s => s.shield && (s.at === a || s.at === b)).map(s => s.id)
+  const old = doc.wires.filter(w => wiresBetween(doc, a, b).includes(w) || joints.includes(w.from) || joints.includes(w.to))
+  const was = new Map(old.filter(w => pinConnector(w.from) === a || pinConnector(w.to) === a).map(w => [pinConnector(w.from) === a ? w.from : w.to, w]))
+  const wires = doc.wires.filter(w => !old.includes(w))
+  let next: Doc = { ...doc, wires, splices: doc.splices.filter(s => !joints.includes(s.id)),
+    cables: doc.cables?.filter(c => wires.some(w => w.cable === c.id) || !old.some(w => w.cable === c.id)) }
+  let added = 0
+  const join = (from: string, to: string, extra: Partial<Wire> = {}) => {
+    const [d, id] = addWire(next, from, to)
+    const { signal, color, awg } = was.get(from) ?? {}
+    const kept = Object.fromEntries(Object.entries({ signal, color, awg, ...extra }).filter(([, v]) => v != null))
     next = { ...d, wires: d.wires.map(w => (w.id === id ? { ...w, ...kept } : w)) }
+    added++
   }
-  return [next, n, old.length]
+  if (mode.pairs) {
+    for (const pair of mode.pairs) {
+      const cable = nextId('C', (next.cables ?? []).map(c => c.id))
+      next = { ...next, cables: [...(next.cables ?? []), { id: cable, type: mode.cable ?? 'shielded pair', shield: true, pair: true }] }
+      for (const i of pair) { const far = mode.to(i, n); if (far) join(`${a}.${i}`, `${b}.${far}`, { cable }) }
+    }
+  } else {
+    for (let i = 1; i <= n; i++) { const far = mode.to(i, n); if (far) join(`${a}.${i}`, `${b}.${far}`) }
+  }
+  if (mode.shield?.length) {
+    // the pairs' shields are one conductor from end to end: at each end every shield pin joins it
+    const ends = [a, b].map(at => {
+      const [d, id] = addSplice(next, at)
+      next = { ...d, splices: d.splices.map(s => (s.id === id ? { ...s, shield: true, label: 'shield' } : s)) }
+      for (const i of mode.shield!) join(`${at}.${i}`, id, { signal: 'GND' })
+      return id
+    })
+    join(ends[0], ends[1], { signal: 'GND' })
+  }
+  return [next, added, old.length]
+}
+
+/** The wires that go with this one as a differential pair (the other cores of its cable, if the cable is marked a pair). */
+export function pairMates(doc: Doc, id: string): Wire[] {
+  const w = doc.wires.find(x => x.id === id), cable = w?.cable && doc.cables?.find(c => c.id === w.cable && c.pair)
+  return cable ? doc.wires.filter(x => x.cable === cable.id && x.id !== id) : []
+}
+/** Mark two wires as a differential pair (a cable of their own), or with no `mate` take a wire out of its pair. */
+export function setPair(doc: Doc, id: string, mate?: string): Doc {
+  const old = doc.wires.find(w => w.id === id)?.cable, wasPair = !!doc.cables?.find(c => c.id === old && c.pair)
+  let wires = doc.wires.map(w => (wasPair && w.cable === old ? { ...w, cable: undefined } : w))   // a pair of one is no pair
+  let cables = (doc.cables ?? []).filter(c => !(wasPair && c.id === old))
+  if (mate && mate !== id) {
+    const cable = nextId('C', cables.map(c => c.id))
+    const twin = wires.find(w => w.id === mate)?.cable, twinPair = cables.find(c => c.id === twin && c.pair)
+    if (twinPair) { wires = wires.map(w => (w.cable === twin ? { ...w, cable: undefined } : w)); cables = cables.filter(c => c !== twinPair) }
+    wires = wires.map(w => (w.id === id || w.id === mate ? { ...w, cable } : w))
+    cables = [...cables, { id: cable, type: 'differential pair', pair: true }]
+  }
+  return { ...doc, wires, cables: cables.filter(c => wires.some(w => w.cable === c.id) || Object.keys(c).length > 1) }
 }
 
 export function addNode(doc: Doc, pos: Pos): [Doc, string] {

@@ -17,6 +17,7 @@ export interface Lanes { a: string[]; b: string[] }      // the order at the seg
 export function laneOrder(doc: Doc, report: Report, curves: Map<string, Curve | null>): Map<string, Lanes> {
   const segs = new Map(doc.topology.segments.map(s => [s.id, s]))
   const nodeOf = (end: string) => doc.splices.find(s => s.id === end)?.at ?? pinConnector(end)
+  const cableOf = new Map(doc.wires.filter(w => w.cable).map(w => [w.id, w.cable!]))
 
   // every wire's passage through every segment of its route, in order
   interface Pass { wire: string; sid: string; forward: boolean; before: Pass | string; after: Pass | string }
@@ -82,7 +83,10 @@ export function laneOrder(doc: Doc, report: Report, curves: Map<string, Curve | 
           if (typeof q === 'string') return 0
           return rank.get(q)![segs.get(q.sid)!.between[0] === node ? 0 : 1] * (q.forward === p.forward ? 1 : -1)
         }
-        const key = new Map(list.map(p => [p, lean.get(p)![end] + 0.05 * carried(p) + 0.002 * rank.get(p)![1 - end]]))
+        const own = new Map(list.map(p => [p, lean.get(p)![end] + 0.05 * carried(p) + 0.002 * rank.get(p)![1 - end]]))
+        // the cores of one cable stay side by side: the cable takes the place its cores want on average
+        const mates = (p: Pass) => { const c = cableOf.get(p.wire); return c ? list.filter(q => cableOf.get(q.wire) === c) : [p] }
+        const key = new Map(list.map(p => { const m = mates(p); return [p, m.reduce((t, q) => t + own.get(q)!, 0) / m.length + 0.001 * own.get(p)!] }))
         return [...list].sort((x, y) => key.get(x)! - key.get(y)! || x.wire.localeCompare(y.wire, undefined, { numeric: true }))
       })
       ends.forEach((sorted, end) => sorted.forEach((p, i) => { rank.get(p)![end] = sorted.length > 1 ? i / (sorted.length - 1) - 0.5 : 0 }))

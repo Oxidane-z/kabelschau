@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { isoFor, partOf } from './shelf'
 import {
   type Align, type Doc, type Report, type Sel, type Wire,
-  WIRE_COLORS, drawnRatio, exitOf, rotate, addSplice, mapPins, mappingOf, mappingsFor, wiresBetween, patchCable, patchConnector, patchSegment, patchSplice, patchWire,
+  WIRE_COLORS, drawnRatio, exitOf, rotate, addSplice, mapPins, mappingOf, mappingsFor, pairMates, setPair, wiresBetween, patchCable, patchConnector, patchSegment, patchSplice, patchWire,
   pinConnector, pinCount, pinsOf, remove, wireCss,
 } from './doc'
 
@@ -339,6 +339,23 @@ export function Inspector({ doc, sel, multi, report, commit, setSel, say, onAlig
       <p className="muted">Node or segment ids, in order, that this wire must pass. Leave empty for the shortest way.</p>
       <Field label="Extra (mm)" type="number" value={w.extra_mm} placeholder="0"
              onCommit={v => commit(patchWire(doc, w.id, { extra_mm: num(v) }))} />
+      <h4>Differential pair</h4>
+      {(() => {
+        const mate = pairMates(doc, w.id)[0]
+        const ends = (x: { from: string; to: string }) => [x.from, x.to].map(e => e.split('.')[0]).sort().join('|')
+        const others = doc.wires.filter(x => x.id !== w.id && (ends(x) === ends(w) || x.id === mate?.id))
+        return (
+          <>
+            <label className="field"><span>Paired with</span>
+              <select value={mate?.id ?? ''} onChange={e => commit(setPair(doc, w.id, e.target.value || undefined))}>
+                <option value="">no pair</option>
+                {others.map(x => <option key={x.id} value={x.id}>{x.id}{x.signal ? ` · ${x.signal}` : ''} ({x.from} to {x.to})</option>)}
+              </select>
+            </label>
+            <p className="muted">{mate ? 'The two run side by side, share a colour on the canvas, and light up together.' : 'Pick the wire that carries the other half of the signal: one that runs between the same two places.'}</p>
+          </>
+        )
+      })()}
       <h4>Cable</h4>
       <Field label="Cable" value={w.cable} placeholder="none (a single wire)" onCommit={v => commit(patchWire(doc, w.id, { cable: v }))} />
       {w.cable && (() => {
@@ -348,6 +365,7 @@ export function Inspector({ doc, sel, multi, report, commit, setSel, say, onAlig
             <Field label="Type" value={cable?.type} placeholder="e.g. 2-core shielded" onCommit={v => commit(patchCable(doc, w.cable!, { type: v }))} />
             <label className="check"><input type="checkbox" checked={!!cable?.shield} onChange={e => commit(patchCable(doc, w.cable!, { shield: e.target.checked }))} /> Shielded</label>
             <label className="check"><input type="checkbox" checked={!!cable?.twisted} onChange={e => commit(patchCable(doc, w.cable!, { twisted: e.target.checked }))} /> Twisted</label>
+            <label className="check"><input type="checkbox" checked={!!cable?.pair} onChange={e => commit(patchCable(doc, w.cable!, { pair: e.target.checked || undefined }))} /> Differential pair</label>
             <p className="muted">Every wire with the same cable name is a core of one cable: {doc.wires.filter(x => x.cable === w.cable).map(x => x.id).join(', ')}.</p>
           </>
         )

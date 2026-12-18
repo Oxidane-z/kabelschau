@@ -86,5 +86,21 @@ export const partOf = (s: Style | undefined): string =>
   [s?.maker, s?.part].filter(Boolean).join(' ')
 
 /** Put a model into a design (replacing one with the same id). */
+/** A design keeps its own copy of every model it uses. Where that copy is of a built-in model which
+ *  has since been redrawn or corrected, bring it up to date; a copy is left alone if the built-in now
+ *  has fewer pins, since wires may be on the ones that went. Null when there is nothing to do. */
+export async function refreshBuiltins(doc: Doc): Promise<Doc | null> {
+  const same = (a: Style, b: Builtin) => Number(a.pincount ?? 1) === b.pincount && JSON.stringify(a.image_size) === JSON.stringify(b.image_size)
+    && JSON.stringify(a.pin_at ?? {}) === JSON.stringify(b.pin_at ?? {}) && JSON.stringify(a.wirings) === JSON.stringify(b.wirings)
+    && JSON.stringify(a.signals) === JSON.stringify(b.signals) && a.part === b.part && a.exit === b.exit
+  const stale = doc.styles.flatMap(s => {
+    const b = BUILTIN.find(x => x.id === s.id)
+    return b && !same(s, b) && b.pincount >= Number(s.pincount ?? 1) ? [b] : []
+  })
+  if (!stale.length) return null
+  const fresh = await Promise.all(stale.map(fromBuiltin))
+  return { ...doc, styles: doc.styles.map(s => fresh.find(f => f.id === s.id) ?? s) }
+}
+
 export const withStyle = (doc: Doc, style: Style): Doc =>
   ({ ...doc, styles: [...doc.styles.filter(s => s.id !== style.id), style] })

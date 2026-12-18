@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  offsetSamples, pairMates, pinGrid, setPair,
   type Doc, type Pos, type Report, addConnector, addNode, addSegment, addSplice, addWire, bezier, bodyOf,
   drawnRatio, emptyDoc, exitDir, mapPins, mappingOf, mappingsFor, normalize, REVERSED, STRAIGHT, patchCable, patchSegment, patchWire, pinWorld, remove,
   rotate, segCurve, throat,
@@ -231,4 +232,58 @@ describe('wiring one connector to another', () => {
     expect(d.wires.map(w => w.to)).toEqual([`${b}.2`, `${b}.1`, `${b}.4`, `${b}.3`])
     expect(mappingOf(d, a, b)).toBe('made0')
   })
+  it('a cable of shielded pairs: each pair is a cable, the shield pins join one conductor', () => {
+    const cab = { id: 'tw', pincount: 6, prebuilt: true, pairs: [[2, 3], [5, 6]], shield_pins: [1, 4],
+      wirings: [{ name: 'through', to: [1, 2, 3, 4, 5, 6] }, { name: 'turned', to: [4, 6, 5, 1, 3, 2] }] }
+    let d: Doc = { ...emptyDoc(), styles: [cab] }
+    d = addConnector(d, [0, 0], { style: 'tw' })[0]
+    d = addConnector(d, [300, 0], { style: 'tw' })[0]
+    const [a, b] = d.connectors.map(c => c.id)
+    d = mapPins(d, a, b, mappingsFor(d, a, b)[0])[0]
+    expect(d.cables).toHaveLength(2)
+    expect(d.splices.map(s => s.at)).toEqual([a, b])
+    const pinToPin = d.wires.filter(w => w.from.startsWith(a + '.') && w.to.startsWith(b + '.'))
+    expect(pinToPin.map(w => w.cable)).toEqual(['C1', 'C1', 'C2', 'C2'])
+    expect(d.wires).toHaveLength(4 + 2 * 2 + 1)                       // pairs, shield pins at both ends, the shield itself
+    expect(mappingOf(d, a, b)).toBe('made0')
+    d = mapPins(d, a, b, mappingsFor(d, a, b)[1])[0]                   // changing over leaves nothing behind
+    expect([d.wires.length, d.cables!.length, d.splices.length, mappingOf(d, a, b)]).toEqual([9, 2, 2, 'made1'])
+  })
+
+describe('two rows, pairs, tight bends', () => {
+  it('lists a two-row connector as two columns, from pin 1', () => {
+    const pin_at = Object.fromEntries([1, 2, 3, 4, 5, 6].map(p => [String(p), [0.8 - 0.2 * Math.floor((p - 1) / 2), p % 2 ? 0.6 : 0.3]]))
+    let d: Doc = { ...emptyDoc(), styles: [{ id: 'z', pincount: 6, image: 'x', image_size: [100, 60], pin_at }] }
+    d = addConnector(d, [0, 0], { style: 'z' })[0]
+    expect(pinGrid(d, d.connectors[0])).toEqual([['1', '2'], ['3', '4'], ['5', '6']])
+    d = addConnector(d, [0, 200], { pincount: 3 })[0]
+    expect(pinGrid(d, d.connectors[1])).toEqual([['1'], ['2'], ['3']])
+  })
+  it('marks two wires a differential pair and takes the mark away again', () => {
+    let d = addConnector(emptyDoc(), [0, 0], { pincount: 4 })[0]
+    d = addConnector(d, [300, 0], { pincount: 4 })[0]
+    const [a, b] = d.connectors.map(c => c.id)
+    d = mapPins(d, a, b, STRAIGHT)[0]
+    const [w1, w2, w3] = d.wires.map(w => w.id)
+    d = setPair(d, w1, w2)
+    expect(pairMates(d, w1).map(w => w.id)).toEqual([w2])
+    expect(d.cables).toEqual([{ id: 'C1', type: 'differential pair', pair: true }])
+    d = setPair(d, w1, w3)                                          // re-pairing frees the old partner
+    expect([pairMates(d, w2).length, pairMates(d, w3)[0].id, d.cables!.length]).toEqual([0, w1, 1])
+    d = setPair(d, w3)
+    expect([d.cables!.length, d.wires.some(w => w.cable)]).toEqual([0, false])
+  })
+  it('an offset lane never runs backwards on the inside of a tight bend', () => {
+    const hairpin: [Pos, Pos, Pos, Pos] = [[0, 0], [-60, 0], [-60, 30], [0, 30]]
+    for (const off of [-40, 40]) {
+      const pts = offsetSamples(hairpin, off, 40)
+      let turned = 0
+      for (let i = 2; i < pts.length; i++) {
+        const ax = pts[i - 1][0] - pts[i - 2][0], ay = pts[i - 1][1] - pts[i - 2][1], bx = pts[i][0] - pts[i - 1][0], by = pts[i][1] - pts[i - 1][1]
+        turned += Math.atan2(ax * by - ay * bx, ax * bx + ay * by)
+      }
+      expect(Math.abs(turned)).toBeLessThan(Math.PI * 1.2)            // half a turn, not a knot
+    }
+  })
+})
 })

@@ -5,7 +5,7 @@ import { Bottom, Inspector } from './Panels'
 import { Library } from './Library'
 import { Icon } from './Icons'
 import { PART_MIME, type Part, Parts } from './Parts'
-import { BUILTIN, fromBuiltin, loadLibrary, saveLibrary, withStyle } from './shelf'
+import { BUILTIN, fromBuiltin, loadLibrary, refreshBuiltins, saveLibrary, withStyle } from './shelf'
 import {
   type Align, type Doc, type Pos, type Sel, PANEL_HEAD, PANEL_W, ROW, addConnector, addSegment, mapPins, mappingsFor, addNode, addSplice, align, bodySize, duplicate,
   emptyDoc, footprint, moveBy, remove, removeMany, rotate,
@@ -85,6 +85,21 @@ export function App() {
     const saved = localStorage.getItem('kabelschau.theme')
     return saved === 'dark' || saved === 'light' ? saved : window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
   })
+  // a design carries its own copy of each model; bring copies of built-in ones up to date with the library
+  const latest = useRef(doc)
+  latest.current = doc
+  const styleIds = doc.styles.map(x => x.id).join('|')
+  useEffect(() => {
+    let stop = false
+    refreshBuiltins(latest.current).then(d => {
+      if (stop || !d) return
+      const n = d.styles.filter((x, i) => x !== latest.current.styles[i]).length
+      store.live({ ...latest.current, styles: d.styles })
+      say(`Updated ${n} built-in connector${n > 1 ? 's' : ''} in this design to the current library.`)
+    })
+    return () => { stop = true }
+  }, [styleIds])   // eslint-disable-line react-hooks/exhaustive-deps
+
   useEffect(() => {
     document.documentElement.dataset.theme = theme
     localStorage.setItem('kabelschau.theme', theme)

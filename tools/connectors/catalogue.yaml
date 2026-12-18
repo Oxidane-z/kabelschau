@@ -28,6 +28,8 @@
 #   offset_mm     [dx, dy] if the pins are not centred on the housing
 #   first_row     bottom: with several rows, pin 1 is in the bottom row of the picture (default: the top one)
 #   signals, colors   a fixed pinout, pin 1 first
+#   pairs, shield_pins, cable_type   for a finished cable of shielded pairs: the pins of each pair, the pins
+#                 that are tied to the pairs' shields, and what the cable is
 #   wirings       for a finished cable: the ways its two ends are joined, [{name, to: [far pin for pin 1, 2, ...]}]
 #   numbering     for several rows: rows (default; row 1 left to right, then row 2) or zigzag
 connectors:
@@ -61,6 +63,7 @@ connectors:
    family: AcceleRate, prebuilt: true, mates: ARF6-08, end: first, view: "-1,0,0/0,1,0", looking: along, exit: down,
    pins: 26, rows: 2, pitch_mm: 0.635, row_pitch_mm: 2.0, offset_mm: [0, -0.9], numbering: zigzag, first_row: bottom,
    signals: [GND, GND, P1a, P5a, P1b, P5b, GND, GND, P2a, P6a, P2b, P6b, GND, GND, P3a, P7a, P3b, P7b, GND, GND, P4a, P8a, P4b, P8b, GND, GND],
+   pairs: [[3, 5], [9, 11], [15, 17], [21, 23], [4, 6], [10, 12], [16, 18], [22, 24]], shield_pins: [1, 7, 13, 19, 25, 2, 8, 14, 20, 26], cable_type: "twinax, 100 ohm, 34 AWG",
    wirings: [{name: "-3: pin 1 to pin 25 (both latches up)", to: [25, 26, 23, 24, 21, 22, 19, 20, 17, 18, 15, 16, 13, 14, 11, 12, 9, 10, 7, 8, 5, 6, 3, 4, 1, 2]},
              {name: "-2: pin 1 to pin 2 (far latch down; order ...-LU-LD-2-...)", to: [2, 1, 4, 3, 6, 5, 8, 7, 10, 9, 12, 11, 14, 13, 16, 15, 18, 17, 20, 19, 22, 21, 24, 23, 26, 25]}],
    note: "One end of the cable, seen into its mating face; a finished assembly, xx.x is its length in inches. Two rows of 13 at 0.635 mm: odd numbers in one row, even in the other, each row ground-pair-pair-ground. Grounds join the cable shield. Samtec does not name the pairs or their polarity: P1-P8 and a/b are this catalogue's. Which row sits on the latch side is read from a small drawing view and NOT verified; the row spacing in the picture is estimated.",

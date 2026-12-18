@@ -436,3 +436,44 @@ describe('a fold wherever it is put', () => {
   })
 })
 })
+
+describe('a run that has to go round a part', () => {
+  it('leans round it like a wire, not in right angles, and stays out of every housing', () => {
+    let d = addConnector(emptyDoc(), [0, 0], { pincount: 4, exit: 'right' })[0]
+    d = addConnector(d, [380, 200], { pincount: 4, exit: 'right' })[0]
+    d = addConnector(d, [200, 90], { pincount: 4, exit: 'down' })[0]
+    d = addSegment(d, d.connectors[0].id, d.connectors[1].id)[0]
+    const boxes = housings(d), p = segPath(d, d.topology.segments[0], 4, boxes)!
+    const heading = (i: number) => Math.atan2(p[i + 1][1] - p[i][1], p[i + 1][0] - p[i][0])
+    // a squared detour is all horizontal and vertical; a laid one spends most of its length on the slant
+    let slanted = 0
+    for (let i = 0; i < p.length - 1; i++) {
+      const off = Math.abs(((heading(i) % (Math.PI / 2)) + Math.PI / 2) % (Math.PI / 2) - Math.PI / 4)
+      if (off < Math.PI / 4 - 0.12) slanted++
+    }
+    expect(slanted / (p.length - 1)).toBeGreaterThan(0.4)
+    for (let i = 1; i < p.length - 1; i++) {
+      const turn = Math.abs(Math.atan2(Math.sin(heading(i) - heading(i - 1)), Math.cos(heading(i) - heading(i - 1))))
+      expect(turn).toBeLessThan(0.6)
+    }
+    for (const q of p.slice(3, -3)) for (const [l, t, r, b] of boxes) expect(q[0] > l && q[0] < r && q[1] > t && q[1] < b).toBe(false)
+  })
+})
+
+describe('the demo harness', () => {
+  it('uses only Pico-Lock 1.00 mm housings and opens laid out, with its jumper folded', async () => {
+    const { demoDoc } = await import('../src/demo')
+    const d = demoDoc()
+    expect(d.connectors).toHaveLength(7)
+    for (const c of d.connectors) {
+      const style = d.styles.find(s => s.id === c.style)!
+      expect(style.family).toBe('Pico-Lock 1.00')
+      expect(style.image, c.id).toBeTruthy()
+      expect(c.pos).toBeDefined()
+    }
+    expect(new Set(d.styles.map(s => s.pincount))).toEqual(new Set([2, 3, 4, 5, 6]))
+    expect(d.topology.segments.find(s => s.id === 'S10')!.fold).toBeDefined()
+    const boxes = housings(d)
+    for (const s of d.topology.segments) expect(segPath(d, s, 4, boxes), s.id).toBeTruthy()
+  })
+})

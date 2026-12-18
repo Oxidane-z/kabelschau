@@ -128,6 +128,65 @@ export function softenLeg(points: Pos[], boxes: Bounds[], clearance: number): Po
   return pts
 }
 
+/** Does the straight line from `p` to `q` pass through the inside of `box`? */
+function crosses(p: Pos, q: Pos, [l, t, r, b]: Bounds): boolean {
+  let from = 0, to = 1
+  for (const [at, d, lo, hi] of [[p[0], q[0] - p[0], l, r], [p[1], q[1] - p[1], t, b]]) {
+    if (Math.abs(d) < 1e-9) { if (at <= lo || at >= hi) return false; continue }
+    const u = (lo - at) / d, v = (hi - at) / d
+    from = Math.max(from, Math.min(u, v)); to = Math.min(to, Math.max(u, v))
+  }
+  return to - from > 1e-6
+}
+
+/** A way round found on the grid, laid as a wire would lie along it. The grid's way says which
+ *  side of each part the wire passes. It is then pulled taut, so it runs straight from one part's
+ *  corner to the next instead of marching round in right angles, and each turn is eased as far as
+ *  the room allows. `boxes` are the housings with the room the bundle needs already added, `held`
+ *  the same with only the room no turn may cut into. A short stub at either end stays put, so the wire still
+ *  leaves and arrives square to its ports. If it cannot be laid cleanly the squared way is kept. */
+function laid(path: Pos[], boxes: Bounds[], held: Bounds[], radius: number): Pos[] {
+  const squared = roundTurns(path, radius), pts = resample(path, 8), n = pts.length
+  // as much of the first and last straight as it has, up to a point
+  const stubOf = (a: Pos, b: Pos) => Math.min(6, Math.floor(distance(a, b) / 8))
+  const head = stubOf(path[0], path[1]), tail = stubOf(path[path.length - 2], path[path.length - 1])
+  if (head < 2 || tail < 2 || n < head + tail + 3) return squared
+  const taut = [pts[0], pts[head]]
+  for (let i = head; i < n - 1 - tail;) {
+    let j = n - 1 - tail
+    while (j > i + 1 && boxes.some(box => crosses(pts[i], pts[j], box))) j--
+    taut.push(pts[j])
+    i = j
+  }
+  taut.push(pts[n - 1])
+  // drop points in line with their neighbours, so that every one left is a turn
+  const turns = taut.filter((q, i) => !i || i === taut.length - 1 || dot(unit(taut[i - 1], q), unit(q, taut[i + 1])) < 0.9995)
+  for (const reach of [radius * 2.2, radius * 1.2, radius * 0.6, 6]) {
+    const out = [turns[0]]
+    for (let i = 1; i < turns.length - 1; i++) {
+      const a = turns[i - 1], at = turns[i], c = turns[i + 1]
+      // the stubs stay straight for a little way out of the ports
+      const r = Math.max(2, Math.min(reach, i === 1 ? distance(a, at) - 12 : distance(a, at) * 0.48, i === turns.length - 2 ? distance(at, c) - 12 : distance(at, c) * 0.48))
+      const from = step(at, unit(at, a), r), to = step(at, unit(at, c), r)
+      for (let k = 0; k <= 10; k++) {
+        const t = k / 10, u = 1 - t
+        out.push([u * u * from[0] + 2 * u * t * at[0] + t * t * to[0], u * u * from[1] + 2 * u * t * at[1] + t * t * to[1]])
+      }
+    }
+    out.push(turns[turns.length - 1])
+    const clear = (line: Pos[]) => line.every((q, i) => i < 2 || i > line.length - 3 || !held.some(box => inside(q, box)))
+    if (!clear(out)) continue
+    // A wire has no small steps in it: let what is left of the grid's even out into a slow S.
+    const even = resample(out, 6).map(q => [q[0], q[1]] as Pos), keep = 2
+    for (let round = 0; round < 24; round++) {
+      const prev = even.map(q => [q[0], q[1]] as Pos)
+      for (let i = keep; i < even.length - keep; i++) for (const k of [0, 1]) even[i][k] += ((prev[i - 1][k] + prev[i + 1][k]) / 2 - prev[i][k]) * 0.5
+    }
+    return clear(even) ? even : out
+  }
+  return squared
+}
+
 /** Prefer a natural curve for uncomplicated runs. Reject reversals, near-cusps and
  *  paths that cut across a housing. Only spend time on a grid when actually needed. */
 export function planPath(curve: Curve, smooth: Pos[], a: Pos | null, b: Pos | null, obstacles: Bounds[], width: number, stagger: number): Pos[] {
@@ -174,10 +233,10 @@ export function planPath(curve: Curve, smooth: Pos[], a: Pos | null, b: Pos | nu
       if (nearby.length !== obstacles.length && path.some(([x, y]) =>
         x < l + gap || x > r - gap || y < t + gap || y > bottom - gap)) {
         const full = detour(start, end, a, b, obstacles.map(box => inflate(box, gap)), Math.max(32, width + 20) + stagger)
-        if (full) return roundTurns(full, Math.min(46, gap * 2.4))
+        if (full) return laid(full, obstacles.map(box => inflate(box, gap)), obstacles.map(box => inflate(box, Math.min(gap, width + 3))), Math.min(46, gap * 2.4))
         continue
       }
-      return roundTurns(path, Math.min(46, gap * 2.4))
+      return laid(path, boxes, nearby.map(box => inflate(box, Math.min(gap, width + 3))), Math.min(46, gap * 2.4))
     }
   }
   // Overlapping parts can cover a port completely. Avoid loops while they are being moved.

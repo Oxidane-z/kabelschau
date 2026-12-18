@@ -5,9 +5,16 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="icon" type="image/svg+xml" href="/src/mark.svg" />
     <title>Kabelschau</title>
+    <style>
+      .splash { height: 100vh; display: grid; place-items: center; background: #f4f5f4; }
+      @media (prefers-color-scheme: dark) { .splash { background: #121416; } }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <!-- shown until the editor has loaded and takes over #root -->
+    <div id="root">
+      <div class="splash"><img src="/src/logo.svg" width="264" height="150" alt="Kabelschau" /></div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

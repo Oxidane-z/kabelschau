@@ -438,7 +438,7 @@ export function App() {
   return (
     <div className={`app${parts || list ? ' with-parts' : ''}${inspect ? ' with-inspector' : ''}`} onPointerDown={() => menu && setMenu(null)}>
       <header className="top">
-        <strong className="brand"><img src={mark} width={30} height={30} alt="" /><span>Kabelschau</span></strong>
+        <strong className="brand"><img src={mark} width={51} height={29} alt="" /><span>Kabelschau</span></strong>
         <span className="sep" />
         <input className="docname" value={doc.name} aria-label="Design name" title="Design name"
                onChange={e => store.live({ ...doc, name: e.target.value })} onFocus={store.checkpoint}

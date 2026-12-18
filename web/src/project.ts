@@ -36,7 +36,8 @@ export function addDoc(p: Project, doc: Doc, id = newId()): Project {
 export function duplicateDoc(p: Project, id: string, copy = newId()): Project {
   const h = p.hists[id]
   if (!h) return p
-  return addDoc({ ...p, current: id }, { ...h.doc, name: `${h.doc.name} copy` }, copy)
+  const { assembly: _, ...doc } = h.doc
+  return addDoc({ ...p, current: id }, { ...doc, name: `${doc.name} copy` }, copy)
 }
 
 /** Take a harness out. The editor always has one open: removing the last leaves an empty one. */

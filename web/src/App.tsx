@@ -3,6 +3,7 @@ import mark from './mark.svg'
 import yaml from 'js-yaml'
 import { demoDoc } from './demo'
 import { Harnesses } from './Harnesses'
+import { Assembly, type Summary } from './Assembly'
 import { Canvas, type Target, type Tool, type View } from './Canvas'
 import { Bottom, Inspector } from './Panels'
 import { Library } from './Library'
@@ -11,11 +12,13 @@ import { PART_MIME, type Part, Parts } from './Parts'
 import { BUILTIN, fromBuiltin, loadLibrary, refreshBuiltins, saveLibrary, withStyle } from './shelf'
 import {
   type Align, type Doc, type Pos, type Sel, PANEL_HEAD, PANEL_W, ROW, addConnector, addSegment, mapPins, mappingsFor, addNode, addSplice, align, bodySize, duplicate,
-  emptyDoc, exitOf, footprint, housings, segPath, moveBy, remove, removeMany, rotate, normalize, connectedGroups, pinConnector,
+  emptyDoc, exitOf, footprint, housings, segPath, moveBy, remove, removeMany, rotate, normalize, connectedGroups, pinConnector, packComponents,
 } from './doc'
-import { download, slug, toYaml, useDocStore, useEngine } from './store'
+import { download, projectStem, slug, toYaml, useDocStore, useEngine } from './store'
 
 const CUT_COLS = ['wire', 'signal', 'color', 'awg', 'cable', 'from', 'to', 'length_mm', 'cut_mm', 'route'] as const
+const cell = (v: unknown) => { const s = v == null ? '' : String(v); return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s }
+const message = (error: unknown) => String(error).trim().split('\n').at(-1)?.replace(/^ValueError: /, '') ?? 'Could not process networks.'
 
 type MenuItem = { label: string; keys?: string; danger?: boolean; run: () => void } | null
 
@@ -70,6 +73,8 @@ export function App() {
   const store = useDocStore()
   const { doc } = store
   const engine = useEngine(doc)
+  const [summary, setSummary] = useState<Summary | null>(null)
+  const [busy, setBusy] = useState('')
   const [sel, setSelState] = useState<Sel>(null)
   const [multi, setMultiState] = useState<string[]>([])   // two or more connectors / nodes selected together
   const setSel = (s: Sel) => { setSelState(s); setMultiState([]) }
@@ -295,7 +300,7 @@ export function App() {
   }
   const lineUp = (how: Align) => store.commit(align(doc, multi, how))
   const selectAll = () => setMulti([...doc.connectors, ...doc.topology.nodes].map(x => x.id))
-  const save = () => download(`${slug(doc.name)}.yaml`, toYaml(doc), 'text/yaml')
+  const save = () => download(`${projectStem(doc)}.yaml`, toYaml(doc), 'text/yaml')
   /** Select something and put the cursor in the field you most likely want to type in. */
   const open = (s: NonNullable<Sel>) => {
     setSel(s)
@@ -360,6 +365,8 @@ export function App() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented) return
+      if (busy) return
+      if (summary) { if (e.key === 'Escape') setSummary(null); return }
       if (library || help) {
         if (e.key === 'Escape') { setLibrary(false); setHelp(false) }
         return
@@ -408,29 +415,65 @@ export function App() {
   })
 
   const onImport = async (files: File[]) => {
-    for (const [i, f] of files.entries()) {
+    const docs: Doc[] = []
+    setBusy('Opening designs…')
+    for (const f of files) {
       try {
         // Resolve catalogue pictures before layout. Their dimensions and exit sides
         // can differ from the plain housings in a converted cable list.
-        const raw = yaml.load(await f.text()) as Partial<Doc> | null
+        let raw = yaml.load(await f.text()) as Partial<Doc> | null
+        if (raw?.cables?.length && !raw.topology && !raw.kabelschau) {
+          // A v1 file normally keeps its connector library alongside it. Supply
+          // the catalogue's pin counts when only the cable list was selected.
+          const styles = [...BUILTIN.map(({ id, pincount }) => ({ id, pincount })), ...(raw.styles ?? [])]
+          raw = await engine.task<Doc>('convert', { source: { ...raw, styles }, name: raw.name || f.name.replace(/\.ya?ml$/i, '') })
+        }
         const updated = Array.isArray(raw?.styles)
           ? await refreshBuiltins({ ...emptyDoc(), styles: raw.styles.filter(s => s?.id) }).catch(() => null)
           : null
         const next = normalize(updated ? { ...raw, styles: updated.styles } : raw)
-        if (i === 0) openDoc(next); else store.add(next)
+        docs.push(next)
       } catch (err) {
-        say(`Could not read ${f.name}: ${err instanceof Error ? err.message.split('\n')[0] : err}`)
+        say(`Could not read ${f.name}: ${message(err)}`)
       }
     }
+    try {
+      if (docs.length === 1) openDoc(docs[0])
+      else if (docs.length) store.addBatch(docs)
+      if (docs.some(d => d.assembly || d.topology.segments.some(s => s.network))) setList(true)
+    } catch (e) { say(message(e)) }
+    finally { setBusy('') }
+  }
+
+  const networkCount = new Set(doc.topology.segments.map(s => s.network).filter(Boolean)).size
+  const networkAction = doc.assembly ? 'Assembly summary' : networkCount > 1 ? `Split into ${networkCount} networks` : ''
+  const networks = async () => {
+    setBusy(doc.assembly ? 'Checking all networks…' : 'Creating independent projects…')
+    try {
+      if (doc.assembly) {
+        const members = store.members.map(({ doc }) => ({ ...doc, styles: doc.styles.map(({ image, ...s }) => s) }))
+        setSummary(await engine.task<Summary>('summary', members))
+      } else {
+        const children = await engine.task<Doc[]>('split', doc)
+        store.addBatch(children.map(d => packComponents(normalize(d))))
+        setList(true)
+        say(`Created ${children.length} projects. The original remains a separate snapshot.`)
+      }
+    } catch (e) { say(message(e)) }
+    finally { setBusy('') }
+  }
+
+  const combinedCsv = (report: Summary) => {
+    const rows = report.networks.flatMap(n => n.cuts.map(r => [cell(n.network), ...CUT_COLS.map(k => cell(r[k]))].join(',')))
+    download(`${slug(report.name)}-assembly.csv`, ['network,' + CUT_COLS.join(','), ...rows].join('\n') + '\n', 'text/csv')
   }
 
   const exportCsv = () => {
     if (engine.error || engine.state === 'failed') return say('The cut list is unavailable. Check Problems for details.')
     if (!engine.report || engine.stale) return say('Still checking the wiring. Try again when the check finishes.')
     if (engine.report.issues.some(i => i.level === 'error')) return say('Resolve the errors in Problems before exporting the cut list.')
-    const cell = (v: unknown) => { const s = v == null ? '' : String(v); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s }
     const rows = engine.report.cut_list.map(r => CUT_COLS.map(c => cell(r[c])).join(','))
-    download(`${slug(doc.name)}-cutlist.csv`, [CUT_COLS.join(','), ...rows].join('\n') + '\n', 'text/csv')
+    download(`${projectStem(doc)}-cutlist.csv`, [CUT_COLS.join(','), ...rows].join('\n') + '\n', 'text/csv')
   }
 
   // The manufacturing drawing: saved as an SVG file, or opened in a new tab to print (or save as PDF).
@@ -439,7 +482,7 @@ export function App() {
     const tab = print ? window.open('', '_blank') : null      // opened now, while the click still allows it
     try {
       const svg = await engine.draw(doc)
-      if (!print) return download(`${slug(doc.name)}-drawing.svg`, svg, 'image/svg+xml')
+      if (!print) return download(`${projectStem(doc)}-drawing.svg`, svg, 'image/svg+xml')
       if (!tab) return say('The browser blocked the print window. Allow pop-ups for this page, or save the SVG instead.')
       tab.document.write(`<!doctype html><title>${doc.name.replace(/[<&]/g, '')}</title><style>@page{margin:8mm}body{margin:0}svg{width:100%;height:auto}</style>${svg}`)
       tab.document.close()
@@ -479,6 +522,7 @@ export function App() {
           { label: 'New harness', run: newHarness },
           { label: 'Open…', keys: 'Ctrl+O', run: () => file.current?.click() },
           { label: 'Save as YAML', keys: 'Ctrl+S', run: save },
+          ...(networkAction ? [{ label: networkAction, run: networks }] : []),
           null,
           { label: 'Load the demo harness', run: () => openDoc(demoDoc()) },
         ]} />
@@ -509,6 +553,7 @@ export function App() {
         <button onClick={() => setLibrary(true)} title="Connector library: pictures, pin positions, part numbers" aria-label="Connector library"><Icon name="library" /></button>
       </nav>
       {list && <Harnesses items={store.harnesses} current={store.current} onSelect={store.select} onNew={newHarness}
+                          action={networkAction} onAction={networks}
                           onOpen={() => file.current?.click()} onRename={store.rename} onDuplicate={store.duplicate}
                           onRemove={removeHarness} onMove={store.move} onClose={() => setList(false)} />}
       {parts && <Parts doc={doc} mine={mine} onAdd={p => void place(p)} onManage={() => setLibrary(true)} onClose={() => setParts(false)} />}
@@ -582,6 +627,13 @@ export function App() {
           <p className="muted">Wire routes and lengths are worked out from the segments; problems are listed bottom left.</p>
         </aside>
       )}
+      {busy && <div className="modal-back"><div className="toast" role="status">{busy}</div></div>}
+      {summary && <Assembly report={summary} close={() => setSummary(null)} download={() => combinedCsv(summary)}
+        open={network => {
+          const item = store.members.find(m => m.doc.assembly?.network === network)
+          if (item) store.select(item.id)
+          setSummary(null)
+        }} />}
       {library && <Library doc={doc} commit={store.commit} onClose={() => setLibrary(false)} say={say} mine={mine} setMine={setMine} />}
     </div>
   )

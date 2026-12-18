@@ -36,6 +36,7 @@ export interface Cable { id: string; type?: string; shield?: boolean; twisted?: 
 export interface Doc {
   kabelschau: 2
   name: string
+  assembly?: { id: string; name: string; network: string; networks: string[] }
   styles: Style[]
   connectors: Connector[]
   topology: { nodes: TNode[]; segments: Segment[] }
@@ -896,9 +897,14 @@ export function normalize(raw: unknown): Doc {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
   const topo = (r.topology && typeof r.topology === 'object' ? r.topology : {}) as Record<string, unknown>
   const pendingFolds = new Map<string, FoldHint>()
+  const assembly = r.assembly as Doc['assembly']
+  if (assembly != null && (typeof assembly.id !== 'string' || !assembly.id || typeof assembly.name !== 'string'
+    || !Array.isArray(assembly.networks) || !assembly.networks.every(n => typeof n === 'string')
+    || !assembly.networks.includes(assembly.network))) throw new Error('Invalid assembly membership.')
   const doc: Doc = {
     kabelschau: 2,
     name: String(r.name ?? 'Untitled harness'),
+    ...(assembly ? { assembly } : {}),
     styles: list(r.styles) as Style[],
     connectors: list(r.connectors).map(c => ({ ...c, id: String(c.id) })) as Connector[],
     topology: {
@@ -953,7 +959,7 @@ export function connectedGroups(doc: Doc): string[][] {
 }
 
 /** Pack independent diagrams by their actual extents, including tall headers and folds. */
-function packComponents(doc: Doc): Doc {
+export function packComponents(doc: Doc): Doc {
   const components = connectedGroups(doc)
   if (components.length < 2) return doc
   const rects = housings(doc)

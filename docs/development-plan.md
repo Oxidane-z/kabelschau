@@ -1,5 +1,14 @@
 # Editor development plan
 
+## System network projects
+
+- [x] Reuse the CLI system grouping in the editor and preserve network membership on conversion.
+- [x] Split MOVE-IIIa into seven independent projects with local histories and separate files.
+- [x] Check the browser and CLI assembly CSV against the whole design. The 220 records match.
+  Known cuts total 25,182.8 mm. Four CDH wires and ten PL SB wires lack lengths.
+- Next, support exporting all edited projects in one archive and comparing a current assembly
+  against the original snapshot. Keep separate versions of the same network out of totals.
+
 ## Dense layout checkpoint
 
 - Import unplaced designs with catalogue dimensions and group runs by physical connectivity.

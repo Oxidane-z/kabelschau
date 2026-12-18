@@ -9,6 +9,8 @@ interface Props {
   onSelect: (id: string) => void
   onNew: () => void
   onOpen: () => void
+  action: string
+  onAction: () => void
   onRename: (id: string, name: string) => void
   onDuplicate: (id: string) => void
   onRemove: (id: string) => void
@@ -18,7 +20,7 @@ interface Props {
 
 const count = (n: number, what: string) => `${n} ${what}${n === 1 ? '' : 's'}`
 
-export function Harnesses({ items, current, onSelect, onNew, onOpen, onRename, onDuplicate, onRemove, onMove, onClose }: Props) {
+export function Harnesses({ items, current, onSelect, onNew, onOpen, onRename, onDuplicate, onRemove, onMove, onClose, action, onAction }: Props) {
   const [editing, setEditing] = useState<string | null>(null)
   const [dragged, setDragged] = useState<string | null>(null)
   const finish = (id: string, value: string) => {
@@ -34,6 +36,7 @@ export function Harnesses({ items, current, onSelect, onNew, onOpen, onRename, o
         <button className="ghost icon-only" onClick={onNew} title="New harness" aria-label="New harness"><Icon name="plus" size={16} /></button>
         <button className="ghost icon-only" onClick={onClose} title="Hide harnesses (L)" aria-label="Hide harnesses"><Icon name="close" size={16} /></button>
       </header>
+      {action && <button className="network-action" onClick={onAction}>{action}</button>}
       <ul className="hl" role="listbox" aria-label="Harnesses">
         {items.map(h => (
           <li key={h.id} role="option" aria-selected={h.id === current}

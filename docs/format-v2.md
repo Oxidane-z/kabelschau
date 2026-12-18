@@ -132,6 +132,23 @@ connectors have positions, the editor resolves the hint into a single `fold: [x,
 It also reads older conversions with `fold: true`, `fold: up` or `fold: down` directly.
 Moving or removing a fold does not change `length_mm` or the wire's route.
 
+## Network projects
+
+Conversion assigns each segment a `network` from the same grouping as `kabelschau list`.
+Cable endpoints sharing system names form a network, named after its busiest endpoint.
+This keeps separate plugs on the same board together. A physical connector shared between
+different networks blocks a split until the conflicting endpoint names are resolved.
+
+`convert --split-dir` writes independent v2 designs alongside the requested whole file.
+Each child carries `assembly` metadata with a shared `id`, assembly `name`, original `network`
+and expected `networks`. Keep that metadata when saving edits. Repeated splits receive separate
+assembly IDs. The editor detaches duplicates so they cannot silently increase the totals.
+
+Summaries use only the child designs. They recalculate routes and allowances within each
+network, then concatenate the cut lists with a leading `network` column. Unknown cut lengths
+stay blank and are counted separately. Missing projects prevent full export. Duplicate or
+mixed assembly members are rejected. The original whole file is unchanged by child edits.
+
 ## Not in the format yet
 
 - Terminals, seals and other parts per pin (a bill of materials).

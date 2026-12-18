@@ -82,6 +82,28 @@ npm run dev
 The first load fetches Pyodide (about 10 MB) from jsDelivr; validation and the cut list appear once
 it is up. Editing, opening and saving YAML work without it; the drawing needs it.
 
+### Independent network projects
+
+Open a v1 cable list or a newly converted whole design. In **Harnesses** (L), click **Split into
+7 networks** for MOVE-IIIa. The original remains a snapshot. Each network has its own canvas,
+undo history and YAML file. In any child, open **Assembly summary** to recalculate totals from
+the current projects, switch networks or download **Combined CSV**. Conversion, splitting and
+summaries use the Python engine. Previously converted files without network labels need the
+original cable list for splitting.
+
+To keep an editable directory on disk, run these commands from the repository root.
+
+```
+kabelschau convert examples/move-iiia/cables.yaml --name MOVE-IIIa -o whole.yaml --split-dir networks
+kabelschau summary networks -o combined.csv
+```
+
+Use an empty output directory. You can open all seven network files together in the editor.
+Save edited networks back to their respective files before running the CLI summary again.
+See [network membership and totals](docs/format-v2.md#network-projects).
+
+### Canvas controls
+
 Press `/` to search Parts by family, model or part number. Filter by pin count, then drag two
 connectors onto the canvas. Drag from one pin to the other to add a wire. If neither connector
 belongs to a segment yet, the editor also creates the first segment. Double-click its label to

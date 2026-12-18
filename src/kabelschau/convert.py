@@ -27,7 +27,9 @@ def v1_to_v2(doc: dict, styles: list | None = None, name: str = "harness") -> di
                   if isinstance(s, dict) and s.get("id")]
     style_by_id = {s["id"]: s for s in style_list}
     conn_defs = {c["id"]: c for c in (doc.get("connectors") or []) if isinstance(c, dict) and c.get("id")}
-    pinout = model.aggregate_pinout(list(doc.get("cables") or []), name, conn_defs, style_by_id)
+    cables = list(doc.get("cables") or [])
+    groups = {id(c): network for network, members in model.networks(cables).items() for c in members}
+    pinout = model.aggregate_pinout(cables, name, conn_defs, style_by_id)
 
     cid = {c["cref"]: _safe_id(c["cref"]) for c in pinout["connectors"]}
     used_styles: list = []
@@ -50,7 +52,8 @@ def v1_to_v2(doc: dict, styles: list | None = None, name: str = "harness") -> di
     for link in pinout["links"]:
         cable = link["cable"]
         cable_id = str(cable.get("id", "?"))
-        seg = {"id": cable_id, "between": [cid[link["from_cref"]], cid[link["to_cref"]]]}
+        seg = {"id": cable_id, "between": [cid[link["from_cref"]], cid[link["to_cref"]]],
+               "network": groups[id(cable)]}
         if cable.get("length_mm") is not None:
             seg["length_mm"] = cable["length_mm"]
         for k in _SEGMENT_KEYS:

@@ -9,7 +9,20 @@ import { distances, offsetPath, settle } from '../src/routing'
 import { addDoc, duplicateDoc, edit as editProject, moveDoc, projectOf, removeDoc, selectDoc } from '../src/project'
 import { joinRuns } from '../src/Canvas'
 import { laneOrder } from '../src/lanes'
-import { fromYaml, toYaml } from '../src/store'
+import { fromYaml, toYaml, projectStem } from '../src/store'
+
+describe('network projects', () => {
+  it('keeps assembly membership on save, separates similar filenames and detaches duplicates', () => {
+    const networks = ['Solar Y +', 'Solar Y -']
+    const docs = networks.map(network => ({ ...emptyDoc(), name: network,
+      assembly: { id: 'a', name: 'Satellite', network, networks } }))
+    expect(docs.map(projectStem)).toEqual(['01-Solar_Y', '02-Solar_Y'])
+    expect(fromYaml(toYaml(docs[0])).assembly).toEqual(docs[0].assembly)
+    const p = duplicateDoc(projectOf([['a', docs[0]]]), 'a', 'b')
+    expect(p.hists.b.doc.assembly).toBeUndefined()
+    expect(p.hists.a.doc.assembly).toEqual(docs[0].assembly)
+  })
+})
 
 /** J1 on the left, a branch node, J2 above and J3 below it on the right. */
 function fork(j2: Pos = [600, 0], j3: Pos = [600, 400]): Doc {

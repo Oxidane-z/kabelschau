@@ -126,17 +126,56 @@ def _cmd_draw(args) -> int:
 
 def _cmd_convert(args) -> int:
     import yaml
+    from .assembly import split_networks
     from .convert import v1_to_v2
     src = Path(args.harness)
     doc = yaml.safe_load(src.read_text(encoding="utf-8")) or {}
     lib = Path(args.connectors) if args.connectors else src.parent / "connectors.yaml"
     styles = (yaml.safe_load(lib.read_text(encoding="utf-8")) or {}).get("styles") if lib.exists() else None
     v2 = v1_to_v2(doc, styles, args.name or src.stem)
+    if args.split_dir:
+        parts = split_networks(v2)
+        directory = Path(args.split_dir)
+        if Path(args.out).resolve().parent == directory.resolve():
+            raise ValueError("Keep the whole design outside the network directory.")
+        if directory.exists() and any(directory.iterdir()):
+            raise ValueError("Choose an empty split directory to avoid overwriting network edits.")
+        directory.mkdir(parents=True, exist_ok=True)
+        for i, part in enumerate(parts, 1):
+            # The two solar panels have identical slugs.
+            dest = directory / ("%02d-%s.yaml" % (i, slug(part["name"])))
+            _write_text(dest, yaml.safe_dump(part, allow_unicode=True, sort_keys=False,
+                                            default_flow_style=None, width=110))
+        print("wrote %d network projects to %s" % (len(parts), directory))
     _write_text(Path(args.out), yaml.safe_dump(
         v2, allow_unicode=True, sort_keys=False, default_flow_style=None, width=110))
     d = Design(v2)
     print("wrote %s: %d connectors, %d segments, %d wires; %d error(s), %d warning(s)"
           % (args.out, len(d.connectors), len(d.segments), len(d.wires), len(d.errors), len(d.warnings)))
+    return 0
+
+
+def _cmd_summary(args) -> int:
+    import yaml
+    from .assembly import summarize
+    files = sorted(p for p in Path(args.directory).iterdir() if p.suffix.lower() in (".yaml", ".yml"))
+    report = summarize([yaml.safe_load(p.read_text(encoding="utf-8")) for p in files])
+    if report["missing"]:
+        raise ValueError("Missing networks: " + ", ".join(report["missing"]))
+    networks = report["networks"]
+    for row in networks:
+        print("%-28s %3d connectors  %3d segments  %3d wires  %g mm known  %d unknown"
+              % tuple(row[k] for k in ("network", "connectors", "segments", "wires", "known_mm", "unknown")))
+    print("%s: %d networks, %d wires, %g mm known, %d unknown"
+          % (report["name"], len(networks), sum(r["wires"] for r in networks),
+             sum(r["known_mm"] for r in networks), sum(r["unknown"] for r in networks)))
+    if args.out:
+        with open(args.out, "w", encoding="utf-8", newline="") as out:
+            writer = csv.DictWriter(out, fieldnames=("network",) + _CUT_COLS)
+            writer.writeheader()
+            for row in networks:
+                for cut in row["cuts"]:
+                    writer.writerow(dict(cut, network=row["network"]))
     return 0
 
 
@@ -189,7 +228,13 @@ def main(argv: list[str] | None = None) -> int:
     v.add_argument("--connectors", help="connector style library (default: connectors.yaml next "
                                         "to the harness file, if present)")
     v.add_argument("--name", help="design name (default: the input file's stem)")
+    v.add_argument("--split-dir", help="also save independent designs by system network in an empty directory")
     v.set_defaults(fn=_cmd_convert)
+
+    summary = sub.add_parser("summary", help="recalculate an assembly from its network projects")
+    summary.add_argument("directory", help="directory containing the split YAML files")
+    summary.add_argument("-o", "--out", help="write the combined cut list as CSV")
+    summary.set_defaults(fn=_cmd_summary)
 
     args = ap.parse_args(argv)
     try:

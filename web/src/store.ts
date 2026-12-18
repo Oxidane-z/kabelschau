@@ -82,6 +82,30 @@ export function useDocStore() {
   })
   const select = useCallback((id: string) => setProject(p => selectDoc(p, id)), [])
   const add = useCallback((doc: Doc) => setProject(p => addDoc(p, doc)), [])
+  // Persist every child, including projects never selected. Roll back an incomplete batch.
+  const addBatch = (docs: Doc[]) => {
+    let next = latest.current
+    const ids: string[] = []
+    try {
+      for (const doc of docs) {
+        next = addDoc(next, doc)
+        const id = next.current
+        if (!write(id, next.hists[id].doc)) throw new Error('Insufficient browser storage for these networks.')
+        ids.push(id)
+      }
+      if (!ids.length) return
+      next = selectDoc(next, ids[0])
+      localStorage.setItem(PROJECT, JSON.stringify({ order: next.order, current: next.current }))
+    } catch (error) {
+      for (const id of ids) localStorage.removeItem(docKey(id))
+      throw error
+    }
+    setProject(next)
+  }
+  const members = hist.doc.assembly ? project.order.flatMap(id => {
+    const doc = project.hists[id].doc
+    return doc.assembly?.id === hist.doc.assembly!.id ? [{ id, doc }] : []
+  }) : []
   const duplicate = useCallback((id: string) => setProject(p => duplicateDoc(p, id)), [])
   const move = useCallback((id: string, to: string) => setProject(p => moveDoc(p, id, to)), [])
   const rename = useCallback((id: string, name: string) => setProject(p => edit(p, h =>
@@ -92,7 +116,7 @@ export function useDocStore() {
   }, [])
 
   return { doc: hist.doc, saveState, commit, checkpoint, live, undo, redo, canUndo: hist.past.length > 0, canRedo: hist.future.length > 0,
-           harnesses, current: project.current, select, add, duplicate, move, rename, discard }
+           harnesses, current: project.current, select, add, addBatch, members, duplicate, move, rename, discard }
 }
 
 export type EngineState = 'loading' | 'ready' | 'failed'
@@ -102,22 +126,22 @@ export type EngineState = 'loading' | 'ready' | 'failed'
 export function useEngine(doc: Doc) {
   const worker = useRef<Worker | null>(null)
   const seq = useRef(0)
-  const drawSeq = useRef(0)
+  const requestId = useRef(0)
   const [state, setState] = useState<EngineState>('loading')
   const [error, setError] = useState('')
   const [report, setReport] = useState<Report | null>(null)
   const [stale, setStale] = useState(true)
-  const drawings = useRef(new Map<number, { ok: (svg: string) => void; fail: (e: Error) => void }>())
+  const pending = useRef(new Map<number, { ok: (data: string) => void; fail: (e: Error) => void }>())
 
   useEffect(() => {
     const w = new Worker(new URL('./engine.worker.ts', import.meta.url), { type: 'module' })
     worker.current = w
     w.onmessage = e => {
       const m = e.data
-      if (m.drawn !== undefined) {
-        const d = drawings.current.get(m.drawn)
-        drawings.current.delete(m.drawn)
-        if (m.svg) d?.ok(m.svg); else d?.fail(new Error(m.error))
+      if (m.result !== undefined) {
+        const d = pending.current.get(m.result)
+        pending.current.delete(m.result)
+        if (m.data) d?.ok(m.data); else d?.fail(new Error(m.error))
       }
       else if (m.ready) setState('ready')
       else if (m.fatal) { setState('failed'); setError(m.fatal) }
@@ -127,7 +151,11 @@ export function useEngine(doc: Doc) {
         setStale(false)
       }
     }
-    w.onerror = e => { setState('failed'); setError(e.message || 'engine worker failed to start') }
+    w.onerror = e => {
+      setState('failed'); setError(e.message || 'engine worker failed to start')
+      for (const d of pending.current.values()) d.fail(new Error('Engine unavailable'))
+      pending.current.clear()
+    }
     return () => w.terminate()
   }, [])
 
@@ -140,14 +168,17 @@ export function useEngine(doc: Doc) {
     return () => clearTimeout(t)
   }, [input])
 
-  /** The manufacturing drawing of a document, as SVG text (drawn by the Python code). */
-  const draw = useCallback((d: Doc) => new Promise<string>((ok, fail) => {
-    const id = --drawSeq.current
-    drawings.current.set(id, { ok, fail })
-    worker.current?.postMessage({ seq: id, doc: forEngine(d), draw: new Date().toISOString().slice(0, 10) })
-  }), [])
+  const request = (doc: string, op?: string) => new Promise<string>((ok, fail) => {
+    if (!worker.current || state === 'failed') return fail(new Error('Engine unavailable'))
+    const id = --requestId.current
+    pending.current.set(id, { ok, fail })
+    worker.current.postMessage({ seq: id, doc, op, draw: op ? undefined : new Date().toISOString().slice(0, 10) })
+  })
+  const draw = (d: Doc) => request(forEngine(d))
+  const task = async <T>(op: 'convert' | 'split' | 'summary', data: unknown): Promise<T> =>
+    JSON.parse(await request(JSON.stringify(data), op))
 
-  return { state, error, report, stale, draw }
+  return { state, error, report, stale, draw, task }
 }
 
 /** The document as the engine needs it: without the pictures, which it ignores and which are large. */
@@ -164,7 +195,8 @@ const forEngine = (doc: Doc): string =>
 export function toYaml(doc: Doc): string {
   const part = (key: keyof Doc, flowLevel: number) =>
     yaml.dump({ [key]: doc[key] }, { flowLevel, lineWidth: 160, noRefs: true })
-  return [part('kabelschau', -1), part('name', -1), part('styles', 2), part('connectors', 2),
+  return [part('kabelschau', -1), part('name', -1), ...(doc.assembly ? [part('assembly', 2)] : []),
+          part('styles', 2), part('connectors', 2),
           part('topology', 3), part('splices', 2), ...(doc.cables?.length ? [part('cables', 2)] : []),
           ...(doc.allowance && Object.keys(doc.allowance).length ? [part('allowance', 2)] : []), part('wires', 2)].join('')
 }
@@ -180,3 +212,9 @@ export function download(name: string, text: string, type = 'text/plain') {
 }
 
 export const slug = (s: string) => s.replace(/[^A-Za-z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'harness'
+
+/** Match CLI numbering even for distinct names with the same slug, such as Y+ and Y-. */
+export function projectStem(doc: Doc): string {
+  const index = doc.assembly?.networks.indexOf(doc.assembly.network) ?? -1
+  return (index < 0 ? '' : String(index + 1).padStart(2, '0') + '-') + slug(doc.name)
+}

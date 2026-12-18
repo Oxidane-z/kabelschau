@@ -1,0 +1,95 @@
+"""Split a network-labelled design without renumbering wires or losing topology."""
+from __future__ import annotations
+
+from uuid import uuid4
+
+from .design import Design
+
+
+def split_networks(doc: dict) -> list[dict]:
+    if doc.get("assembly"):
+        raise ValueError("This design is already a network project.")
+    design = Design(doc)
+    if design.errors:
+        raise ValueError(str(design.errors[0]))
+    owners = {}
+
+    def claim(key, network):
+        if owners.setdefault(key, network) != network:
+            raise ValueError("Cannot split shared endpoint %s across system networks." % key)
+
+    groups = {}
+    for s in doc["topology"]["segments"]:
+        network = str(s.get("network") or "").strip()
+        if not network:
+            raise ValueError("Missing system network. Reconvert the original cable list.")
+        groups.setdefault(network, []).append(s)
+        for node in s["between"]:
+            claim(str(node), network)
+    if len(groups) < 2:
+        raise ValueError("This design has fewer than two system networks.")
+    if set(design.nodes) - owners.keys():
+        raise ValueError("Assign all connectors and branch nodes to a network before splitting.")
+    for s in doc.get("splices", []):
+        claim(str(s["id"]), owners[str(s["at"])])
+
+    wires = {name: [] for name in groups}
+    cable_owner = {}
+    for raw, wire in zip(doc["wires"], design.wires):
+        name = owners[wire["_from"]["node"]]
+        cable = raw.get("cable")
+        if cable and cable_owner.setdefault(str(cable), name) != name:
+            raise ValueError("Cable %s crosses system networks." % cable)
+        wires[name].append(dict(raw, id=wire["id"]))
+    if len(design.wires) != len(doc["wires"]):
+        raise ValueError("Cannot split unresolved wires.")
+    if any(str(c["id"]) not in cable_owner for c in doc.get("cables", [])):
+        raise ValueError("Assign each cable to a network before splitting.")
+
+    assembly = {"id": uuid4().hex, "name": doc.get("name", "Assembly"), "networks": sorted(groups)}
+    result = []
+    for name in sorted(groups):
+        def members(items):
+            return [item for item in items if owners[str(item["id"])] == name]
+
+        connectors = members(doc["connectors"])
+        styles = {c.get("style") for c in connectors}
+        part = dict(doc, name=name, assembly=dict(assembly, network=name),
+                    connectors=connectors, styles=[s for s in doc.get("styles", []) if s["id"] in styles],
+                    topology={"nodes": members(doc["topology"].get("nodes", [])), "segments": groups[name]},
+                    splices=members(doc.get("splices", [])), wires=wires[name])
+        if "cables" in doc:
+            part["cables"] = [c for c in doc["cables"] if cable_owner[str(c["id"])] == name]
+        check = Design(part)
+        if check.errors:
+            raise ValueError(str(check.errors[0]))
+        result.append(part)
+    return result
+
+
+def summarize(docs: list[dict]) -> dict:
+    """Recalculate the current projects. Local wire IDs are scoped by network."""
+    if not docs or any(not isinstance(d, dict) or not isinstance(d.get("assembly"), dict) for d in docs):
+        raise ValueError("Select network projects from the same assembly.")
+    meta = docs[0]["assembly"]
+    if not meta.get("id") or not meta.get("name") or not isinstance(meta.get("networks"), list):
+        raise ValueError("Invalid assembly metadata.")
+    expected = set(meta["networks"])
+    rows = {}
+    for doc in docs:
+        info = doc.get("assembly") or {}
+        name = info.get("network")
+        if info.get("id") != meta["id"] or name not in expected or set(info.get("networks") or []) != expected:
+            raise ValueError("Projects belong to different assemblies.")
+        if name in rows:
+            raise ValueError("Duplicate network: %s. Keep only one copy in the assembly." % name)
+        d = Design(doc)
+        if d.errors:
+            raise ValueError("%s: %s" % (name, d.errors[0]))
+        cuts = d.cut_list()
+        rows[name] = dict(network=name, name=d.name, connectors=len(d.connectors),
+                          segments=len(d.segments), wires=len(cuts),
+                          known_mm=round(sum(r["cut_mm"] or 0 for r in cuts), 4),
+                          unknown=sum(r["cut_mm"] is None for r in cuts), cuts=cuts)
+    return dict(name=meta["name"], networks=[rows[n] for n in sorted(rows)],
+                missing=sorted(expected - rows.keys()))

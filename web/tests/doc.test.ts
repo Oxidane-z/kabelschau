@@ -324,6 +324,35 @@ describe('folds', () => {
     const d = setFold(pair(), 'S1', [150, 200])
     expect(fromYaml(toYaml(d)).topology.segments[0].fold).toEqual([150, 200])
   })
+  it('resolves old fold flags and conversion hints after layout and keeps the result on reload', () => {
+    for (const [field, value] of [['fold', true], ['fold', 'up'], ['fold', 'down'],
+      ['fold_hint', 'auto'], ['fold_hint', 'up'], ['fold_hint', 'down']] as const) {
+      const d = normalize({
+        connectors: [{ id: 'J1' }, { id: 'J2' }],
+        topology: { segments: [{ between: ['J1', 'J2'], length_mm: 250, [field]: value }] },
+      })
+      const s = d.topology.segments[0]
+      expect(s.fold).toHaveLength(2)
+      expect(s.fold!.every(Number.isFinite)).toBe(true)
+      if (value === 'up') expect(s.fold![1]).toBeLessThan(0)
+      if (value === 'down') expect(s.fold![1]).toBeGreaterThan(0)
+      expect(segPath(d, s, 4)!.flat().every(Number.isFinite)).toBe(true)
+      expect(s).not.toHaveProperty('fold_hint')
+      expect(fromYaml(toYaml(d)).topology.segments[0]).toEqual(s)
+      const removed = fromYaml(toYaml(setFold(d, s.id, null))).topology.segments[0]
+      expect(removed.fold).toBeUndefined()
+      expect(removed.length_mm).toBe(250)
+    }
+  })
+  it('handles saved positions, ignores invalid folds and preserves explicit coordinates', () => {
+    const d = pair(), seg = d.topology.segments[0]
+    const read = (fold: unknown) => normalize({ ...d, topology: { segments: [{ ...seg, fold }] } })
+    for (const flag of [false, null, 'invalid', [42], ['2', 4], [Infinity, 4], [NaN, 0], [1, 2, 3]]) {
+      expect(read(flag).topology.segments[0].fold).toBeUndefined()
+    }
+    expect(read(true).topology.segments[0].fold).toEqual(setFold(d, seg.id).topology.segments[0].fold)
+    expect(read([0, -40.5]).topology.segments[0].fold).toEqual([0, -40.5])
+  })
 })
 
 describe('several harnesses', () => {

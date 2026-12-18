@@ -80,7 +80,8 @@ More than two wires on one pin is a warning.
 
 **Cables.** Wires with the same `cable` are the cores of one multi-core cable. An optional top-level
 `cables` list describes them: `{id: C1, type: "2-core 26 AWG", shield: true, twisted: true}`. The
-cores of a cable should all take the same route.
+cores of a cable should all take the same route. A core may traverse the same chain of segments
+in reverse without triggering a split warning.
 
 **Coverings.** A segment may name what goes over the bundle there: `covering: braid`. The lengths
 are totalled per covering.
@@ -117,8 +118,19 @@ routes.
 
 ## Converting a point-to-point cable list
 
-`kabelschau convert cables.yaml -o design.yaml` turns a format-1 file into a design: each cable
-becomes one segment between two connectors, each conductor one wire tagged with `cable: <id>`.
+`kabelschau convert cables.yaml -o design.yaml` creates one segment per cable. Each conductor
+has both `cable: K1` and `via: [K1]` for a source cable named K1. This keeps its length even
+when another cable connects the same pair of connectors or a shorter path crosses other runs.
+Removing `via` restores shortest-path routing.
+
+For files converted before this change, rerun the conversion on the original cable list or add
+`via` to the affected wires in the edited design. Check the route and length columns in the cut
+list before using it. Existing v2 designs can intentionally route a cable across several segments.
+
+The converter stores a legacy fold request in `fold_hint` (`auto`, `up` or `down`). Once the
+connectors have positions, the editor resolves the hint into a single `fold: [x, y]` point.
+It also reads older conversions with `fold: true`, `fold: up` or `fold: down` directly.
+Moving or removing a fold does not change `length_mm` or the wire's route.
 
 ## Not in the format yet
 

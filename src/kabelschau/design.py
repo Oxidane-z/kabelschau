@@ -327,8 +327,9 @@ class Design:
         routes_by_cable: dict = {}
         for w in self.wires:
             if w.get("cable") not in (None, ""):
-                routes_by_cable.setdefault(str(w["cable"]), set()).add(
-                    tuple(s["id"] for s in self.route(w) or []))
+                # The same chain can be specified from either end. Keep the actual route ordered.
+                route = tuple(s["id"] for s in self.route(w) or [])
+                routes_by_cable.setdefault(str(w["cable"]), set()).add(min(route, route[::-1]))
         for cid, routes in routes_by_cable.items():
             if len(routes) > 1:
                 self._issue("warning", "cable-split", cid,

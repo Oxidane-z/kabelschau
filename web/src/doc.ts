@@ -372,13 +372,15 @@ export function segPath(doc: Doc, seg: Segment, count = 0, boxes = housings(doc)
   return resample(planPath(curve, samples, exits[0], exits[1], boxes, half, stagger))
 }
 
-/** Fold a run at a point (by default half way along it as drawn), or with `null` take the fold out. */
-export function setFold(doc: Doc, id: string, at?: Pos | null): Doc {
+type FoldHint = 'auto' | 'up' | 'down'
+
+/** Place a fold at a point or near a right angle on the requested side. Pass null to remove it. */
+export function setFold(doc: Doc, id: string, at: Pos | FoldHint | null = 'auto'): Doc {
   const seg = doc.topology.segments.find(s => s.id === id)
   if (!seg) return doc
   let fold: Pos | undefined
-  if (at) fold = [Math.round(at[0]), Math.round(at[1])]
-  else if (at === undefined) {
+  if (Array.isArray(at)) fold = [Math.round(at[0]), Math.round(at[1])]
+  else if (at !== null) {
     // where the fold is at rest: a corner from which the two ends are seen at a right angle,
     // square to the page when they are not in line, and on the side the run sets off towards
     const c = segCurve(doc, seg)
@@ -387,19 +389,20 @@ export function setFold(doc: Doc, id: string, at?: Pos | null): Doc {
     const corners: Pos[] = Math.min(Math.abs(dx), Math.abs(dy)) > 40
       ? [[b[0], a[1]], [a[0], b[1]]]
       : [[mx - dy / 2, my + dx / 2], [mx + dy / 2, my - dx / 2]]
-    const towards = (q: Pos) => (q[0] - a[0]) * (a1[0] - a[0]) + (q[1] - a[1]) * (a1[1] - a[1])
-    let at = towards(corners[0]) >= towards(corners[1]) ? corners[0] : corners[1]
+    const side = at === 'up' ? -1 : at === 'down' ? 1 : 0
+    const towards = (q: Pos) => side ? side * (q[1] - my) : (q[0] - a[0]) * (a1[0] - a[0]) + (q[1] - a[1]) * (a1[1] - a[1])
+    let point = towards(corners[0]) >= towards(corners[1]) ? corners[0] : corners[1]
     // from there, to the nearest place where the legs ask for a right angle exactly
     const l1 = Math.hypot(a1[0] - a[0], a1[1] - a[1]) || 1, l2 = Math.hypot(c[2][0] - b[0], c[2][1] - b[1]) || 1
     const ta: Pos = [(a1[0] - a[0]) / l1, (a1[1] - a[1]) / l1], tb: Pos = [(c[2][0] - b[0]) / l2, (c[2][1] - b[1]) / l2]
-    const off = (q: Pos) => Math.abs(foldHeadings(a, ta, q, b, tb).asked - Math.PI / 2)
+    const off = (q: Pos) => side && towards(q) < 0 ? Infinity : Math.abs(foldHeadings(a, ta, q, b, tb).asked - Math.PI / 2)
     for (let step = 64; step >= 0.5; step /= 2) for (let again = 0; again < 8; again++) {
-      const next = ([[step, 0], [-step, 0], [0, step], [0, -step]] as Pos[]).map(([x, y]) => [at[0] + x, at[1] + y] as Pos)
-        .reduce((best, q) => (off(q) < off(best) ? q : best), at)
-      if (next === at) break
-      at = next
+      const next = ([[step, 0], [-step, 0], [0, step], [0, -step]] as Pos[]).map(([x, y]) => [point[0] + x, point[1] + y] as Pos)
+        .reduce((best, q) => (off(q) < off(best) ? q : best), point)
+      if (next === point) break
+      point = next
     }
-    fold = [Math.round(at[0]), Math.round(at[1])]
+    fold = [Math.round(point[0]), Math.round(point[1])]
   }
   const segments = doc.topology.segments.map(s => {
     if (s.id !== id) return s
@@ -793,6 +796,7 @@ const list = (v: unknown): Record<string, unknown>[] =>
 export function normalize(raw: unknown): Doc {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
   const topo = (r.topology && typeof r.topology === 'object' ? r.topology : {}) as Record<string, unknown>
+  const pendingFolds = new Map<string, FoldHint>()
   const doc: Doc = {
     kabelschau: 2,
     name: String(r.name ?? 'Untitled harness'),
@@ -801,7 +805,17 @@ export function normalize(raw: unknown): Doc {
     topology: {
       nodes: list(topo.nodes).map(n => ({ ...n, id: String(n.id) })) as TNode[],
       // ids default by position, exactly as the Python model numbers them
-      segments: list(topo.segments).map((s, i) => ({ ...s, id: String(s.id ?? `S${i + 1}`) })) as Segment[],
+      segments: list(topo.segments).map(({ fold, fold_hint, ...s }, i) => {
+        const id = String(s.id ?? `S${i + 1}`)
+        if (Array.isArray(fold) && fold.length === 2 && fold.every(Number.isFinite)) return { ...s, id, fold }
+        // Earlier converters put the v1 flag directly in fold. Consume it once, after layout.
+        const hint = fold ?? fold_hint
+        const direction = typeof hint === 'string' ? hint.trim().toLowerCase() : ''
+        if (hint === true || direction === 'auto') pendingFolds.set(id, 'auto')
+        else if (['up', 'above', 'top'].includes(direction)) pendingFolds.set(id, 'up')
+        else if (['down', 'below', 'bottom'].includes(direction)) pendingFolds.set(id, 'down')
+        return { ...s, id }
+      }) as Segment[],
     },
     splices: list(r.splices).map(s => ({ ...s, id: String(s.id), at: String(s.at) })) as Splice[],
     wires: list(r.wires).map((w, i) => ({ ...w, id: String(w.id ?? `W${i + 1}`), from: String(w.from), to: String(w.to),
@@ -810,10 +824,13 @@ export function normalize(raw: unknown): Doc {
     ...(r.allowance && typeof r.allowance === 'object' ? { allowance: r.allowance as Doc['allowance'] } : {}),
   }
   const placed = [...doc.connectors, ...doc.topology.nodes].every(x => Array.isArray(x.pos) && x.pos.length === 2)
-  if (!placed) return autoLayout(doc)
   // files from before connectors had an exit direction: turn each towards its first run
   const next = (id: string) => doc.topology.segments.find(s => s.between.includes(id))?.between.find(x => x !== id)
-  return { ...doc, connectors: doc.connectors.map(c => (!undecided(doc, c) || !next(c.id) ? c : { ...c, exit: facing(doc, c.id, next(c.id)!) })) }
+  let ready = placed
+    ? { ...doc, connectors: doc.connectors.map(c => (!undecided(doc, c) || !next(c.id) ? c : { ...c, exit: facing(doc, c.id, next(c.id)!) })) }
+    : autoLayout(doc)
+  for (const [id, hint] of pendingFolds) ready = setFold(ready, id, hint)
+  return ready
 }
 
 /** A plain left-to-right layout: each tree's first connector on the left, branches to the right,

@@ -147,16 +147,60 @@ def test_garbage_input_does_not_raise():
         Design(doc)
 
 
-def test_move_iiia_converts_without_errors():
+def test_converted_wires_follow_their_own_cable_even_when_there_is_a_shortcut():
+    def cable(cid, a, b, pin, length):
+        return {"id": cid, "from": {"cref": a}, "to": {"cref": b}, "length_mm": length,
+                "wires": [{"from_pin": pin, "to_pin": pin}]}
+
+    doc = v1_to_v2({"cables": [
+        cable("K1", "J1", "J2", 1, 100),
+        cable("K2", "J2", "J1", 2, 250),
+        cable("K3", "J1", "J3", 3, 500),
+        cable("K4", "J2", "J3", 4, 50),
+    ]})
+    d = Design(doc)
+    assert not d.errors
+    assert [(r["cable"], r["route"], r["length_mm"], r["cut_mm"]) for r in d.cut_list()] == [
+        ("K1", "K1", 100, 100), ("K2", "K2", 250, 250),
+        ("K3", "K3", 500, 500), ("K4", "K4", 50, 50),
+    ]
+    assert "empty-segment" not in _codes(d)
+
+
+def test_reversing_a_core_does_not_split_the_cable():
+    doc = _doc(wires=[{"from": "J1.1", "to": "J2.1", "cable": "C1"},
+                      {"from": "J2.2", "to": "J1.2", "cable": "C1"}])
+    d = Design(doc)
+    assert [r["route"] for r in d.cut_list()] == ["a > b", "b > a"]
+    assert "cable-split" not in _codes(d)
+
+
+def test_convert_keeps_fold_directions_separate_from_canvas_coordinates():
+    def convert_fold(value):
+        cable = {"id": "K", "from": {"cref": "J1"}, "to": {"cref": "J2"}, "fold": value}
+        return v1_to_v2({"cables": [cable]})["topology"]["segments"][0]
+
+    for fold, hint in [(True, "auto"), ("up", "up"), ("down", "down"), (False, None),
+                       ("Above", "up"), ("bottom", "down"), ([0, float("nan")], None)]:
+        seg = convert_fold(fold)
+        assert "fold" not in seg
+        assert seg.get("fold_hint") == hint
+    assert convert_fold([0, -40.5])["fold"] == [0, -40.5]
+
+
+def test_move_iiia_converts_without_errors(tmp_path):
     src = EXAMPLES / "move-iiia"
     v1 = yaml.safe_load((src / "cables.yaml").read_text(encoding="utf-8"))
-    styles = yaml.safe_load((src / "connectors.yaml").read_text(encoding="utf-8"))["styles"]
-    d = Design(v1_to_v2(v1, styles, "MOVE-IIIa"))
+    out = tmp_path / "move.yaml"
+    assert main(["convert", str(src / "cables.yaml"), "-o", str(out)]) == 0
+    d = Design.load(out)
     assert d.errors == []
     assert len(d.segments) == len(v1["cables"]) == 54
+    assert sum(s.get("fold_hint") == "auto" for s in d.segments) == 3
     assert len(d.wires) == sum(len(c.get("wires") or [{}]) for c in v1["cables"])
     by_id = {c["id"]: c for c in v1["cables"]}
     for row in d.cut_list():                                 # a wire is exactly as long as its cable
+        assert row["route"] == row["cable"]
         assert row["length_mm"] == by_id[row["cable"]].get("length_mm")
 
 

@@ -6,12 +6,13 @@ segment, with every conductor a pin-to-pin wire. Connectors shared by several ca
 """
 from __future__ import annotations
 
+import math
 import re
 
 from . import model
 from .design import FORMAT_VERSION
 
-_SEGMENT_KEYS = ("type", "twisted", "coax", "fold")     # cable-level drawing hints, kept on the segment
+_SEGMENT_KEYS = ("type", "twisted", "coax")
 
 
 def _safe_id(s: str) -> str:
@@ -55,6 +56,19 @@ def v1_to_v2(doc: dict, styles: list | None = None, name: str = "harness") -> di
         for k in _SEGMENT_KEYS:
             if cable.get(k) not in (None, ""):
                 seg[k] = cable[k]
+        # A v1 direction has no canvas coordinates until the editor lays out the connectors.
+        fold = cable.get("fold")
+        if (isinstance(fold, list) and len(fold) == 2
+                and all(type(v) in (int, float) and math.isfinite(v) for v in fold)):
+            seg["fold"] = fold
+        elif fold is True:
+            seg["fold_hint"] = "auto"
+        elif isinstance(fold, str):
+            direction = fold.strip().lower()
+            if direction in ("up", "above", "top"):
+                seg["fold_hint"] = "up"
+            elif direction in ("down", "below", "bottom"):
+                seg["fold_hint"] = "down"
         segments.append(seg)
         signal = (cable.get("signal") or "").strip()
         for w in link["wires"]:
@@ -67,6 +81,8 @@ def v1_to_v2(doc: dict, styles: list | None = None, name: str = "harness") -> di
             if cable.get("awg") is not None:
                 wire["awg"] = cable["awg"]
             wire["cable"] = cable_id
+            # A v1 conductor belongs to this physical run, even if a shorter route exists.
+            wire["via"] = [cable_id]
             wires.append(wire)
 
     return {

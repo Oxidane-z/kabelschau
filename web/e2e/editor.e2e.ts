@@ -13,7 +13,7 @@ async function demo(page: Page) {
 test('the demo opens laid out and named', async ({ page }) => {
   await demo(page)
   await expect(page.getByLabel('Design name')).toHaveValue('Pico-Lock demo')
-  await expect(page.locator('g.seg-label')).toHaveCount(10)
+  await expect(page.locator('g.seg-label')).toHaveCount(7)
 })
 
 test('delete, undo and redo', async ({ page }) => {
@@ -38,7 +38,7 @@ test('a design survives being saved as YAML and opened again', async ({ page }) 
   await page.locator('input[type=file]').setInputFiles({ name: 'again.yaml', mimeType: 'text/yaml', buffer: Buffer.from(text) })
   await expect(page.getByLabel('Design name')).toHaveValue('Pico-Lock demo 2')
   await expect(connectors(page)).toHaveCount(7)
-  await expect(page.locator('g.seg-label')).toHaveCount(10)
+  await expect(page.locator('g.seg-label')).toHaveCount(7)
 })
 
 test('the draft is kept in the browser across a reload', async ({ page }) => {

@@ -6,7 +6,7 @@ Trust in existing designs, and the first results of a survey of comparable tools
 
 - [x] Check the whole width of each bundle against every housing. The canvas flags a run when its
   centre line or either outer lane enters a housing, including parts thinner than the sampling.
-  The 54 MOVE-IIIa runs and the 10 demo runs are clear as laid out.
+  The 54 MOVE-IIIa runs and the 7 demo runs are clear as laid out.
 - [x] Review old conversions. `check` warns `cable-off-run` when a converted cable without `via`
   takes another cable's run. The editor shows current and own-run lengths and changes only the
   cables you tick. Hand-routed designs keep shortest-path routing.

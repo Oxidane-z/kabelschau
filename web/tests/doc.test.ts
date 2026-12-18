@@ -472,7 +472,7 @@ describe('the demo harness', () => {
       expect(c.pos).toBeDefined()
     }
     expect(new Set(d.styles.map(s => s.pincount))).toEqual(new Set([2, 3, 4, 5, 6]))
-    expect(d.topology.segments.find(s => s.id === 'S10')!.fold).toBeDefined()
+    expect(d.topology.segments.find(s => s.id === 'S7')!.fold).toBeDefined()
     const boxes = housings(d)
     for (const s of d.topology.segments) expect(segPath(d, s, 4, boxes), s.id).toBeTruthy()
   })

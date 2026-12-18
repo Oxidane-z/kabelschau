@@ -1,6 +1,5 @@
-// The demo harness: a sensor node wired only with Pico-Lock 1.00 mm housings, with one of
-// everything the editor can show (branches, a loop, a splice, double crimps, a shielded pair,
-// coverings, a forced route, a fold), so there is something to look at and copy from.
+// The demo harness: a sensor node wired only with Pico-Lock 1.00 mm housings. It shows branches, a
+// splice, double crimps, a shielded pair, coverings and a fold without tangling them together.
 import demoYaml from '../../examples/picolock-demo/harness.yaml?raw'
 import catalogue from './builtin/connectors.json?raw'
 import pico2 from './builtin/cs-9f1a27d8.png?inline'
@@ -26,11 +25,11 @@ const MODELS: Record<string, Partial<Style>> = {
 
 // where each part's middle sits, and how far each connector is turned (its picture's wires leave downwards)
 const POSITIONS: Record<string, Pos> = {
-  J1: [0, 0], B1: [250, 0], B2: [540, 0], J2: [840, -150],
-  J3: [330, -230], B4: [400, 250], B3: [700, 190], J4: [1000, 110], J5: [1000, 330],
-  J6: [0, 470], J7: [330, 700],
+  J1: [0, 0], B1: [260, 0], B2: [520, 0], J2: [820, -150],
+  J3: [260, 250], J4: [820, 130], J5: [820, 370],
+  J6: [0, 420], J7: [330, 640],
 }
-const TURNED: Record<string, number> = { J1: 270, J2: 90, J3: 0, J4: 90, J5: 90, J6: 270, J7: 180 }
+const TURNED: Record<string, number> = { J1: 270, J2: 90, J3: 180, J4: 90, J5: 90, J6: 270, J7: 180 }
 
 export function demoDoc(): Doc {
   const doc = fromYaml(demoYaml)
@@ -45,5 +44,5 @@ export function demoDoc(): Doc {
     }),
   }
   // the debug jumper is a flat cable folded over once, at its place of rest
-  return setFold(placed, 'S10')
+  return setFold(placed, 'S7')
 }

@@ -1,20 +1,15 @@
-# A sensor-node harness built only from Molex Pico-Lock 1.00 mm housings (2 to 6 circuits),
-# with one of everything the format can describe:
+# A sensor-node harness built only from Molex Pico-Lock 1.00 mm housings (2 to 6 circuits):
 #
 #   J1 ──S1── B1 ──S2── B2 ──S3── J2        trunk under a braid, two forks
-#             │╲         │
-#             S4 S8      S5                 S8/S9: a second way round (a loop);
-#             │    ╲     │                  the 5V feed to the radio is sent along it with `via`
-#             J3    B4─S9─B3 ──S6── J4
-#                         │
-#                         S7
-#                         │
-#                         J5
+#             │          │
+#             S4         S5
+#             │          │
+#             J3         J4 ──S6── J5       the fan lead hangs off the radio's connector
 #
-#   J6 ──S10── J7                           a flat four-way jumper, folded over in the editor
+#   J6 ──S7── J7                            a flat four-way jumper, folded over in the editor
 #
-# In it: a splice (GND at B1), double crimps (5V at J1.1 and J4.1), a shielded twisted pair and a
-# plain two-core cable, two coverings, a forced route, a service loop and a cutting allowance.
+# In it: a splice (GND at B1), double crimps (5V at J1.1, 5V and GND at J4), a shielded twisted
+# pair and a plain two-core cable, two coverings, a service loop and a cutting allowance.
 kabelschau: 2
 name: Pico-Lock demo
 
@@ -43,19 +38,14 @@ topology:
   nodes:
     - { id: B1 }
     - { id: B2 }
-    - { id: B3 }
-    - { id: B4 }
   segments:
-    - { id: S1,  between: [J1, B1], length_mm: 120, covering: braid }
-    - { id: S2,  between: [B1, B2], length_mm: 90,  covering: braid }
-    - { id: S3,  between: [B2, J2], length_mm: 70 }
-    - { id: S4,  between: [B1, J3], length_mm: 60,  covering: heat-shrink }
-    - { id: S5,  between: [B2, B3], length_mm: 80 }
-    - { id: S6,  between: [B3, J4], length_mm: 50 }
-    - { id: S7,  between: [B3, J5], length_mm: 45 }
-    - { id: S8,  between: [B1, B4], length_mm: 100 }
-    - { id: S9,  between: [B4, B3], length_mm: 110 }
-    - { id: S10, between: [J6, J7], length_mm: 60 }
+    - { id: S1, between: [J1, B1], length_mm: 120, covering: braid }
+    - { id: S2, between: [B1, B2], length_mm: 90,  covering: braid }
+    - { id: S3, between: [B2, J2], length_mm: 70 }
+    - { id: S4, between: [B1, J3], length_mm: 60,  covering: heat-shrink }
+    - { id: S5, between: [B2, J4], length_mm: 80 }
+    - { id: S6, between: [J4, J5], length_mm: 60 }
+    - { id: S7, between: [J6, J7], length_mm: 60 }
 
 splices:
   - { id: SP1, at: B1, label: GND splice }
@@ -69,26 +59,26 @@ parts:
   - { item: "Cable tie, 100 mm", qty: 6 }
 
 wires:
-  # 5V: two wires crimped into J1 pin 1. The radio's feed is kept off the signal trunk: `via`
-  # sends it the long way round through B4. A third wire is crimped into J4.1 and feeds the fan.
+  # 5V: two wires crimped into J1 pin 1, one to the IMU and one to the radio
   - { from: J1.1, to: J2.1, signal: 5V, color: RD, awg: 26 }
-  - { from: J1.1, to: J4.1, signal: 5V, color: RD, awg: 26, via: [B4] }
-  - { from: J4.1, to: J5.1, signal: 5V, color: RD, awg: 28 }
-  # GND: one wire to the splice, which feeds every consumer
+  - { from: J1.1, to: J4.1, signal: 5V, color: RD, awg: 26 }
+  # GND: one wire to the splice, which feeds the IMU, the thermistor and the radio
   - { from: J1.2, to: SP1,  signal: GND, color: BK, awg: 26 }
   - { from: SP1,  to: J2.2, signal: GND, color: BK, awg: 28 }
   - { from: SP1,  to: J3.2, signal: GND, color: BK, awg: 28 }
   - { from: SP1,  to: J4.2, signal: GND, color: BK, awg: 28 }
-  - { from: SP1,  to: J5.2, signal: GND, color: BK, awg: 28 }
+  # the fan: its supply is crimped into the radio's pins 1 and 2 with the wires already there
+  - { from: J4.1, to: J5.1, signal: 5V,   color: RD, awg: 28 }
+  - { from: J4.2, to: J5.2, signal: GND,  color: BK, awg: 28 }
+  - { from: J4.5, to: J5.3, signal: TACH, color: VT, awg: 28 }
   # CAN: a shielded twisted pair, controller to radio
   - { from: J1.3, to: J4.3, signal: CAN_H, color: YE, awg: 28, cable: C1 }
   - { from: J1.4, to: J4.4, signal: CAN_L, color: GN, awg: 28, cable: C1 }
   # I2C: a plain two-core cable, controller to IMU
   - { from: J1.5, to: J2.3, signal: SDA, color: BU, awg: 28, cable: C2 }
   - { from: J1.6, to: J2.4, signal: SCL, color: WH, awg: 28, cable: C2 }
-  # sensor lines between the far ends; the thermistor lead carries a service loop
+  # the thermistor lead carries a service loop
   - { from: J3.1, to: J2.5, signal: TEMP, color: OG, awg: 28, extra_mm: 30 }
-  - { from: J5.3, to: J4.5, signal: TACH, color: VT, awg: 28 }
   # the debug jumper: a flat cable, 1 to 1
   - { from: J6.1, to: J7.1, signal: SWDIO, color: BN, awg: 28 }
   - { from: J6.2, to: J7.2, signal: SWCLK, color: OG, awg: 28 }

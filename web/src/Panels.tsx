@@ -253,7 +253,7 @@ export function Inspector({ doc, sel, multi, report, commit, setSel, say, onAlig
         {model && (partOf(model) || model.prebuilt) && (
           <p className="muted">
             {partOf(model) && <>Part: <b className="part">{partOf(model)}</b></>}
-            {model.terminal ? <> · terminal {String(model.terminal)}</> : null}
+            {model.terminals?.length ? <> · terminals {model.terminals.map(t => t.part).join(', ')}</> : model.terminal ? <> · terminal {String(model.terminal)}</> : null}
             {model.mates ? <> · mates with {String(model.mates)}</> : null}
             {model.prebuilt ? <><br /><span className="note">Bought as a finished cable assembly: its wiring is fixed: choose which of the maker's wirings it has under “Wire to another connector”.</span></> : null}
           </p>
@@ -362,6 +362,16 @@ export function Inspector({ doc, sel, multi, report, commit, setSel, say, onAlig
         {row ? <>Route: {row.route || 'same node'} · Routed: {row.length_mm == null ? 'unknown' : row.length_mm + ' mm'}
           {row.cut_mm != null && row.cut_mm !== row.length_mm && <> · Cut: {row.cut_mm} mm</>}</> : 'Not routed yet.'}
       </p>
+      <h4>Ends</h4>
+      {(['from', 'to'] as const).map(side => {
+        const end = report?.ends.find(r => r.wire === w.id && r.end === side), own = w[side + '_terminal'] as string | undefined
+        return w[side].includes('.') && (
+          <Field key={side} label={w[side]} value={own ?? ''} placeholder={end?.terminal || 'no terminal'}
+                 onCommit={v => commit(patchWire(doc, w.id, { [side + '_terminal']: v.trim() || undefined }))} />
+        )
+      })}
+      <p className="muted">The terminal at each end is chosen from the connector model by the wire's gauge. Type a part number to use another.
+        {report?.ends.filter(r => r.wire === w.id && r.strip_mm != null).map(r => ` Strip ${r.strip_mm} mm at ${r.at}.`)}</p>
       <h4>Routing</h4>
       <Field label="Via" value={(w.via ?? []).join(', ')} placeholder="shortest way"
              onCommit={v => { const via = v.split(/[\s,]+/).filter(Boolean); commit(patchWire(doc, w.id, { via: via.length ? via : undefined })) }} />
@@ -418,7 +428,7 @@ export function Bottom({ doc, report, setSel, engine, stale }: {
   doc: Doc; report: Report | null; setSel: (s: Sel) => void
   engine: { state: 'loading' | 'ready' | 'failed'; error: string }; stale: boolean
 }) {
-  const [tab, setTab] = useState<'issues' | 'cut' | 'bom' | 'nets'>('issues')
+  const [tab, setTab] = useState<'issues' | 'cut' | 'ends' | 'bom' | 'nets'>('issues')
   const [open, setOpen] = useState(false)
   const pick = (t: typeof tab) => { setOpen(!(open && t === tab)); setTab(t) }   // the open tab's button closes the dock
   const issues = report?.issues.filter(i => i.code !== 'format-version') ?? []
@@ -451,6 +461,21 @@ export function Bottom({ doc, report, setSel, engine, stale }: {
           </tr>))}</tbody>
       </table>
     )
+  } else if (tab === 'ends') {
+    body = !report.ends.some(r => r.terminal || r.strip_mm != null)
+      ? <p className="muted pad">No terminals yet. Open Manage… in the parts panel and list the crimp terminals each connector model takes, with the wire gauges they are for. Every wire end then shows its terminal and strip length here.</p>
+      : (
+      <table>
+        <thead><tr><th>Wire</th><th>End</th><th>At</th><th>AWG</th><th>Colour</th><th>Terminal</th><th>Seal</th><th>Strip</th><th>Same terminal as</th></tr></thead>
+        <tbody>{report.ends.map(r => (
+          <tr key={r.wire + r.end} onClick={() => setSel({ kind: 'wire', id: r.wire })}>
+            <td>{r.wire}</td><td>{r.end}</td><td>{r.at}</td><td>{r.awg}</td>
+            <td><span className="chip-lg" style={{ background: wireCss(r.color) }} /> {r.color}</td>
+            <td className={!r.terminal && r.at.includes('.') ? 'warn' : ''}>{r.terminal || (r.at.includes('.') ? 'none' : 'splice')}</td>
+            <td>{r.seal}</td><td>{r.strip_mm == null ? '' : r.strip_mm + ' mm'}</td><td>{r.shared}</td>
+          </tr>))}</tbody>
+      </table>
+    )
   } else if (tab === 'bom') {
     body = (
       <table>
@@ -479,6 +504,7 @@ export function Bottom({ doc, report, setSel, engine, stale }: {
           <Icon name="warning" size={15}/>Problems{report && <b>{issues.length}</b>}{errors > 0 && <span className="dot" />}
         </button>
         <button className={open && tab === 'cut' ? 'on' : ''} onClick={() => pick('cut')}><Icon name="table" size={15}/>Cut list{report && <b>{report.cut_list.length}</b>}</button>
+        <button className={open && tab === 'ends' ? 'on' : ''} onClick={() => pick('ends')}><Icon name="route" size={15}/>Ends{report && <b>{report.ends.length}</b>}</button>
         <button className={open && tab === 'bom' ? 'on' : ''} onClick={() => pick('bom')}><Icon name="parts" size={15}/>BOM{report && <b>{report.bom.length}</b>}</button>
         <button className={open && tab === 'nets' ? 'on' : ''} onClick={() => pick('nets')}><Icon name="nets" size={15}/>Nets{report && <b>{report.nets.length}</b>}</button>
         <span className={`engine ${engine.error ? 'failed' : engine.state}`} role="status">

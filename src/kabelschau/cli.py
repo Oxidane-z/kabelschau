@@ -1,7 +1,7 @@
 """Kabelschau command line.
 
 Point-to-point cable lists (format 1):  render, list, convert.
-Branching harness designs (format 2):   check, cutlist, bom, testtable, draw, summary.
+Branching harness designs (format 2):   check, cutlist, bom, testtable, ends, draw, summary.
 """
 from __future__ import annotations
 
@@ -82,7 +82,8 @@ def _cmd_check(args) -> int:
     return 1 if d.errors else 0
 
 
-_CUT_COLS = ("wire", "signal", "color", "awg", "cable", "from", "to", "length_mm", "cut_mm", "route")
+_CUT_COLS = ("wire", "signal", "color", "awg", "cable", "from", "to", "length_mm", "cut_mm", "route",
+             "from_terminal", "to_terminal")
 
 
 def _cmd_cutlist(args) -> int:
@@ -137,6 +138,7 @@ def _table(args, cols, rows_of, what) -> int:
 
 _BOM_COLS = ("kind", "item", "maker", "part", "qty", "unit", "note")
 _TEST_COLS = ("net", "from", "to", "expect")
+_END_COLS = ("wire", "end", "at", "signal", "color", "awg", "terminal", "seal", "strip_mm", "shared")
 
 
 def _cmd_bom(args) -> int:
@@ -145,6 +147,10 @@ def _cmd_bom(args) -> int:
 
 def _cmd_testtable(args) -> int:
     return _table(args, _TEST_COLS, lambda d: d.test_table(), "check(s)")
+
+
+def _cmd_ends(args) -> int:
+    return _table(args, _END_COLS, lambda d: d.ends(), "wire end(s)")
 
 
 def _cmd_draw(args) -> int:
@@ -272,6 +278,11 @@ def main(argv: list[str] | None = None) -> int:
     t.add_argument("design", help="design YAML file")
     t.add_argument("-o", "--out", help="CSV file (default: print to stdout)")
     t.set_defaults(fn=_cmd_testtable)
+
+    e = sub.add_parser("ends", help="what to do to each wire end (CSV): terminal, seal, strip length")
+    e.add_argument("design", help="path to a design YAML file")
+    e.add_argument("-o", "--out", help="write CSV here instead of stdout")
+    e.set_defaults(fn=_cmd_ends)
 
     g = sub.add_parser("draw", help="manufacturing drawing (SVG) of a branching design")
     g.add_argument("design", help="design YAML file")

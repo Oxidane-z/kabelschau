@@ -784,12 +784,16 @@ export function Canvas({ unscaled, doc, report, loading, sel, setSel, multi, set
 
         {doc.splices.map(sp => {
           const [x, y] = splicePos(sp.id)
+          // splices at one node sit side by side: their labels start clear of the last of them and
+          // step upwards, so none covers a splice or another label
+          const beside = doc.splices.filter(s => s.at === sp.at), nth = beside.findIndex(s => s.id === sp.id)
+          const tagX = Math.max(...beside.map(s => splicePos(s.id)[0])) + 14
           const cls = `splice${is('splice', sp.id) ? ' selected' : ''}${hot.pins.has(sp.id) ? ' hot' : ''}${tgt(sp.id)}`
           return (
             <g key={sp.id} data-splice={sp.id} className={cls}>
               <circle cx={x} cy={y} r={13} className="pin-hit" />
               <rect x={x - 6.5} y={y - 6.5} width={13} height={13} rx={2.5} transform={`rotate(45 ${x} ${y})`} />
-              <text x={x + 14} y={y + 4} className="tag">{sp.label || sp.id}</text>
+              <text x={tagX} y={y + 4 - 13 * nth} className="tag">{sp.label || sp.id}</text>
             </g>
           )
         })}

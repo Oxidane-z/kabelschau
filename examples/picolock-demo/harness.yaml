@@ -4,26 +4,32 @@
 #             │          │
 #             S4         S5
 #             │          │
-#             J3         J4 ──S6── J5       the fan lead hangs off the radio's connector
+#             J3         J4 ──S6── J5       the fan lead runs on past the radio's connector
 #
 #   J6 ──S7── J7                            a flat four-way jumper, folded over in the editor
 #
-# In it: a splice (GND at B1), double crimps (5V at J1.1, 5V and GND at J4), a shielded twisted
-# pair and a plain two-core cable, two coverings, a service loop and a cutting allowance.
+# In it: three splices (GND at B1, 5V and GND at B2), a shielded twisted pair and a plain two-core
+# cable, two coverings, a service loop and a cutting allowance. Nothing is double-crimped: a
+# Pico-Lock 1.00 terminal takes one AWG 28 wire, so every supply that feeds two loads is spliced.
 kabelschau: 2
 name: Pico-Lock demo
 
 # the drawing's title block, and a note printed on it
-meta: { part_number: KS-DEMO-01, revision: A, notes: ["Solder and sleeve the GND splice at B1."] }
+meta: { part_number: KS-DEMO-01, revision: A, notes: ["Solder and sleeve the three splices."] }
 
 allowance: { per_end_mm: 5, percent: 2 }
 
+# The crimp terminal a Pico-Lock 1.00 housing takes: AWG 28 to 30 per Molex's part sheet, stripped
+# 0.9 to 1.3 mm per its tooling specification.
+x-crimp: &crimp
+  - { part: 503765-0098, awg: [28, 30], strip_mm: 1.1 }
+
 styles:
-  - { id: pico2, model: "Pico-Lock 1.00 mm, 2 circuits", pincount: 2, maker: Molex, part: 503764-0201, terminal: "503765" }
-  - { id: pico3, model: "Pico-Lock 1.00 mm, 3 circuits", pincount: 3, maker: Molex, part: 503764-0301, terminal: "503765" }
-  - { id: pico4, model: "Pico-Lock 1.00 mm, 4 circuits", pincount: 4, maker: Molex, part: 503764-0401, terminal: "503765" }
-  - { id: pico5, model: "Pico-Lock 1.00 mm, 5 circuits", pincount: 5, maker: Molex, part: 503764-0501, terminal: "503765" }
-  - { id: pico6, model: "Pico-Lock 1.00 mm, 6 circuits", pincount: 6, maker: Molex, part: 503764-0601, terminal: "503765" }
+  - { id: pico2, model: "Pico-Lock 1.00 mm, 2 circuits", pincount: 2, maker: Molex, part: 503764-0201, terminals: *crimp }
+  - { id: pico3, model: "Pico-Lock 1.00 mm, 3 circuits", pincount: 3, maker: Molex, part: 503764-0301, terminals: *crimp }
+  - { id: pico4, model: "Pico-Lock 1.00 mm, 4 circuits", pincount: 4, maker: Molex, part: 503764-0401, terminals: *crimp }
+  - { id: pico5, model: "Pico-Lock 1.00 mm, 5 circuits", pincount: 5, maker: Molex, part: 503764-0501, terminals: *crimp }
+  - { id: pico6, model: "Pico-Lock 1.00 mm, 6 circuits", pincount: 6, maker: Molex, part: 503764-0601, terminals: *crimp }
 
 connectors:
   - { id: J1, style: pico6, label: Controller }
@@ -49,6 +55,8 @@ topology:
 
 splices:
   - { id: SP1, at: B1, label: GND splice }
+  - { id: SP2, at: B2, label: 5V splice }
+  - { id: SP3, at: B2, label: GND splice }
 
 cables:
   - { id: C1, type: "2-core 28 AWG, shielded", shield: true, twisted: true, pair: true }
@@ -59,17 +67,19 @@ parts:
   - { item: "Cable tie, 100 mm", qty: 6 }
 
 wires:
-  # 5V: two wires crimped into J1 pin 1, one to the IMU and one to the radio
-  - { from: J1.1, to: J2.1, signal: 5V, color: RD, awg: 26 }
-  - { from: J1.1, to: J4.1, signal: 5V, color: RD, awg: 26 }
-  # GND: one wire to the splice, which feeds the IMU, the thermistor and the radio
-  - { from: J1.2, to: SP1,  signal: GND, color: BK, awg: 26 }
-  - { from: SP1,  to: J2.2, signal: GND, color: BK, awg: 28 }
+  # 5V: one wire to the splice at B2, which feeds the IMU, the radio and the fan
+  - { from: J1.1, to: SP2,  signal: 5V, color: RD, awg: 28 }
+  - { from: SP2,  to: J2.1, signal: 5V, color: RD, awg: 28 }
+  - { from: SP2,  to: J4.1, signal: 5V, color: RD, awg: 28 }
+  - { from: SP2,  to: J5.1, signal: 5V, color: RD, awg: 28 }
+  # GND: spliced at B1 for the thermistor, and again at B2 for the IMU, the radio and the fan
+  - { from: J1.2, to: SP1,  signal: GND, color: BK, awg: 28 }
   - { from: SP1,  to: J3.2, signal: GND, color: BK, awg: 28 }
-  - { from: SP1,  to: J4.2, signal: GND, color: BK, awg: 28 }
-  # the fan: its supply is crimped into the radio's pins 1 and 2 with the wires already there
-  - { from: J4.1, to: J5.1, signal: 5V,   color: RD, awg: 28 }
-  - { from: J4.2, to: J5.2, signal: GND,  color: BK, awg: 28 }
+  - { from: SP1,  to: SP3,  signal: GND, color: BK, awg: 28 }
+  - { from: SP3,  to: J2.2, signal: GND, color: BK, awg: 28 }
+  - { from: SP3,  to: J4.2, signal: GND, color: BK, awg: 28 }
+  - { from: SP3,  to: J5.2, signal: GND, color: BK, awg: 28 }
+  # the fan's tachometer line is the only wire that starts at the radio
   - { from: J4.5, to: J5.3, signal: TACH, color: VT, awg: 28 }
   # CAN: a shielded twisted pair, controller to radio
   - { from: J1.3, to: J4.3, signal: CAN_H, color: YE, awg: 28, cable: C1 }

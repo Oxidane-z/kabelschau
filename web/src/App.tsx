@@ -21,7 +21,7 @@ import {
 import { archiveFiles, download, projectStem, slug, toYaml, useDocStore, useEngine } from './store'
 import { zip } from './zip'
 
-const CUT_COLS = ['wire', 'signal', 'color', 'awg', 'cable', 'from', 'to', 'length_mm', 'cut_mm', 'route'] as const
+const CUT_COLS = ['wire', 'signal', 'color', 'awg', 'cable', 'from', 'to', 'length_mm', 'cut_mm', 'route', 'from_terminal', 'to_terminal'] as const
 const cell = (v: unknown) => { const s = v == null ? '' : String(v); return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s }
 const message = (error: unknown) => String(error).trim().split('\n').at(-1)?.replace(/^ValueError: /, '') ?? 'Could not process networks.'
 
@@ -513,7 +513,7 @@ export function App() {
   }
 
   /** One of the engine's tables as a CSV file, once the design has been checked and has no errors. */
-  const exportTable = <K extends 'bom' | 'test_table'>(key: K, cols: readonly (keyof Report[K][number])[], stem: string, what: string) => {
+  const exportTable = <K extends 'bom' | 'test_table' | 'ends'>(key: K, cols: readonly (keyof Report[K][number])[], stem: string, what: string) => {
     if (engine.error || engine.state === 'failed') return say(`The ${what} is unavailable. Check Problems for details.`)
     if (!engine.report || engine.stale) return say('Still checking the wiring. Try again when the check finishes.')
     if (engine.report.issues.some(i => i.level === 'error')) return say(`Resolve the errors in Problems before exporting the ${what}.`)
@@ -604,6 +604,7 @@ export function App() {
           { label: 'Print, or save as PDF…', run: () => void drawing(true) },
           { label: 'Cut list (CSV)', run: exportCsv },
           { label: 'Bill of materials (CSV)', run: () => exportTable('bom', ['kind', 'item', 'maker', 'part', 'qty', 'unit', 'note'], 'bom', 'bill of materials') },
+          { label: 'Wire ends: terminals and strip lengths (CSV)', run: () => exportTable('ends', ['wire', 'end', 'at', 'signal', 'color', 'awg', 'terminal', 'seal', 'strip_mm', 'shared'], 'ends', 'wire ends table') },
           { label: 'Continuity test table (CSV)', run: () => exportTable('test_table', ['net', 'from', 'to', 'expect'], 'testtable', 'test table') },
         ]} />
         <input ref={file} type="file" accept=".yaml,.yml" multiple hidden

@@ -209,7 +209,7 @@ def test_cli_check_and_cutlist(tmp_path, capsys):
     assert "0 error(s), 0 warning(s)" in capsys.readouterr().out
     out = tmp_path / "cut.csv"
     assert main(["cutlist", str(DEMO), "-o", str(out)]) == 0
-    assert out.read_text(encoding="utf-8").splitlines()[1] == "W1,5V,RD,26,,J1.1,J2.1,230,230,S1 > S2"
+    assert out.read_text(encoding="utf-8").splitlines()[1] == "W1,5V,RD,26,,J1.1,J2.1,230,230,S1 > S2,,"
     bad = tmp_path / "bad.yaml"
     bad.write_text(yaml.safe_dump(_doc(wires=[{"from": "J9.1", "to": "J2.1"}])), encoding="utf-8")
     assert main(["check", str(bad)]) == 1 and main(["cutlist", str(bad)]) == 1
@@ -219,7 +219,7 @@ def test_report_is_json_serialisable():
     import json
     rep = json.loads(json.dumps(Design.load(DEMO).report()))
     assert rep["routes"]["W5"] == ["S3", "S4"] and rep["issues"] == []
-    assert sorted(rep) == ["bom", "cables", "coverings", "cut_list", "cut_summary", "double_crimps",
+    assert sorted(rep) == ["bom", "cables", "coverings", "cut_list", "cut_summary", "double_crimps", "ends",
                            "issues", "nets", "routes", "segment_load", "segments", "test_table"]
 
 
@@ -369,3 +369,73 @@ def test_title_block_bom_and_cli_tables(tmp_path, capsys):
     assert main(["testtable", str(path), "-o", str(out)]) == 0
     assert out.read_text(encoding="utf-8").splitlines()[0] == "net,from,to,expect"
 
+
+
+def _ends_doc(**style):
+    base = {"id": "s", "pincount": 3, "maker": "Acme", "terminals": [
+        {"part": "T-FINE", "awg": [28, 32], "strip_mm": 1.5},
+        {"part": "T-HEAVY", "awg": [22, 26], "strip_mm": 2.0, "seal": "SEAL-9"}]}
+    base.update(style)
+    return {"kabelschau": 2, "styles": [base],
+            "connectors": [{"id": "A", "style": "s"}, {"id": "B", "style": "s"}],
+            "topology": {"segments": [{"id": "S1", "between": ["A", "B"], "length_mm": 100}]},
+            "wires": [{"from": "A.1", "to": "B.1", "awg": 28}, {"from": "A.2", "to": "B.2", "awg": 24},
+                      {"from": "A.2", "to": "B.3", "awg": 28}]}
+
+
+def test_each_pin_takes_the_terminal_for_its_gauge():
+    d = Design(_ends_doc())
+    assert not d.errors and not d.warnings
+    pins = d.pin_terminals()
+    assert pins["A.1"]["part"] == "T-FINE" and pins["B.1"]["strip_mm"] == 1.5
+    # two wires in A.2: one terminal, chosen for the thicker wire
+    assert pins["A.2"]["part"] == "T-HEAVY" and pins["A.2"]["wires"] == ["W2", "W3"]
+    assert pins["B.3"]["part"] == "T-FINE"
+    ends = d.ends()
+    assert len(ends) == 2 * len(d.wires)
+    row = next(e for e in ends if e["wire"] == "W3" and e["end"] == "from")
+    assert row == {"wire": "W3", "end": "from", "at": "A.2", "signal": "", "color": "", "awg": 28,
+                   "terminal": "T-HEAVY", "seal": "SEAL-9", "strip_mm": 2, "shared": "W2"}
+    bom = {(r["kind"], r["item"]): r["qty"] for r in d.bom()}
+    assert bom[("terminal", "T-FINE")] == 3 and bom[("terminal", "T-HEAVY")] == 2    # one to a pin
+    assert bom[("seal", "SEAL-9")] == 2
+    assert sum(q for (k, _i), q in bom.items() if k == "terminal") == len(pins) == 5
+    cut = {r["wire"]: r for r in d.cut_list()}
+    assert (cut["W2"]["from_terminal"], cut["W2"]["to_terminal"]) == ("T-HEAVY", "T-HEAVY")
+
+
+def test_a_gauge_no_terminal_takes_and_too_much_wire_in_one_terminal_are_reported():
+    doc = _ends_doc()
+    doc["wires"][0]["awg"] = 18
+    d = Design(doc)
+    assert _codes(d, "error") == ["no-terminal-for-gauge", "no-terminal-for-gauge"]
+    assert d.pin_terminals()["A.1"]["part"] == ""
+    doc = _ends_doc()
+    doc["wires"][2]["awg"] = 22                       # AWG 24 and 22 in a terminal for up to 22
+    assert "double-crimp-area" in _codes(Design(doc), "warning")
+    doc = _ends_doc()
+    del doc["wires"][0]["awg"]
+    assert _codes(Design(doc), "warning") == ["terminal-needs-gauge", "terminal-needs-gauge"]
+    doc = _ends_doc()
+    doc["wires"][0].update(awg=18, from_terminal="T-SPECIAL", to_terminal="T-HEAVY")
+    d = Design(doc)
+    assert not d.errors
+    assert d.pin_terminals()["A.1"]["part"] == "T-SPECIAL" and d.pin_terminals()["B.1"]["strip_mm"] == 2.0
+    bad = Design(_ends_doc(terminals=[{"awg": 28}, {"part": "x", "awg": [1, 2, 3]}, {"part": "y", "strip_mm": "long"}]))
+    assert _codes(bad, "error") == ["bad-terminal"] * 3
+
+
+def test_one_terminal_for_the_whole_style_still_works_and_prebuilt_ends_are_left_alone(tmp_path, capsys):
+    d = Design(_ends_doc(terminals=None, terminal="T-1", strip_mm=3))
+    assert not d.errors and not d.warnings
+    assert {t["part"] for t in d.pin_terminals().values()} == {"T-1"}
+    assert d.ends()[0]["strip_mm"] == 3
+    assert Design(_ends_doc(prebuilt=True)).pin_terminals() == {}
+    from kabelschau.drawing import draw
+    assert "WIRE ENDS" in draw(d) and "WIRE ENDS" not in draw(Design.load(DEMO))
+    path = tmp_path / "d.yaml"
+    path.write_text(yaml.safe_dump(_ends_doc()), encoding="utf-8")
+    assert main(["ends", str(path)]) == 0
+    out = capsys.readouterr().out.splitlines()
+    assert out[0] == "wire,end,at,signal,color,awg,terminal,seal,strip_mm,shared"
+    assert out[1] == "W1,from,A.1,,,28,T-FINE,,1.5,"

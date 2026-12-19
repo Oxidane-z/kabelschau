@@ -48,3 +48,19 @@ describe('title block and extra parts', () => {
     expect(toYaml(emptyDoc())).not.toMatch(/meta|parts/)
   })
 })
+
+describe('terminals by gauge', () => {
+  it('a model keeps its terminals, and a wire its own, through a save', async () => {
+    const d = normalize({
+      styles: [{ id: 's', pincount: 2, terminals: [{ part: 'T-FINE', awg: [28, 32], strip_mm: 1.5 }, { part: 'T-ANY' }] }],
+      connectors: [{ id: 'A', style: 's' }, { id: 'B', style: 's' }],
+      topology: { segments: [{ id: 'S1', between: ['A', 'B'], length_mm: 50 }] },
+      wires: [{ from: 'A.1', to: 'B.1', awg: 28, from_terminal: 'T-OWN' }],
+    })
+    const back = fromYaml(toYaml(d))
+    expect(back.styles[0].terminals).toEqual([{ part: 'T-FINE', awg: [28, 32], strip_mm: 1.5 }, { part: 'T-ANY' }])
+    expect(back.wires[0].from_terminal).toBe('T-OWN')
+    const { demoDoc } = await import('../src/demo')
+    expect(demoDoc().styles.every(s => s.terminals?.[0].part === '503765-0098' && !s.terminal)).toBe(true)
+  })
+})

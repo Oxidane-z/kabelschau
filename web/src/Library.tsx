@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react'
-import { type Doc, type Exit, type Style, addStyle, patchStyle, removeStyle } from './doc'
+import { type Doc, type Exit, type Style, type Terminal, addStyle, patchStyle, removeStyle } from './doc'
 import { BUILTIN, type Builtin, fromBuiltin, isoFor, isoOf, libraryFromYaml, libraryToYaml, readImage, withStyle } from './shelf'
 import { download } from './store'
 import { Icon } from './Icons'
@@ -9,6 +9,48 @@ import {
 } from './Finder'
 
 /** The connector library: models with a picture and the position of every pin on it. */
+/** The crimp terminals a model takes: a part number and the wire gauges it is for. */
+function Terminals({ style, patch }: { style: Style; patch: (p: Partial<Style>) => void }) {
+  // a model written with one `terminal` for every gauge is shown as one row, and saved as rows once edited
+  const kept: Terminal[] = style.terminals ?? (style.terminal ? [{ part: String(style.terminal), strip_mm: style.strip_mm, seal: style.seal }] : [])
+  // a new row is not part of the design until it has a part number: a terminal without one is an error
+  const [adding, setAdding] = useState(false)
+  const rows = adding ? [...kept, { part: '' }] : kept
+  const save = (next: Terminal[]) => {
+    setAdding(next.some(t => !t.part.trim()))
+    const named = next.filter(t => t.part.trim())
+    patch({ terminals: named.length ? named : undefined, terminal: undefined, strip_mm: undefined })
+  }
+  const set = (i: number, p: Partial<Terminal>) => save(rows.map((r, k) => (k === i ? { ...r, ...p } : r)))
+  const range = (t: Terminal): [string, string] => (Array.isArray(t.awg) ? [String(t.awg[0]), String(t.awg[1])] : t.awg == null ? ['', ''] : [String(t.awg), String(t.awg)])
+  const gauge = (t: Terminal, at: 0 | 1, v: string) => {
+    const r = range(t); r[at] = v
+    const [a, b] = r.map(x => (x.trim() === '' || !Number.isFinite(Number(x)) ? null : Number(x)))
+    return a == null && b == null ? undefined : a == null || b == null || a === b ? (a ?? b)! : [Math.min(a, b), Math.max(a, b)] as [number, number]
+  }
+  const num = (v: string) => (v.trim() === '' || !Number.isFinite(Number(v)) || Number(v) < 0 ? undefined : Number(v))
+  return (
+    <div className="terminals">
+      <h4>Crimp terminals</h4>
+      {rows.length === 0 && <p className="muted">None listed. Add the terminals this housing takes and the wire gauges each is for; the cut list and the bill of materials then name the right one for every wire end.</p>}
+      {rows.map((t, i) => (
+        <div className="terminal-row" key={i}>
+          <input aria-label="Terminal part number" value={t.part} placeholder="part number" onChange={e => set(i, { part: e.target.value })} />
+          <span>AWG</span>
+          <input aria-label="Thickest wire, AWG" disabled={!t.part.trim()} type="number" value={range(t)[0]} placeholder="any" onChange={e => set(i, { awg: gauge(t, 0, e.target.value) })} />
+          <span>to</span>
+          <input aria-label="Thinnest wire, AWG" disabled={!t.part.trim()} type="number" value={range(t)[1]} placeholder="any" onChange={e => set(i, { awg: gauge(t, 1, e.target.value) })} />
+          <span>strip</span>
+          <input aria-label="Strip length, mm" disabled={!t.part.trim()} type="number" min={0} step={0.1} value={t.strip_mm ?? ''} placeholder="mm" onChange={e => set(i, { strip_mm: num(e.target.value) })} />
+          <input aria-label="Seal part number" disabled={!t.part.trim()} value={t.seal ?? ''} placeholder="seal (optional)" onChange={e => set(i, { seal: e.target.value || undefined })} />
+          <button className="icon" aria-label="Remove this terminal" title="Remove" onClick={() => save(rows.filter((_, k) => k !== i))}><Icon name="close" size={14}/></button>
+        </div>
+      ))}
+      <button disabled={adding} onClick={() => setAdding(true)}>Add a terminal</button>
+    </div>
+  )
+}
+
 export function Library({ doc, commit, onClose, say, mine, setMine }: {
   doc: Doc; commit: (d: Doc) => void; onClose: () => void; say: (m: string) => void
   mine: Style[]; setMine: (list: Style[]) => void
@@ -197,6 +239,7 @@ export function Library({ doc, commit, onClose, say, mine, setMine }: {
                   Delete model
                 </button>
               </div>
+              {!style.prebuilt && <Terminals key={style.id} style={style} patch={patch} />}
 
               {style.image ? (
                 <>

@@ -87,6 +87,12 @@ test('the engine checks the demo and lists what to buy', async ({ page }) => {
   test.slow()      // the first load fetches Pyodide
   await demo(page)
   await expect(page.locator('.engine')).toHaveText('Checked', { timeout: 80_000 })
+  await expect(page.getByRole('button', { name: /^Problems/ })).toContainText('0')
+  await page.getByRole('button', { name: /^Ends/ }).click()
+  const end = page.locator('.bottom-body tr').filter({ hasText: 'J1.1' }).first()
+  await expect(end).toContainText('503765-0098')            // the terminal for its gauge
+  await expect(end).toContainText('1.1 mm')
+  await expect(page.locator('.bottom-body tr').filter({ hasText: 'SP2' }).first()).toContainText('splice')   // a spliced end takes no terminal
   await page.getByRole('button', { name: /^BOM/ }).click()
   await expect(page.locator('.bottom-body tr').filter({ hasText: '503764-0601' })).toBeVisible()
   await page.getByRole('button', { name: 'Export' }).click()

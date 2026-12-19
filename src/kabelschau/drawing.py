@@ -312,6 +312,15 @@ def draw(d, date: str = "") -> str:
                "+ %d run(s) of unknown length" % c["unknown"] if c["unknown"] else ""]
               for c in d.coverings()], y)
 
+    ends = d.ends()
+    if any(e["terminal"] or e["strip_mm"] is not None for e in ends):
+        y = full("WIRE ENDS",
+                 [("WIRE", 60, "start"), ("END", 50, "start"), ("AT", 110, "start"), ("AWG", 50, "start"),
+                  ("COLOUR", 90, "start"), ("TERMINAL", 170, "start"), ("SEAL", 130, "start"),
+                  ("STRIP mm", 70, "end"), ("SAME TERMINAL AS", 200, "start")],
+                 [[e["wire"], e["end"], e["at"], str(e["awg"]), ("color", e["color"]), e["terminal"][:26], e["seal"][:20],
+                   "" if e["strip_mm"] is None else _fmt(e["strip_mm"]), e["shared"][:32]] for e in ends], y)
+
     y = full("BILL OF MATERIALS",
              [("KIND", 86, "start"), ("ITEM", 250, "start"), ("MAKER", 90, "start"), ("PART NO.", 130, "start"),
               ("QTY", 70, "end"), ("UNIT", 44, "start"), ("NOTE", 280, "start")],

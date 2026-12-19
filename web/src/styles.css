@@ -447,3 +447,12 @@ details.more h4 { display: none; }
 .assembly .diff-head { margin: 22px 0 4px; font-size: 14px; }
 .assembly table.diff th, .assembly table.diff td { padding: 6px 8px; font-size: 12.5px; }
 .assembly table.diff td:nth-child(2), .assembly table.diff td:nth-child(3), .assembly table.diff td:last-child { text-align: left; }
+
+/* the crimp terminals of a connector model */
+.terminals { margin: 10px 0 14px; }
+.terminals h4 { margin: 0 0 6px; }
+.terminal-row { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; flex-wrap: wrap; }
+.terminal-row span { color: var(--muted); }
+.terminal-row input { padding: 5px 7px; border: 1px solid var(--line); border-radius: 7px; background: var(--card); min-width: 0; width: 150px; }
+.terminal-row input[type=number] { width: 62px; }
+.terminal-row input:disabled { opacity: 0.5; }

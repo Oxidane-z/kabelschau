@@ -84,16 +84,138 @@ of the commercial products are taken from their own pages and were not tested.
 | Shared connector library files | WireViz issue 220 | partly: the editor's library exports to a file |
 | Distributor lookup, costing, cutting-machine output, 3D routing | Splice, Zuken, Capital, SOLIDWORKS | out of scope |
 
-### Next (0.3)
+### Plan for 0.3: what a harness shop asks for first
 
-1. **Labels.** Label objects on a segment or wire end, drawn on the canvas and the sheet, with a
-   CSV for a label printer.
-2. **Formboard.** Print the true-length layout 1:1, tiled over pages with join marks. Loops and
-   parallel runs that cannot be scaled stay marked NTS.
-3. **Per-end data.** Terminal chosen by wire gauge, strip length, and a gauge check against the
-   terminal's range. Add voltage drop per net from a declared current.
-4. **One layout.** Let the manufacturing drawing use the editor's positions and paginate.
-5. **Distribution.** Publish to PyPI. Serve Pyodide from the site for offline use.
+Goal: a design can be handed to a harness shop without a covering email. Three deliverables, in
+this order. Each one is useful on its own and builds only on data the design already holds.
+
+#### 1. Per-end processing data (done)
+
+What a shop needs to cut, strip and crimp each wire end.
+
+- **Format.** A style may list its terminals by gauge instead of naming one:
+  `terminals: [{ part: "503765-0098", awg: [28, 32], strip_mm: 1.6, seal: ... }]`. The existing
+  single `terminal`, `seal` and `plug` keep working and mean "for every gauge". A wire end may
+  override with `from_terminal` / `to_terminal`.
+- **Engine.** `Design.ends()`: one row per wire end with connector, pin, gauge, terminal, seal,
+  strip length and whether the pin is double crimped. `bom()` counts terminals from these rows,
+  so a connector with two gauges lists two terminal parts.
+- **Checks.** Error `no-terminal-for-gauge` when a style lists terminals and none covers the wire.
+  Warning `double-crimp-area` when two wires in one pin exceed the terminal's largest gauge by
+  cross-section. Both are silent for styles that name no terminals.
+- **Outputs.** `kabelschau ends design.yaml` (CSV), two columns on the cut list (terminal at each
+  end), an "Ends" table on the drawing, a tab in the editor's dock.
+- **Editor.** Terminal rows in the style editor; the wire inspector shows the terminal chosen at
+  each end and why.
+- **Done when** a deliberately wrong gauge is flagged and the BOM counts one terminal for every
+  populated pin.
+
+As built: a pin takes one terminal however many wires share it, chosen for its thickest wire, so
+the BOM counts pins and the ends table counts wire ends. A wire without a gauge on a connector with
+several terminals is a warning (`terminal-needs-gauge`). The built-in catalogue names the terminals of every crimp family but Dupont, with the gauges the
+makers give (`tools/connectors/research/terminals.md` has the sources and what is unchecked). With
+those, the demo's three double crimps were more copper than a Pico-Lock 1.00 terminal takes, so
+the demo now splices its 5V and GND at B2 instead and has no double crimp.
+Not built: the editor does not explain why a terminal was chosen, and the cut list in the dock
+does not show the two terminal columns (the CSV and the Ends tab do).
+
+#### 2. Labels
+
+- **Format.** `labels: [{ id, text, on: S3 | W7.from | W7.to, at_mm, kind: flag | sleeve | wrap,
+  part }]`. `at_mm` is measured from the first end of a segment, or from the wire end. Text may use
+  `{from}`, `{to}`, `{signal}`, `{wire}`, `{part_number}` and `{revision}`.
+- **Engine.** Labels are validated (`bad-label`, `label-off-run` when `at_mm` exceeds the length),
+  expanded, and returned as `report["labels"]`. Labels with a `part` are counted in the BOM.
+- **Outputs.** Export > Labels (CSV) gives one CSV row per printed label (text, kind, quantity,
+  part), the form label printers import; the same rows are in `report()["labels"]`. Labels are drawn on the manufacturing drawing
+  with their distance.
+- **Editor.** Add a label from a segment's or a wire's menu, drag it along the run (the distance
+  follows), edit text in the inspector. "Label every wire end" fills in `{wire} {from}` labels in
+  one undoable step.
+- **Done when** a label keeps its distance when parts move, the CSV round-trips the demo, and a
+  label past the end of its run is reported.
+
+#### 3. Formboard
+
+A 1:1 print of the layout that wires are laid on.
+
+- **Where.** In the editor, not the CLI. The routed shapes exist only in the editor's routing
+  code, and duplicating that in Python is the "one layout" problem below. The CLI keeps the
+  schematic drawing.
+- **What.** Export > Formboard produces the true-length layout in millimetres: each run as a line
+  of its real length with its bundle width, connectors as outlines with their names and a pin 1
+  mark, branch points and folds as marked crosses, labels at their distances, and a dimension on
+  every run. The least bend radius is scaled to millimetres so no drawn bend is tighter than the
+  wire allows.
+- **Pages.** One SVG per sheet of A4 or A3, zipped, with 10 mm overlap, corner register marks, a
+  sheet grid ("B2 of 3 x 4") and a 100 mm check scale on every sheet. An assembly map on the first
+  sheet shows how the sheets join.
+- **Limits stated on the sheet.** Runs without a length, and loops that cannot be true to length in
+  the plane, are drawn dashed and marked NTS, as the true-length preview already marks them.
+- **Done when** a printed 100 mm check scale measures 100 mm, the sum along every drawn run equals
+  its `length_mm` within 0.5 %, and the demo tiles onto A4 without a connector split across a
+  sheet edge where a shift of the whole layout could avoid it.
+
+#### Direction: the browser first, and one interface for programs
+
+Decided on 2026-12-19. The editor in the browser is how the tool is used. The command line is not
+a second product: no new feature needs a command of its own, and the commands that exist stay as
+they are without growing.
+
+What programs get instead is one interface that an AI agent, or an MCP server built on it, can
+drive. It is the engine's Python API, kept narrow and made of plain data:
+
+- `Design(doc)` takes a design as a dictionary and never touches files or the network.
+- `Design.report()` returns everything derived as JSON: issues, routes, nets, cut list, wire ends,
+  bill of materials, test table.
+- `v1_to_v2`, `split_networks`, `summarize` and `compare` take and return dictionaries likewise.
+
+The rules that keep it usable from an agent: every result is JSON-serialisable, every problem is
+an issue with a stable `code` and the id it is about, nothing is printed, and a table added to the
+engine is added to `report()` in the same change. Still to do for an MCP server: a small set of
+edit operations as data (add a connector, a wire, a segment; set a length) so that an agent does
+not have to rewrite YAML, and a documented schema for the report. Neither is in 0.3.
+
+For the remaining 0.3 items this means: labels and the formboard are reached from the editor and
+from `report()`; they get no command.
+
+#### Order and size
+
+1. Per-end data first: it changes the BOM, and both other items print its terminals.
+2. Labels second: the formboard draws them.
+3. Formboard last.
+
+Each is one release-sized change with format, engine, editor, tests and documentation together. The format stays version 2: every addition is optional and old files read unchanged.
+
+#### Decisions taken
+
+- Terminals are chosen by gauge from the style. A separate terminal library is not introduced.
+- The formboard is planar and editor-only. No 3D, no import of lengths from MCAD.
+- Label text is plain text with the six placeholders above. No barcodes in 0.3.
+
+#### Not in 0.3
+
+Current rating and voltage drop, mating connectors, fuses and relays, revision history on the
+drawing, PyPI and offline use, and one layout shared by the editor and the CLI drawing.
+
+#### After 0.3: a harness from two boards
+
+Asked for on 2026-12-19 and scheduled after 0.3. The aim is more than reading a harness file:
+open two board designs from KiCad or Altium, pick the connector on each that the harness joins,
+and have the wires proposed.
+
+- Read each board's connectors with their pin names and nets (KiCad netlist or `.kicad_sch`,
+  Altium netlist or pin report).
+- Match the pins of the two chosen connectors by what their nets mean, not by pin number:
+  `UART1_TX` on one board goes to `DBG_RX` on the other, `+5V_SYS` to `VIN_5V`. The proposal is
+  to score pairs with a small text-embedding model, on top of rules for the certain cases (same
+  name, TX to RX, power and ground by voltage).
+- Show the proposed pairs with their scores for review. Nothing is wired until the user accepts,
+  and low scores are left unmatched rather than guessed.
+
+Open before this starts: where the model runs (in the browser beside Pyodide, or only in the
+CLI), how large a download is acceptable for an editor that needs no install, and how much the
+rules alone already match on real boards. The last should be measured first, on MOVE-IIIa.
 
 ## v0.1.1
 

@@ -61,13 +61,16 @@ kabelschau check     examples/picolock-demo/harness.yaml
 kabelschau cutlist   examples/picolock-demo/harness.yaml
 kabelschau bom       examples/picolock-demo/harness.yaml
 kabelschau testtable examples/picolock-demo/harness.yaml
+kabelschau ends      examples/picolock-demo/harness.yaml
 kabelschau draw      examples/picolock-demo/harness.yaml -o harness.svg
 ```
 
 `bom` lists what to buy: housings by part number, a crimp terminal for every populated pin and a
 cavity plug for every empty one (where the connector model names them), wire by gauge and colour,
 cables, coverings and any extra `parts`. `testtable` lists the continuity checks to make on the
-finished harness, and the pins that must stay open.
+finished harness, and the pins that must stay open. `ends` lists what to do to each wire end: which
+terminal to crimp, chosen by the wire's gauge from those the connector model lists, and how far to
+strip.
 
 ### Editor
 

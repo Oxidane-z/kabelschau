@@ -1,5 +1,5 @@
 // The demo harness: a sensor node wired only with Pico-Lock 1.00 mm housings. It shows branches, a
-// splice, double crimps, a shielded pair, coverings and a fold without tangling them together.
+// splices, a shielded pair, coverings and a fold without tangling them together.
 import demoYaml from '../../examples/picolock-demo/harness.yaml?raw'
 import catalogue from './builtin/connectors.json?raw'
 import pico2 from './builtin/cs-9f1a27d8.png?inline'

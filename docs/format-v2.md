@@ -52,8 +52,24 @@ its own `exit` (the side of the picture the cable leaves), and a connector using
 
 **What to order.** A style may carry `maker` and `part` (the manufacturer's part number), `terminal`,
 `seal`, `plug` and `mates`, and `prebuilt: true` if it only comes as a finished cable assembly. The
-bill of materials counts one `terminal` and one `seal` for every pin that holds a wire and one
+bill of materials counts one terminal and one seal for every pin that holds a wire and one
 `plug` for every numbered pin that holds none. A cable described in `cables` may carry a `part` too.
+
+**Terminals by gauge.** Where a housing takes different crimp terminals for different wire, list them:
+
+```yaml
+styles:
+  - id: plug4
+    terminals:
+      - { part: T-FINE,  awg: [28, 32], strip_mm: 1.5 }
+      - { part: T-HEAVY, awg: [22, 26], strip_mm: 2.0, seal: SEAL-9 }
+```
+
+`awg` is one size or the range a terminal takes; without it the terminal is for any wire. Each pin
+gets the first terminal in the list that takes its wire. Two wires in one pin share one terminal,
+chosen for the thicker of them. `terminal: T-1` (with `seal` and `strip_mm` beside it) is the
+short form of a list with one entry for every gauge. A wire can name its own with `from_terminal`
+or `to_terminal`. Pins of a `prebuilt` style get none.
 
 **Extra parts.** Top-level `parts` adds lines to the bill of materials that nothing else implies:
 `- { item: "Cable tie, 100 mm", qty: 6 }`, with optional `part`, `maker`, `unit` and `note`.
@@ -106,7 +122,8 @@ it is cut, and a wire's own `extra_mm` adds to that wire only (a service loop, s
 | **Length** | The sum of `length_mm` along the route. Unknown if any segment on it has no length. |
 | **Nets** | The groups of pins joined by wires and splices, named after the wires' `signal`. |
 | **Segment load** | Which wires run through each segment. |
-| **Cut list** | One row per wire: ends, colour, gauge, routed length, cut length, route. |
+| **Cut list** | One row per wire: ends, colour, gauge, routed length, cut length, route, and the terminal at each end. |
+| **Wire ends** | `kabelschau ends`: one row per wire end with its pin or splice, terminal, seal, strip length and the other wires crimped into the same terminal. |
 | **Bundle diameter** | Per segment, estimated from the wires' AWG (typical insulated diameters, packed), and the minimum bend radius that follows from it: 6 diameters. A rule of thumb, not a measurement. |
 | **Coverings, cables** | The length of each covering, and of each cable (its longest core), to order. |
 | **Bill of materials** | `kabelschau bom`: connectors by model, terminals, seals and cavity plugs, loose wire by gauge and colour and cable by type (both as cut), coverings, splices and `parts`. The cores of a described cable are not counted again as loose wire. |
@@ -118,13 +135,16 @@ it is cut, and a wire's own `extra_mm` adds to that wire only (a service loop, s
 Errors (the affected wire or segment is dropped from the results): duplicate or malformed ids,
 unknown style, segment end or splice location; a wire end that is not a pin or splice; a
 pin out of range; a wire with no route between its ends; a `via` that names nothing; an allowance
-that is not a number.
+that is not a number; a malformed terminal (`bad-terminal`); a wire of a gauge none of its
+connector's listed terminals takes (`no-terminal-for-gauge`).
 
 Warnings: segment without a length; more than two wires on a pin; a splice joining fewer than two
 wires; a connector with no wires; a segment no wire runs through; one net carrying several signal
 names; a segment shorter than its bundle's minimum bend radius; a cable whose cores take different
 routes; wires whose `cable` names a run joining their two ends but which are routed another way
-(`cable-off-run`, see below).
+(`cable-off-run`, see below); a wire without `awg` on a connector with several terminals to choose
+from (`terminal-needs-gauge`); wires that together are more copper than their shared terminal's
+thickest gauge (`double-crimp-area`).
 
 ## Converting a point-to-point cable list
 

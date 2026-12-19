@@ -7,11 +7,15 @@ export type Pos = [number, number]
 
 /** A connector model. `image` is a data URL of a photo or render; `pin_at` says where each pin is on
  *  it, as fractions of the image's width and height, so a pin can be pointed at on the real part. */
+export interface Terminal { part: string; /** one AWG size, or the range [from, to] */ awg?: number | [number, number]; strip_mm?: number; seal?: string; maker?: string }
 export interface Style { exit?: Exit;
   id: string; model?: string; pincount?: number
   image?: string; image_size?: [number, number]; pin_at?: Record<string, [number, number]>
   /** What to order: the maker and its part number; the crimp terminal and mating part if known. */
   maker?: string; part?: string; terminal?: string; mates?: string
+  /** The crimp terminals this housing takes, each for a range of wire gauges. Where there is only
+   *  one for every gauge, `terminal` (with `seal` and `strip_mm`) says the same in short. */
+  terminals?: Terminal[]; seal?: string; plug?: string; strip_mm?: number
   /** True if the harness cannot be made by hand: it is bought as a finished cable assembly. */
   prebuilt?: boolean
   /** For a finished cable: the ways its two ends are joined; `to[i]` is the far pin for pin i + 1. */
@@ -58,7 +62,9 @@ export type Sel =
 // What the Python engine derives from a Doc (Design.report()).
 export interface Issue { level: 'error' | 'warning'; code: string; where: string; message: string }
 export interface Net { name: string; pins: string[]; splices: string[]; wires: string[]; signals: string[] }
-export interface CutRow { wire: string; signal: string; color: string; awg: number | string; cable: string; from: string; to: string; length_mm: number | null; cut_mm: number | null; route: string }
+export interface CutRow { wire: string; signal: string; color: string; awg: number | string; cable: string; from: string; to: string; length_mm: number | null; cut_mm: number | null; route: string; from_terminal: string; to_terminal: string }
+/** What to do to one end of a wire. `at` is its pin or splice; `shared` the other wires in the same terminal. */
+export interface EndRow { wire: string; end: 'from' | 'to'; at: string; signal: string; color: string; awg: number | string; terminal: string; seal: string; strip_mm: number | null; shared: string }
 export interface Report {
   issues: Issue[]
   nets: Net[]
@@ -72,6 +78,7 @@ export interface Report {
   cables: { cable: string; type: string; shield: boolean; twisted: boolean; wires: string[]; length_mm: number | null; cut_mm: number | null }[]
   bom: BomRow[]
   test_table: { net: string; from: string; to: string; expect: string }[]
+  ends: EndRow[]
 }
 export interface BomRow { kind: string; item: string; maker: string; part: string; qty: number; unit: string; note: string }
 

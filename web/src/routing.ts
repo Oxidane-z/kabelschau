@@ -1,8 +1,28 @@
 // Canvas paths describe the shape of a physical run, independently of its specified cut length.
+//
+// One rule holds for every line laid here: a wire is never bent tighter than BEND. A run is as wide
+// as its wires lie side by side, so its centre line is never bent tighter than BEND plus half that
+// width, and the wire on the inside of a turn keeps BEND. This is not left to each kind of run to
+// arrange. Every stretch of line, whether a plain run, a way round a housing, a leg of a fold or a
+// wire passing from one run to the next at a node, is laid by the same two steps:
+//
+//   1. its two ends are poses: a place and the heading the line has there (out of a connector along
+//      its exit, into a fold along the fold's heading, through a node along the node's axis);
+//   2. between two poses the line is straights and arcs of at least the radius, and nothing else.
+//
+// Step 2 always has an answer, whatever the poses, so the rule cannot be broken by an awkward
+// layout. Staying clear of the housings comes second: where there is no room for both, the line
+// keeps its radius and the canvas marks the run as passing through a housing.
 import type { Curve, Pos } from './doc'
 
 export type Bounds = [number, number, number, number]
 export const LANE = 3.6
+/** The tightest radius a single wire is bent to, anywhere on the canvas. */
+export const BEND = 14
+/** The tightest radius for the centre line of a bundle `half` wide on each side. */
+export const bendRadius = (half: number) => BEND + Math.max(0, half)
+/** A place on a line and the heading the line has there. */
+export type Pose = { at: Pos; dir: Pos }
 const step = (a: Pos, v: Pos, d: number): Pos => [a[0] + v[0] * d, a[1] + v[1] * d]
 const distance = (a: Pos, b: Pos) => Math.hypot(a[0] - b[0], a[1] - b[1])
 const unit = (a: Pos, b: Pos): Pos => {
@@ -10,7 +30,6 @@ const unit = (a: Pos, b: Pos): Pos => {
   return [(b[0] - a[0]) / d, (b[1] - a[1]) / d]
 }
 const dot = (a: Pos, b: Pos) => a[0] * b[0] + a[1] * b[1]
-const dirs: Pos[] = [[1, 0], [0, 1], [-1, 0], [0, -1]]
 const inside = ([x, y]: Pos, [l, t, r, b]: Bounds) => x > l && x < r && y > t && y < b
 const padded = ([l, t, r, b]: Bounds, margin: number): Bounds => [l - margin, t - margin, r + margin, b + margin]
 
@@ -26,108 +45,6 @@ export function port(rim: Pos, dir: Pos, reach: number, boxes: Bounds[]): Pos {
   return step(rim, dir, reach)
 }
 
-/** Search a rectilinear grid through the ports and the edges of the inflated housings.
- *  Keep arrival direction in the state: a slightly longer leg can save two bends later. */
-function detour(start: Pos, end: Pos, startDir: Pos | null, endDir: Pos | null, boxes: Bounds[], lead: number): Pos[] | null {
-  if (boxes.some(b => inside(start, b) || inside(end, b))) return null
-  const axis = (i: number) => {
-    const vals = [start[i], end[i], (start[i] + end[i]) / 2, ...boxes.flatMap(b => [b[i], b[i + 2]])]
-    for (const p of [start, end]) vals.push(p[i] - lead, p[i] + lead)
-    return [...new Set(vals)].sort((a, b) => a - b)
-  }
-  const xs = axis(0), ys = axis(1)
-  const direction = (v: Pos | null) => dirs.findIndex(d => v && dot(v, d) > 0.99)
-  const first = direction(startDir), last = direction(endDir)
-  type State = { x: number; y: number; dir: number; cost: number; score: number; prev?: State }
-  const open: State[] = [], best = new Map<number, number>()
-  const key = (x: number, y: number, dir: number) => (y * xs.length + x) * 5 + dir
-  const push = (x: number, y: number, dir: number, cost: number, prev?: State) => {
-    const k = key(x, y, dir)
-    if (cost >= (best.get(k) ?? Infinity)) return
-    best.set(k, cost)
-    const score = cost + Math.abs(xs[x] - end[0]) + Math.abs(ys[y] - end[1])
-    let lo = 0, hi = open.length
-    while (lo < hi) {
-      const m = (lo + hi) >> 1
-      if (open[m].score > score) lo = m + 1
-      else hi = m
-    }
-    open.splice(lo, 0, { x, y, dir, cost, score, prev })
-  }
-  push(xs.indexOf(start[0]), ys.indexOf(start[1]), -1, 0)
-  while (open.length) {
-    const p = open.pop()!
-    if (best.get(key(p.x, p.y, p.dir)) !== p.cost) continue
-    const here: Pos = [xs[p.x], ys[p.y]]
-    if (here[0] === end[0] && here[1] === end[1]) {
-      const path = [end]
-      for (let q = p; q.prev; q = q.prev) {
-        if (q.prev.dir !== q.dir) path.push([xs[q.prev.x], ys[q.prev.y]])
-      }
-      return path.reverse()
-    }
-    dirs.forEach(([dx, dy], dir) => {
-      if (p.dir < 0 ? first >= 0 && dir !== first : (p.dir + 2) % 4 === dir) return
-      const x = p.x + dx, y = p.y + dy
-      if (xs[x] == null || ys[y] == null) return
-      const next: Pos = [xs[x], ys[y]]
-      if (next[0] === end[0] && next[1] === end[1] && last >= 0 && dir !== (last + 2) % 4) return
-      // Grid edges cannot cross a box boundary between vertices.
-      const mid: Pos = [(here[0] + next[0]) / 2, (here[1] + next[1]) / 2]
-      if (boxes.some(b => inside(mid, b))) return
-      const bend = p.dir >= 0 && p.dir !== dir
-      const short = bend && ((first >= 0 && distance(here, start) < lead) || (last >= 0 && distance(here, end) < lead))
-      push(x, y, dir, p.cost + distance(here, next) + (bend ? 42 : 0) + (short ? 32 : 0), p)
-    })
-  }
-  return null
-}
-
-// Fillet each turn. The radius is limited by the shorter neighbouring leg. Circular
-// arcs preserve lane spacing through a bend better than a single cubic over the run.
-function roundTurns(path: Pos[], radius: number): Pos[] {
-  const pts = [path[0]]
-  for (let i = 1; i < path.length - 1; i++) {
-    const a = path[i - 1], b = path[i], c = path[i + 1]
-    const r = Math.min(radius, distance(a, b) * (i === 1 ? 0.95 : 0.49), distance(b, c) * (i === path.length - 2 ? 0.95 : 0.49))
-    const u = unit(b, a), v = unit(b, c)
-    const centre = step(step(b, u, r), v, r)
-    for (let j = 0; j <= 10; j++) {
-      const angle = j * Math.PI / 20
-      pts.push(step(step(centre, v, -r * Math.cos(angle)), u, -r * Math.sin(angle)))
-    }
-  }
-  pts.push(path[path.length - 1])
-  return pts
-}
-
-/** Split sharp corners left by obstacle projection without changing either tangent.
- *  Reject cuts that would consume the space reserved for the outside lane. */
-export function softenLeg(points: Pos[], boxes: Bounds[], clearance: number): Pos[] {
-  let pts = points
-  for (let pass = 0; pass < 6; pass++) {
-    const next = [pts[0]]
-    for (let i = 1; i < pts.length - 1; i++) {
-      const a = pts[i - 1], b = pts[i], c = pts[i + 1]
-      const u = unit(b, a), v = unit(b, c)
-      if (dot(u, v) > -0.97) {
-        const reach = 0.35 * Math.min(distance(a, b), distance(b, c))
-        const p = step(b, u, reach), q = step(b, v, reach)
-        const mid: Pos = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]
-        if (reach > 0.002 && !boxes.some(box => inside(mid, padded(box, clearance)))) {
-          next.push(p, q)
-          continue
-        }
-      }
-      next.push(b)
-    }
-    next.push(pts[pts.length - 1])
-    if (next.length === pts.length) break
-    pts = next
-  }
-  return pts
-}
-
 /** Does the straight line from `p` to `q` pass through the inside of `box`? */
 function crosses(p: Pos, q: Pos, [l, t, r, b]: Bounds): boolean {
   let from = 0, to = 1
@@ -139,111 +56,223 @@ function crosses(p: Pos, q: Pos, [l, t, r, b]: Bounds): boolean {
   return to - from > 1e-6
 }
 
-/** A way round found on the grid, laid as a wire would lie along it. The grid's way says which
- *  side of each part the wire passes. It is then pulled taut, so it runs straight from one part's
- *  corner to the next instead of marching round in right angles, and each turn is eased as far as
- *  the room allows. `boxes` are the housings with the room the bundle needs already added, `held`
- *  the same with only the room no turn may cut into. A short stub at either end stays put, so the wire still
- *  leaves and arrives square to its ports. If it cannot be laid cleanly the squared way is kept. */
-function laid(path: Pos[], boxes: Bounds[], held: Bounds[], radius: number): Pos[] {
-  const squared = roundTurns(path, radius), pts = resample(path, 8), n = pts.length
-  // as much of the first and last straight as it has, up to a point
-  const stubOf = (a: Pos, b: Pos) => Math.min(6, Math.floor(distance(a, b) / 8))
-  const head = stubOf(path[0], path[1]), tail = stubOf(path[path.length - 2], path[path.length - 1])
-  if (head < 2 || tail < 2 || n < head + tail + 3) return squared
-  const taut = [pts[0], pts[head]]
-  for (let i = head; i < n - 1 - tail;) {
-    let j = n - 1 - tail
-    while (j > i + 1 && boxes.some(box => crosses(pts[i], pts[j], box))) j--
-    taut.push(pts[j])
-    i = j
-  }
-  taut.push(pts[n - 1])
-  // drop points in line with their neighbours, so that every one left is a turn
-  const turns = taut.filter((q, i) => !i || i === taut.length - 1 || dot(unit(taut[i - 1], q), unit(q, taut[i + 1])) < 0.9995)
-  for (const reach of [radius * 2.2, radius * 1.2, radius * 0.6, 6]) {
-    const out = [turns[0]]
-    for (let i = 1; i < turns.length - 1; i++) {
-      const a = turns[i - 1], at = turns[i], c = turns[i + 1]
-      // the stubs stay straight for a little way out of the ports
-      const r = Math.max(2, Math.min(reach, i === 1 ? distance(a, at) - 12 : distance(a, at) * 0.48, i === turns.length - 2 ? distance(at, c) - 12 : distance(at, c) * 0.48))
-      const from = step(at, unit(at, a), r), to = step(at, unit(at, c), r)
-      for (let k = 0; k <= 10; k++) {
-        const t = k / 10, u = 1 - t
-        out.push([u * u * from[0] + 2 * u * t * at[0] + t * t * to[0], u * u * from[1] + 2 * u * t * at[1] + t * t * to[1]])
+
+const TAU = Math.PI * 2
+/** An angle in [0, 2 pi). A hair short of a full turn is no turn. */
+const turnOf = (x: number) => { const m = ((x % TAU) + TAU) % TAU; return m > TAU - 1e-9 ? 0 : m }
+const angleOf = (v: Pos) => Math.atan2(v[1], v[0])
+const between = (u: Pos, v: Pos) => Math.abs(Math.atan2(u[0] * v[1] - u[1] * v[0], dot(u, v)))
+
+/** A line from one pose to another, bent no tighter than its radius. */
+export type Way = { pts: Pos[]; length: number; turn: number; word: string }
+
+/** Every shortest line from pose `a` to pose `b` that is made of arcs of radius `r` and at most one
+ *  straight: an arc, a straight and an arc (the arcs turning the same way or opposite ways), or
+ *  three arcs. The shortest comes first. There is always at least one, whatever the two poses.
+ *  These are Dubins' paths; `turn` is how far the line turns in all, in radians. */
+export function dubins(a: Pose, b: Pose, r: number): Way[] {
+  const dx = b.at[0] - a.at[0], dy = b.at[1] - a.at[1], d = Math.hypot(dx, dy) / r
+  const base = Math.atan2(dy, dx), h0 = angleOf(a.dir), h1 = angleOf(b.dir)
+  const al = turnOf(h0 - base), be = turnOf(h1 - base)
+  const sa = Math.sin(al), ca = Math.cos(al), sb = Math.sin(be), cb = Math.cos(be), cab = Math.cos(al - be)
+  const words: [string, number[]][] = []
+  let sq = 2 + d * d - 2 * cab + 2 * d * (sa - sb)
+  if (sq >= 0) { const t = Math.atan2(cb - ca, d + sa - sb); words.push(['LSL', [turnOf(t - al), Math.sqrt(sq), turnOf(be - t)]]) }
+  sq = 2 + d * d - 2 * cab + 2 * d * (sb - sa)
+  if (sq >= 0) { const t = Math.atan2(ca - cb, d - sa + sb); words.push(['RSR', [turnOf(al - t), Math.sqrt(sq), turnOf(t - be)]]) }
+  sq = -2 + d * d + 2 * cab + 2 * d * (sa + sb)
+  if (sq >= 0) { const p = Math.sqrt(sq), t = Math.atan2(-ca - cb, d + sa + sb) - Math.atan2(-2, p); words.push(['LSR', [turnOf(t - al), p, turnOf(t - be)]]) }
+  sq = -2 + d * d + 2 * cab - 2 * d * (sa + sb)
+  if (sq >= 0) { const p = Math.sqrt(sq), t = Math.atan2(ca + cb, d - sa - sb) - Math.atan2(2, p); words.push(['RSL', [turnOf(al - t), p, turnOf(be - t)]]) }
+  let mid = (6 - d * d + 2 * cab + 2 * d * (sa - sb)) / 8
+  if (Math.abs(mid) <= 1) { const p = turnOf(TAU - Math.acos(mid)), t = turnOf(al - Math.atan2(ca - cb, d - sa + sb) + p / 2); words.push(['RLR', [t, p, turnOf(al - be - t + p)]]) }
+  mid = (6 - d * d + 2 * cab + 2 * d * (sb - sa)) / 8
+  if (Math.abs(mid) <= 1) { const p = turnOf(TAU - Math.acos(mid)), t = turnOf(-al - Math.atan2(ca - cb, d + sa - sb) + p / 2); words.push(['LRL', [t, p, turnOf(be - al - t + p)]]) }
+  const ways: Way[] = []
+  for (const [word, parts] of words) {
+    // Walk it. A word is kept only if the walk ends on the far pose, so nothing rests on the
+    // formulas above alone.
+    let x = a.at[0], y = a.at[1], h = h0, turn = 0, length = 0
+    const pts: Pos[] = [[x, y]]
+    parts.forEach((len, i) => {
+      if (!(len > 1e-9)) return
+      length += len * r
+      if (word[i] === 'S') {
+        x += Math.cos(h) * len * r; y += Math.sin(h) * len * r
+        pts.push([x, y])
+        return
       }
-    }
-    out.push(turns[turns.length - 1])
-    const clear = (line: Pos[]) => line.every((q, i) => i < 2 || i > line.length - 3 || !held.some(box => inside(q, box)))
-    if (!clear(out)) continue
-    // A wire has no small steps in it: let what is left of the grid's even out into a slow S.
-    const even = resample(out, 6).map(q => [q[0], q[1]] as Pos), keep = 2
-    for (let round = 0; round < 24; round++) {
-      const prev = even.map(q => [q[0], q[1]] as Pos)
-      for (let i = keep; i < even.length - keep; i++) for (const k of [0, 1]) even[i][k] += ((prev[i - 1][k] + prev[i + 1][k]) / 2 - prev[i][k]) * 0.5
-    }
-    return clear(even) ? even : out
+      const way = word[i] === 'L' ? 1 : -1, cx = x - way * Math.sin(h) * r, cy = y + way * Math.cos(h) * r
+      const n = Math.max(1, Math.ceil(len * r / 4), Math.ceil(len / 0.2))
+      for (let k = 1; k <= n; k++) {
+        const g = h + way * len * k / n
+        pts.push([cx + way * Math.sin(g) * r, cy - way * Math.cos(g) * r])
+      }
+      ;[x, y] = pts[pts.length - 1]
+      h += way * len; turn += len
+    })
+    const slack = 1e-6 * r * (1 + d)
+    if (Math.hypot(x - b.at[0], y - b.at[1]) > slack || Math.abs(Math.sin((h - h1) / 2)) > 1e-6) continue
+    pts[pts.length - 1] = [b.at[0], b.at[1]]
+    ways.push({ pts, length, turn, word })
   }
-  return squared
+  return ways.sort((u, v) => u.length - v.length)
 }
 
-/** Prefer a natural curve for uncomplicated runs. Reject reversals, near-cusps and
- *  paths that cut across a housing. Only spend time on a grid when actually needed. */
-export function planPath(curve: Curve, smooth: Pos[], a: Pos | null, b: Pos | null, obstacles: Bounds[], width: number, stagger: number): Pos[] {
-  const start = curve[0], end = curve[3], span = distance(start, end)
+/** The tightest radius a line through these points is bent to: the smallest circle through three
+ *  points in a row. Nought where it doubles straight back on itself. */
+export function tightest(pts: Pos[]): number {
+  let least = Infinity
+  for (let i = 1; i < pts.length - 1; i++) {
+    const p = pts[i - 1], q = pts[i], s = pts[i + 1]
+    const pq = distance(p, q), qs = distance(q, s), ps = distance(p, s)
+    if (pq < 1e-6 || qs < 1e-6) continue
+    const twice = Math.abs((q[0] - p[0]) * (s[1] - p[1]) - (q[1] - p[1]) * (s[0] - p[0]))
+    if (twice < 1e-9 * pq * qs) { if (ps < Math.max(pq, qs)) least = 0; continue }
+    least = Math.min(least, pq * qs * ps / (2 * twice))
+  }
+  return least
+}
+
+const cubicAt = (c: Curve, t: number): Pos => {
+  const u = 1 - t, k0 = u * u * u, k1 = 3 * u * u * t, k2 = 3 * u * t * t, k3 = t * t * t
+  return [k0 * c[0][0] + k1 * c[1][0] + k2 * c[2][0] + k3 * c[3][0], k0 * c[0][1] + k1 * c[1][1] + k2 * c[2][1] + k3 * c[3][1]]
+}
+
+/** The shortest way from `start` to `end` that passes through none of the `boxes`: straight from
+ *  one box's corner to the next, as a string pulled taut between the two would lie. Every point it
+ *  turns at is a corner it is wrapped round. Null if an end is inside a box or shut in. */
+function around(start: Pos, end: Pos, boxes: Bounds[]): Pos[] | null {
+  const free = (p: Pos) => !boxes.some(box => inside(p, box))
+  if (!free(start) || !free(end)) return null
+  const nodes = [start, end, ...boxes.flatMap(([l, t, r, b]): Pos[] => [[l, t], [r, t], [r, b], [l, b]]).filter(free)]
+  const cost = nodes.map((_, i) => (i ? Infinity : 0)), prev = nodes.map(() => -1), done = nodes.map(() => false)
+  for (;;) {
+    let i = -1
+    for (let k = 0; k < nodes.length; k++) if (!done[k] && cost[k] < Infinity && (i < 0 || cost[k] < cost[i])) i = k
+    if (i < 0) return null
+    if (i === 1) break
+    done[i] = true
+    for (let k = 1; k < nodes.length; k++) {
+      if (done[k]) continue
+      const c = cost[i] + distance(nodes[i], nodes[k])
+      if (c < cost[k] && !boxes.some(box => crosses(nodes[i], nodes[k], box))) { cost[k] = c; prev[k] = i }
+    }
+  }
+  const path: Pos[] = []
+  for (let i = 1; i >= 0; i = prev[i]) path.push(nodes[i])
+  return path.reverse()
+}
+
+/** A line through these poses in turn, each stretch the shortest its radius allows. */
+function through(poses: Pose[], r: number): Pos[] {
+  const out: Pos[] = [poses[0].at]
+  for (let i = 1; i < poses.length; i++) out.push(...(dubins(poses[i - 1], poses[i], r)[0]?.pts.slice(1) ?? [poses[i].at]))
+  return out
+}
+
+/** How far a line runs straight out of a pose before it may start to turn. */
+const STUB = 8
+
+/** One stretch of line from pose `a` to pose `b`, for a bundle `half` wide on each side.
+ *  In order of preference: an easy curve where one fits, the gentlest arcs that stay clear of the
+ *  housings, a way round them, and at last the shortest line whatever is in the way. Each of them
+ *  starts along `a.dir`, ends along `b.dir` and keeps the bundle's radius. */
+function link(a: Pose, b: Pose, obstacles: Bounds[], half: number): Pos[] {
+  const start = a.at, end = b.at, span = distance(start, end)
   if (span < 0.01) return [start, end]
-  // Keep the search local. If a detour leaves this window, repeat with every obstacle.
-  const margin = 180 + width * 2 + stagger
-  const l = Math.min(start[0], end[0]) - margin, r = Math.max(start[0], end[0]) + margin
+  const r = bendRadius(half)
+  // Keep the search local. If a way round leaves this window, repeat with every obstacle.
+  const margin = 180 + 2 * r
+  const l = Math.min(start[0], end[0]) - margin, right = Math.max(start[0], end[0]) + margin
   const t = Math.min(start[1], end[1]) - margin, bottom = Math.max(start[1], end[1]) + margin
-  const nearby = obstacles.filter(box => box[0] < r && box[2] > l && box[1] < bottom && box[3] > t)
+  const nearby = obstacles.filter(box => box[0] < right && box[2] > l && box[1] < bottom && box[3] > t)
   // A wide bundle must still leave its own port. Limit inflation locally at either end.
   const inflate = (box: Bounds, gap: number) => {
     const room = ([x, y]: Pos) => Math.max(box[0] - x, x - box[2], box[1] - y, y - box[3])
     return padded(box, Math.min(gap, Math.max(1, Math.min(room(start), room(end)) - 1)))
   }
-  const padding = 8 + width
-  const safe = nearby.map(box => inflate(box, padding))
-  const forward = unit(start, end)
-  const clear = smooth.every((point, i) => {
-    if (safe.some(box => inside(point, box))) return false
-    if (!i) return true
-    const v = unit(smooth[i - 1], point)
-    return dot(v, forward) >= -0.02 && (i < 2 || dot(v, unit(smooth[i - 2], smooth[i - 1])) > 0.94)
-  })
-  if (clear) return smooth
+  const clear = (pts: Pos[], boxes: Bounds[]) => !pts.some((p, i) => boxes.some(box => inside(p, box) || (i > 0 && crosses(pts[i - 1], p, box))))
+  const safe = nearby.map(box => inflate(box, 8 + half))
 
-  // Ports facing the same way can share one broad U instead of two small elbows.
-  if (a && b && dot(a, b) > 0.99 && Math.abs(dot(a, forward)) < 0.65 && span > 60 + 2 * width) {
-    const reach = Math.min(240, span * 0.58) + stagger
-    const bow = Array.from({ length: 49 }, (_, i) => {
-      const u = i / 48, v = u * u * (3 - 2 * u)
-      return step(step(start, forward, span * v), a, 3 * reach * u * (1 - u))
-    })
-    if (bow.every(p => !safe.some(box => inside(p, box)))) return bow
-  }
+  // An easy curve, as a cable lies when nothing asks more of it.
+  const k = Math.max(20, Math.min(170, span * 0.42)), forward = unit(start, end)
+  const curve: Curve = [start, step(start, a.dir, k), step(end, b.dir, -k), end]
+  // sampled closely enough that no later resampling has to split a chord of it: every point of a
+  // curve stays on the curve, and how tightly the line is bent can be read off its points
+  const fine = Math.min(400, Math.max(40, Math.ceil(3 * Math.max(k, distance(curve[1], curve[2])) / 5)))
+  const easy = Array.from({ length: fine + 1 }, (_, i) => cubicAt(curve, i / fine))
+  if (easy.every((p, i) => !i || dot(unit(easy[i - 1], p), forward) >= -0.02) && tightest(easy) >= r && clear(easy, safe)) return easy
 
-  // Keep the outside of a rounded bundle clear, then progressively relax the spacing
-  // for narrow channels. A last resort lets a blocked port turn at the throat.
-  for (const gap of [18 + width + stagger, 8, 1]) {
-    const boxes = nearby.map(box => inflate(box, gap))
-    const path = detour(start, end, a, b, boxes, Math.max(32, width + 20) + stagger)
-      ?? (gap === 1 ? detour(start, end, null, null, boxes, 32) : null)
-    if (path) {
-      if (nearby.length !== obstacles.length && path.some(([x, y]) =>
-        x < l + gap || x > r - gap || y < t + gap || y > bottom - gap)) {
-        const full = detour(start, end, a, b, obstacles.map(box => inflate(box, gap)), Math.max(32, width + 20) + stagger)
-        if (full) return laid(full, obstacles.map(box => inflate(box, gap)), obstacles.map(box => inflate(box, Math.min(gap, width + 3))), Math.min(46, gap * 2.4))
-        continue
-      }
-      return laid(path, boxes, nearby.map(box => inflate(box, Math.min(gap, width + 3))), Math.min(46, gap * 2.4))
+  // Arcs and a straight. Of the shortest ways that stay clear, the one with the widest arcs that
+  // does not turn much further for it.
+  const stub = Math.min(STUB, span / 5)
+  const from: Pose = { at: step(start, a.dir, stub), dir: a.dir }, to: Pose = { at: step(end, b.dir, -stub), dir: b.dir }
+  const whole = (pts: Pos[]) => resample([start, ...pts, end], 7)
+  const ways = dubins(from, to, r)
+  const direct = ways.find(w => w.length <= ways[0].length * 1.6 + 40 && clear(whole(w.pts), safe))
+  if (direct) {
+    for (const wider of [3, 2.2, 1.6, 1.25]) {
+      const w = dubins(from, to, r * wider).find(w => w.word === direct.word)
+      if (!w || w.turn > direct.turn + 0.8) continue
+      const pts = whole(w.pts)
+      if (clear(pts, safe)) return pts
     }
+    return whole(direct.pts)
   }
-  // Overlapping parts can cover a port completely. Avoid loops while they are being moved.
-  return [start, end]
+
+  // A way round. A string pulled taut from a little way out of one end to a little way out of the
+  // other says which corners to turn at; those become poses, heading as the string does half way
+  // round each, and the line between them is arcs and straights again, bulging away from the
+  // housing it is wrapped round. Keep the outside of the bundle clear, then relax the spacing for
+  // narrow channels.
+  const lead = Math.max(32, r + 20)
+  for (const gap of [18 + half, 8, 1]) {
+    let boxes = nearby.map(box => inflate(box, gap)), held = nearby.map(box => inflate(box, Math.min(gap, half + 3)))
+    const out = (at: Pos, dir: Pos, way: number): Pos => {
+      for (const reach of [lead, lead / 2]) {
+        const p = step(at, dir, way * reach)
+        if (clear([at, p], boxes)) return p
+      }
+      return at
+    }
+    const first = out(start, a.dir, 1), last = out(end, b.dir, -1)
+    let string = around(first, last, boxes)
+    if (string && nearby.length !== obstacles.length && string.some(([x, y]) => x < l + gap || x > right - gap || y < t + gap || y > bottom - gap)) {
+      boxes = obstacles.map(box => inflate(box, gap)); held = obstacles.map(box => inflate(box, Math.min(gap, half + 3)))
+      string = around(first, last, boxes)
+    }
+    if (!string) continue
+    const corners = string.slice(1, -1)
+    const laid = [[from.at, ...corners, to.at], [from.at, first, ...corners, last, to.at]].map(line => whole(through([
+      from,
+      ...line.slice(1, -1).map((at, i): Pose => {
+        if (at === first) return { at, dir: a.dir }
+        if (at === last) return { at, dir: b.dir }
+        const u = unit(line[i], at), v = unit(at, line[i + 2]), sum: Pos = [u[0] + v[0], u[1] + v[1]]
+        return { at, dir: Math.hypot(sum[0], sum[1]) > 0.05 ? unit([0, 0], sum) : v }
+      }),
+      to,
+    ], r))).filter(pts => clear(pts, held))
+    if (laid.length) return laid.sort((u, v) => distances(u)[u.length - 1] - distances(v)[v.length - 1])[0]
+  }
+  // No room to go round with this radius. The radius is kept; the canvas marks the run.
+  return ways.length ? whole(ways[0].pts) : [start, end]
 }
 
-/** Equal arc-length spacing along long straights gives lane changes room to happen. */
+/** A line through `poses` in turn: it has each pose's heading where it passes it, is bent no tighter
+ *  than a bundle `half` wide on each side may be, and stays out of the `obstacles` where it can. */
+export function route(poses: Pose[], obstacles: Bounds[] = [], half = 0): Pos[] {
+  const out: Pos[] = []
+  for (let i = 1; i < poses.length; i++) {
+    const leg = link(poses[i - 1], poses[i], obstacles, half)
+    out.push(...(i > 1 ? leg.slice(1) : leg))
+  }
+  return out
+}
+
+/** Equal arc-length spacing along long straights gives lane changes room to happen. A stretch
+ *  shorter than the spacing is left as it is, so the points of a curve are not moved off it. */
 export function resample(points: Pos[], spacing = 7): Pos[] {
   const pts = [points[0]]
   for (const p of points.slice(1)) {
@@ -281,54 +310,70 @@ export function offsetPath(pts: Pos[], lengths: number[], offset: number, to = o
   return out
 }
 
-/** A wire let settle: where the line it was laid along runs through a housing it is pushed out to
- *  one side of it, and its own stiffness and tension smooth the rest. Its first and last few points
- *  stay where they are, so it still leaves and arrives the way it was laid. Never squared off: this
- *  is for runs that must keep their heading at the ends, such as the two legs of a fold. */
-export function settle(points: Pos[], obstacles: Bounds[], clearance: number): Pos[] {
-  const n = points.length, pin = 3
-  if (n < pin * 2 + 3) return points
-  const first = points[0], last = points[n - 1]
-  // a housing an end sits against is the part the wire comes out of: nothing to go round
-  const xs = points.map(p => p[0]), ys = points.map(p => p[1])
-  const left = Math.min(...xs) - 100, right = Math.max(...xs) + 100
-  const top = Math.min(...ys) - 100, bottom = Math.max(...ys) + 100
-  const boxes = obstacles.map(b => padded(b, clearance)).filter(b => b[0] < right && b[2] > left &&
-    b[1] < bottom && b[3] > top && !inside(first, b) && !inside(last, b))
-  if (!boxes.some(b => points.some(p => inside(p, b)))) return points
-  const pts = points.map(p => [p[0], p[1]] as Pos)
-  for (let round = 0; round < 400; round++) {
-    for (const [l, t, r, b] of boxes) {
-      const caught = []
-      for (let i = pin; i < n - pin; i++) if (inside(pts[i], [l, t, r, b])) caught.push(i)
-      if (!caught.length) continue
-      // all of it goes out by the one side that takes the least pushing
-      const need = [0, 0, 0, 0]
-      for (const i of caught) {
-        need[0] = Math.max(need[0], pts[i][0] - l); need[1] = Math.max(need[1], r - pts[i][0])
-        need[2] = Math.max(need[2], pts[i][1] - t); need[3] = Math.max(need[3], b - pts[i][1])
+
+/** A wire's stretch along one run, in the wire's own direction of travel: its points, the lane it
+ *  lies in at each end (to the left of travel is positive) and half the width of the run. */
+export type Stretch = { pts: Pos[]; off: number; offEnd?: number; half?: number }
+
+/** The place a distance `s` along a line, and the line's heading there. */
+function poseAt(pts: Pos[], lengths: number[], s: number): Pose {
+  let i = 1
+  while (i < pts.length - 1 && lengths[i] < s) i++
+  const span = lengths[i] - lengths[i - 1] || 1, f = Math.min(1, Math.max(0, (s - lengths[i - 1]) / span))
+  return { at: [pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * f, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * f], dir: unit(pts[i - 1], pts[i]) }
+}
+
+/** Join the stretches of a wire that lie on consecutive runs into one line. A wire cannot fold at a
+ *  point. Where it changes run it leaves the first a little before the node and joins the second a
+ *  little after it, on arcs no tighter than BEND; the wires of a bundle turning together nest, the
+ *  one on the inside of the turn at BEND and the others outside it. Where it has to turn back
+ *  towards where it came from it does what a real wire does: it carries straight on through the
+ *  node, comes round, and returns through the node to leave along the next run. */
+export function joinRuns(parts: Stretch[]): Pos[] {
+  const lens = parts.map(p => distances(p.pts))
+  const taken = parts.map(() => [0, 0])                       // how much of each stretch its joins use, at its start and its end
+  const joins: Pos[][] = []
+  for (let i = 0; i + 1 < parts.length; i++) {
+    const A = parts[i].pts, B = parts[i + 1].pts, la = lens[i], lb = lens[i + 1]
+    const La = la[la.length - 1], Lb = lb[lb.length - 1]
+    joins.push([])
+    if (A.length < 2 || B.length < 2 || La < 1e-6 || Lb < 1e-6) continue
+    const pa = poseAt(A, la, La), pb = poseAt(B, lb, 0)
+    const cross = pa.dir[0] * pb.dir[1] - pa.dir[1] * pb.dir[0], bend = between(pa.dir, pb.dir)
+    if (bend < 0.03 && distance(pa.at, pb.at) < 0.5) continue          // straight on
+    // the wire's lane, measured from the inside of the turn
+    const half = Math.max(parts[i].half ?? 0, parts[i + 1].half ?? 0)
+    const lane = ((parts[i].offEnd ?? parts[i].off) + parts[i + 1].off) / 2 * (cross >= 0 ? 1 : -1)
+    const r = BEND + Math.min(2 * half, Math.max(0, half - lane))
+    let made: { pts: Pos[]; sa: number; sb: number } | null = null
+    for (const extra of [0.5, 1.6]) {
+      for (const reach of [1, 1.5, 2.2, 3.2]) {
+        const sa = Math.min(reach * r, La * 0.45), sb = Math.min(reach * r, Lb * 0.45)
+        const a = poseAt(A, la, La - sa), b = poseAt(B, lb, sb), way = dubins(a, b, r)[0]
+        if (way && way.turn <= between(a.dir, b.dir) + extra) { made = { pts: way.pts, sa, sb }; break }
       }
-      // When the leg enters and exits on opposite faces, pushing back towards
-      // either face just leaves a single long edge through the housing.
-      const before = pts[caught[0] - 1], after = pts[caught[caught.length - 1] + 1]
-      if (Math.min(before[0], after[0]) <= l && Math.max(before[0], after[0]) >= r) need[0] = need[1] = Infinity
-      else if (Math.min(before[1], after[1]) <= t && Math.max(before[1], after[1]) >= b) need[2] = need[3] = Infinity
-      const side = need.indexOf(Math.min(...need))
-      for (const i of caught) {
-        if (side === 0) pts[i][0] = l
-        else if (side === 1) pts[i][0] = r
-        else if (side === 2) pts[i][1] = t
-        else pts[i][1] = b
-      }
+      if (made) break
     }
-    const prev = pts.map(p => [p[0], p[1]] as Pos)
-    for (let i = pin; i < n - pin; i++) for (const k of [0, 1]) {
-      const tension = (prev[i - 1][k] + prev[i + 1][k]) / 2 - prev[i][k]
-      const bend = prev[i - 2][k] - 4 * prev[i - 1][k] + 6 * prev[i][k] - 4 * prev[i + 1][k] + prev[i + 2][k]
-      pts[i][k] += tension * 0.12 - bend * 0.05
+    if (!made) {
+      const over = 2 * r, way = dubins({ at: step(pa.at, pa.dir, over), dir: pa.dir }, { at: step(pb.at, pb.dir, -over), dir: pb.dir }, r)[0]
+      made = { pts: way ? [pa.at, ...way.pts, pb.at] : [pa.at, pb.at], sa: 0, sb: 0 }
     }
+    taken[i][1] = made.sa; taken[i + 1][0] = made.sb
+    joins[i] = made.pts
   }
-  return pts
+  const out: Pos[] = []
+  const add = (p: Pos) => { const last = out[out.length - 1]; if (!last || distance(last, p) > 1e-6) out.push(p) }
+  parts.forEach((part, i) => {
+    const lengths = lens[i], total = lengths[lengths.length - 1] ?? 0, from = taken[i][0], to = total - taken[i][1]
+    if (part.pts.length < 2 || total < 1e-6) part.pts.forEach(add)
+    else {
+      if (from > 0) add(poseAt(part.pts, lengths, from).at)
+      part.pts.forEach((p, k) => { if (lengths[k] >= from && lengths[k] <= to) add(p) })
+      if (to < total) add(poseAt(part.pts, lengths, to).at)
+    }
+    for (const p of joins[i] ?? []) add(p)
+  })
+  return out
 }
 
 /** Does any part of a bundle `half` wide on each side of `pts` lie inside a housing? Checks the

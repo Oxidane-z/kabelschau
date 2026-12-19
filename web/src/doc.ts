@@ -1,4 +1,4 @@
-import { type Bounds, LANE, distances, planPath, port, resample, settle, softenLeg } from './routing'
+import { type Bounds, type Pose, BEND, LANE, distances, port, resample, route } from './routing'
 
 // The design document (format 2, see docs/format-v2.md) and the pure edits the editor makes to it.
 // Every edit returns a new Doc; nothing here mutates its input.
@@ -279,18 +279,19 @@ export function footprint(doc: Doc, c: Connector): [number, number, number, numb
 export type Curve = [Pos, Pos, Pos, Pos]
 const PARALLEL_GAP = 90     // how far apart the control points of parallel runs are pushed
 
-/** A segment's centre line: a cubic that leaves each connector along its exit direction, the way a
- *  cable leaves a housing before it bends towards where it is going. Null if an end is missing. */
-export function segCurve(doc: Doc, seg: Segment): Curve | null {
+/** The two ends of a run as poses: where it starts and the way it sets off, where it ends and the
+ *  way it arrives. Out of a connector it heads along the connector's exit. At a branch node the runs
+ *  share one axis (the node's main line through its neighbours), so the trunk carries straight on
+ *  and a branch peels away from it instead of meeting it at a corner. Given the housings, a
+ *  connector's end is its port, drawn in where another part stands close in front of it. `bow` is
+ *  how far this run is pushed aside to part it from others between the same two ends. */
+function runEnds(doc: Doc, seg: Segment, boxes?: Bounds[]): { a: Pose; b: Pose; bow: Pos } | null {
   const at = (id: string): Pos | null => {
     const c = doc.connectors.find(c => c.id === id)
     if (c) return runPort(doc, c, seg)
     const n = doc.topology.nodes.find(n => n.id === id)
     return n ? (n.pos ?? [0, 0]) : null
   }
-  // Which way a run leaves one of its ends. Out of a connector: along its exit. At a branch node the
-  // runs share one axis (the node's main line through its neighbours), so the trunk carries straight
-  // on and a branch peels away from it instead of meeting it at a corner.
   const leave = (id: string, p: Pos, other: Pos): Pos => {
     const c = doc.connectors.find(c => c.id === id)
     if (c) return exitDir(doc, c)
@@ -312,21 +313,34 @@ export function segCurve(doc: Doc, seg: Segment): Curve | null {
   }
   const a = at(seg.between[0]), b = at(seg.between[1])
   if (!a || !b) return null
-  const k = Math.max(20, Math.min(170, Math.hypot(b[0] - a[0], b[1] - a[1]) * 0.42))
   const ta = leave(seg.between[0], a, b), tb = leave(seg.between[1], b, a)
   // Several runs between the same two points (a loop of two, or alternative ways) bow apart, so each
   // can be seen and picked. The bow is measured in a frame that does not depend on which end is first.
   const twins = doc.topology.segments.filter(s => s.between.includes(seg.between[0]) && s.between.includes(seg.between[1]) && s.between[0] !== s.between[1])
-  let bx = 0, by = 0
+  const bow: Pos = [0, 0]
   if (twins.length > 1) {
     const flip = seg.between[0] < seg.between[1] ? 1 : -1
     const d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1
-    const bow = (twins.findIndex(s => s.id === seg.id) - (twins.length - 1) / 2) * PARALLEL_GAP * flip
-    bx = (-(b[1] - a[1]) / d) * bow
-    by = ((b[0] - a[0]) / d) * bow
+    const by = (twins.findIndex(s => s.id === seg.id) - (twins.length - 1) / 2) * PARALLEL_GAP * flip
+    bow[0] = (-(b[1] - a[1]) / d) * by
+    bow[1] = ((b[0] - a[0]) / d) * by
   }
-  return [a, [a[0] + ta[0] * k + bx, a[1] + ta[1] * k + by],
-    [b[0] + tb[0] * k + bx, b[1] + tb[1] * k + by], b]
+  const place = (id: string, p: Pos, dir: Pos): Pos =>
+    boxes && doc.connectors.some(c => c.id === id) ? port([p[0] - dir[0] * THROAT, p[1] - dir[1] * THROAT], dir, THROAT, boxes) : p
+  return { a: { at: place(seg.between[0], a, ta), dir: ta }, b: { at: place(seg.between[1], b, tb), dir: [-tb[0], -tb[1]] }, bow }
+}
+
+/** A segment's centre line where nothing is in its way: a cubic that leaves each connector along
+ *  its exit direction, the way a cable leaves a housing before it bends towards where it is going.
+ *  Null if an end is missing. What is drawn is `segPath`, which also keeps to the bend radius and
+ *  goes round the housings. */
+export function segCurve(doc: Doc, seg: Segment): Curve | null {
+  const e = runEnds(doc, seg)
+  if (!e) return null
+  const [a, b] = [e.a.at, e.b.at], [bx, by] = e.bow
+  const k = Math.max(20, Math.min(170, Math.hypot(b[0] - a[0], b[1] - a[1]) * 0.42))
+  return [a, [a[0] + e.a.dir[0] * k + bx, a[1] + e.a.dir[1] * k + by],
+    [b[0] - e.b.dir[0] * k + bx, b[1] - e.b.dir[1] * k + by], b]
 }
 
 export function housings(doc: Doc): Bounds[] {
@@ -336,23 +350,8 @@ export function housings(doc: Doc): Bounds[] {
   })
 }
 
-/** A segment's centre line between the ports of its two ends, and the way each end's wires leave. */
-function ends(doc: Doc, seg: Segment, boxes: Bounds[]): { curve: Curve; exits: (Pos | null)[] } | null {
-  const curve = segCurve(doc, seg)
-  if (!curve) return null
-  const exits = seg.between.map((id, i) => {
-    const c = doc.connectors.find(item => item.id === id)
-    if (!c) return null
-    const dir = exitDir(doc, c), index = i ? 3 : 0, t = curve[index]
-    const rim: Pos = [t[0] - dir[0] * THROAT, t[1] - dir[1] * THROAT]
-    curve[index] = port(rim, dir, THROAT, boxes)
-    return dir
-  })
-  return { curve, exits }
-}
-
-/** The radius a wire is bent to where its cable is folded over. */
-export const FOLD_R = 14
+/** The radius a wire is bent to where its cable is folded over: the tightest any wire is bent. */
+export const FOLD_R = BEND
 
 /** The headings into and out of a fold at `f`, on a run from `a` (which it leaves along `ta`) to `b`
  *  (left along `tb`), and the angle `phi` it turns by. A fold is at rest as a right angle. Otherwise
@@ -377,43 +376,21 @@ export function foldHeadings(a: Pos, ta: Pos, f: Pos, b: Pos, tb: Pos): { d1: Po
 }
 
 /** A folded run: two legs that meet at the fold, the first arriving along `d1` and the second leaving
- *  along `d2` (see foldHeadings). Null for a run with no fold. */
+ *  along `d2` (see foldHeadings). Null for a run with no fold. The cable lies flat and straight for a
+ *  little way on both sides of the fold. Up to there each leg is a line like any other: from its
+ *  end's pose to the pose the fold asks for, bent no tighter than the bundle may be. */
 export function segFold(doc: Doc, seg: Segment, count = 0, boxes = housings(doc)): { legs: [Pos[], Pos[]]; d1: Pos; d2: Pos } | null {
-  const e = seg.fold ? ends(doc, seg, boxes) : null
+  const e = seg.fold ? runEnds(doc, seg, boxes) : null
   if (!e || !seg.fold) return null
-  const f = seg.fold, [a, a1, b1, b] = e.curve
-  const unit = (x: number, y: number): Pos => { const l = Math.hypot(x, y) || 1; return [x / l, y / l] }
-  const ta = unit(a1[0] - a[0], a1[1] - a[1]), tb = unit(b1[0] - b[0], b1[1] - b[1])
-  const k1 = Math.max(30, Math.hypot(f[0] - a[0], f[1] - a[1]) * 0.42), k2 = Math.max(30, Math.hypot(b[0] - f[0], b[1] - f[1]) * 0.42)
-  const sample = (c: Curve) => Array.from({ length: 41 }, (_, i) => bezier(c, i / 40))
-  const { d1, d2, phi } = foldHeadings(a, ta, f, b, tb)
-  // the cable lies straight for a little way on both sides of the fold: as far as its crease and
-  // the bends of its wires reach, and some
-  const half = Math.max(0, (count - 1) * LANE / 2), flat = (half + LANE) / Math.tan(phi / 2) + FOLD_R * Math.tan(phi / 2) + 22
+  const f = seg.fold, { a, b } = e
+  const half = Math.max(0, (count - 1) * LANE / 2)
+  const { d1, d2, phi } = foldHeadings(a.at, a.dir, f, b.at, [-b.dir[0], -b.dir[1]])
+  // straight as far as the crease and the bends of its wires reach, and some
+  const flat = (half + LANE) / Math.tan(phi / 2) + FOLD_R * Math.tan(phi / 2) + 22
   const p: Pos = [f[0] - d1[0] * flat, f[1] - d1[1] * flat], q: Pos = [f[0] + d2[0] * flat, f[1] + d2[1] * flat]
-  // An end whose wires leave away from the fold: the leg swings out to one side there and comes back
-  // round the part, instead of doubling back over it.
-  const leave = (from: Pos, t: Pos, to: Pos, k: number): Pos => {
-    const dx = to[0] - from[0], dy = to[1] - from[1], l = Math.hypot(dx, dy) || 1
-    if ((t[0] * dx + t[1] * dy) / l > -0.2) return [from[0] + t[0] * k, from[1] + t[1] * k]
-    // A pin group near the end of a tall header should turn around the nearer
-    // edge. Starting off the other way produces a hairpin when the leg settles.
-    const rim = [from[0] - t[0] * (THROAT + 1), from[1] - t[1] * (THROAT + 1)]
-    const housing = boxes.find(([l, top, r, bottom]) => rim[0] >= l && rim[0] <= r && rim[1] >= top && rim[1] <= bottom)
-    const nx = housing ? from[0] - (housing[0] + housing[2]) / 2 : 0
-    const ny = housing ? from[1] - (housing[1] + housing[3]) / 2 : 0
-    const side = -t[1] * (dx + 2 * nx) + t[0] * (dy + 2 * ny) >= 0 ? 1 : -1, out = Math.max(110, k * 0.8)
-    return [from[0] + t[0] * 70 - t[1] * side * out, from[1] + t[1] * 70 + t[0] * side * out]
-  }
-  const c1: Curve = [a, leave(a, ta, p, k1), [p[0] - d1[0] * k1, p[1] - d1[1] * k1], p]
-  const c2: Curve = [q, [q[0] + d2[0] * k2, q[1] + d2[1] * k2], leave(b, tb, q, k2), b]
-  // Each leg is laid as a smooth curve and let settle clear of the housings. It is never squared off
-  // round them as a plain run may be: it has to come to the fold with the heading the fold is drawn with.
-  const clear = Math.min(28, 8 + half)
-  const leg = (c: Curve) => softenLeg(settle(resample(sample(c), 9), boxes, clear), boxes, half + 1)
   return { d1, d2, legs: [
-    resample([...leg(c1), f]),
-    resample([f, ...leg(c2)]),
+    resample([...route([a, { at: p, dir: d1 }], boxes, half), f]),
+    resample([f, ...route([{ at: q, dir: d2 }, b], boxes, half)]),
   ] }
 }
 
@@ -421,14 +398,14 @@ export function segFold(doc: Doc, seg: Segment, count = 0, boxes = housings(doc)
 export function segPath(doc: Doc, seg: Segment, count = 0, boxes = housings(doc)): Pos[] | null {
   const folded = segFold(doc, seg, count, boxes)
   if (folded) return [...folded.legs[0], ...folded.legs[1].slice(1)]
-  const e = ends(doc, seg, boxes)
+  const e = runEnds(doc, seg, boxes)
   if (!e) return null
-  const { curve, exits } = e
-  const samples = Array.from({ length: 41 }, (_, i) => bezier(curve, i / 40))
-  const twins = doc.topology.segments.filter(s => seg.between.every(id => s.between.includes(id)))
-  const stagger = Math.max(0, twins.findIndex(s => s.id === seg.id)) * 12
-  const half = Math.max(0, (count - 1) * LANE / 2)
-  return resample(planPath(curve, samples, exits[0], exits[1], boxes, half, stagger))
+  const { a, b, bow } = e, half = Math.max(0, (count - 1) * LANE / 2)
+  if (!bow[0] && !bow[1]) return resample(route([a, b], boxes, half))
+  // one of several runs between the same two ends: it passes through a point of its own half way
+  const l = Math.hypot(b.at[0] - a.at[0], b.at[1] - a.at[1]) || 1
+  const mid: Pose = { at: [(a.at[0] + b.at[0]) / 2 + bow[0] * 0.75, (a.at[1] + b.at[1]) / 2 + bow[1] * 0.75], dir: [(b.at[0] - a.at[0]) / l, (b.at[1] - a.at[1]) / l] }
+  return resample(route([a, mid, b], boxes, half))
 }
 
 type FoldHint = 'auto' | 'up' | 'down'

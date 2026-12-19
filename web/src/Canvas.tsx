@@ -5,7 +5,7 @@ import {
   pinLocal, pinWorld, pinsOf, pinConnector, segPath, styleOf, throat, turns, wireCss,
   addNode, addSegment, addWire, joinLooseParts, move, moveBy, segFold, setFold, freeFold, FOLD_R,
 } from './doc'
-import { LANE, distances, offsetPath, sleeveHits } from './routing'
+import { LANE, distances, joinRuns, offsetPath, sleeveHits } from './routing'
 import { type Lanes, laneOrder } from './lanes'
 
 export interface View { tx: number; ty: number; k: number }
@@ -72,60 +72,6 @@ function fan(from: Pos, to: Pos, dir: Pos, n = 12): Pos[] {
   const c: Curve = [from, [from[0] + dir[0] * l * 0.5, from[1] + dir[1] * l * 0.5],
                     [to[0] - dir[0] * l * 0.45, to[1] - dir[1] * l * 0.45], to]
   return Array.from({ length: n }, (_, i) => bezier(c, i / n))
-}
-
-/** Join the stretches of a wire that lie on consecutive segments. A wire cannot fold at a point, so
- *  where it changes direction at a junction it is given room: a rounded corner for a moderate turn.
- *  For a turn back towards where it came from it does what a real wire does: it carries straight on
- *  through the junction, comes round in a loop, and crosses its own path to leave along the next run. */
-export function joinRuns(parts: { pts: Pos[]; off: number; offEnd?: number }[]): Pos[] {
-  const unit = (a: Pos, b: Pos): Pos => { const x = b[0] - a[0], y = b[1] - a[1], l = Math.hypot(x, y) || 1; return [x / l, y / l] }
-  const far = (pts: Pos[], from: Pos, r: number) => {          // first index at least r away, within the first half
-    let i = 1
-    while (i < Math.min(pts.length - 2, pts.length >> 1) && Math.hypot(pts[i][0] - from[0], pts[i][1] - from[1]) < r) i++
-    return i
-  }
-  let out = [...parts[0].pts]
-  let offIn = parts[0].offEnd ?? parts[0].off
-  for (const { pts: next, off: offOut, offEnd } of parts.slice(1)) {
-    const offA = offIn
-    offIn = offEnd ?? offOut
-    const n = out.length
-    if (n < 6 || next.length < 6) { out.push(...next); continue }
-    const joint = out[n - 1], start = next[0]
-    const da = unit(out[n - 2], joint), db = unit(start, next[1])
-    const dot = da[0] * db[0] + da[1] * db[1]
-    if (dot > -0.05) {
-      // An easy bend or a corner: bridge it a little way back along both runs. This also carries the
-      // wire smoothly from its lane in one run to its lane in the next.
-      const back = [...out].reverse()
-      const ia = far(back, joint, 20), ib = far(next, joint, 20)
-      const a = back[ia], b = next[ib], ta = unit(back[ia + 1], a), tb = unit(b, next[ib + 1])
-      const l = Math.hypot(b[0] - a[0], b[1] - a[1]) * 0.4
-      const c: Curve = [a, [a[0] + ta[0] * l, a[1] + ta[1] * l], [b[0] - tb[0] * l, b[1] - tb[1] * l], b]
-      out = [...out.slice(0, n - 1 - ia), ...Array.from({ length: 13 }, (_, i) => bezier(c, i / 12)), ...next.slice(ib + 1)]
-      continue
-    }
-    // A loop. One cubic from the junction back to the junction: it sets off the way the wire was
-    // already going and arrives the way it is about to go, so nothing bends sharply. For a full
-    // about-turn the two handles would coincide; they are spread sideways so the loop keeps a body.
-    // Wires that loop here together nest. The loop lies between the way the wire arrives and the way
-    // it leaves; a wire whose lane is on that inner side gets a smaller loop, one on the outer side a
-    // bigger one, so the loops lie side by side like the lanes they came from.
-    const cross = da[0] * db[1] - da[1] * db[0]
-    const L = 84, GROW = 2.6, spread = L * 0.55 * Math.max(0, (-dot - 0.4) / 0.6)
-    const la = Math.max(30, L + GROW * offA * cross), lb = Math.max(30, L + GROW * offOut * cross)
-    const px = -da[1], py = da[0]
-    const loop: Curve = [
-      joint,
-      [joint[0] + da[0] * la - px * spread, joint[1] + da[1] * la - py * spread],
-      [start[0] - db[0] * lb + px * spread, start[1] - db[1] * lb + py * spread],
-      start,
-    ]
-    for (let i = 1; i < 28; i++) out.push(bezier(loop, i / 28))
-    out.push(...next)
-  }
-  return out
 }
 
 export function Canvas({ unscaled, doc, report, loading, sel, setSel, multi, setMulti, tool, panKey, onMenu, onOpen, showPins, view, setView, commit, live, checkpoint, say }: Props) {
@@ -295,7 +241,7 @@ export function Canvas({ unscaled, doc, report, loading, sel, setSel, multi, set
         out.push({ w, d: curveD(c) })
         continue
       }
-      const parts: { pts: Pos[]; off: number; offEnd: number }[] = [], cuts: [Pos, Pos][] = [], fades: [Pos, Pos][] = []
+      const parts: { pts: Pos[]; off: number; offEnd: number; half: number }[] = [], cuts: [Pos, Pos][] = [], fades: [Pos, Pos][] = []
       let ok = true
       for (const sid of route) {
         const seg = segs.get(sid), curve = curves.get(sid)
@@ -338,7 +284,8 @@ export function Canvas({ unscaled, doc, report, loading, sel, setSel, multi, set
         } else pts = offsetPath(curve, lengths.get(sid)!, off, offB)
         const forward: boolean = at === seg.between[0]
         // the offsets as seen along the wire's own direction of travel
-        parts.push(forward ? { pts, off, offEnd: offB } : { pts: pts.reverse(), off: -offB, offEnd: -off })
+        const half = Math.max(0, (load.length - 1) * LANE / 2)
+        parts.push(forward ? { pts, off, offEnd: offB, half } : { pts: pts.reverse(), off: -offB, offEnd: -off, half })
         at = forward ? seg.between[1] : seg.between[0]
       }
       if (!ok) continue

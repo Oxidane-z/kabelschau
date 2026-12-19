@@ -1,5 +1,36 @@
 # Editor development plan
 
+## Routing on the canvas: one rule for every bend (after 0.2.0)
+
+Dragging a fold behind its connectors used to leave a pinched angle where the bundle left the
+housing. The cause was structural: plain runs, detours, fold legs and the joins between runs at a
+node were each laid by their own method, and none of them guaranteed a heading at its ends or a
+radius in between. They are now laid by one core in `web/src/routing.ts`.
+
+- [x] Every end of a line is a pose, a place and a heading: out of a connector along its exit, into
+      a fold along the fold's heading, through a node along the node's axis.
+- [x] Between two poses a line is straights and arcs no tighter than the radius (Dubins paths). Such
+      a line exists for any two poses, so no layout can break the rule. An easy cubic is still used
+      where it happens to satisfy it.
+- [x] The radius is 14 canvas units for a single wire (`BEND`, the radius already used at a fold)
+      plus half the width of the bundle for its centre line, so the innermost wire keeps 14.
+- [x] A way round housings follows a string pulled taut over their corners. Each corner becomes a
+      pose, so the arcs bulge away from the housing. This replaces the grid search, the squared
+      fillets, the relaxation of fold legs and the corner softening.
+- [x] A wire changing run at a node leaves the first run before the node and joins the second after
+      it on an arc. Wires of one bundle nest, the inside one at the least radius. A turn back
+      carries on through the node and comes round.
+- [x] Staying clear of housings comes second. Where there is no room for both, the line keeps its
+      radius, passes through, and the canvas marks the run as it already did.
+
+Checked by tests on random poses and housings, on every pair of exit directions, on a fold dragged
+over a grid of 256 positions with 1, 4 and 12 wires, on the demo, and on all 54 MOVE-IIIa runs in
+four orientations. A fold placed within about 80 units behind its own connector, or 30 in front of
+its port, still has no room and is marked.
+
+Not done: a connector's mouth (between housing and port) is not an obstacle to other runs, so a
+detour can pass across another connector's fanned-out wires.
+
 ## v0.2.0
 
 Trust in existing designs, and the first results of a survey of comparable tools.

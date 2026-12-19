@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { type Exit, type Pos, emptyDoc, exitDir, housings, segPath, throat, normalize, joinLooseParts } from '../src/doc'
-import { distances, offsetPath, sleeveHits } from '../src/routing'
+import { type Bounds, type Pose, BEND, bendRadius, distances, dubins, joinRuns, offsetPath, route, sleeveHits, tightest } from '../src/routing'
 
 const runs = (a: Exit, b: Exit, at: Pos, obstacle = false) => ({
   ...emptyDoc(),
@@ -87,5 +87,97 @@ describe('the whole width of a bundle', () => {
   })
   it('leaves out the part a run comes out of', () => {
     expect(sleeveHits(line, 10, [[-30, -20, 5, 20]])).toBe(false)
+  })
+})
+
+// The rule the whole canvas rests on: no line is bent tighter than its radius, whatever it joins.
+const LANE_GAP = 3   // lanes are 3.6 apart
+describe('the bend radius', () => {
+  let seed = 7
+  const rnd = () => (seed = (seed * 1664525 + 1013904223) % 4294967296) / 4294967296
+  const pose = (span: number): Pose => { const h = rnd() * Math.PI * 2; return { at: [(rnd() - 0.5) * span, (rnd() - 0.5) * span], dir: [Math.cos(h), Math.sin(h)] } }
+  const heading = (p: Pos, q: Pos, dir: Pos) => ((q[0] - p[0]) * dir[0] + (q[1] - p[1]) * dir[1]) / Math.hypot(q[0] - p[0], q[1] - p[1])
+  const inside = (pts: Pos[], boxes: Bounds[]) => pts.filter(([x, y]) => boxes.some(([l, t, r, b]) => x > l && x < r && y > t && y < b))
+
+  it('there is always a line of arcs and a straight between two poses, however they lie', () => {
+    for (let i = 0; i < 400; i++) {
+      const r = 10 + rnd() * 60, a = pose(i % 3 ? 400 : 30), b = pose(i % 3 ? 400 : 30)
+      const ways = dubins(a, b, r)
+      expect(ways.length).toBeGreaterThan(0)
+      for (const w of ways) {
+        expect(w.pts[0]).toEqual(a.at)
+        expect(w.pts[w.pts.length - 1]).toEqual(b.at)
+        expect(tightest(w.pts)).toBeGreaterThan(r * 0.999)
+        expect(Math.abs(distances(w.pts)[w.pts.length - 1] - w.length)).toBeLessThan(w.length * 0.01 + 0.01)
+      }
+      expect(ways.every((w, k) => !k || w.length >= ways[k - 1].length)).toBe(true)
+    }
+  })
+
+  it('says how tightly a line is bent', () => {
+    const ring = Array.from({ length: 40 }, (_, i): Pos => [Math.cos(i / 10) * 25, Math.sin(i / 10) * 25])
+    expect(tightest(ring)).toBeCloseTo(25, 6)
+    expect(tightest([[0, 0], [10, 0], [20, 0]])).toBe(Infinity)
+    expect(tightest([[0, 0], [10, 0], [4, 0]])).toBe(0)
+  })
+
+  it('a routed line keeps its radius and its headings between any two poses, with or without housings in the way', () => {
+    for (let i = 0; i < 300; i++) {
+      const half = i % 4 === 0 ? 0 : rnd() * 30, a = pose(600), b = pose(600)
+      const boxes: Bounds[] = i % 2 ? [] : Array.from({ length: 4 }, () => { const x = (rnd() - 0.5) * 500, y = (rnd() - 0.5) * 500; return [x, y, x + 40 + rnd() * 120, y + 40 + rnd() * 120] as Bounds })
+      const pts = route([a, b], boxes, half), where = `case ${i}`
+      expect(pts[0], where).toEqual(a.at)
+      expect(pts[pts.length - 1], where).toEqual(b.at)
+      expect(pts.flat().every(Number.isFinite), where).toBe(true)
+      if (Math.hypot(a.at[0] - b.at[0], a.at[1] - b.at[1]) < 1) continue
+      expect(tightest(pts), where).toBeGreaterThan(bendRadius(half) * 0.98)
+      expect(heading(pts[0], pts[1], a.dir), where).toBeGreaterThan(0.98)
+      expect(heading(pts[pts.length - 2], pts[pts.length - 1], b.dir), where).toBeGreaterThan(0.98)
+    }
+  })
+
+  it('goes round a housing with its whole width, on arcs', () => {
+    const box: Bounds = [150, -60, 250, 60], half = 9
+    const pts = route([{ at: [0, 0], dir: [1, 0] }, { at: [400, 0], dir: [1, 0] }], [box], half)
+    expect(sleeveHits(pts, half, [box])).toBe(false)
+    expect(tightest(pts)).toBeGreaterThan(bendRadius(half) * 0.98)
+    expect(distances(pts)[pts.length - 1]).toBeLessThan(520)                // leaning round it, not squared off
+    // with no room to go round, it keeps its radius and passes through: the canvas marks such a run
+    const shut: Bounds[] = [[300, -100, 320, 100], [480, -100, 500, 100], [300, -120, 500, -100], [300, 100, 500, 120]]   // walls all round the far end
+    const through = route([{ at: [0, 0], dir: [1, 0] }, { at: [400, 0], dir: [1, 0] }], shut, half)
+    expect(tightest(through)).toBeGreaterThan(bendRadius(half) * 0.98)
+    expect(sleeveHits(through, half, shut)).toBe(true)
+  })
+
+  it('passes through a point on the way with the heading asked for there', () => {
+    const pts = route([{ at: [0, 0], dir: [1, 0] }, { at: [150, 60], dir: [1, 0] }, { at: [300, 0], dir: [1, 0] }])
+    expect(pts.some(p => p[0] === 150 && p[1] === 60)).toBe(true)
+    expect(tightest(pts)).toBeGreaterThan(BEND * 0.98)
+  })
+
+  const line = (a: Pos, b: Pos): Pos[] => Array.from({ length: 21 }, (_, i) => [a[0] + (b[0] - a[0]) * i / 20, a[1] + (b[1] - a[1]) * i / 20])
+  it('a wire changing run at a node turns on an arc, for every angle between the two runs', () => {
+    for (let deg = -175; deg <= 175; deg += 5) {
+      const h = deg * Math.PI / 180, away: Pos = [200 + Math.cos(h) * 200, Math.sin(h) * 200]
+      const wire = joinRuns([{ pts: line([0, 0], [200, 0]), off: 0 }, { pts: line([200, 0], away), off: 0 }])
+      expect(wire[0], `${deg}`).toEqual([0, 0])
+      expect(wire[wire.length - 1][0], `${deg}`).toBeCloseTo(away[0], 6)
+      expect(wire[wire.length - 1][1], `${deg}`).toBeCloseTo(away[1], 6)
+      expect(tightest(wire), `${deg}`).toBeGreaterThan(BEND * 0.98)
+    }
+  })
+
+  it('the wires of a bundle turn a corner side by side: the inside one at the least radius, none crossing', () => {
+    const half = 7.2, lanes = [-7.2, -3.6, 0, 3.6, 7.2]
+    const wires = lanes.map(off => joinRuns([
+      { pts: offsetPath(line([0, 0], [200, 0]), distances(line([0, 0], [200, 0])), off), off, half },
+      { pts: offsetPath(line([200, 0], [200, 200]), distances(line([200, 0], [200, 200])), off), off, half },
+    ]))
+    for (const w of wires) expect(tightest(w)).toBeGreaterThan(BEND * 0.98)
+    const tight = wires.map(tightest)
+    expect(Math.min(...tight)).toBeLessThan(BEND * 1.05)                    // the inside lane is at the limit
+    // on the diagonal through the corner they keep their order and their distance
+    const reach = wires.map(w => Math.min(...w.map(p => Math.hypot(p[0] - 150, p[1] - 50))))
+    for (let i = 1; i < reach.length; i++) expect(Math.abs(reach[i] - reach[i - 1])).toBeGreaterThan(LANE_GAP)
   })
 })

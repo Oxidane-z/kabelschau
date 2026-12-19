@@ -5,9 +5,8 @@ import {
   drawnRatio, emptyDoc, exitDir, mapPins, mappingOf, mappingsFor, normalize, REVERSED, STRAIGHT, patchCable, patchSegment, patchWire, pinWorld, remove,
   rotate, segCurve, throat, housings,
 } from '../src/doc'
-import { distances, offsetPath, settle } from '../src/routing'
+import { LANE, bendRadius, distances, joinRuns, offsetPath, tightest } from '../src/routing'
 import { addDoc, duplicateDoc, edit as editProject, moveDoc, projectOf, removeDoc, selectDoc } from '../src/project'
-import { joinRuns } from '../src/Canvas'
 import { laneOrder } from '../src/lanes'
 import { fromYaml, toYaml, projectStem } from '../src/store'
 
@@ -427,14 +426,63 @@ describe('a fold wherever it is put', () => {
       }
     }
   })
-  it('a leg laid through a housing settles clear of it', () => {
-    const line = Array.from({ length: 41 }, (_, i) => [i * 10, 0] as Pos)
-    const out = settle(line, [[150, -40, 250, 30]], 10)
-    expect(out[0]).toEqual([0, 0])
-    expect(out[40]).toEqual([400, 0])
-    for (const p of out) expect(p[0] > 141 && p[0] < 259 && p[1] > -49 && p[1] < 39).toBe(false)
-  })
 })
+})
+
+describe('no run is bent tighter than its bundle allows', () => {
+  const along = (p: Pos, q: Pos, dir: Pos) => ((q[0] - p[0]) * dir[0] + (q[1] - p[1]) * dir[1]) / Math.hypot(q[0] - p[0], q[1] - p[1])
+  it('two parts one above the other, wires leaving to the right, the fold pulled anywhere: each leg leaves square and turns on its radius', () => {
+    let d = addConnector(emptyDoc(), [0, 0], { pincount: 4, exit: 'right' })[0]
+    d = addConnector(d, [40, 300], { pincount: 4, exit: 'right' })[0]
+    d = addSegment(d, d.connectors[0].id, d.connectors[1].id)[0]
+    const seg = d.topology.segments[0], boxes = housings(d)
+    for (const n of [1, 4, 12]) for (let x = -400; x <= 500; x += 60) for (let y = -300; y <= 600; y += 60) {
+      const f = segFold(d, { ...seg, fold: [x, y] }, n, boxes)!, where = `${n} wires, fold at ${x},${y}`
+      const [l0, l1] = f.legs, r = bendRadius((n - 1) * LANE / 2)
+      expect(tightest(l0), where).toBeGreaterThan(r * 0.98)
+      expect(tightest(l1), where).toBeGreaterThan(r * 0.98)
+      expect(along(l0[0], l0[1], [1, 0]), where).toBeGreaterThan(0.98)                         // out of the first part along its exit
+      expect(along(l1[l1.length - 2], l1[l1.length - 1], [-1, 0]), where).toBeGreaterThan(0.98) // and into the second against its exit
+      expect(along(l0[l0.length - 2], l0[l0.length - 1], f.d1), where).toBeGreaterThan(0.999)
+      expect(along(l1[0], l1[1], f.d2), where).toBeGreaterThan(0.999)
+    }
+  })
+  it('plain runs between parts turned every way, near and far', () => {
+    for (const ea of ['up', 'right', 'down', 'left'] as const) for (const eb of ['up', 'right', 'down', 'left'] as const) {
+      for (const at of [[90, 0], [0, 130], [140, 110], [380, 0], [15, 320], [-230, -210], [360, 64], [-120, 30]] as Pos[]) for (const n of [1, 9]) {
+        let d = addConnector(emptyDoc(), [0, 0], { pincount: 6, exit: ea })[0]
+        d = addConnector(d, at, { pincount: 6, exit: eb })[0]
+        d = addSegment(d, d.connectors[0].id, d.connectors[1].id)[0]
+        d = { ...d, connectors: d.connectors.map((c, i) => ({ ...c, exit: i ? eb : ea })) }
+        const p = segPath(d, d.topology.segments[0], n)!, where = `${ea}/${eb} at ${at}, ${n} wires`
+        expect(tightest(p), where).toBeGreaterThan(bendRadius((n - 1) * LANE / 2) * 0.98)
+        expect(along(p[0], p[1], exitDir(d, d.connectors[0])), where).toBeGreaterThan(0.98)
+        const e = exitDir(d, d.connectors[1])
+        expect(along(p[p.length - 2], p[p.length - 1], [-e[0], -e[1]]), where).toBeGreaterThan(0.98)
+      }
+    }
+  })
+  it('runs through branch nodes, and several runs between the same two ends', () => {
+    let d = addConnector(emptyDoc(), [0, 0], { pincount: 4, exit: 'right' })[0]
+    d = addConnector(d, [420, -160], { pincount: 4, exit: 'left' })[0]
+    d = addConnector(d, [300, 240], { pincount: 4, exit: 'up' })[0]
+    let n: string
+    ;[d, n] = addNode(d, [230, 40])
+    for (const c of d.connectors) d = addSegment(d, c.id, n)[0]
+    d = addSegment(d, d.connectors[0].id, n)[0]                                // a second run beside the first
+    const paths = d.topology.segments.map(s => segPath(d, s, 5)!)
+    for (const p of paths) expect(tightest(p)).toBeGreaterThan(bendRadius(2 * LANE) * 0.98)
+    const mid = (p: Pos[]) => p[p.length >> 1]
+    expect(Math.hypot(mid(paths[0])[0] - mid(paths[3])[0], mid(paths[0])[1] - mid(paths[3])[1])).toBeGreaterThan(40)
+  })
+  it('the demo harness as it opens', async () => {
+    const { demoDoc } = await import('../src/demo')
+    const d = demoDoc(), boxes = housings(d)
+    for (const s of d.topology.segments) {
+      const legs = segFold(d, s, 4, boxes)?.legs ?? [segPath(d, s, 9, boxes)!]
+      for (const leg of legs) expect(tightest(leg), s.id).toBeGreaterThan(bendRadius(s.fold ? 1.5 * LANE : 4 * LANE) * 0.98)
+    }
+  })
 })
 
 describe('a run that has to go round a part', () => {

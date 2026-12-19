@@ -4,7 +4,7 @@ import yaml from 'js-yaml'
 import source from '../../examples/move-iiia/cables.yaml?raw'
 import { BUILTIN } from '../src/shelf'
 import { type Pos, connectedGroups, freeFold, housings, moveBy, normalize, rotate, segFold, segPath } from '../src/doc'
-import { distances, LANE, offsetPath, sleeveHits } from '../src/routing'
+import { bendRadius, distances, LANE, offsetPath, sleeveHits, tightest } from '../src/routing'
 
 // Project the real endpoint and pin data onto the canvas without needing a Python
 // installation in the web job. The CLI conversion itself is covered in test_design.py.
@@ -64,6 +64,17 @@ describe('MOVE-IIIa layout', () => {
     const boxes = housings(doc)
     const hit = segments.filter(s => sleeveHits(segPath(doc, s, count(s.id), boxes)!, (count(s.id) - 1) * LANE / 2, boxes))
     expect(hit.map(s => s.id)).toEqual([])
+  })
+  it('bends no run tighter than its bundle allows, as laid out and with every part turned', () => {
+    let turned = doc
+    for (let turn = 0; turn < 4; turn++) {
+      const boxes = housings(turned)
+      for (const s of turned.topology.segments) {
+        const n = count(s.id), legs = segFold(turned, s, n, boxes)?.legs ?? [segPath(turned, s, n, boxes)!]
+        for (const leg of legs) expect(tightest(leg), `${s.id} turn ${turn}`).toBeGreaterThan(bendRadius((n - 1) * LANE / 2) * 0.98)
+      }
+      for (const c of doc.connectors) turned = rotate(turned, c.id)
+    }
   })
   for (const id of ['K03', 'K21', 'K27', 'K25']) {
     it(id + ' clears housings at both outer lanes across all 16 orientations', () => {

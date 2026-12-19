@@ -456,3 +456,17 @@ details.more h4 { display: none; }
 .terminal-row input { padding: 5px 7px; border: 1px solid var(--line); border-radius: 7px; background: var(--card); min-width: 0; width: 150px; }
 .terminal-row input[type=number] { width: 62px; }
 .terminal-row input:disabled { opacity: 0.5; }
+
+/* printed labels: a band across the run, and on a segment its text */
+.label-band { stroke: var(--card); stroke-width: 6; stroke-linecap: butt; fill: none; filter: drop-shadow(0 0 0.6px var(--ink)) drop-shadow(0 0 0.6px var(--ink)); }
+.label-mark.on-seg { cursor: grab; }
+.label-mark.on-seg .label-band { stroke-width: 8; }
+.label-mark:hover .label-band, .label-mark.selected .label-band { stroke: var(--accent-soft); filter: drop-shadow(0 0 0.8px var(--accent)) drop-shadow(0 0 0.8px var(--accent)); }
+.label-mark .tag { fill: var(--ink); }
+.label-edit { border-top: 1px solid var(--line); padding-top: 8px; margin-top: 8px; }
+
+/* one run lying over another: what is beneath is shaded, and the upper run has ground of its own */
+.bridges { pointer-events: none; }
+.bridges path { fill: none; }
+.bridge-shade { stroke: #000; opacity: .3; stroke-linecap: butt; filter: blur(2.5px); }
+.bridge-bed { stroke: var(--bg); stroke-linecap: butt; }

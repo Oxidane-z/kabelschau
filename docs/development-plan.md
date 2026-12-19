@@ -84,6 +84,15 @@ of the commercial products are taken from their own pages and were not tested.
 | Shared connector library files | WireViz issue 220 | partly: the editor's library exports to a file |
 | Distributor lookup, costing, cutting-machine output, 3D routing | Splice, Zuken, Capital, SOLIDWORKS | out of scope |
 
+#### One run over another
+
+A run may cross another, or itself after a fold. The canvas does not prevent it; it shows which
+lies on top. Of two runs the later in the file is the upper one, and of one run its later part.
+The upper run's stretch at the crossing is drawn again above everything, on a strip of the
+canvas colour a little wider than the bundle with a soft shadow, so the lower bundle is seen to
+pass beneath. Crossings under about 17 degrees are left as they are: nothing can be shown there.
+The order is not stored and cannot be chosen.
+
 ### Plan for 0.3: what a harness shop asks for first
 
 Goal: a design can be handed to a harness shop without a covering email. Three deliverables, in
@@ -119,9 +128,9 @@ the demo now splices its 5V and GND at B2 instead and has no double crimp.
 Not built: the editor does not explain why a terminal was chosen, and the cut list in the dock
 does not show the two terminal columns (the CSV and the Ends tab do).
 
-#### 2. Labels
+#### 2. Labels (done)
 
-- **Format.** `labels: [{ id, text, on: S3 | W7.from | W7.to, at_mm, kind: flag | sleeve | wrap,
+- **Format.** `labels: [{ id, text, where: S3 | W7.from | W7.to, at_mm, kind: flag | sleeve | wrap,
   part }]`. `at_mm` is measured from the first end of a segment, or from the wire end. Text may use
   `{from}`, `{to}`, `{signal}`, `{wire}`, `{part_number}` and `{revision}`.
 - **Engine.** Labels are validated (`bad-label`, `label-off-run` when `at_mm` exceeds the length),
@@ -134,6 +143,15 @@ does not show the two terminal columns (the CSV and the Ends tab do).
   one undoable step.
 - **Done when** a label keeps its distance when parts move, the CSV round-trips the demo, and a
   label past the end of its run is reported.
+
+As built: the field is `where`, not `on`, because YAML 1.1 readers (PyYAML among them) read the
+key `on` as the boolean true. Text may also use `{here}`, `{there}`, `{color}`, `{segment}` and
+`{name}`. The CSV has one row per label (label, text, kind, where, at_mm, part, maker) rather than
+grouped quantities, so that each row says where its label goes. Labels are edited in the inspector
+of their segment or wire, and a design with labels shows a Labels tab. Not built: a label on a
+wire end is placed by its number in the inspector and cannot be dragged; only a segment's label
+can. Hand-written files name wires by position (`W7`), so inserting a wire above moves the labels
+below it to the wrong wire; the editor writes ids and does not have this problem.
 
 #### 3. Formboard
 

@@ -200,7 +200,8 @@ export function toYaml(doc: Doc): string {
           part('styles', 2), part('connectors', 2),
           part('topology', 3), part('splices', 2), ...(doc.cables?.length ? [part('cables', 2)] : []),
           ...(doc.allowance && Object.keys(doc.allowance).length ? [part('allowance', 2)] : []),
-          ...(doc.parts?.length ? [part('parts', 2)] : []), part('wires', 2)].join('')
+          ...(doc.parts?.length ? [part('parts', 2)] : []), part('wires', 2),
+          ...(doc.labels?.length ? [part('labels', 2)] : [])].join('')
 }
 
 export const fromYaml = (text: string): Doc => normalize(yaml.load(text))

@@ -9,7 +9,7 @@
 #   J6 ──S7── J7                            a flat four-way jumper, folded over in the editor
 #
 # In it: three splices (GND at B1, 5V and GND at B2), a shielded twisted pair and a plain two-core
-# cable, two coverings, a service loop and a cutting allowance. Nothing is double-crimped: a
+# cable, two coverings, a service loop, printed labels and a cutting allowance. Nothing is double-crimped: a
 # Pico-Lock 1.00 terminal takes one AWG 28 wire, so every supply that feeds two loads is spliced.
 kabelschau: 2
 name: Pico-Lock demo
@@ -94,3 +94,13 @@ wires:
   - { from: J6.2, to: J7.2, signal: SWCLK, color: OG, awg: 28 }
   - { from: J6.3, to: J7.3, signal: nRST,  color: YE, awg: 28 }
   - { from: J6.4, to: J7.4, signal: GND,   color: BK, awg: 28 }
+
+# Printed labels. One on a segment sits at_mm from the segment's first end; one on a wire end sits
+# 20 mm from that end unless it says otherwise. Wires are numbered W1, W2, ... in the order above.
+labels:
+  - { text: "{part_number} rev {revision}", where: S1, at_mm: 30, kind: wrap }
+  - { text: "DEBUG", where: S7, at_mm: 15, kind: wrap }
+  # the fan lead: a flag on each wire where it reaches the fan
+  - { text: "{signal} {here}", where: W4.to }
+  - { text: "{signal} {here}", where: W10.to }
+  - { text: "{signal} {here}", where: W11.to }

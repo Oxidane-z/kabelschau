@@ -3,9 +3,9 @@ import {
   type Curve, type Doc, type Pos, type Report, type Sel, type Wire,
   PANEL_HEAD, PANEL_W, ROW, THROAT, bezier, bodyOf, center, exitDir, exitOf, imageBox, housings, pairMates, panelBox, panelPos, pinRadius, pinSpacing,
   pinLocal, pinWorld, pinsOf, pinConnector, segPath, styleOf, throat, turns, wireCss,
-  addNode, addSegment, addWire, joinLooseParts, move, moveBy, segFold, setFold, freeFold, FOLD_R,
+  addNode, addSegment, addWire, joinLooseParts, move, moveBy, segFold, setFold, freeFold, FOLD_R, labelTarget, patchLabel,
 } from './doc'
-import { LANE, distances, joinRuns, offsetPath, sleeveHits } from './routing'
+import { LANE, crossings, distances, joinRuns, offsetPath, sleeveHits, stretch, upperParts } from './routing'
 import { type Lanes, laneOrder } from './lanes'
 
 export interface View { tx: number; ty: number; k: number }
@@ -19,6 +19,7 @@ type Drag =
   | { type: 'group'; ids: string[]; base: Doc; start: Pos; moved: boolean }
   | { type: 'marquee'; start: Pos; at: Pos; add: boolean }
   | { type: 'fold'; id: string; ox: number; oy: number; moved: boolean }
+  | { type: 'label'; id: string; seg: string; moved: boolean }
   | { type: 'segment'; from: string; start: Pos; at: Pos; over?: string }   // `over`: what it would join if let go now
   | { type: 'wire'; from: string; start: Pos; at: Pos; moved: boolean; over?: string }
 
@@ -215,7 +216,7 @@ export function Canvas({ unscaled, doc, report, loading, sel, setSel, multi, set
     const segs = new Map(doc.topology.segments.map(s => [s.id, s]))
     const conn = (end: string) => doc.connectors.find(c => c.id === pinConnector(end))
     const nodeOf = (end: string) => doc.splices.find(s => s.id === end)?.at ?? pinConnector(end)
-    const out: { w: Wire; d: string; bar?: boolean; preview?: boolean; fades?: [Pos, Pos][] }[] = []
+    const out: { w: Wire; d: string; bar?: boolean; preview?: boolean; fades?: [Pos, Pos][]; pts?: Pos[] }[] = []
     for (const w of doc.wires) {
       const route = report?.routes[w.id]
       const a = endPoint(w.from), b = endPoint(w.to)
@@ -296,10 +297,59 @@ export function Canvas({ unscaled, doc, report, loading, sel, setSel, multi, set
       // a wire is not drawn where it lies under a folded cable
       const whole = [...head, ...run, ...tail]
       const gaps = cuts.map(([p, q]) => [whole.indexOf(p), whole.indexOf(q)].sort((x, y) => x - y)).filter(([i, j]) => i >= 0 && j === i + 1).map(g => g[0]).sort((x, y) => x - y)
-      out.push({ w, d: [...gaps, whole.length - 1].map((end, k) => polyD(whole.slice(k ? gaps[k - 1] + 1 : 0, end + 1))).join(' '), fades: fades.length ? fades : undefined })
+      out.push({ w, d: [...gaps, whole.length - 1].map((end, k) => polyD(whole.slice(k ? gaps[k - 1] + 1 : 0, end + 1))).join(' '), fades: fades.length ? fades : undefined, pts: whole })
     }
     return out
   }, [doc, report, curves, lanes, ways, lengths, loading, folds])
+
+  // Where one run lies over another (or over itself): the upper run's stretch there, and its wires'
+  // lines along it, drawn again on top of everything so the eye reads which is above.
+  const bridges = useMemo(() => {
+    if (!report) return []
+    const load = (sid: string) => report.segment_load[sid] ?? []
+    const paths = [...curves].filter((e): e is [string, Pos[]] => !!e[1] && load(e[0]).length > 0)
+    return crossings(paths).map((c, i) => {
+      const halfO = (load(c.over).length - 1) * LANE / 2, halfU = (load(c.under).length - 1) * LANE / 2
+      const path = curves.get(c.over)!, reach = Math.min(110, (halfU + LANE + 12) / c.sin)
+      const band = stretch(path, lengths.get(c.over)!, c.along - reach, c.along + reach)
+      const wires = load(c.over).flatMap(id => {
+        const line = wirePaths.find(x => x.w.id === id)
+        return line?.pts ? upperParts(line.pts, band, halfO + LANE * 0.75, c.dirUnder).map(pts => ({ w: line.w, d: polyD(pts) })) : []
+      })
+      return { key: `${c.over}-${c.under}-${i}`, d: polyD(band), width: 2 * halfO + LANE + 13, wires }
+    })
+  }, [report, curves, lengths, wirePaths])
+
+  // Where each label sits on the canvas: a point on its run, and the direction across the run there.
+  const labelMarks = useMemo(() => {
+    const out: { id: string; text: string; at: Pos; n: Pos; half: number; seg?: string; wire?: string }[] = []
+    const mark = (path: Pos[], t: number): [Pos, Pos] => {
+      const len = distances(path), want = Math.max(0, Math.min(1, t)) * len[len.length - 1]
+      const i = Math.max(1, len.findIndex(d => d >= want)), a = path[i - 1], b = path[i]
+      const span = len[i] - len[i - 1] || 1, u = (want - len[i - 1]) / span
+      let n: Pos = [-(b[1] - a[1]) / span, (b[0] - a[0]) / span]
+      if (n[1] > 0 || (n[1] === 0 && n[0] > 0)) n = [-n[0], -n[1]]          // the text goes above the run
+      return [[a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u], n]
+    }
+    for (const l of doc.labels ?? []) {
+      const row = report?.labels.find(r => r.label === l.id), target = labelTarget(doc, l)
+      if (!target) continue
+      if ('segment' in target) {
+        const s = target.segment, path = curves.get(s.id)
+        if (!path || path.length < 2) continue
+        const at = l.at_mm ?? (s.length_mm ?? 0) / 2
+        const [p, n] = mark(path, s.length_mm ? at / s.length_mm : 0.5)
+        out.push({ id: l.id, text: row?.text ?? l.text, at: p, n, half: Math.max(0, ((report?.segment_load[s.id]?.length ?? 1) - 1) * LANE / 2), seg: s.id })
+      } else {
+        const path = wirePaths.find(x => x.w.id === target.wire.id)?.pts
+        if (!path || path.length < 2 || row?.at_mm == null || !row.run_mm) continue
+        const t = row.at_mm / row.run_mm
+        const [p, n] = mark(path, target.end === 'from' ? t : 1 - t)
+        out.push({ id: l.id, text: row.text, at: p, n, half: 0, wire: target.wire.id })
+      }
+    }
+    return out
+  }, [doc, report, curves, wirePaths])
 
   const onDown = (e: React.PointerEvent) => {
     if (e.button === 2) return                           // the context menu's business
@@ -308,7 +358,11 @@ export function Canvas({ unscaled, doc, report, loading, sel, setSel, multi, set
     const h = hit(e.target as Element)
     const p = world(e)
     const foldId = e.button === 0 && tool !== 'hand' && !panKey ? ((e.target as Element).closest('[data-fold]') as HTMLElement | null)?.dataset.fold : undefined
-    if (foldId) {
+    const labelEl = e.button === 0 && tool !== 'hand' && !panKey ? (e.target as Element).closest('[data-label]') as HTMLElement | null : null
+    if (labelEl?.dataset.seg) {
+      setSel({ kind: 'segment', id: labelEl.dataset.seg })
+      setDrag({ type: 'label', id: labelEl.dataset.label!, seg: labelEl.dataset.seg, moved: false })
+    } else if (foldId) {
       setSel({ kind: 'segment', id: foldId })
       const at = doc.topology.segments.find(s => s.id === foldId)?.fold ?? p
       setDrag({ type: 'fold', id: foldId, ox: p[0] - at[0], oy: p[1] - at[1], moved: false })
@@ -416,6 +470,20 @@ export function Canvas({ unscaled, doc, report, loading, sel, setSel, multi, set
     } else if (drag.type === 'move') {
       if (!drag.moved) { checkpoint(); setDrag({ ...drag, moved: true }) }   // one undo step per drag
       live(move(doc, drag.id, [Math.round(p[0] - drag.ox), Math.round(p[1] - drag.oy)]))
+    } else if (drag.type === 'label') {
+      // along its run: the nearest place on the drawn line, as a share of the segment's length
+      const s = doc.topology.segments.find(x => x.id === drag.seg), path = curves.get(drag.seg)
+      if (!s || !path || !s.length_mm) return
+      const len = distances(path)
+      let best = Infinity, along = 0
+      for (let i = 1; i < path.length; i++) {
+        const a = path[i - 1], b = path[i], dx = b[0] - a[0], dy = b[1] - a[1], q = dx * dx + dy * dy || 1
+        const u = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / q))
+        const d = Math.hypot(p[0] - a[0] - dx * u, p[1] - a[1] - dy * u)
+        if (d < best) { best = d; along = len[i - 1] + (len[i] - len[i - 1]) * u }
+      }
+      if (!drag.moved) { checkpoint(); setDrag({ ...drag, moved: true }) }
+      live(patchLabel(doc, drag.id, { at_mm: Math.round(along / len[len.length - 1] * s.length_mm) }))
     } else if (drag.type === 'fold') {
       if (!drag.moved) { checkpoint(); setDrag({ ...drag, moved: true }) }
       const target: Pos = [p[0] - drag.ox, p[1] - drag.oy]
@@ -657,6 +725,38 @@ export function Canvas({ unscaled, doc, report, loading, sel, setSel, multi, set
             </g>
           ))}
         </g>
+
+        {/* one run over another: a shadow on what lies beneath, then the upper run again on top */}
+        <g className={dim ? 'bridges wires dim' : 'bridges wires'}>
+          {bridges.map(b => (
+            <g key={b.key}>
+              <path d={b.d} className="bridge-shade" strokeWidth={b.width + 10} />
+              <path d={b.d} className="bridge-bed" strokeWidth={b.width} />
+              <path d={b.d} className="seg-sleeve" strokeWidth={b.width} />
+              {b.wires.map(({ w, d }, k) => (
+                <g key={k} className={`wire${is('wire', w.id) ? ' selected' : ''}${hot.wires.has(w.id) ? ' hot' : ''}`}>
+                  <path d={d} className="wire-case" />
+                  <path d={d} className="wire-core" stroke={w.color ? wireCss(w.color) : tint(w)} />
+                </g>
+              ))}
+            </g>
+          ))}
+        </g>
+
+        {/* labels: a band across the run where each sits. One on a segment carries its text and can
+            be dragged along; one on a wire end shows its text when the wire is picked out. */}
+        {labelMarks.map(m => {
+          const r = m.half + (m.seg ? 5 : 4), shown = m.seg || is('wire', m.wire!) || hot.wires.has(m.wire!)
+          const tx = m.at[0] + m.n[0] * (r + 9), ty = m.at[1] + m.n[1] * (r + 9)
+          return (
+            <g key={m.id} data-label={m.id} {...(m.seg ? { 'data-seg': m.seg } : { 'data-wire': m.wire })}
+               className={`label-mark${m.seg ? ' on-seg' : ''}${m.seg ? (is('segment', m.seg) ? ' selected' : '') : (is('wire', m.wire!) ? ' selected' : '')}`}>
+              <path d={`M${m.at[0] - m.n[0] * r},${m.at[1] - m.n[1] * r} L${m.at[0] + m.n[0] * r},${m.at[1] + m.n[1] * r}`} className="label-band" />
+              {shown && <text x={tx} y={ty + 3} textAnchor={Math.abs(m.n[0]) > 0.7 ? (m.n[0] > 0 ? 'start' : 'end') : 'middle'} className="tag">{m.text}</text>}
+              <title>{m.seg ? `Label ${m.id}: “${m.text}”. Drag to move it along the run.` : `Label ${m.id}: “${m.text}”`}</title>
+            </g>
+          )
+        })}
 
         {/* each fold: its crease across the cable, and a grip to drag it by */}
         {[...folds].map(([sid, { at, c, cn, half }]) => {

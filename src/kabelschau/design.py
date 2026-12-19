@@ -21,11 +21,15 @@ the derived results they touch, ``warnings`` do not). See ``docs/format-v2.md`` 
 """
 from __future__ import annotations
 
+import re
+
 import heapq
 from dataclasses import dataclass
 from pathlib import Path
 
 FORMAT_VERSION = 2
+LABEL_KINDS = ("flag", "sleeve", "wrap")
+WIRE_LABEL_AT_MM = 20.0        # where a label on a wire end sits when the design does not say
 
 
 @dataclass(frozen=True)
@@ -93,6 +97,7 @@ class Design:
         self.allowance: dict = {"per_end_mm": 0.0, "percent": 0.0}
         self.meta: dict = {}           # title block: part_number, revision, author, date, notes
         self.parts: list = []          # extra items for the bill of materials (ties, labels, tape)
+        self.label_defs: list = []     # printed labels, each on a segment or a wire end
         self._adj: dict = {}           # node id -> [(neighbour id, segment)]
         self._routes: dict = {}        # wire id -> route (filled on demand)
         self._parse(doc)
@@ -229,7 +234,68 @@ class Design:
             self.parts.append(dict(it, qty=qty))
 
         self._parse_wires(self._items(doc.get("wires"), "wires"))
+        self._parse_labels(self._items(doc.get("labels"), "labels"))
         self._check_usage()
+        self._check_labels()
+
+    def _parse_labels(self, raw: list) -> None:
+        """Printed labels: ``{id, text, where, at_mm, kind, part, maker}``. ``where`` is a segment id, or
+        a wire end written ``W7.from`` or ``W7.to``."""
+        seen: set = set()
+        segs = {s["id"]: s for s in self.segments}
+        wires = {w["id"]: w for w in self.wires}
+        for i, it in enumerate(raw, 1):
+            lid = str(it.get("id") or "L%d" % i)
+            if lid in seen:
+                self._issue("error", "duplicate-id", lid, "duplicate label id")
+                continue
+            seen.add(lid)
+            on = str(it.get("where") or "")
+            wid, _, end = on.rpartition(".")
+            if on in segs:
+                target = ("segment", segs[on], "")
+            elif wid in wires and end in ("from", "to"):
+                target = ("wire", wires[wid], end)
+            else:
+                self._issue("error", "bad-label", lid,
+                            "'where' must name a segment, or a wire end such as W1.from (found %r)" % (on or None))
+                continue
+            if it.get("text") in (None, ""):
+                self._issue("error", "bad-label", lid, "a label needs a 'text'")
+                continue
+            kind = str(it.get("kind") or "flag")
+            if kind not in LABEL_KINDS:
+                self._issue("error", "bad-label", lid, "kind must be one of %s (found %r)" % (", ".join(LABEL_KINDS), kind))
+                continue
+            if it.get("at_mm") is not None and _num(it.get("at_mm")) is None:
+                self._issue("error", "bad-label", lid, "at_mm must be a non-negative number (found %r)" % it.get("at_mm"))
+                continue
+            unknown = sorted(set(re.findall(r"\{(\w*)\}", str(it["text"]))) - set(self._label_words(target)))
+            if unknown:
+                self._issue("error", "bad-label", lid, "the text uses %s, which a label on a %s does not have"
+                            % (", ".join("{%s}" % u for u in unknown), "wire end" if target[0] == "wire" else "segment"))
+                continue
+            self.label_defs.append(dict(it, id=lid, kind=kind, _target=target))
+
+    def _label_words(self, target) -> dict:
+        """What a label's text may quote in braces, and what each stands for."""
+        kind, it, end = target
+        words = {"name": self.name, "part_number": str(self.meta.get("part_number") or ""),
+                 "revision": str(self.meta.get("revision") or "")}
+        if kind == "segment":
+            words.update(segment=it["id"], **{"from": it["between"][0], "to": it["between"][1]})
+        else:
+            a, b = it["_from"]["key"], it["_to"]["key"]
+            words.update(wire=it["id"], signal=str(it.get("signal") or ""), color=str(it.get("color") or ""),
+                         here=a if end == "from" else b, there=b if end == "from" else a, **{"from": a, "to": b})
+        return words
+
+    def _check_labels(self) -> None:
+        for row in self.labels():
+            if row["run_mm"] is not None and row["at_mm"] is not None and row["at_mm"] > row["run_mm"]:
+                self._issue("warning", "label-off-run", row["label"],
+                            "sits %s mm along %s, which is only %s mm long"
+                            % (_fmt_len(row["at_mm"]), row["where"], _fmt_len(row["run_mm"])))
 
     def _parse_terminals(self, style: dict, sid: str) -> list:
         """A style's terminals as ``[{part, lo, hi, strip_mm, seal, maker}]``. ``lo``..``hi`` is the
@@ -668,6 +734,26 @@ class Design:
                 })
         return rows
 
+    def labels(self) -> list:
+        """The labels to print and where each goes: ``[{label, text, kind, where, at_mm, run_mm, part,
+        maker}]``. ``text`` has its braces filled in. ``at_mm`` is measured along a segment from its
+        first end, or along a wire from the end the label is on; where the design gives none it is
+        the middle of the segment, or 20 mm from the wire end (the middle of a shorter wire).
+        ``run_mm`` is the length of that segment or wire, None if unknown."""
+        rows = []
+        for l in self.label_defs:
+            kind, it, _end = l["_target"]
+            run = it["length_mm"] if kind == "segment" else self.wire_length(it)
+            at = _num(l.get("at_mm"))
+            if at is None and run is not None:
+                at = run / 2 if kind == "segment" else min(WIRE_LABEL_AT_MM, run / 2)
+            words = self._label_words(l["_target"])
+            rows.append({"label": l["id"], "text": re.sub(r"\{(\w*)\}", lambda m: words[m.group(1)], str(l["text"])),
+                         "kind": l["kind"], "where": str(l["where"]),
+                         "at_mm": None if at is None else _fmt_len(at), "run_mm": None if run is None else _fmt_len(run),
+                         "part": str(l.get("part") or ""), "maker": str(l.get("maker") or "")})
+        return rows
+
     def nets(self) -> list:
         """Electrically joined groups: ``[{name, pins, splices, wires, signals}]`` in file order.
         A net is named after its wires' ``signal`` when they agree on one, else ``net-N``."""
@@ -801,6 +887,9 @@ class Design:
                 note="+ %d run(s) of unknown length" % c["unknown"] if c["unknown"] else "")
         if self.splices:
             add("splice", "splice", len(self.splices))
+        for l in self.label_defs:             # only labels that are bought: one with a part number
+            if l.get("part"):
+                add("label", "%s label" % l["kind"], 1, maker=l.get("maker") or "", part=l["part"])
         for it in self.parts:
             add("part", it.get("item") or it.get("part"), it["qty"], str(it.get("unit") or "pcs"),
                 maker=it.get("maker") or "", part=it.get("part") or "", note=str(it.get("note") or ""))
@@ -844,4 +933,5 @@ class Design:
             "bom": self.bom(),
             "test_table": self.test_table(),
             "ends": self.ends(),
+            "labels": self.labels(),
         }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { type Exit, type Pos, emptyDoc, exitDir, housings, segPath, throat, normalize, joinLooseParts } from '../src/doc'
-import { type Bounds, type Pose, BEND, bendRadius, distances, dubins, joinRuns, offsetPath, route, sleeveHits, tightest } from '../src/routing'
+import { type Bounds, type Pose, BEND, bendRadius, crossings, distances, dubins, joinRuns, offsetPath, route, sleeveHits, stretch, tightest, upperParts } from '../src/routing'
 
 const runs = (a: Exit, b: Exit, at: Pos, obstacle = false) => ({
   ...emptyDoc(),
@@ -179,5 +179,42 @@ describe('the bend radius', () => {
     // on the diagonal through the corner they keep their order and their distance
     const reach = wires.map(w => Math.min(...w.map(p => Math.hypot(p[0] - 150, p[1] - 50))))
     for (let i = 1; i < reach.length; i++) expect(Math.abs(reach[i] - reach[i - 1])).toBeGreaterThan(LANE_GAP)
+  })
+})
+
+describe('one run over another', () => {
+  const line = (a: Pos, b: Pos, n = 20) => Array.from({ length: n + 1 }, (_, i) => [a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n] as Pos)
+  it('finds where two runs cross, the later one on top', () => {
+    const found = crossings([['A', line([0, 0], [100, 0])], ['B', line([52, -40], [52, 40])]])
+    expect(found).toHaveLength(1)
+    expect(found[0]).toMatchObject({ over: 'B', under: 'A' })
+    expect(found[0].at[0]).toBeCloseTo(52)
+    expect(found[0].along).toBeCloseTo(40)
+    expect(found[0].sin).toBeCloseTo(1)
+  })
+  it('a loop crosses itself once, its later part on top', () => {
+    const loop = [...line([0, 0], [100, 0]), ...line([100, 0], [100, -60]).slice(1), ...line([100, -60], [52, -60]).slice(1), ...line([52, -60], [52, 40]).slice(1)]
+    const found = crossings([['S', loop]])
+    expect(found).toHaveLength(1)
+    expect(found[0]).toMatchObject({ over: 'S', under: 'S' })
+    expect(found[0].along).toBeCloseTo(100 + 60 + 48 + 60)
+  })
+  it('runs that share a node, lie side by side or only bend do not cross', () => {
+    expect(crossings([['A', line([0, 0], [100, 0])], ['B', line([100, 0], [100, 80])]])).toEqual([])
+    expect(crossings([['A', line([0, 0], [100, 0])], ['B', line([0, -5], [100, 5])]])).toEqual([])
+    expect(crossings([['A', [...line([0, 0], [50, 0]), ...line([50, 0], [50, 50]).slice(1)]]])).toEqual([])
+  })
+  it('takes from a wire only the part that follows the upper run', () => {
+    const upper = line([52, -40], [52, 40])
+    const band = stretch(upper, distances(upper), 25, 55)
+    expect(band[0][1]).toBeCloseTo(-15)
+    expect(band[band.length - 1][1]).toBeCloseTo(15)
+    // one wire that goes along the lower run, turns far away, and comes back down the upper one
+    const wire = [...line([0, 2], [100, 2]), ...line([100, 2], [100, -60]).slice(1), ...line([100, -60], [54, -60]).slice(1), ...line([54, -60], [54, 40]).slice(1)]
+    const parts = upperParts(wire, band, 6, [1, 0])
+    expect(parts).toHaveLength(1)
+    expect(parts[0].every(p => p[0] === 54)).toBe(true)
+    expect(Math.min(...parts[0].map(p => p[1]))).toBeLessThan(-10)
+    expect(Math.max(...parts[0].map(p => p[1]))).toBeGreaterThan(10)
   })
 })

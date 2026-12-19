@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { emptyDoc, normalize } from '../src/doc'
+import { addLabel, emptyDoc, labelWireEnds, normalize, patchLabel, remove, removeLabel } from '../src/doc'
 import { archiveFiles, fromYaml, toYaml } from '../src/store'
 import { crc32, zip } from '../src/zip'
 
@@ -62,5 +62,44 @@ describe('terminals by gauge', () => {
     expect(back.wires[0].from_terminal).toBe('T-OWN')
     const { demoDoc } = await import('../src/demo')
     expect(demoDoc().styles.every(s => s.terminals?.[0].part === '503765-0098' && !s.terminal)).toBe(true)
+  })
+})
+
+describe('labels', () => {
+  const base = () => normalize({
+    connectors: [{ id: 'A', pincount: 2 }, { id: 'B', pincount: 2 }],
+    topology: { segments: [{ id: 'S1', between: ['A', 'B'], length_mm: 50 }] },
+    wires: [{ from: 'A.1', to: 'B.1' }, { from: 'A.2', to: 'B.2' }],
+    labels: [{ text: 'TRUNK', where: 'S1', at_mm: 10, kind: 'wrap', part: 'TL-1' }, { text: '{wire} {here}', where: 'W2.to' }],
+  })
+  it('are numbered by position and survive a save', () => {
+    const d = base()
+    expect(d.labels!.map(l => l.id)).toEqual(['L1', 'L2'])
+    const back = fromYaml(toYaml(d))
+    expect(back.labels).toEqual(d.labels)
+    expect(toYaml(emptyDoc())).not.toContain('labels')
+  })
+  it('are added, changed and removed', () => {
+    let [d, id] = addLabel(base(), 'S1')
+    expect(id).toBe('L3')
+    expect(d.labels![2]).toEqual({ id: 'L3', text: '{part_number}', where: 'S1' })
+    ;[d, id] = addLabel(d, 'W1.from')
+    expect(d.labels![3].text).toBe('{wire} {here}')
+    d = patchLabel(d, 'L1', { at_mm: 25, part: '' })
+    expect(d.labels![0]).toEqual({ id: 'L1', text: 'TRUNK', where: 'S1', at_mm: 25, kind: 'wrap' })
+    for (const l of ['L1', 'L2', 'L3', 'L4']) d = removeLabel(d, l)
+    expect('labels' in d).toBe(false)
+  })
+  it('one goes on every wire end that has none', () => {
+    const [d, n] = labelWireEnds(base())
+    expect(n).toBe(3)
+    expect(d.labels!.map(l => l.where)).toEqual(['S1', 'W2.to', 'W1.from', 'W1.to', 'W2.from'])
+    expect(labelWireEnds(d)[1]).toBe(0)
+  })
+  it('go with the wire or the segment they are on', () => {
+    const d = remove(base(), { kind: 'wire', id: 'W2' })
+    expect(d.labels!.map(l => l.id)).toEqual(['L1'])
+    expect('labels' in remove(d, { kind: 'segment', id: 'S1' })).toBe(false)
+    expect('labels' in remove(base(), { kind: 'connector', id: 'A' })).toBe(false)
   })
 })

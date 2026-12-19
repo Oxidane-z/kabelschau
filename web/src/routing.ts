@@ -391,3 +391,72 @@ export function sleeveHits(pts: Pos[], half: number, boxes: Bounds[]): boolean {
   }
   return false
 }
+
+// ---- one run lying over another ---------------------------------------------------------------
+/** Where one run crosses another, or itself. `over` is the one drawn on top: of two runs the later
+ *  in the list, and of one run its later part, as a cable laid down along its length would lie.
+ *  `along` is how far along the upper run the crossing is; `sin` is the sine of the angle between
+ *  the two there. */
+export interface Crossing { over: string; under: string; at: Pos; along: number; dirOver: Pos; dirUnder: Pos; sin: number }
+
+/** Every crossing of the given centre lines. Runs that only meet at a shared end do not cross, and
+ *  neither do two that run nearly side by side (under about 17 degrees), where no top can be shown. */
+export function crossings(paths: [string, Pos[]][]): Crossing[] {
+  const out: Crossing[] = []
+  const boxes = paths.map(([, p]) => p.reduce((b, q) => [Math.min(b[0], q[0]), Math.min(b[1], q[1]), Math.max(b[2], q[0]), Math.max(b[3], q[1])], [Infinity, Infinity, -Infinity, -Infinity]))
+  const lens = paths.map(([, p]) => distances(p))
+  for (let a = 0; a < paths.length; a++) for (let b = a; b < paths.length; b++) {
+    const A = paths[a][1], B = paths[b][1], la = lens[a], lb = lens[b]
+    if (A.length < 2 || B.length < 2) continue
+    if (a !== b && (boxes[a][2] < boxes[b][0] || boxes[b][2] < boxes[a][0] || boxes[a][3] < boxes[b][1] || boxes[b][3] < boxes[a][1])) continue
+    for (let i = 0; i + 1 < A.length; i++) for (let j = a === b ? i + 2 : 0; j + 1 < B.length; j++) {
+      const p = A[i], r: Pos = [A[i + 1][0] - p[0], A[i + 1][1] - p[1]], q = B[j], s: Pos = [B[j + 1][0] - q[0], B[j + 1][1] - q[1]]
+      const den = r[0] * s[1] - r[1] * s[0]
+      if (Math.abs(den) < 1e-9) continue
+      const t = ((q[0] - p[0]) * s[1] - (q[1] - p[1]) * s[0]) / den, u = ((q[0] - p[0]) * r[1] - (q[1] - p[1]) * r[0]) / den
+      if (t < 0 || t >= 1 || u < 0 || u >= 1) continue
+      const sa = la[i] + (la[i + 1] - la[i]) * t, sb = lb[j] + (lb[j + 1] - lb[j]) * u
+      if (a === b && sb - sa < 24) continue                       // a kink, not a loop
+      const nearEnd = (len: number[], at: number) => Math.min(at, len[len.length - 1] - at) < 14
+      if (a !== b && nearEnd(la, sa) && nearEnd(lb, sb)) continue   // two runs leaving one node
+      const dU = unit([0, 0], r), dO = unit([0, 0], s), sin = Math.abs(dU[0] * dO[1] - dU[1] * dO[0])
+      if (sin < 0.3) continue
+      out.push({ over: paths[b][0], under: paths[a][0], at: [p[0] + r[0] * t, p[1] + r[1] * t], along: sb, dirOver: dO, dirUnder: dU, sin })
+    }
+  }
+  return out
+}
+
+/** The stretch of a line from `from` to `to`, measured along it. */
+export function stretch(pts: Pos[], lengths: number[], from: number, to: number): Pos[] {
+  const total = lengths[lengths.length - 1], a = Math.max(0, from), b = Math.min(total, to)
+  const at = (d: number): Pos => {
+    const i = Math.min(pts.length - 1, Math.max(1, lengths.findIndex(x => x >= d))), span = lengths[i] - lengths[i - 1] || 1
+    return step(pts[i - 1], [pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]], (d - lengths[i - 1]) / span)
+  }
+  return [at(a), ...pts.filter((_, i) => lengths[i] > a && lengths[i] < b), at(b)]
+}
+
+/** The parts of a wire's line that belong to the upper run at a crossing: those lying within
+ *  `reach` of the upper run's stretch `band` and heading its way rather than the lower run's. */
+export function upperParts(wire: Pos[], band: Pos[], reach: number, dirUnder: Pos): Pos[][] {
+  const out: Pos[][] = []
+  let open: Pos[] | null = null
+  for (let i = 0; i + 1 < wire.length; i++) {
+    const m: Pos = [(wire[i][0] + wire[i + 1][0]) / 2, (wire[i][1] + wire[i + 1][1]) / 2]
+    let best = Infinity, dir: Pos = [0, 0]
+    for (let k = 0; k + 1 < band.length; k++) {
+      const a = band[k], dx = band[k + 1][0] - a[0], dy = band[k + 1][1] - a[1], q = dx * dx + dy * dy
+      if (!q) continue
+      const u = Math.max(0, Math.min(1, ((m[0] - a[0]) * dx + (m[1] - a[1]) * dy) / q))
+      const d = Math.hypot(m[0] - a[0] - dx * u, m[1] - a[1] - dy * u)
+      if (d < best) { best = d; dir = [dx / Math.sqrt(q), dy / Math.sqrt(q)] }
+    }
+    const w = unit(wire[i], wire[i + 1])
+    if (best <= reach && Math.abs(dot(w, dir)) > Math.abs(dot(w, dirUnder))) {
+      if (!open) out.push(open = [wire[i]])
+      open.push(wire[i + 1])
+    } else open = null
+  }
+  return out
+}

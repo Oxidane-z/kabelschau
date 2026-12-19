@@ -220,7 +220,7 @@ def test_report_is_json_serialisable():
     rep = json.loads(json.dumps(Design.load(DEMO).report()))
     assert rep["routes"]["W5"] == ["S3", "S4"] and rep["issues"] == []
     assert sorted(rep) == ["bom", "cables", "coverings", "cut_list", "cut_summary", "double_crimps", "ends",
-                           "issues", "nets", "routes", "segment_load", "segments", "test_table"]
+                           "issues", "labels", "nets", "routes", "segment_load", "segments", "test_table"]
 
 
 def test_via_forces_a_route():
@@ -439,3 +439,59 @@ def test_one_terminal_for_the_whole_style_still_works_and_prebuilt_ends_are_left
     out = capsys.readouterr().out.splitlines()
     assert out[0] == "wire,end,at,signal,color,awg,terminal,seal,strip_mm,shared"
     assert out[1] == "W1,from,A.1,,,28,T-FINE,,1.5,"
+
+
+def _label_doc(labels):
+    return {"kabelschau": 2, "name": "L", "meta": {"part_number": "PN-7", "revision": "B"},
+            "connectors": [{"id": "A", "pincount": 2}, {"id": "B", "pincount": 2}],
+            "topology": {"segments": [{"id": "S1", "between": ["A", "B"], "length_mm": 100}]},
+            "wires": [{"from": "A.1", "to": "B.1", "signal": "5V"}, {"from": "A.2", "to": "B.2", "signal": "GND"}],
+            "labels": labels}
+
+
+def test_labels_are_filled_in_and_placed():
+    d = Design(_label_doc([
+        {"text": "{part_number} rev {revision}", "where": "S1", "at_mm": 30, "kind": "wrap", "part": "TL-1", "maker": "Acme"},
+        {"text": "{wire} {signal} {here}>{there}", "where": "W2.to"},
+        {"id": "MID", "text": "{from}-{to}", "where": "S1"}]))
+    assert not d.issues
+    rows = {r["label"]: r for r in d.labels()}
+    assert rows["L1"] == {"label": "L1", "text": "PN-7 rev B", "kind": "wrap", "where": "S1", "at_mm": 30,
+                          "run_mm": 100, "part": "TL-1", "maker": "Acme"}
+    assert rows["L2"]["text"] == "W2 GND B.2>A.2" and rows["L2"]["kind"] == "flag" and rows["L2"]["at_mm"] == 20
+    assert rows["MID"]["text"] == "A-B" and rows["MID"]["at_mm"] == 50
+    assert d.report()["labels"] == d.labels()
+    # only a label with a part number is bought
+    assert [(b["item"], b["part"], b["maker"], b["qty"]) for b in d.bom() if b["kind"] == "label"] == [("wrap label", "TL-1", "Acme", 1)]
+    from kabelschau.drawing import draw
+    svg = draw(d)
+    assert "LABELS" in svg and "L1 @ 30" in svg and "PN-7 rev B" in svg
+
+
+def test_a_label_that_cannot_be_made_or_sits_past_its_run_is_reported():
+    d = Design(_label_doc([
+        {"text": "x", "where": "S1", "at_mm": 101},
+        {"text": "x", "where": "W1.from", "at_mm": 100},
+        {"text": "x", "where": "W9.to"},
+        {"text": "x", "where": "W1"},
+        {"text": "{signal}", "where": "S1"},
+        {"text": "x", "where": "S1", "kind": "tape"},
+        {"text": "x", "where": "S1", "at_mm": -1},
+        {"where": "S1"},
+        {"id": "L1", "text": "x", "where": "S1"}]))
+    assert [(i.code, i.where) for i in d.errors] == [("bad-label", "L%d" % n) for n in (3, 4, 5, 6, 7, 8)] + [("duplicate-id", "L1")]
+    assert [(i.code, i.where) for i in d.warnings] == [("label-off-run", "L1")]
+    assert [r["label"] for r in d.labels()] == ["L1", "L2"]
+    # a design without labels has an empty table, and the drawing leaves the table out
+    from kabelschau.drawing import draw
+    plain = Design(_label_doc(None))
+    assert plain.labels() == [] and "LABELS" not in draw(plain)
+
+
+def test_the_pico_lock_demo_reads_its_labels_from_yaml():
+    # read through the YAML parser: a key such as `on` would arrive as a boolean, so the format says `where`
+    d = Design.load(Path(__file__).parent.parent / "examples" / "picolock-demo" / "harness.yaml")
+    assert not d.issues
+    assert [(r["label"], r["text"], r["where"], r["at_mm"]) for r in d.labels()] == [
+        ("L1", "KS-DEMO-01 rev A", "S1", 30), ("L2", "DEBUG", "S7", 15), ("L3", "5V J5.1", "W4.to", 20),
+        ("L4", "GND J5.2", "W10.to", 20), ("L5", "TACH J5.3", "W11.to", 20)]

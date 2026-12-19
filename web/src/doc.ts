@@ -37,6 +37,13 @@ export interface Wire { id: string; from: string; to: string; signal?: string; c
 /** A multi-core cable that wires can belong to (by its id, in their `cable`). */
 export interface Cable { id: string; type?: string; shield?: boolean; twisted?: boolean; /** its two cores are a differential pair */ pair?: boolean; [k: string]: unknown }
 
+/** A printed label on a segment (`where: S3`) or on one end of a wire (`where: W7.from`). `at_mm` is how
+ *  far along it sits: from the segment's first end, or from that end of the wire. In `text`,
+ *  words in braces are filled in: {wire} {signal} {here} {there} {from} {to} {segment}
+ *  {part_number} {revision} {name}. */
+export interface Label { id: string; text: string; where: string; at_mm?: number; kind?: 'flag' | 'sleeve' | 'wrap'; part?: string; maker?: string; [k: string]: unknown }
+export const LABEL_KINDS = ['flag', 'sleeve', 'wrap'] as const
+
 export interface Doc {
   kabelschau: 2
   name: string
@@ -53,6 +60,7 @@ export interface Doc {
   meta?: { part_number?: string; revision?: string; author?: string; date?: string; notes?: string[] | string; [k: string]: unknown }
   /** Extra lines for the bill of materials: ties, labels, tape. */
   parts?: { item?: string; part?: string; maker?: string; qty?: number; unit?: string; note?: string }[]
+  labels?: Label[]
 }
 
 export type Sel =
@@ -65,6 +73,8 @@ export interface Net { name: string; pins: string[]; splices: string[]; wires: s
 export interface CutRow { wire: string; signal: string; color: string; awg: number | string; cable: string; from: string; to: string; length_mm: number | null; cut_mm: number | null; route: string; from_terminal: string; to_terminal: string }
 /** What to do to one end of a wire. `at` is its pin or splice; `shared` the other wires in the same terminal. */
 export interface EndRow { wire: string; end: 'from' | 'to'; at: string; signal: string; color: string; awg: number | string; terminal: string; seal: string; strip_mm: number | null; shared: string }
+/** A label as printed: its text filled in, and where it sits along its segment or wire. */
+export interface LabelRow { label: string; text: string; kind: string; where: string; at_mm: number | null; run_mm: number | null; part: string; maker: string }
 export interface Report {
   issues: Issue[]
   nets: Net[]
@@ -79,6 +89,7 @@ export interface Report {
   bom: BomRow[]
   test_table: { net: string; from: string; to: string; expect: string }[]
   ends: EndRow[]
+  labels: LabelRow[]
 }
 export interface BomRow { kind: string; item: string; maker: string; part: string; qty: number; unit: string; note: string }
 
@@ -853,7 +864,46 @@ export function patchCable(d: Doc, id: string, p: Partial<Cable>): Doc {
 }
 
 /** Delete the selected item and everything that cannot exist without it. */
-export function remove(doc: Doc, sel: NonNullable<Sel>): Doc {
+/** What a label is on: a segment, or one end of a wire. Null if that is no longer in the design. */
+export function labelTarget(doc: Doc, l: Label): { segment: Segment } | { wire: Wire; end: 'from' | 'to' } | null {
+  const segment = doc.topology.segments.find(s => s.id === l.where)
+  if (segment) return { segment }
+  const dot = l.where.lastIndexOf('.'), end = l.where.slice(dot + 1)
+  const wire = dot > 0 && (end === 'from' || end === 'to') ? doc.wires.find(w => w.id === l.where.slice(0, dot)) : undefined
+  return wire ? { wire, end: end as 'from' | 'to' } : null
+}
+export const labelsOn = (doc: Doc, id: string): Label[] =>
+  (doc.labels ?? []).filter(l => l.where === id || l.where === id + '.from' || l.where === id + '.to')
+
+const withLabels = (doc: Doc, labels: Label[]): Doc => {
+  const { labels: _, ...rest } = doc
+  return labels.length ? { ...rest, labels } : rest
+}
+/** A new label on a segment or a wire end. On a wire end its text names the wire and the pin. */
+export function addLabel(doc: Doc, where: string, p: Partial<Label> = {}): [Doc, string] {
+  const id = nextId('L', (doc.labels ?? []).map(l => l.id))
+  const onWire = !doc.topology.segments.some(s => s.id === where)
+  return [withLabels(doc, [...(doc.labels ?? []), { id, text: onWire ? '{wire} {here}' : '{part_number}', where, ...p }]), id]
+}
+export const patchLabel = (d: Doc, id: string, p: Patch<Label>): Doc => withLabels(d, patchIn(d.labels ?? [], id, p))
+export const removeLabel = (d: Doc, id: string): Doc => withLabels(d, (d.labels ?? []).filter(l => l.id !== id))
+/** A label on both ends of every wire that has none there yet. Returns how many were added. */
+export function labelWireEnds(doc: Doc): [Doc, number] {
+  const have = new Set((doc.labels ?? []).map(l => l.where))
+  let next = doc, n = 0
+  for (const w of doc.wires) for (const end of ['from', 'to'] as const) {
+    if (have.has(`${w.id}.${end}`)) continue
+    ;[next] = addLabel(next, `${w.id}.${end}`)
+    n++
+  }
+  return [next, n]
+}
+/** Without the labels whose segment or wire has gone. */
+const pruneLabels = (doc: Doc): Doc =>
+  doc.labels?.some(l => !labelTarget(doc, l)) ? withLabels(doc, doc.labels.filter(l => labelTarget(doc, l))) : doc
+
+export const remove = (doc: Doc, sel: NonNullable<Sel>): Doc => pruneLabels(removeOnly(doc, sel))
+function removeOnly(doc: Doc, sel: NonNullable<Sel>): Doc {
   switch (sel.kind) {
     case 'wire': return { ...doc, wires: doc.wires.filter(w => w.id !== sel.id) }
     case 'pin': return { ...doc, wires: doc.wires.filter(w => w.from !== sel.id && w.to !== sel.id) }
@@ -920,6 +970,8 @@ export function normalize(raw: unknown): Doc {
     ...(r.allowance && typeof r.allowance === 'object' ? { allowance: r.allowance as Doc['allowance'] } : {}),
     ...(r.meta && typeof r.meta === 'object' && !Array.isArray(r.meta) ? { meta: r.meta as Doc['meta'] } : {}),
     ...(list(r.parts).length ? { parts: list(r.parts) as Doc['parts'] } : {}),
+    // ids default by position, as the engine numbers them
+    ...(list(r.labels).length ? { labels: list(r.labels).map((l, i) => ({ ...l, id: String(l.id ?? `L${i + 1}`), text: String(l.text ?? ''), where: String(l.where ?? '') })) as Label[] } : {}),
   }
   const placed = [...doc.connectors, ...doc.topology.nodes].every(x => Array.isArray(x.pos) && x.pos.length === 2)
   // files from before connectors had an exit direction: turn each towards its first run

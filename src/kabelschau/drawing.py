@@ -223,6 +223,23 @@ def draw(d, date: str = "") -> str:
             body.append(_t(dx + 6, my + 4, dim, 12, weight=700))
             body.append(_t(mx - 10, my + 3, run_label(seg), 9, "end", fill=GREY))
 
+    # labels on runs: a tick where each sits, with its distance from the run's first end
+    seg_by_id = {s["id"]: s for s in d.segments}
+    labels = d.labels()
+    for l in labels:
+        seg = seg_by_id.get(l["where"])
+        if seg is None or seg["id"] not in tree or l["at_mm"] is None or not l["run_mm"]:
+            continue
+        (x1, y1), (x2, y2) = P[seg["between"][0]], P[seg["between"][1]]
+        t = min(1.0, l["at_mm"] / l["run_mm"])
+        x, y = x1 + (x2 - x1) * t, y1 + (y2 - y1) * t
+        flat = abs(y2 - y1) < 1
+        body.append('<rect x="%.1f" y="%.1f" width="%d" height="%d" fill="#fff" stroke="%s" stroke-width="1.4"/>'
+                    % (((x - 3, y - 9, 6, 18) if flat else (x - 9, y - 3, 18, 6)) + (INK,)))
+        tag = "%s @ %s" % (l["label"], _fmt(l["at_mm"]))
+        body.append(_t(x, y + 42, tag, 9, "middle", 700, family=MONO) if flat
+                    else _t(x - 14, y + 16, tag, 9, "end", 700, family=MONO))
+
     # nodes over the runs
     for nid, node in d.nodes.items():
         x, y = P[nid]
@@ -320,6 +337,12 @@ def draw(d, date: str = "") -> str:
                   ("STRIP mm", 70, "end"), ("SAME TERMINAL AS", 200, "start")],
                  [[e["wire"], e["end"], e["at"], str(e["awg"]), ("color", e["color"]), e["terminal"][:26], e["seal"][:20],
                    "" if e["strip_mm"] is None else _fmt(e["strip_mm"]), e["shared"][:32]] for e in ends], y)
+
+    y = full("LABELS",
+             [("LABEL", 60, "start"), ("TEXT", 300, "start"), ("KIND", 70, "start"), ("ON", 110, "start"),
+              ("AT mm", 70, "end"), ("PART NO.", 160, "start")],
+             [[l["label"], l["text"][:48], l["kind"], l["where"], "" if l["at_mm"] is None else _fmt(l["at_mm"]),
+               l["part"][:24]] for l in labels], y)
 
     y = full("BILL OF MATERIALS",
              [("KIND", 86, "start"), ("ITEM", 250, "start"), ("MAKER", 90, "start"), ("PART NO.", 130, "start"),

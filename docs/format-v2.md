@@ -71,6 +71,23 @@ chosen for the thicker of them. `terminal: T-1` (with `seal` and `strip_mm` besi
 short form of a list with one entry for every gauge. A wire can name its own with `from_terminal`
 or `to_terminal`. Pins of a `prebuilt` style get none.
 
+**Labels.** Top-level `labels` lists what is printed and stuck on the harness:
+
+```yaml
+labels:
+  - { text: "{part_number} rev {revision}", where: S1, at_mm: 30, kind: wrap, part: TL-12 }
+  - { text: "{wire} {here}", where: W7.from }
+```
+
+`where` is a segment, or one end of a wire (`W7.from`, `W7.to`). `at_mm` is the distance along it:
+from the segment's first end, or from that end of the wire. Without it a label sits in the middle
+of its segment, or 20 mm from the wire end. `kind` is `flag` (the default), `sleeve` or `wrap`.
+Words in braces are filled in: `{wire}`, `{signal}`, `{color}`, `{here}` (the pin or splice at
+that end), `{there}` (the far one), `{from}` and `{to}` on a wire end; `{segment}`, `{from}` and
+`{to}` on a segment; `{part_number}`, `{revision}` and `{name}` on either. A label with a `part`
+(and `maker`) is counted in the bill of materials. Labels get ids `L1`, `L2`, ... by position
+unless they carry an `id`.
+
 **Extra parts.** Top-level `parts` adds lines to the bill of materials that nothing else implies:
 `- { item: "Cable tie, 100 mm", qty: 6 }`, with optional `part`, `maker`, `unit` and `note`.
 
@@ -127,6 +144,7 @@ it is cut, and a wire's own `extra_mm` adds to that wire only (a service loop, s
 | **Bundle diameter** | Per segment, estimated from the wires' AWG (typical insulated diameters, packed), and the minimum bend radius that follows from it: 6 diameters. A rule of thumb, not a measurement. |
 | **Coverings, cables** | The length of each covering, and of each cable (its longest core), to order. |
 | **Bill of materials** | `kabelschau bom`: connectors by model, terminals, seals and cavity plugs, loose wire by gauge and colour and cable by type (both as cut), coverings, splices and `parts`. The cores of a described cable are not counted again as loose wire. |
+| **Labels** | One row per label with its text filled in, its kind, where it is and its distance. In the editor: the Labels tab and Export > Labels to print (CSV). |
 | **Test table** | `kabelschau testtable`: per net, a continuity check from its first pin to each of its others; every numbered pin without a wire is listed as `open`. |
 | **Drawing** | `kabelschau draw` puts all of the above on one sheet, with the layout drawn square and dimensioned. Runs are drawn in proportion where the labels leave room, but the sheet is not to scale. A segment that closes a loop is drawn dashed. |
 
@@ -135,7 +153,8 @@ it is cut, and a wire's own `extra_mm` adds to that wire only (a service loop, s
 Errors (the affected wire or segment is dropped from the results): duplicate or malformed ids,
 unknown style, segment end or splice location; a wire end that is not a pin or splice; a
 pin out of range; a wire with no route between its ends; a `via` that names nothing; an allowance
-that is not a number; a malformed terminal (`bad-terminal`); a wire of a gauge none of its
+that is not a number; a malformed terminal (`bad-terminal`); a label that names no segment or wire end, has no text, an
+unknown kind or an unknown word in braces (`bad-label`); a wire of a gauge none of its
 connector's listed terminals takes (`no-terminal-for-gauge`).
 
 Warnings: segment without a length; more than two wires on a pin; a splice joining fewer than two
@@ -144,7 +163,8 @@ names; a segment shorter than its bundle's minimum bend radius; a cable whose co
 routes; wires whose `cable` names a run joining their two ends but which are routed another way
 (`cable-off-run`, see below); a wire without `awg` on a connector with several terminals to choose
 from (`terminal-needs-gauge`); wires that together are more copper than their shared terminal's
-thickest gauge (`double-crimp-area`).
+thickest gauge (`double-crimp-area`); a label placed past the end of its segment or wire
+(`label-off-run`).
 
 ## Converting a point-to-point cable list
 

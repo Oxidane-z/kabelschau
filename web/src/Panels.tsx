@@ -2,10 +2,41 @@ import { useEffect, useState } from 'react'
 import { Icon } from './Icons'
 import { isoFor, partOf } from './shelf'
 import {
-  type Align, type Doc, type Report, type Sel, type Wire,
+  type Align, type Doc, type Label, type Report, type Sel, type Wire,
+  LABEL_KINDS, addLabel, labelWireEnds, patchLabel, removeLabel,
   WIRE_COLORS, joinLooseParts, drawnRatio, exitOf, rotate, addSplice, mapPins, mappingOf, mappingsFor, pairMates, setFold, setPair, wiresBetween, patchCable, patchConnector, patchSegment, patchSplice, patchWire,
   pinConnector, pinCount, pinsOf, remove, wireCss,
 } from './doc'
+
+/** The labels on a segment, or on the two ends of a wire: their text, place and kind. */
+function Labels({ doc, commit, report, spots }: { doc: Doc; commit: (d: Doc) => void; report: Report | null; spots: { where: string; add: string }[] }) {
+  const mine = (doc.labels ?? []).filter(l => spots.some(s => s.where === l.where))
+  const set = (l: Label, p: Partial<Label> & Record<string, unknown>) => commit(patchLabel(doc, l.id, p))
+  return (
+    <>
+      <h4>Labels</h4>
+      {mine.map(l => {
+        const row = report?.labels.find(r => r.label === l.id)
+        return (
+          <div className="label-edit" key={l.id}>
+            <p className="muted"><b>{l.id}</b>{spots.length > 1 ? ` · ${l.where.endsWith('.from') ? 'first' : 'far'} end` : ''}{row ? <> · prints “{row.text}”</> : null}</p>
+            <Field label="Text" value={l.text} onCommit={v => v && set(l, { text: v })} />
+            <Field label="At (mm)" type="number" value={l.at_mm} placeholder={row?.at_mm != null ? String(row.at_mm) : ''}
+                   onCommit={v => set(l, { at_mm: num(v) })} />
+            <label className="field"><span>Kind</span>
+              <select value={l.kind ?? 'flag'} onChange={e => set(l, { kind: e.target.value === 'flag' ? undefined : e.target.value as Label['kind'] })}>
+                {LABEL_KINDS.map(k => <option key={k} value={k}>{k}</option>)}
+              </select></label>
+            <Field label="Part no." value={l.part} placeholder="if it is bought" onCommit={v => set(l, { part: v })} />
+            <div className="row"><button className="danger" onClick={() => commit(removeLabel(doc, l.id))}>Remove label {l.id}</button></div>
+          </div>
+        )
+      })}
+      <div className="row">{spots.map(s => <button key={s.where} onClick={() => commit(addLabel(doc, s.where)[0])}>{s.add}</button>)}</div>
+      <p className="muted">Words in braces are filled in when the label is printed: {spots.length > 1 ? '{wire} {signal} {here} {there}' : '{segment} {from} {to}'} {'{part_number} {revision}'}. The distance is measured {spots.length > 1 ? 'from that end of the wire' : `from ${spots[0].where}'s first end`}.</p>
+    </>
+  )
+}
 
 interface Common { doc: Doc; commit: (d: Doc) => void; setSel: (s: Sel) => void }
 
@@ -223,6 +254,13 @@ export function Inspector({ doc, sel, multi, report, commit, setSel, say, onAlig
             commit(Object.keys(meta).length ? { ...doc, meta } : bare)
           }} />)}
         <p className="muted">Printed on the manufacturing drawing.</p>
+        <h4>Labels</h4>
+        <div className="row"><button disabled={!doc.wires.length} onClick={() => {
+          const [next, n] = labelWireEnds(doc)
+          if (n) commit(next)
+          say(n ? `Added ${n} label${n > 1 ? 's' : ''}: one on each wire end that had none.` : 'Every wire end already has a label.')
+        }}>Label every wire end</button></div>
+        <p className="muted">{doc.labels?.length ?? 0} label{doc.labels?.length === 1 ? '' : 's'} in this design. Select a segment or a wire to add one or change it.</p>
         <h4>Canvas controls</h4>
         <ul className="gestures">
           <li><kbd>Drag ⊕</kbd>Connect two parts</li>
@@ -319,6 +357,7 @@ export function Inspector({ doc, sel, multi, report, commit, setSel, say, onAlig
         {ratio != null && (ratio > 1.8 || ratio < 0.55) && (
           <p className="muted note">Drawn about {ratio > 1 ? ratio.toFixed(1) + '× longer' : (1 / ratio).toFixed(1) + '× shorter'} than its length suggests, compared with the other segments. The picture is not to scale, but this one may mislead.</p>
         )}
+        <Labels doc={doc} commit={commit} report={report} spots={[{ where: s.id, add: 'Add a label' }]} />
         <div className="row">{del('Delete segment')}</div>
         <Wires wires={doc.wires.filter(w => ids.includes(w.id))} title="Wires running through" sel={sel} {...c} />
       </aside>
@@ -372,6 +411,7 @@ export function Inspector({ doc, sel, multi, report, commit, setSel, say, onAlig
       })}
       <p className="muted">The terminal at each end is chosen from the connector model by the wire's gauge. Type a part number to use another.
         {report?.ends.filter(r => r.wire === w.id && r.strip_mm != null).map(r => ` Strip ${r.strip_mm} mm at ${r.at}.`)}</p>
+      <Labels doc={doc} commit={commit} report={report} spots={[{ where: w.id + '.from', add: `Label the ${w.from} end` }, { where: w.id + '.to', add: `Label the ${w.to} end` }]} />
       <h4>Routing</h4>
       <Field label="Via" value={(w.via ?? []).join(', ')} placeholder="shortest way"
              onCommit={v => { const via = v.split(/[\s,]+/).filter(Boolean); commit(patchWire(doc, w.id, { via: via.length ? via : undefined })) }} />
@@ -428,7 +468,7 @@ export function Bottom({ doc, report, setSel, engine, stale }: {
   doc: Doc; report: Report | null; setSel: (s: Sel) => void
   engine: { state: 'loading' | 'ready' | 'failed'; error: string }; stale: boolean
 }) {
-  const [tab, setTab] = useState<'issues' | 'cut' | 'ends' | 'bom' | 'nets'>('issues')
+  const [tab, setTab] = useState<'issues' | 'cut' | 'ends' | 'labels' | 'bom' | 'nets'>('issues')
   const [open, setOpen] = useState(false)
   const pick = (t: typeof tab) => { setOpen(!(open && t === tab)); setTab(t) }   // the open tab's button closes the dock
   const issues = report?.issues.filter(i => i.code !== 'format-version') ?? []
@@ -476,6 +516,19 @@ export function Bottom({ doc, report, setSel, engine, stale }: {
           </tr>))}</tbody>
       </table>
     )
+  } else if (tab === 'labels') {
+    body = !report.labels.length
+      ? <p className="muted pad">No labels yet. Select a segment or a wire and add one in the inspector, or use “Label every wire end” in the design overview.</p>
+      : (
+      <table>
+        <thead><tr><th>Label</th><th>Text</th><th>Kind</th><th>On</th><th>At</th><th>Part no.</th></tr></thead>
+        <tbody>{report.labels.map(r => (
+          <tr key={r.label} onClick={() => setSel(doc.topology.segments.some(s => s.id === r.where) ? { kind: 'segment', id: r.where } : { kind: 'wire', id: r.where.slice(0, r.where.lastIndexOf('.')) })}>
+            <td>{r.label}</td><td>{r.text}</td><td>{r.kind}</td><td>{r.where}</td>
+            <td className={r.at_mm != null && r.run_mm != null && r.at_mm > r.run_mm ? 'warn' : ''}>{r.at_mm == null ? '' : r.at_mm + ' mm'}</td><td>{r.part}</td>
+          </tr>))}</tbody>
+      </table>
+    )
   } else if (tab === 'bom') {
     body = (
       <table>
@@ -505,6 +558,7 @@ export function Bottom({ doc, report, setSel, engine, stale }: {
         </button>
         <button className={open && tab === 'cut' ? 'on' : ''} onClick={() => pick('cut')}><Icon name="table" size={15}/>Cut list{report && <b>{report.cut_list.length}</b>}</button>
         <button className={open && tab === 'ends' ? 'on' : ''} onClick={() => pick('ends')}><Icon name="route" size={15}/>Ends{report && <b>{report.ends.length}</b>}</button>
+        <button className={open && tab === 'labels' ? 'on' : ''} onClick={() => pick('labels')}><Icon name="pencil" size={15}/>Labels{report && <b>{report.labels.length}</b>}</button>
         <button className={open && tab === 'bom' ? 'on' : ''} onClick={() => pick('bom')}><Icon name="parts" size={15}/>BOM{report && <b>{report.bom.length}</b>}</button>
         <button className={open && tab === 'nets' ? 'on' : ''} onClick={() => pick('nets')}><Icon name="nets" size={15}/>Nets{report && <b>{report.nets.length}</b>}</button>
         <span className={`engine ${engine.error ? 'failed' : engine.state}`} role="status">

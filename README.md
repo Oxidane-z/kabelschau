@@ -83,6 +83,10 @@ bends and folds. Connector symbols keep their diagram dimensions. Runs marked
 **NTS** are outside the 0.5% tolerance or lack a positive length. Press **Esc** to
 return to the original layout. The preview leaves YAML, cut lists and drawings unchanged.
 
+Printed labels go on a segment or on a wire end: add one from the inspector or the right-click menu,
+drag a segment's label along its run, or put one on every wire end in one step from the design
+overview. Export > Labels to print (CSV) lists them with their text filled in.
+
 `web/` is a browser editor for branching designs: place connectors and branch nodes, join them
 with segments, drag from pin to pin to wire them (or wire two connectors 1 to 1 or 1 to N in one
 step). A connector model can carry a photo or render with each pin marked on it, so selecting a pin

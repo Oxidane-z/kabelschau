@@ -16,7 +16,7 @@ import { PART_MIME, type Part, Parts } from './Parts'
 import { BUILTIN, fromBuiltin, loadLibrary, refreshBuiltins, saveLibrary, withStyle } from './shelf'
 import {
   type Align, type Doc, type Pos, type Report, type Sel, PANEL_HEAD, PANEL_W, ROW, addConnector, addSegment, mapPins, mappingsFor, addNode, addSplice, align, bodySize, duplicate,
-  emptyDoc, exitOf, footprint, housings, segPath, moveBy, remove, removeMany, rotate, normalize, connectedGroups, pinConnector, packComponents,
+  emptyDoc, addLabel, exitOf, footprint, housings, segPath, moveBy, remove, removeMany, rotate, normalize, connectedGroups, pinConnector, packComponents,
 } from './doc'
 import { archiveFiles, download, projectStem, slug, toYaml, useDocStore, useEngine } from './store'
 import { zip } from './zip'
@@ -357,6 +357,8 @@ export function App() {
       setSel(s)
       if (at.kind === 'seg') items.push({ label: 'Set length…', run: () => open(s) })
       if (at.kind === 'pin') items.push({ label: 'Name the signal…', run: () => open(s) })
+      if (at.kind === 'seg') items.push({ label: 'Add a label', run: () => store.commit(addLabel(doc, at.id)[0]) })
+      if (at.kind === 'wire') items.push({ label: 'Label both ends', run: () => store.commit(addLabel(addLabel(doc, at.id + '.from')[0], at.id + '.to')[0]) })
       items.push({ label: at.kind === 'pin' ? 'Remove wires from pin' : 'Delete', keys: 'Del', danger: true, run: () => { store.commit(remove(doc, s)); setSel(null) } })
     } else {
       items.push({ label: 'Paste', keys: 'Ctrl+V', run: () => dup(clip) }, { label: 'Select all', keys: 'Ctrl+A', run: selectAll },
@@ -513,7 +515,7 @@ export function App() {
   }
 
   /** One of the engine's tables as a CSV file, once the design has been checked and has no errors. */
-  const exportTable = <K extends 'bom' | 'test_table' | 'ends'>(key: K, cols: readonly (keyof Report[K][number])[], stem: string, what: string) => {
+  const exportTable = <K extends 'bom' | 'test_table' | 'ends' | 'labels'>(key: K, cols: readonly (keyof Report[K][number])[], stem: string, what: string) => {
     if (engine.error || engine.state === 'failed') return say(`The ${what} is unavailable. Check Problems for details.`)
     if (!engine.report || engine.stale) return say('Still checking the wiring. Try again when the check finishes.')
     if (engine.report.issues.some(i => i.level === 'error')) return say(`Resolve the errors in Problems before exporting the ${what}.`)
@@ -605,6 +607,7 @@ export function App() {
           { label: 'Cut list (CSV)', run: exportCsv },
           { label: 'Bill of materials (CSV)', run: () => exportTable('bom', ['kind', 'item', 'maker', 'part', 'qty', 'unit', 'note'], 'bom', 'bill of materials') },
           { label: 'Wire ends: terminals and strip lengths (CSV)', run: () => exportTable('ends', ['wire', 'end', 'at', 'signal', 'color', 'awg', 'terminal', 'seal', 'strip_mm', 'shared'], 'ends', 'wire ends table') },
+          { label: 'Labels to print (CSV)', run: () => exportTable('labels', ['label', 'text', 'kind', 'where', 'at_mm', 'part', 'maker'], 'labels', 'label list') },
           { label: 'Continuity test table (CSV)', run: () => exportTable('test_table', ['net', 'from', 'to', 'expect'], 'testtable', 'test table') },
         ]} />
         <input ref={file} type="file" accept=".yaml,.yml" multiple hidden

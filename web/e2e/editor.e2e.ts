@@ -93,6 +93,10 @@ test('the engine checks the demo and lists what to buy', async ({ page }) => {
   await expect(end).toContainText('503765-0098')            // the terminal for its gauge
   await expect(end).toContainText('1.1 mm')
   await expect(page.locator('.bottom-body tr').filter({ hasText: 'SP2' }).first()).toContainText('splice')   // a spliced end takes no terminal
+  await page.getByRole('button', { name: /^Labels/ }).click()
+  await expect(page.locator('.bottom-body tr').filter({ hasText: 'L1' }).first()).toContainText('KS-DEMO-01 rev A')   // braces filled in
+  await expect(page.locator('.bottom-body tr').filter({ hasText: 'W11.to' })).toContainText('TACH J5.3')
+  await expect(page.locator('g.label-mark')).toHaveCount(5)
   await page.getByRole('button', { name: /^BOM/ }).click()
   await expect(page.locator('.bottom-body tr').filter({ hasText: '503764-0601' })).toBeVisible()
   await page.getByRole('button', { name: 'Export' }).click()

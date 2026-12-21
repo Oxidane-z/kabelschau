@@ -2,8 +2,16 @@
 
 Kabelschau decides what a file is from its content, not its name (`kabelschau.file_format.detect`
 and its twin in the editor). It opens its own designs (format 2) and cable lists (format 1,
-converted on opening). It imports WireViz harnesses. It recognises KiCad boards, netlists and
-schematics, and says that it cannot open them yet.
+converted on opening). It imports WireViz harnesses, and writes a copy of a design as one. It
+recognises KiCad boards, netlists and schematics, and says that it cannot open them yet.
+
+| WireViz | |
+| --- | --- |
+| **Readable** | Connectors, cables and bundles, wires with their cores, colours, gauges and labels, pin labels, shields joined at both ends, fan-out, lengths, BOM items, title, part number and notes |
+| **Editable** | Everything read becomes an ordinary design: edit it like any other |
+| **Writable** | All of the above, from any design (File > Save a WireViz copy). What a WireViz file cannot say is listed first; see below |
+| **Kept only in Kabelschau** | Branch points and shared runs, splices (written as one-pin connectors), terminals, seals and mating parts, coverings, printed labels, allowance, a wire's extra length, positions and pictures |
+| **Refused on reading** | Named pins, mating arrows, loops, open ends, split wires, cables back to their own connector, cables with more than two ends |
 
 ## WireViz
 
@@ -17,19 +25,20 @@ from kabelschau.wireviz import import_wireviz
 
 result = import_wireviz(text, name="harness")
 result["document"]   # a format 2 design, or None when the file is refused
-result["issues"]     # [{severity, code, path, message, refs}]
+result["issues"]     # [{level, code, where, message, refs}], the shape of Design.report()["issues"]
 result["sourceMap"]  # where each connector, cable and wire came from in the WireViz file
 result["summary"]    # {connectors, cables, wires}
 ```
 
-An issue of severity `error` refuses the whole file: no design is made from a harness that is only
+An issue of level `error` refuses the whole file: no design is made from a harness that is only
 partly understood. A `warning` says what was left out or changed form. None of these warnings
 changes which pins a wire joins.
 
 ### Which WireViz
 
 The syntax of WireViz 0.4.1. The file is parsed with PyYAML, as WireViz parses it. The editor runs
-the same Python code in the browser, and fetches PyYAML the first time a WireViz file is opened.
+the same Python code in the browser, and loads PyYAML (served with the editor) the first time a
+WireViz file is opened or written.
 This matters because PyYAML follows YAML 1.1: `ON`, `NO`, `YES` and `OFF` are true and false, and
 `001` is the number 1. A pin labelled `ON` is shown as `True` here, as it is in WireViz, with a
 warning (`yaml-1.1`).
@@ -37,8 +46,8 @@ warning (`yaml-1.1`).
 The importer was written for Kabelschau from WireViz's documentation and its behaviour, and
 contains no WireViz code. WireViz is GPL-3.0 and Kabelschau is MIT. For the same reason, WireViz's
 example files are not kept in this repository. `tests/test_wireviz_reference.py` compares the import
-with WireViz itself, on WireViz's 16 examples and 8 tutorial files. It runs only where both are
-installed:
+with WireViz itself, on WireViz's 16 examples and 8 tutorial files, and has WireViz read every
+copy Kabelschau writes. It runs only where both are installed (CI does):
 
 ```
 pip install wireviz==0.4.1
@@ -65,7 +74,7 @@ three mate connectors without a wire.
 | `color_code` (DIN, IEC, BW, TEL, TELALT, T568A, T568B) | The colours of that code, repeated or cut to the wire count |
 | `wirelabels` | The wire's `label` |
 | A pin label on both ends of a wire (or on one) | The wire's `signal`, when the labels agree. Where they differ (`TX` to `RX`), no signal |
-| A shield connected at both ends | A wire `W1-s` of the cable, with no colour or gauge; warning `shield` |
+| A shield connected at both ends | A wire `W1-s` of the cable, `core: s`, with no colour or gauge; warning `shield` |
 | A shield connected at one end | Not kept; the cable stays shielded; warning `shield-end` |
 | `additional_bom_items` and `additional_components` | `parts`, with quantities from `qty_multiplier` worked out once (warning `bom`) |
 | `metadata.title`, `metadata.pn`, `metadata.notes` | The design's name, `meta.part_number`, `meta.notes` |
@@ -99,3 +108,45 @@ unused wires and cables. `pins`: pins listed out of order keep their numbers, an
 show as unused. `unknown-section`: a top-level key that is not a WireViz section.
 
 Nothing in the file is fetched, opened or run: an image path stays a path that is not read.
+
+### Writing a WireViz copy
+
+**File > Save a WireViz copy…** writes the open design as a new WireViz file, `<name>.wireviz.yml`.
+The design stays as it is. Before anything is saved, a list shows what the copy holds and
+everything it leaves out or changes. From Python:
+
+```python
+from kabelschau.wireviz import export_wireviz
+
+result = export_wireviz(design)       # a format 2 design, as a dict
+result["text"]       # the file, or None when the design has errors
+result["data"]       # the same as mappings and lists
+result["complete"]   # True when nothing but positions and pictures is left out
+result["issues"]     # [{level, code, where, message, refs}]
+result["summary"]    # {connectors, cables, bundles, wires}
+```
+
+| Kabelschau | WireViz |
+| --- | --- |
+| A connector | A connector of its id: its model as `type`, the style's maker and part as `manufacturer` and `mpn`, its pin count |
+| The style's `signals`, and each wire's `signal` | `pinlabels`: a pin's label is its model's signal, else the signal of the wires at it; read back, a wire whose two pins agree gets the signal again |
+| A cable in `cables` | A cable of its id: `type`, `manufacturer`, `mpn`, `shield`; its wires' gauge (`24 AWG`, `0.5 mm2`), colours (`GN/YE` becomes `GNYE`, `#ff8000` stays), labels and the length of their run in metres |
+| A wire's `core` | The wire number in the cable; `core: s` is the shield, `s` in the connection |
+| Wires naming a cable not in `cables` | A bundle of that name |
+| Other wires | Bundles of the wires that take the same way and have the same size, named after their run where it is one |
+| A splice | A connector of style `simple` with one pin that the spliced wires join (warning `splice`) |
+| `parts` | `additional_bom_items`; a note `for J1, J2` becomes `designators` |
+| The name, `meta.part_number`, `meta.notes` | `metadata.title`, `metadata.pn`, `metadata.notes` |
+
+Every value WireViz's YAML 1.1 would take for something else is quoted: a pin label `ON` is written
+`'ON'` and reads back as ON. Warnings say what was left out: `runs` (branch points and runs shared by
+cables: each WireViz cable is one run with one length), `not-written` (with the field: terminals,
+seals, mating parts, coverings, labels, allowance, a wire's extra length, revision, author, date,
+fields and sections of your own), `length` (a cable whose wires run different lengths, or 0 mm, which
+WireViz takes for no length), `gauge` (wires of one cable of different sizes), `colour`, `signal`,
+`renamed` (a cable named like a connector, or with a `.` in its name), and `pin-name`, `cable-ends`
+and `loopback` for what WireViz reads but Kabelschau's reader refuses. A design with errors is not
+written (`design-errors`).
+
+`tests/test_wireviz_export.py` writes every example and reads it back with the same connections,
+colours, sizes and lengths; the reference test has WireViz 0.4.1 read the same files.

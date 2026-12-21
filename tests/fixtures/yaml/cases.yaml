@@ -1,0 +1,39 @@
+# Values two YAML parsers read differently. Python (reader.py) and the editor (yamlRead.ts) must both
+# read this file to cases.json.
+kabelschau: 2
+name: 0815
+meta: { part_number: 0050579404, revision: 1.10, date: 2026-12-21, notes: Keep dry }
+allowance: { per_end_mm: "5", percent: 2.50 }
+x-plain: [5, 1.5, 1.50, 007, -0, true, True, yes, ON, null, ~, 1e3, 2.0, .5]
+x-quoted: ["5", 'true', "null", ""]
+styles:
+  - id: 001
+    model: KK 254
+    pincount: 04
+    part: 0123
+    prebuilt: no
+    signals: [ON, NO, 1, 2.0]
+    terminals: [{ part: 08-50-0032, awg: [22, 030] }]
+    pin_at: { 1: [0.25, 0.5], 02: [0.75, .5] }
+connectors:
+  - { id: 001, style: 001, pos: [12.0, -3], flip: yes }
+  - &plug { id: J2, model: Other, pincount: 2 }
+  - { <<: *plug, id: J3 }
+topology:
+  nodes: [{ id: 1, pos: [0, 0] }]
+  segments:
+    - { id: S1, between: [001, 1], length_mm: 100.0, fold: true }
+    - { id: S2, between: [1, J2], length_mm: ~, fold: up }
+    - { id: S3, between: [1, J3] }
+wires:
+  - { from: 001.1, to: J2.10, signal: OFF, color: RD, awg: 26, via: S1, core: 1 }
+  - { from: 001.2, to: J3.1, signal: 5V, color: BK, mm2: 0.50, cable: 07, core: s }
+  - from: "001.3"
+    to: J2.2
+    label: |
+      two lines
+      of text
+cables:
+  - { id: 07, type: 2 x 0.5, shield: on, twisted: off, pair: "yes" }
+parts:
+  - { item: Tie, qty: 06, unit: pcs, x-note: 2026-01-01 }

@@ -492,12 +492,12 @@ export function Bottom({ doc, report, setSel, engine, stale }: {
   } else if (tab === 'cut') {
     body = (
       <table>
-        <thead><tr><th>Wire</th><th>Signal</th><th>Colour</th><th>AWG</th><th>From</th><th>To</th><th>Routed</th><th>Cut</th><th>Route</th></tr></thead>
+        <thead><tr><th>Wire</th><th>Signal</th><th>Colour</th><th>Size</th><th>From</th><th>To</th><th>Routed</th><th>Cut</th><th>Route</th></tr></thead>
         <tbody>{report.cut_list.map(r => (
           <tr key={r.wire} onClick={() => setSel({ kind: 'wire', id: r.wire })}>
             <td>{r.wire}</td><td>{r.signal}</td>
             <td><span className="chip-lg" style={{ background: wireCss(r.color) }} /> {r.color}</td>
-            <td>{r.awg}</td><td>{r.from}</td><td>{r.to}</td>
+            <td>{r.gauge}</td><td>{r.from}</td><td>{r.to}</td>
             <td className={r.length_mm == null ? 'warn' : ''}>{r.length_mm == null ? 'unknown' : r.length_mm + ' mm'}</td>
             <td>{r.cut_mm == null ? '' : r.cut_mm + ' mm'}</td>
             <td>{r.route}</td>
@@ -509,10 +509,10 @@ export function Bottom({ doc, report, setSel, engine, stale }: {
       ? <p className="muted pad">No terminals yet. Open Manage… in the parts panel and list the crimp terminals each connector model takes, with the wire gauges they are for. Every wire end then shows its terminal and strip length here.</p>
       : (
       <table>
-        <thead><tr><th>Wire</th><th>End</th><th>At</th><th>AWG</th><th>Colour</th><th>Terminal</th><th>Seal</th><th>Strip</th><th>Same terminal as</th></tr></thead>
+        <thead><tr><th>Wire</th><th>End</th><th>At</th><th>Size</th><th>Colour</th><th>Terminal</th><th>Seal</th><th>Strip</th><th>Same terminal as</th></tr></thead>
         <tbody>{report.ends.map(r => (
           <tr key={r.wire + r.end} onClick={() => setSel({ kind: 'wire', id: r.wire })}>
-            <td>{r.wire}</td><td>{r.end}</td><td>{r.at}</td><td>{r.awg}</td>
+            <td>{r.wire}</td><td>{r.end}</td><td>{r.at}</td><td>{r.gauge}</td>
             <td><span className="chip-lg" style={{ background: wireCss(r.color) }} /> {r.color}</td>
             <td className={!r.terminal && r.at.includes('.') ? 'warn' : ''}>{r.terminal || (r.at.includes('.') ? 'none' : 'splice')}</td>
             <td>{r.seal}</td><td>{r.strip_mm == null ? '' : r.strip_mm + ' mm'}</td><td>{r.shared}</td>

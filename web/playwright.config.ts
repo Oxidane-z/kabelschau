@@ -15,6 +15,8 @@ export default defineConfig({
     viewport: { width: 1440, height: 900 },
     acceptDownloads: true,
     trace: 'retain-on-failure',
+    // the offline cache would answer requests that tests route; offline.e2e.ts turns it on
+    serviceWorkers: 'block',
   },
   webServer: {
     command: 'npm run build && npx vite preview --port 5175 --strictPort',

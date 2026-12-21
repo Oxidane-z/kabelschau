@@ -1,0 +1,171 @@
+{
+ "kabelschau": 2,
+ "name": "0815",
+ "meta": {
+  "part_number": "0050579404",
+  "revision": "1.10",
+  "date": "2026-12-21",
+  "notes": "Keep dry"
+ },
+ "allowance": {
+  "per_end_mm": 5,
+  "percent": 2.5
+ },
+ "x-plain": [
+  5,
+  1.5,
+  "1.50",
+  "007",
+  "-0",
+  true,
+  true,
+  "yes",
+  "ON",
+  null,
+  null,
+  "1e3",
+  "2.0",
+  ".5"
+ ],
+ "x-quoted": [
+  "5",
+  "true",
+  "null",
+  ""
+ ],
+ "styles": [
+  {
+   "id": "001",
+   "model": "KK 254",
+   "pincount": 4,
+   "part": "0123",
+   "prebuilt": false,
+   "signals": [
+    "ON",
+    "NO",
+    "1",
+    "2.0"
+   ],
+   "terminals": [
+    {
+     "part": "08-50-0032",
+     "awg": [
+      22,
+      30
+     ]
+    }
+   ],
+   "pin_at": {
+    "1": [
+     0.25,
+     0.5
+    ],
+    "02": [
+     0.75,
+     0.5
+    ]
+   }
+  }
+ ],
+ "connectors": [
+  {
+   "id": "001",
+   "style": "001",
+   "pos": [
+    12.0,
+    -3
+   ],
+   "flip": true
+  },
+  {
+   "id": "J2",
+   "model": "Other",
+   "pincount": 2
+  },
+  {
+   "id": "J3",
+   "model": "Other",
+   "pincount": 2
+  }
+ ],
+ "topology": {
+  "nodes": [
+   {
+    "id": "1",
+    "pos": [
+     0,
+     0
+    ]
+   }
+  ],
+  "segments": [
+   {
+    "id": "S1",
+    "between": [
+     "001",
+     "1"
+    ],
+    "length_mm": 100.0,
+    "fold": true
+   },
+   {
+    "id": "S2",
+    "between": [
+     "1",
+     "J2"
+    ],
+    "length_mm": null,
+    "fold": "up"
+   },
+   {
+    "id": "S3",
+    "between": [
+     "1",
+     "J3"
+    ]
+   }
+  ]
+ },
+ "wires": [
+  {
+   "from": "001.1",
+   "to": "J2.10",
+   "signal": "OFF",
+   "color": "RD",
+   "awg": 26,
+   "via": "S1",
+   "core": 1
+  },
+  {
+   "from": "001.2",
+   "to": "J3.1",
+   "signal": "5V",
+   "color": "BK",
+   "mm2": 0.5,
+   "cable": "07",
+   "core": "s"
+  },
+  {
+   "from": "001.3",
+   "to": "J2.2",
+   "label": "two lines\nof text\n"
+  }
+ ],
+ "cables": [
+  {
+   "id": "07",
+   "type": "2 x 0.5",
+   "shield": true,
+   "twisted": false,
+   "pair": true
+  }
+ ],
+ "parts": [
+  {
+   "item": "Tie",
+   "qty": 6,
+   "unit": "pcs",
+   "x-note": "2026-01-01"
+  }
+ ]
+}

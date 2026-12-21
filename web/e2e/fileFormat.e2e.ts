@@ -61,7 +61,7 @@ test('several files are listed one by one, and only the confirmed ones open', as
 })
 
 test('without the engine a format 2 design still opens, and a cable list says why it cannot', async ({ page }) => {
-  await page.route('**/cdn.jsdelivr.net/**', route => route.abort())
+  await page.route('**/pyodide/**', route => route.abort())
   await demo(page)
   await expect(page.getByText('Engine unavailable')).toBeVisible({ timeout: 20_000 })
 

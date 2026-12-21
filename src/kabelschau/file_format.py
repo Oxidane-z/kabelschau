@@ -6,7 +6,7 @@
                | "kicad-sch" | None,
      "status": "supported" | "unsupported" | "refused",
      "label":  "a Kabelschau design (format 2)",
-     "issues": [{"severity", "code", "path", "message"}],
+     "issues": [{"level", "code", "where", "message"}],
      "data":   <the parsed YAML>}            # only when status is "supported"
 
 ``supported`` files open as they always have. ``unsupported`` ones are recognised, and refused
@@ -38,8 +38,11 @@ _ROOTS = {"kicad_pcb": "kicad-pcb", "kicad_sch": "kicad-sch"}
 _TOKEN = re.compile(r'"(?:[^"\\]|\\[\s\S])*"|[()]|[^\s()"]+|"')
 
 
-def _issue(code: str, message: str, path: str = "", severity: str = "error") -> dict:
-    return {"severity": severity, "code": code, "path": path, "message": message}
+_V2_FORMAT = "kabelschau-2"
+
+
+def _issue(code: str, message: str, where: str = "", level: str = "error") -> dict:
+    return {"level": level, "code": code, "where": where, "message": message}
 
 
 def _result(fmt, issues: list, data=None) -> dict:
@@ -63,11 +66,15 @@ def detect(text: str) -> dict:
     if re.match(r"\s*\(", text):
         return _detect_sexpr(text)
     import yaml
+    from . import reader
     try:
-        data = yaml.safe_load(text)
+        raw = reader.parse(text)
     except yaml.YAMLError as e:
         return _result(None, [_issue("parse-error", "Not valid YAML: %s" % _yaml_reason(e))])
-    return detect_data(data)
+    found = detect_data(reader.typed(raw, "design"))
+    if found["status"] == "supported" and found["format"] != _V2_FORMAT:
+        found["data"] = reader.typed(raw, "cables-v1" if found["format"] == "kabelschau-1" else "any")
+    return found
 
 
 def _yaml_reason(e) -> str:
@@ -131,7 +138,7 @@ def _is_endpoint_cable(c) -> bool:
 
 
 def detect_data(data) -> dict:
-    """The format of a YAML file already parsed (``yaml.safe_load``)."""
+    """The format of a YAML file already read (``reader.load``: the same values in Python and the editor)."""
     if data is None:
         return _result(None, [_issue("empty-file", "The file is empty.")])
     if not isinstance(data, dict):
@@ -180,5 +187,5 @@ def detect_data(data) -> dict:
     issues = []
     if fmt == "kabelschau-2" and key is None:
         issues.append(_issue("format-version", "No 'kabelschau: 2' line at the top; read as a format 2 design.",
-                             severity="warning"))
+                             level="warning"))
     return _result(fmt, issues, data)

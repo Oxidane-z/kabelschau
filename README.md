@@ -44,11 +44,13 @@ There is no server and no account: a design never leaves your machine.
 
 Add a **branch node** from Parts where the harness forks, and a splice on it where wires join.
 **File > Save as YAML** writes the file; open it again with **File > Open**. The browser also keeps
-your work between visits. **File > Open** also imports a WireViz harness, and lists what it leaves
-out before it opens ([docs/compatibility.md](docs/compatibility.md)).
+your work between visits. **File > Open** also imports a WireViz harness, and **File > Save a
+WireViz copy…** writes one; both list what they leave out first ([docs/compatibility.md](docs/compatibility.md)).
 
-The first load fetches the checking engine (Pyodide, about 10 MB, from jsDelivr). Drawing, opening
-and saving work before it is up; the checks, the tables and the exports need it.
+The checking engine is Python run in the browser (Pyodide, about 11 MB, served with the editor: it
+fetches nothing from any other site). The first load takes a moment; drawing, opening and saving work
+before it is up, and the checks, the tables and the exports need it. Once opened, the editor and its
+engine also work offline. Pyodide is MPL-2.0, PyYAML MIT.
 
 ## What it does not do
 

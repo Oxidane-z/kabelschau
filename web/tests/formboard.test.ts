@@ -12,7 +12,7 @@ const report = (doc: Doc): Report => ({
   labels: [{ label: 'L1', text: 'KS-DEMO-01 rev A', kind: 'wrap', where: 'S1', at_mm: 30, run_mm: 120, part: '', maker: '' }],
   routes: Object.fromEntries(doc.wires.map(w => [w.id, []])),
   ends: doc.wires.flatMap(w => (['from', 'to'] as const).map(end => ({ wire: w.id, end, at: w[end], signal: w.signal ?? '', color: w.color ?? '',
-    awg: w.awg ?? '', terminal: w[end].startsWith('SP') ? '' : '503765-0098', seal: '', strip_mm: null, shared: '' }))),
+    awg: w.awg ?? null, mm2: null, gauge: w.awg != null ? `AWG ${w.awg}` : '', terminal: w[end].startsWith('SP') ? '' : '503765-0098', seal: '', strip_mm: null, shared: '' }))),
 } as unknown as Report)
 
 describe('the formboard', () => {
@@ -74,7 +74,7 @@ describe('the formboard', () => {
 
   it('lists beside each connector what goes in every cavity', () => {
     const table = b.tables.find(t => t.id === 'J1')!
-    expect(table.rows[0]).toEqual(['PIN', 'WIRE', 'COLOUR', 'AWG', 'SIGNAL', 'TO', 'TERMINAL'])
+    expect(table.rows[0]).toEqual(['PIN', 'WIRE', 'COLOUR', 'SIZE', 'SIGNAL', 'TO', 'TERMINAL'])
     const w = doc.wires.find(x => x.from === 'J1.1')!
     expect(table.rows[1]).toEqual(['1', w.id, w.color ?? '', String(w.awg ?? ''), w.signal ?? '', w.to, '503765-0098'])
     // every wire end at the connector has a row, and the board draws them

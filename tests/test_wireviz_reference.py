@@ -9,6 +9,9 @@ Runs only where both are at hand, so that no WireViz file (GPL) is kept in this 
 For every file, Kabelschau either imports exactly the connections WireViz reads (each wire: its
 cable and core, and the connector and pin at each end) or refuses the file for a reason listed
 below. A shield connected at one end only is not a wire and is left out of the comparison.
+
+The other way, every design Kabelschau writes as WireViz (each of those it imports, and its own
+examples) is read by WireViz with exactly the design's connections.
 """
 import contextlib
 import io
@@ -17,7 +20,9 @@ from pathlib import Path
 
 import pytest
 
-from kabelschau.wireviz import import_wireviz
+from kabelschau.design import Design
+from kabelschau.file_format import detect
+from kabelschau.wireviz import export_wireviz, import_wireviz
 
 SRC = os.environ.get("WIREVIZ_SRC")
 wireviz = pytest.importorskip("wireviz.wireviz", reason="needs wireviz==0.4.1") if SRC else None
@@ -28,9 +33,13 @@ REFUSED = {"ex08.yml": "pin-name", "ex09.yml": "pin-name",          # pins named
 FILES = sorted(Path(SRC).glob("examples/*.yml")) + sorted(Path(SRC).glob("tutorial/*.yml")) if SRC else []
 
 
-def reference(path: Path) -> set:
+def harness(text: str, folder: Path):
     with contextlib.redirect_stdout(io.StringIO()):
-        h = wireviz.parse(path.read_text(encoding="utf-8"), return_types="harness", image_paths=[path.parent])
+        return wireviz.parse(text, return_types="harness", image_paths=[folder])
+
+
+def reference(path: Path) -> set:
+    h = harness(path.read_text(encoding="utf-8"), path.parent)
     return {(cid, str(k.via_port), k.from_name, int(k.from_pin), k.to_name, int(k.to_pin))
             for cid, c in h.cables.items() for k in c.connections if k.from_name and k.to_name}
 
@@ -42,7 +51,7 @@ def test_the_examples_are_all_there():
 @pytest.mark.parametrize("path", FILES, ids=lambda p: p.name)
 def test_imports_what_wireviz_reads_or_says_why_not(path):
     r = import_wireviz(path.read_text(encoding="utf-8"), path.stem)
-    errors = {i["code"] for i in r["issues"] if i["severity"] == "error"}
+    errors = {i["code"] for i in r["issues"] if i["level"] == "error"}
     if path.name in REFUSED:
         assert r["document"] is None and REFUSED[path.name] in errors
         return
@@ -52,3 +61,24 @@ def test_imports_what_wireviz_reads_or_says_why_not(path):
         (a, pa), (b, pb) = w["from"].rsplit(".", 1), w["to"].rsplit(".", 1)
         got.add((w["cable"], str(w.get("core", "s")), a, int(pa), b, int(pb)))
     assert got == reference(path)
+
+
+EXAMPLES = sorted(Path(__file__).resolve().parents[1].glob("examples/*/harness.yaml"))
+
+
+def joined(doc: dict) -> list:
+    d = Design(doc)
+    end = lambda e: (e["connector"], int(e["pin"])) if e["connector"] else (e["key"], 1)   # noqa: E731
+    return sorted(tuple(sorted((end(w["_from"]), end(w["_to"])))) for w in d.wires)
+
+
+@pytest.mark.parametrize("path", [p for p in FILES if p.name not in REFUSED] + EXAMPLES,
+                         ids=lambda p: p.parent.name if p.name == "harness.yaml" else p.name)
+def test_wireviz_reads_what_is_written(path):
+    text = path.read_text(encoding="utf-8")
+    doc = detect(text)["data"] if path.name == "harness.yaml" else import_wireviz(text, path.stem)["document"]
+    r = export_wireviz(doc)
+    h = harness(r["text"], path.parent)
+    got = sorted(tuple(sorted(((k.from_name, int(k.from_pin)), (k.to_name, int(k.to_pin)))))
+                 for c in h.cables.values() for k in c.connections)
+    assert got == joined(doc)

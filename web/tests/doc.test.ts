@@ -208,6 +208,29 @@ describe('files', () => {
     expect(normalize({ connectors: [{ id: 'J1' }] }).connectors[0].pos).toBeDefined()
     expect(fromYaml('name: x\nwires: [{id: W1, from: J1.1, to: J2.1}]\n').wires).toHaveLength(1)
   })
+  it('keeps what it does not know through an edit and a save', () => {
+    const text = `kabelschau: 2
+name: Kept
+x-notes: [checked by QA, 2026-12-21]
+revision_log:
+  - { rev: A, date: 2026-12-01, by: zz }
+connectors: [{ id: J1, model: a, pincount: 2, pos: [0, 0], x-tag: blue }]
+topology:
+  nodes: [{ id: B1, pos: [100, 0] }]
+  segments: [{ id: S1, between: [J1, B1], length_mm: 50 }]
+  x-route-notes: under the tray
+wires: [{ id: W1, from: J1.1, to: J1.2, x-test: ok }]
+`
+    let d = fromYaml(text)
+    expect(d.extra).toEqual({ 'x-notes': ['checked by QA', '2026-12-21'], revision_log: [{ rev: 'A', date: '2026-12-01', by: 'zz' }] })
+    ;[d] = addNode(d, { x: 50, y: 50 })
+    d = remove(d, { kind: 'node', id: 'B1' })
+    const again = fromYaml(toYaml(d))
+    expect(again.extra).toEqual(d.extra)
+    expect(again.topology['x-route-notes']).toBe('under the tray')
+    expect(again.connectors[0]['x-tag']).toBe('blue')
+    expect(again.wires[0]['x-test']).toBe('ok')
+  })
 })
 
 function wiredDesign(): Doc {

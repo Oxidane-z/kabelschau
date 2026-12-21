@@ -3,11 +3,11 @@
     from kabelschau.wireviz import import_wireviz
     result = import_wireviz(text, name="harness")
     result["document"]    # a format 2 design, or None when the file cannot be imported
-    result["issues"]      # [{severity, code, path, message, refs}]
+    result["issues"]      # [{level, code, where, message, refs}], as Design.report() writes issues
     result["sourceMap"]   # where each connector, cable and wire came from in the WireViz file
     result["summary"]     # {connectors, cables, wires}
 
-An issue of severity "error" means the file uses something whose wiring this reader cannot keep
+An issue of level "error" means the file uses something whose wiring this reader cannot keep
 (a mate arrow, a loop, a shield connection, a cable to more than two connectors...): nothing is
 imported then, so that no drawing, cut list or BOM is made from a half-understood harness. A
 "warning" means something was left out that does not change what is joined to what (colours of
@@ -134,16 +134,16 @@ class _Reader:
 
     # ---- issues ------------------------------------------------------------------------------
     def error(self, code: str, path: str, message: str, refs=()) -> None:
-        self.issues.append({"severity": "error", "code": code, "path": path, "message": message, "refs": list(refs)})
+        self.issues.append({"level": "error", "code": code, "where": path, "message": message, "refs": list(refs)})
 
     def warn(self, code: str, path: str, message: str, refs=()) -> None:
-        self.issues.append({"severity": "warning", "code": code, "path": path, "message": message, "refs": list(refs)})
+        self.issues.append({"level": "warning", "code": code, "where": path, "message": message, "refs": list(refs)})
 
     def note(self, code: str, what: str, path: str, message: str, ref: str) -> None:
         """A warning that collects every object it applies to."""
         key = (code, what)
         if key not in self._grouped:
-            self._grouped[key] = {"severity": "warning", "code": code, "path": path, "message": message, "refs": []}
+            self._grouped[key] = {"level": "warning", "code": code, "where": path, "message": message, "refs": []}
             self.issues.append(self._grouped[key])
         if ref not in self._grouped[key]["refs"]:
             self._grouped[key]["refs"].append(ref)
@@ -745,16 +745,15 @@ class _Reader:
                     w["signal"] = named.pop()
                 if core == "s":
                     self.note("shield", "shield", path, "A shield connected at both ends is kept as a wire of its cable, "
-                              "named after it with -s, with no colour or gauge.", wid)
+                              "core s, with no colour or gauge.", wid)
                 else:
                     colour = _colour(c["colors"][core - 1])
                     if colour:
                         w["color"] = colour
                     w.update(gauge)
                 route = [x for x in (out.get(ca), trunk, out.get(cb)) if x]
-                w.update({"cable": designator, "via": route})
+                w.update({"cable": designator, "via": route, "core": core})
                 if core != "s":
-                    w["core"] = core
                     if core <= len(c["wirelabels"]) and _text(c["wirelabels"][core - 1]):
                         w["label"] = _text(c["wirelabels"][core - 1])
                 wires.append(w)
@@ -894,12 +893,12 @@ def import_wireviz(text: str, name: str = "harness") -> dict:
         pass
     except Exception as e:                  # a file no rule above foresaw: refuse it, do not crash the editor
         r.error("not-readable", "", "The file could not be read (%s: %s)." % (type(e).__name__, e))
-    if doc is not None and not any(i["severity"] == "error" for i in r.issues):
+    if doc is not None and not any(i["level"] == "error" for i in r.issues):
         from .design import Design
         d = Design(doc)
         for issue in d.errors:
             r.error("invalid-result", issue.where, "The design made from this file is not valid: %s" % issue.message, [issue.where])
-    refused = any(i["severity"] == "error" for i in r.issues)
+    refused = any(i["level"] == "error" for i in r.issues)
     if refused:
         doc = None
     return {"format": "wireviz", "version": WIREVIZ_VERSION, "document": doc,
@@ -907,3 +906,440 @@ def import_wireviz(text: str, name: str = "harness") -> dict:
             "summary": {"connectors": len(doc["connectors"]) if doc else 0,
                         "cables": len(r.source["cables"]) if doc else 0,
                         "wires": len(doc["wires"]) if doc else 0}}
+
+
+# ---- writing ------------------------------------------------------------------------------------
+# A design's items, by what becomes of each field in a WireViz file: written; left out without a
+# word because it is only how the editor shows the item or keeps its files; or left out and reported.
+_WRITTEN = {
+    "connectors": {"id", "style", "model", "pincount"},
+    "styles": {"id", "model", "maker", "part", "pincount", "signals"},
+    "wires": {"id", "from", "to", "signal", "color", "awg", "mm2", "cable", "core", "label"},
+    "cables": {"id", "type", "shield", "part", "maker"},
+    "splices": {"id", "at", "label"},
+    "parts": {"item", "part", "maker", "qty", "unit", "note"},
+    "meta": {"part_number", "notes"},
+}
+_SHOWN = {
+    "connectors": {"pos", "exit", "rot", "flip"},
+    "styles": {"image", "image_size", "pin_at", "thumb", "exit", "category", "family", "note", "gender", "pitch_mm",
+               "row_pitch_mm", "rows", "cables"},
+    "wires": {"via", "network"},           # the runs a wire takes are reported once, for the whole topology
+    "cables": set(), "splices": set(), "parts": set(), "meta": set(),
+}
+_LEFT_OUT = {
+    "wires.extra_mm": "a wire's extra length (WireViz gives each cable one length)",
+    "wires.from_terminal": "the terminal chosen for a wire end", "wires.to_terminal": "the terminal chosen for a wire end",
+    "wires.stripe": "how a wire's stripe is drawn", "wires.twist": "which wires are twisted together",
+    "cables.twisted": "whether a cable is twisted", "cables.pair": "whether a cable is a pair",
+    "connectors.label": "the name a connector is shown with",
+    "styles.terminal": "the crimp terminals of connector models", "styles.terminals": "the crimp terminals of connector models",
+    "styles.seal": "the seals of connector models", "styles.plug": "the cavity plugs of connector models",
+    "styles.strip_mm": "strip lengths", "styles.mates": "the mating parts of connector models",
+    "styles.prebuilt": "that a connector is bought as a finished cable assembly",
+    "styles.wirings": "the wirings of finished cable assemblies", "styles.pairs": "the pairs of finished cable assemblies",
+    "styles.shield_pins": "the shield pins of finished cable assemblies", "styles.cable_type": "the cable type of finished cable assemblies",
+    "styles.colors": "the fixed wire colours of a connector model",
+    "meta.revision": "the revision", "meta.author": "the author", "meta.date": "the date",
+    "meta.length_tolerance": "the length tolerance", "meta.workmanship": "the workmanship standard",
+}
+
+
+def _code(colour) -> tuple:
+    """A Kabelschau colour (RD, RD/WH, RD:WH, #ff8000) as WireViz writes it (RD, RDWH, #ff8000); and
+    whether it could be written."""
+    s = _text(colour).strip()
+    if not s:
+        return "", True
+    if re.fullmatch(r"#[0-9A-Fa-f]{6}", s):
+        return s, True
+    parts = [p.strip().upper() for p in re.split(r"[/:]", s)]
+    if all(p in _CODES for p in parts):
+        return "".join(parts), True
+    return "", False
+
+
+def _pin_key(pin: str):
+    return int(pin) if pin.isdigit() else pin
+
+
+class _Writer:
+    def __init__(self):
+        self.issues: list = []
+        self._grouped: dict = {}
+
+    def warn(self, code: str, where: str, message: str, refs=()) -> None:
+        key = (code, where, message)
+        if key in self._grouped:
+            self._grouped[key]["refs"] += [r for r in refs if r not in self._grouped[key]["refs"]]
+            return
+        issue = {"level": "warning", "code": code, "where": where, "message": message, "refs": list(refs)}
+        self._grouped[key] = issue
+        self.issues.append(issue)
+
+    # ---- fields with no place in WireViz -------------------------------------------------------
+    def _fields(self, section: str, items, ref=None) -> None:
+        for it in items:
+            if not isinstance(it, dict):
+                continue
+            for key, value in it.items():
+                k = str(key)
+                if k.startswith("_") or k in _WRITTEN[section] or k in _SHOWN[section] or value in (None, "", [], {}, False):
+                    continue
+                what = _LEFT_OUT.get("%s.%s" % (section, k), "%s of %s" % (k, section))
+                self.warn("not-written", "%s.%s" % (section, k), "Not written: %s." % what,
+                          [ref or str(it.get("id", section))])
+
+    def run(self, doc: dict):
+        from .design import Design
+        d = Design(doc)
+        if d.errors:
+            self.issues.append({"level": "error", "code": "design-errors", "where": "", "refs": [i.where for i in d.errors],
+                                "message": "The design has %d error(s); resolve them before writing it as WireViz."
+                                % len(d.errors)})
+            return None
+        for section, items in (("connectors", d.connectors.values()), ("styles", d.styles.values()), ("wires", d.wires),
+                               ("cables", d.cables.values()), ("splices", d.splices.values()), ("parts", d.parts)):
+            self._fields(section, items)
+        self._fields("meta", [d.meta], ref="meta")
+        for key in doc:
+            if key not in ("kabelschau", "kabelplot", "name", "assembly", "meta", "styles", "connectors", "topology",
+                           "splices", "cables", "wires", "parts", "labels", "allowance"):
+                self.warn("not-written", str(key), "Not written: '%s'." % key, [str(key)])
+        if d.label_defs:
+            self.warn("not-written", "labels", "Not written: the printed labels.",
+                      [l["id"] for l in d.label_defs])
+        if d.allowance["per_end_mm"] or d.allowance["percent"]:
+            self.warn("not-written", "allowance", "Not written: the allowance added to every cut; WireViz lengths are "
+                      "the cables' own.", ["allowance"])
+        covered = [s["id"] for s in d.segments if s.get("covering")]
+        if covered:
+            self.warn("not-written", "topology.segments.covering", "Not written: the coverings of runs (sleeve, braid, "
+                      "heat-shrink).", covered)
+
+        names = list(d.connectors) + list(d.splices)
+        taken = set(names)
+        groups = self._groups(d, taken)
+
+        connectors = {}
+        for cid in d.connectors:
+            connectors[cid] = self._connector(d, cid)
+        for sid, sp in d.splices.items():
+            connectors[sid] = {"style": "simple", "type": _text(sp.get("label")).strip() or "Splice"}
+            signals = {_text(w.get("signal")).strip() for w in d.wires if sid in (w["_from"]["key"], w["_to"]["key"])}
+            signals.discard("")
+            if len(signals) == 1:
+                connectors[sid]["pinlabels"] = [signals.pop()]
+            elif signals:
+                self.warn("signal", "splices", "A WireViz pin has one label; the wires of a splice with several signals "
+                          "are written without one.", [sid])
+        if d.splices:
+            self.warn("splice", "splices", "Written as connectors of style simple, with one pin that the spliced wires "
+                      "join: WireViz has no splices. Read back, they are one-pin connectors.", list(d.splices))
+
+        cables, connections, wired = {}, [], 0
+        for name, g in groups.items():
+            entry, sets = self._cable(d, name, g)
+            cables[name] = entry
+            connections += sets
+            wired += len(g["wires"])
+        self._runs(d, groups)
+
+        data = {}
+        meta = {"title": d.name}
+        if d.meta.get("part_number"):
+            meta["pn"] = _text(d.meta["part_number"])
+        if d.meta.get("notes"):
+            meta["notes"] = list(d.meta["notes"]) if isinstance(d.meta["notes"], list) else [_text(d.meta["notes"])]
+        data["metadata"] = meta
+        data["connectors"] = connectors
+        if cables:
+            data["cables"] = cables
+        if connections:
+            data["connections"] = connections
+        items = [self._bom_item(p) for p in d.parts]
+        if items:
+            data["additional_bom_items"] = items
+        self.summary = {"connectors": len(connectors), "cables": sum(1 for g in groups.values() if not g["bundle"]),
+                        "bundles": sum(1 for g in groups.values() if g["bundle"]), "wires": wired}
+        return data
+
+    # ---- cables and bundles --------------------------------------------------------------------
+    def _groups(self, d, taken: set) -> dict:
+        """The WireViz cables: each Kabelschau cable; the wires naming a cable that is not described,
+        as a bundle of that name; the other wires, as bundles of the wires that take the same way."""
+        by_key, order = {}, []
+        for w in d.wires:
+            cid = _text(w.get("cable")).strip()
+            if cid:
+                key = ("cable", cid)
+            else:
+                route = tuple(s["id"] for s in d.route(w) or [])
+                key = ("loose", route, _text(w.get("awg")), _text(w.get("mm2")))
+            if key not in by_key:
+                by_key[key] = []
+                order.append(key)
+            by_key[key].append(w)
+
+        def fresh(want: str) -> str:
+            want = re.sub(r"[.\s]", "_", want)          # a '.' would name a template's instance
+            name, n = want, 1
+            while name in taken:
+                n += 1
+                name = "%s-%d" % (want, n)
+            taken.add(name)
+            return name
+
+        groups, renamed, loose = {}, [], 0
+        for key in order:
+            if key[0] == "cable":
+                name = fresh(key[1])
+                if name != key[1]:
+                    renamed.append(key[1])
+                groups[name] = {"bundle": key[1] not in d.cables, "spec": d.cables.get(key[1], {}), "wires": by_key[key]}
+            else:
+                route = [s for s in key[1] if s]
+                long = [s for s in route if next(x for x in d.segments if x["id"] == s).get("length_mm") != 0]
+                want = long[0] if len(long) == 1 and long[0] not in taken else None
+                if want is None:
+                    loose += 1
+                    want = "B%d" % loose
+                    while want in taken:
+                        loose += 1
+                        want = "B%d" % loose
+                groups[fresh(want)] = {"bundle": True, "spec": {}, "wires": by_key[key]}
+        if renamed:
+            self.warn("renamed", "cables", "Written under another name: a cable named like a connector (WireViz names "
+                      "both from one list), or with a '.' or a space in its name (which WireViz reads as a template's "
+                      "instance).", renamed)
+        return groups
+
+    def _cable(self, d, name: str, g: dict):
+        spec, wires = g["spec"], g["wires"]
+        numbers, used, shield = {}, set(), None
+        for w in wires:
+            core = w.get("core")
+            if core == "s":
+                shield = w
+            elif _is_int(core):
+                numbers[w["id"]] = core
+                used.add(core)
+        n = 1
+        for w in wires:
+            if w is not shield and w["id"] not in numbers:
+                while n in used:
+                    n += 1
+                numbers[w["id"]] = n
+                used.add(n)
+        count = max(used) if used else 0
+        entry = {}
+        if g["bundle"]:
+            entry["category"] = "bundle"
+        for key, field in (("type", "type"), ("manufacturer", "maker"), ("mpn", "part")):
+            if _text(spec.get(field)).strip():
+                entry[key] = _text(spec[field]).strip()
+
+        cores = [w for w in wires if w is not shield]
+        sizes = {("awg", w["awg"]) if w.get("awg") is not None else ("mm2", w["mm2"]) if w.get("mm2") is not None else None
+                 for w in cores}
+        if len(sizes) > 1:
+            self.warn("gauge", "cables.%s" % name, "The wires of a WireViz cable have one gauge; these differ, and "
+                      "the cable is written with the one most of them have.", [name])
+        given = [s for s in ((("awg", w["awg"]) if w.get("awg") is not None else ("mm2", w["mm2"]) if w.get("mm2") is not None
+                             else None) for w in cores) if s]
+        if given:
+            unit, value = max(set(given), key=given.count)
+            entry["gauge"] = "%s %s" % (_tidy(float(value)), "AWG" if unit == "awg" else "mm2")
+        lengths = {d.wire_length(w) for w in wires}
+        if None in lengths:
+            self.warn("length", "cables.%s" % name, "Written without a length: a run on the way has no length.", [name])
+        elif lengths == {0}:
+            self.warn("length", "cables.%s" % name, "Written without a length: its wires run 0 mm, and WireViz takes "
+                      "a length of 0 for none.", [name])
+        elif lengths:
+            if len(lengths) > 1:
+                self.warn("length", "cables.%s" % name, "The wires of a WireViz cable have one length; these run "
+                          "different lengths, and the cable is written with the longest.", [name])
+            entry["length"] = _tidy(max(lengths) / 1000.0)
+        entry["wirecount"] = count
+        if count:
+            colours, labels = [""] * count, [""] * count
+            for w in cores:
+                code, ok = _code(w.get("color"))
+                if not ok:
+                    self.warn("colour", "wires.color", "Not written: colours that are neither colour codes nor "
+                              "#rrggbb.", [w["id"]])
+                colours[numbers[w["id"]] - 1] = code
+                labels[numbers[w["id"]] - 1] = _text(w.get("label"))
+            if any(colours):
+                entry["colors"] = colours
+            if any(labels):
+                if spec.get("shield") or shield is not None:
+                    for w in cores:
+                        if labels[numbers[w["id"]] - 1] == "s":
+                            self.warn("label", "wires.label", "Not written: the label s, which WireViz keeps for the "
+                                      "shield of a shielded cable.", [w["id"]])
+                    labels = ["" if x == "s" else x for x in labels]
+                entry["wirelabels"] = labels
+        if spec.get("shield") or shield is not None:
+            entry["shield"] = True
+
+        # each wire from one end of the cable to the other: put every connector at one end
+        ends = lambda w: (w["_from"]["key"].rsplit(".", 1)[0] if w["_from"]["connector"] else w["_from"]["key"],   # noqa: E731
+                          w["_to"]["key"].rsplit(".", 1)[0] if w["_to"]["connector"] else w["_to"]["key"])
+        side, links = {}, {}
+        for w in wires:
+            a, b = ends(w)
+            if a != b:
+                links.setdefault(a, []).append(b)
+                links.setdefault(b, []).append(a)
+        clash = False
+        for w in wires:
+            start = ends(w)[0]
+            if start in side or start not in links:
+                continue
+            side[start], todo = 0, [start]
+            while todo:
+                here = todo.pop()
+                for there in links[here]:
+                    if there not in side:
+                        side[there] = 1 - side[here]
+                        todo.append(there)
+                    elif side[there] == side[here]:
+                        clash = True
+        if clash:
+            self.warn("cable-ends", "cables.%s" % name, "Its wires join connectors at both of the cable's ends; it is "
+                      "written as it is, which WireViz draws, but Kabelschau reads back only a cable with two ends.", [name])
+        loops = [w["id"] for w in wires if ends(w)[0] == ends(w)[1]]
+        if loops:
+            self.warn("loopback", "cables.%s" % name, "A wire from a connector back to the same connector is written as "
+                      "it is, which WireViz draws, but Kabelschau reads back only wires between two connectors.", loops)
+
+        sets: dict = {}
+        for w in sorted(wires, key=lambda x: (x is shield, numbers.get(x["id"], 0))):
+            a, b = w["_from"], w["_to"]
+            if not clash and side.get(ends(w)[0], 0) == 1:
+                a, b = b, a
+            left, right = (e["key"].rsplit(".", 1)[0] if e["connector"] else e["key"] for e in (a, b))
+            pin = lambda e: _pin_key(e["pin"]) if e["connector"] else 1          # noqa: E731
+            slot = sets.setdefault((left, right), ([], [], []))
+            slot[0].append(pin(a))
+            slot[1].append("s" if w is shield else numbers[w["id"]])
+            slot[2].append(pin(b))
+        out = [[{left: pins_a}, {name: via}, {right: pins_b}] for (left, right), (pins_a, via, pins_b) in sets.items()]
+        return entry, out
+
+    def _runs(self, d, groups: dict) -> None:
+        """A WireViz cable is one run with one length, so a design whose runs are only that keeps its
+        topology. Anything more (runs shared by cables, branch points, runs no wire takes) is reported."""
+        owner, lost = {}, []
+        for name, g in groups.items():
+            long = set()
+            for w in g["wires"]:
+                long |= {s["id"] for s in d.route(w) or [] if s.get("length_mm") != 0}
+            if len(long) > 1:
+                lost += sorted(long)
+            for s in long:
+                owner.setdefault(s, set()).add(name)
+        lost += [s for s, names in owner.items() if len(names) > 1]
+        lost += [s["id"] for s in d.segments if s["id"] not in owner and s.get("length_mm") != 0]
+        for nid in d.nodes:
+            if nid in d.connectors or nid in d.splices:
+                continue
+            at = [s for s in d.segments if nid in s["between"]]
+            long = [s for s in at if s.get("length_mm") != 0]
+            outward = all(next(x for x in s["between"] if x != nid) in d.connectors for s in at if s not in long)
+            if len(long) != 1 or not outward:
+                lost.append(nid)
+        lost = list(dict.fromkeys(lost))
+        if lost:
+            self.warn("runs", "topology", "Not written: how the harness branches and which runs its cables share. "
+                      "Each WireViz cable keeps its wires and their length, as one run.", lost)
+
+    # ---- connectors and parts ------------------------------------------------------------------
+    def _connector(self, d, cid: str) -> dict:
+        c = d.connectors[cid]
+        style = d.styles.get(_text(c.get("style"))) or {}
+        count = d.pincount(cid)
+        entry = {}
+        model = _text(c.get("model") or style.get("model")).strip()
+        if model and model != "%d-pin connector" % count:
+            entry["type"] = model
+        for key, field in (("manufacturer", "maker"), ("mpn", "part")):
+            if _text(style.get(field)).strip():
+                entry[key] = _text(style[field]).strip()
+        ends = [(w, e) for w in d.wires for e in (w["_from"], w["_to"]) if e["connector"] == cid]
+        named = sorted({e["pin"] for _, e in ends if not e["pin"].isdigit()})
+        numbers = [int(e["pin"]) for _, e in ends if e["pin"].isdigit()]
+        count = max([count] + numbers + [0])
+        if named:
+            entry["pins"] = list(range(1, count + 1)) + named
+            self.warn("pin-name", "connectors.%s" % cid, "Pins with names are written in the connector's pins list. "
+                      "WireViz reads them; Kabelschau reads back only numbered pins.", [cid])
+        else:
+            entry["pincount"] = max(count, 1)
+        pins = list(range(1, count + 1)) + named
+        signals = style.get("signals") if isinstance(style.get("signals"), list) else []
+        labels = [_text(signals[i]) if i < len(signals) and signals[i] is not None else "" for i in range(len(pins))]
+        for w, e in ends:
+            signal = _text(w.get("signal")).strip()
+            if not signal:
+                continue
+            i = pins.index(_pin_key(e["pin"]))
+            if not labels[i]:
+                labels[i] = signal
+            elif labels[i] != signal:
+                self.warn("signal", "wires.signal", "A WireViz pin has one label; a wire whose signal differs from "
+                          "its pin's is written with the pin's.", [w["id"]])
+        if any(labels):
+            entry["pinlabels"] = labels
+        return entry
+
+    def _bom_item(self, p: dict) -> dict:
+        item = {"description": _text(p.get("item")).strip() or _text(p.get("part")).strip()}
+        item["qty"] = p.get("qty", 1)
+        if _text(p.get("unit")).strip():
+            item["unit"] = _text(p["unit"]).strip()
+        if _text(p.get("maker")).strip():
+            item["manufacturer"] = _text(p["maker"]).strip()
+        if _text(p.get("part")).strip():
+            item["mpn"] = _text(p["part"]).strip()
+        note = _text(p.get("note")).strip()
+        if note.startswith("for ") and note[4:].strip():
+            item["designators"] = [x.strip() for x in note[4:].split(",") if x.strip()]
+        elif note:
+            self.warn("not-written", "parts.note", "Not written: notes on extra parts.",
+                      [item["description"]])
+        return item
+
+
+def export_wireviz(doc: dict) -> dict:
+    """A format 2 design as a WireViz 0.4.1 file, written as a copy for WireViz.
+
+    Returns ``{format, version, data, text, complete, issues, summary}``: ``data`` is the file as
+    mappings and lists, ``text`` the file. ``complete`` is True when the file says everything the
+    design says, apart from how the editor shows it (positions, pictures); otherwise each thing left
+    out or changed is an issue of level "warning". A design with errors is not written: ``data`` and
+    ``text`` are None and the issue is an "error". Values are quoted where YAML 1.1, which WireViz
+    reads, would take them for something else (``ON``, ``0123``, ``1.10``)."""
+    w = _Writer()
+    data = None
+    try:
+        if not isinstance(doc, dict):
+            raise TypeError("a design is a mapping of sections, not %s" % type(doc).__name__)
+        data = w.run(doc)
+    except Exception as e:                  # a design no rule above foresaw: report it, do not crash the editor
+        w.issues.append({"level": "error", "code": "not-writable", "where": "", "refs": [],
+                         "message": "The design could not be written (%s: %s)." % (type(e).__name__, e)})
+        data = None
+    text = None
+    if data is not None:
+        import yaml
+        text = ("# Written by Kabelschau as a copy for WireViz %s. Kabelschau keeps the design itself;\n"
+                "# what this file leaves out is listed when it is written.\n" % WIREVIZ_VERSION
+                + yaml.safe_dump(data, sort_keys=False, allow_unicode=True, width=120, default_flow_style=None))
+    errors = any(i["level"] == "error" for i in w.issues)
+    return {"format": "wireviz", "version": WIREVIZ_VERSION, "data": data, "text": text,
+            "complete": data is not None and not w.issues, "issues": w.issues,
+            "summary": getattr(w, "summary", {"connectors": 0, "cables": 0, "bundles": 0, "wires": 0})
+            if not errors else {"connectors": 0, "cables": 0, "bundles": 0, "wires": 0}}

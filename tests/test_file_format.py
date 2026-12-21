@@ -33,8 +33,8 @@ def test_fixture(name):
     want, got = EXPECTED[name], detect(_text(name))
     assert (got["format"], got["status"]) == (want["format"], want["status"])
     assert [i["code"] for i in got["issues"]] == want["codes"]
-    if "path" in want:
-        assert got["issues"][0]["path"] == want["path"]
+    if "where" in want:
+        assert got["issues"][0]["where"] == want["where"]
     json.dumps({k: v for k, v in got.items() if k != "data"})       # plain data, for programs
 
 
@@ -42,11 +42,11 @@ def test_fixture(name):
 def test_issues_are_complete(name):
     got = detect(_text(name))
     for issue in got["issues"]:
-        assert set(issue) == {"severity", "code", "path", "message"}
-        assert issue["severity"] in ("error", "warning") and issue["message"]
+        assert set(issue) == {"level", "code", "where", "message"}
+        assert issue["level"] in ("error", "warning") and issue["message"]
     assert got["label"]
     assert (got["status"] == "supported") == (got["format"] in ("kabelschau-1", "kabelschau-2", "wireviz"))
-    assert got["status"] == "supported" or any(i["severity"] == "error" for i in got["issues"])
+    assert got["status"] == "supported" or any(i["level"] == "error" for i in got["issues"])
 
 
 def test_supported_files_come_with_their_data():

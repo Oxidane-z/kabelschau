@@ -84,7 +84,7 @@ test('the look switches between light and dark', async ({ page }) => {
 })
 
 test('editing goes on when the checking engine cannot load', async ({ page }) => {
-  await page.route('**/cdn.jsdelivr.net/**', route => route.abort())
+  await page.route('**/pyodide/**', route => route.abort())
   await demo(page)
   await expect(page.getByText('Engine unavailable')).toBeVisible({ timeout: 20_000 })
   await page.keyboard.press(`${mod}+a`)

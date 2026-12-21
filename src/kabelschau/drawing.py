@@ -54,6 +54,15 @@ def _fmt(v) -> str:
     return str(int(v)) if float(v).is_integer() else ("%.1f" % v)
 
 
+def _size(r: dict) -> str:
+    """A wire's size, short: its AWG number, or its cross-section such as 0.5 mm²; "" if neither."""
+    for key, unit in (("awg", ""), ("mm2", " mm²")):
+        v = r.get(key)
+        if isinstance(v, (int, float)) and not isinstance(v, bool):
+            return ("%d" % v if float(v).is_integer() else ("%g" % v)) + unit
+    return ""
+
+
 # ---- layout ------------------------------------------------------------------------------------
 def _layout(d):
     """Place every node. Returns ``(pos, tree, closing)``: positions by node id, the ids of the
@@ -324,7 +333,7 @@ def draw(d, date: str = "") -> str:
 
     # a pin table per connector, packed into columns
     cols = [("PIN", 38, "start"), ("SIGNAL", 96, "start"), ("COLOUR", 58, "start"),
-            ("AWG", 38, "end"), ("WIRE", 46, "start"), ("TO", 74, "start")]
+            ("SIZE", 52, "end"), ("WIRE", 46, "start"), ("TO", 74, "start")]
     tw, gap = sum(c[1] for c in cols), 20
     per_row = max(1, int((sheet_w - 2 * MARGIN + gap) // (tw + gap)))
     heights = [y] * per_row
@@ -338,7 +347,7 @@ def draw(d, date: str = "") -> str:
             for i, w in enumerate(ws):
                 far = w["_to"]["key"] if w["_from"]["key"] == key else w["_from"]["key"]
                 rows.append([pin if i == 0 else "", str(w.get("signal") or ""), ("color", str(w.get("color") or "")),
-                             "" if w.get("awg") is None else str(w["awg"]), w["id"], far])
+                             _size(w), w["id"], far])
         style = d.styles.get(str(c.get("style"))) or {}
         k = heights.index(min(heights))
         title = cid + ("   " + str(c["label"]) if c.get("label") else "")
@@ -367,14 +376,14 @@ def draw(d, date: str = "") -> str:
                  for w in d.wires if sid in (w["_from"]["key"], w["_to"]["key"]))]
               for sid, sp in d.splices.items()], y)
     y = full("CUT LIST",
-             [("WIRE", 54, "start"), ("SIGNAL", 110, "start"), ("COLOUR", 62, "start"), ("AWG", 40, "end"),
+             [("WIRE", 54, "start"), ("SIGNAL", 110, "start"), ("COLOUR", 62, "start"), ("SIZE", 56, "end"),
               ("CABLE", 70, "start"), ("FROM", 80, "start"), ("TO", 80, "start"), ("ROUTED mm", 80, "end"),
               ("CUT mm", 70, "end"), ("ROUTE", 300, "start")],
-             [[r["wire"], r["signal"], ("color", r["color"]), str(r["awg"]), r["cable"], r["from"], r["to"],
+             [[r["wire"], r["signal"], ("color", r["color"]), _size(r), r["cable"], r["from"], r["to"],
                _fmt(r["length_mm"]), _fmt(r["cut_mm"]), r["route"]] for r in d.cut_list()], y)
-    y = full("WIRE TO CUT", [("AWG", 50, "end"), ("COLOUR", 70, "start"), ("WIRES", 60, "end"),
+    y = full("WIRE TO CUT", [("SIZE", 56, "end"), ("COLOUR", 70, "start"), ("WIRES", 60, "end"),
                              ("TOTAL mm", 90, "end"), ("NOTE", 240, "start")],
-             [[str(t["awg"]) or "?", ("color", t["color"]), str(t["wires"]), _fmt(t["total_mm"]),
+             [[_size(t) or "?", ("color", t["color"]), str(t["wires"]), _fmt(t["total_mm"]),
                "+ %d of unknown length" % t["unknown"] if t["unknown"] else ""] for t in d.cut_summary()], y)
     y = full("CABLES", [("CABLE", 80, "start"), ("TYPE", 200, "start"), ("SHIELD", 60, "start"),
                         ("TWISTED", 66, "start"), ("CORES", 200, "start"), ("CUT mm", 70, "end")],
@@ -389,10 +398,10 @@ def draw(d, date: str = "") -> str:
     ends = d.ends()
     if any(e["terminal"] or e["strip_mm"] is not None for e in ends):
         y = full("WIRE ENDS",
-                 [("WIRE", 60, "start"), ("END", 50, "start"), ("AT", 110, "start"), ("AWG", 50, "start"),
+                 [("WIRE", 60, "start"), ("END", 50, "start"), ("AT", 110, "start"), ("SIZE", 56, "start"),
                   ("COLOUR", 90, "start"), ("TERMINAL", 170, "start"), ("SEAL", 130, "start"),
                   ("STRIP mm", 70, "end"), ("SAME TERMINAL AS", 200, "start")],
-                 [[e["wire"], e["end"], e["at"], str(e["awg"]), ("color", e["color"]), e["terminal"][:26], e["seal"][:20],
+                 [[e["wire"], e["end"], e["at"], _size(e), ("color", e["color"]), e["terminal"][:26], e["seal"][:20],
                    "" if e["strip_mm"] is None else _fmt(e["strip_mm"]), e["shared"][:32]] for e in ends], y)
 
     y = full("LABELS",

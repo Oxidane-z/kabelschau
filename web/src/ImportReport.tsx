@@ -4,8 +4,15 @@ import type { Detection } from './fileFormat'
 /** What the engine's WireViz import returns (src/kabelschau/wireviz.py). */
 export interface WirevizImport {
   format: 'wireviz'; version: string; document: unknown | null
-  issues: { severity: 'error' | 'warning'; code: string; path: string; message: string; refs: string[] }[]
+  issues: { level: 'error' | 'warning'; code: string; where: string; message: string; refs: string[] }[]
   summary: { connectors: number; cables: number; wires: number }
+}
+
+/** What the engine's WireViz export returns: the file, and what it leaves out or changes. */
+export interface WirevizExport {
+  format: 'wireviz'; version: string; data: unknown | null; text: string | null; complete: boolean
+  issues: WirevizImport['issues']
+  summary: { connectors: number; cables: number; bundles: number; wires: number }
 }
 
 /** One chosen file: what its content was recognised as, and the design made of it if it can be opened. */
@@ -15,18 +22,18 @@ const kind = (label: string) => { const s = label.replace(/^an? /, ''); return s
 const count = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
 const MAX_REFS = 8
 
+/** An issue as a line: its message, and the items it is about. */
+const issueText = (i: WirevizImport['issues'][number]) => {
+  const refs = i.refs.length > 1 || (i.refs.length === 1 && !i.message.includes(i.refs[0]))
+    ? ` (${i.refs.slice(0, MAX_REFS).join(', ')}${i.refs.length > MAX_REFS ? ` and ${i.refs.length - MAX_REFS} more` : ''})` : ''
+  return i.message + refs
+}
+
 /** What a row says under its result: why it cannot be opened, or what opening it leaves out. */
 function notes(r: ImportRow): string[] {
   if (r.error) return [r.error]
-  if (r.wireviz) {
-    const shown = r.doc ? r.wireviz.issues : r.wireviz.issues.filter(i => i.severity === 'error')
-    return shown.map(i => {
-      const refs = i.refs.length > 1 || (i.refs.length === 1 && !i.message.includes(i.refs[0]))
-        ? ` (${i.refs.slice(0, MAX_REFS).join(', ')}${i.refs.length > MAX_REFS ? ` and ${i.refs.length - MAX_REFS} more` : ''})` : ''
-      return i.message + refs
-    })
-  }
-  return r.detection.issues.filter(x => !r.doc || x.severity === 'warning').map(x => x.message)
+  if (r.wireviz) return (r.doc ? r.wireviz.issues : r.wireviz.issues.filter(i => i.level === 'error')).map(issueText)
+  return r.detection.issues.filter(x => !r.doc || x.level === 'warning').map(x => x.message)
 }
 
 /** What each chosen file is, before anything is opened. Nothing changes until "Open" is pressed. */
@@ -55,6 +62,26 @@ export function ImportReport({ rows, open, close }: { rows: ImportRow[]; open: (
       <footer><span className="muted">Nothing has been opened or changed yet. The files themselves are only read.</span>
         {ready.length > 0 && <button className="primary" autoFocus onClick={() => open(ready)}>
           Open {ready.length} design{ready.length === 1 ? '' : 's'}</button>}</footer>
+    </section>
+  </div>
+}
+
+/** A WireViz copy of the open design, before it is saved: what it holds, and what it leaves out. */
+export function WirevizCopy({ result, name, save, close }: { result: WirevizExport; name: string; save: () => void; close: () => void }) {
+  const s = result.summary
+  return <div className="modal-back" onClick={close}>
+    <section className="modal assembly import-report" role="dialog" aria-modal="true" aria-label="WireViz copy" onClick={e => e.stopPropagation()}>
+      <header><div><span className="muted">WireViz {result.version}</span><h3>A WireViz copy of {name}</h3></div>
+        <button onClick={close}>Cancel</button></header>
+      <div className="assembly-scroll">
+        <p className="counts">{count(s.connectors, 'connector')}, {count(s.cables, 'cable')}, {count(s.bundles, 'bundle')} of loose wires, {count(s.wires, 'wire')}.</p>
+        {result.complete
+          ? <p className="muted">The copy says everything the design does, apart from where things sit and how they look.</p>
+          : <><p className="muted">The copy leaves out or changes:</p>
+            <ul className="notes">{result.issues.map((i, j) => <li key={j} className="muted">{issueText(i)}</li>)}</ul></>}
+      </div>
+      <footer><span className="muted">The design itself stays as it is; the copy is a new file.</span>
+        <button className="primary" autoFocus onClick={save}>Save the copy</button></footer>
     </section>
   </div>
 }

@@ -4,6 +4,7 @@
 // Besides that there are two shelves to take models from: "my library", kept in this browser, and
 // the built-in set that ships with Kabelschau. Taking a model copies it into the design.
 import yaml from 'js-yaml'
+import { load } from './yamlRead'
 import catalogue from './builtin/connectors.json?raw'
 import { type Doc, type Style } from './doc'
 
@@ -41,7 +42,7 @@ export const libraryToYaml = (list: Style[]): string => yaml.dump({ styles: list
 
 /** Models read from a library file (or a design file: both keep them under `styles`). */
 export function libraryFromYaml(text: string): Style[] {
-  const raw = yaml.load(text) as { styles?: unknown } | null
+  const raw = load(text, 'library') as { styles?: unknown } | null
   const list = Array.isArray(raw?.styles) ? raw!.styles : []
   return list.filter(s => s && typeof s === 'object' && (s as Style).id != null).map(s => ({ ...(s as Style), id: String((s as Style).id) }))
 }

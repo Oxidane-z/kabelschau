@@ -10,7 +10,7 @@ import { Bottom, Inspector } from './Panels'
 import { Library } from './Library'
 import { Review } from './Review'
 import { type Detection, detectText } from './fileFormat'
-import { ImportReport, type ImportRow } from './ImportReport'
+import { ImportReport, type ImportRow, type WirevizImport } from './ImportReport'
 import { applyRouteFixes, routeFixes } from './routeFixes'
 import { Icon } from './Icons'
 import { PART_MIME, type Part, Parts } from './Parts'
@@ -478,25 +478,36 @@ export function App() {
     } catch (e) { say(message(e)) }
   }
 
+  /** A WireViz file is read by the engine, with PyYAML as WireViz reads it, into a design and what
+   *  was left out or refused. Nothing in the file is fetched or run. */
+  const importWireviz = async (text: string, fileName: string): Promise<Pick<ImportRow, 'doc' | 'wireviz'>> => {
+    const result = await engine.task<WirevizImport>('import-wireviz', { text, name: fileName.replace(/\.ya?ml$/i, '') })
+    return { wireviz: result, ...(result.document ? { doc: normalize(result.document) } : {}) }
+  }
+
   /** Each file is recognised by its content first. One design that can be opened opens at once;
-   *  anything else is listed file by file, and nothing is opened until that list is confirmed. */
+   *  anything else, and every WireViz file, is listed file by file with what it holds, and nothing
+   *  is opened until that list is confirmed. */
   const onImport = async (files: File[]) => {
     const rows: ImportRow[] = []
     setBusy('Opening designs…')
     try {
       for (const f of files) {
-        let row: ImportRow
-        try { row = { name: f.name, detection: detectText(await f.text()) } }
+        let row: ImportRow, text = ''
+        try { text = await f.text(); row = { name: f.name, detection: detectText(text) } }
         catch (err) {
           row = { name: f.name, detection: { format: null, status: 'refused', label: 'an unreadable file', issues: [] }, error: message(err) }
         }
         if (row.detection.status === 'supported') {
-          try { row.doc = await prepare(row.detection, f.name) } catch (err) { row.error = message(err) }
+          try {
+            if (row.detection.format === 'wireviz') Object.assign(row, await importWireviz(text, f.name))
+            else row.doc = await prepare(row.detection, f.name)
+          } catch (err) { row.error = message(err) }
         }
         rows.push(row)
       }
     } finally { setBusy('') }
-    if (rows.length === 1 && rows[0].doc) openDocs([rows[0].doc])
+    if (rows.length === 1 && rows[0].doc && rows[0].detection.format !== 'wireviz') openDocs([rows[0].doc])
     else if (rows.length) setImported(rows)
   }
 

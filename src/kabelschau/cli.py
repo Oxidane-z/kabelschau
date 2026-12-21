@@ -23,6 +23,8 @@ def _write_text(path: Path, text: str) -> None:
 
 _V1, _V2 = "kabelschau-1", "kabelschau-2"
 _OTHER = {_V1: "a format 1 cable list: convert it first with 'kabelschau convert'",
+          "wireviz": "a WireViz harness: open it in the editor, which imports it "
+                     "(from Python: kabelschau.wireviz.import_wireviz)",
           _V2: "a format 2 design, and this command reads format 1 cable lists"}
 
 

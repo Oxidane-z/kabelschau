@@ -1,0 +1,27 @@
+# One shielded cable from a controller fans out to two sensors (written for Kabelschau's tests).
+metadata:
+  title: Sensor fan-out
+  pn: LOOM-7
+connectors:
+  J1:
+    type: Controller header
+    pincount: 6
+    pinlabels: [5V, GND, A, B, SHIELD, NC]
+  S:
+    type: Sensor plug
+    manufacturer: Example
+    mpn: SP-3
+    pincount: 3
+    pinlabels: [5V, GND, OUT]
+cables:
+  W1:
+    wirecount: 4
+    gauge: 0.25 mm2
+    length: 1.2
+    color_code: DIN
+    shield: true
+    bgcolor: GY
+connections:
+  - [{J1: [1, 2, 3]}, {W1: [1, 2, 3]}, {S.S1: [1, 2, 3]}]
+  - [{J1: 4}, {W1: 4}, {S.S2: 3}]
+  - [{J1: 5}, {W1: s}, {S.S1: 2}]

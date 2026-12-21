@@ -21,6 +21,19 @@ jobs:
       - run: pip install -e ".[dev]"
       - run: pytest
 
+  wireviz-reference:
+    # The WireViz import against WireViz itself, on its examples and tutorial. WireViz is GPL, so
+    # it is fetched here and never kept in this repository. See docs/compatibility.md.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -e ".[dev]" "wireviz==0.4.1"
+      - run: git clone --branch v0.4.1 --depth 1 https://github.com/wireviz/WireViz "$RUNNER_TEMP/WireViz"
+      - run: WIREVIZ_SRC="$RUNNER_TEMP/WireViz" pytest tests/test_wireviz_reference.py
+
   web:
     runs-on: ubuntu-latest
     defaults:

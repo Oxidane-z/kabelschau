@@ -45,7 +45,7 @@ def test_issues_are_complete(name):
         assert set(issue) == {"severity", "code", "path", "message"}
         assert issue["severity"] in ("error", "warning") and issue["message"]
     assert got["label"]
-    assert (got["status"] == "supported") == (got["format"] in ("kabelschau-1", "kabelschau-2"))
+    assert (got["status"] == "supported") == (got["format"] in ("kabelschau-1", "kabelschau-2", "wireviz"))
     assert got["status"] == "supported" or any(i["severity"] == "error" for i in got["issues"])
 
 
@@ -81,21 +81,23 @@ def test_a_v2_cable_list_is_not_mistaken_for_format_1():
     assert detect_data(doc)["format"] == "kabelschau-2"
 
 
-def test_the_wireviz_sample_was_a_risk_before_this_check():
+def test_the_wireviz_sample_is_imported_not_read_as_a_design():
     # Read as a design, the WireViz sample has no connectors and no wires that could be shown:
-    # the editor used to open it as an empty harness. The check refuses it instead.
+    # the editor used to open it as an empty harness. It is recognized, and goes to the importer.
     data = yaml.safe_load(_text("wireviz.yml"))
     d = Design(data)
     assert not d.connectors and not d.wires
-    assert detect_data(data)["status"] == "unsupported"
+    assert detect_data(data)["format"] == "wireviz"
 
 
 # ---- the command line ----------------------------------------------------------------------------
 
 def test_cli_refuses_wireviz_and_writes_nothing(tmp_path, capsys):
+    # no command imports WireViz; the editor does, and kabelschau.wireviz from Python
     out = tmp_path / "out.yaml"
     assert main(["convert", str(FIXTURES / "wireviz.yml"), "-o", str(out)]) == 1
-    assert "WireViz" in capsys.readouterr().err
+    err = capsys.readouterr().err
+    assert "WireViz harness: open it in the editor" in err and "import_wireviz" in err
     assert not out.exists()
     assert main(["check", str(FIXTURES / "wireviz.yml")]) == 1
 
@@ -132,8 +134,8 @@ def test_cli_convert_still_reads_format_1(tmp_path):
 
 def test_messages_match_the_editor():
     # web/tests/fileFormat.test.ts checks the same three sentences
-    assert detect(_text("wireviz.yml"))["issues"][0]["message"] == \
-        "Recognized as a WireViz harness, which Kabelschau cannot open yet."
+    assert detect(_text("board.kicad_pcb"))["issues"][0]["message"] == \
+        "Recognized as a KiCad board, which Kabelschau cannot open yet."
     assert detect(_text("mixed-v1-v2.yaml"))["issues"][0]["message"] == \
         "It matches more than one format: Kabelschau format 2 (topology), Kabelschau format 1 (cables)."
     assert detect(_text("unknown-version.yaml"))["issues"][0]["message"] == \

@@ -138,7 +138,7 @@ of the commercial products are taken from their own pages and were not tested.
 | Electrical checks: gauge against current, voltage drop | Arcadia, Capital, EPLAN, wire-agent | planned for 0.3 |
 | Mating connectors and devices carrying several connectors | WireViz (`==`), WireViz issue 325 | open |
 | Jumpers between pins of one connector, bussed pins | WireViz (`loops`), WireViz issue 286 | open; a double crimp covers two wires |
-| Import from WireViz YAML, CSV wire lists, KiCad | Loomo, Splice, RapidHarness | open |
+| Import from WireViz YAML, CSV wire lists, KiCad | Loomo, Splice, RapidHarness | WireViz imported in the editor ([compatibility.md](compatibility.md)); CSV and KiCad open |
 | Shared connector library files | WireViz issue 220 | partly: the editor's library exports to a file |
 | Distributor lookup, costing, cutting-machine output, 3D routing | Splice, Zuken, Capital, SOLIDWORKS | out of scope |
 

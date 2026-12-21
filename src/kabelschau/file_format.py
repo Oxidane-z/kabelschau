@@ -32,7 +32,7 @@ LABELS = {
     "kicad-sch": "a KiCad schematic",
     None: "an unrecognized file",
 }
-SUPPORTED = ("kabelschau-2", "kabelschau-1")
+SUPPORTED = ("kabelschau-2", "kabelschau-1", "wireviz")
 _NAMES = {"kabelschau-2": "Kabelschau format 2", "kabelschau-1": "Kabelschau format 1", "wireviz": "WireViz"}
 _ROOTS = {"kicad_pcb": "kicad-pcb", "kicad_sch": "kicad-sch"}
 _TOKEN = re.compile(r'"(?:[^"\\]|\\[\s\S])*"|[()]|[^\s()"]+|"')

@@ -86,9 +86,9 @@ _KEYS = {
     "nodes": ("id", "pos", "kind"),
     "segments": ("id", "between", "length_mm", "covering", "fold", "fold_hint", "network"),
     "splices": ("id", "at", "label"),
-    "wires": ("id", "from", "to", "signal", "color", "awg", "cable", "via", "extra_mm", "from_terminal",
-              "to_terminal", "label", "stripe", "twist", "network"),
-    "cables": ("id", "type", "shield", "twisted", "pair", "part"),
+    "wires": ("id", "from", "to", "signal", "color", "awg", "mm2", "cable", "core", "via", "extra_mm",
+              "from_terminal", "to_terminal", "label", "stripe", "twist", "network"),
+    "cables": ("id", "type", "shield", "twisted", "pair", "part", "maker"),
     "labels": ("id", "text", "where", "at_mm", "kind", "part", "maker"),
     "parts": ("item", "part", "maker", "qty", "unit", "note"),
 }
@@ -101,6 +101,24 @@ def wire_area_mm2(awg) -> float | None:
     except (TypeError, ValueError):
         return None
     return 0.012668 * 92 ** ((36 - n) / 19.5)
+
+
+def wire_gauge(w: dict):
+    """A wire's size as the cut list shows it: its AWG number, its cross-section as text such as
+    ``0.5 mm²``, or "" if it has neither."""
+    if w.get("awg") is not None:
+        return w["awg"]
+    if _num(w.get("mm2")) is not None and not isinstance(w.get("mm2"), bool):
+        return "%s mm²" % _fmt_len(float(w["mm2"]))
+    return ""
+
+
+def wire_area(w: dict) -> float | None:
+    """A wire's conductor cross-section in mm2: its ``mm2`` if given, else from its AWG."""
+    m = w.get("mm2")
+    if _num(m) is not None and not isinstance(m, bool) and float(m) > 0:
+        return float(m)
+    return wire_area_mm2(w.get("awg"))
 
 
 def wire_od_mm(awg) -> float:
@@ -275,10 +293,27 @@ class Design:
     def _check_wires(self) -> None:
         """What a wire needs before it can be cut and bought: a gauge that is a number, and a colour
         that is a known code. Wires of a pre-built cable assembly are bought as they come."""
+        cores: dict = {}
         for w in self.wires:
-            awg, color = w.get("awg"), w.get("color")
+            awg, color, mm2 = w.get("awg"), w.get("color"), w.get("mm2")
             if awg not in (None, "") and (_num(awg) is None or isinstance(awg, bool) or not 0 <= float(awg) <= 50):
                 self._issue("error", "bad-awg", w["id"], "awg must be a wire gauge, a number from 0 to 50 (found %r)" % (awg,))
+            if mm2 not in (None, "") and (_num(mm2) is None or isinstance(mm2, bool) or not 0 < float(mm2) <= 500):
+                self._issue("error", "bad-mm2", w["id"],
+                            "mm2 must be a cross-section in mm², a number above 0 (found %r)" % (mm2,))
+            elif mm2 not in (None, "") and awg not in (None, ""):
+                self._issue("error", "bad-gauge", w["id"], "give the wire's size as awg or as mm2, not both")
+            core = w.get("core")
+            if core is not None:
+                if not isinstance(core, int) or isinstance(core, bool) or core < 1:
+                    self._issue("error", "bad-core", w["id"], "core must be a whole number from 1 (found %r)" % (core,))
+                elif w.get("cable") in (None, ""):
+                    self._issue("warning", "bad-core", w["id"], "core %d is given, but the wire is in no cable" % core)
+                elif (str(w["cable"]), core) in cores:
+                    self._issue("error", "bad-core", w["id"], "core %d of cable %s is wire %s already"
+                                % (core, w["cable"], cores[(str(w["cable"]), core)]))
+                else:
+                    cores[(str(w["cable"]), core)] = w["id"]
             if color not in (None, "") and not _known_color(color):
                 self._issue("warning", "unknown-color", w["id"],
                             "colour %r is not a known code (%s) or a hex colour such as #ff8000"
@@ -287,7 +322,8 @@ class Design:
                       for ep in (w["_from"], w["_to"]) if ep.get("connector")]
             if any(s.get("prebuilt") for s in styles):
                 continue
-            missing = [name for name, v in (("gauge (awg)", awg), ("colour", color)) if v in (None, "")]
+            gauge = awg if awg not in (None, "") else mm2
+            missing = [name for name, v in (("gauge (awg or mm2)", gauge), ("colour", color)) if v in (None, "")]
             if missing:
                 self._issue("warning", "incomplete-wire", w["id"],
                             "no %s: the wire cannot be cut or bought as it is" % " and no ".join(missing))
@@ -528,7 +564,10 @@ class Design:
                             % (_fmt_len(t["awg"]), ", ".join(t["offered"])))
             elif t["problem"] == "unknown":
                 self._issue("warning", "terminal-needs-gauge", key,
-                            "the connector has several terminals and the wire has no awg to choose by")
+                            "the connector has several terminals, chosen by AWG, and the wire has no awg to "
+                            "choose by" + (" (its size is given in mm², which is not converted)"
+                                           if any(w.get("mm2") not in (None, "") for w in self.wires
+                                                  if w["id"] in t["wires"]) else ""))
             elif t["problem"] == "area":
                 self._issue("warning", "double-crimp-area", key,
                             "%d wires of %s mm2 together exceed what terminal %s takes (%s mm2)"
@@ -790,7 +829,7 @@ class Design:
                     row["problem"] = "gauge"
             if pick:
                 row.update(part=pick["part"], seal=pick["seal"], strip_mm=pick["strip_mm"], maker=pick["maker"])
-                areas = [wire_area_mm2(w.get("awg")) for w, _ in ends]
+                areas = [wire_area(w) for w, _ in ends]
                 if len(ends) > 1 and pick["lo"] is not None and all(a is not None for a in areas):
                     row["area"], row["limit"] = sum(areas), wire_area_mm2(pick["lo"])
                     if row["area"] > row["limit"] * 1.001:
@@ -810,7 +849,7 @@ class Design:
                 rows.append({
                     "wire": w["id"], "end": side, "at": ep["key"],
                     "signal": str(w.get("signal") or ""), "color": str(w.get("color") or ""),
-                    "awg": w.get("awg") if w.get("awg") is not None else "",
+                    "awg": wire_gauge(w),
                     "terminal": t.get("part", ""), "seal": t.get("seal", ""),
                     "strip_mm": None if t.get("strip_mm") is None else _fmt_len(t["strip_mm"]),
                     "shared": ", ".join(i for i in t.get("wires", []) if i != w["id"]),
@@ -883,7 +922,7 @@ class Design:
                 "wire": w["id"],
                 "signal": str(w.get("signal") or ""),
                 "color": str(w.get("color") or ""),
-                "awg": w.get("awg") if w.get("awg") is not None else "",
+                "awg": wire_gauge(w),
                 "cable": str(w.get("cable") or ""),
                 "from": w["_from"]["key"],
                 "to": w["_to"]["key"],
@@ -975,14 +1014,14 @@ class Design:
             if set(row["wires"]) <= bought:
                 continue                    # part of a pre-built assembly
             name = str(spec.get("type") or "cable %s" % row["cable"])
-            add("cable", name, row["cut_mm"] or 0.0, "mm", part=spec.get("part") or "",
+            add("cable", name, row["cut_mm"] or 0.0, "mm", maker=spec.get("maker") or "", part=spec.get("part") or "",
                 note="" if row["cut_mm"] is not None else "+ %s of unknown length" % row["cable"], ref=row["cable"])
         for w in self.wires:
             if w["id"] in in_cable or w["id"] in bought:
                 continue
             cut = self.cut_length(w)
-            awg = w.get("awg")
-            name = " ".join(x for x in ("AWG %s" % awg if awg is not None else "", str(w.get("color") or "")) if x)
+            awg, size = w.get("awg"), wire_gauge(w)
+            name = " ".join(x for x in ("AWG %s" % awg if awg is not None else str(size), str(w.get("color") or "")) if x)
             add("wire", name or "wire", cut or 0.0, "mm", note="" if cut is not None else "+ unknown lengths", ref=w["id"])
         for c in self.coverings():
             add("covering", c["covering"], float(c["total_mm"]), "mm",

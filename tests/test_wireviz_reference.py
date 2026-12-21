@@ -1,0 +1,54 @@
+"""The WireViz import against WireViz itself, on WireViz's own examples and tutorial.
+
+Runs only where both are at hand, so that no WireViz file (GPL) is kept in this repository:
+
+    pip install wireviz==0.4.1
+    git clone --branch v0.4.1 --depth 1 https://github.com/wireviz/WireViz <dir>
+    WIREVIZ_SRC=<dir> pytest tests/test_wireviz_reference.py
+
+For every file, Kabelschau either imports exactly the connections WireViz reads (each wire: its
+cable and core, and the connector and pin at each end) or refuses the file for a reason listed
+below. A shield connected at one end only is not a wire and is left out of the comparison.
+"""
+import contextlib
+import io
+import os
+from pathlib import Path
+
+import pytest
+
+from kabelschau.wireviz import import_wireviz
+
+SRC = os.environ.get("WIREVIZ_SRC")
+wireviz = pytest.importorskip("wireviz.wireviz", reason="needs wireviz==0.4.1") if SRC else None
+pytestmark = pytest.mark.skipif(not SRC, reason="set WIREVIZ_SRC to a WireViz 0.4.1 checkout")
+
+REFUSED = {"ex08.yml": "pin-name", "ex09.yml": "pin-name",          # pins named by letters
+           "ex11.yml": "mate", "ex12.yml": "mate", "ex14.yml": "mate"}  # connectors mated without a wire
+FILES = sorted(Path(SRC).glob("examples/*.yml")) + sorted(Path(SRC).glob("tutorial/*.yml")) if SRC else []
+
+
+def reference(path: Path) -> set:
+    with contextlib.redirect_stdout(io.StringIO()):
+        h = wireviz.parse(path.read_text(encoding="utf-8"), return_types="harness", image_paths=[path.parent])
+    return {(cid, str(k.via_port), k.from_name, int(k.from_pin), k.to_name, int(k.to_pin))
+            for cid, c in h.cables.items() for k in c.connections if k.from_name and k.to_name}
+
+
+def test_the_examples_are_all_there():
+    assert len(FILES) == 24
+
+
+@pytest.mark.parametrize("path", FILES, ids=lambda p: p.name)
+def test_imports_what_wireviz_reads_or_says_why_not(path):
+    r = import_wireviz(path.read_text(encoding="utf-8"), path.stem)
+    errors = {i["code"] for i in r["issues"] if i["severity"] == "error"}
+    if path.name in REFUSED:
+        assert r["document"] is None and REFUSED[path.name] in errors
+        return
+    assert not errors, r["issues"]
+    got = set()
+    for w in r["document"]["wires"]:
+        (a, pa), (b, pb) = w["from"].rsplit(".", 1), w["to"].rsplit(".", 1)
+        got.add((w["cable"], str(w.get("core", "s")), a, int(pa), b, int(pb)))
+    assert got == reference(path)

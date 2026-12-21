@@ -74,7 +74,7 @@ def _kp_kicad(p):
     if act in ("compare", "apply"):     # revised boards against what a design recorded; links are to the boards as put together
         got = kicad.combine(p["boards"])
         if act == "apply":
-            return kicad.apply_update(p["doc"], got["boards"], p.get("links"), p.get("decisions"), p["styles"])
+            return kicad.apply_update(p["doc"], got["boards"], p.get("links"), p.get("decisions"), p["styles"], p.get("token"))
         out = kicad.compare(p["doc"], got["boards"], p.get("links"), p["styles"])
         out["boards"], out["issues"] = got["boards"], got["issues"] + out["issues"]
         return out

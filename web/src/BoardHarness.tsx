@@ -1,11 +1,16 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { type Doc, type Style, normalize } from './doc'
 import { type EngineIssue, issueText } from './ImportReport'
+import { type Wires, latestOnly, mergeProposal } from './requests'
 
 // A harness between two boards read from KiCad (src/kabelschau/kicad.py). The engine reads the boards,
 // says which housings mate each connector and why, and proposes wires by net name; the person chooses
 // the connectors, the housings, every wire and the length. Nothing here guesses a voltage, a direction
 // or a connection between boards: a net name only ever proposes a wire.
+//
+// Replies count only while the dialog is open, and only for the latest request: a proposal for
+// connectors chosen before is dropped, and one that comes after the person chose some wires fills only
+// the pins left. A harness the engine makes after Cancel is not opened.
 
 export interface BoardPinState { pin: string; state: 'net' | 'unnamed' | 'nc' | 'none' | 'conflict'; net?: string; function?: string
   type?: string; /** the net reaches nothing else on the board */ alone?: boolean; conflict?: { net: string; source: string }[] }
@@ -21,7 +26,6 @@ interface Proposal { pairs: { a: string; b: string; net: string; basis: string }
 interface Made { format: string | null; document: unknown | null; issues: EngineIssue[] }
 type Task = <T>(op: 'kicad', data: unknown) => Promise<T>
 interface End { board: number; part: number; housing: string; all: boolean }
-type Wires = Record<string, { to: string; basis: string }>
 
 const baseName = (net = '') => net.slice(net.lastIndexOf('/') + 1)
 /** What the board says about a pin, in words. */
@@ -64,6 +68,10 @@ export function BoardHarness({ boards, library, task, resolve, create, close }: 
   const [length, setLength] = useState('')
   const [name, setName] = useState('')
   const [busy, setBusy] = useState(false)
+  const [proposals] = useState(latestOnly)
+  const [makes] = useState(latestOnly)
+  const whole = useRef(false)          // the person set every wire at once (Pin to pin, None): a late proposal adds nothing
+  useEffect(() => () => { proposals.stop(); makes.stop() }, [])
 
   useEffect(() => {
     let live = true
@@ -81,11 +89,15 @@ export function BoardHarness({ boards, library, task, resolve, create, close }: 
   const [a, b] = [part(ends[0]), part(ends[1])]
   useEffect(() => {
     if (!a || !b) return
-    let live = true
-    task<Proposal>('kicad', { action: 'propose', a, b }).then(p => { if (live) { setProposal(p); setWires(fromProposal(p)) } },
-      e => live && setError(String(e)))
-    return () => { live = false }
+    const current = proposals.start()
+    setProposal(null); setWires({}); whole.current = false      // the wires chosen were for other pins
+    task<Proposal>('kicad', { action: 'propose', a, b }).then(p => {
+      if (!current()) return
+      setProposal(p)
+      if (!whole.current) setWires(w => mergeProposal(w, fromProposal(p)))
+    }, e => current() && setError(String(e)))
   }, [a, b])
+  const setAll = (w: Wires) => { whole.current = true; setWires(w) }
 
   const setEnd = (i: number, change: Partial<End>) => setEnds(list => list.map((e, k) => {
     if (k !== i) return e
@@ -110,6 +122,7 @@ export function BoardHarness({ boards, library, task, resolve, create, close }: 
 
   const make = async () => {
     if (!plan || !a || !b) return
+    const current = makes.start()
     setBusy(true); setError('')
     try {
       const styles = (await Promise.all(ends.map(e => (e.housing ? resolve(e.housing) : undefined)))).filter(Boolean)
@@ -120,9 +133,10 @@ export function BoardHarness({ boards, library, task, resolve, create, close }: 
           ...(one ? { device: plan.boards[e.board].name } : {}) })),
       }
       const made = await task<Made>('kicad', { action: 'harness', spec, styles })
+      if (!current()) return                                    // cancelled since
       if (!made.document) setError(made.issues.filter(i => i.level === 'error').map(issueText).join(' ') || 'The harness could not be made.')
       else create(normalize(made.document), made.issues)
-    } catch (e) { setError(String(e)) } finally { setBusy(false) }
+    } catch (e) { if (current()) setError(String(e)) } finally { if (current()) setBusy(false) }
   }
 
   const endPanel = (e: End, i: number) => {
@@ -175,9 +189,9 @@ export function BoardHarness({ boards, library, task, resolve, create, close }: 
           {a && b && <>
             <h4>Wires</h4>
             <div className="bh-tools"><span className="muted">Propose:</span>
-              <button onClick={() => proposal && setWires(fromProposal(proposal))}>Same net names</button>
-              <button onClick={() => setWires(Object.fromEntries(a.pins.filter(p => b.pins.some(q => q.pin === p.pin)).map(p => [p.pin, { to: p.pin, basis: 'pin to pin' }])))}>Pin to pin</button>
-              <button onClick={() => setWires({})}>None</button></div>
+              <button disabled={!proposal} onClick={() => proposal && setAll(fromProposal(proposal))}>Same net names</button>
+              <button onClick={() => setAll(Object.fromEntries(a.pins.filter(p => b.pins.some(q => q.pin === p.pin)).map(p => [p.pin, { to: p.pin, basis: 'pin to pin' }])))}>Pin to pin</button>
+              <button onClick={() => setAll({})}>None</button></div>
             <table className="bh-wires">
               <thead><tr><th>End 1 pin</th><th>On board 1</th><th>End 2 pin</th><th>On board 2</th><th>Why</th></tr></thead>
               <tbody>{a.pins.map(p => {

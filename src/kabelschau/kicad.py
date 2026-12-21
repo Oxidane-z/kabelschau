@@ -662,9 +662,24 @@ def _candidates(itf: dict, parts: list) -> list:
     return out
 
 
+def _token(doc, boards: list, links: dict, out: dict) -> str:
+    """A name for one comparison: the design, each board compared (its files, their versions and the
+    tools that wrote them), the choices made and every difference found. Two comparisons share it only
+    if all of these are the same, whatever the order in which Python keeps them."""
+    import hashlib
+    import json
+    seen = {"design": doc, "links": links,
+            "boards": [{"name": b.get("name"), "title": b.get("title"),
+                        "sources": [b.get("source")] + list(b.get("sources") or [])} for b in boards],
+            "found": {k: out[k] for k in ("devices", "interfaces", "changes", "issues", "ready")}}
+    text = json.dumps(seen, sort_keys=True, ensure_ascii=False, default=str)
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
 def compare(doc: dict, boards: list, links: dict = None, styles: list = ()) -> dict:
-    """``{devices, interfaces, changes, issues, ready}``: how revised boards differ from what a format 3
-    design recorded about them. Nothing is changed; ``apply_update`` takes the changes chosen.
+    """``{devices, interfaces, changes, issues, ready, token}``: how revised boards differ from what a
+    format 3 design recorded about them. Nothing is changed; ``apply_update`` takes the changes chosen,
+    and refuses them if given the ``token`` of a comparison that is no longer what comparing gives.
 
     ``boards``: boards from ``read_board``/``combine``. Each device of the design is compared with the
     board that has its file's name, or failing that most of its connectors' KiCad uuids, or failing
@@ -691,6 +706,7 @@ def compare(doc: dict, boards: list, links: dict = None, styles: list = ()) -> d
     if not isinstance(doc, dict) or not doc.get("devices"):
         out["issues"].append(_issue("no-boards", "The design records no boards. Open two boards and plan a harness "
                                     "between them first; a design then keeps what each board said."))
+        out["token"] = _token(doc, boards, links, out)
         return out
     design = Design(doc)
     on: dict = {}                                   # (connector, harness pin) -> wire ids
@@ -787,6 +803,7 @@ def compare(doc: dict, boards: list, links: dict = None, styles: list = ()) -> d
             changes = _changes(did, itf, part, row, binding_of.get(row["interface"]), on, tests, design, library, board)
             row["status"] = "gone" if part is None else ("changed" if changes else "same")
             out["changes"] += changes
+    out["token"] = _token(doc, boards, links, out)
     return out
 
 
@@ -908,9 +925,14 @@ def _changes(did, itf, part, row, binding, on, tests, design, library, board) ->
     return out
 
 
-def apply_update(doc: dict, boards: list, links: dict = None, decisions: dict = None, styles: list = ()) -> dict:
+def apply_update(doc: dict, boards: list, links: dict = None, decisions: dict = None, styles: list = (),
+                 token: str = None) -> dict:
     """``{format, document, applied, kept, issues}``: the design with the chosen changes of
     ``compare(doc, boards, links)`` made, as a new document; ``doc`` itself is left as it was.
+
+    ``token``: that of the comparison the decisions were made on. The comparison is made again, and if
+    its token is not the same (the design, the boards or the choices are not what was compared) nothing
+    is changed: ``stale-comparison``. Without a token, the decisions apply to the comparison made now.
 
     ``decisions``: ``{change id: "keep" | "accept" | "follow"}``; a change not named takes its
     default, which is ``keep`` for anything a wire meets. Taking a change only ever changes what the
@@ -924,6 +946,9 @@ def apply_update(doc: dict, boards: list, links: dict = None, decisions: dict = 
     fail = lambda code, msg: {"format": None, "document": None, "applied": [], "kept": [],   # noqa: E731
                               "issues": issues + [_issue(code, msg, level="error")]}
     cmp = compare(doc, boards, links, styles)
+    if token is not None and token != cmp["token"]:
+        return fail("stale-comparison", "The design, the boards or the choices are not what was compared, so nothing "
+                    "was changed: compare them again.")
     issues += [i for i in cmp["issues"] if i["level"] == "error"]
     if not cmp["ready"] or issues:
         return fail("not-ready", "Choose the connector each recorded one is now, or say it is not on the board, first.")

@@ -18,7 +18,7 @@ Three designs, each written four ways and read back:
 | Format | How it was written | How it was read |
 | - | - | - |
 | YAML, as the editor writes it | The editor's layout (`toYaml` in `web/src/store.ts`: js-yaml, one item a line) | `reader.load` |
-| YAML, as the command line writes it | `yaml.safe_dump`, block style, as `kabelschau convert` writes | `reader.load` |
+| YAML, as the command line writes it | The editor's layout with PyYAML's quoting (`kabelschau.writer.dump`), as `kabelschau convert` writes | `reader.load` |
 | JSON | `json.dumps`, indented | `json.loads` |
 | S-expression prototype | `(kabelschau …)`: one item a line, as KiCad lays out its files | the KiCad tokenizer (`src/kabelschau/sexpr.py`) and the prototype's schema |
 
@@ -38,20 +38,25 @@ added.
 | Sample | Format | Read back the same | Bytes | Lines | One colour changed | One wire added |
 | - | - | - | -: | -: | -: | -: |
 | WireViz example | YAML, as the editor writes it | yes | 776 | 20 | 2 | 1 |
-| WireViz example | YAML, as the command line writes it | yes | 808 | 72 | 2 | 11 |
+| WireViz example | YAML, as the command line writes it | yes | 776 | 20 | 2 | 1 |
 | WireViz example | JSON | yes | 1579 | 106 | 2 | 13 |
 | WireViz example | S-expression prototype | yes | 885 | 18 | 2 | 1 |
 | Two boards (format 3) | YAML, as the editor writes it | yes | 2731 | 65 | 2 | 1 |
-| Two boards (format 3) | YAML, as the command line writes it | yes | 2755 | 153 | 1 | 4 |
+| Two boards (format 3) | YAML, as the command line writes it | yes | 2731 | 65 | 2 | 1 |
 | Two boards (format 3) | JSON | yes | 4771 | 226 | 3 | 6 |
 | Two boards (format 3) | S-expression prototype | yes | 2750 | 32 | 2 | 1 |
 | MOVE-IIIa | YAML, as the editor writes it | yes | 41969 | 547 | 2 | 1 |
-| MOVE-IIIa | YAML, as the command line writes it | yes | 42925 | 2695 | 2 | 6 |
+| MOVE-IIIa | YAML, as the command line writes it | yes | 41983 | 547 | 2 | 1 |
 | MOVE-IIIa | JSON | yes | 73544 | 3863 | 2 | 8 |
 | MOVE-IIIa | S-expression prototype | yes | 49014 | 539 | 2 | 1 |
 
-In the two-board sample, the colour change adds a colour to a wire that had none. That is one added
-line in block YAML, and three changed lines in JSON, where the line before it gains a comma.
+In the two-board sample, the colour change adds a colour to a wire that had none. That is three
+changed lines in JSON, where the line before it gains a comma.
+
+The command line's YAML is the editor's, line for line, except where PyYAML writes a value
+differently from js-yaml. In MOVE-IIIa that happens on seven lines: a pitch held as the decimal
+`1.0` in a connector style, which the editor writes as `1`. That accounts for the 14 bytes
+between the two.
 
 ## Findings
 
@@ -65,10 +70,10 @@ line in block YAML, and three changed lines in JSON, where the line before it ga
   (`src/kabelschau/fields.json`), used by both readers.
 
 **What keeps a diff small is one item per line, not the syntax.**
-- The editor's YAML and the prototype both change one line when a wire is added, and one line when a
-  colour changes.
-- YAML as the command line writes it, and JSON, spread each wire over several lines: adding one wire
-  changes 4 to 13 lines.
+- The editor's YAML, the command line's (the same layout) and the prototype all change one line when
+  a wire is added, and one line when a colour changes.
+- JSON spreads each wire over several lines: adding one wire changes 6 to 13 lines. So did the
+  block-style YAML the command line wrote before: 4 to 11.
 - In all four formats, an edit leaves the other objects' ids and order as they were. The writers keep
   list order, and no id is ever renumbered.
 
@@ -77,6 +82,7 @@ line in block YAML, and three changed lines in JSON, where the line before it ga
 | Format | Size |
 | - | -: |
 | YAML, as the editor writes it | 42.0 kB |
+| YAML, as the command line writes it | 42.0 kB |
 | S-expression prototype | 49.0 kB |
 | JSON | 73.5 kB |
 
@@ -113,8 +119,10 @@ plugin. That is outside this round, which leaves out:
 - 3D routing
 
 **Found along the way:**
-- **The command line writes block-style YAML.** That is 2695 lines for MOVE-IIIa, and adding a wire
-  changes 6 of them. If it wrote the editor's layout, diffs would look the same whichever tool saved
-  the file.
+- **The command line wrote block-style YAML.** That was 2695 lines for MOVE-IIIa, and adding a wire
+  changed 6 of them. Done: `kabelschau convert`, with or without `--split-dir`, now writes the
+  editor's layout (`kabelschau.writer.dump`): 547 lines, and adding a wire changes one, so a diff
+  looks the same whichever tool saved the file. Values are still quoted as PyYAML quotes them, so
+  `ON`, `NO`, `001` and `1.10` stay text, and every file it writes reads back the same.
 - **The editor drops comments when it saves a hand-written file.** If designs are edited by hand,
   a YAML writer that keeps comments would fix this, without a new format.

@@ -9,9 +9,9 @@ a native S-expression format, ``(kabelschau ...)``, read with the tokenizer that
 The samples: the handoff's WireViz example as imported, the harness between the two KiCad test
 boards (format 3), and MOVE-IIIa. For each format: whether a design read back is the design written,
 types included; its size; and how many lines a diff shows when one wire's colour changes and when a
-wire is added. YAML is measured as the command line writes it (yaml.safe_dump) and, when Node and the
-editor's packages are installed, in the editor's layout (web/src/store.ts toYaml, mirrored below with
-the same js-yaml calls).
+wire is added. YAML is measured as the command line writes it (kabelschau.writer.dump, the editor's
+layout with PyYAML's quoting) and, when Node and the editor's packages are installed, as the editor
+writes it (web/src/store.ts toYaml, mirrored below with the same js-yaml calls).
 """
 from __future__ import annotations
 
@@ -27,9 +27,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-import yaml  # noqa: E402
-
-from kabelschau import reader, sexpr  # noqa: E402
+from kabelschau import reader, sexpr, writer  # noqa: E402
 from kabelschau.kicad import board_harness, read_board  # noqa: E402
 from kabelschau.wireviz import import_wireviz  # noqa: E402
 
@@ -223,7 +221,7 @@ def read_sexpr(text: str) -> dict:
 # --- the other formats ----------------------------------------------------------------------------
 
 def write_yaml(doc: dict) -> str:
-    return yaml.safe_dump(doc, allow_unicode=True, sort_keys=False)
+    return writer.dump(doc)
 
 
 def write_json(doc: dict) -> str:

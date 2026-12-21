@@ -206,7 +206,8 @@ where runs form a loop, or two runs join the same ends; give the wire a `via`.
 `kabelschau convert cables.yaml -o design.yaml` creates one segment per cable. Each conductor
 has both `cable: K1` and `via: [K1]` for a source cable named K1. This keeps its length even
 when another cable connects the same pair of connectors or a shorter path crosses other runs.
-Removing `via` restores shortest-path routing.
+Removing `via` restores shortest-path routing. The design is written as the editor saves it, one
+item a line, so a diff of a converted file reads like one of a file saved in the editor.
 
 For files converted before this change, `kabelschau check` warns `cable-off-run` for each affected
 cable, and the editor offers **File > Review cable routes**: it shows each cable's current route

@@ -192,10 +192,10 @@ def _cmd_draw(args) -> int:
 
 
 def _cmd_convert(args) -> int:
-    import yaml
     from .assembly import split_networks
     from .convert import v1_to_v2
     from .reader import load as read
+    from .writer import dump
     src = Path(args.harness)
     doc = _read(src, _V1)
     lib = Path(args.connectors) if args.connectors else src.parent / "connectors.yaml"
@@ -212,11 +212,9 @@ def _cmd_convert(args) -> int:
         for i, part in enumerate(parts, 1):
             # The two solar panels have identical slugs.
             dest = directory / ("%02d-%s.yaml" % (i, slug(part["name"])))
-            _write_text(dest, yaml.safe_dump(part, allow_unicode=True, sort_keys=False,
-                                            default_flow_style=None, width=110))
+            _write_text(dest, dump(part))
         print("wrote %d network projects to %s" % (len(parts), directory))
-    _write_text(Path(args.out), yaml.safe_dump(
-        v2, allow_unicode=True, sort_keys=False, default_flow_style=None, width=110))
+    _write_text(Path(args.out), dump(v2))
     d = Design(v2)
     print("wrote %s: %d connectors, %d segments, %d wires; %d error(s), %d warning(s)"
           % (args.out, len(d.connectors), len(d.segments), len(d.wires), len(d.errors), len(d.warnings)))

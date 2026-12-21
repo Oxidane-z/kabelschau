@@ -1,0 +1,145 @@
+// Which format a file is, decided from its content before anything reads it as a design.
+// The same check as src/kabelschau/file_format.py, tested on the same files
+// (tests/fixtures/formats): keep the two in step, messages included.
+//
+// 'supported' files open as they always have. 'unsupported' ones are recognised and refused with
+// a message saying so, rather than opened as an empty harness. 'refused' covers empty, broken,
+// unrecognised and ambiguous files. The file name is never consulted.
+import yaml from 'js-yaml'
+
+export type FileFormat = 'kabelschau-2' | 'kabelschau-1' | 'wireviz' | 'kicad-pcb' | 'kicad-netlist' | 'kicad-sch'
+export interface FormatIssue { severity: 'error' | 'warning'; code: string; path: string; message: string }
+export interface Detection {
+  format: FileFormat | null
+  status: 'supported' | 'unsupported' | 'refused'
+  label: string
+  issues: FormatIssue[]
+  /** the parsed YAML, only when the file can be opened */
+  data?: unknown
+}
+
+const FORMAT_VERSION = 2
+export const LABELS: Record<FileFormat | 'null', string> = {
+  'kabelschau-2': 'a Kabelschau design (format 2)',
+  'kabelschau-1': 'a Kabelschau cable list (format 1)',
+  wireviz: 'a WireViz harness',
+  'kicad-pcb': 'a KiCad board',
+  'kicad-netlist': 'a KiCad netlist',
+  'kicad-sch': 'a KiCad schematic',
+  null: 'an unrecognized file',
+}
+const NAMES: Record<string, string> = { 'kabelschau-2': 'Kabelschau format 2', 'kabelschau-1': 'Kabelschau format 1', wireviz: 'WireViz' }
+const ROOTS: Record<string, FileFormat> = { kicad_pcb: 'kicad-pcb', kicad_sch: 'kicad-sch' }
+const TOKEN = /"(?:[^"\\]|\\[\s\S])*"|[()]|[^\s()"]+|"/g
+
+const issue = (code: string, message: string, path = '', severity: FormatIssue['severity'] = 'error'): FormatIssue =>
+  ({ severity, code, path, message })
+
+function result(format: FileFormat | null, issues: FormatIssue[], data?: unknown): Detection {
+  const label = LABELS[format ?? 'null']
+  if (format === 'kabelschau-2' || format === 'kabelschau-1') return { format, status: 'supported', label, issues, data }
+  if (format && !issues.length)
+    return { format, status: 'unsupported', label, issues: [issue('unsupported-format', `Recognized as ${label}, which Kabelschau cannot open yet.`)] }
+  return { format, status: 'refused', label, issues }
+}
+
+const isMap = (v: unknown): v is Record<string, unknown> =>
+  typeof v === 'object' && v !== null && !Array.isArray(v) && !(v instanceof Date)
+
+/** The format of a file's text (a leading byte order mark is ignored). */
+export function detectText(text: string): Detection {
+  if (text.startsWith('\uFEFF')) text = text.slice(1)
+  if (/^\s*\(/.test(text)) return detectSexpr(text)
+  let data: unknown
+  try { data = yaml.load(text) }
+  catch (e) {
+    const err = e as { reason?: string; mark?: { line: number; column: number }; message?: string }
+    const reason = err.mark && err.reason ? `${err.reason} (line ${err.mark.line + 1}, column ${err.mark.column + 1})`
+      : String(err.message ?? e).split('\n')[0]
+    return result(null, [issue('parse-error', `Not valid YAML: ${reason}`)])
+  }
+  return detectData(data)
+}
+
+const lineAt = (text: string, at: number) => text.slice(0, at).split('\n').length
+
+/** Read the root and the names of its children, checking that the brackets balance. */
+function detectSexpr(text: string): Detection {
+  let depth = 0, root: string | null = null, head = false, closed = false, error = ''
+  const children = new Set<string>()
+  for (const m of text.matchAll(TOKEN)) {
+    const tok = m[0]
+    if (closed) { error = `there is text after the closing parenthesis (line ${lineAt(text, m.index)})`; break }
+    if (tok === '(') { depth++; head = true }
+    else if (tok === ')') {
+      depth--; head = false
+      if (depth < 0) { error = `a ')' closes nothing (line ${lineAt(text, m.index)})`; break }
+      closed = depth === 0
+    }
+    else if (tok === '"') { error = `a string is never closed (line ${lineAt(text, m.index)})`; break }
+    else {
+      if (head && depth === 1 && root === null && !tok.startsWith('"')) root = tok
+      else if (head && depth === 2) children.add(tok)
+      head = false
+    }
+  }
+  if (!error && depth > 0) error = 'the file ends before its closing parenthesis'
+  const netlist = root === 'export' && ['version', 'components', 'nets'].every(k => children.has(k))
+  const format = netlist ? 'kicad-netlist' : (root !== null && Object.hasOwn(ROOTS, root) ? ROOTS[root] : null)
+  if (error) return result(format, [issue('parse-error', `The S-expression is incomplete: ${error}.`)])
+  if (format) return result(format, [])
+  const message = root === 'export' ? "An S-expression with root 'export' but without a KiCad netlist's version, components and nets."
+    : root ? `An S-expression with root '${root}', which is not a format Kabelschau reads.`
+    : 'An S-expression without a root name.'
+  return result(null, [issue('unknown-structure', message)])
+}
+
+function endpointCable(c: unknown): boolean {
+  if (!isMap(c)) return false
+  const ends = [c.from, c.to]
+  return ends.some(isMap) && ends.every(e => e == null || isMap(e))
+}
+
+/** The format of a YAML file already parsed with js-yaml. */
+export function detectData(data: unknown): Detection {
+  if (data == null) return result(null, [issue('empty-file', 'The file is empty.')])
+  if (!isMap(data)) return result(null, [issue('unknown-structure', `The top level is ${Array.isArray(data) ? 'a list' : 'a single value'}, not a mapping of sections.`)])
+  if (!Object.keys(data).length) return result(null, [issue('empty-file', 'The file has no sections.')])
+
+  const key = 'kabelschau' in data ? 'kabelschau' : 'kabelplot' in data ? 'kabelplot' : null
+  if (key !== null) {
+    const v = data[key]
+    if (v !== FORMAT_VERSION && v !== String(FORMAT_VERSION))
+      return result(null, [issue('unknown-version', `'${key}: ${String(JSON.stringify(v)).replace(/^"|"$/g, '')}' is not a version this Kabelschau reads (it reads ${FORMAT_VERSION}).`, key)])
+  }
+
+  const matches: [FileFormat, string[]][] = []          // a format, and the sections that say so
+  if (key !== null) matches.push(['kabelschau-2', [key]])
+  else if (isMap(data.topology)) matches.push(['kabelschau-2', ['topology']])
+  else if (Array.isArray(data.connectors) && Array.isArray(data.wires)) matches.push(['kabelschau-2', ['connectors', 'wires']])
+  const cables = data.cables
+  if (Array.isArray(cables) && cables.length && cables.every(endpointCable)) matches.push(['kabelschau-1', ['cables']])
+  let partialWireviz = false
+  if ('connections' in data) {
+    const maps = (['connectors', 'cables'] as const).filter(k => isMap(data[k]))
+    const whole = Array.isArray(data.connections) && maps.length > 0
+      && (['connectors', 'cables'] as const).every(k => !(k in data) || maps.includes(k))
+    matches.push(['wireviz', ['connections', ...(whole ? maps : [])]])
+    partialWireviz = !whole
+  }
+
+  if (matches.length > 1) {
+    const what = matches.map(([f, keys]) => `${NAMES[f]} (${keys.join(', ')})`).join(', ')
+    return result(null, [issue('format-conflict', `It matches more than one format: ${what}.`, matches.flatMap(([, keys]) => keys).join(', '))])
+  }
+  if (partialWireviz)
+    return result(null, [issue('unknown-structure', "It has a WireViz 'connections' list, but its 'connectors' and 'cables' are not WireViz mappings.", 'connections')])
+  if (!matches.length) {
+    const found = Object.keys(data).sort().slice(0, 8).join(', ')
+    return result(null, [issue('unknown-structure', `No known format has these sections (${found}). Kabelschau opens format 2 designs and format 1 cable lists.`)])
+  }
+  const format = matches[0][0]
+  const issues = format === 'kabelschau-2' && key === null
+    ? [issue('format-version', "No 'kabelschau: 2' line at the top; read as a format 2 design.", '', 'warning')] : []
+  return result(format, issues, data)
+}

@@ -1,0 +1,5 @@
+kabelschau: 2
+connectors:
+  X1: { pincount: 2 }
+connections:
+  - - X1: [1, 2]

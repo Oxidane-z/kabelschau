@@ -1,0 +1,37 @@
+(kicad_pcb
+	(version 20241229)
+	(generator "pcbnew")
+	(generator_version "9.0")
+	(general
+		(thickness 1.6)
+		(legacy_teardrops no)
+	)
+	(paper "A4")
+	(layers
+		(0 "F.Cu" signal)
+		(2 "B.Cu" signal)
+	)
+	(net 0 "")
+	(net 1 "GND")
+	(net 2 "+5V")
+	(footprint "Connector_JST:JST_PH_B2B-PH-K_1x02_P2.00mm_Vertical"
+		(layer "F.Cu")
+		(uuid "2c1e7a0e-3c55-4f0a-9d7e-0f1b8a9c6d11")
+		(at 100 80)
+		(property "Reference" "J1"
+			(at 0 -2.9 0)
+			(layer "F.SilkS")
+			(uuid "a8b5f1d2-77e4-4f6b-9a4c-5f0d8e2b1c33")
+		)
+		(pad "1" thru_hole rect
+			(at 0 0)
+			(size 1.2 1.75)
+			(net 2 "+5V")
+		)
+		(pad "2" thru_hole oval
+			(at 2 0)
+			(size 1.2 1.75)
+			(net 1 "GND")
+		)
+	)
+)

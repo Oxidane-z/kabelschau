@@ -1,0 +1,7 @@
+topology:
+  segments:
+    - { id: S1, between: [A, B] }
+cables:
+  - id: K1
+    from: { system: EPS }
+    to: { system: OBC }

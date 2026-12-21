@@ -1,0 +1,5 @@
+(footprint "TestPoint_Pad_D1.0mm"
+	(version 20241229)
+	(generator "pcbnew")
+	(layer "F.Cu")
+)

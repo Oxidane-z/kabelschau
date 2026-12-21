@@ -1,0 +1,11 @@
+# WireViz input, kept with its comments and a .yaml extension
+# (WireViz itself writes .yml examples, but either works there).
+
+connectors:
+  X1: &con
+    type: Molex KK 254
+    pincount: 2
+  X2: *con
+
+connections:
+  - [X1, X2]   # a direct connection with no cable between

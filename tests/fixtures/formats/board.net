@@ -1,0 +1,19 @@
+(export (version "E")
+  (design
+    (source "/work/board/board.kicad_sch")
+    (date "2026-12-01T10:00:00+0100")
+    (tool "Eeschema 9.0.6")
+    (sheet (number "1") (name "/") (tstamps "/")))
+  (components
+    (comp (ref "J1")
+      (value "Conn_01x02")
+      (footprint "Connector_JST:JST_PH_B2B-PH-K_1x02_P2.00mm_Vertical")
+      (libsource (lib "Connector_Generic") (part "Conn_01x02") (description "Generic connector, \"single row\""))
+      (tstamps "2c1e7a0e-3c55-4f0a-9d7e-0f1b8a9c6d11")))
+  (libparts)
+  (libraries)
+  (nets
+    (net (code "1") (name "+5V") (class "Default")
+      (node (ref "J1") (pin "1") (pintype "passive")))
+    (net (code "2") (name "GND") (class "Default")
+      (node (ref "J1") (pin "2") (pintype "passive")))))

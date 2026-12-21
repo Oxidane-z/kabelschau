@@ -1,0 +1,11 @@
+connectors:
+  - { id: c-1, designator: EPS }
+cables:
+  - id: K1
+    from: { system: EPS, connector: Picolock 2c, cref: c-1 }
+    to: { system: OBC }
+    length_mm: 100
+    awg: 26
+    wires:
+      - { from_pin: 1, to_pin: 2, color: RD, label: 5V }
+      - { from_pin: 2, to_pin: 1, color: BK, label: GND }

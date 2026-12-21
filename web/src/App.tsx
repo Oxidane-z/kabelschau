@@ -2,7 +2,6 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { version } from '../package.json'
 import { lengthPreview, measured } from './lengthPreview'
 import mark from './mark.svg'
-import yaml from 'js-yaml'
 import { demoDoc, moveDoc } from './demo'
 import { Harnesses } from './Harnesses'
 import { Assembly, type Diff, type Summary } from './Assembly'
@@ -10,6 +9,8 @@ import { Canvas, type Target, type Tool, type View } from './Canvas'
 import { Bottom, Inspector } from './Panels'
 import { Library } from './Library'
 import { Review } from './Review'
+import { type Detection, detectText } from './fileFormat'
+import { ImportReport, type ImportRow } from './ImportReport'
 import { applyRouteFixes, routeFixes } from './routeFixes'
 import { Icon } from './Icons'
 import { PART_MIME, type Part, Parts } from './Parts'
@@ -24,7 +25,7 @@ import { zip } from './zip'
 
 const CUT_COLS = ['wire', 'signal', 'color', 'awg', 'cable', 'from', 'to', 'length_mm', 'cut_mm', 'route', 'from_terminal', 'to_terminal'] as const
 const cell = (v: unknown) => { const s = v == null ? '' : String(v); return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s }
-const message = (error: unknown) => String(error).trim().split('\n').at(-1)?.replace(/^ValueError: /, '') ?? 'Could not process networks.'
+const message = (error: unknown) => String(error).trim().split('\n').at(-1)?.replace(/^(?:ValueError|Error): /, '') ?? 'Could not process networks.'
 
 type MenuItem = { label: string; keys?: string; danger?: boolean; run: () => void } | null
 
@@ -86,6 +87,7 @@ export function App() {
   const displayed = preview?.doc ?? doc
   const [summary, setSummary] = useState<Summary | null>(null)
   const [review, setReview] = useState(false)
+  const [imported, setImported] = useState<ImportRow[] | null>(null)   // chosen files, shown before any is opened
   const fixes = useMemo(() => (engine.stale ? [] : routeFixes(doc, engine.report)), [doc, engine.report, engine.stale])
   const [busy, setBusy] = useState('')
   // say so once for each harness that has cables routed off their own run, not on every edit
@@ -401,6 +403,7 @@ export function App() {
       if (busy) return
       if (summary) { if (e.key === 'Escape') setSummary(null); return }
       if (review) { if (e.key === 'Escape') setReview(false); return }
+      if (imported) { if (e.key === 'Escape') setImported(null); return }
       if (library || help) {
         if (e.key === 'Escape') { setLibrary(false); setHelp(false) }
         return
@@ -450,35 +453,51 @@ export function App() {
     return () => { window.removeEventListener('blur', resetPan); window.removeEventListener('keydown', onKey); window.removeEventListener('keyup', onUp) }
   })
 
-  const onImport = async (files: File[]) => {
-    const docs: Doc[] = []
-    setBusy('Opening designs…')
-    for (const f of files) {
-      try {
-        // Resolve catalogue pictures before layout. Their dimensions and exit sides
-        // can differ from the plain housings in a converted cable list.
-        let raw = yaml.load(await f.text()) as Partial<Doc> | null
-        if (raw?.cables?.length && !raw.topology && !raw.kabelschau) {
-          // A v1 file normally keeps its connector library alongside it. Supply
-          // the catalogue's pin counts when only the cable list was selected.
-          const styles = [...BUILTIN.map(({ id, pincount }) => ({ id, pincount })), ...(raw.styles ?? [])]
-          raw = await engine.task<Doc>('convert', { source: { ...raw, styles }, name: raw.name || f.name.replace(/\.ya?ml$/i, '') })
-        }
-        const updated = Array.isArray(raw?.styles)
-          ? await refreshBuiltins({ ...emptyDoc(), styles: raw.styles.filter(s => s?.id) }).catch(() => null)
-          : null
-        const next = normalize(updated ? { ...raw, styles: updated.styles } : raw)
-        docs.push(next)
-      } catch (err) {
-        say(`Could not read ${f.name}: ${message(err)}`)
-      }
+  /** A design from a file whose content the format check accepted. */
+  const prepare = async (found: Detection, fileName: string): Promise<Doc> => {
+    let raw = found.data as Partial<Doc>
+    if (found.format === 'kabelschau-1') {
+      // A v1 file normally keeps its connector library alongside it. Supply
+      // the catalogue's pin counts when only the cable list was selected.
+      const styles = [...BUILTIN.map(({ id, pincount }) => ({ id, pincount })), ...(raw.styles ?? [])]
+      raw = await engine.task<Doc>('convert', { source: { ...raw, styles }, name: raw.name || fileName.replace(/\.ya?ml$/i, '') })
     }
+    // Resolve catalogue pictures before layout. Their dimensions and exit sides
+    // can differ from the plain housings in a converted cable list.
+    const updated = Array.isArray(raw?.styles)
+      ? await refreshBuiltins({ ...emptyDoc(), styles: raw.styles.filter(s => s?.id) }).catch(() => null)
+      : null
+    return normalize(updated ? { ...raw, styles: updated.styles } : raw)
+  }
+
+  const openDocs = (docs: Doc[]) => {
     try {
       if (docs.length === 1) openDoc(docs[0])
       else if (docs.length) store.addBatch(docs)
       if (docs.some(d => d.assembly || d.topology.segments.some(s => s.network))) setList(true)
     } catch (e) { say(message(e)) }
-    finally { setBusy('') }
+  }
+
+  /** Each file is recognised by its content first. One design that can be opened opens at once;
+   *  anything else is listed file by file, and nothing is opened until that list is confirmed. */
+  const onImport = async (files: File[]) => {
+    const rows: ImportRow[] = []
+    setBusy('Opening designs…')
+    try {
+      for (const f of files) {
+        let row: ImportRow
+        try { row = { name: f.name, detection: detectText(await f.text()) } }
+        catch (err) {
+          row = { name: f.name, detection: { format: null, status: 'refused', label: 'an unreadable file', issues: [] }, error: message(err) }
+        }
+        if (row.detection.status === 'supported') {
+          try { row.doc = await prepare(row.detection, f.name) } catch (err) { row.error = message(err) }
+        }
+        rows.push(row)
+      }
+    } finally { setBusy('') }
+    if (rows.length === 1 && rows[0].doc) openDocs([rows[0].doc])
+    else if (rows.length) setImported(rows)
   }
 
   const networkCount = new Set(doc.topology.segments.map(s => s.network).filter(Boolean)).size
@@ -632,7 +651,7 @@ export function App() {
           { label: 'Labels to print (CSV)', run: () => exportTable('labels', ['label', 'text', 'kind', 'where', 'at_mm', 'part', 'maker'], 'labels', 'label list') },
           { label: 'Continuity test table (CSV)', run: () => exportTable('test_table', ['net', 'from', 'to', 'expect'], 'testtable', 'test table') },
         ]} />
-        <input ref={file} type="file" accept=".yaml,.yml" multiple hidden
+        <input ref={file} type="file" accept=".yaml,.yml,.kicad_pcb,.kicad_sch,.net" multiple hidden
                onChange={e => { void onImport([...(e.target.files ?? [])]); e.target.value = '' }} />
       </header>
 
@@ -740,6 +759,8 @@ export function App() {
         store.commit(applyRouteFixes(doc, chosen)); setReview(false)
         say(`${chosen.length} cable${chosen.length > 1 ? 's' : ''} now follow${chosen.length > 1 ? '' : 's'} their own run. Check the cut list.`)
       }} />}
+      {imported && <ImportReport rows={imported} close={() => setImported(null)}
+        open={docs => { setImported(null); openDocs(docs) }} />}
       {library && <Library doc={doc} commit={store.commit} onClose={() => setLibrary(false)} say={say} mine={mine} setMine={setMine} />}
     </div>
   )

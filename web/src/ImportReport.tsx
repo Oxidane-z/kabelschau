@@ -1,0 +1,35 @@
+import type { Doc } from './doc'
+import type { Detection } from './fileFormat'
+
+/** One chosen file: what its content was recognised as, and the design made of it if it can be opened. */
+export interface ImportRow { name: string; detection: Detection; doc?: Doc; error?: string }
+
+const kind = (label: string) => { const s = label.replace(/^an? /, ''); return s[0].toUpperCase() + s.slice(1) }
+
+/** What each chosen file is, before anything is opened. Nothing changes until "Open" is pressed. */
+export function ImportReport({ rows, open, close }: { rows: ImportRow[]; open: (docs: Doc[]) => void; close: () => void }) {
+  const ready = rows.flatMap(r => (r.doc ? [r.doc] : []))
+  return <div className="modal-back" onClick={close}>
+    <section className="modal assembly import-report" role="dialog" aria-modal="true" aria-label="Files to open" onClick={e => e.stopPropagation()}>
+      <header><div><span className="muted">{rows.length} file{rows.length === 1 ? '' : 's'} chosen</span><h3>Files to open</h3></div>
+        <button onClick={close}>{ready.length ? 'Cancel' : 'Close'}</button></header>
+      <div className="assembly-scroll">
+        <table>
+          <thead><tr><th>File</th><th>Read as</th><th>Result</th></tr></thead>
+          <tbody>{rows.map((r, i) => {
+            const problems = r.error ? [r.error] : r.detection.issues.filter(x => !r.doc || x.severity === 'warning').map(x => x.message)
+            return <tr key={i} className={r.doc ? 'ok' : 'refused'}>
+              <th>{r.name}</th>
+              <td>{kind(r.detection.label)}</td>
+              <td>{r.doc ? <strong>Ready to open</strong> : <strong>{r.detection.status === 'unsupported' ? 'Not supported yet' : 'Cannot be opened'}</strong>}
+                {problems.map((p, j) => <div key={j} className="muted">{p}</div>)}</td>
+            </tr>
+          })}</tbody>
+        </table>
+      </div>
+      <footer><span className="muted">Nothing has been opened or changed yet. The files themselves are only read.</span>
+        {ready.length > 0 && <button className="primary" autoFocus onClick={() => open(ready)}>
+          Open {ready.length} design{ready.length === 1 ? '' : 's'}</button>}</footer>
+    </section>
+  </div>
+}

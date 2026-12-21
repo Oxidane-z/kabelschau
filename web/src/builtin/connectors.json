@@ -6,6 +6,7 @@
   "maker": "Molex",
   "part": "503764-0201",
   "family": "Pico-Lock 1.00",
+  "category": "Wire-to-board",
   "pitch_mm": 1.0,
   "terminals": [
    {
@@ -18,8 +19,8 @@
    }
   ],
   "mates": "503763",
-  "thumb": "cs-9f1a27d8-iso.png",
   "image": "cs-9f1a27d8.png",
+  "thumb": "cs-9f1a27d8-iso.png",
   "image_size": [
    640,
    534
@@ -43,6 +44,7 @@
   "maker": "Molex",
   "part": "503764-0301",
   "family": "Pico-Lock 1.00",
+  "category": "Wire-to-board",
   "pitch_mm": 1.0,
   "terminals": [
    {
@@ -55,8 +57,8 @@
    }
   ],
   "mates": "503763",
-  "thumb": "cs-b9f167e1-iso.png",
   "image": "cs-b9f167e1.png",
+  "thumb": "cs-b9f167e1-iso.png",
   "image_size": [
    640,
    472
@@ -84,6 +86,7 @@
   "maker": "Molex",
   "part": "503764-0401",
   "family": "Pico-Lock 1.00",
+  "category": "Wire-to-board",
   "pitch_mm": 1.0,
   "terminals": [
    {
@@ -96,8 +99,8 @@
    }
   ],
   "mates": "503763",
-  "thumb": "cs-8634b461-iso.png",
   "image": "cs-8634b461.png",
+  "thumb": "cs-8634b461-iso.png",
   "image_size": [
    640,
    424
@@ -129,6 +132,7 @@
   "maker": "Molex",
   "part": "503764-0501",
   "family": "Pico-Lock 1.00",
+  "category": "Wire-to-board",
   "pitch_mm": 1.0,
   "terminals": [
    {
@@ -141,8 +145,8 @@
    }
   ],
   "mates": "503763",
-  "thumb": "cs-0452e5bb-iso.png",
   "image": "cs-0452e5bb.png",
+  "thumb": "cs-0452e5bb-iso.png",
   "image_size": [
    640,
    385
@@ -178,6 +182,7 @@
   "maker": "Molex",
   "part": "503764-0601",
   "family": "Pico-Lock 1.00",
+  "category": "Wire-to-board",
   "pitch_mm": 1.0,
   "terminals": [
    {
@@ -190,8 +195,8 @@
    }
   ],
   "mates": "503763",
-  "thumb": "cs-6bc3b5bc-iso.png",
   "image": "cs-6bc3b5bc.png",
+  "thumb": "cs-6bc3b5bc-iso.png",
   "image_size": [
    640,
    355
@@ -231,6 +236,7 @@
   "maker": "Molex",
   "part": "504051-0701",
   "family": "Pico-Lock 1.50",
+  "category": "Wire-to-board",
   "pitch_mm": 1.5,
   "terminals": [
    {
@@ -249,8 +255,8 @@
    }
   ],
   "mates": "504050",
-  "thumb": "cs-68d83ca2-iso.png",
   "image": "cs-68d83ca2.png",
+  "thumb": "cs-68d83ca2-iso.png",
   "image_size": [
    640,
    316
@@ -294,6 +300,7 @@
   "maker": "Molex",
   "part": "205341-0202",
   "family": "Pico-Lock 2.00",
+  "category": "Wire-to-board",
   "pitch_mm": 2.0,
   "terminals": [
    {
@@ -312,8 +319,8 @@
    }
   ],
   "mates": "205338",
-  "thumb": "cs-bec1d5ec-iso.png",
   "image": "cs-bec1d5ec.png",
+  "thumb": "cs-bec1d5ec-iso.png",
   "image_size": [
    596,
    640
@@ -337,6 +344,7 @@
   "maker": "Molex",
   "part": "205341-0206",
   "family": "Pico-Lock 2.00",
+  "category": "Wire-to-board",
   "pitch_mm": 2.0,
   "terminals": [
    {
@@ -355,8 +363,8 @@
    }
   ],
   "mates": "205338",
-  "thumb": "cs-0f3be9ee-iso.png",
   "image": "cs-0f3be9ee.png",
+  "thumb": "cs-0f3be9ee-iso.png",
   "image_size": [
    640,
    383
@@ -396,6 +404,7 @@
   "maker": "Molex",
   "part": "214525-2021",
   "family": "Micro-Lock Plus 1.25",
+  "category": "Wire-to-board",
   "pitch_mm": 1.25,
   "terminals": [
    {
@@ -407,8 +416,8 @@
    }
   ],
   "mates": "204532 / 505565",
-  "thumb": "cs-a8970112-iso.png",
   "image": "cs-a8970112.png",
+  "thumb": "cs-a8970112-iso.png",
   "image_size": [
    355,
    640
@@ -432,6 +441,7 @@
   "maker": "Molex",
   "part": "214525-2031",
   "family": "Micro-Lock Plus 1.25",
+  "category": "Wire-to-board",
   "pitch_mm": 1.25,
   "terminals": [
    {
@@ -443,8 +453,8 @@
    }
   ],
   "mates": "204532 / 505565",
-  "thumb": "cs-7937f936-iso.png",
   "image": "cs-7937f936.png",
+  "thumb": "cs-7937f936-iso.png",
   "image_size": [
    409,
    640
@@ -472,6 +482,7 @@
   "maker": "Molex",
   "part": "505565-0201",
   "family": "Micro-Lock Plus 1.25",
+  "category": "Wire-to-board",
   "pitch_mm": 1.25,
   "terminals": [
    {
@@ -483,8 +494,8 @@
    }
   ],
   "mates": "214525 / 505567 / 505568",
-  "thumb": "cs-5074e47f-iso.png",
   "image": "cs-5074e47f.png",
+  "thumb": "cs-5074e47f-iso.png",
   "image_size": [
    487,
    640
@@ -508,6 +519,7 @@
   "maker": "Molex",
   "part": "505565-0301",
   "family": "Micro-Lock Plus 1.25",
+  "category": "Wire-to-board",
   "pitch_mm": 1.25,
   "terminals": [
    {
@@ -519,8 +531,8 @@
    }
   ],
   "mates": "214525 / 505567 / 505568",
-  "thumb": "cs-49ef4ebb-iso.png",
   "image": "cs-49ef4ebb.png",
+  "thumb": "cs-49ef4ebb-iso.png",
   "image_size": [
    607,
    640
@@ -548,6 +560,7 @@
   "maker": "Harwin",
   "part": "G125-2042696L0",
   "family": "Gecko G125",
+  "category": "Wire-to-board",
   "rows": 2,
   "pitch_mm": 1.25,
   "row_pitch_mm": 1.25,
@@ -566,8 +579,8 @@
     "strip_mm": 1.6
    }
   ],
-  "thumb": "cs-a531963f-iso.png",
   "image": "cs-a531963f.png",
+  "thumb": "cs-a531963f-iso.png",
   "image_size": [
    640,
    210
@@ -687,6 +700,7 @@
   "maker": "Harwin",
   "part": "G125-2242696F5",
   "family": "Gecko G125",
+  "category": "Wire-to-board",
   "rows": 2,
   "pitch_mm": 1.25,
   "row_pitch_mm": 1.25,
@@ -705,8 +719,8 @@
     "strip_mm": 1.6
    }
   ],
-  "thumb": "cs-39c904ad-iso.png",
   "image": "cs-39c904ad.png",
+  "thumb": "cs-39c904ad-iso.png",
   "image_size": [
    640,
    163
@@ -826,6 +840,7 @@
   "maker": "Harwin",
   "part": "G125-2043496L0",
   "family": "Gecko G125",
+  "category": "Wire-to-board",
   "rows": 2,
   "pitch_mm": 1.25,
   "row_pitch_mm": 1.25,
@@ -844,8 +859,8 @@
     "strip_mm": 1.6
    }
   ],
-  "thumb": "cs-e5e128c5-iso.png",
   "image": "cs-e5e128c5.png",
+  "thumb": "cs-e5e128c5-iso.png",
   "image_size": [
    640,
    178
@@ -997,6 +1012,7 @@
   "maker": "Harwin",
   "part": "G125-2045096L0",
   "family": "Gecko G125",
+  "category": "Wire-to-board",
   "rows": 2,
   "pitch_mm": 1.25,
   "row_pitch_mm": 1.25,
@@ -1015,8 +1031,8 @@
     "strip_mm": 1.6
    }
   ],
-  "thumb": "cs-e1aaeff0-iso.png",
   "image": "cs-e1aaeff0.png",
+  "thumb": "cs-e1aaeff0-iso.png",
   "image_size": [
    640,
    143
@@ -1231,6 +1247,7 @@
   "pincount": 4,
   "maker": "Samtec",
   "family": "AcceleRate",
+  "category": "Cable assemblies",
   "mates": "AMF6-02-S-RA-TR",
   "prebuilt": true,
   "note": "Bought as a finished cable assembly; its part number is not known yet.",
@@ -1247,6 +1264,7 @@
   "maker": "Samtec",
   "part": "ARC6-08-xx.x-LU-LU-3-1",
   "family": "AcceleRate",
+  "category": "Cable assemblies",
   "rows": 2,
   "pitch_mm": 0.635,
   "row_pitch_mm": 2.0,
@@ -1392,8 +1410,8 @@
    26
   ],
   "cable_type": "twinax, 100 ohm, 34 AWG",
-  "thumb": "cs-2502ea23-iso.png",
   "image": "cs-2502ea23.png",
+  "thumb": "cs-2502ea23-iso.png",
   "image_size": [
    640,
    421
@@ -1510,7 +1528,9 @@
   "id": "cs-b7aea173",
   "model": "MMCX, right angle",
   "pincount": 1,
-  "family": "RF coax",
+  "family": "MMCX",
+  "category": "RF coaxial",
+  "note": "No part number: the generic connector of the MOVE-IIIa design, shown by its photo. The W\u00fcrth parts beside it say what to order.",
   "image": "cs-b7aea173.png",
   "image_size": [
    274,
@@ -1521,7 +1541,9 @@
   "id": "cs-5ab04926",
   "model": "MMCX, straight",
   "pincount": 1,
-  "family": "RF coax",
+  "family": "MMCX",
+  "category": "RF coaxial",
+  "note": "No part number: the generic connector of the MOVE-IIIa design, shown by its photo. The W\u00fcrth parts beside it say what to order.",
   "image": "cs-5ab04926.png",
   "image_size": [
    277,
@@ -1532,7 +1554,9 @@
   "id": "cs-e8944dec",
   "model": "MCX, right angle",
   "pincount": 1,
-  "family": "RF coax",
+  "family": "MCX",
+  "category": "RF coaxial",
+  "note": "No part number: the generic connector of the MOVE-IIIa design, shown by its photo. The W\u00fcrth parts beside it say what to order.",
   "image": "cs-e8944dec.png",
   "image_size": [
    288,
@@ -1543,7 +1567,9 @@
   "id": "cs-edd06fbe",
   "model": "MCX, straight",
   "pincount": 1,
-  "family": "RF coax",
+  "family": "MCX",
+  "category": "RF coaxial",
+  "note": "No part number: the generic connector of the MOVE-IIIa design, shown by its photo. The W\u00fcrth parts beside it say what to order.",
   "image": "cs-edd06fbe.png",
   "image_size": [
    403,
@@ -1554,7 +1580,9 @@
   "id": "cs-71554b88",
   "model": "UMRF",
   "pincount": 1,
-  "family": "RF coax",
+  "family": "UMRF",
+  "category": "RF coaxial",
+  "note": "No part number: the generic connector of the MOVE-IIIa design, shown by its photo. The W\u00fcrth parts beside it say what to order.",
   "image": "cs-71554b88.png",
   "image_size": [
    289,
@@ -1567,10 +1595,11 @@
   "pincount": 1,
   "gender": "female",
   "family": "Dupont 2.54",
+  "category": "Wire-to-board",
   "pitch_mm": 2.54,
   "note": "Generic jumper-wire housing; made by many, so no part number.",
-  "thumb": "dupont-f-1x1-iso.png",
   "image": "dupont-f-1x1.png",
+  "thumb": "dupont-f-1x1-iso.png",
   "image_size": [
    164,
    640
@@ -1589,10 +1618,11 @@
   "pincount": 2,
   "gender": "female",
   "family": "Dupont 2.54",
+  "category": "Wire-to-board",
   "pitch_mm": 2.54,
   "note": "Generic jumper-wire housing; made by many, so no part number.",
-  "thumb": "dupont-f-1x2-iso.png",
   "image": "dupont-f-1x2.png",
+  "thumb": "dupont-f-1x2-iso.png",
   "image_size": [
    269,
    640
@@ -1615,10 +1645,11 @@
   "pincount": 3,
   "gender": "female",
   "family": "Dupont 2.54",
+  "category": "Wire-to-board",
   "pitch_mm": 2.54,
   "note": "Generic jumper-wire housing; made by many, so no part number.",
-  "thumb": "dupont-f-1x3-iso.png",
   "image": "dupont-f-1x3.png",
+  "thumb": "dupont-f-1x3-iso.png",
   "image_size": [
    375,
    640
@@ -1645,10 +1676,11 @@
   "pincount": 4,
   "gender": "female",
   "family": "Dupont 2.54",
+  "category": "Wire-to-board",
   "pitch_mm": 2.54,
   "note": "Generic jumper-wire housing; made by many, so no part number.",
-  "thumb": "dupont-f-1x4-iso.png",
   "image": "dupont-f-1x4.png",
+  "thumb": "dupont-f-1x4-iso.png",
   "image_size": [
    480,
    640
@@ -1679,10 +1711,11 @@
   "pincount": 5,
   "gender": "female",
   "family": "Dupont 2.54",
+  "category": "Wire-to-board",
   "pitch_mm": 2.54,
   "note": "Generic jumper-wire housing; made by many, so no part number.",
-  "thumb": "dupont-f-1x5-iso.png",
   "image": "dupont-f-1x5.png",
+  "thumb": "dupont-f-1x5-iso.png",
   "image_size": [
    586,
    640
@@ -1717,10 +1750,11 @@
   "pincount": 6,
   "gender": "female",
   "family": "Dupont 2.54",
+  "category": "Wire-to-board",
   "pitch_mm": 2.54,
   "note": "Generic jumper-wire housing; made by many, so no part number.",
-  "thumb": "dupont-f-1x6-iso.png",
   "image": "dupont-f-1x6.png",
+  "thumb": "dupont-f-1x6-iso.png",
   "image_size": [
    640,
    593
@@ -1759,10 +1793,11 @@
   "pincount": 8,
   "gender": "female",
   "family": "Dupont 2.54",
+  "category": "Wire-to-board",
   "pitch_mm": 2.54,
   "note": "Generic jumper-wire housing; made by many, so no part number.",
-  "thumb": "dupont-f-1x8-iso.png",
   "image": "dupont-f-1x8.png",
+  "thumb": "dupont-f-1x8-iso.png",
   "image_size": [
    640,
    459
@@ -1809,10 +1844,11 @@
   "pincount": 10,
   "gender": "female",
   "family": "Dupont 2.54",
+  "category": "Wire-to-board",
   "pitch_mm": 2.54,
   "note": "Generic jumper-wire housing; made by many, so no part number.",
-  "thumb": "dupont-f-1x10-iso.png",
   "image": "dupont-f-1x10.png",
+  "thumb": "dupont-f-1x10-iso.png",
   "image_size": [
    640,
    379
@@ -1867,10 +1903,11 @@
   "pincount": 1,
   "gender": "male",
   "family": "Dupont 2.54",
+  "category": "Wire-to-board",
   "pitch_mm": 2.54,
   "note": "Generic jumper-wire housing; made by many, so no part number.",
-  "thumb": "dupont-m-1x1-iso.png",
   "image": "dupont-m-1x1.png",
+  "thumb": "dupont-m-1x1-iso.png",
   "image_size": [
    132,
    640
@@ -1889,10 +1926,11 @@
   "pincount": 2,
   "gender": "male",
   "family": "Dupont 2.54",
+  "category": "Wire-to-board",
   "pitch_mm": 2.54,
   "note": "Generic jumper-wire housing; made by many, so no part number.",
-  "thumb": "dupont-m-1x2-iso.png",
   "image": "dupont-m-1x2.png",
+  "thumb": "dupont-m-1x2-iso.png",
   "image_size": [
    206,
    640
@@ -1915,10 +1953,11 @@
   "pincount": 3,
   "gender": "male",
   "family": "Dupont 2.54",
+  "category": "Wire-to-board",
   "pitch_mm": 2.54,
   "note": "Generic jumper-wire housing; made by many, so no part number.",
-  "thumb": "dupont-m-1x3-iso.png",
   "image": "dupont-m-1x3.png",
+  "thumb": "dupont-m-1x3-iso.png",
   "image_size": [
    280,
    640
@@ -1945,10 +1984,11 @@
   "pincount": 4,
   "gender": "male",
   "family": "Dupont 2.54",
+  "category": "Wire-to-board",
   "pitch_mm": 2.54,
   "note": "Generic jumper-wire housing; made by many, so no part number.",
-  "thumb": "dupont-m-1x4-iso.png",
   "image": "dupont-m-1x4.png",
+  "thumb": "dupont-m-1x4-iso.png",
   "image_size": [
    354,
    640
@@ -1979,10 +2019,11 @@
   "pincount": 5,
   "gender": "male",
   "family": "Dupont 2.54",
+  "category": "Wire-to-board",
   "pitch_mm": 2.54,
   "note": "Generic jumper-wire housing; made by many, so no part number.",
-  "thumb": "dupont-m-1x5-iso.png",
   "image": "dupont-m-1x5.png",
+  "thumb": "dupont-m-1x5-iso.png",
   "image_size": [
    428,
    640
@@ -2017,10 +2058,11 @@
   "pincount": 6,
   "gender": "male",
   "family": "Dupont 2.54",
+  "category": "Wire-to-board",
   "pitch_mm": 2.54,
   "note": "Generic jumper-wire housing; made by many, so no part number.",
-  "thumb": "dupont-m-1x6-iso.png",
   "image": "dupont-m-1x6.png",
+  "thumb": "dupont-m-1x6-iso.png",
   "image_size": [
    502,
    640
@@ -2059,10 +2101,11 @@
   "pincount": 8,
   "gender": "male",
   "family": "Dupont 2.54",
+  "category": "Wire-to-board",
   "pitch_mm": 2.54,
   "note": "Generic jumper-wire housing; made by many, so no part number.",
-  "thumb": "dupont-m-1x8-iso.png",
   "image": "dupont-m-1x8.png",
+  "thumb": "dupont-m-1x8-iso.png",
   "image_size": [
    640,
    631
@@ -2109,10 +2152,11 @@
   "pincount": 10,
   "gender": "male",
   "family": "Dupont 2.54",
+  "category": "Wire-to-board",
   "pitch_mm": 2.54,
   "note": "Generic jumper-wire housing; made by many, so no part number.",
-  "thumb": "dupont-m-1x10-iso.png",
   "image": "dupont-m-1x10.png",
+  "thumb": "dupont-m-1x10-iso.png",
   "image_size": [
    640,
    516
@@ -2167,12 +2211,13 @@
   "pincount": 6,
   "gender": "female",
   "family": "Dupont 2.54",
+  "category": "Wire-to-board",
   "rows": 2,
   "pitch_mm": 2.54,
   "row_pitch_mm": 2.54,
   "note": "Generic jumper-wire housing, seen end on; made by many, so no part number.",
-  "thumb": "dupont-f-2x3-iso.png",
   "image": "dupont-f-2x3.png",
+  "thumb": "dupont-f-2x3-iso.png",
   "image_size": [
    640,
    446
@@ -2211,12 +2256,13 @@
   "pincount": 8,
   "gender": "female",
   "family": "Dupont 2.54",
+  "category": "Wire-to-board",
   "rows": 2,
   "pitch_mm": 2.54,
   "row_pitch_mm": 2.54,
   "note": "Generic jumper-wire housing, seen end on; made by many, so no part number.",
-  "thumb": "dupont-f-2x4-iso.png",
   "image": "dupont-f-2x4.png",
+  "thumb": "dupont-f-2x4-iso.png",
   "image_size": [
    640,
    349
@@ -2263,12 +2309,13 @@
   "pincount": 10,
   "gender": "female",
   "family": "Dupont 2.54",
+  "category": "Wire-to-board",
   "rows": 2,
   "pitch_mm": 2.54,
   "row_pitch_mm": 2.54,
   "note": "Generic jumper-wire housing, seen end on; made by many, so no part number.",
-  "thumb": "dupont-f-2x5-iso.png",
   "image": "dupont-f-2x5.png",
+  "thumb": "dupont-f-2x5-iso.png",
   "image_size": [
    640,
    291
@@ -2323,12 +2370,13 @@
   "pincount": 6,
   "gender": "male",
   "family": "Dupont 2.54",
+  "category": "Wire-to-board",
   "rows": 2,
   "pitch_mm": 2.54,
   "row_pitch_mm": 2.54,
   "note": "Generic jumper-wire housing, seen end on; made by many, so no part number.",
-  "thumb": "dupont-m-2x3-iso.png",
   "image": "dupont-m-2x3.png",
+  "thumb": "dupont-m-2x3-iso.png",
   "image_size": [
    640,
    446
@@ -2367,12 +2415,13 @@
   "pincount": 8,
   "gender": "male",
   "family": "Dupont 2.54",
+  "category": "Wire-to-board",
   "rows": 2,
   "pitch_mm": 2.54,
   "row_pitch_mm": 2.54,
   "note": "Generic jumper-wire housing, seen end on; made by many, so no part number.",
-  "thumb": "dupont-m-2x4-iso.png",
   "image": "dupont-m-2x4.png",
+  "thumb": "dupont-m-2x4-iso.png",
   "image_size": [
    640,
    349
@@ -2419,12 +2468,13 @@
   "pincount": 10,
   "gender": "male",
   "family": "Dupont 2.54",
+  "category": "Wire-to-board",
   "rows": 2,
   "pitch_mm": 2.54,
   "row_pitch_mm": 2.54,
   "note": "Generic jumper-wire housing, seen end on; made by many, so no part number.",
-  "thumb": "dupont-m-2x5-iso.png",
   "image": "dupont-m-2x5.png",
+  "thumb": "dupont-m-2x5-iso.png",
   "image_size": [
    640,
    291
@@ -2480,6 +2530,7 @@
   "maker": "JST",
   "part": "SHR-02V-S-B",
   "family": "JST SH 1.0",
+  "category": "Wire-to-board",
   "pitch_mm": 1,
   "terminals": [
    {
@@ -2492,8 +2543,8 @@
   ],
   "mates": "SM02B-SRSS-TB (side) / BM02B-SRSS-TB (top)",
   "note": "Picture made from the maker's 5-circuit model, with the middle repeated or cut by whole pitches. Without the ears: SHR-02V-S. AWG 32-28.",
-  "thumb": "jst-sh-02-iso.png",
   "image": "jst-sh-02.png",
+  "thumb": "jst-sh-02-iso.png",
   "image_size": [
    640,
    640
@@ -2517,6 +2568,7 @@
   "maker": "JST",
   "part": "SHR-03V-S-B",
   "family": "JST SH 1.0",
+  "category": "Wire-to-board",
   "pitch_mm": 1,
   "terminals": [
    {
@@ -2529,8 +2581,8 @@
   ],
   "mates": "SM03B-SRSS-TB (side) / BM03B-SRSS-TB (top)",
   "note": "Picture made from the maker's 5-circuit model, with the middle repeated or cut by whole pitches. Without the ears: SHR-03V-S. AWG 32-28.",
-  "thumb": "jst-sh-03-iso.png",
   "image": "jst-sh-03.png",
+  "thumb": "jst-sh-03-iso.png",
   "image_size": [
    640,
    543
@@ -2558,6 +2610,7 @@
   "maker": "JST",
   "part": "SHR-04V-S-B",
   "family": "JST SH 1.0",
+  "category": "Wire-to-board",
   "pitch_mm": 1,
   "terminals": [
    {
@@ -2570,8 +2623,8 @@
   ],
   "mates": "SM04B-SRSS-TB (side) / BM04B-SRSS-TB (top)",
   "note": "Picture made from the maker's 5-circuit model, with the middle repeated or cut by whole pitches. Without the ears: SHR-04V-S. AWG 32-28.",
-  "thumb": "jst-sh-04-iso.png",
   "image": "jst-sh-04.png",
+  "thumb": "jst-sh-04-iso.png",
   "image_size": [
    640,
    474
@@ -2603,6 +2656,7 @@
   "maker": "JST",
   "part": "SHR-05V-S-B",
   "family": "JST SH 1.0",
+  "category": "Wire-to-board",
   "pitch_mm": 1,
   "terminals": [
    {
@@ -2615,8 +2669,8 @@
   ],
   "mates": "SM05B-SRSS-TB (side) / BM05B-SRSS-TB (top)",
   "note": "Without the ears: SHR-05V-S. AWG 32-28.",
-  "thumb": "jst-sh-05-iso.png",
   "image": "jst-sh-05.png",
+  "thumb": "jst-sh-05-iso.png",
   "image_size": [
    640,
    422
@@ -2652,6 +2706,7 @@
   "maker": "JST",
   "part": "SHR-06V-S-B",
   "family": "JST SH 1.0",
+  "category": "Wire-to-board",
   "pitch_mm": 1,
   "terminals": [
    {
@@ -2664,8 +2719,8 @@
   ],
   "mates": "SM06B-SRSS-TB (side) / BM06B-SRSS-TB (top)",
   "note": "Picture made from the maker's 5-circuit model, with the middle repeated or cut by whole pitches. Without the ears: SHR-06V-S. AWG 32-28.",
-  "thumb": "jst-sh-06-iso.png",
   "image": "jst-sh-06.png",
+  "thumb": "jst-sh-06-iso.png",
   "image_size": [
    640,
    381
@@ -2705,6 +2760,7 @@
   "maker": "JST",
   "part": "SHR-07V-S-B",
   "family": "JST SH 1.0",
+  "category": "Wire-to-board",
   "pitch_mm": 1,
   "terminals": [
    {
@@ -2717,8 +2773,8 @@
   ],
   "mates": "SM07B-SRSS-TB (side) / BM07B-SRSS-TB (top)",
   "note": "Picture made from the maker's 5-circuit model, with the middle repeated or cut by whole pitches. Without the ears: SHR-07V-S. AWG 32-28.",
-  "thumb": "jst-sh-07-iso.png",
   "image": "jst-sh-07.png",
+  "thumb": "jst-sh-07-iso.png",
   "image_size": [
    640,
    349
@@ -2762,6 +2818,7 @@
   "maker": "JST",
   "part": "SHR-08V-S-B",
   "family": "JST SH 1.0",
+  "category": "Wire-to-board",
   "pitch_mm": 1,
   "terminals": [
    {
@@ -2774,8 +2831,8 @@
   ],
   "mates": "SM08B-SRSS-TB (side) / BM08B-SRSS-TB (top)",
   "note": "Picture made from the maker's 5-circuit model, with the middle repeated or cut by whole pitches. Without the ears: SHR-08V-S. AWG 32-28.",
-  "thumb": "jst-sh-08-iso.png",
   "image": "jst-sh-08.png",
+  "thumb": "jst-sh-08-iso.png",
   "image_size": [
    640,
    323
@@ -2823,6 +2880,7 @@
   "maker": "JST",
   "part": "SHR-09V-S-B",
   "family": "JST SH 1.0",
+  "category": "Wire-to-board",
   "pitch_mm": 1,
   "terminals": [
    {
@@ -2835,8 +2893,8 @@
   ],
   "mates": "SM09B-SRSS-TB (side) / BM09B-SRSS-TB (top)",
   "note": "Picture made from the maker's 5-circuit model, with the middle repeated or cut by whole pitches. Without the ears: SHR-09V-S. AWG 32-28.",
-  "thumb": "jst-sh-09-iso.png",
   "image": "jst-sh-09.png",
+  "thumb": "jst-sh-09-iso.png",
   "image_size": [
    640,
    301
@@ -2888,6 +2946,7 @@
   "maker": "JST",
   "part": "SHR-10V-S-B",
   "family": "JST SH 1.0",
+  "category": "Wire-to-board",
   "pitch_mm": 1,
   "terminals": [
    {
@@ -2900,8 +2959,8 @@
   ],
   "mates": "SM10B-SRSS-TB (side) / BM10B-SRSS-TB (top)",
   "note": "Picture made from the maker's 5-circuit model, with the middle repeated or cut by whole pitches. Without the ears: SHR-10V-S. AWG 32-28.",
-  "thumb": "jst-sh-10-iso.png",
   "image": "jst-sh-10.png",
+  "thumb": "jst-sh-10-iso.png",
   "image_size": [
    640,
    282
@@ -2957,6 +3016,7 @@
   "maker": "JST",
   "part": "GHR-02V-S",
   "family": "JST GH 1.25",
+  "category": "Wire-to-board",
   "pitch_mm": 1.25,
   "terminals": [
    {
@@ -2969,8 +3029,8 @@
   ],
   "mates": "SM02B-GHS-TB (side) / BM02B-GHS-TBT (top)",
   "note": "Seen from the latch side. Locking; AWG 30-26. Does not mate with Molex PicoBlade (also 1.25 mm).",
-  "thumb": "jst-gh-02-iso.png",
   "image": "jst-gh-02.png",
+  "thumb": "jst-gh-02-iso.png",
   "image_size": [
    441,
    640
@@ -2994,6 +3054,7 @@
   "maker": "JST",
   "part": "GHR-03V-S",
   "family": "JST GH 1.25",
+  "category": "Wire-to-board",
   "pitch_mm": 1.25,
   "terminals": [
    {
@@ -3006,8 +3067,8 @@
   ],
   "mates": "SM03B-GHS-TB (side) / BM03B-GHS-TBT (top)",
   "note": "Seen from the latch side. Locking; AWG 30-26. Does not mate with Molex PicoBlade (also 1.25 mm).",
-  "thumb": "jst-gh-03-iso.png",
   "image": "jst-gh-03.png",
+  "thumb": "jst-gh-03-iso.png",
   "image_size": [
    569,
    640
@@ -3035,6 +3096,7 @@
   "maker": "JST",
   "part": "GHR-04V-S",
   "family": "JST GH 1.25",
+  "category": "Wire-to-board",
   "pitch_mm": 1.25,
   "terminals": [
    {
@@ -3047,8 +3109,8 @@
   ],
   "mates": "SM04B-GHS-TB (side) / BM04B-GHS-TBT (top)",
   "note": "Seen from the latch side. Locking; AWG 30-26. Does not mate with Molex PicoBlade (also 1.25 mm).",
-  "thumb": "jst-gh-04-iso.png",
   "image": "jst-gh-04.png",
+  "thumb": "jst-gh-04-iso.png",
   "image_size": [
    640,
    589
@@ -3080,6 +3142,7 @@
   "maker": "JST",
   "part": "GHR-05V-S",
   "family": "JST GH 1.25",
+  "category": "Wire-to-board",
   "pitch_mm": 1.25,
   "terminals": [
    {
@@ -3092,8 +3155,8 @@
   ],
   "mates": "SM05B-GHS-TB (side) / BM05B-GHS-TBT (top)",
   "note": "Picture made from the maker's 6-circuit model, with the middle repeated or cut by whole pitches. Seen from the latch side. Locking; AWG 30-26. Does not mate with Molex PicoBlade (also 1.25 mm).",
-  "thumb": "jst-gh-05-iso.png",
   "image": "jst-gh-05.png",
+  "thumb": "jst-gh-05-iso.png",
   "image_size": [
    640,
    500
@@ -3129,6 +3192,7 @@
   "maker": "JST",
   "part": "GHR-06V-S",
   "family": "JST GH 1.25",
+  "category": "Wire-to-board",
   "pitch_mm": 1.25,
   "terminals": [
    {
@@ -3141,8 +3205,8 @@
   ],
   "mates": "SM06B-GHS-TB (side) / BM06B-GHS-TBT (top)",
   "note": "Seen from the latch side. Locking; AWG 30-26. Does not mate with Molex PicoBlade (also 1.25 mm).",
-  "thumb": "jst-gh-06-iso.png",
   "image": "jst-gh-06.png",
+  "thumb": "jst-gh-06-iso.png",
   "image_size": [
    640,
    437
@@ -3182,6 +3246,7 @@
   "maker": "JST",
   "part": "GHR-07V-S",
   "family": "JST GH 1.25",
+  "category": "Wire-to-board",
   "pitch_mm": 1.25,
   "terminals": [
    {
@@ -3194,8 +3259,8 @@
   ],
   "mates": "SM07B-GHS-TB (side) / BM07B-GHS-TBT (top)",
   "note": "Picture made from the maker's 6-circuit model, with the middle repeated or cut by whole pitches. Seen from the latch side. Locking; AWG 30-26. Does not mate with Molex PicoBlade (also 1.25 mm).",
-  "thumb": "jst-gh-07-iso.png",
   "image": "jst-gh-07.png",
+  "thumb": "jst-gh-07-iso.png",
   "image_size": [
    640,
    390
@@ -3239,6 +3304,7 @@
   "maker": "JST",
   "part": "GHR-08V-S",
   "family": "JST GH 1.25",
+  "category": "Wire-to-board",
   "pitch_mm": 1.25,
   "terminals": [
    {
@@ -3251,8 +3317,8 @@
   ],
   "mates": "SM08B-GHS-TB (side) / BM08B-GHS-TBT (top)",
   "note": "Picture made from the maker's 6-circuit model, with the middle repeated or cut by whole pitches. Seen from the latch side. Locking; AWG 30-26. Does not mate with Molex PicoBlade (also 1.25 mm).",
-  "thumb": "jst-gh-08-iso.png",
   "image": "jst-gh-08.png",
+  "thumb": "jst-gh-08-iso.png",
   "image_size": [
    640,
    353
@@ -3300,6 +3366,7 @@
   "maker": "JST",
   "part": "GHR-09V-S",
   "family": "JST GH 1.25",
+  "category": "Wire-to-board",
   "pitch_mm": 1.25,
   "terminals": [
    {
@@ -3312,8 +3379,8 @@
   ],
   "mates": "SM09B-GHS-TB (side) / BM09B-GHS-TBT (top)",
   "note": "Picture made from the maker's 6-circuit model, with the middle repeated or cut by whole pitches. Seen from the latch side. Locking; AWG 30-26. Does not mate with Molex PicoBlade (also 1.25 mm).",
-  "thumb": "jst-gh-09-iso.png",
   "image": "jst-gh-09.png",
+  "thumb": "jst-gh-09-iso.png",
   "image_size": [
    640,
    323
@@ -3365,6 +3432,7 @@
   "maker": "JST",
   "part": "GHR-10V-S",
   "family": "JST GH 1.25",
+  "category": "Wire-to-board",
   "pitch_mm": 1.25,
   "terminals": [
    {
@@ -3377,8 +3445,8 @@
   ],
   "mates": "SM10B-GHS-TB (side) / BM10B-GHS-TBT (top)",
   "note": "Seen from the latch side. Locking; AWG 30-26. Does not mate with Molex PicoBlade (also 1.25 mm).",
-  "thumb": "jst-gh-10-iso.png",
   "image": "jst-gh-10.png",
+  "thumb": "jst-gh-10-iso.png",
   "image_size": [
    640,
    299
@@ -3434,6 +3502,7 @@
   "maker": "JST",
   "part": "ZHR-2",
   "family": "JST ZH 1.5",
+  "category": "Wire-to-board",
   "pitch_mm": 1.5,
   "terminals": [
    {
@@ -3453,8 +3522,8 @@
   ],
   "mates": "S2B-ZR (side) / B2B-ZR (top)",
   "note": "Circuit numbers are moulded on the housing; no latch. AWG 28-26 (SZH-002T) or 32-28 (SZH-003T).",
-  "thumb": "jst-zh-02-iso.png",
   "image": "jst-zh-02.png",
+  "thumb": "jst-zh-02-iso.png",
   "image_size": [
    604,
    640
@@ -3478,6 +3547,7 @@
   "maker": "JST",
   "part": "ZHR-3",
   "family": "JST ZH 1.5",
+  "category": "Wire-to-board",
   "pitch_mm": 1.5,
   "terminals": [
    {
@@ -3497,8 +3567,8 @@
   ],
   "mates": "S3B-ZR (side) / B3B-ZR (top)",
   "note": "Circuit numbers are moulded on the housing; no latch. AWG 28-26 (SZH-002T) or 32-28 (SZH-003T).",
-  "thumb": "jst-zh-03-iso.png",
   "image": "jst-zh-03.png",
+  "thumb": "jst-zh-03-iso.png",
   "image_size": [
    640,
    524
@@ -3526,6 +3596,7 @@
   "maker": "JST",
   "part": "ZHR-4",
   "family": "JST ZH 1.5",
+  "category": "Wire-to-board",
   "pitch_mm": 1.5,
   "terminals": [
    {
@@ -3545,8 +3616,8 @@
   ],
   "mates": "S4B-ZR (side) / B4B-ZR (top)",
   "note": "Circuit numbers are moulded on the housing; no latch. AWG 28-26 (SZH-002T) or 32-28 (SZH-003T).",
-  "thumb": "jst-zh-04-iso.png",
   "image": "jst-zh-04.png",
+  "thumb": "jst-zh-04-iso.png",
   "image_size": [
    640,
    431
@@ -3578,6 +3649,7 @@
   "maker": "JST",
   "part": "ZHR-5",
   "family": "JST ZH 1.5",
+  "category": "Wire-to-board",
   "pitch_mm": 1.5,
   "terminals": [
    {
@@ -3597,8 +3669,8 @@
   ],
   "mates": "S5B-ZR (side) / B5B-ZR (top)",
   "note": "Circuit numbers are moulded on the housing; no latch. AWG 28-26 (SZH-002T) or 32-28 (SZH-003T).",
-  "thumb": "jst-zh-05-iso.png",
   "image": "jst-zh-05.png",
+  "thumb": "jst-zh-05-iso.png",
   "image_size": [
    640,
    368
@@ -3634,6 +3706,7 @@
   "maker": "JST",
   "part": "ZHR-6",
   "family": "JST ZH 1.5",
+  "category": "Wire-to-board",
   "pitch_mm": 1.5,
   "terminals": [
    {
@@ -3653,8 +3726,8 @@
   ],
   "mates": "S6B-ZR (side) / B6B-ZR (top)",
   "note": "Circuit numbers are moulded on the housing; no latch. AWG 28-26 (SZH-002T) or 32-28 (SZH-003T).",
-  "thumb": "jst-zh-06-iso.png",
   "image": "jst-zh-06.png",
+  "thumb": "jst-zh-06-iso.png",
   "image_size": [
    640,
    324
@@ -3694,6 +3767,7 @@
   "maker": "JST",
   "part": "ZHR-7",
   "family": "JST ZH 1.5",
+  "category": "Wire-to-board",
   "pitch_mm": 1.5,
   "terminals": [
    {
@@ -3713,8 +3787,8 @@
   ],
   "mates": "S7B-ZR (side) / B7B-ZR (top)",
   "note": "Picture made from the maker's 6-circuit model, with the middle repeated or cut by whole pitches. Circuit numbers are moulded on the housing; no latch. AWG 28-26 (SZH-002T) or 32-28 (SZH-003T).",
-  "thumb": "jst-zh-07-iso.png",
   "image": "jst-zh-07.png",
+  "thumb": "jst-zh-07-iso.png",
   "image_size": [
    640,
    291
@@ -3758,6 +3832,7 @@
   "maker": "JST",
   "part": "ZHR-8",
   "family": "JST ZH 1.5",
+  "category": "Wire-to-board",
   "pitch_mm": 1.5,
   "terminals": [
    {
@@ -3777,8 +3852,8 @@
   ],
   "mates": "S8B-ZR (side) / B8B-ZR (top)",
   "note": "Picture made from the maker's 6-circuit model, with the middle repeated or cut by whole pitches. Circuit numbers are moulded on the housing; no latch. AWG 28-26 (SZH-002T) or 32-28 (SZH-003T).",
-  "thumb": "jst-zh-08-iso.png",
   "image": "jst-zh-08.png",
+  "thumb": "jst-zh-08-iso.png",
   "image_size": [
    640,
    265
@@ -3826,6 +3901,7 @@
   "maker": "JST",
   "part": "ZHR-9",
   "family": "JST ZH 1.5",
+  "category": "Wire-to-board",
   "pitch_mm": 1.5,
   "terminals": [
    {
@@ -3845,8 +3921,8 @@
   ],
   "mates": "S9B-ZR (side) / B9B-ZR (top)",
   "note": "Picture made from the maker's 6-circuit model, with the middle repeated or cut by whole pitches. Circuit numbers are moulded on the housing; no latch. AWG 28-26 (SZH-002T) or 32-28 (SZH-003T).",
-  "thumb": "jst-zh-09-iso.png",
   "image": "jst-zh-09.png",
+  "thumb": "jst-zh-09-iso.png",
   "image_size": [
    640,
    244
@@ -3898,6 +3974,7 @@
   "maker": "JST",
   "part": "ZHR-10",
   "family": "JST ZH 1.5",
+  "category": "Wire-to-board",
   "pitch_mm": 1.5,
   "terminals": [
    {
@@ -3917,8 +3994,8 @@
   ],
   "mates": "S10B-ZR (side) / B10B-ZR (top)",
   "note": "Circuit numbers are moulded on the housing; no latch. AWG 28-26 (SZH-002T) or 32-28 (SZH-003T).",
-  "thumb": "jst-zh-10-iso.png",
   "image": "jst-zh-10.png",
+  "thumb": "jst-zh-10-iso.png",
   "image_size": [
    640,
    227
@@ -3974,6 +4051,7 @@
   "maker": "JST",
   "part": "PHR-2",
   "family": "JST PH 2.0",
+  "category": "Wire-to-board",
   "pitch_mm": 2,
   "terminals": [
    {
@@ -3993,8 +4071,8 @@
   ],
   "mates": "S2B-PH-K-S (side) / B2B-PH-K-S (top)",
   "note": "The housing has no circuit-1 mark (the header has). AWG 30-24. Not the Grove connector, which is also 2.0 mm.",
-  "thumb": "jst-ph-02-iso.png",
   "image": "jst-ph-02.png",
+  "thumb": "jst-ph-02-iso.png",
   "image_size": [
    551,
    640
@@ -4018,6 +4096,7 @@
   "maker": "JST",
   "part": "PHR-3",
   "family": "JST PH 2.0",
+  "category": "Wire-to-board",
   "pitch_mm": 2,
   "terminals": [
    {
@@ -4037,8 +4116,8 @@
   ],
   "mates": "S3B-PH-K-S (side) / B3B-PH-K-S (top)",
   "note": "The housing has no circuit-1 mark (the header has). AWG 30-24. Not the Grove connector, which is also 2.0 mm.",
-  "thumb": "jst-ph-03-iso.png",
   "image": "jst-ph-03.png",
+  "thumb": "jst-ph-03-iso.png",
   "image_size": [
    640,
    569
@@ -4066,6 +4145,7 @@
   "maker": "JST",
   "part": "PHR-4",
   "family": "JST PH 2.0",
+  "category": "Wire-to-board",
   "pitch_mm": 2,
   "terminals": [
    {
@@ -4085,8 +4165,8 @@
   ],
   "mates": "S4B-PH-K-S (side) / B4B-PH-K-S (top)",
   "note": "The housing has no circuit-1 mark (the header has). AWG 30-24. Not the Grove connector, which is also 2.0 mm.",
-  "thumb": "jst-ph-04-iso.png",
   "image": "jst-ph-04.png",
+  "thumb": "jst-ph-04-iso.png",
   "image_size": [
    640,
    465
@@ -4118,6 +4198,7 @@
   "maker": "JST",
   "part": "PHR-5",
   "family": "JST PH 2.0",
+  "category": "Wire-to-board",
   "pitch_mm": 2,
   "terminals": [
    {
@@ -4137,8 +4218,8 @@
   ],
   "mates": "S5B-PH-K-S (side) / B5B-PH-K-S (top)",
   "note": "The housing has no circuit-1 mark (the header has). AWG 30-24. Not the Grove connector, which is also 2.0 mm.",
-  "thumb": "jst-ph-05-iso.png",
   "image": "jst-ph-05.png",
+  "thumb": "jst-ph-05-iso.png",
   "image_size": [
    640,
    396
@@ -4174,6 +4255,7 @@
   "maker": "JST",
   "part": "PHR-6",
   "family": "JST PH 2.0",
+  "category": "Wire-to-board",
   "pitch_mm": 2,
   "terminals": [
    {
@@ -4193,8 +4275,8 @@
   ],
   "mates": "S6B-PH-K-S (side) / B6B-PH-K-S (top)",
   "note": "The housing has no circuit-1 mark (the header has). AWG 30-24. Not the Grove connector, which is also 2.0 mm.",
-  "thumb": "jst-ph-06-iso.png",
   "image": "jst-ph-06.png",
+  "thumb": "jst-ph-06-iso.png",
   "image_size": [
    640,
    347
@@ -4234,6 +4316,7 @@
   "maker": "JST",
   "part": "PHR-7",
   "family": "JST PH 2.0",
+  "category": "Wire-to-board",
   "pitch_mm": 2,
   "terminals": [
    {
@@ -4253,8 +4336,8 @@
   ],
   "mates": "S7B-PH-K-S (side) / B7B-PH-K-S (top)",
   "note": "Picture made from the maker's 6-circuit model, with the middle repeated or cut by whole pitches. The housing has no circuit-1 mark (the header has). AWG 30-24. Not the Grove connector, which is also 2.0 mm.",
-  "thumb": "jst-ph-07-iso.png",
   "image": "jst-ph-07.png",
+  "thumb": "jst-ph-07-iso.png",
   "image_size": [
    640,
    310
@@ -4298,6 +4381,7 @@
   "maker": "JST",
   "part": "PHR-8",
   "family": "JST PH 2.0",
+  "category": "Wire-to-board",
   "pitch_mm": 2,
   "terminals": [
    {
@@ -4317,8 +4401,8 @@
   ],
   "mates": "S8B-PH-K-S (side) / B8B-PH-K-S (top)",
   "note": "Picture made from the maker's 6-circuit model, with the middle repeated or cut by whole pitches. The housing has no circuit-1 mark (the header has). AWG 30-24. Not the Grove connector, which is also 2.0 mm.",
-  "thumb": "jst-ph-08-iso.png",
   "image": "jst-ph-08.png",
+  "thumb": "jst-ph-08-iso.png",
   "image_size": [
    640,
    282
@@ -4366,6 +4450,7 @@
   "maker": "JST",
   "part": "PHR-9",
   "family": "JST PH 2.0",
+  "category": "Wire-to-board",
   "pitch_mm": 2,
   "terminals": [
    {
@@ -4385,8 +4470,8 @@
   ],
   "mates": "S9B-PH-K-S (side) / B9B-PH-K-S (top)",
   "note": "Picture made from the maker's 10-circuit model, with the middle repeated or cut by whole pitches. The housing has no circuit-1 mark (the header has). AWG 30-24. Not the Grove connector, which is also 2.0 mm.",
-  "thumb": "jst-ph-09-iso.png",
   "image": "jst-ph-09.png",
+  "thumb": "jst-ph-09-iso.png",
   "image_size": [
    640,
    259
@@ -4438,6 +4523,7 @@
   "maker": "JST",
   "part": "PHR-10",
   "family": "JST PH 2.0",
+  "category": "Wire-to-board",
   "pitch_mm": 2,
   "terminals": [
    {
@@ -4457,8 +4543,8 @@
   ],
   "mates": "S10B-PH-K-S (side) / B10B-PH-K-S (top)",
   "note": "The housing has no circuit-1 mark (the header has). AWG 30-24. Not the Grove connector, which is also 2.0 mm.",
-  "thumb": "jst-ph-10-iso.png",
   "image": "jst-ph-10.png",
+  "thumb": "jst-ph-10-iso.png",
   "image_size": [
    640,
    241
@@ -4514,6 +4600,7 @@
   "maker": "JST",
   "part": "SHR-04V-S",
   "family": "Qwiic / Grove",
+  "category": "Wire-to-board",
   "pitch_mm": 1.0,
   "terminals": [
    {
@@ -4538,8 +4625,8 @@
    "BU",
    "YE"
   ],
-  "thumb": "qwiic-iso.png",
   "image": "qwiic.png",
+  "thumb": "qwiic-iso.png",
   "image_size": [
    640,
    474
@@ -4570,6 +4657,7 @@
   "pincount": 4,
   "maker": "Seeed",
   "family": "Qwiic / Grove",
+  "category": "Wire-to-board",
   "pitch_mm": 2.0,
   "mates": "110990030 (vertical socket) / 110990037 (right angle)",
   "note": "Seeed publishes no drawing of the cable-end housing: this outline is approximate and which end is pin 1 is NOT verified. On a real cable the yellow wire is pin 1. Pins 1-2 are D/D, A/A, RX/TX or SCL/SDA by port type; pin 3 VCC, pin 4 GND. Bought as finished cables; does not mate with JST PH.",
@@ -4585,8 +4673,8 @@
    "RD",
    "BK"
   ],
-  "thumb": "grove-iso.png",
   "image": "grove.png",
+  "thumb": "grove-iso.png",
   "image_size": [
    640,
    640
@@ -4618,6 +4706,7 @@
   "maker": "Molex",
   "part": "51021-0200",
   "family": "PicoBlade 1.25",
+  "category": "Wire-to-board",
   "pitch_mm": 1.25,
   "terminals": [
    {
@@ -4639,8 +4728,8 @@
   ],
   "mates": "53048-0210 (right angle) / 53047-0210 (vertical)",
   "note": "Picture made from the maker's 4-circuit model, with the middle repeated or cut by whole pitches. Friction lock. A moulded 1 marks circuit 1. Does not mate with JST GH (also 1.25 mm).",
-  "thumb": "picoblade-02-iso.png",
   "image": "picoblade-02.png",
+  "thumb": "picoblade-02-iso.png",
   "image_size": [
    640,
    599
@@ -4664,6 +4753,7 @@
   "maker": "Molex",
   "part": "51021-0300",
   "family": "PicoBlade 1.25",
+  "category": "Wire-to-board",
   "pitch_mm": 1.25,
   "terminals": [
    {
@@ -4685,8 +4775,8 @@
   ],
   "mates": "53048-0310 (right angle) / 53047-0310 (vertical)",
   "note": "Friction lock. A moulded 1 marks circuit 1. Does not mate with JST GH (also 1.25 mm).",
-  "thumb": "picoblade-03-iso.png",
   "image": "picoblade-03.png",
+  "thumb": "picoblade-03-iso.png",
   "image_size": [
    640,
    476
@@ -4714,6 +4804,7 @@
   "maker": "Molex",
   "part": "51021-0400",
   "family": "PicoBlade 1.25",
+  "category": "Wire-to-board",
   "pitch_mm": 1.25,
   "terminals": [
    {
@@ -4735,8 +4826,8 @@
   ],
   "mates": "53048-0410 (right angle) / 53047-0410 (vertical)",
   "note": "Friction lock. A moulded 1 marks circuit 1. Does not mate with JST GH (also 1.25 mm).",
-  "thumb": "picoblade-04-iso.png",
   "image": "picoblade-04.png",
+  "thumb": "picoblade-04-iso.png",
   "image_size": [
    640,
    399
@@ -4768,6 +4859,7 @@
   "maker": "Molex",
   "part": "51021-0500",
   "family": "PicoBlade 1.25",
+  "category": "Wire-to-board",
   "pitch_mm": 1.25,
   "terminals": [
    {
@@ -4789,8 +4881,8 @@
   ],
   "mates": "53048-0510 (right angle) / 53047-0510 (vertical)",
   "note": "Friction lock. A moulded 1 marks circuit 1. Does not mate with JST GH (also 1.25 mm).",
-  "thumb": "picoblade-05-iso.png",
   "image": "picoblade-05.png",
+  "thumb": "picoblade-05-iso.png",
   "image_size": [
    640,
    345
@@ -4826,6 +4918,7 @@
   "maker": "Molex",
   "part": "51021-0600",
   "family": "PicoBlade 1.25",
+  "category": "Wire-to-board",
   "pitch_mm": 1.25,
   "terminals": [
    {
@@ -4847,8 +4940,8 @@
   ],
   "mates": "53048-0610 (right angle) / 53047-0610 (vertical)",
   "note": "Friction lock. A moulded 1 marks circuit 1. Does not mate with JST GH (also 1.25 mm).",
-  "thumb": "picoblade-06-iso.png",
   "image": "picoblade-06.png",
+  "thumb": "picoblade-06-iso.png",
   "image_size": [
    640,
    307
@@ -4888,6 +4981,7 @@
   "maker": "Molex",
   "part": "51021-0700",
   "family": "PicoBlade 1.25",
+  "category": "Wire-to-board",
   "pitch_mm": 1.25,
   "terminals": [
    {
@@ -4909,8 +5003,8 @@
   ],
   "mates": "53048-0710 (right angle) / 53047-0710 (vertical)",
   "note": "Friction lock. A moulded 1 marks circuit 1. Does not mate with JST GH (also 1.25 mm).",
-  "thumb": "picoblade-07-iso.png",
   "image": "picoblade-07.png",
+  "thumb": "picoblade-07-iso.png",
   "image_size": [
    640,
    277
@@ -4954,6 +5048,7 @@
   "maker": "Molex",
   "part": "51021-0800",
   "family": "PicoBlade 1.25",
+  "category": "Wire-to-board",
   "pitch_mm": 1.25,
   "terminals": [
    {
@@ -4975,8 +5070,8 @@
   ],
   "mates": "53048-0810 (right angle) / 53047-0810 (vertical)",
   "note": "Friction lock. A moulded 1 marks circuit 1. Does not mate with JST GH (also 1.25 mm).",
-  "thumb": "picoblade-08-iso.png",
   "image": "picoblade-08.png",
+  "thumb": "picoblade-08-iso.png",
   "image_size": [
    640,
    253
@@ -5024,6 +5119,7 @@
   "maker": "Molex",
   "part": "51021-0900",
   "family": "PicoBlade 1.25",
+  "category": "Wire-to-board",
   "pitch_mm": 1.25,
   "terminals": [
    {
@@ -5045,8 +5141,8 @@
   ],
   "mates": "53048-0910 (right angle) / 53047-0910 (vertical)",
   "note": "Friction lock. A moulded 1 marks circuit 1. Does not mate with JST GH (also 1.25 mm).",
-  "thumb": "picoblade-09-iso.png",
   "image": "picoblade-09.png",
+  "thumb": "picoblade-09-iso.png",
   "image_size": [
    640,
    235
@@ -5098,6 +5194,7 @@
   "maker": "Molex",
   "part": "51021-1000",
   "family": "PicoBlade 1.25",
+  "category": "Wire-to-board",
   "pitch_mm": 1.25,
   "terminals": [
    {
@@ -5119,8 +5216,8 @@
   ],
   "mates": "53048-1010 (right angle) / 53047-1010 (vertical)",
   "note": "Picture made from the maker's 9-circuit model, with the middle repeated or cut by whole pitches. Friction lock. A moulded 1 marks circuit 1. Does not mate with JST GH (also 1.25 mm).",
-  "thumb": "picoblade-10-iso.png",
   "image": "picoblade-10.png",
+  "thumb": "picoblade-10-iso.png",
   "image_size": [
    640,
    219
@@ -5166,6 +5263,3984 @@
    "10": [
     0.8589,
     0.4421
+   ]
+  }
+ },
+ {
+  "id": "we-66026021110320",
+  "model": "MMCX jack, straight, crimp, RG174/RG316/RG188",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "66026021110320",
+  "family": "MMCX",
+  "category": "RF coaxial",
+  "cables": "RG174/RG316/RG188",
+  "mates": "MMCX plug: W\u00fcrth PCB plugs 66014002121503 (straight), 66013002121501 (right angle), or the cable plugs here",
+  "note": "MMCX (IEC 61169-52): snap-on, 50 \u03a9, 500 mating cycles.",
+  "image": "we-66026021110320.png",
+  "thumb": "we-66026021110320-iso.png",
+  "image_size": [
+   233,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.5003,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-66026021110420",
+  "model": "MMCX jack, straight, crimp, RG178/RG196",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "66026021110420",
+  "family": "MMCX",
+  "category": "RF coaxial",
+  "cables": "RG178/RG196",
+  "mates": "MMCX plug: W\u00fcrth PCB plugs 66014002121503 (straight), 66013002121501 (right angle), or the cable plugs here",
+  "note": "Drawn from 66026021110320, which differs only in the cable it takes. MMCX (IEC 61169-52): snap-on, 50 \u03a9, 500 mating cycles.",
+  "image": "we-66026021110320.png",
+  "thumb": "we-66026021110320-iso.png",
+  "image_size": [
+   233,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.5003,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-66026021110620",
+  "model": "MMCX jack, straight, crimp, RG316 double braid",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "66026021110620",
+  "family": "MMCX",
+  "category": "RF coaxial",
+  "cables": "RG316 double braid",
+  "mates": "MMCX plug: W\u00fcrth PCB plugs 66014002121503 (straight), 66013002121501 (right angle), or the cable plugs here",
+  "note": "Drawn from 66026021110320, which differs only in the cable it takes. MMCX (IEC 61169-52): snap-on, 50 \u03a9, 500 mating cycles.",
+  "image": "we-66026021110320.png",
+  "thumb": "we-66026021110320-iso.png",
+  "image_size": [
+   233,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.5003,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-66029021110820",
+  "model": "MMCX jack, straight, solder, RG405 (.085\")",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "66029021110820",
+  "family": "MMCX",
+  "category": "RF coaxial",
+  "cables": "RG405 (.085\")",
+  "mates": "MMCX plug: W\u00fcrth PCB plugs 66014002121503 (straight), 66013002121501 (right angle), or the cable plugs here",
+  "note": "MMCX (IEC 61169-52): snap-on, 50 \u03a9, 500 mating cycles.",
+  "image": "we-66029021110820.png",
+  "thumb": "we-66029021110820-iso.png",
+  "image_size": [
+   249,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.4994,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-66026421110320",
+  "model": "MMCX jack, straight, bulkhead, crimp, RG174/RG316/RG188",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "66026421110320",
+  "family": "MMCX",
+  "category": "RF coaxial",
+  "cables": "RG174/RG316/RG188",
+  "mates": "MMCX plug: W\u00fcrth PCB plugs 66014002121503 (straight), 66013002121501 (right angle), or the cable plugs here",
+  "note": "MMCX (IEC 61169-52): snap-on, 50 \u03a9, 500 mating cycles.",
+  "image": "we-66026421110320.png",
+  "thumb": "we-66026421110320-iso.png",
+  "image_size": [
+   394,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.5004,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-66026421110420",
+  "model": "MMCX jack, straight, bulkhead, crimp, RG178/RG196",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "66026421110420",
+  "family": "MMCX",
+  "category": "RF coaxial",
+  "cables": "RG178/RG196",
+  "mates": "MMCX plug: W\u00fcrth PCB plugs 66014002121503 (straight), 66013002121501 (right angle), or the cable plugs here",
+  "note": "Drawn from 66026421110320, which differs only in the cable it takes. MMCX (IEC 61169-52): snap-on, 50 \u03a9, 500 mating cycles.",
+  "image": "we-66026421110320.png",
+  "thumb": "we-66026421110320-iso.png",
+  "image_size": [
+   394,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.5004,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-66026421110620",
+  "model": "MMCX jack, straight, bulkhead, crimp, RG316 double braid",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "66026421110620",
+  "family": "MMCX",
+  "category": "RF coaxial",
+  "cables": "RG316 double braid",
+  "mates": "MMCX plug: W\u00fcrth PCB plugs 66014002121503 (straight), 66013002121501 (right angle), or the cable plugs here",
+  "note": "Drawn from 66026421110320, which differs only in the cable it takes. MMCX (IEC 61169-52): snap-on, 50 \u03a9, 500 mating cycles.",
+  "image": "we-66026421110320.png",
+  "thumb": "we-66026421110320-iso.png",
+  "image_size": [
+   394,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.5004,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-66029421110820",
+  "model": "MMCX jack, straight, bulkhead, solder, RG405 (.085\")",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "66029421110820",
+  "family": "MMCX",
+  "category": "RF coaxial",
+  "cables": "RG405 (.085\")",
+  "mates": "MMCX plug: W\u00fcrth PCB plugs 66014002121503 (straight), 66013002121501 (right angle), or the cable plugs here",
+  "note": "MMCX (IEC 61169-52): snap-on, 50 \u03a9, 500 mating cycles.",
+  "image": "we-66029421110820.png",
+  "thumb": "we-66029421110820-iso.png",
+  "image_size": [
+   424,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.5002,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-66036011210320",
+  "model": "MMCX plug, right angle, crimp, RG174/RG316/RG188",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "66036011210320",
+  "family": "MMCX",
+  "category": "RF coaxial",
+  "cables": "RG174/RG316/RG188",
+  "mates": "MMCX jack: W\u00fcrth PCB jacks 66012002111503 (straight), 66011002111501 (right angle), or the cable jacks here",
+  "note": "MMCX (IEC 61169-52): snap-on, 50 \u03a9, 500 mating cycles.",
+  "image": "we-66036011210320.png",
+  "thumb": "we-66036011210320-iso.png",
+  "image_size": [
+   511,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.2773,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-66036011210420",
+  "model": "MMCX plug, right angle, crimp, RG178/RG196",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "66036011210420",
+  "family": "MMCX",
+  "category": "RF coaxial",
+  "cables": "RG178/RG196",
+  "mates": "MMCX jack: W\u00fcrth PCB jacks 66012002111503 (straight), 66011002111501 (right angle), or the cable jacks here",
+  "note": "Drawn from 66036011210320, which differs only in the cable it takes. MMCX (IEC 61169-52): snap-on, 50 \u03a9, 500 mating cycles.",
+  "image": "we-66036011210320.png",
+  "thumb": "we-66036011210320-iso.png",
+  "image_size": [
+   511,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.2773,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-66036011210620",
+  "model": "MMCX plug, right angle, crimp, RG316 double braid",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "66036011210620",
+  "family": "MMCX",
+  "category": "RF coaxial",
+  "cables": "RG316 double braid",
+  "mates": "MMCX jack: W\u00fcrth PCB jacks 66012002111503 (straight), 66011002111501 (right angle), or the cable jacks here",
+  "note": "Drawn from 66036011210320, which differs only in the cable it takes. MMCX (IEC 61169-52): snap-on, 50 \u03a9, 500 mating cycles.",
+  "image": "we-66036011210320.png",
+  "thumb": "we-66036011210320-iso.png",
+  "image_size": [
+   511,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.2773,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-66036020212120",
+  "model": "MMCX plug, right angle, crimp, 1.13 mm",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "66036020212120",
+  "family": "MMCX",
+  "category": "RF coaxial",
+  "cables": "1.13 mm",
+  "mates": "MMCX jack: W\u00fcrth PCB jacks 66012002111503 (straight), 66011002111501 (right angle), or the cable jacks here",
+  "note": "MMCX (IEC 61169-52): snap-on, 50 \u03a9, 500 mating cycles.",
+  "image": "we-66036020212120.png",
+  "thumb": "we-66036020212120-iso.png",
+  "image_size": [
+   456,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.2816,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-66036020212220",
+  "model": "MMCX plug, right angle, crimp, 1.32 mm",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "66036020212220",
+  "family": "MMCX",
+  "category": "RF coaxial",
+  "cables": "1.32 mm",
+  "mates": "MMCX jack: W\u00fcrth PCB jacks 66012002111503 (straight), 66011002111501 (right angle), or the cable jacks here",
+  "note": "Drawn from 66036020212120, which differs only in the cable it takes. MMCX (IEC 61169-52): snap-on, 50 \u03a9, 500 mating cycles.",
+  "image": "we-66036020212120.png",
+  "thumb": "we-66036020212120-iso.png",
+  "image_size": [
+   456,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.2816,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-66036020212320",
+  "model": "MMCX plug, right angle, crimp, 1.37 mm",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "66036020212320",
+  "family": "MMCX",
+  "category": "RF coaxial",
+  "cables": "1.37 mm",
+  "mates": "MMCX jack: W\u00fcrth PCB jacks 66012002111503 (straight), 66011002111501 (right angle), or the cable jacks here",
+  "note": "Drawn from 66036020212120, which differs only in the cable it takes. MMCX (IEC 61169-52): snap-on, 50 \u03a9, 500 mating cycles.",
+  "image": "we-66036020212120.png",
+  "thumb": "we-66036020212120-iso.png",
+  "image_size": [
+   456,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.2816,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-66039011210820",
+  "model": "MMCX plug, right angle, solder, RG405 (.085\")",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "66039011210820",
+  "family": "MMCX",
+  "category": "RF coaxial",
+  "cables": "RG405 (.085\")",
+  "mates": "MMCX jack: W\u00fcrth PCB jacks 66012002111503 (straight), 66011002111501 (right angle), or the cable jacks here",
+  "note": "MMCX (IEC 61169-52): snap-on, 50 \u03a9, 500 mating cycles.",
+  "image": "we-66039011210820.png",
+  "thumb": "we-66039011210820-iso.png",
+  "image_size": [
+   640,
+   623
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.2727,
+    0.8904
+   ]
+  }
+ },
+ {
+  "id": "we-66046011210320",
+  "model": "MMCX plug, straight, crimp, RG174/RG316/RG188",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "66046011210320",
+  "family": "MMCX",
+  "category": "RF coaxial",
+  "cables": "RG174/RG316/RG188",
+  "mates": "MMCX jack: W\u00fcrth PCB jacks 66012002111503 (straight), 66011002111501 (right angle), or the cable jacks here",
+  "note": "MMCX (IEC 61169-52): snap-on, 50 \u03a9, 500 mating cycles.",
+  "image": "we-66046011210320.png",
+  "thumb": "we-66046011210320-iso.png",
+  "image_size": [
+   238,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.4995,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-66046011210420",
+  "model": "MMCX plug, straight, crimp, RG178/RG196",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "66046011210420",
+  "family": "MMCX",
+  "category": "RF coaxial",
+  "cables": "RG178/RG196",
+  "mates": "MMCX jack: W\u00fcrth PCB jacks 66012002111503 (straight), 66011002111501 (right angle), or the cable jacks here",
+  "note": "Drawn from 66046011210320, which differs only in the cable it takes. MMCX (IEC 61169-52): snap-on, 50 \u03a9, 500 mating cycles.",
+  "image": "we-66046011210320.png",
+  "thumb": "we-66046011210320-iso.png",
+  "image_size": [
+   238,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.4995,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-66046011210620",
+  "model": "MMCX plug, straight, crimp, RG316 double braid",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "66046011210620",
+  "family": "MMCX",
+  "category": "RF coaxial",
+  "cables": "RG316 double braid",
+  "mates": "MMCX jack: W\u00fcrth PCB jacks 66012002111503 (straight), 66011002111501 (right angle), or the cable jacks here",
+  "note": "Drawn from 66046011210320, which differs only in the cable it takes. MMCX (IEC 61169-52): snap-on, 50 \u03a9, 500 mating cycles.",
+  "image": "we-66046011210320.png",
+  "thumb": "we-66046011210320-iso.png",
+  "image_size": [
+   238,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.4995,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-66046020212120",
+  "model": "MMCX plug, straight, crimp, 1.13 mm",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "66046020212120",
+  "family": "MMCX",
+  "category": "RF coaxial",
+  "cables": "1.13 mm",
+  "mates": "MMCX jack: W\u00fcrth PCB jacks 66012002111503 (straight), 66011002111501 (right angle), or the cable jacks here",
+  "note": "MMCX (IEC 61169-52): snap-on, 50 \u03a9, 500 mating cycles.",
+  "image": "we-66046020212120.png",
+  "thumb": "we-66046020212120-iso.png",
+  "image_size": [
+   230,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.5009,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-66046020212220",
+  "model": "MMCX plug, straight, crimp, 1.32 mm",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "66046020212220",
+  "family": "MMCX",
+  "category": "RF coaxial",
+  "cables": "1.32 mm",
+  "mates": "MMCX jack: W\u00fcrth PCB jacks 66012002111503 (straight), 66011002111501 (right angle), or the cable jacks here",
+  "note": "Drawn from 66046020212120, which differs only in the cable it takes. MMCX (IEC 61169-52): snap-on, 50 \u03a9, 500 mating cycles.",
+  "image": "we-66046020212120.png",
+  "thumb": "we-66046020212120-iso.png",
+  "image_size": [
+   230,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.5009,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-66046020212320",
+  "model": "MMCX plug, straight, crimp, 1.37 mm",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "66046020212320",
+  "family": "MMCX",
+  "category": "RF coaxial",
+  "cables": "1.37 mm",
+  "mates": "MMCX jack: W\u00fcrth PCB jacks 66012002111503 (straight), 66011002111501 (right angle), or the cable jacks here",
+  "note": "Drawn from 66046020212120, which differs only in the cable it takes. MMCX (IEC 61169-52): snap-on, 50 \u03a9, 500 mating cycles.",
+  "image": "we-66046020212120.png",
+  "thumb": "we-66046020212120-iso.png",
+  "image_size": [
+   230,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.5009,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-66049011210820",
+  "model": "MMCX plug, straight, solder, RG405 (.085\")",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "66049011210820",
+  "family": "MMCX",
+  "category": "RF coaxial",
+  "cables": "RG405 (.085\")",
+  "mates": "MMCX jack: W\u00fcrth PCB jacks 66012002111503 (straight), 66011002111501 (right angle), or the cable jacks here",
+  "note": "MMCX (IEC 61169-52): snap-on, 50 \u03a9, 500 mating cycles.",
+  "image": "we-66049011210820.png",
+  "thumb": "we-66049011210820-iso.png",
+  "image_size": [
+   251,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.4993,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-60626021110320",
+  "model": "MCX jack, straight, crimp, RG174/RG316/RG188",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "60626021110320",
+  "family": "MCX",
+  "category": "RF coaxial",
+  "cables": "RG174/RG316/RG188",
+  "mates": "MCX plug: W\u00fcrth PCB plugs 60614003121504 (straight), 60613003121501 (right angle), or the cable plugs here",
+  "note": "MCX (IEC 61169-36): snap-on, 50 \u03a9, 500 mating cycles.",
+  "image": "we-60626021110320.png",
+  "thumb": "we-60626021110320-iso.png",
+  "image_size": [
+   246,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.5007,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-60626021110420",
+  "model": "MCX jack, straight, crimp, RG178/RG196",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "60626021110420",
+  "family": "MCX",
+  "category": "RF coaxial",
+  "cables": "RG178/RG196",
+  "mates": "MCX plug: W\u00fcrth PCB plugs 60614003121504 (straight), 60613003121501 (right angle), or the cable plugs here",
+  "note": "Drawn from 60626021110320, which differs only in the cable it takes. MCX (IEC 61169-36): snap-on, 50 \u03a9, 500 mating cycles.",
+  "image": "we-60626021110320.png",
+  "thumb": "we-60626021110320-iso.png",
+  "image_size": [
+   246,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.5007,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-60626021110620",
+  "model": "MCX jack, straight, crimp, RG316 double braid",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "60626021110620",
+  "family": "MCX",
+  "category": "RF coaxial",
+  "cables": "RG316 double braid",
+  "mates": "MCX plug: W\u00fcrth PCB plugs 60614003121504 (straight), 60613003121501 (right angle), or the cable plugs here",
+  "note": "Drawn from 60626021110320, which differs only in the cable it takes. MCX (IEC 61169-36): snap-on, 50 \u03a9, 500 mating cycles.",
+  "image": "we-60626021110320.png",
+  "thumb": "we-60626021110320-iso.png",
+  "image_size": [
+   246,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.5007,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-60629021110820",
+  "model": "MCX jack, straight, solder, RG405 (.085\")",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "60629021110820",
+  "family": "MCX",
+  "category": "RF coaxial",
+  "cables": "RG405 (.085\")",
+  "mates": "MCX plug: W\u00fcrth PCB plugs 60614003121504 (straight), 60613003121501 (right angle), or the cable plugs here",
+  "note": "MCX (IEC 61169-36): snap-on, 50 \u03a9, 500 mating cycles.",
+  "image": "we-60629021110820.png",
+  "thumb": "we-60629021110820-iso.png",
+  "image_size": [
+   303,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.4994,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-60626421110320",
+  "model": "MCX jack, straight, bulkhead, crimp, RG174/RG316/RG188",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "60626421110320",
+  "family": "MCX",
+  "category": "RF coaxial",
+  "cables": "RG174/RG316/RG188",
+  "mates": "MCX plug: W\u00fcrth PCB plugs 60614003121504 (straight), 60613003121501 (right angle), or the cable plugs here",
+  "note": "MCX (IEC 61169-36): snap-on, 50 \u03a9, 500 mating cycles.",
+  "image": "we-60626421110320.png",
+  "thumb": "we-60626421110320-iso.png",
+  "image_size": [
+   352,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.4996,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-60626421110420",
+  "model": "MCX jack, straight, bulkhead, crimp, RG178/RG196",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "60626421110420",
+  "family": "MCX",
+  "category": "RF coaxial",
+  "cables": "RG178/RG196",
+  "mates": "MCX plug: W\u00fcrth PCB plugs 60614003121504 (straight), 60613003121501 (right angle), or the cable plugs here",
+  "note": "Drawn from 60626421110320, which differs only in the cable it takes. MCX (IEC 61169-36): snap-on, 50 \u03a9, 500 mating cycles.",
+  "image": "we-60626421110320.png",
+  "thumb": "we-60626421110320-iso.png",
+  "image_size": [
+   352,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.4996,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-60626421110620",
+  "model": "MCX jack, straight, bulkhead, crimp, RG316 double braid",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "60626421110620",
+  "family": "MCX",
+  "category": "RF coaxial",
+  "cables": "RG316 double braid",
+  "mates": "MCX plug: W\u00fcrth PCB plugs 60614003121504 (straight), 60613003121501 (right angle), or the cable plugs here",
+  "note": "Drawn from 60626421110320, which differs only in the cable it takes. MCX (IEC 61169-36): snap-on, 50 \u03a9, 500 mating cycles.",
+  "image": "we-60626421110320.png",
+  "thumb": "we-60626421110320-iso.png",
+  "image_size": [
+   352,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.4996,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-60629421110820",
+  "model": "MCX jack, straight, bulkhead, solder, RG405 (.085\")",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "60629421110820",
+  "family": "MCX",
+  "category": "RF coaxial",
+  "cables": "RG405 (.085\")",
+  "mates": "MCX plug: W\u00fcrth PCB plugs 60614003121504 (straight), 60613003121501 (right angle), or the cable plugs here",
+  "note": "MCX (IEC 61169-36): snap-on, 50 \u03a9, 500 mating cycles.",
+  "image": "we-60629421110820.png",
+  "thumb": "we-60629421110820-iso.png",
+  "image_size": [
+   418,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.5004,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-60636031210320",
+  "model": "MCX plug, right angle, crimp, RG174/RG316/RG188",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "60636031210320",
+  "family": "MCX",
+  "category": "RF coaxial",
+  "cables": "RG174/RG316/RG188",
+  "mates": "MCX jack: W\u00fcrth PCB jacks 60612002111504 (straight), 60611002111501 (right angle), panel jacks 60612432111512, or the cable jacks here",
+  "note": "MCX (IEC 61169-36): snap-on, 50 \u03a9, 500 mating cycles.",
+  "image": "we-60636031210320.png",
+  "thumb": "we-60636031210320-iso.png",
+  "image_size": [
+   559,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.3136,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-60636031210420",
+  "model": "MCX plug, right angle, crimp, RG178/RG196",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "60636031210420",
+  "family": "MCX",
+  "category": "RF coaxial",
+  "cables": "RG178/RG196",
+  "mates": "MCX jack: W\u00fcrth PCB jacks 60612002111504 (straight), 60611002111501 (right angle), panel jacks 60612432111512, or the cable jacks here",
+  "note": "Drawn from 60636031210320, which differs only in the cable it takes. MCX (IEC 61169-36): snap-on, 50 \u03a9, 500 mating cycles.",
+  "image": "we-60636031210320.png",
+  "thumb": "we-60636031210320-iso.png",
+  "image_size": [
+   559,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.3136,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-60636031210620",
+  "model": "MCX plug, right angle, crimp, RG316 double braid",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "60636031210620",
+  "family": "MCX",
+  "category": "RF coaxial",
+  "cables": "RG316 double braid",
+  "mates": "MCX jack: W\u00fcrth PCB jacks 60612002111504 (straight), 60611002111501 (right angle), panel jacks 60612432111512, or the cable jacks here",
+  "note": "Drawn from 60636031210320, which differs only in the cable it takes. MCX (IEC 61169-36): snap-on, 50 \u03a9, 500 mating cycles.",
+  "image": "we-60636031210320.png",
+  "thumb": "we-60636031210320-iso.png",
+  "image_size": [
+   559,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.3136,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-60636030212120",
+  "model": "MCX plug, right angle, crimp, 1.13 mm",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "60636030212120",
+  "family": "MCX",
+  "category": "RF coaxial",
+  "cables": "1.13 mm",
+  "mates": "MCX jack: W\u00fcrth PCB jacks 60612002111504 (straight), 60611002111501 (right angle), panel jacks 60612432111512, or the cable jacks here",
+  "note": "MCX (IEC 61169-36): snap-on, 50 \u03a9, 500 mating cycles.",
+  "image": "we-60636030212120.png",
+  "thumb": "we-60636030212120-iso.png",
+  "image_size": [
+   493,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.3233,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-60636030212220",
+  "model": "MCX plug, right angle, crimp, 1.32 mm",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "60636030212220",
+  "family": "MCX",
+  "category": "RF coaxial",
+  "cables": "1.32 mm",
+  "mates": "MCX jack: W\u00fcrth PCB jacks 60612002111504 (straight), 60611002111501 (right angle), panel jacks 60612432111512, or the cable jacks here",
+  "note": "Drawn from 60636030212120, which differs only in the cable it takes. MCX (IEC 61169-36): snap-on, 50 \u03a9, 500 mating cycles.",
+  "image": "we-60636030212120.png",
+  "thumb": "we-60636030212120-iso.png",
+  "image_size": [
+   493,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.3233,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-60636030212320",
+  "model": "MCX plug, right angle, crimp, 1.37 mm",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "60636030212320",
+  "family": "MCX",
+  "category": "RF coaxial",
+  "cables": "1.37 mm",
+  "mates": "MCX jack: W\u00fcrth PCB jacks 60612002111504 (straight), 60611002111501 (right angle), panel jacks 60612432111512, or the cable jacks here",
+  "note": "Drawn from 60636030212120, which differs only in the cable it takes. MCX (IEC 61169-36): snap-on, 50 \u03a9, 500 mating cycles.",
+  "image": "we-60636030212120.png",
+  "thumb": "we-60636030212120-iso.png",
+  "image_size": [
+   493,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.3233,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-60639031210820",
+  "model": "MCX plug, right angle, solder, RG405 (.085\")",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "60639031210820",
+  "family": "MCX",
+  "category": "RF coaxial",
+  "cables": "RG405 (.085\")",
+  "mates": "MCX jack: W\u00fcrth PCB jacks 60612002111504 (straight), 60611002111501 (right angle), panel jacks 60612432111512, or the cable jacks here",
+  "note": "MCX (IEC 61169-36): snap-on, 50 \u03a9, 500 mating cycles.",
+  "image": "we-60639031210820.png",
+  "thumb": "we-60639031210820-iso.png",
+  "image_size": [
+   640,
+   532
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.3118,
+    0.8825
+   ]
+  }
+ },
+ {
+  "id": "we-60646031210320",
+  "model": "MCX plug, straight, crimp, RG174/RG316/RG188",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "60646031210320",
+  "family": "MCX",
+  "category": "RF coaxial",
+  "cables": "RG174/RG316/RG188",
+  "mates": "MCX jack: W\u00fcrth PCB jacks 60612002111504 (straight), 60611002111501 (right angle), panel jacks 60612432111512, or the cable jacks here",
+  "note": "MCX (IEC 61169-36): snap-on, 50 \u03a9, 500 mating cycles.",
+  "image": "we-60646031210320.png",
+  "thumb": "we-60646031210320-iso.png",
+  "image_size": [
+   250,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.4991,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-60646031210420",
+  "model": "MCX plug, straight, crimp, RG178/RG196",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "60646031210420",
+  "family": "MCX",
+  "category": "RF coaxial",
+  "cables": "RG178/RG196",
+  "mates": "MCX jack: W\u00fcrth PCB jacks 60612002111504 (straight), 60611002111501 (right angle), panel jacks 60612432111512, or the cable jacks here",
+  "note": "Drawn from 60646031210320, which differs only in the cable it takes. MCX (IEC 61169-36): snap-on, 50 \u03a9, 500 mating cycles.",
+  "image": "we-60646031210320.png",
+  "thumb": "we-60646031210320-iso.png",
+  "image_size": [
+   250,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.4991,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-60646031210620",
+  "model": "MCX plug, straight, crimp, RG316 double braid",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "60646031210620",
+  "family": "MCX",
+  "category": "RF coaxial",
+  "cables": "RG316 double braid",
+  "mates": "MCX jack: W\u00fcrth PCB jacks 60612002111504 (straight), 60611002111501 (right angle), panel jacks 60612432111512, or the cable jacks here",
+  "note": "Drawn from 60646031210320, which differs only in the cable it takes. MCX (IEC 61169-36): snap-on, 50 \u03a9, 500 mating cycles.",
+  "image": "we-60646031210320.png",
+  "thumb": "we-60646031210320-iso.png",
+  "image_size": [
+   250,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.4991,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-60646030212120",
+  "model": "MCX plug, straight, crimp, 1.13 mm",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "60646030212120",
+  "family": "MCX",
+  "category": "RF coaxial",
+  "cables": "1.13 mm",
+  "mates": "MCX jack: W\u00fcrth PCB jacks 60612002111504 (straight), 60611002111501 (right angle), panel jacks 60612432111512, or the cable jacks here",
+  "note": "MCX (IEC 61169-36): snap-on, 50 \u03a9, 500 mating cycles.",
+  "image": "we-60646030212120.png",
+  "thumb": "we-60646030212120-iso.png",
+  "image_size": [
+   272,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.5002,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-60646030212220",
+  "model": "MCX plug, straight, crimp, 1.32 mm",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "60646030212220",
+  "family": "MCX",
+  "category": "RF coaxial",
+  "cables": "1.32 mm",
+  "mates": "MCX jack: W\u00fcrth PCB jacks 60612002111504 (straight), 60611002111501 (right angle), panel jacks 60612432111512, or the cable jacks here",
+  "note": "Drawn from 60646030212120, which differs only in the cable it takes. MCX (IEC 61169-36): snap-on, 50 \u03a9, 500 mating cycles.",
+  "image": "we-60646030212120.png",
+  "thumb": "we-60646030212120-iso.png",
+  "image_size": [
+   272,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.5002,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-60646030212320",
+  "model": "MCX plug, straight, crimp, 1.37 mm",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "60646030212320",
+  "family": "MCX",
+  "category": "RF coaxial",
+  "cables": "1.37 mm",
+  "mates": "MCX jack: W\u00fcrth PCB jacks 60612002111504 (straight), 60611002111501 (right angle), panel jacks 60612432111512, or the cable jacks here",
+  "note": "Drawn from 60646030212120, which differs only in the cable it takes. MCX (IEC 61169-36): snap-on, 50 \u03a9, 500 mating cycles.",
+  "image": "we-60646030212120.png",
+  "thumb": "we-60646030212120-iso.png",
+  "image_size": [
+   272,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.5002,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-60649031210820",
+  "model": "MCX plug, straight, solder, RG405 (.085\")",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "60649031210820",
+  "family": "MCX",
+  "category": "RF coaxial",
+  "cables": "RG405 (.085\")",
+  "mates": "MCX jack: W\u00fcrth PCB jacks 60612002111504 (straight), 60611002111501 (right angle), panel jacks 60612432111512, or the cable jacks here",
+  "note": "MCX (IEC 61169-36): snap-on, 50 \u03a9, 500 mating cycles.",
+  "image": "we-60649031210820.png",
+  "thumb": "we-60649031210820-iso.png",
+  "image_size": [
+   287,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.5004,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-61626021210320",
+  "model": "SMB jack, straight, crimp, RG174/RG316/RG188",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "61626021210320",
+  "family": "SMB",
+  "category": "RF coaxial",
+  "cables": "RG174/RG316/RG188",
+  "mates": "SMB plug: W\u00fcrth PCB plugs 61614002111503 (straight), 61613002111501 (right angle), or the cable plugs here",
+  "note": "SMB (MIL-STD-348): snap-on, 50 \u03a9, 500 mating cycles.",
+  "image": "we-61626021210320.png",
+  "thumb": "we-61626021210320-iso.png",
+  "image_size": [
+   276,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.5007,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-61626021210420",
+  "model": "SMB jack, straight, crimp, RG178/RG196",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "61626021210420",
+  "family": "SMB",
+  "category": "RF coaxial",
+  "cables": "RG178/RG196",
+  "mates": "SMB plug: W\u00fcrth PCB plugs 61614002111503 (straight), 61613002111501 (right angle), or the cable plugs here",
+  "note": "Drawn from 61626021210320, which differs only in the cable it takes. SMB (MIL-STD-348): snap-on, 50 \u03a9, 500 mating cycles.",
+  "image": "we-61626021210320.png",
+  "thumb": "we-61626021210320-iso.png",
+  "image_size": [
+   276,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.5007,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-61626021210620",
+  "model": "SMB jack, straight, crimp, RG316 double braid",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "61626021210620",
+  "family": "SMB",
+  "category": "RF coaxial",
+  "cables": "RG316 double braid",
+  "mates": "SMB plug: W\u00fcrth PCB plugs 61614002111503 (straight), 61613002111501 (right angle), or the cable plugs here",
+  "note": "Drawn from 61626021210320, which differs only in the cable it takes. SMB (MIL-STD-348): snap-on, 50 \u03a9, 500 mating cycles.",
+  "image": "we-61626021210320.png",
+  "thumb": "we-61626021210320-iso.png",
+  "image_size": [
+   276,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.5007,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-61626421210320",
+  "model": "SMB jack, straight, bulkhead, crimp, RG174/RG316/RG188",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "61626421210320",
+  "family": "SMB",
+  "category": "RF coaxial",
+  "cables": "RG174/RG316/RG188",
+  "mates": "SMB plug: W\u00fcrth PCB plugs 61614002111503 (straight), 61613002111501 (right angle), or the cable plugs here",
+  "note": "SMB (MIL-STD-348): snap-on, 50 \u03a9, 500 mating cycles. For a panel at least 2.5 mm thick.",
+  "image": "we-61626421210320.png",
+  "thumb": "we-61626421210320-iso.png",
+  "image_size": [
+   314,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.4993,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-61626421210420",
+  "model": "SMB jack, straight, bulkhead, crimp, RG178/RG196",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "61626421210420",
+  "family": "SMB",
+  "category": "RF coaxial",
+  "cables": "RG178/RG196",
+  "mates": "SMB plug: W\u00fcrth PCB plugs 61614002111503 (straight), 61613002111501 (right angle), or the cable plugs here",
+  "note": "Drawn from 61626421210320, which differs only in the cable it takes. SMB (MIL-STD-348): snap-on, 50 \u03a9, 500 mating cycles. For a panel at least 2.5 mm thick.",
+  "image": "we-61626421210320.png",
+  "thumb": "we-61626421210320-iso.png",
+  "image_size": [
+   314,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.4993,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-61626421210620",
+  "model": "SMB jack, straight, bulkhead, crimp, RG316 double braid",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "61626421210620",
+  "family": "SMB",
+  "category": "RF coaxial",
+  "cables": "RG316 double braid",
+  "mates": "SMB plug: W\u00fcrth PCB plugs 61614002111503 (straight), 61613002111501 (right angle), or the cable plugs here",
+  "note": "Drawn from 61626421210320, which differs only in the cable it takes. SMB (MIL-STD-348): snap-on, 50 \u03a9, 500 mating cycles. For a panel at least 2.5 mm thick.",
+  "image": "we-61626421210320.png",
+  "thumb": "we-61626421210320-iso.png",
+  "image_size": [
+   314,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.4993,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-61636021110320",
+  "model": "SMB plug, right angle, crimp, RG174/RG316/RG188",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "61636021110320",
+  "family": "SMB",
+  "category": "RF coaxial",
+  "cables": "RG174/RG316/RG188",
+  "mates": "SMB jack: W\u00fcrth PCB jacks 61612002121503 (straight), 61611002121501 (right angle), or the cable jacks here",
+  "note": "SMB (MIL-STD-348): snap-on, 50 \u03a9, 500 mating cycles.",
+  "image": "we-61636021110320.png",
+  "thumb": "we-61636021110320-iso.png",
+  "image_size": [
+   640,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.2901,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-61636021110420",
+  "model": "SMB plug, right angle, crimp, RG178/RG196",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "61636021110420",
+  "family": "SMB",
+  "category": "RF coaxial",
+  "cables": "RG178/RG196",
+  "mates": "SMB jack: W\u00fcrth PCB jacks 61612002121503 (straight), 61611002121501 (right angle), or the cable jacks here",
+  "note": "Drawn from 61636021110320, which differs only in the cable it takes. SMB (MIL-STD-348): snap-on, 50 \u03a9, 500 mating cycles.",
+  "image": "we-61636021110320.png",
+  "thumb": "we-61636021110320-iso.png",
+  "image_size": [
+   640,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.2901,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-61636021110620",
+  "model": "SMB plug, right angle, crimp, RG316 double braid",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "61636021110620",
+  "family": "SMB",
+  "category": "RF coaxial",
+  "cables": "RG316 double braid",
+  "mates": "SMB jack: W\u00fcrth PCB jacks 61612002121503 (straight), 61611002121501 (right angle), or the cable jacks here",
+  "note": "Drawn from 61636021110320, which differs only in the cable it takes. SMB (MIL-STD-348): snap-on, 50 \u03a9, 500 mating cycles.",
+  "image": "we-61636021110320.png",
+  "thumb": "we-61636021110320-iso.png",
+  "image_size": [
+   640,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.2901,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-61646021110320",
+  "model": "SMB plug, straight, crimp, RG174/RG316/RG188",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "61646021110320",
+  "family": "SMB",
+  "category": "RF coaxial",
+  "cables": "RG174/RG316/RG188",
+  "mates": "SMB jack: W\u00fcrth PCB jacks 61612002121503 (straight), 61611002121501 (right angle), or the cable jacks here",
+  "note": "SMB (MIL-STD-348): snap-on, 50 \u03a9, 500 mating cycles.",
+  "image": "we-61646021110320.png",
+  "thumb": "we-61646021110320-iso.png",
+  "image_size": [
+   303,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.4999,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-61646021110420",
+  "model": "SMB plug, straight, crimp, RG178/RG196",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "61646021110420",
+  "family": "SMB",
+  "category": "RF coaxial",
+  "cables": "RG178/RG196",
+  "mates": "SMB jack: W\u00fcrth PCB jacks 61612002121503 (straight), 61611002121501 (right angle), or the cable jacks here",
+  "note": "Drawn from 61646021110320, which differs only in the cable it takes. SMB (MIL-STD-348): snap-on, 50 \u03a9, 500 mating cycles.",
+  "image": "we-61646021110320.png",
+  "thumb": "we-61646021110320-iso.png",
+  "image_size": [
+   303,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.4999,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-61646021110620",
+  "model": "SMB plug, straight, crimp, RG316 double braid",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "61646021110620",
+  "family": "SMB",
+  "category": "RF coaxial",
+  "cables": "RG316 double braid",
+  "mates": "SMB jack: W\u00fcrth PCB jacks 61612002121503 (straight), 61611002121501 (right angle), or the cable jacks here",
+  "note": "Drawn from 61646021110320, which differs only in the cable it takes. SMB (MIL-STD-348): snap-on, 50 \u03a9, 500 mating cycles.",
+  "image": "we-61646021110320.png",
+  "thumb": "we-61646021110320-iso.png",
+  "image_size": [
+   303,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.4999,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-61646020112120",
+  "model": "SMB plug, straight, crimp, 1.13 mm",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "61646020112120",
+  "family": "SMB",
+  "category": "RF coaxial",
+  "cables": "1.13 mm",
+  "mates": "SMB jack: W\u00fcrth PCB jacks 61612002121503 (straight), 61611002121501 (right angle), or the cable jacks here",
+  "note": "SMB (MIL-STD-348): snap-on, 50 \u03a9, 500 mating cycles.",
+  "image": "we-61646020112120.png",
+  "thumb": "we-61646020112120-iso.png",
+  "image_size": [
+   295,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.5005,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-61646020112220",
+  "model": "SMB plug, straight, crimp, 1.32 mm",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "61646020112220",
+  "family": "SMB",
+  "category": "RF coaxial",
+  "cables": "1.32 mm",
+  "mates": "SMB jack: W\u00fcrth PCB jacks 61612002121503 (straight), 61611002121501 (right angle), or the cable jacks here",
+  "note": "Drawn from 61646020112120, which differs only in the cable it takes. SMB (MIL-STD-348): snap-on, 50 \u03a9, 500 mating cycles.",
+  "image": "we-61646020112120.png",
+  "thumb": "we-61646020112120-iso.png",
+  "image_size": [
+   295,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.5005,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-61646020112320",
+  "model": "SMB plug, straight, crimp, 1.37 mm",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "61646020112320",
+  "family": "SMB",
+  "category": "RF coaxial",
+  "cables": "1.37 mm",
+  "mates": "SMB jack: W\u00fcrth PCB jacks 61612002121503 (straight), 61611002121501 (right angle), or the cable jacks here",
+  "note": "Drawn from 61646020112120, which differs only in the cable it takes. SMB (MIL-STD-348): snap-on, 50 \u03a9, 500 mating cycles.",
+  "image": "we-61646020112120.png",
+  "thumb": "we-61646020112120-iso.png",
+  "image_size": [
+   295,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.5005,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-60119011120820",
+  "model": "SMP jack, right angle, solder, .085\"/.086\"",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "60119011120820",
+  "family": "SMP",
+  "category": "RF coaxial",
+  "cables": ".085\"/.086\"",
+  "mates": "SMP plug: W\u00fcrth PCB plugs 60124002122502 (straight), 60123002122501 (right angle)",
+  "note": "SMP (MIL-STD-348): push-on, 50 \u03a9. Soldered to hand-formable or semi-rigid cable; comes off the plug with the WR-ToolRF SMP extraction tool.",
+  "image": "we-60119011120820.png",
+  "thumb": "we-60119011120820-iso.png",
+  "image_size": [
+   640,
+   473
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.2658,
+    0.8761
+   ]
+  }
+ },
+ {
+  "id": "we-60119011120920",
+  "model": "SMP jack, right angle, solder, .047\"",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "60119011120920",
+  "family": "SMP",
+  "category": "RF coaxial",
+  "cables": ".047\"",
+  "mates": "SMP plug: W\u00fcrth PCB plugs 60124002122502 (straight), 60123002122501 (right angle)",
+  "note": "SMP (MIL-STD-348): push-on, 50 \u03a9. Soldered to hand-formable or semi-rigid cable; comes off the plug with the WR-ToolRF SMP extraction tool.",
+  "image": "we-60119011120920.png",
+  "thumb": "we-60119011120920-iso.png",
+  "image_size": [
+   640,
+   473
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.2658,
+    0.8761
+   ]
+  }
+ },
+ {
+  "id": "we-60129011120820",
+  "model": "SMP jack, straight, solder, .085\"/.086\"",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "60129011120820",
+  "family": "SMP",
+  "category": "RF coaxial",
+  "cables": ".085\"/.086\"",
+  "mates": "SMP plug: W\u00fcrth PCB plugs 60124002122502 (straight), 60123002122501 (right angle)",
+  "note": "SMP (MIL-STD-348): push-on, 50 \u03a9. Soldered to hand-formable or semi-rigid cable; comes off the plug with the WR-ToolRF SMP extraction tool.",
+  "image": "we-60129011120820.png",
+  "thumb": "we-60129011120820-iso.png",
+  "image_size": [
+   306,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.4986,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-60129011120920",
+  "model": "SMP jack, straight, solder, .047\"",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "60129011120920",
+  "family": "SMP",
+  "category": "RF coaxial",
+  "cables": ".047\"",
+  "mates": "SMP plug: W\u00fcrth PCB plugs 60124002122502 (straight), 60123002122501 (right angle)",
+  "note": "SMP (MIL-STD-348): push-on, 50 \u03a9. Soldered to hand-formable or semi-rigid cable; comes off the plug with the WR-ToolRF SMP extraction tool.",
+  "image": "we-60129011120920.png",
+  "thumb": "we-60129011120920-iso.png",
+  "image_size": [
+   385,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.5006,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-60316420112120",
+  "model": "SMA jack, right angle, bulkhead, crimp, 1.13 mm",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "60316420112120",
+  "family": "SMA",
+  "category": "RF coaxial",
+  "cables": "1.13 mm",
+  "mates": "SMA plug: W\u00fcrth PCB plugs 60314002124524 (straight), 60313002124523 (right angle), or the cable plugs here",
+  "note": "SMA (MIL-STD-348): screw coupling, 50 \u03a9, 500 mating cycles; tighten with a torque wrench.",
+  "image": "we-60316420112120.png",
+  "thumb": "we-60316420112120-iso.png",
+  "image_size": [
+   640,
+   565
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.1933,
+    0.8851
+   ]
+  }
+ },
+ {
+  "id": "we-60316420112220",
+  "model": "SMA jack, right angle, bulkhead, crimp, 1.32 mm",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "60316420112220",
+  "family": "SMA",
+  "category": "RF coaxial",
+  "cables": "1.32 mm",
+  "mates": "SMA plug: W\u00fcrth PCB plugs 60314002124524 (straight), 60313002124523 (right angle), or the cable plugs here",
+  "note": "Drawn from 60316420112120, which differs only in the cable it takes. SMA (MIL-STD-348): screw coupling, 50 \u03a9, 500 mating cycles; tighten with a torque wrench.",
+  "image": "we-60316420112120.png",
+  "thumb": "we-60316420112120-iso.png",
+  "image_size": [
+   640,
+   565
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.1933,
+    0.8851
+   ]
+  }
+ },
+ {
+  "id": "we-60316420112320",
+  "model": "SMA jack, right angle, bulkhead, crimp, 1.37 mm",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "60316420112320",
+  "family": "SMA",
+  "category": "RF coaxial",
+  "cables": "1.37 mm",
+  "mates": "SMA plug: W\u00fcrth PCB plugs 60314002124524 (straight), 60313002124523 (right angle), or the cable plugs here",
+  "note": "Drawn from 60316420112120, which differs only in the cable it takes. SMA (MIL-STD-348): screw coupling, 50 \u03a9, 500 mating cycles; tighten with a torque wrench.",
+  "image": "we-60316420112120.png",
+  "thumb": "we-60316420112120-iso.png",
+  "image_size": [
+   640,
+   565
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.1933,
+    0.8851
+   ]
+  }
+ },
+ {
+  "id": "we-60316521112120",
+  "model": "SMA jack, right angle, bulkhead, IP67, crimp, 1.13 mm",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "60316521112120",
+  "family": "SMA",
+  "category": "RF coaxial",
+  "cables": "1.13 mm",
+  "mates": "SMA plug: W\u00fcrth PCB plugs 60314002124524 (straight), 60313002124523 (right angle), or the cable plugs here",
+  "note": "SMA (MIL-STD-348): screw coupling, 50 \u03a9, 500 mating cycles; tighten with a torque wrench.",
+  "image": "we-60316521112120.png",
+  "thumb": "we-60316521112120-iso.png",
+  "image_size": [
+   640,
+   518
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.1596,
+    0.8821
+   ]
+  }
+ },
+ {
+  "id": "we-60316521112220",
+  "model": "SMA jack, right angle, bulkhead, IP67, crimp, 1.32 mm",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "60316521112220",
+  "family": "SMA",
+  "category": "RF coaxial",
+  "cables": "1.32 mm",
+  "mates": "SMA plug: W\u00fcrth PCB plugs 60314002124524 (straight), 60313002124523 (right angle), or the cable plugs here",
+  "note": "Drawn from 60316521112120, which differs only in the cable it takes. SMA (MIL-STD-348): screw coupling, 50 \u03a9, 500 mating cycles; tighten with a torque wrench.",
+  "image": "we-60316521112120.png",
+  "thumb": "we-60316521112120-iso.png",
+  "image_size": [
+   640,
+   518
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.1596,
+    0.8821
+   ]
+  }
+ },
+ {
+  "id": "we-60316521112320",
+  "model": "SMA jack, right angle, bulkhead, IP67, crimp, 1.37 mm",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "60316521112320",
+  "family": "SMA",
+  "category": "RF coaxial",
+  "cables": "1.37 mm",
+  "mates": "SMA plug: W\u00fcrth PCB plugs 60314002124524 (straight), 60313002124523 (right angle), or the cable plugs here",
+  "note": "Drawn from 60316521112120, which differs only in the cable it takes. SMA (MIL-STD-348): screw coupling, 50 \u03a9, 500 mating cycles; tighten with a torque wrench.",
+  "image": "we-60316521112120.png",
+  "thumb": "we-60316521112120-iso.png",
+  "image_size": [
+   640,
+   518
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.1596,
+    0.8821
+   ]
+  }
+ },
+ {
+  "id": "we-60326421110320",
+  "model": "SMA jack, straight, bulkhead, crimp, RG174/RG316/RG188",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "60326421110320",
+  "family": "SMA",
+  "category": "RF coaxial",
+  "cables": "RG174/RG316/RG188",
+  "mates": "SMA plug: W\u00fcrth PCB plugs 60314002124524 (straight), 60313002124523 (right angle), or the cable plugs here",
+  "note": "SMA (MIL-STD-348): screw coupling, 50 \u03a9, 500 mating cycles; tighten with a torque wrench.",
+  "image": "we-60326421110320.png",
+  "thumb": "we-60326421110320-iso.png",
+  "image_size": [
+   358,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.4999,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-60326421110420",
+  "model": "SMA jack, straight, bulkhead, crimp, RG178/RG196",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "60326421110420",
+  "family": "SMA",
+  "category": "RF coaxial",
+  "cables": "RG178/RG196",
+  "mates": "SMA plug: W\u00fcrth PCB plugs 60314002124524 (straight), 60313002124523 (right angle), or the cable plugs here",
+  "note": "Drawn from 60326421110320, which differs only in the cable it takes. SMA (MIL-STD-348): screw coupling, 50 \u03a9, 500 mating cycles; tighten with a torque wrench.",
+  "image": "we-60326421110320.png",
+  "thumb": "we-60326421110320-iso.png",
+  "image_size": [
+   358,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.4999,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-60326421110620",
+  "model": "SMA jack, straight, bulkhead, crimp, RG316 double braid",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "60326421110620",
+  "family": "SMA",
+  "category": "RF coaxial",
+  "cables": "RG316 double braid",
+  "mates": "SMA plug: W\u00fcrth PCB plugs 60314002124524 (straight), 60313002124523 (right angle), or the cable plugs here",
+  "note": "Drawn from 60326421110320, which differs only in the cable it takes. SMA (MIL-STD-348): screw coupling, 50 \u03a9, 500 mating cycles; tighten with a torque wrench.",
+  "image": "we-60326421110320.png",
+  "thumb": "we-60326421110320-iso.png",
+  "image_size": [
+   358,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.4999,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-60326420112120",
+  "model": "SMA jack, straight, bulkhead, crimp, 1.13 mm",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "60326420112120",
+  "family": "SMA",
+  "category": "RF coaxial",
+  "cables": "1.13 mm",
+  "mates": "SMA plug: W\u00fcrth PCB plugs 60314002124524 (straight), 60313002124523 (right angle), or the cable plugs here",
+  "note": "SMA (MIL-STD-348): screw coupling, 50 \u03a9, 500 mating cycles; tighten with a torque wrench.",
+  "image": "we-60326420112120.png",
+  "thumb": "we-60326420112120-iso.png",
+  "image_size": [
+   392,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.4995,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-60326420112220",
+  "model": "SMA jack, straight, bulkhead, crimp, 1.32 mm",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "60326420112220",
+  "family": "SMA",
+  "category": "RF coaxial",
+  "cables": "1.32 mm",
+  "mates": "SMA plug: W\u00fcrth PCB plugs 60314002124524 (straight), 60313002124523 (right angle), or the cable plugs here",
+  "note": "Drawn from 60326420112120, which differs only in the cable it takes. SMA (MIL-STD-348): screw coupling, 50 \u03a9, 500 mating cycles; tighten with a torque wrench.",
+  "image": "we-60326420112120.png",
+  "thumb": "we-60326420112120-iso.png",
+  "image_size": [
+   392,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.4995,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-60326420112320",
+  "model": "SMA jack, straight, bulkhead, crimp, 1.37 mm",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "60326420112320",
+  "family": "SMA",
+  "category": "RF coaxial",
+  "cables": "1.37 mm",
+  "mates": "SMA plug: W\u00fcrth PCB plugs 60314002124524 (straight), 60313002124523 (right angle), or the cable plugs here",
+  "note": "Drawn from 60326420112120, which differs only in the cable it takes. SMA (MIL-STD-348): screw coupling, 50 \u03a9, 500 mating cycles; tighten with a torque wrench.",
+  "image": "we-60326420112120.png",
+  "thumb": "we-60326420112120-iso.png",
+  "image_size": [
+   392,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.4995,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-60326421110120",
+  "model": "SMA jack, straight, bulkhead, crimp, RG58/RG141",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "60326421110120",
+  "family": "SMA",
+  "category": "RF coaxial",
+  "cables": "RG58/RG141",
+  "mates": "SMA plug: W\u00fcrth PCB plugs 60314002124524 (straight), 60313002124523 (right angle), or the cable plugs here",
+  "note": "SMA (MIL-STD-348): screw coupling, 50 \u03a9, 500 mating cycles; tighten with a torque wrench.",
+  "image": "we-60326421110120.png",
+  "thumb": "we-60326421110120-iso.png",
+  "image_size": [
+   320,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.4994,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-60326421110220",
+  "model": "SMA jack, straight, bulkhead, crimp, RG142/RG55/RG223/RG400",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "60326421110220",
+  "family": "SMA",
+  "category": "RF coaxial",
+  "cables": "RG142/RG55/RG223/RG400",
+  "mates": "SMA plug: W\u00fcrth PCB plugs 60314002124524 (straight), 60313002124523 (right angle), or the cable plugs here",
+  "note": "Drawn from 60326421110120, which differs only in the cable it takes. SMA (MIL-STD-348): screw coupling, 50 \u03a9, 500 mating cycles; tighten with a torque wrench.",
+  "image": "we-60326421110120.png",
+  "thumb": "we-60326421110120-iso.png",
+  "image_size": [
+   320,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.4994,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-60326521110320",
+  "model": "SMA jack, straight, bulkhead, IP67, crimp, RG174/RG316/RG188",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "60326521110320",
+  "family": "SMA",
+  "category": "RF coaxial",
+  "cables": "RG174/RG316/RG188",
+  "mates": "SMA plug: W\u00fcrth PCB plugs 60314002124524 (straight), 60313002124523 (right angle), or the cable plugs here",
+  "note": "SMA (MIL-STD-348): screw coupling, 50 \u03a9, 500 mating cycles; tighten with a torque wrench.",
+  "image": "we-60326521110320.png",
+  "thumb": "we-60326521110320-iso.png",
+  "image_size": [
+   452,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.5004,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-60326521110420",
+  "model": "SMA jack, straight, bulkhead, IP67, crimp, RG178/RG196",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "60326521110420",
+  "family": "SMA",
+  "category": "RF coaxial",
+  "cables": "RG178/RG196",
+  "mates": "SMA plug: W\u00fcrth PCB plugs 60314002124524 (straight), 60313002124523 (right angle), or the cable plugs here",
+  "note": "Drawn from 60326521110320, which differs only in the cable it takes. SMA (MIL-STD-348): screw coupling, 50 \u03a9, 500 mating cycles; tighten with a torque wrench.",
+  "image": "we-60326521110320.png",
+  "thumb": "we-60326521110320-iso.png",
+  "image_size": [
+   452,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.5004,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-60326521112120",
+  "model": "SMA jack, straight, bulkhead, IP67, crimp, 1.13 mm",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "60326521112120",
+  "family": "SMA",
+  "category": "RF coaxial",
+  "cables": "1.13 mm",
+  "mates": "SMA plug: W\u00fcrth PCB plugs 60314002124524 (straight), 60313002124523 (right angle), or the cable plugs here",
+  "note": "SMA (MIL-STD-348): screw coupling, 50 \u03a9, 500 mating cycles; tighten with a torque wrench. W\u00fcrth's table gives 1.32 mm for this part; its part number, like all the others, says 1.13 mm: check the datasheet.",
+  "image": "we-60326521112120.png",
+  "thumb": "we-60326521112120-iso.png",
+  "image_size": [
+   470,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.5,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-60326521112220",
+  "model": "SMA jack, straight, bulkhead, IP67, crimp, 1.32 mm",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "60326521112220",
+  "family": "SMA",
+  "category": "RF coaxial",
+  "cables": "1.32 mm",
+  "mates": "SMA plug: W\u00fcrth PCB plugs 60314002124524 (straight), 60313002124523 (right angle), or the cable plugs here",
+  "note": "Drawn from 60326521112120, which differs only in the cable it takes. SMA (MIL-STD-348): screw coupling, 50 \u03a9, 500 mating cycles; tighten with a torque wrench.",
+  "image": "we-60326521112120.png",
+  "thumb": "we-60326521112120-iso.png",
+  "image_size": [
+   470,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.5,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-60326521112320",
+  "model": "SMA jack, straight, bulkhead, IP67, crimp, 1.37 mm",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "60326521112320",
+  "family": "SMA",
+  "category": "RF coaxial",
+  "cables": "1.37 mm",
+  "mates": "SMA plug: W\u00fcrth PCB plugs 60314002124524 (straight), 60313002124523 (right angle), or the cable plugs here",
+  "note": "Drawn from 60326521112120, which differs only in the cable it takes. SMA (MIL-STD-348): screw coupling, 50 \u03a9, 500 mating cycles; tighten with a torque wrench.",
+  "image": "we-60326521112120.png",
+  "thumb": "we-60326521112120-iso.png",
+  "image_size": [
+   470,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.5,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-60329421110820",
+  "model": "SMA jack, straight, bulkhead, solder, RG405 (.085\")",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "60329421110820",
+  "family": "SMA",
+  "category": "RF coaxial",
+  "cables": "RG405 (.085\")",
+  "mates": "SMA plug: W\u00fcrth PCB plugs 60314002124524 (straight), 60313002124523 (right angle), or the cable plugs here",
+  "note": "SMA (MIL-STD-348): screw coupling, 50 \u03a9, 500 mating cycles; tighten with a torque wrench.",
+  "image": "we-60329421110820.png",
+  "thumb": "we-60329421110820-iso.png",
+  "image_size": [
+   420,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.5001,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-60329421110720",
+  "model": "SMA jack, straight, bulkhead, solder, RG402 (.141\")",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "60329421110720",
+  "family": "SMA",
+  "category": "RF coaxial",
+  "cables": "RG402 (.141\")",
+  "mates": "SMA plug: W\u00fcrth PCB plugs 60314002124524 (straight), 60313002124523 (right angle), or the cable plugs here",
+  "note": "SMA (MIL-STD-348): screw coupling, 50 \u03a9, 500 mating cycles; tighten with a torque wrench.",
+  "image": "we-60329421110720.png",
+  "thumb": "we-60329421110720-iso.png",
+  "image_size": [
+   420,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.5001,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-60336021210320",
+  "model": "SMA plug, right angle, crimp, RG174/RG316/RG188",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "60336021210320",
+  "family": "SMA",
+  "category": "RF coaxial",
+  "cables": "RG174/RG316/RG188",
+  "mates": "SMA jack: W\u00fcrth PCB jacks 60312002114503 (straight), 60311002114501 (right angle), flange jacks 60312512114515, or the cable jacks here",
+  "note": "SMA (MIL-STD-348): screw coupling, 50 \u03a9, 500 mating cycles; tighten with a torque wrench.",
+  "image": "we-60336021210320.png",
+  "thumb": "we-60336021210320-iso.png",
+  "image_size": [
+   640,
+   579
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.7414,
+    0.8869
+   ]
+  }
+ },
+ {
+  "id": "we-60336021210420",
+  "model": "SMA plug, right angle, crimp, RG178/RG196",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "60336021210420",
+  "family": "SMA",
+  "category": "RF coaxial",
+  "cables": "RG178/RG196",
+  "mates": "SMA jack: W\u00fcrth PCB jacks 60312002114503 (straight), 60311002114501 (right angle), flange jacks 60312512114515, or the cable jacks here",
+  "note": "Drawn from 60336021210320, which differs only in the cable it takes. SMA (MIL-STD-348): screw coupling, 50 \u03a9, 500 mating cycles; tighten with a torque wrench.",
+  "image": "we-60336021210320.png",
+  "thumb": "we-60336021210320-iso.png",
+  "image_size": [
+   640,
+   579
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.7414,
+    0.8869
+   ]
+  }
+ },
+ {
+  "id": "we-60336021210620",
+  "model": "SMA plug, right angle, crimp, RG316 double braid",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "60336021210620",
+  "family": "SMA",
+  "category": "RF coaxial",
+  "cables": "RG316 double braid",
+  "mates": "SMA jack: W\u00fcrth PCB jacks 60312002114503 (straight), 60311002114501 (right angle), flange jacks 60312512114515, or the cable jacks here",
+  "note": "Drawn from 60336021210320, which differs only in the cable it takes. SMA (MIL-STD-348): screw coupling, 50 \u03a9, 500 mating cycles; tighten with a torque wrench.",
+  "image": "we-60336021210320.png",
+  "thumb": "we-60336021210320-iso.png",
+  "image_size": [
+   640,
+   579
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.7414,
+    0.8869
+   ]
+  }
+ },
+ {
+  "id": "we-60336021210120",
+  "model": "SMA plug, right angle, crimp, RG58/RG141",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "60336021210120",
+  "family": "SMA",
+  "category": "RF coaxial",
+  "cables": "RG58/RG141",
+  "mates": "SMA jack: W\u00fcrth PCB jacks 60312002114503 (straight), 60311002114501 (right angle), flange jacks 60312512114515, or the cable jacks here",
+  "note": "SMA (MIL-STD-348): screw coupling, 50 \u03a9, 500 mating cycles; tighten with a torque wrench.",
+  "image": "we-60336021210120.png",
+  "thumb": "we-60336021210120-iso.png",
+  "image_size": [
+   640,
+   637
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.7414,
+    0.8905
+   ]
+  }
+ },
+ {
+  "id": "we-60336021210220",
+  "model": "SMA plug, right angle, crimp, RG142/RG55/RG223/RG400",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "60336021210220",
+  "family": "SMA",
+  "category": "RF coaxial",
+  "cables": "RG142/RG55/RG223/RG400",
+  "mates": "SMA jack: W\u00fcrth PCB jacks 60312002114503 (straight), 60311002114501 (right angle), flange jacks 60312512114515, or the cable jacks here",
+  "note": "Drawn from 60336021210120, which differs only in the cable it takes. SMA (MIL-STD-348): screw coupling, 50 \u03a9, 500 mating cycles; tighten with a torque wrench.",
+  "image": "we-60336021210120.png",
+  "thumb": "we-60336021210120-iso.png",
+  "image_size": [
+   640,
+   637
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.7414,
+    0.8905
+   ]
+  }
+ },
+ {
+  "id": "we-60339021210820",
+  "model": "SMA plug, right angle, solder, RG405 (.085\")",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "60339021210820",
+  "family": "SMA",
+  "category": "RF coaxial",
+  "cables": "RG405 (.085\")",
+  "mates": "SMA jack: W\u00fcrth PCB jacks 60312002114503 (straight), 60311002114501 (right angle), flange jacks 60312512114515, or the cable jacks here",
+  "note": "SMA (MIL-STD-348): screw coupling, 50 \u03a9, 500 mating cycles; tighten with a torque wrench.",
+  "image": "we-60339021210820.png",
+  "thumb": "we-60339021210820-iso.png",
+  "image_size": [
+   640,
+   478
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.7427,
+    0.8774
+   ]
+  }
+ },
+ {
+  "id": "we-60339021210720",
+  "model": "SMA plug, right angle, solder, RG402 (.141\")",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "60339021210720",
+  "family": "SMA",
+  "category": "RF coaxial",
+  "cables": "RG402 (.141\")",
+  "mates": "SMA jack: W\u00fcrth PCB jacks 60312002114503 (straight), 60311002114501 (right angle), flange jacks 60312512114515, or the cable jacks here",
+  "note": "SMA (MIL-STD-348): screw coupling, 50 \u03a9, 500 mating cycles; tighten with a torque wrench.",
+  "image": "we-60339021210720.png",
+  "thumb": "we-60339021210720-iso.png",
+  "image_size": [
+   640,
+   480
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.7414,
+    0.8787
+   ]
+  }
+ },
+ {
+  "id": "we-60346021210320",
+  "model": "SMA plug, straight, crimp, RG174/RG316/RG188",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "60346021210320",
+  "family": "SMA",
+  "category": "RF coaxial",
+  "cables": "RG174/RG316/RG188",
+  "mates": "SMA jack: W\u00fcrth PCB jacks 60312002114503 (straight), 60311002114501 (right angle), flange jacks 60312512114515, or the cable jacks here",
+  "note": "SMA (MIL-STD-348): screw coupling, 50 \u03a9, 500 mating cycles; tighten with a torque wrench.",
+  "image": "we-60346021210320.png",
+  "thumb": "we-60346021210320-iso.png",
+  "image_size": [
+   375,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.4999,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-60346021210420",
+  "model": "SMA plug, straight, crimp, RG178/RG196",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "60346021210420",
+  "family": "SMA",
+  "category": "RF coaxial",
+  "cables": "RG178/RG196",
+  "mates": "SMA jack: W\u00fcrth PCB jacks 60312002114503 (straight), 60311002114501 (right angle), flange jacks 60312512114515, or the cable jacks here",
+  "note": "Drawn from 60346021210320, which differs only in the cable it takes. SMA (MIL-STD-348): screw coupling, 50 \u03a9, 500 mating cycles; tighten with a torque wrench.",
+  "image": "we-60346021210320.png",
+  "thumb": "we-60346021210320-iso.png",
+  "image_size": [
+   375,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.4999,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-60346021210620",
+  "model": "SMA plug, straight, crimp, RG316 double braid",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "60346021210620",
+  "family": "SMA",
+  "category": "RF coaxial",
+  "cables": "RG316 double braid",
+  "mates": "SMA jack: W\u00fcrth PCB jacks 60312002114503 (straight), 60311002114501 (right angle), flange jacks 60312512114515, or the cable jacks here",
+  "note": "Drawn from 60346021210320, which differs only in the cable it takes. SMA (MIL-STD-348): screw coupling, 50 \u03a9, 500 mating cycles; tighten with a torque wrench.",
+  "image": "we-60346021210320.png",
+  "thumb": "we-60346021210320-iso.png",
+  "image_size": [
+   375,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.4999,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-60346020212120",
+  "model": "SMA plug, straight, crimp, 1.13 mm",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "60346020212120",
+  "family": "SMA",
+  "category": "RF coaxial",
+  "cables": "1.13 mm",
+  "mates": "SMA jack: W\u00fcrth PCB jacks 60312002114503 (straight), 60311002114501 (right angle), flange jacks 60312512114515, or the cable jacks here",
+  "note": "SMA (MIL-STD-348): screw coupling, 50 \u03a9, 500 mating cycles; tighten with a torque wrench.",
+  "image": "we-60346020212120.png",
+  "thumb": "we-60346020212120-iso.png",
+  "image_size": [
+   369,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.5004,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-60346020212220",
+  "model": "SMA plug, straight, crimp, 1.32 mm",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "60346020212220",
+  "family": "SMA",
+  "category": "RF coaxial",
+  "cables": "1.32 mm",
+  "mates": "SMA jack: W\u00fcrth PCB jacks 60312002114503 (straight), 60311002114501 (right angle), flange jacks 60312512114515, or the cable jacks here",
+  "note": "Drawn from 60346020212120, which differs only in the cable it takes. SMA (MIL-STD-348): screw coupling, 50 \u03a9, 500 mating cycles; tighten with a torque wrench.",
+  "image": "we-60346020212120.png",
+  "thumb": "we-60346020212120-iso.png",
+  "image_size": [
+   369,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.5004,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-60346020212320",
+  "model": "SMA plug, straight, crimp, 1.37 mm",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "60346020212320",
+  "family": "SMA",
+  "category": "RF coaxial",
+  "cables": "1.37 mm",
+  "mates": "SMA jack: W\u00fcrth PCB jacks 60312002114503 (straight), 60311002114501 (right angle), flange jacks 60312512114515, or the cable jacks here",
+  "note": "Drawn from 60346020212120, which differs only in the cable it takes. SMA (MIL-STD-348): screw coupling, 50 \u03a9, 500 mating cycles; tighten with a torque wrench.",
+  "image": "we-60346020212120.png",
+  "thumb": "we-60346020212120-iso.png",
+  "image_size": [
+   369,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.5004,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-60346021210120",
+  "model": "SMA plug, straight, crimp, RG58/RG141",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "60346021210120",
+  "family": "SMA",
+  "category": "RF coaxial",
+  "cables": "RG58/RG141",
+  "mates": "SMA jack: W\u00fcrth PCB jacks 60312002114503 (straight), 60311002114501 (right angle), flange jacks 60312512114515, or the cable jacks here",
+  "note": "SMA (MIL-STD-348): screw coupling, 50 \u03a9, 500 mating cycles; tighten with a torque wrench.",
+  "image": "we-60346021210120.png",
+  "thumb": "we-60346021210120-iso.png",
+  "image_size": [
+   347,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.4999,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-60346021210220",
+  "model": "SMA plug, straight, crimp, RG142/RG55/RG223/RG400",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "60346021210220",
+  "family": "SMA",
+  "category": "RF coaxial",
+  "cables": "RG142/RG55/RG223/RG400",
+  "mates": "SMA jack: W\u00fcrth PCB jacks 60312002114503 (straight), 60311002114501 (right angle), flange jacks 60312512114515, or the cable jacks here",
+  "note": "Drawn from 60346021210120, which differs only in the cable it takes. SMA (MIL-STD-348): screw coupling, 50 \u03a9, 500 mating cycles; tighten with a torque wrench.",
+  "image": "we-60346021210120.png",
+  "thumb": "we-60346021210120-iso.png",
+  "image_size": [
+   347,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.4999,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-60349021210820",
+  "model": "SMA plug, straight, solder, RG405 (.085\")",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "60349021210820",
+  "family": "SMA",
+  "category": "RF coaxial",
+  "cables": "RG405 (.085\")",
+  "mates": "SMA jack: W\u00fcrth PCB jacks 60312002114503 (straight), 60311002114501 (right angle), flange jacks 60312512114515, or the cable jacks here",
+  "note": "SMA (MIL-STD-348): screw coupling, 50 \u03a9, 500 mating cycles; tighten with a torque wrench.",
+  "image": "we-60349021210820.png",
+  "thumb": "we-60349021210820-iso.png",
+  "image_size": [
+   529,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.5003,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-60349021210720",
+  "model": "SMA plug, straight, solder, RG402 (.141\")",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "60349021210720",
+  "family": "SMA",
+  "category": "RF coaxial",
+  "cables": "RG402 (.141\")",
+  "mates": "SMA jack: W\u00fcrth PCB jacks 60312002114503 (straight), 60311002114501 (right angle), flange jacks 60312512114515, or the cable jacks here",
+  "note": "SMA (MIL-STD-348): screw coupling, 50 \u03a9, 500 mating cycles; tighten with a torque wrench.",
+  "image": "we-60349021210720.png",
+  "thumb": "we-60349021210720-iso.png",
+  "image_size": [
+   529,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.5003,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-63026420210320",
+  "model": "RP-SMA jack, straight, bulkhead, crimp, RG174/RG316/RG188",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "63026420210320",
+  "family": "RP-SMA",
+  "category": "RF coaxial",
+  "cables": "RG174/RG316/RG188",
+  "mates": "RP-SMA plug: W\u00fcrth cable plugs 63046020110320, 63046020110420",
+  "note": "Reverse-polarity SMA: the SMA thread with the centre contacts swapped (the jack has the pin). Mates only with RP-SMA; tighten with a torque wrench.",
+  "image": "we-63026420210320.png",
+  "thumb": "we-63026420210320-iso.png",
+  "image_size": [
+   358,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.4999,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-63026420210420",
+  "model": "RP-SMA jack, straight, bulkhead, crimp, RG178/RG196",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "63026420210420",
+  "family": "RP-SMA",
+  "category": "RF coaxial",
+  "cables": "RG178/RG196",
+  "mates": "RP-SMA plug: W\u00fcrth cable plugs 63046020110320, 63046020110420",
+  "note": "Drawn from 63026420210320, which differs only in the cable it takes. Reverse-polarity SMA: the SMA thread with the centre contacts swapped (the jack has the pin). Mates only with RP-SMA; tighten with a torque wrench.",
+  "image": "we-63026420210320.png",
+  "thumb": "we-63026420210320-iso.png",
+  "image_size": [
+   358,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.4999,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-63026420212120",
+  "model": "RP-SMA jack, straight, bulkhead, crimp, 1.13 mm",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "63026420212120",
+  "family": "RP-SMA",
+  "category": "RF coaxial",
+  "cables": "1.13 mm",
+  "mates": "RP-SMA plug: W\u00fcrth cable plugs 63046020110320, 63046020110420",
+  "note": "Reverse-polarity SMA: the SMA thread with the centre contacts swapped (the jack has the pin). Mates only with RP-SMA; tighten with a torque wrench.",
+  "image": "we-63026420212120.png",
+  "thumb": "we-63026420212120-iso.png",
+  "image_size": [
+   392,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.4995,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-63026420212220",
+  "model": "RP-SMA jack, straight, bulkhead, crimp, 1.32 mm",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "63026420212220",
+  "family": "RP-SMA",
+  "category": "RF coaxial",
+  "cables": "1.32 mm",
+  "mates": "RP-SMA plug: W\u00fcrth cable plugs 63046020110320, 63046020110420",
+  "note": "Drawn from 63026420212120, which differs only in the cable it takes. Reverse-polarity SMA: the SMA thread with the centre contacts swapped (the jack has the pin). Mates only with RP-SMA; tighten with a torque wrench.",
+  "image": "we-63026420212120.png",
+  "thumb": "we-63026420212120-iso.png",
+  "image_size": [
+   392,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.4995,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-63026420212320",
+  "model": "RP-SMA jack, straight, bulkhead, crimp, 1.37 mm",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "63026420212320",
+  "family": "RP-SMA",
+  "category": "RF coaxial",
+  "cables": "1.37 mm",
+  "mates": "RP-SMA plug: W\u00fcrth cable plugs 63046020110320, 63046020110420",
+  "note": "Drawn from 63026420212120, which differs only in the cable it takes. Reverse-polarity SMA: the SMA thread with the centre contacts swapped (the jack has the pin). Mates only with RP-SMA; tighten with a torque wrench.",
+  "image": "we-63026420212120.png",
+  "thumb": "we-63026420212120-iso.png",
+  "image_size": [
+   392,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.4995,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-63026521210320",
+  "model": "RP-SMA jack, straight, bulkhead, IP67, crimp, RG174/RG316/RG188",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "63026521210320",
+  "family": "RP-SMA",
+  "category": "RF coaxial",
+  "cables": "RG174/RG316/RG188",
+  "mates": "RP-SMA plug: W\u00fcrth cable plugs 63046020110320, 63046020110420",
+  "note": "Reverse-polarity SMA: the SMA thread with the centre contacts swapped (the jack has the pin). Mates only with RP-SMA; tighten with a torque wrench.",
+  "image": "we-63026521210320.png",
+  "thumb": "we-63026521210320-iso.png",
+  "image_size": [
+   452,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.5004,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-63026521210420",
+  "model": "RP-SMA jack, straight, bulkhead, IP67, crimp, RG178/RG196",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "63026521210420",
+  "family": "RP-SMA",
+  "category": "RF coaxial",
+  "cables": "RG178/RG196",
+  "mates": "RP-SMA plug: W\u00fcrth cable plugs 63046020110320, 63046020110420",
+  "note": "Drawn from 63026521210320, which differs only in the cable it takes. Reverse-polarity SMA: the SMA thread with the centre contacts swapped (the jack has the pin). Mates only with RP-SMA; tighten with a torque wrench.",
+  "image": "we-63026521210320.png",
+  "thumb": "we-63026521210320-iso.png",
+  "image_size": [
+   452,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.5004,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-63026521212120",
+  "model": "RP-SMA jack, straight, bulkhead, IP67, crimp, 1.13 mm",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "63026521212120",
+  "family": "RP-SMA",
+  "category": "RF coaxial",
+  "cables": "1.13 mm",
+  "mates": "RP-SMA plug: W\u00fcrth cable plugs 63046020110320, 63046020110420",
+  "note": "Reverse-polarity SMA: the SMA thread with the centre contacts swapped (the jack has the pin). Mates only with RP-SMA; tighten with a torque wrench.",
+  "image": "we-63026521212120.png",
+  "thumb": "we-63026521212120-iso.png",
+  "image_size": [
+   470,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.5,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-63026521212220",
+  "model": "RP-SMA jack, straight, bulkhead, IP67, crimp, 1.32 mm",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "63026521212220",
+  "family": "RP-SMA",
+  "category": "RF coaxial",
+  "cables": "1.32 mm",
+  "mates": "RP-SMA plug: W\u00fcrth cable plugs 63046020110320, 63046020110420",
+  "note": "Drawn from 63026521212120, which differs only in the cable it takes. Reverse-polarity SMA: the SMA thread with the centre contacts swapped (the jack has the pin). Mates only with RP-SMA; tighten with a torque wrench.",
+  "image": "we-63026521212120.png",
+  "thumb": "we-63026521212120-iso.png",
+  "image_size": [
+   470,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.5,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-63026521212320",
+  "model": "RP-SMA jack, straight, bulkhead, IP67, crimp, 1.37 mm",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "63026521212320",
+  "family": "RP-SMA",
+  "category": "RF coaxial",
+  "cables": "1.37 mm",
+  "mates": "RP-SMA plug: W\u00fcrth cable plugs 63046020110320, 63046020110420",
+  "note": "Drawn from 63026521212120, which differs only in the cable it takes. Reverse-polarity SMA: the SMA thread with the centre contacts swapped (the jack has the pin). Mates only with RP-SMA; tighten with a torque wrench.",
+  "image": "we-63026521212120.png",
+  "thumb": "we-63026521212120-iso.png",
+  "image_size": [
+   470,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.5,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-63046020110320",
+  "model": "RP-SMA plug, straight, crimp, RG174/RG316/RG188",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "63046020110320",
+  "family": "RP-SMA",
+  "category": "RF coaxial",
+  "cables": "RG174/RG316/RG188",
+  "mates": "RP-SMA jack: W\u00fcrth PCB jacks 63012002124503 (straight), 63011002124501 (right angle), or the cable jacks here",
+  "note": "Reverse-polarity SMA: the SMA thread with the centre contacts swapped (the jack has the pin). Mates only with RP-SMA; tighten with a torque wrench.",
+  "image": "we-63046020110320.png",
+  "thumb": "we-63046020110320-iso.png",
+  "image_size": [
+   393,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.5001,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-63046020110420",
+  "model": "RP-SMA plug, straight, crimp, RG178/RG196",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "63046020110420",
+  "family": "RP-SMA",
+  "category": "RF coaxial",
+  "cables": "RG178/RG196",
+  "mates": "RP-SMA jack: W\u00fcrth PCB jacks 63012002124503 (straight), 63011002124501 (right angle), or the cable jacks here",
+  "note": "Drawn from 63046020110320, which differs only in the cable it takes. Reverse-polarity SMA: the SMA thread with the centre contacts swapped (the jack has the pin). Mates only with RP-SMA; tighten with a torque wrench.",
+  "image": "we-63046020110320.png",
+  "thumb": "we-63046020110320-iso.png",
+  "image_size": [
+   393,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.5001,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-67025522510320",
+  "model": "TNC jack, straight, bulkhead, crimp, RG174/RG316/RG188",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "67025522510320",
+  "family": "TNC",
+  "category": "RF coaxial",
+  "cables": "RG174/RG316/RG188",
+  "mates": "TNC plug: the W\u00fcrth cable plugs here",
+  "note": "TNC (MIL-STD-348): screw coupling, 50 \u03a9, 500 mating cycles; tighten with a torque wrench.",
+  "image": "we-67025522510320.png",
+  "thumb": "we-67025522510320-iso.png",
+  "image_size": [
+   372,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.5001,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-67025522510420",
+  "model": "TNC jack, straight, bulkhead, crimp, RG178/RG196",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "67025522510420",
+  "family": "TNC",
+  "category": "RF coaxial",
+  "cables": "RG178/RG196",
+  "mates": "TNC plug: the W\u00fcrth cable plugs here",
+  "note": "Drawn from 67025522510320, which differs only in the cable it takes. TNC (MIL-STD-348): screw coupling, 50 \u03a9, 500 mating cycles; tighten with a torque wrench.",
+  "image": "we-67025522510320.png",
+  "thumb": "we-67025522510320-iso.png",
+  "image_size": [
+   372,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.5001,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-67025522512120",
+  "model": "TNC jack, straight, bulkhead, crimp, 1.13 mm",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "67025522512120",
+  "family": "TNC",
+  "category": "RF coaxial",
+  "cables": "1.13 mm",
+  "mates": "TNC plug: the W\u00fcrth cable plugs here",
+  "note": "TNC (MIL-STD-348): screw coupling, 50 \u03a9, 500 mating cycles; tighten with a torque wrench.",
+  "image": "we-67025522512120.png",
+  "thumb": "we-67025522512120-iso.png",
+  "image_size": [
+   414,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.5002,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-67025522512220",
+  "model": "TNC jack, straight, bulkhead, crimp, 1.32 mm",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "67025522512220",
+  "family": "TNC",
+  "category": "RF coaxial",
+  "cables": "1.32 mm",
+  "mates": "TNC plug: the W\u00fcrth cable plugs here",
+  "note": "Drawn from 67025522512120, which differs only in the cable it takes. TNC (MIL-STD-348): screw coupling, 50 \u03a9, 500 mating cycles; tighten with a torque wrench.",
+  "image": "we-67025522512120.png",
+  "thumb": "we-67025522512120-iso.png",
+  "image_size": [
+   414,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.5002,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-67025522512320",
+  "model": "TNC jack, straight, bulkhead, crimp, 1.37 mm",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "67025522512320",
+  "family": "TNC",
+  "category": "RF coaxial",
+  "cables": "1.37 mm",
+  "mates": "TNC plug: the W\u00fcrth cable plugs here",
+  "note": "Drawn from 67025522512120, which differs only in the cable it takes. TNC (MIL-STD-348): screw coupling, 50 \u03a9, 500 mating cycles; tighten with a torque wrench.",
+  "image": "we-67025522512120.png",
+  "thumb": "we-67025522512120-iso.png",
+  "image_size": [
+   414,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.5002,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-67026522410120",
+  "model": "TNC jack, straight, bulkhead, crimp, RG58/RG141/LL195",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "67026522410120",
+  "family": "TNC",
+  "category": "RF coaxial",
+  "cables": "RG58/RG141/LL195",
+  "mates": "TNC plug: the W\u00fcrth cable plugs here",
+  "note": "TNC (MIL-STD-348): screw coupling, 50 \u03a9, 500 mating cycles; tighten with a torque wrench.",
+  "image": "we-67026522410120.png",
+  "thumb": "we-67026522410120-iso.png",
+  "image_size": [
+   339,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.5007,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-67025022510320",
+  "model": "TNC jack, straight, crimp, RG174/RG316/RG188",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "67025022510320",
+  "family": "TNC",
+  "category": "RF coaxial",
+  "cables": "RG174/RG316/RG188",
+  "mates": "TNC plug: the W\u00fcrth cable plugs here",
+  "note": "TNC (MIL-STD-348): screw coupling, 50 \u03a9, 500 mating cycles; tighten with a torque wrench.",
+  "image": "we-67025022510320.png",
+  "thumb": "we-67025022510320-iso.png",
+  "image_size": [
+   267,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.4992,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-67026022410120",
+  "model": "TNC jack, straight, crimp, RG58/RG141/LL195",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "67026022410120",
+  "family": "TNC",
+  "category": "RF coaxial",
+  "cables": "RG58/RG141/LL195",
+  "mates": "TNC plug: the W\u00fcrth cable plugs here",
+  "note": "TNC (MIL-STD-348): screw coupling, 50 \u03a9, 500 mating cycles; tighten with a torque wrench.",
+  "image": "we-67026022410120.png",
+  "thumb": "we-67026022410120-iso.png",
+  "image_size": [
+   248,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.5004,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-67036026210320",
+  "model": "TNC plug, right angle, crimp, RG174/RG316/RG188",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "67036026210320",
+  "family": "TNC",
+  "category": "RF coaxial",
+  "cables": "RG174/RG316/RG188",
+  "mates": "TNC jack: W\u00fcrth PCB jacks 67012002221502 (straight), 67011002241501 (right angle), or the cable jacks here",
+  "note": "TNC (MIL-STD-348): screw coupling, 50 \u03a9, 500 mating cycles; tighten with a torque wrench.",
+  "image": "we-67036026210320.png",
+  "thumb": "we-67036026210320-iso.png",
+  "image_size": [
+   640,
+   511
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.2305,
+    0.8807
+   ]
+  }
+ },
+ {
+  "id": "we-67036026212420",
+  "model": "TNC plug, right angle, crimp, RG58",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "67036026212420",
+  "family": "TNC",
+  "category": "RF coaxial",
+  "cables": "RG58",
+  "mates": "TNC jack: W\u00fcrth PCB jacks 67012002221502 (straight), 67011002241501 (right angle), or the cable jacks here",
+  "note": "TNC (MIL-STD-348): screw coupling, 50 \u03a9, 500 mating cycles; tighten with a torque wrench.",
+  "image": "we-67036026212420.png",
+  "thumb": "we-67036026212420-iso.png",
+  "image_size": [
+   640,
+   537
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.2305,
+    0.8827
+   ]
+  }
+ },
+ {
+  "id": "we-67045026510320",
+  "model": "TNC plug, straight, crimp, RG174/RG316/RG188",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "67045026510320",
+  "family": "TNC",
+  "category": "RF coaxial",
+  "cables": "RG174/RG316/RG188",
+  "mates": "TNC jack: W\u00fcrth PCB jacks 67012002221502 (straight), 67011002241501 (right angle), or the cable jacks here",
+  "note": "TNC (MIL-STD-348): screw coupling, 50 \u03a9, 500 mating cycles; tighten with a torque wrench.",
+  "image": "we-67045026510320.png",
+  "thumb": "we-67045026510320-iso.png",
+  "image_size": [
+   407,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.5003,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-67046026212420",
+  "model": "TNC plug, straight, crimp, RG58",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "67046026212420",
+  "family": "TNC",
+  "category": "RF coaxial",
+  "cables": "RG58",
+  "mates": "TNC jack: W\u00fcrth PCB jacks 67012002221502 (straight), 67011002241501 (right angle), or the cable jacks here",
+  "note": "TNC (MIL-STD-348): screw coupling, 50 \u03a9, 500 mating cycles; tighten with a torque wrench.",
+  "image": "we-67046026212420.png",
+  "thumb": "we-67046026212420-iso.png",
+  "image_size": [
+   396,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.4994,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-60725522510320",
+  "model": "BNC jack, straight, bulkhead, crimp, RG174/RG316/RG188",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "60725522510320",
+  "family": "BNC",
+  "category": "RF coaxial",
+  "cables": "RG174/RG316/RG188",
+  "mates": "BNC plug: the W\u00fcrth cable plugs here",
+  "note": "BNC (MIL-STD-348): bayonet lock, 50 \u03a9, 500 mating cycles.",
+  "image": "we-60725522510320.png",
+  "thumb": "we-60725522510320-iso.png",
+  "image_size": [
+   372,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.5001,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-60725522510420",
+  "model": "BNC jack, straight, bulkhead, crimp, RG178/RG196",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "60725522510420",
+  "family": "BNC",
+  "category": "RF coaxial",
+  "cables": "RG178/RG196",
+  "mates": "BNC plug: the W\u00fcrth cable plugs here",
+  "note": "Drawn from 60725522510320, which differs only in the cable it takes. BNC (MIL-STD-348): bayonet lock, 50 \u03a9, 500 mating cycles.",
+  "image": "we-60725522510320.png",
+  "thumb": "we-60725522510320-iso.png",
+  "image_size": [
+   372,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.5001,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-60725522512120",
+  "model": "BNC jack, straight, bulkhead, crimp, 1.13 mm",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "60725522512120",
+  "family": "BNC",
+  "category": "RF coaxial",
+  "cables": "1.13 mm",
+  "mates": "BNC plug: the W\u00fcrth cable plugs here",
+  "note": "BNC (MIL-STD-348): bayonet lock, 50 \u03a9, 500 mating cycles.",
+  "image": "we-60725522512120.png",
+  "thumb": "we-60725522512120-iso.png",
+  "image_size": [
+   428,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.5,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-60725522512220",
+  "model": "BNC jack, straight, bulkhead, crimp, 1.32 mm",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "60725522512220",
+  "family": "BNC",
+  "category": "RF coaxial",
+  "cables": "1.32 mm",
+  "mates": "BNC plug: the W\u00fcrth cable plugs here",
+  "note": "Drawn from 60725522512120, which differs only in the cable it takes. BNC (MIL-STD-348): bayonet lock, 50 \u03a9, 500 mating cycles.",
+  "image": "we-60725522512120.png",
+  "thumb": "we-60725522512120-iso.png",
+  "image_size": [
+   428,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.5,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-60725522512320",
+  "model": "BNC jack, straight, bulkhead, crimp, 1.37 mm",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "60725522512320",
+  "family": "BNC",
+  "category": "RF coaxial",
+  "cables": "1.37 mm",
+  "mates": "BNC plug: the W\u00fcrth cable plugs here",
+  "note": "Drawn from 60725522512120, which differs only in the cable it takes. BNC (MIL-STD-348): bayonet lock, 50 \u03a9, 500 mating cycles.",
+  "image": "we-60725522512120.png",
+  "thumb": "we-60725522512120-iso.png",
+  "image_size": [
+   428,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.5,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-60726522410120",
+  "model": "BNC jack, straight, bulkhead, crimp, RG58/RG141/LL195",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "60726522410120",
+  "family": "BNC",
+  "category": "RF coaxial",
+  "cables": "RG58/RG141/LL195",
+  "mates": "BNC plug: the W\u00fcrth cable plugs here",
+  "note": "BNC (MIL-STD-348): bayonet lock, 50 \u03a9, 500 mating cycles.",
+  "image": "we-60726522410120.png",
+  "thumb": "we-60726522410120-iso.png",
+  "image_size": [
+   339,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.5007,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-60725022510320",
+  "model": "BNC jack, straight, crimp, RG174/RG316/RG188",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "60725022510320",
+  "family": "BNC",
+  "category": "RF coaxial",
+  "cables": "RG174/RG316/RG188",
+  "mates": "BNC plug: the W\u00fcrth cable plugs here",
+  "note": "BNC (MIL-STD-348): bayonet lock, 50 \u03a9, 500 mating cycles.",
+  "image": "we-60725022510320.png",
+  "thumb": "we-60725022510320-iso.png",
+  "image_size": [
+   267,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.5002,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-60726022410120",
+  "model": "BNC jack, straight, crimp, RG58/RG141/LL195",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "60726022410120",
+  "family": "BNC",
+  "category": "RF coaxial",
+  "cables": "RG58/RG141/LL195",
+  "mates": "BNC plug: the W\u00fcrth cable plugs here",
+  "note": "BNC (MIL-STD-348): bayonet lock, 50 \u03a9, 500 mating cycles.",
+  "image": "we-60726022410120.png",
+  "thumb": "we-60726022410120-iso.png",
+  "image_size": [
+   278,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.5,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-60736022210320",
+  "model": "BNC plug, right angle, crimp, RG174/RG316/RG188",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "60736022210320",
+  "family": "BNC",
+  "category": "RF coaxial",
+  "cables": "RG174/RG316/RG188",
+  "mates": "BNC jack: W\u00fcrth PCB jacks 60712002241502 (straight), 60711002241501 (right angle), or the cable jacks here",
+  "note": "BNC (MIL-STD-348): bayonet lock, 50 \u03a9, 500 mating cycles.",
+  "image": "we-60736022210320.png",
+  "thumb": "we-60736022210320-iso.png",
+  "image_size": [
+   640,
+   577
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.2295,
+    0.8865
+   ]
+  }
+ },
+ {
+  "id": "we-60736022210120",
+  "model": "BNC plug, right angle, crimp, RG58/RG141/LL195",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "60736022210120",
+  "family": "BNC",
+  "category": "RF coaxial",
+  "cables": "RG58/RG141/LL195",
+  "mates": "BNC jack: W\u00fcrth PCB jacks 60712002241502 (straight), 60711002241501 (right angle), or the cable jacks here",
+  "note": "BNC (MIL-STD-348): bayonet lock, 50 \u03a9, 500 mating cycles.",
+  "image": "we-60736022210120.png",
+  "thumb": "we-60736022210120-iso.png",
+  "image_size": [
+   640,
+   562
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.2386,
+    0.8848
+   ]
+  }
+ },
+ {
+  "id": "we-60745022510320",
+  "model": "BNC plug, straight, crimp, RG174/RG316/RG188",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "60745022510320",
+  "family": "BNC",
+  "category": "RF coaxial",
+  "cables": "RG174/RG316/RG188",
+  "mates": "BNC jack: W\u00fcrth PCB jacks 60712002241502 (straight), 60711002241501 (right angle), or the cable jacks here",
+  "note": "BNC (MIL-STD-348): bayonet lock, 50 \u03a9, 500 mating cycles.",
+  "image": "we-60745022510320.png",
+  "thumb": "we-60745022510320-iso.png",
+  "image_size": [
+   427,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.4995,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-60746022210120",
+  "model": "BNC plug, straight, crimp, RG58/RG141/LL195",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "60746022210120",
+  "family": "BNC",
+  "category": "RF coaxial",
+  "cables": "RG58/RG141/LL195",
+  "mates": "BNC jack: W\u00fcrth PCB jacks 60712002241502 (straight), 60711002241501 (right angle), or the cable jacks here",
+  "note": "BNC (MIL-STD-348): bayonet lock, 50 \u03a9, 500 mating cycles.",
+  "image": "we-60746022210120.png",
+  "thumb": "we-60746022210120-iso.png",
+  "image_size": [
+   396,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.4995,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-60425522510320",
+  "model": "N-type jack, straight, bulkhead, IP67, crimp, RG174/RG316/RG188",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "60425522510320",
+  "family": "N-type",
+  "category": "RF coaxial",
+  "cables": "RG174/RG316/RG188",
+  "mates": "N-type plug: the W\u00fcrth cable plugs here",
+  "note": "N-type (MIL-STD-348): screw coupling, 50 \u03a9, 500 mating cycles; tighten with a torque wrench.",
+  "image": "we-60425522510320.png",
+  "thumb": "we-60425522510320-iso.png",
+  "image_size": [
+   439,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.4998,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-60425522510420",
+  "model": "N-type jack, straight, bulkhead, IP67, crimp, RG178/RG196",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "60425522510420",
+  "family": "N-type",
+  "category": "RF coaxial",
+  "cables": "RG178/RG196",
+  "mates": "N-type plug: the W\u00fcrth cable plugs here",
+  "note": "Drawn from 60425522510320, which differs only in the cable it takes. N-type (MIL-STD-348): screw coupling, 50 \u03a9, 500 mating cycles; tighten with a torque wrench.",
+  "image": "we-60425522510320.png",
+  "thumb": "we-60425522510320-iso.png",
+  "image_size": [
+   439,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.4998,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-60425522512120",
+  "model": "N-type jack, straight, bulkhead, IP67, crimp, 1.13 mm",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "60425522512120",
+  "family": "N-type",
+  "category": "RF coaxial",
+  "cables": "1.13 mm",
+  "mates": "N-type plug: the W\u00fcrth cable plugs here",
+  "note": "N-type (MIL-STD-348): screw coupling, 50 \u03a9, 500 mating cycles; tighten with a torque wrench.",
+  "image": "we-60425522512120.png",
+  "thumb": "we-60425522512120-iso.png",
+  "image_size": [
+   463,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.5,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-60425522512220",
+  "model": "N-type jack, straight, bulkhead, IP67, crimp, 1.32 mm",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "60425522512220",
+  "family": "N-type",
+  "category": "RF coaxial",
+  "cables": "1.32 mm",
+  "mates": "N-type plug: the W\u00fcrth cable plugs here",
+  "note": "Drawn from 60425522512120, which differs only in the cable it takes. N-type (MIL-STD-348): screw coupling, 50 \u03a9, 500 mating cycles; tighten with a torque wrench.",
+  "image": "we-60425522512120.png",
+  "thumb": "we-60425522512120-iso.png",
+  "image_size": [
+   463,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.5,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-60425522512320",
+  "model": "N-type jack, straight, bulkhead, IP67, crimp, 1.37 mm",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "60425522512320",
+  "family": "N-type",
+  "category": "RF coaxial",
+  "cables": "1.37 mm",
+  "mates": "N-type plug: the W\u00fcrth cable plugs here",
+  "note": "Drawn from 60425522512120, which differs only in the cable it takes. N-type (MIL-STD-348): screw coupling, 50 \u03a9, 500 mating cycles; tighten with a torque wrench.",
+  "image": "we-60425522512120.png",
+  "thumb": "we-60425522512120-iso.png",
+  "image_size": [
+   463,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.5,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-60426522410120",
+  "model": "N-type jack, straight, bulkhead, IP67, crimp, RG58/RG141/LL195",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "60426522410120",
+  "family": "N-type",
+  "category": "RF coaxial",
+  "cables": "RG58/RG141/LL195",
+  "mates": "N-type plug: the W\u00fcrth cable plugs here",
+  "note": "N-type (MIL-STD-348): screw coupling, 50 \u03a9, 500 mating cycles; tighten with a torque wrench.",
+  "image": "we-60426522410120.png",
+  "thumb": "we-60426522410120-iso.png",
+  "image_size": [
+   458,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.5002,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-60426522411120",
+  "model": "N-type jack, straight, bulkhead, IP67, crimp, RG142/RG223/RG400",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "60426522411120",
+  "family": "N-type",
+  "category": "RF coaxial",
+  "cables": "RG142/RG223/RG400",
+  "mates": "N-type plug: the W\u00fcrth cable plugs here",
+  "note": "Drawn from 60426522410120, which differs only in the cable it takes. N-type (MIL-STD-348): screw coupling, 50 \u03a9, 500 mating cycles; tighten with a torque wrench.",
+  "image": "we-60426522410120.png",
+  "thumb": "we-60426522410120-iso.png",
+  "image_size": [
+   458,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.5002,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-60426522411520",
+  "model": "N-type jack, straight, bulkhead, IP67, crimp, LL200",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "60426522411520",
+  "family": "N-type",
+  "category": "RF coaxial",
+  "cables": "LL200",
+  "mates": "N-type plug: the W\u00fcrth cable plugs here",
+  "note": "Drawn from 60426522410120, which differs only in the cable it takes. N-type (MIL-STD-348): screw coupling, 50 \u03a9, 500 mating cycles; tighten with a torque wrench.",
+  "image": "we-60426522410120.png",
+  "thumb": "we-60426522410120-iso.png",
+  "image_size": [
+   458,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.5002,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-60429522410720",
+  "model": "N-type jack, straight, bulkhead, IP67, solder, RG402 (.141\")",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "60429522410720",
+  "family": "N-type",
+  "category": "RF coaxial",
+  "cables": "RG402 (.141\")",
+  "mates": "N-type plug: the W\u00fcrth cable plugs here",
+  "note": "N-type (MIL-STD-348): screw coupling, 50 \u03a9, 500 mating cycles; tighten with a torque wrench.",
+  "image": "we-60429522410720.png",
+  "thumb": "we-60429522410720-iso.png",
+  "image_size": [
+   497,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.5003,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-60436022210321",
+  "model": "N-type plug, right angle, crimp, RG174/RG316/RG188",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "60436022210321",
+  "family": "N-type",
+  "category": "RF coaxial",
+  "cables": "RG174/RG316/RG188",
+  "mates": "N-type jack: W\u00fcrth PCB jacks 60412042241503 (straight), 60411042241501 (right angle), panel jacks 60412422241505, or the cable jacks here",
+  "note": "N-type (MIL-STD-348): screw coupling, 50 \u03a9, 500 mating cycles; tighten with a torque wrench.",
+  "image": "we-60436022210321.png",
+  "thumb": "we-60436022210321-iso.png",
+  "image_size": [
+   640,
+   611
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.821,
+    0.8885
+   ]
+  }
+ },
+ {
+  "id": "we-60436022210121",
+  "model": "N-type plug, right angle, crimp, RG58/RG141/LL195",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "60436022210121",
+  "family": "N-type",
+  "category": "RF coaxial",
+  "cables": "RG58/RG141/LL195",
+  "mates": "N-type jack: W\u00fcrth PCB jacks 60412042241503 (straight), 60411042241501 (right angle), panel jacks 60412422241505, or the cable jacks here",
+  "note": "N-type (MIL-STD-348): screw coupling, 50 \u03a9, 500 mating cycles; tighten with a torque wrench.",
+  "image": "we-60436022210121.png",
+  "thumb": "we-60436022210121-iso.png",
+  "image_size": [
+   614,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.8121,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-60436022211121",
+  "model": "N-type plug, right angle, crimp, RG142/RG223/RG400",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "60436022211121",
+  "family": "N-type",
+  "category": "RF coaxial",
+  "cables": "RG142/RG223/RG400",
+  "mates": "N-type jack: W\u00fcrth PCB jacks 60412042241503 (straight), 60411042241501 (right angle), panel jacks 60412422241505, or the cable jacks here",
+  "note": "Drawn from 60436022210121, which differs only in the cable it takes. N-type (MIL-STD-348): screw coupling, 50 \u03a9, 500 mating cycles; tighten with a torque wrench.",
+  "image": "we-60436022210121.png",
+  "thumb": "we-60436022210121-iso.png",
+  "image_size": [
+   614,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.8121,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-60436022211521",
+  "model": "N-type plug, right angle, crimp, LL200",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "60436022211521",
+  "family": "N-type",
+  "category": "RF coaxial",
+  "cables": "LL200",
+  "mates": "N-type jack: W\u00fcrth PCB jacks 60412042241503 (straight), 60411042241501 (right angle), panel jacks 60412422241505, or the cable jacks here",
+  "note": "Drawn from 60436022210121, which differs only in the cable it takes. N-type (MIL-STD-348): screw coupling, 50 \u03a9, 500 mating cycles; tighten with a torque wrench.",
+  "image": "we-60436022210121.png",
+  "thumb": "we-60436022210121-iso.png",
+  "image_size": [
+   614,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.8121,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-60439022210721",
+  "model": "N-type plug, right angle, solder, RG402 (.141\")",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "60439022210721",
+  "family": "N-type",
+  "category": "RF coaxial",
+  "cables": "RG402 (.141\")",
+  "mates": "N-type jack: W\u00fcrth PCB jacks 60412042241503 (straight), 60411042241501 (right angle), panel jacks 60412422241505, or the cable jacks here",
+  "note": "N-type (MIL-STD-348): screw coupling, 50 \u03a9, 500 mating cycles; tighten with a torque wrench.",
+  "image": "we-60439022210721.png",
+  "thumb": "we-60439022210721-iso.png",
+  "image_size": [
+   640,
+   483
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.7975,
+    0.9309
+   ]
+  }
+ },
+ {
+  "id": "we-60445022210321",
+  "model": "N-type plug, straight, crimp, RG174/RG316/RG188",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "60445022210321",
+  "family": "N-type",
+  "category": "RF coaxial",
+  "cables": "RG174/RG316/RG188",
+  "mates": "N-type jack: W\u00fcrth PCB jacks 60412042241503 (straight), 60411042241501 (right angle), panel jacks 60412422241505, or the cable jacks here",
+  "note": "N-type (MIL-STD-348): screw coupling, 50 \u03a9, 500 mating cycles; tighten with a torque wrench.",
+  "image": "we-60445022210321.png",
+  "thumb": "we-60445022210321-iso.png",
+  "image_size": [
+   458,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.5001,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-60446022210121",
+  "model": "N-type plug, straight, crimp, RG58/RG141/LL195",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "60446022210121",
+  "family": "N-type",
+  "category": "RF coaxial",
+  "cables": "RG58/RG141/LL195",
+  "mates": "N-type jack: W\u00fcrth PCB jacks 60412042241503 (straight), 60411042241501 (right angle), panel jacks 60412422241505, or the cable jacks here",
+  "note": "N-type (MIL-STD-348): screw coupling, 50 \u03a9, 500 mating cycles; tighten with a torque wrench.",
+  "image": "we-60446022210121.png",
+  "thumb": "we-60446022210121-iso.png",
+  "image_size": [
+   489,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.5002,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-60446022211121",
+  "model": "N-type plug, straight, crimp, RG142/RG223/RG400",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "60446022211121",
+  "family": "N-type",
+  "category": "RF coaxial",
+  "cables": "RG142/RG223/RG400",
+  "mates": "N-type jack: W\u00fcrth PCB jacks 60412042241503 (straight), 60411042241501 (right angle), panel jacks 60412422241505, or the cable jacks here",
+  "note": "Drawn from 60446022210121, which differs only in the cable it takes. N-type (MIL-STD-348): screw coupling, 50 \u03a9, 500 mating cycles; tighten with a torque wrench.",
+  "image": "we-60446022210121.png",
+  "thumb": "we-60446022210121-iso.png",
+  "image_size": [
+   489,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.5002,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-60446022211521",
+  "model": "N-type plug, straight, crimp, LL200",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "60446022211521",
+  "family": "N-type",
+  "category": "RF coaxial",
+  "cables": "LL200",
+  "mates": "N-type jack: W\u00fcrth PCB jacks 60412042241503 (straight), 60411042241501 (right angle), panel jacks 60412422241505, or the cable jacks here",
+  "note": "Drawn from 60446022210121, which differs only in the cable it takes. N-type (MIL-STD-348): screw coupling, 50 \u03a9, 500 mating cycles; tighten with a torque wrench.",
+  "image": "we-60446022210121.png",
+  "thumb": "we-60446022210121-iso.png",
+  "image_size": [
+   489,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.5002,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-60449022210721",
+  "model": "N-type plug, straight, solder, RG402 (.141\")",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "60449022210721",
+  "family": "N-type",
+  "category": "RF coaxial",
+  "cables": "RG402 (.141\")",
+  "mates": "N-type jack: W\u00fcrth PCB jacks 60412042241503 (straight), 60411042241501 (right angle), panel jacks 60412422241505, or the cable jacks here",
+  "note": "N-type (MIL-STD-348): screw coupling, 50 \u03a9, 500 mating cycles; tighten with a torque wrench.",
+  "image": "we-60449022210721.png",
+  "thumb": "we-60449022210721-iso.png",
+  "image_size": [
+   591,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.4998,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-63620104xxxx",
+  "model": "UMRF plug, right angle, on a finished cable, 1.13 mm",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "63620104xxxx",
+  "family": "UMRF",
+  "category": "RF coaxial",
+  "cables": "1.13 mm",
+  "mates": "UMRF receptacle on the PCB: W\u00fcrth 636101111001, 636101112001",
+  "prebuilt": true,
+  "note": "UMRF (W\u00fcrth: the equivalent of MHF 1 and U.FL): snap-on, 50 \u03a9, 30 mating cycles. W\u00fcrth sells this plug only on its finished cables: 63620104xxxx (black jacket) or 63620105xxxx (grey), xxxx the length in mm, 0025 to 1000, with this plug at both ends. The same plug ends its SMA-UMRF (63620704 / 63620705, IP67 636208..) and RP-SMA-UMRF (636209.., IP67 636210..) cables.",
+  "image": "we-63620104xxxx.png",
+  "thumb": "we-63620104xxxx-iso.png",
+  "image_size": [
+   381,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.4996,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-63620107xxxx",
+  "model": "UMRF plug, right angle, on a finished cable, 1.32 mm",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "63620107xxxx",
+  "family": "UMRF",
+  "category": "RF coaxial",
+  "cables": "1.32 mm",
+  "mates": "UMRF receptacle on the PCB: W\u00fcrth 636101111001, 636101112001",
+  "prebuilt": true,
+  "note": "UMRF (W\u00fcrth: the equivalent of MHF 1 and U.FL): snap-on, 50 \u03a9, 30 mating cycles. W\u00fcrth sells this plug only on its finished cables: 63620107xxxx (black jacket) or 63620108xxxx (grey), xxxx the length in mm, 0025 to 1000, with this plug at both ends. The same plug ends its SMA-UMRF (63620707 / 63620708, IP67 636208..) and RP-SMA-UMRF (636209.., IP67 636210..) cables.",
+  "image": "we-63620107xxxx.png",
+  "thumb": "we-63620107xxxx-iso.png",
+  "image_size": [
+   377,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.4995,
+    0.8909
+   ]
+  }
+ },
+ {
+  "id": "we-63620110xxxx",
+  "model": "UMRF plug, right angle, on a finished cable, 1.37 mm",
+  "pincount": 1,
+  "maker": "W\u00fcrth Elektronik",
+  "part": "63620110xxxx",
+  "family": "UMRF",
+  "category": "RF coaxial",
+  "cables": "1.37 mm",
+  "mates": "UMRF receptacle on the PCB: W\u00fcrth 636101111001, 636101112001",
+  "prebuilt": true,
+  "note": "UMRF (W\u00fcrth: the equivalent of MHF 1 and U.FL): snap-on, 50 \u03a9, 30 mating cycles. W\u00fcrth sells this plug only on its finished cables: 63620110xxxx (black jacket) or 63620111xxxx (grey), xxxx the length in mm, 0025 to 1000, with this plug at both ends. The same plug ends its SMA-UMRF (63620710 / 63620711, IP67 636208..) and RP-SMA-UMRF (636209.., IP67 636210..) cables.",
+  "image": "we-63620110xxxx.png",
+  "thumb": "we-63620110xxxx-iso.png",
+  "image_size": [
+   340,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.4995,
+    0.8909
    ]
   }
  }

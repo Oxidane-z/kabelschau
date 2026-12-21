@@ -67,6 +67,15 @@ test('search finds a connector by part number, with or without the dash', async 
   await expect(page.locator('.parts [data-fd-row]').filter({ hasText: '503764-0401' }).first()).toBeVisible()
 })
 
+test('a search for an RF connector lists it under RF coaxial', async ({ page }) => {
+  await page.goto('/')
+  await page.keyboard.press('/')
+  await page.getByLabel('Search parts').fill('SMA plug straight crimp')
+  const rf = page.locator('.parts .fd-cat[aria-label="RF coaxial"]')
+  await expect(rf.locator('.fd-cat-h')).toBeVisible()
+  await expect(rf.locator('[data-fd-row]').filter({ hasText: '60346021210420' }).first()).toBeVisible()
+})
+
 test('the look switches between light and dark', async ({ page }) => {
   await page.goto('/')
   const before = await page.locator('html').getAttribute('data-theme')

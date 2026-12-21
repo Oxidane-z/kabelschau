@@ -263,7 +263,7 @@ def build() -> dict:
         src = cables[k]
         a, b = seg["between"]
         sa, sb = style_of[a], style_of[b]
-        rf = sa.get("family") == "RF coax" or sb.get("family") == "RF coax"
+        rf = any(s.get("family") == "RF coax" or catalogue.get(s["id"], {}).get("category") == "RF coaxial" for s in (sa, sb))
         prebuilt = sa.get("prebuilt") or sb.get("prebuilt")
         made = []
         if k == "K25":

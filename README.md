@@ -34,6 +34,8 @@ There is no server and no account: a design never leaves your machine.
 1. [Open the editor](https://oxidane-z.github.io/kabelschau/). **Load the demo** shows a finished
    harness; **File > New harness** starts an empty one.
 2. Press `/` and search Parts by family, model or part number. Drag two connectors onto the canvas.
+   The catalogue is filed by kind (wire-to-board, RF coaxial, cable assemblies), then by family;
+   RF coaxial holds Würth Elektronik's cable connectors from MMCX and U.FL-size UMRF to N-type.
 3. Drag from a pin of one to a pin of the other. That makes the wire and, if there is none yet, the
    segment between the two connectors.
 4. Double-click the segment's label and give its length in millimetres. Select the wire and give it

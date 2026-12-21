@@ -1,0 +1,386 @@
+# Picture view and pin mark of the Würth RF cable connectors, worked out 2026-12-21 from the STEP models.
+# Each model was drawn in all six views (build.py --views) for one part of each look, or straight in the view
+# that its kind takes in Würth's models, and every built picture was looked at on the review sheet.
+family: wurth-rf
+conventions: >-
+  Würth draws a cable jack along its x axis with the cable at -x, so it is seen from +z with +x up
+  ("0,0,1/1,0,0": mating end up, cable down); a plug, straight or right angle, along z with the cable
+  at -z, so `front` (from -y, z up) shows it mating end up. Exceptions are named per entry. Every picture
+  has the cable leaving at the bottom (`exit: down`), and the one pin mark on the cable barrel, on the
+  connector's axis (`centre: row`, `pin_y: 0.93` of the height from the top).
+entries:
+  - id: we-66026021110320
+    model: "MMCX jack, straight, crimp, RG174/RG316/RG188"
+    params: {view: "0,0,1/1,0,0", pin_y: 0.93}
+    also: [we-66026021110420, we-66026021110620]   # same body, other cables: drawn from this one
+    seen: "Upright: mating end at the top, cable barrel at the bottom; mark on the barrel."
+  - id: we-66029021110820
+    model: "MMCX jack, straight, solder, RG405 (.085\")"
+    params: {view: "0,0,1/1,0,0", pin_y: 0.93}
+    seen: "Upright: mating end at the top, cable barrel at the bottom; mark on the barrel."
+  - id: we-66026421110320
+    model: "MMCX jack, straight, bulkhead, crimp, RG174/RG316/RG188"
+    params: {view: "0,0,1/1,0,0", pin_y: 0.93}
+    also: [we-66026421110420, we-66026421110620]   # same body, other cables: drawn from this one
+    seen: "Upright: mating end at the top, cable barrel at the bottom; mark on the barrel."
+  - id: we-66029421110820
+    model: "MMCX jack, straight, bulkhead, solder, RG405 (.085\")"
+    params: {view: "0,0,1/1,0,0", pin_y: 0.93}
+    seen: "Upright: mating end at the top, cable barrel at the bottom; mark on the barrel."
+  - id: we-66036011210320
+    model: "MMCX plug, right angle, crimp, RG174/RG316/RG188"
+    params: {view: "front", pin_y: 0.93}
+    also: [we-66036011210420, we-66036011210620]   # same body, other cables: drawn from this one
+    seen: "Seen from the side: mating end to one side, cable barrel down; mark on the barrel."
+  - id: we-66036020212120
+    model: "MMCX plug, right angle, crimp, 1.13 mm"
+    params: {view: "front", pin_y: 0.93}
+    also: [we-66036020212220, we-66036020212320]   # same body, other cables: drawn from this one
+    seen: "Seen from the side: mating end to one side, cable barrel down; mark on the barrel."
+  - id: we-66039011210820
+    model: "MMCX plug, right angle, solder, RG405 (.085\")"
+    params: {view: "front", pin_y: 0.93}
+    seen: "Seen from the side: mating end to one side, cable barrel down; mark on the barrel."
+  - id: we-66046011210320
+    model: "MMCX plug, straight, crimp, RG174/RG316/RG188"
+    params: {view: "front", pin_y: 0.93}
+    also: [we-66046011210420, we-66046011210620]   # same body, other cables: drawn from this one
+    seen: "Upright: mating end at the top, cable barrel at the bottom; mark on the barrel."
+  - id: we-66046020212120
+    model: "MMCX plug, straight, crimp, 1.13 mm"
+    params: {view: "front", pin_y: 0.93}
+    also: [we-66046020212220, we-66046020212320]   # same body, other cables: drawn from this one
+    seen: "Upright: mating end at the top, cable barrel at the bottom; mark on the barrel."
+  - id: we-66049011210820
+    model: "MMCX plug, straight, solder, RG405 (.085\")"
+    params: {view: "front", pin_y: 0.93}
+    seen: "Upright: mating end at the top, cable barrel at the bottom; mark on the barrel."
+  - id: we-60626021110320
+    model: "MCX jack, straight, crimp, RG174/RG316/RG188"
+    params: {view: "0,0,1/1,0,0", pin_y: 0.93}
+    also: [we-60626021110420, we-60626021110620]   # same body, other cables: drawn from this one
+    seen: "Upright: mating end at the top, cable barrel at the bottom; mark on the barrel."
+  - id: we-60629021110820
+    model: "MCX jack, straight, solder, RG405 (.085\")"
+    params: {view: "0,0,1/1,0,0", pin_y: 0.93}
+    seen: "Upright: mating end at the top, cable barrel at the bottom; mark on the barrel."
+  - id: we-60626421110320
+    model: "MCX jack, straight, bulkhead, crimp, RG174/RG316/RG188"
+    params: {view: "0,0,1/1,0,0", pin_y: 0.93}
+    also: [we-60626421110420, we-60626421110620]   # same body, other cables: drawn from this one
+    seen: "Upright: mating end at the top, cable barrel at the bottom; mark on the barrel."
+  - id: we-60629421110820
+    model: "MCX jack, straight, bulkhead, solder, RG405 (.085\")"
+    params: {view: "0,0,1/1,0,0", pin_y: 0.93}
+    seen: "Upright: mating end at the top, cable barrel at the bottom; mark on the barrel."
+  - id: we-60636031210320
+    model: "MCX plug, right angle, crimp, RG174/RG316/RG188"
+    params: {view: "front", pin_y: 0.93}
+    also: [we-60636031210420, we-60636031210620]   # same body, other cables: drawn from this one
+    seen: "Seen from the side: mating end to one side, cable barrel down; mark on the barrel."
+  - id: we-60636030212120
+    model: "MCX plug, right angle, crimp, 1.13 mm"
+    params: {view: "front", pin_y: 0.93}
+    also: [we-60636030212220, we-60636030212320]   # same body, other cables: drawn from this one
+    seen: "Seen from the side: mating end to one side, cable barrel down; mark on the barrel."
+  - id: we-60639031210820
+    model: "MCX plug, right angle, solder, RG405 (.085\")"
+    params: {view: "front", pin_y: 0.93}
+    seen: "Seen from the side: mating end to one side, cable barrel down; mark on the barrel."
+  - id: we-60646031210320
+    model: "MCX plug, straight, crimp, RG174/RG316/RG188"
+    params: {view: "0,-1,0/1,0,0", pin_y: 0.93}
+    also: [we-60646031210420, we-60646031210620]   # same body, other cables: drawn from this one
+    seen: "First build: lay across the picture, cable at the left; view turned so the mating end is up. Upright: mating end at the top, cable barrel at the bottom; mark on the barrel."
+  - id: we-60646030212120
+    model: "MCX plug, straight, crimp, 1.13 mm"
+    params: {view: "0,-1,0/-1,0,0", pin_y: 0.93}
+    also: [we-60646030212220, we-60646030212320]   # same body, other cables: drawn from this one
+    seen: "First build: lay across the picture, cable at the right; view turned so the mating end is up. Upright: mating end at the top, cable barrel at the bottom; mark on the barrel."
+  - id: we-60649031210820
+    model: "MCX plug, straight, solder, RG405 (.085\")"
+    params: {view: "0,-1,0/1,0,0", pin_y: 0.93}
+    seen: "First build: lay across the picture, cable at the left; view turned so the mating end is up. Upright: mating end at the top, cable barrel at the bottom; mark on the barrel."
+  - id: we-61626021210320
+    model: "SMB jack, straight, crimp, RG174/RG316/RG188"
+    params: {view: "0,0,1/1,0,0", pin_y: 0.93}
+    also: [we-61626021210420, we-61626021210620]   # same body, other cables: drawn from this one
+    seen: "Upright: mating end at the top, cable barrel at the bottom; mark on the barrel."
+  - id: we-61626421210320
+    model: "SMB jack, straight, bulkhead, crimp, RG174/RG316/RG188"
+    params: {view: "0,0,1/1,0,0", pin_y: 0.93}
+    also: [we-61626421210420, we-61626421210620]   # same body, other cables: drawn from this one
+    seen: "Upright: mating end at the top, cable barrel at the bottom; mark on the barrel."
+  - id: we-61636021110320
+    model: "SMB plug, right angle, crimp, RG174/RG316/RG188"
+    params: {view: "front", pin_y: 0.93}
+    also: [we-61636021110420, we-61636021110620]   # same body, other cables: drawn from this one
+    seen: "Seen from the side: mating end to one side, cable barrel down; mark on the barrel."
+  - id: we-61646021110320
+    model: "SMB plug, straight, crimp, RG174/RG316/RG188"
+    params: {view: "0,-1,0/1,0,0", pin_y: 0.93}
+    also: [we-61646021110420, we-61646021110620]   # same body, other cables: drawn from this one
+    seen: "First build: lay across the picture, cable at the left; view turned so the mating end is up. Upright: mating end at the top, cable barrel at the bottom; mark on the barrel."
+  - id: we-61646020112120
+    model: "SMB plug, straight, crimp, 1.13 mm"
+    params: {view: "0,-1,0/1,0,0", pin_y: 0.93}
+    also: [we-61646020112220, we-61646020112320]   # same body, other cables: drawn from this one
+    seen: "First build: lay across the picture, cable at the left; view turned so the mating end is up. Upright: mating end at the top, cable barrel at the bottom; mark on the barrel."
+  - id: we-60119011120820
+    model: "SMP jack, right angle, solder, .085\"/.086\""
+    params: {view: "front", pin_y: 0.93}
+    seen: "Seen from the side: mating end to the right; the model has no cable, so the mark is at the bottom of the body, where the semi-rigid cable is soldered in."
+  - id: we-60119011120920
+    model: "SMP jack, right angle, solder, .047\""
+    params: {view: "front", pin_y: 0.93}
+    seen: "Seen from the side: mating end to the right; the model has no cable, so the mark is at the bottom of the body, where the semi-rigid cable is soldered in."
+  - id: we-60129011120820
+    model: "SMP jack, straight, solder, .085\"/.086\""
+    params: {view: "0,0,1/1,0,0", pin_y: 0.93}
+    seen: "Upright: mating end at the top, cable barrel at the bottom; mark on the barrel."
+  - id: we-60129011120920
+    model: "SMP jack, straight, solder, .047\""
+    params: {view: "0,0,1/1,0,0", pin_y: 0.93}
+    seen: "Upright: mating end at the top, cable barrel at the bottom; mark on the barrel."
+  - id: we-60316420112120
+    model: "SMA jack, right angle, bulkhead, crimp, 1.13 mm"
+    params: {view: "1,0,0/0,1,0", pin_y: 0.93}
+    also: [we-60316420112220, we-60316420112320]   # same body, other cables: drawn from this one
+    seen: "Seen from the side: mating end to one side, cable barrel down; mark on the barrel."
+  - id: we-60316521112120
+    model: "SMA jack, right angle, bulkhead, IP67, crimp, 1.13 mm"
+    params: {view: "1,0,0/0,1,0", pin_y: 0.93}
+    also: [we-60316521112220, we-60316521112320]   # same body, other cables: drawn from this one
+    seen: "Seen from the side: mating end to one side, cable barrel down; mark on the barrel."
+  - id: we-60326421110320
+    model: "SMA jack, straight, bulkhead, crimp, RG174/RG316/RG188"
+    params: {view: "front", pin_y: 0.93}
+    also: [we-60326421110420, we-60326421110620]   # same body, other cables: drawn from this one
+    seen: "Upright: mating end at the top, cable barrel at the bottom; mark on the barrel."
+  - id: we-60326420112120
+    model: "SMA jack, straight, bulkhead, crimp, 1.13 mm"
+    params: {view: "0,0,1/1,0,0", pin_y: 0.93}
+    also: [we-60326420112220, we-60326420112320]   # same body, other cables: drawn from this one
+    seen: "Upright: mating end at the top, cable barrel at the bottom; mark on the barrel."
+  - id: we-60326421110120
+    model: "SMA jack, straight, bulkhead, crimp, RG58/RG141"
+    params: {view: "front", pin_y: 0.93}
+    also: [we-60326421110220]   # same body, other cables: drawn from this one
+    seen: "Upright: mating end at the top, cable barrel at the bottom; mark on the barrel."
+  - id: we-60326521110320
+    model: "SMA jack, straight, bulkhead, IP67, crimp, RG174/RG316/RG188"
+    params: {view: "0,0,1/1,0,0", pin_y: 0.93}
+    also: [we-60326521110420]   # same body, other cables: drawn from this one
+    seen: "Upright: mating end at the top, cable barrel at the bottom; mark on the barrel."
+  - id: we-60326521112120
+    model: "SMA jack, straight, bulkhead, IP67, crimp, 1.13 mm"
+    params: {view: "0,0,1/1,0,0", pin_y: 0.93}
+    also: [we-60326521112220, we-60326521112320]   # same body, other cables: drawn from this one
+    seen: "Upright: mating end at the top, cable barrel at the bottom; mark on the barrel."
+  - id: we-60329421110820
+    model: "SMA jack, straight, bulkhead, solder, RG405 (.085\")"
+    params: {view: "front", pin_y: 0.93}
+    seen: "Upright: mating end at the top, cable barrel at the bottom; mark on the barrel."
+  - id: we-60329421110720
+    model: "SMA jack, straight, bulkhead, solder, RG402 (.141\")"
+    params: {view: "front", pin_y: 0.93}
+    seen: "Upright: mating end at the top, cable barrel at the bottom; mark on the barrel."
+  - id: we-60336021210320
+    model: "SMA plug, right angle, crimp, RG174/RG316/RG188"
+    params: {view: "front", pin_y: 0.93}
+    also: [we-60336021210420, we-60336021210620]   # same body, other cables: drawn from this one
+    seen: "Seen from the side: mating end to one side, cable barrel down; mark on the barrel."
+  - id: we-60336021210120
+    model: "SMA plug, right angle, crimp, RG58/RG141"
+    params: {view: "front", pin_y: 0.93}
+    also: [we-60336021210220]   # same body, other cables: drawn from this one
+    seen: "Seen from the side: mating end to one side, cable barrel down; mark on the barrel."
+  - id: we-60339021210820
+    model: "SMA plug, right angle, solder, RG405 (.085\")"
+    params: {view: "front", pin_y: 0.93}
+    seen: "Seen from the side: mating end to one side, cable barrel down; mark on the barrel."
+  - id: we-60339021210720
+    model: "SMA plug, right angle, solder, RG402 (.141\")"
+    params: {view: "front", pin_y: 0.93}
+    seen: "Seen from the side: mating end to one side, cable barrel down; mark on the barrel."
+  - id: we-60346021210320
+    model: "SMA plug, straight, crimp, RG174/RG316/RG188"
+    params: {view: "front", pin_y: 0.93}
+    also: [we-60346021210420, we-60346021210620]   # same body, other cables: drawn from this one
+    seen: "Upright: mating end at the top, cable barrel at the bottom; mark on the barrel."
+  - id: we-60346020212120
+    model: "SMA plug, straight, crimp, 1.13 mm"
+    params: {view: "front", pin_y: 0.93}
+    also: [we-60346020212220, we-60346020212320]   # same body, other cables: drawn from this one
+    seen: "Upright: mating end at the top, cable barrel at the bottom; mark on the barrel."
+  - id: we-60346021210120
+    model: "SMA plug, straight, crimp, RG58/RG141"
+    params: {view: "front", pin_y: 0.93}
+    also: [we-60346021210220]   # same body, other cables: drawn from this one
+    seen: "Upright: mating end at the top, cable barrel at the bottom; mark on the barrel."
+  - id: we-60349021210820
+    model: "SMA plug, straight, solder, RG405 (.085\")"
+    params: {view: "front", pin_y: 0.93}
+    seen: "Upright: mating end at the top, cable barrel at the bottom; mark on the barrel."
+  - id: we-60349021210720
+    model: "SMA plug, straight, solder, RG402 (.141\")"
+    params: {view: "front", pin_y: 0.93}
+    seen: "Upright: mating end at the top, cable barrel at the bottom; mark on the barrel."
+  - id: we-63026420210320
+    model: "RP-SMA jack, straight, bulkhead, crimp, RG174/RG316/RG188"
+    params: {view: "0,0,1/1,0,0", pin_y: 0.93}
+    also: [we-63026420210420]   # same body, other cables: drawn from this one
+    seen: "Upright: mating end at the top, cable barrel at the bottom; mark on the barrel."
+  - id: we-63026420212120
+    model: "RP-SMA jack, straight, bulkhead, crimp, 1.13 mm"
+    params: {view: "0,0,1/1,0,0", pin_y: 0.93}
+    also: [we-63026420212220, we-63026420212320]   # same body, other cables: drawn from this one
+    seen: "Upright: mating end at the top, cable barrel at the bottom; mark on the barrel."
+  - id: we-63026521210320
+    model: "RP-SMA jack, straight, bulkhead, IP67, crimp, RG174/RG316/RG188"
+    params: {view: "0,0,1/1,0,0", pin_y: 0.93}
+    also: [we-63026521210420]   # same body, other cables: drawn from this one
+    seen: "Upright: mating end at the top, cable barrel at the bottom; mark on the barrel."
+  - id: we-63026521212120
+    model: "RP-SMA jack, straight, bulkhead, IP67, crimp, 1.13 mm"
+    params: {view: "0,0,1/1,0,0", pin_y: 0.93}
+    also: [we-63026521212220, we-63026521212320]   # same body, other cables: drawn from this one
+    seen: "Upright: mating end at the top, cable barrel at the bottom; mark on the barrel."
+  - id: we-63046020110320
+    model: "RP-SMA plug, straight, crimp, RG174/RG316/RG188"
+    params: {view: "front", pin_y: 0.93}
+    also: [we-63046020110420]   # same body, other cables: drawn from this one
+    seen: "Upright: mating end at the top, cable barrel at the bottom; mark on the barrel."
+  - id: we-67025522510320
+    model: "TNC jack, straight, bulkhead, crimp, RG174/RG316/RG188"
+    params: {view: "0,0,1/0,-1,0", pin_y: 0.93}
+    also: [we-67025522510420]   # same body, other cables: drawn from this one
+    seen: "First build: lay across the picture, cable at the left; view turned so the mating end is up. Upright: mating end at the top, cable barrel at the bottom; mark on the barrel."
+  - id: we-67025522512120
+    model: "TNC jack, straight, bulkhead, crimp, 1.13 mm"
+    params: {view: "0,0,1/0,-1,0", pin_y: 0.93}
+    also: [we-67025522512220, we-67025522512320]   # same body, other cables: drawn from this one
+    seen: "First build: lay across the picture, cable at the left; view turned so the mating end is up. Upright: mating end at the top, cable barrel at the bottom; mark on the barrel."
+  - id: we-67026522410120
+    model: "TNC jack, straight, bulkhead, crimp, RG58/RG141/LL195"
+    params: {view: "0,0,1/0,-1,0", pin_y: 0.93}
+    seen: "First build: lay across the picture, cable at the left; view turned so the mating end is up. Upright: mating end at the top, cable barrel at the bottom; mark on the barrel."
+  - id: we-67025022510320
+    model: "TNC jack, straight, crimp, RG174/RG316/RG188"
+    params: {view: "0,0,1/1,0,0", pin_y: 0.93}
+    seen: "Upright: mating end at the top, cable barrel at the bottom; mark on the barrel."
+  - id: we-67026022410120
+    model: "TNC jack, straight, crimp, RG58/RG141/LL195"
+    params: {view: "0,0,1/0,-1,0", pin_y: 0.93}
+    seen: "First build: lay across the picture, cable at the left; view turned so the mating end is up. Upright: mating end at the top, cable barrel at the bottom; mark on the barrel."
+  - id: we-67036026210320
+    model: "TNC plug, right angle, crimp, RG174/RG316/RG188"
+    params: {view: "left", pin_y: 0.93}
+    seen: "First build: was seen into the mating face; now seen from the side, mating end to the right. Seen from the side: mating end to one side, cable barrel down; mark on the barrel."
+  - id: we-67036026212420
+    model: "TNC plug, right angle, crimp, RG58"
+    params: {view: "left", pin_y: 0.93}
+    seen: "First build: was seen into the mating face; now seen from the side, mating end to the right. Seen from the side: mating end to one side, cable barrel down; mark on the barrel."
+  - id: we-67045026510320
+    model: "TNC plug, straight, crimp, RG174/RG316/RG188"
+    params: {view: "0,0,1/0,-1,0", pin_y: 0.93}
+    seen: "First build: was seen into the mating face; now seen from the side, mating end up. Upright: mating end at the top, cable barrel at the bottom; mark on the barrel."
+  - id: we-67046026212420
+    model: "TNC plug, straight, crimp, RG58"
+    params: {view: "0,0,1/0,-1,0", pin_y: 0.93}
+    seen: "First build: was seen into the mating face; now seen from the side, mating end up. Upright: mating end at the top, cable barrel at the bottom; mark on the barrel."
+  - id: we-60725522510320
+    model: "BNC jack, straight, bulkhead, crimp, RG174/RG316/RG188"
+    params: {view: "0,0,1/0,-1,0", pin_y: 0.93}
+    also: [we-60725522510420]   # same body, other cables: drawn from this one
+    seen: "First build: lay across the picture, cable at the left; view turned so the mating end is up. Upright: mating end at the top, cable barrel at the bottom; mark on the barrel."
+  - id: we-60725522512120
+    model: "BNC jack, straight, bulkhead, crimp, 1.13 mm"
+    params: {view: "0,0,1/0,-1,0", pin_y: 0.93}
+    also: [we-60725522512220, we-60725522512320]   # same body, other cables: drawn from this one
+    seen: "First build: lay across the picture, cable at the left; view turned so the mating end is up. Upright: mating end at the top, cable barrel at the bottom; mark on the barrel."
+  - id: we-60726522410120
+    model: "BNC jack, straight, bulkhead, crimp, RG58/RG141/LL195"
+    params: {view: "0,0,1/0,-1,0", pin_y: 0.93}
+    seen: "First build: lay across the picture, cable at the left; view turned so the mating end is up. Upright: mating end at the top, cable barrel at the bottom; mark on the barrel."
+  - id: we-60725022510320
+    model: "BNC jack, straight, crimp, RG174/RG316/RG188"
+    params: {view: "0,0,1/0,-1,0", pin_y: 0.93}
+    seen: "First build: lay across the picture, cable at the left; view turned so the mating end is up. Upright: mating end at the top, cable barrel at the bottom; mark on the barrel."
+  - id: we-60726022410120
+    model: "BNC jack, straight, crimp, RG58/RG141/LL195"
+    params: {view: "0,0,1/-1,0,0", pin_y: 0.93}
+    seen: "First build: stood on its mating end; view turned upside down. Upright: mating end at the top, cable barrel at the bottom; mark on the barrel."
+  - id: we-60736022210320
+    model: "BNC plug, right angle, crimp, RG174/RG316/RG188"
+    params: {view: "left", pin_y: 0.93}
+    seen: "First build: was seen into the mating face; now seen from the side, mating end to the right. Seen from the side: mating end to one side, cable barrel down; mark on the barrel."
+  - id: we-60736022210120
+    model: "BNC plug, right angle, crimp, RG58/RG141/LL195"
+    params: {view: "left", pin_y: 0.93}
+    seen: "First build: was seen into the mating face; now seen from the side, mating end to the right. Seen from the side: mating end to one side, cable barrel down; mark on the barrel."
+  - id: we-60745022510320
+    model: "BNC plug, straight, crimp, RG174/RG316/RG188"
+    params: {view: "0,0,1/0,-1,0", pin_y: 0.93}
+    seen: "First build: was seen into the mating face; now seen from the side, mating end up. Upright: mating end at the top, cable barrel at the bottom; mark on the barrel."
+  - id: we-60746022210120
+    model: "BNC plug, straight, crimp, RG58/RG141/LL195"
+    params: {view: "0,0,1/0,-1,0", pin_y: 0.93}
+    seen: "First build: was seen into the mating face; now seen from the side, mating end up. Upright: mating end at the top, cable barrel at the bottom; mark on the barrel."
+  - id: we-60425522510320
+    model: "N-type jack, straight, bulkhead, IP67, crimp, RG174/RG316/RG188"
+    params: {view: "top", pin_y: 0.93}
+    also: [we-60425522510420]   # same body, other cables: drawn from this one
+    seen: "Upright: mating end at the top, cable barrel at the bottom; mark on the barrel."
+  - id: we-60425522512120
+    model: "N-type jack, straight, bulkhead, IP67, crimp, 1.13 mm"
+    params: {view: "top", pin_y: 0.93}
+    also: [we-60425522512220, we-60425522512320]   # same body, other cables: drawn from this one
+    seen: "Upright: mating end at the top, cable barrel at the bottom; mark on the barrel."
+  - id: we-60426522410120
+    model: "N-type jack, straight, bulkhead, IP67, crimp, RG58/RG141/LL195"
+    params: {view: "top", pin_y: 0.93}
+    also: [we-60426522411120, we-60426522411520]   # same body, other cables: drawn from this one
+    seen: "Upright: mating end at the top, cable barrel at the bottom; mark on the barrel."
+  - id: we-60429522410720
+    model: "N-type jack, straight, bulkhead, IP67, solder, RG402 (.141\")"
+    params: {view: "top", pin_y: 0.93}
+    seen: "Upright: mating end at the top, cable barrel at the bottom; mark on the barrel."
+  - id: we-60436022210321
+    model: "N-type plug, right angle, crimp, RG174/RG316/RG188"
+    params: {view: "0,0,1/1,0,0", pin_y: 0.93}
+    seen: "Seen from the side: mating end to one side, cable barrel down; mark on the barrel."
+  - id: we-60436022210121
+    model: "N-type plug, right angle, crimp, RG58/RG141/LL195"
+    params: {view: "0,0,1/1,0,0", pin_y: 0.93}
+    also: [we-60436022211121, we-60436022211521]   # same body, other cables: drawn from this one
+    seen: "Seen from the side: mating end to one side, cable barrel down; mark on the barrel."
+  - id: we-60439022210721
+    model: "N-type plug, right angle, solder, RG402 (.141\")"
+    params: {view: "0,0,1/1,0,0", pin_y: 0.99}
+    seen: "Seen from the side: mating end to one side, cable barrel down; mark on the barrel. Its stub ends level with the coupling nut, so pin_y is 0.99 to put the mark on the stub alone."
+  - id: we-60445022210321
+    model: "N-type plug, straight, crimp, RG174/RG316/RG188"
+    params: {view: "top", pin_y: 0.93}
+    seen: "First build: was seen into the cable end; now seen from the side, mating end up. Upright: mating end at the top, cable barrel at the bottom; mark on the barrel."
+  - id: we-60446022210121
+    model: "N-type plug, straight, crimp, RG58/RG141/LL195"
+    params: {view: "top", pin_y: 0.93}
+    also: [we-60446022211121, we-60446022211521]   # same body, other cables: drawn from this one
+    seen: "First build: was seen into the cable end; now seen from the side, mating end up. Upright: mating end at the top, cable barrel at the bottom; mark on the barrel."
+  - id: we-60449022210721
+    model: "N-type plug, straight, solder, RG402 (.141\")"
+    params: {view: "top", pin_y: 0.93}
+    seen: "First build: was seen into the cable end; now seen from the side, mating end up. Upright: mating end at the top, cable barrel at the bottom; mark on the barrel."
+  - id: we-63620104xxxx
+    model: "UMRF plug, right angle, on a finished cable, 1.13 mm"
+    params: {view: "top", turns: 2, pin_y: 0.93}
+    seen: "Seen from above: the round mating cap at the top, the crimp tail at the bottom (the model has it the other way up: turns: 2); mark on the tail."
+  - id: we-63620107xxxx
+    model: "UMRF plug, right angle, on a finished cable, 1.32 mm"
+    params: {view: "top", turns: 2, pin_y: 0.93}
+    seen: "Seen from above: the round mating cap at the top, the crimp tail at the bottom (the model has it the other way up: turns: 2); mark on the tail."
+  - id: we-63620110xxxx
+    model: "UMRF plug, right angle, on a finished cable, 1.37 mm"
+    params: {view: "top", turns: 2, pin_y: 0.93}
+    seen: "Seen from above: the round mating cap at the top, the crimp tail at the bottom (the model has it the other way up: turns: 2); mark on the tail."

@@ -34,9 +34,57 @@ def test_mistakes_are_reported():
         catalogue.expand([{"counts": "2-3", "id": "w{n}", "pitch_mm": "=__import__('os')"}])
 
 
+def test_variants_are_one_connector_per_part_with_the_first_ones_picture():
+    out = catalogue.expand([{"id": "we-{part}", "model": "SMA plug, {cables}", "family": "SMA", "pins": 1, "note": "Screw.",
+                             "variants": [{"part": "603460", "cables": "RG174"}, {"part": "603461", "cables": "RG178", "note": "Thin."}]}])
+    assert [e["id"] for e in out] == ["we-603460", "we-603461"]
+    assert [e["model"] for e in out] == ["SMA plug, RG174", "SMA plug, RG178"]
+    assert out[0]["cables"] == "RG174" and out[1]["note"] == "Thin." and out[0]["note"] == "Screw."
+    assert "picture" not in out[0] and out[1]["picture"] == "we-603460"
+    assert all("variants" not in e for e in out)
+
+
+def test_variants_and_counts_do_not_mix_and_ids_stay_unique():
+    with pytest.raises(ValueError):
+        catalogue.expand([{"counts": "2-3", "id": "x{n}", "variants": [{"part": "a"}]}])
+    with pytest.raises(ValueError):
+        catalogue.expand([{"id": "we-{part}", "variants": [{"part": "a"}]}, {"id": "we-a"}])
+
+
+def test_the_rf_connectors_are_filed_by_series_and_every_one_shown():
+    entries = catalogue.load(TOOLS / "catalogue.yaml")
+    ids = {e["id"] for e in entries}
+    rf = [e for e in entries if e.get("category") == "RF coaxial"]
+    assert {e["family"] for e in rf} == {"MMCX", "MCX", "SMB", "SMP", "SMA", "RP-SMA", "TNC", "BNC", "N-type", "UMRF"}
+    assert all(int(e["pins"]) == 1 for e in rf)
+    assert all(e["picture"] in ids and not entries[[x["id"] for x in entries].index(e["picture"])].get("picture") for e in rf if e.get("picture"))
+    assert all(e.get("category") for e in entries), "every connector is filed under a category"
+
+
 def test_the_shipped_catalogue_matches_the_built_library():
     import json
     built = json.loads((TOOLS.parents[1] / "web" / "src" / "builtin" / "connectors.json").read_text(encoding="utf-8"))
     entries = catalogue.load(TOOLS / "catalogue.yaml")
     assert [e["id"] for e in entries] == [s["id"] for s in built]
     assert all(int(e["pins"]) == s["pincount"] for e, s in zip(entries, built))
+    assert [(e.get("family"), e.get("category")) for e in entries] == [(s.get("family"), s.get("category")) for s in built]
+    by_id = {s["id"]: s for s in built}
+    assert all(by_id[e["id"]]["pin_at"] == by_id[e["picture"]]["pin_at"] for e in entries if e.get("picture"))
+
+
+def test_a_build_keeps_the_pictures_it_does_not_redraw_and_brings_their_words_up_to_date(tmp_path):
+    import json
+    import build
+    (tmp_path / "out").mkdir()
+    old = [{"id": "x1", "model": "A", "pincount": 1, "family": "Old", "image": "a.png", "thumb": "a-iso.png", "image_size": [10, 20],
+            "exit": "down", "pin_at": {"1": [0.5, 0.9]}},
+           {"id": "x2", "model": "B", "pincount": 1, "image": "stale.png", "pin_at": {"1": [0, 0]}}]
+    (tmp_path / "c.yaml").write_text("connectors:\n- {id: 'x{part}', model: 'X, {cables}', family: New, category: Kind, pins: 1, note: Shield.,\n"
+                                     "   variants: [{part: '1', cables: thin}, {part: '2', cables: thick}]}\n", encoding="utf-8")
+    (tmp_path / "out" / "connectors.json").write_text(json.dumps(old), encoding="utf-8")
+    assert build.main([str(tmp_path), "--catalogue", str(tmp_path / "c.yaml"), "--out", str(tmp_path / "out"), "--only", "nothing"]) == 0
+    a, b = json.loads((tmp_path / "out" / "connectors.json").read_text(encoding="utf-8"))
+    assert (a["model"], a["family"], a["category"], a["note"]) == ("X, thin", "New", "Kind", "Shield.")
+    assert (a["image"], a["image_size"], a["pin_at"]) == ("a.png", [10, 20], {"1": [0.5, 0.9]})
+    assert (b["model"], b["image"], b["pin_at"], b["cables"]) == ("X, thick", "a.png", {"1": [0.5, 0.9]}, "thick")
+    assert b["note"] == "Drawn from 1, which differs only in the cable it takes. Shield."

@@ -10,6 +10,11 @@ Parameters come in environment variables, because FreeCADCmd's own argument hand
               this one, by repeating (or cutting out) one pitch of its middle along the given model axis
     KP_END    first | second: the model is a whole cable assembly, drawn as its two ends with a gap
               where the cable's length is left out; keep only the end on that side of the gap
+    KP_KEEP   main: the model is a kit laid out side by side (an RF connector's body with its loose
+              centre contact and crimp ferrule beside it); keep only the largest solid and what
+              touches it
+    KP_HLR    poly: hide lines on a triangulation of the model, not on its exact surfaces (much
+              faster for a model with thousands of small faces, such as a knurled crimp barrel)
     KP_OUT    the JSON file to write
     KP_VIEWS  "name=vx,vy,vz/ux,uy,uz;..." - for each view, the direction from the part towards the
               viewer and the direction that is up in the picture
@@ -58,6 +63,30 @@ def one_end(shape, which):
     return Part.makeCompound(kept) if kept else shape
 
 
+def once(shape):
+    """The shape with each solid only once: some makers' models hold every solid twice, in the same
+    place, which doubles the work of hiding lines and changes nothing in the picture."""
+    seen, kept = set(), []
+    for s in shape.Solids:
+        b = s.BoundBox
+        key = tuple(round(v, 3) for v in (s.Volume, b.XMin, b.YMin, b.ZMin, b.XMax, b.YMax, b.ZMax))
+        if key not in seen:
+            seen.add(key)
+            kept.append(s)
+    return Part.makeCompound(kept) if kept and len(kept) < len(shape.Solids) else shape
+
+
+def main_part(shape):
+    """The largest solid and every solid whose box meets its box: a kit drawn as it is assembled,
+    without the loose pieces the maker laid out beside it."""
+    solids = shape.Solids
+    if len(solids) < 2:
+        return shape
+    big = max(solids, key=lambda s: s.Volume).BoundBox
+    big.enlarge(0.05)
+    return Part.makeCompound([s for s in solids if big.intersect(s.BoundBox)])
+
+
 def stretched(shape, pitch, cells, axis):
     """The housing with ``cells`` more circuits (fewer if negative): its two ends are kept as they are
     and the middle, which repeats every pitch, is lengthened or shortened by whole pitches."""
@@ -94,6 +123,53 @@ def stretched(shape, pitch, cells, axis):
     return Part.makeCompound(pieces)                   # the joins show as lines, but the picture is right
 
 
+def poly_views(shape, specs):
+    """The views by hiding lines on a triangulation of the model (TechDraw's "coarse view") instead
+    of on its exact surfaces. A knurled RF crimp barrel has thousands of small faces, which the exact
+    method takes a quarter of an hour per view over; this takes seconds, and at the size the picture
+    is drawn the lines look the same. Every visible line comes back as one kind: there is no telling
+    outline from edge, so the picture's outline is found again from the drawing (see build.py)."""
+    doc = App.newDocument("kp")
+    part = doc.addObject("Part::Feature", "Model")
+    part.Shape = shape
+    page = doc.addObject("TechDraw::DrawPage", "Page")
+    template = doc.addObject("TechDraw::DrawSVGTemplate", "Template")
+    template.Template = App.getResourceDir() + "Mod/TechDraw/Templates/ISO/A4_Landscape_blank.svg"
+    page.Template = template
+    made = {}
+    for i, item in enumerate(specs.split(";")):
+        name, spec = item.split("=")
+        view, up = [vec(t) for t in spec.split("/")]
+        view.normalize()
+        right = up.cross(view)
+        right.normalize()
+        v = doc.addObject("TechDraw::DrawViewPart", "View%d" % i)
+        page.addView(v)
+        v.Source = [part]
+        v.Direction, v.XDirection = view, right
+        v.ScaleType, v.Scale = "Custom", 1.0
+        v.CoarseView, v.SmoothVisible, v.SeamVisible = True, False, False
+        made[name] = v
+    doc.recompute()
+    out = {}
+    for name, v in made.items():
+        edges = v.getVisibleEdges()
+        size = max(1e-6, max((e.BoundBox.DiagonalLength for e in edges), default=1.0))
+        lines = []
+        for e in edges:                                # TechDraw counts y downwards: turn it back up
+            try:
+                pts = e.discretize(Deflection=size / 2000.0)
+            except Exception:
+                continue
+            if len(pts) > 1:
+                lines.append([[round(p.x, 4), round(-p.y, 4)] for p in pts])
+        xs = [p[0] for line in lines for p in line] or [0.0]
+        ys = [p[1] for line in lines for p in line] or [0.0]
+        out[name] = {"bbox": [min(xs), min(ys), max(xs), max(ys)], "sharp": lines, "outline": [], "smooth": [], "coarse": True}
+    App.closeDocument(doc.Name)
+    return out
+
+
 def main():
     if os.environ.get("KP_BOXES"):                     # a connector described as boxes: "+x,y,z,dx,dy,dz;-..."
         shape = None
@@ -108,12 +184,22 @@ def main():
     if shape.isNull():
         App.Console.PrintError("KP_ERR empty model\n")
         return
+    if shape.Solids:
+        shape = once(shape)
     if os.environ.get("KP_END"):
         shape = one_end(shape, os.environ["KP_END"])
+    if os.environ.get("KP_KEEP") == "main":
+        shape = main_part(shape)
     if os.environ.get("KP_STRETCH"):
         pitch, cells, *axis = [float(v) for v in os.environ["KP_STRETCH"].split(",")]
         shape = stretched(shape, pitch, int(cells), axis)
     result = {"solids": len(shape.Solids), "views": {}}
+    if os.environ.get("KP_HLR") == "poly":
+        result["views"] = poly_views(shape, os.environ["KP_VIEWS"])
+        with open(os.environ["KP_OUT"], "w") as f:
+            json.dump(result, f)
+        App.Console.PrintMessage("KP_OK\n")
+        return
     for item in os.environ["KP_VIEWS"].split(";"):
         name, spec = item.split("=")
         view, up = [vec(t) for t in spec.split("/")]

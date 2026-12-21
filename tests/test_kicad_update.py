@@ -246,3 +246,59 @@ def test_5v_and_gnd_swapped_on_the_board_k28_plugs_into():
 def test_decisions_that_do_not_fit(decisions, code):
     r = apply_update(harness()["document"], [board("fc-rev-c.kicad_pcb")], decisions=decisions)
     assert r["document"] is None and r["issues"][-1]["code"] == code
+
+
+# ---- a comparison applied only to what it compared ------------------------------------------------
+
+def fc_rev_d():
+    """fc as revised again: rev C's swap of pins 1 and 4, and pins 2 and 3 swapped too."""
+    b = board("fc-rev-c.kicad_pcb")
+    j7 = next(p for p in b["parts"] if p["ref"] == "J7")
+    two, three = (next(q for q in j7["pins"] if q["pin"] == n) for n in ("2", "3"))
+    two["net"], three["net"] = three["net"], two["net"]
+    return b
+
+
+def test_a_comparison_names_what_it_compared():
+    doc = harness()["document"]
+    boards = [board("fc-rev-c.kicad_pcb"), fc_rev_d()]
+    first = compare(doc, boards, links={"devices": {"fc": 0}}, styles=LIBRARY)
+    again = compare(copy.deepcopy(doc), copy.deepcopy(boards), links={"devices": {"fc": 0}}, styles=LIBRARY)
+    second = compare(doc, boards, links={"devices": {"fc": 1}}, styles=LIBRARY)
+    assert first["token"] == again["token"] and len(first["token"]) == 64
+    assert "fc-J1:moved" in {c["id"] for c in first["changes"]} & {c["id"] for c in second["changes"]}   # one id…
+    assert first["token"] != second["token"]                                                            # …two changes
+
+    elsewhere = copy.deepcopy(boards)                      # the same differences, from another version of the file
+    elsewhere[0]["source"]["version"] = "20260206"
+    assert compare(doc, elsewhere, links={"devices": {"fc": 0}}, styles=LIBRARY)["token"] != first["token"]
+    rewired = copy.deepcopy(doc)                           # a wire the change touches, moved since
+    rewired["wires"][0]["to"] = "sensor-J1.2"
+    rewired["wires"][2]["to"] = "sensor-J1.1"
+    assert compare(rewired, boards, links={"devices": {"fc": 0}}, styles=LIBRARY)["token"] != first["token"]
+
+
+def test_a_decision_made_on_an_older_comparison_is_refused():
+    doc = harness()["document"]
+    boards = [board("fc-rev-c.kicad_pcb"), fc_rev_d()]
+    first = compare(doc, boards, links={"devices": {"fc": 0}}, styles=LIBRARY)
+    second = compare(doc, boards, links={"devices": {"fc": 1}}, styles=LIBRARY)
+    follow = {"fc-J1:moved": "follow"}
+    late = apply_update(doc, boards, {"devices": {"fc": 1}}, follow, LIBRARY, token=first["token"])
+    assert late["document"] is None and late["applied"] == []
+    assert [i["code"] for i in late["issues"]] == ["stale-comparison"]
+    r = apply_update(doc, boards, {"devices": {"fc": 1}}, follow, LIBRARY, token=second["token"])
+    assert [w["from"] for w in r["document"]["wires"]] == ["fc-J1.4", "fc-J1.3", "fc-J1.2", "fc-J1.1"]
+    assert apply_update(doc, boards, {"devices": {"fc": 1}}, follow, LIBRARY)["document"] == r["document"]  # no token: compared now
+
+
+def test_the_token_is_the_same_in_every_process():
+    import os
+    import subprocess
+    import sys
+    code = ("import json; from test_kicad_update import harness, board, compare, LIBRARY, fc_rev_d; "
+            "print(compare(harness()['document'], [board('sensor-rev-b.kicad_pcb'), fc_rev_d()], styles=LIBRARY)['token'])")
+    env = dict(os.environ, PYTHONPATH=os.pathsep.join([str(ROOT / "src"), str(ROOT / "tests")]))
+    tokens = {subprocess.run([sys.executable, "-c", code], env=dict(env, PYTHONHASHSEED=seed), cwd=ROOT,
+                             capture_output=True, text=True, check=True).stdout.strip() for seed in ("1", "2", "3")}
+    assert len(tokens) == 1

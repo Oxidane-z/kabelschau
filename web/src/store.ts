@@ -3,7 +3,8 @@ import yaml from 'js-yaml'
 import { type Doc, type Report, formatOf, normalize } from './doc'
 import { load } from './yamlRead'
 import type { WirevizExport } from './ImportReport'
-import { type Hist, type Project, addDoc, duplicateDoc, edit, moveDoc, newId, projectOf, removeDoc, selectDoc } from './project'
+import { type Project, type Ticket, addDoc, checkpointDoc, commitAt as commitAtProject, commitDoc, duplicateDoc, edit, moveDoc,
+         newId, projectOf, redoDoc, removeDoc, renameDoc, selectDoc, ticketOf, undoDoc } from './project'
 
 // The project was first called KabelPlot: carry over what a browser kept under that name
 // (the old copy is left where it is).
@@ -17,7 +18,6 @@ for (const k of ['design.v2', 'library.v1', 'theme', 'pintables', 'parts']) {
 const LEGACY = 'kabelschau.design.v2'          // the one design the editor kept before it held several
 const PROJECT = 'kabelschau.project.v1'       // which harnesses there are, in order, and the one that is open
 const docKey = (id: string) => `kabelschau.harness.${id}`
-const LIMIT = 200
 
 function initial(): Project {
   const read = (key: string): Doc | null => {
@@ -38,12 +38,26 @@ function initial(): Project {
 
 export interface HarnessInfo { id: string; name: string; connectors: number; wires: number }
 
+/** A design with nothing in it yet: opening a file puts the file in its place. */
+export const isBlank = (d: Doc) => !d.connectors.length && !d.topology.nodes.length && !d.wires.length
+
 /** The harnesses with undo/redo and autosave; one of them is open. `commit` records history; `live`
- *  does not (used while dragging, after one `checkpoint` at the start of the drag). */
+ *  does not (used while dragging, after one `checkpoint` at the start of the drag). Work handed to
+ *  the engine takes a `ticket`, and what comes back is put in with `commitAt`, which refuses it if
+ *  the harness is no longer open or has changed since.
+ *
+ *  The project is kept in a ref that every change goes through at once, and React is told after:
+ *  a change made in a callback, such as an engine's reply, always starts from the latest state,
+ *  and can say whether it was made. */
 export function useDocStore() {
   const [project, setProject] = useState(initial)
+  const latest = useRef(project)
+  const update = useCallback((change: (p: Project) => Project): Project => {
+    const next = change(latest.current)
+    if (next !== latest.current) { latest.current = next; setProject(next) }
+    return next
+  }, [])
   const hist = project.hists[project.current]
-  const setHist = useCallback((change: (h: Hist) => Hist) => setProject(p => edit(p, change)), [])
 
   const [saveState, setSaveState] = useState<'saving' | 'saved' | 'failed'>('saving')
   const write = (id: string, doc: Doc): boolean => {
@@ -58,8 +72,6 @@ export function useDocStore() {
     return () => { clearTimeout(t); window.removeEventListener('pagehide', save) }
   }, [project.current, hist.doc])
   // going over to another harness: what was open is written at once, not left to the timer above
-  const latest = useRef(project)
-  latest.current = project
   useEffect(() => {
     const id = project.current
     return () => { const h = latest.current.hists[id]; if (h) write(id, h.doc) }
@@ -68,22 +80,36 @@ export function useDocStore() {
     try { localStorage.setItem(PROJECT, JSON.stringify({ order: project.order, current: project.current })) } catch { /* shown by the save state */ }
   }, [project.order, project.current])
 
-  const commit = useCallback((doc: Doc) =>
-    setHist(h => (doc === h.doc ? h : { past: [...h.past, h.doc].slice(-LIMIT), doc, future: [] })), [setHist])
-  const checkpoint = useCallback(() =>
-    setHist(h => ({ past: [...h.past, h.doc].slice(-LIMIT), doc: h.doc, future: [] })), [setHist])
-  const live = useCallback((doc: Doc) => setHist(h => ({ ...h, doc })), [setHist])
-  const undo = useCallback(() => setHist(h =>
-    h.past.length ? { past: h.past.slice(0, -1), doc: h.past[h.past.length - 1], future: [h.doc, ...h.future] } : h), [setHist])
-  const redo = useCallback(() => setHist(h =>
-    h.future.length ? { past: [...h.past, h.doc], doc: h.future[0], future: h.future.slice(1) } : h), [setHist])
+  const commit = useCallback((doc: Doc) => { update(p => commitDoc(p, doc)) }, [update])
+  const checkpoint = useCallback(() => { update(checkpointDoc) }, [update])
+  const live = useCallback((doc: Doc) => { update(p => edit(p, h => (doc === h.doc ? h : { ...h, doc }))) }, [update])
+  const undo = useCallback(() => { update(undoDoc) }, [update])
+  const redo = useCallback(() => { update(redoDoc) }, [update])
+  /** The open harness, to hand to the engine. */
+  const ticket = useCallback((): Ticket => ticketOf(latest.current), [])
+  /** What the engine made of the harness `t` was taken from, as one step; false, and nothing
+   *  changed, if that harness is no longer open as it was. */
+  const commitAt = useCallback((t: Ticket, doc: Doc): boolean => {
+    const before = latest.current
+    return update(p => commitAtProject(p, t, doc)) !== before
+  }, [update])
+  /** A design from outside, in place of the open harness if that is blank, else as a new one.
+   *  True if it took the open harness's place. */
+  const place = useCallback((doc: Doc): boolean => {
+    let replaced = false
+    update(p => {
+      replaced = isBlank(p.hists[p.current].doc)
+      return replaced ? commitDoc(p, doc) : addDoc(p, doc)
+    })
+    return replaced
+  }, [update])
 
   const harnesses: HarnessInfo[] = project.order.map(id => {
     const d = project.hists[id].doc
     return { id, name: d.name, connectors: d.connectors.length, wires: d.wires.length }
   })
-  const select = useCallback((id: string) => setProject(p => selectDoc(p, id)), [])
-  const add = useCallback((doc: Doc) => setProject(p => addDoc(p, doc)), [])
+  const select = useCallback((id: string) => { update(p => selectDoc(p, id)) }, [update])
+  const add = useCallback((doc: Doc) => { update(p => addDoc(p, doc)) }, [update])
   // Persist every child, including projects never selected. Roll back an incomplete batch.
   const addBatch = (docs: Doc[]) => {
     let next = latest.current
@@ -102,22 +128,22 @@ export function useDocStore() {
       for (const id of ids) localStorage.removeItem(docKey(id))
       throw error
     }
-    setProject(next)
+    update(() => next)
   }
   const members = hist.doc.assembly ? project.order.flatMap(id => {
     const doc = project.hists[id].doc
     return doc.assembly?.id === hist.doc.assembly!.id ? [{ id, doc }] : []
   }) : []
-  const duplicate = useCallback((id: string) => setProject(p => duplicateDoc(p, id)), [])
-  const move = useCallback((id: string, to: string) => setProject(p => moveDoc(p, id, to)), [])
-  const rename = useCallback((id: string, name: string) => setProject(p => edit(p, h =>
-    name === h.doc.name ? h : { past: [...h.past, h.doc].slice(-LIMIT), doc: { ...h.doc, name }, future: [] }, id)), [])
+  const duplicate = useCallback((id: string) => { update(p => duplicateDoc(p, id)) }, [update])
+  const move = useCallback((id: string, to: string) => { update(p => moveDoc(p, id, to)) }, [update])
+  const rename = useCallback((id: string, name: string) => { update(p => renameDoc(p, id, name)) }, [update])
   const discard = useCallback((id: string) => {
-    setProject(p => removeDoc(p, id))
+    update(p => removeDoc(p, id))
     try { localStorage.removeItem(docKey(id)) } catch { /* nothing to remove */ }
-  }, [])
+  }, [update])
 
   return { doc: hist.doc, saveState, commit, checkpoint, live, undo, redo, canUndo: hist.past.length > 0, canRedo: hist.future.length > 0,
+           ticket, commitAt, place,
            harnesses, all: project.order.map(id => project.hists[id].doc), current: project.current, select, add, addBatch, members, duplicate, move, rename, discard }
 }
 

@@ -22,7 +22,7 @@ import {
   emptyDoc, addLabel, exitOf, footprint, housings, segPath, moveBy, remove, removeMany, rotate, normalize, connectedGroups, pinConnector, packComponents,
 } from './doc'
 import { type Paper, formboard } from './formboard'
-import { archiveFiles, download, projectStem, slug, toYaml, useDocStore, useEngine } from './store'
+import { archiveFiles, download, isBlank, projectStem, slug, toYaml, useDocStore, useEngine } from './store'
 import { zip } from './zip'
 
 const CUT_COLS = ['wire', 'signal', 'color', 'awg', 'mm2', 'cable', 'from', 'to', 'length_mm', 'cut_mm', 'route', 'from_terminal', 'to_terminal'] as const
@@ -394,9 +394,9 @@ export function App() {
   }
 
   const replaceDoc = (next: Doc) => { store.commit(next); setSel(null); fit(next) }
-  const isBlank = (d: Doc) => !d.connectors.length && !d.topology.nodes.length && !d.wires.length
-  /** A design from outside: it takes the place of an empty harness, and otherwise joins the list. */
-  const openDoc = (next: Doc) => { if (isBlank(doc)) replaceDoc(next); else store.add(next) }
+  /** A design from outside: it takes the place of an empty harness, and otherwise joins the list.
+   *  Which harness is open is read when it arrives, not when it was asked for. */
+  const openDoc = (next: Doc) => { if (store.place(next)) { setSel(null); fit(next) } }
   const newHarness = () => store.add({ ...emptyDoc(), styles: doc.styles })
   const removeHarness = (id: string) => {
     const h = store.harnesses.find(x => x.id === id)
@@ -815,8 +815,11 @@ export function App() {
       {imported && <ImportReport rows={imported} close={() => setImported(null)}
         open={docs => { setImported(null); openDocs(docs) }} plan={boards => { setImported(null); setPlanning(boards) }}
         update={doc.devices?.length ? boards => { setImported(null); setUpdating(boards) } : undefined} />}
-      {updating && <UpdateFromKicad boards={updating} doc={doc} library={housingLibrary} task={engine.task}
-        close={() => setUpdating(null)} apply={(next, note) => { setUpdating(null); store.commit(next); say(note) }} />}
+      {updating && <UpdateFromKicad boards={updating} doc={doc} library={housingLibrary} task={engine.task} ticket={store.ticket}
+        close={() => setUpdating(null)} apply={(from, next, note) => {
+          setUpdating(null)
+          say(store.commitAt(from, next) ? note : 'Not updated: the harness changed while the update was being worked out. Open the board again to compare.')
+        }} />}
       {planning && <BoardHarness boards={planning} library={housingLibrary} task={engine.task} resolve={fullStyle}
         close={() => setPlanning(null)} create={(d, issues) => { setPlanning(null); openDocs([d]); madeFromBoards(d, issues) }} />}
       {wirevizCopy && <WirevizCopy result={wirevizCopy} name={doc.name} close={() => setWirevizCopy(null)}

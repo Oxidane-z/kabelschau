@@ -2,8 +2,12 @@
 // undo history; one of them is the one being worked on. Nothing here touches storage.
 import { type Doc, emptyDoc } from './doc'
 
-export interface Hist { past: Doc[]; doc: Doc; future: Doc[] }
-export interface Project { order: string[]; current: string; hists: Record<string, Hist> }
+/** `rev` counts every change to the history: an edit, an undo, a redo, a rename. */
+export interface Hist { past: Doc[]; doc: Doc; future: Doc[]; rev?: number }
+/** `opened` counts every time another harness is opened. */
+export interface Project { order: string[]; current: string; hists: Record<string, Hist>; opened?: number }
+
+const LIMIT = 200
 
 export const newId = (): string => 'h' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6)
 
@@ -30,7 +34,8 @@ export function uniqueName(p: Project, name: string, except?: string): string {
 export function addDoc(p: Project, doc: Doc, id = newId()): Project {
   const at = p.order.indexOf(p.current) + 1
   const named = { ...doc, name: uniqueName(p, doc.name || 'Untitled harness') }
-  return { order: [...p.order.slice(0, at), id, ...p.order.slice(at)], current: id, hists: { ...p.hists, [id]: fresh(named) } }
+  return { order: [...p.order.slice(0, at), id, ...p.order.slice(at)], current: id, hists: { ...p.hists, [id]: fresh(named) },
+           opened: (p.opened ?? 0) + 1 }
 }
 
 export function duplicateDoc(p: Project, id: string, copy = newId()): Project {
@@ -45,11 +50,13 @@ export function removeDoc(p: Project, id: string): Project {
   if (!p.hists[id]) return p
   const i = p.order.indexOf(id), order = p.order.filter(x => x !== id)
   const { [id]: _, ...hists } = p.hists
-  if (!order.length) return projectOf([])
-  return { order, hists, current: p.current === id ? order[Math.min(i, order.length - 1)] : p.current }
+  if (!order.length) return { ...projectOf([]), opened: (p.opened ?? 0) + 1 }
+  return p.current === id ? { order, hists, current: order[Math.min(i, order.length - 1)], opened: (p.opened ?? 0) + 1 }
+    : { ...p, order, hists }
 }
 
-export const selectDoc = (p: Project, id: string): Project => (p.hists[id] ? { ...p, current: id } : p)
+export const selectDoc = (p: Project, id: string): Project =>
+  (p.hists[id] && id !== p.current ? { ...p, current: id, opened: (p.opened ?? 0) + 1 } : p)
 
 /** Move a harness to where another one is in the list. */
 export function moveDoc(p: Project, id: string, to: string): Project {
@@ -63,5 +70,30 @@ export function moveDoc(p: Project, id: string, to: string): Project {
 /** Change the history of one harness (by default the current one). */
 export function edit(p: Project, change: (h: Hist) => Hist, id = p.current): Project {
   const h = p.hists[id], next = h && change(h)
-  return !h || next === h ? p : { ...p, hists: { ...p.hists, [id]: next } }
+  return !h || next === h ? p : { ...p, hists: { ...p.hists, [id]: { ...next, rev: (h.rev ?? 0) + 1 } } }
+}
+
+/** The design as the new state of a harness: one step that undo takes back. */
+export const commitDoc = (p: Project, doc: Doc, id = p.current): Project =>
+  edit(p, h => (doc === h.doc ? h : { past: [...h.past, h.doc].slice(-LIMIT), doc, future: [] }), id)
+export const checkpointDoc = (p: Project): Project => edit(p, h => ({ past: [...h.past, h.doc].slice(-LIMIT), doc: h.doc, future: [] }))
+export const undoDoc = (p: Project): Project => edit(p, h =>
+  (h.past.length ? { past: h.past.slice(0, -1), doc: h.past[h.past.length - 1], future: [h.doc, ...h.future] } : h))
+export const redoDoc = (p: Project): Project => edit(p, h =>
+  (h.future.length ? { past: [...h.past, h.doc], doc: h.future[0], future: h.future.slice(1) } : h))
+export const renameDoc = (p: Project, id: string, name: string): Project => edit(p, h =>
+  (name === h.doc.name ? h : { past: [...h.past, h.doc].slice(-LIMIT), doc: { ...h.doc, name }, future: [] }), id)
+
+/** The open harness as it is when work on it is handed to the engine. */
+export interface Ticket { harness: string; rev: number; opened: number; doc: Doc }
+export const ticketOf = (p: Project): Ticket =>
+  ({ harness: p.current, rev: p.hists[p.current].rev ?? 0, opened: p.opened ?? 0, doc: p.hists[p.current].doc })
+
+/** What the engine made of a harness, as one step of it, but only while that harness is open and as
+ *  it was: not if another harness has been opened since (even if this one was then opened again), or
+ *  this one was changed, undone, redone or deleted. Otherwise the project as it is. */
+export function commitAt(p: Project, t: Ticket, doc: Doc): Project {
+  const h = p.hists[t.harness]
+  const stillOpen = h && p.current === t.harness && (p.opened ?? 0) === t.opened && (h.rev ?? 0) === t.rev
+  return stillOpen ? commitDoc(p, doc, t.harness) : p
 }

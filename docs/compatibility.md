@@ -224,6 +224,12 @@ in one step.
   what the harness is checked against until you say so. No wire is ever removed. When every
   difference of a board is taken, the board's files become the record's source. A board the same as
   its record shows no difference.
+- **Changing your mind.** Choosing another board or connector compares again, and forgets every
+  difference you chose to take or keep: those were choices about the other comparison. **Apply**
+  waits for the new one. An update that is still being worked out when you close the dialog is
+  dropped. It is also dropped if the harness has been changed or closed in the meantime, even if
+  you then open it again: the update only ever goes into the harness it was worked out from, and
+  only as that harness was.
 
 From Python:
 
@@ -235,8 +241,8 @@ both = kicad.combine([board, netlist])        # {boards, issues}: a board and it
 kicad.housings(part, styles)                  # [{style, model, maker, part, pincount, basis, score}]
 kicad.propose_wires(part_a, part_b)           # {pairs: [{a, b, net, basis}], unmatched: {a, b}}
 kicad.board_harness(spec, styles)             # {format: "kabelschau-3", document, issues}
-kicad.compare(doc, boards, links, styles)     # {devices, interfaces, changes, issues, ready}: what a revised board changes
-kicad.apply_update(doc, boards, links, decisions, styles)   # {format, document, applied, kept, issues}
+kicad.compare(doc, boards, links, styles)     # {devices, interfaces, changes, issues, ready, token}: what a revised board changes
+kicad.apply_update(doc, boards, links, decisions, styles, token)   # {format, document, applied, kept, issues}
 ```
 
 A board's part is `{ref, value, footprint, part, maker, uuid, connector, why, pins, mechanical, dnp}`
@@ -277,10 +283,15 @@ not all numbers are given harness pins 1, 2, 3… in natural order), and refuses
   default}`. `kind` is one of `ref`, `details`, `moved`, `net`, `pin-gone`, `pin-new`, `part` and
   `gone`, and `options` is among `keep`, `accept` and `follow`.
 - `ready` is false while a connector waits to be chosen (`matched-twice` and `bad-link` are errors).
+- `token` names the comparison: the design, each board compared (its files, their versions and the
+  tools that wrote them), the choices in `links`, and every difference found. It is the same in
+  every Python process.
 
 `apply_update` makes the changes named in `decisions` (`{change id: option}`; the others take their
 default) on a copy of the design. It refuses `not-ready` and `bad-decision`, and refuses
-`invalid-result` if the result would fail a check the design passed.
+`invalid-result` if the result would fail a check the design passed. Given the `token` of the
+comparison the decisions were made on, it compares again first, and if the token is not the same it
+refuses `stale-comparison` and changes nothing. The editor always sends it.
 
 ### Which KiCad
 

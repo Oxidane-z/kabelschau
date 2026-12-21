@@ -2,12 +2,19 @@ import { useEffect, useState } from 'react'
 import { type Doc, type Style, normalize } from './doc'
 import { type EngineIssue, issueText } from './ImportReport'
 import type { Board } from './BoardHarness'
+import type { Ticket } from './project'
+import { type Links, type Relink, latestOnly, relink } from './requests'
 
 // Revised boards against what the design recorded about them (kicad.compare in src/kabelschau/kicad.py).
 // Every difference is listed with the harness wires and continuity tests it touches. Nothing changes
 // until "Apply", which is one step that can be undone; a difference a wire meets is kept as recorded
 // unless the person takes it, so a revised board never becomes what the harness is checked against
 // just by being opened.
+//
+// A reply counts only for the latest request, while the dialog is open: a change of board or
+// connector clears the comparison shown and every decision made on it, and Apply waits for the new
+// comparison. Apply sends the comparison's token, which the engine checks against the comparison it
+// makes again, and the result goes to the harness it was made from only if that is still open as it was.
 
 type Choice = 'keep' | 'accept' | 'follow'
 type Kind = 'ref' | 'part' | 'details' | 'moved' | 'net' | 'pin-gone' | 'pin-new' | 'gone'
@@ -18,9 +25,9 @@ interface TestRow { net: string; from: string; to: string; expect: string }
 interface Change { id: string; kind: Kind; device: string; interface: string; connector: string | null; message: string
   pins: { pin: string; was: string; now: string; harness?: string | null }[]; wires: string[]; tests: TestRow[]
   options: Choice[]; default: Choice; follow?: string; cannot_follow?: string }
-interface Comparison { boards: Board[]; devices: DeviceMatch[]; interfaces: InterfaceMatch[]; changes: Change[]; issues: EngineIssue[]; ready: boolean }
+interface Comparison { boards: Board[]; devices: DeviceMatch[]; interfaces: InterfaceMatch[]; changes: Change[]; issues: EngineIssue[]; ready: boolean
+  /** names what was compared: the design, the boards, the choices and every difference found */ token: string }
 interface Applied { format: string | null; document: unknown | null; applied: string[]; kept: string[]; issues: EngineIssue[] }
-interface Links { devices: Record<string, number | null>; interfaces: Record<string, string> }
 type Task = <T>(op: 'kicad', data: unknown) => Promise<T>
 
 const KIND: Record<Kind, string> = { ref: 'Renamed', part: 'Different part', details: 'Details', moved: 'Nets moved', net: 'Net changed',
@@ -47,37 +54,47 @@ function status(i: InterfaceMatch, n: number): string {
 }
 const testText = (t: TestRow) => (t.to ? `${t.from} – ${t.to}` : `${t.from} open`)
 
-export function UpdateFromKicad({ boards, doc, library, task, apply, close }: {
+export function UpdateFromKicad({ boards, doc, library, task, ticket, apply, close }: {
   boards: Board[]; doc: Doc; /** models to recommend a housing from, without pictures */ library: Style[]; task: Task
-  apply: (doc: Doc, note: string) => void; close: () => void
+  /** the open harness, as the update is worked out from it */ ticket: () => Ticket
+  apply: (from: Ticket, doc: Doc, note: string) => void; close: () => void
 }) {
-  const [cmp, setCmp] = useState<Comparison | null>(null)
+  // the comparison shown, and the links it was made with: it is current only while those are the links chosen
+  const [compared, setCompared] = useState<{ cmp: Comparison; links: Links } | null>(null)
   const [links, setLinks] = useState<Links>({ devices: {}, interfaces: {} })
   const [decisions, setDecisions] = useState<Record<string, Choice>>({})
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [compares] = useState(latestOnly)
+  const [applies] = useState(latestOnly)
+  useEffect(() => () => { compares.stop(); applies.stop() }, [])
 
   useEffect(() => {
-    let live = true
+    const current = compares.start()
     task<Comparison>('kicad', { action: 'compare', doc, boards, links, styles: library })
-      .then(c => { if (live) { setCmp(c); setError('') } }, e => live && setError(String(e)))
-    return () => { live = false }
+      .then(c => { if (current()) { setCompared({ cmp: c, links }); setError('') } }, e => current() && setError(String(e)))
   }, [links])
+  const cmp = compared?.cmp ?? null
+  const fresh = !!compared && compared.links === links
+  /** Another board or connector chosen: nothing decided on the comparison shown carries over. */
+  const choose = (change: Relink) => { setLinks(l => relink(doc, l, change)); setDecisions({}); setError('') }
 
   const choice = (c: Change): Choice => (decisions[c.id] && c.options.includes(decisions[c.id]) ? decisions[c.id] : c.default)
   const taking = cmp ? cmp.changes.filter(c => choice(c) !== 'keep') : []
   const setAll = (o: Choice) => cmp && setDecisions(Object.fromEntries(cmp.changes.map(c => [c.id, c.options.includes(o) ? o : c.default])))
 
   const run = async () => {
-    if (!cmp) return
+    if (!cmp || !fresh) return
+    const from = ticket(), current = applies.start()
     setBusy(true); setError('')
     try {
       const chosen = Object.fromEntries(cmp.changes.map(c => [c.id, choice(c)]))
-      const r = await task<Applied>('kicad', { action: 'apply', doc, boards, links, decisions: chosen, styles: library })
+      const r = await task<Applied>('kicad', { action: 'apply', doc: from.doc, boards, links, decisions: chosen, token: cmp.token, styles: library })
+      if (!current()) return                                    // closed, or applied again, since
       if (!r.document) setError(r.issues.filter(i => i.level === 'error').map(issueText).join(' ') || 'The design could not be updated.')
-      else apply(normalize(r.document), `Updated from KiCad: ${count(r.applied.length, 'change')} taken`
+      else apply(from, normalize(r.document), `Updated from KiCad: ${count(r.applied.length, 'change')} taken`
         + (r.kept.length ? `, ${r.kept.length} kept as recorded.` : '.'))
-    } catch (e) { setError(String(e)) } finally { setBusy(false) }
+    } catch (e) { if (current()) setError(String(e)) } finally { if (current()) setBusy(false) }
   }
 
   const changeRow = (c: Change) => <tr key={c.id}>
@@ -103,47 +120,52 @@ export function UpdateFromKicad({ boards, doc, library, task, apply, close }: {
     const picked = links.interfaces[i.interface]
     return <div key={i.interface} className="bu-itf">
       <p><strong>{i.was}{i.ref && i.ref !== i.was ? ` → ${i.ref}` : ''}</strong>
-        {i.connector && <span className="muted"> · harness connector {i.connector}</span>}: {status(i, mine.length)}
-        {i.basis && <span className="muted"> ({i.basis})</span>}</p>
+        {i.connector && <span className="muted"> · harness connector {i.connector}</span>}{fresh && <>: {status(i, mine.length)}</>}
+        {fresh && i.basis && <span className="muted"> ({i.basis})</span>}</p>
       {(i.candidates.length > 0 || picked !== undefined) && <label>It is now{' '}
         <select aria-label={`Connector ${i.was} is now`} value={picked === undefined ? (i.status === 'choose' ? '' : i.ref ?? NONE) : picked || NONE}
-                onChange={ev => setLinks(l => ({ ...l, interfaces: { ...l.interfaces, [i.interface]: ev.target.value === NONE ? '' : ev.target.value } }))}>
+                onChange={ev => choose({ interface: i.interface, ref: ev.target.value === NONE ? '' : ev.target.value })}>
           {i.status === 'choose' && picked === undefined && <option value="" disabled>Choose…</option>}
           {i.candidates.map(x => <option key={x.ref} value={x.ref}>{x.ref} (the same {x.same.join(', ')})</option>)}
           <option value={NONE}>Not on this board</option></select></label>}
-      {mine.length > 0 && <table className="bu-changes"><tbody>{mine.map(changeRow)}</tbody></table>}
+      {fresh && mine.length > 0 && <table className="bu-changes"><tbody>{mine.map(changeRow)}</tbody></table>}
     </div>
   }
 
-  const shown = cmp ? cmp.issues.filter(x => x.code !== 'no-boards') : []
+  const shown = cmp && fresh ? cmp.issues.filter(x => x.code !== 'no-boards') : []
   return <div className="modal-back" onClick={close}>
     <section className="modal assembly board-update" role="dialog" aria-modal="true" aria-label="Update from KiCad" onClick={ev => ev.stopPropagation()}>
       <header><div><span className="muted">{doc.name}</span><h3>Update from KiCad</h3></div>
         <button onClick={close}>Cancel</button></header>
       <div className="assembly-scroll">
         {!cmp && !error && <p className="muted" role="status">Comparing the boards with what the design recorded…</p>}
+        {cmp && !fresh && !error && <p className="muted" role="status">Comparing again with what you chose…</p>}
         {cmp && cmp.issues.some(x => x.code === 'no-boards') && <p>{cmp.issues.find(x => x.code === 'no-boards')!.message}</p>}
         {shown.length > 0 && <ul className="notes">{shown.map((x, k) => <li key={k} className={x.level === 'error' ? 'doubt' : 'muted'}>{issueText(x)}</li>)}</ul>}
         {cmp && cmp.devices.map(d => <section key={d.device} className="bu-device">
           <h4>{d.name}</h4>
           <label>Compared with{' '}
-            <select aria-label={`Board for ${d.name}`} value={d.board ?? ''}
-                    onChange={ev => setLinks(l => ({ ...l, devices: { ...l.devices, [d.device]: ev.target.value === '' ? null : Number(ev.target.value) } }))}>
+            <select aria-label={`Board for ${d.name}`} value={(d.device in links.devices ? links.devices[d.device] : d.board) ?? ''}
+                    onChange={ev => choose({ device: d.device, board: ev.target.value === '' ? null : Number(ev.target.value) })}>
               {cmp.boards.map((b, k) => <option key={k} value={k}>{b.title ? `${b.title} (${sourcesOf(b)})` : sourcesOf(b)}</option>)}
               <option value="">Not compared</option></select></label>
-          <span className="muted"> {d.basis}</span>
-          {d.board !== null && cmp.interfaces.filter(i => i.device === d.device).map(interfaceBlock)}
+          {fresh && <span className="muted"> {d.basis}</span>}
+          {/* while it is compared again, its connectors stay listed unless it is to be compared with another board */}
+          {d.board !== null && (fresh || !(d.device in links.devices) || links.devices[d.device] === d.board)
+            && cmp.interfaces.filter(i => i.device === d.device).map(interfaceBlock)}
         </section>)}
-        {cmp && cmp.devices.some(d => d.board !== null) && !cmp.changes.length && cmp.ready &&
+        {fresh && cmp!.devices.some(d => d.board !== null) && !cmp!.changes.length && cmp!.ready &&
           <p role="status">The boards match what the design recorded: nothing to update.</p>}
-        {cmp && cmp.changes.length > 0 && <p className="muted">A difference that a wire meets is kept as recorded unless you take it: a revised
+        {fresh && cmp!.changes.length > 0 && <p className="muted">A difference that a wire meets is kept as recorded unless you take it: a revised
           board is not what the harness is checked against until you say so. No wire is removed.</p>}
         {error && <p role="alert">{error}</p>}
       </div>
-      <footer><span className="muted">{cmp && cmp.changes.length ? `${count(cmp.changes.length, 'difference')}, ${taking.length} to take. Applying them is one step you can undo.`
+      <footer><span className="muted">{!fresh ? 'Nothing has been changed.'
+        : cmp!.changes.length ? `${count(cmp!.changes.length, 'difference')}, ${taking.length} to take. Applying them is one step you can undo.`
         : 'Nothing has been changed.'}</span>
         <span className="actions">
-          {cmp && cmp.changes.length > 0 ? <>
+          {!fresh ? <button onClick={close}>Close</button>
+            : cmp && cmp.changes.length > 0 ? <>
             <button onClick={() => setAll('keep')}>Keep all</button>
             <button onClick={() => setAll('accept')}>Take all from the boards</button>
             <button className="primary" disabled={busy || !cmp.ready || !taking.length} onClick={() => void run()}>

@@ -97,7 +97,7 @@ async function twoHarnesses(page: Page) {
 async function revisedBoard(page: Page) {
   await choose(page, 'fc-rev-c.kicad_pcb')
   await files(page).getByRole('button', { name: 'Update from KiCad…' }).click(ENGINE)
-  await expect(update(page)).toContainText('J1 is now J7 (the same KiCad uuid)', ENGINE)
+  await expect(update(page)).toContainText('J1 is now J7 (the same KiCad path)', ENGINE)
   await update(page).getByLabel('Nets moved, fc-J1').selectOption('follow')
 }
 
@@ -162,7 +162,7 @@ test('a choice changed twice and the comparisons answered in reverse: only the l
 
   await release(page, { reverse: true })                                       // the newest first, then the older one
   await expect(board).toHaveValue('0')
-  await expect(d).toContainText('J1 is now J7 (the same KiCad uuid)')
+  await expect(d).toContainText('J1 is now J7 (the same KiCad path)')
   await expect(d.getByLabel('Nets moved, fc-J1')).toHaveValue('keep')         // "follow" was chosen for another comparison
   await expect(d.getByRole('button', { name: 'Apply 1 change' })).toBeEnabled()
 })

@@ -35,3 +35,32 @@ export function mergeProposal(chosen: Wires, proposed: Wires): Wires {
     if (!(pin in chosen) && !taken.has(w.to)) { out[pin] = w; taken.add(w.to) }
   return out
 }
+
+/** One end of a harness between boards, as the dialog holds it: its board's place in the list of
+ *  boards read, and the reference of the board connector. */
+export interface BoardEnd { board: number; ref: string; housing?: string }
+
+/** The boards and ends of a harness between boards, as the engine takes them (`board_harness`): each
+ *  board sent once, and each end naming its board by its place in that list and the physical board
+ *  of that design it is on. Both ends are on one board only when they are two connectors of the same
+ *  board and `oneBoard` says so; otherwise each is on a board of its own, which for one design is a
+ *  second board of it. The engine names the devices; `devices` says what it will call them. */
+export function harnessEnds<B extends { name?: string }>(boards: B[], ends: BoardEnd[], oneBoard: boolean) {
+  const used = [...new Set(ends.map(e => e.board))]
+  const one = oneBoard && used.length === 1 && ends.length === 2 && ends[0].ref !== ends[1].ref
+  const sent = ends.map((e, i) => ({ board: used.indexOf(e.board), instance: one ? 0 : i, ref: e.ref,
+                                     ...(e.housing ? { housing: e.housing } : {}) }))
+  const devices: string[] = [], of = new Map<string, string>()
+  sent.forEach((e, i) => {
+    const key = `${ends[i].board}/${e.instance}`
+    let dev = of.get(key)
+    if (dev === undefined) {
+      const base = (boards[ends[i].board]?.name ?? '').replace(/[^0-9A-Za-z_-]+/g, '_').replace(/^_+|_+$/g, '') || `BOARD${i + 1}`
+      dev = base
+      for (let n = 2; devices.includes(dev); n++) dev = `${base}-${n}`
+      of.set(key, dev)
+    }
+    devices.push(dev)
+  })
+  return { boards: used.map(b => boards[b]), ends: sent, devices }
+}

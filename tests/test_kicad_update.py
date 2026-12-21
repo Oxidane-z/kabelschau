@@ -33,7 +33,7 @@ def test_the_same_board_again_is_no_change():
     c, found = changes(doc, board("fc.kicad_pcb"), board("sensor.kicad_pcb"))
     assert c["ready"] and found == {}
     assert [(i["interface"], i["status"], i["basis"]) for i in c["interfaces"]] == [
-        ("fc-J1", "same", "the same KiCad uuid"), ("sensor-J1", "same", "the same KiCad uuid")]
+        ("fc-J1", "same", "the same KiCad path"), ("sensor-J1", "same", "the same KiCad path")]
     r = apply_update(doc, [board("fc.kicad_pcb"), board("sensor.kicad_pcb")])
     assert r["applied"] == [] and same_json(r["document"], doc)
 
@@ -103,10 +103,10 @@ def test_a_connector_placed_again_is_matched_by_what_it_shares():
     c, found = changes(doc, board("sensor-rev-b.kicad_pcb"))
     assert c["devices"][1]["basis"] == "found by its title, Sensor board"         # its one connector's uuid is new
     row = next(i for i in c["interfaces"] if i["interface"] == "sensor-J2")
-    assert row["ref"] == "J2" and row["basis"] == "the same reference, footprint and pins (its KiCad uuid changed)"
-    assert list(found) == ["sensor-J2:details"] and "uuid" in found["sensor-J2:details"]["message"]
+    assert row["ref"] == "J2" and row["basis"] == "the same reference, footprint and pins (its KiCad path changed)"
+    assert list(found) == ["sensor-J2:details"] and "KiCad path" in found["sensor-J2:details"]["message"]
     d = apply_update(doc, [board("sensor-rev-b.kicad_pcb")])["document"]
-    assert compare(d, [board("sensor-rev-b.kicad_pcb")])["interfaces"][0]["basis"] == "the same KiCad uuid"
+    assert compare(d, [board("sensor-rev-b.kicad_pcb")])["interfaces"][0]["basis"] == "the same KiCad path"
 
 
 def test_two_connectors_that_could_be_it_are_the_persons_choice():
@@ -193,7 +193,7 @@ def test_the_board_is_found_by_its_file_name_or_chosen():
     rev = named(board("fc-rev-c.kicad_pcb"), "fc.kicad_pcb")       # the next revision, saved over the file
     c = compare(doc, [board("sensor-rev-b.kicad_pcb"), rev])
     assert [(x["device"], x["board"], x["basis"]) for x in c["devices"]] == [
-        ("fc", 1, "found by its file name"), ("sensor", 0, "found by its connectors' KiCad uuids (1 of 1)")]
+        ("fc", 1, "found by its file name"), ("sensor", 0, "found by its connectors' KiCad paths (1 of 1)")]
     c = compare(doc, [rev], links={"devices": {"fc": None}})
     assert c["devices"][0]["basis"] == "not compared, as chosen" and c["changes"] == []
 

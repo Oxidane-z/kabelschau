@@ -20,7 +20,12 @@ type Choice = 'keep' | 'accept' | 'follow'
 type Kind = 'ref' | 'part' | 'details' | 'moved' | 'net' | 'pin-gone' | 'pin-new' | 'gone'
 interface DeviceMatch { device: string; name: string; board: number | null; basis: string; candidates: number[] }
 interface InterfaceMatch { interface: string; device: string; connector: string | null; was: string; ref: string | null; basis: string
-  status: 'same' | 'changed' | 'gone' | 'choose' | ''; candidates: { ref: string; same: string[] }[] }
+  status: 'same' | 'changed' | 'gone' | 'choose' | ''; candidates: Candidate[] }
+/** A board connector the recorded one may be now: what it shares with it, its KiCad path and its sheet. */
+interface Candidate { ref: string; same: string[]; path?: string; sheet?: string }
+/** A candidate as it is chosen: by its reference, or by its path where two candidates have one reference. */
+const chosenAs = (x: Candidate, all: Candidate[]) => (x.path && all.filter(y => y.ref === x.ref).length > 1 ? x.path : x.ref)
+const sheet = (x: Candidate) => (x.sheet ? ` on sheet ${x.sheet.replace(/^\/+|\/+$/g, '')}` : '')
 interface TestRow { net: string; from: string; to: string; expect: string }
 interface Change { id: string; kind: Kind; device: string; interface: string; connector: string | null; message: string
   pins: { pin: string; was: string; now: string; harness?: string | null }[]; wires: string[]; tests: TestRow[]
@@ -126,7 +131,8 @@ export function UpdateFromKicad({ boards, doc, library, task, ticket, apply, clo
         <select aria-label={`Connector ${i.was} is now`} value={picked === undefined ? (i.status === 'choose' ? '' : i.ref ?? NONE) : picked || NONE}
                 onChange={ev => choose({ interface: i.interface, ref: ev.target.value === NONE ? '' : ev.target.value })}>
           {i.status === 'choose' && picked === undefined && <option value="" disabled>Choose…</option>}
-          {i.candidates.map(x => <option key={x.ref} value={x.ref}>{x.ref} (the same {x.same.join(', ')})</option>)}
+          {i.candidates.map(x => <option key={chosenAs(x, i.candidates)} value={chosenAs(x, i.candidates)} title={x.path ? `KiCad path ${x.path}` : undefined}>
+            {x.ref}{sheet(x)} (the same {x.same.join(', ')})</option>)}
           <option value={NONE}>Not on this board</option></select></label>}
       {fresh && mine.length > 0 && <table className="bu-changes"><tbody>{mine.map(changeRow)}</tbody></table>}
     </div>

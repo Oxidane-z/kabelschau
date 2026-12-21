@@ -114,3 +114,20 @@ test('the engine checks the demo and lists what to buy', async ({ page }) => {
   expect(packed).toContain('100 mm: measure this before use')      // stored, not compressed
   await expect(page.locator('.toast, [role=status]').filter({ hasText: 'Formboard:' }).first()).toBeVisible()
 })
+
+test('MOVE-IIIa opens whole from the File menu and splits into its seven networks', async ({ page }) => {
+  test.slow()      // the first load fetches Pyodide
+  await page.goto('/')
+  await page.getByRole('button', { name: 'File' }).click()
+  await page.getByRole('menuitem', { name: /Load MOVE-IIIa/ }).click()
+  await expect(connectors(page)).toHaveCount(99)
+  await expect(page.getByLabel('Design name')).toHaveValue('MOVE-IIIa')
+  await expect(page.locator('.engine')).toHaveText('Checked', { timeout: 80_000 })
+  await expect(page.getByRole('button', { name: /^Problems/ })).toContainText('3')   // K03, K46, K47 have no length
+  await page.getByRole('button', { name: /^Ends/ }).click()
+  await expect(page.locator('.bottom-body tr').filter({ hasText: 'CDH-4.17' }).first()).toContainText('G125-0020005')
+  await page.getByRole('button', { name: 'Split into 7 networks' }).click()
+  await expect(page.getByRole('button', { name: 'Assembly summary' })).toBeVisible({ timeout: 30_000 })
+  for (const name of ['BP', 'Battery', 'CDH', 'PL SB', 'SUS', 'Solar panel Y+', 'Solar panel Y-'])
+    await expect(page.getByRole('listbox', { name: 'Harnesses' }).locator('.hl-title').getByText(name, { exact: true })).toBeVisible()
+})

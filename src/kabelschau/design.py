@@ -837,6 +837,16 @@ class Design:
                     out[ep["connector"]].append(ep["pin"])
         return out
 
+    def _in_assembly(self, node) -> bool:
+        """Whether a connector (or the connector a splice sits at) is an end of a pre-built cable."""
+        style = self.styles.get(str((self.connectors.get(node) or {}).get("style"))) or {}
+        return bool(style.get("prebuilt"))
+
+    def _bought_made(self, w: dict) -> bool:
+        """Whether a wire runs inside a pre-built cable assembly: both its ends are at such ends,
+        on a pin or on a splice there (the shield joint of a cable of pairs, say)."""
+        return self._in_assembly(w["_from"]["node"]) and self._in_assembly(w["_to"]["node"])
+
     def bom(self) -> list:
         """The bill of materials: ``[{find, kind, item, maker, part, qty, unit, note, refs}]``. ``find``
         numbers the rows from 1, as the drawing's balloons refer to them; ``refs`` lists where the
@@ -844,8 +854,11 @@ class Design:
         splices or labels. Connector housings
         by model; a terminal (and seal) for every populated pin, chosen by the wire's gauge (see
         ``pin_terminals``), and a cavity plug for every empty one where the style names it; loose wire by gauge and
-        colour and cable by type, as cut; coverings; splices; and the design's own ``parts``."""
+        colour and cable by type, as cut; coverings; splices; and the design's own ``parts``. What runs
+        inside a pre-built cable assembly (its cores, its cables of pairs, the joints of its shield)
+        comes with the assembly and is not counted."""
         rows: dict = {}
+        bought = {w["id"] for w in self.wires if self._bought_made(w)}
 
         def add(kind, item, qty, unit="pcs", maker="", part="", note="", ref=()):
             key = (kind, str(item), str(maker), str(part), unit)
@@ -876,11 +889,13 @@ class Design:
             if not spec:
                 continue                    # an undescribed cable is just a group of loose wires
             in_cable.update(row["wires"])
+            if set(row["wires"]) <= bought:
+                continue                    # part of a pre-built assembly
             name = str(spec.get("type") or "cable %s" % row["cable"])
             add("cable", name, row["cut_mm"] or 0.0, "mm", part=spec.get("part") or "",
                 note="" if row["cut_mm"] is not None else "+ %s of unknown length" % row["cable"], ref=row["cable"])
         for w in self.wires:
-            if w["id"] in in_cable:
+            if w["id"] in in_cable or w["id"] in bought:
                 continue
             cut = self.cut_length(w)
             awg = w.get("awg")
@@ -889,8 +904,9 @@ class Design:
         for c in self.coverings():
             add("covering", c["covering"], float(c["total_mm"]), "mm",
                 note="+ %d run(s) of unknown length" % c["unknown"] if c["unknown"] else "", ref=c["segments"])
-        if self.splices:
-            add("splice", "splice", len(self.splices), ref=list(self.splices))
+        made = [sid for sid, sp in self.splices.items() if not self._in_assembly(sp["at"])]
+        if made:
+            add("splice", "splice", len(made), ref=made)
         for l in self.label_defs:             # only labels that are bought: one with a part number
             if l.get("part"):
                 add("label", "%s label" % l["kind"], 1, maker=l.get("maker") or "", part=l["part"], ref=l["id"])

@@ -2,8 +2,9 @@ import { lengthPreview } from '../src/lengthPreview'
 import { describe, expect, it } from 'vitest'
 import yaml from 'js-yaml'
 import source from '../../examples/move-iiia/cables.yaml?raw'
+import complete from '../../examples/move-iiia/harness.yaml?raw'
 import { BUILTIN } from '../src/shelf'
-import { type Pos, connectedGroups, freeFold, housings, moveBy, normalize, rotate, segFold, segPath } from '../src/doc'
+import { type Doc, type Pos, connectedGroups, freeFold, housings, moveBy, normalize, rotate, segFold, segPath, wireCss } from '../src/doc'
 import { bendRadius, distances, LANE, offsetPath, sleeveHits, tightest } from '../src/routing'
 
 // Project the real endpoint and pin data onto the canvas without needing a Python
@@ -112,5 +113,24 @@ describe('MOVE-IIIa layout', () => {
     const p: Pos = [20, 20]
     expect(freeFold(p, [[0, 0, 60, 80]], 4)).not.toEqual(p)
     expect(freeFold(p, [], 4)).toEqual(p)
+  })
+})
+
+describe('the complete MOVE-IIIa design', () => {
+  // examples/move-iiia/harness.yaml with the catalogue's pictures, as File > Load MOVE-IIIa opens it
+  const raw = yaml.load(complete) as Partial<Doc>
+  const doc = normalize({ ...raw, styles: raw.styles!.map(s => { const b = BUILTIN.find(x => x.id === s.id); return b ? { ...s, ...b, image: b.url } : s }) })
+
+  it('opens whole, laid out, with its labels and cables', () => {
+    expect([doc.connectors.length, doc.topology.segments.length, doc.wires.length]).toEqual([99, 54, 241])
+    expect([doc.labels?.length, doc.cables?.length, doc.splices.length]).toEqual([98, 18, 2])   // 9 coax, K03, K25's 8 pairs
+    expect(connectedGroups(doc)).toHaveLength(45)              // as the cable list: CDH's hubs join 11 runs
+    expect(doc.connectors.every(c => c.pos?.every(Number.isFinite))).toBe(true)
+  })
+  it('draws every crimped wire in a colour of its own, not the grey of a wire without one', () => {
+    const crimped = doc.wires.filter(w => w.awg)
+    expect(crimped).toHaveLength(191)                        // 190 crimped, and K24 soldered
+    for (const w of crimped) expect(wireCss(w.color), w.id).not.toBe(wireCss(undefined))
+    expect(wireCss('LB')).toBe('#a0dfff')                  // K28, in the cable list's own colours
   })
 })

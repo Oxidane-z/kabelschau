@@ -218,6 +218,15 @@ SVG is displayed or converted; otherwise the viewer substitutes one and labels m
 largest a hub with 31 cables. It is also the test fixture — `tests/snapshots/` holds its expected
 output.
 
+`examples/move-iiia/harness.yaml` is the same harness as one complete branching design, built from
+the cable list by `python tools/examples/move_iiia.py`: connector ids a shop can read (`CDH-4.17`),
+every housing with its part number and crimp terminal, the pin maps the cable list gives in its
+comments, a gauge and a colour on every crimped wire, a label on every cable, and the RF and Samtec
+cables described as cables. Open it in the editor with **File > Load MOVE-IIIa**. Colours follow
+one rule: black is the return, red the supply, I2C is SDA blue and SCL yellow, and every other wire
+takes brown, orange, yellow, green, blue, violet, grey, white in pin order, so no two wires of a
+cable share a colour. What the builder assumes rather than reads is listed at the top of the file.
+
 ## Development
 
 ```

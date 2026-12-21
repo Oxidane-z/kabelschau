@@ -60,6 +60,13 @@ def split_networks(doc: dict) -> list[dict]:
                     splices=members(doc.get("splices", [])), wires=wires[name])
         if "cables" in doc:
             part["cables"] = [c for c in doc["cables"] if cable_owner[str(c["id"])] == name]
+        if "labels" in doc:
+            # a label goes with the segment or wire it is on; numbered ones keep their number
+            here = {str(s["id"]) for s in groups[name]} | {w["id"] for w in wires[name]}
+            part["labels"] = [dict(raw, id=str(raw.get("id") or "L%d" % i))
+                              for i, raw in enumerate(doc["labels"], 1)
+                              if str(raw.get("where") or "") in here
+                              or str(raw.get("where") or "").rsplit(".", 1)[0] in here]
         check = Design(part)
         if check.errors:
             raise ValueError(str(check.errors[0]))

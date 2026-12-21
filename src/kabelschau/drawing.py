@@ -20,7 +20,10 @@ MONO = "ui-monospace, 'Cascadia Mono', Consolas, monospace"
 
 COLORS = {"BK": "#000000", "WH": "#ffffff", "GY": "#999999", "PK": "#ff66cc", "RD": "#ff0000",
           "OG": "#ff8000", "YE": "#ffff00", "GN": "#00c000", "TQ": "#00ffff", "BU": "#0066ff",
-          "VT": "#8000ff", "BN": "#895956"}
+          "VT": "#8000ff", "BN": "#895956",
+          # the further codes render.py reads, with the same values (the editor draws them too)
+          "OL": "#708000", "LB": "#a0dfff", "BG": "#ceb673", "IV": "#f5f0d0", "SL": "#708090",
+          "CU": "#d6775e", "SN": "#aaaaaa", "SR": "#84878c", "GD": "#ffcf80"}
 
 MARGIN = 40
 MIN_RUN = 96          # shortest a run is drawn, in px, so its dimension fits

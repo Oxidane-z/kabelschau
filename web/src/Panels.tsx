@@ -62,6 +62,7 @@ function Field({ label, value, onCommit, type = 'text', placeholder }: {
 const COLOR_NAMES: Record<string, string> = {
   BK: 'black', WH: 'white', GY: 'grey', PK: 'pink', RD: 'red', OG: 'orange', YE: 'yellow', GN: 'green',
   TQ: 'turquoise', BU: 'blue', VT: 'violet', BN: 'brown',
+  OL: 'olive', LB: 'light blue', BG: 'beige', IV: 'ivory', SL: 'slate', CU: 'copper', SN: 'tin', SR: 'silver', GD: 'gold',
 }
 /** Dark text on light colours, light on dark, so the code stays readable on its own colour. */
 const inkOn = (css: string): string => {

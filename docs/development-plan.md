@@ -1,5 +1,63 @@
 # Editor development plan
 
+## Review, December 2026: MOVE-IIIa as one complete design
+
+`examples/move-iiia/harness.yaml` is the team's cable list made into one design with everything a
+harness shop needs, built by `tools/examples/move_iiia.py` (see the README). It is the first real
+harness run through every output of 0.3: check, cut list, ends, labels, BOM, test table, drawing,
+network split, and the editor (File > Load MOVE-IIIa).
+
+### What it showed, and what was fixed with it
+
+- [x] Splitting a design that has labels failed: every network project got every label, and the
+  engine rejected the labels on other networks' segments. Each project now keeps its own.
+- [x] The BOM counted the inside of a finished Samtec assembly as material to buy: 1408 mm of
+  twinax, its ground wires and two splices. What runs inside a pre-built assembly is now left out.
+- [x] The editor and the drawing knew 12 colour codes, the renderer 21: `LB` (K28) was grey on the
+  canvas and blank on the drawing. Both now draw all 21 the renderer reads.
+- [x] `format-v2.md` still listed terminals by gauge and labels as missing.
+
+### What it showed, still open
+
+- **The drawing does not scale.** MOVE-IIIa makes one sheet 1140 by 33 267 units, about 29 A4
+  pages tall: separate runs are stacked one under another in the left third of the width, then
+  99 pin tables follow, and a short run (K28, 70 mm) puts its length over its balloons.
+- **Finished assemblies and soldered ends.** An assembly is counted as two connectors and cannot
+  carry its length variant (ARC6-08-**12.0**-LU-LU-3-1). A wire soldered to a cell or an antenna is a
+  one-pin "connector" and is listed in the BOM as one (six of them here).
+- **Build progress is dropped.** The cable list tracks each cable from not-started to installed;
+  the design keeps `status` but nothing shows it.
+- **Network projects copy `parts` and `meta` into every child**, so extra BOM lines would be
+  counted once per network.
+- **Striped wires** (`WHBN`) are drawn in their base colour only in the editor.
+- **What the data still lacks** (for the team, not the tool): K03, K46 and K47 have no length; K47
+  lands six wires on a 4-circuit housing; K25's assembly (305 mm) is longer than its run (170 mm);
+  the pins of CDH's Gecko housings beyond K11 and K12 and the signals of most cables are not
+  given. The cable list links the team's Altium harness documents, which hold them.
+
+### Proposed order of work
+
+1. **Release 0.3.0.** Per-end data, labels and the formboard are done; add the fixes above. Before
+   tagging: print one formboard sheet and measure the 100 mm scale, and run the browser tests in
+   CI (they pass locally with `PW_CHANNEL=chrome`).
+2. **A drawing for a real harness.** Sheets (A3, a title block and sheet number on each), the
+   groups packed side by side, one drawing per network project, room for short runs. MOVE-IIIa's
+   CDH network (53 connectors) is the test.
+3. **Assemblies and soldered ends in the format.** A segment or cable that is bought finished, with
+   its part number, counted once; a wire end with no housing (solder, with strip and tin length).
+4. **Build status in the editor.** Show and filter by each cable's `status`, carry it through
+   split and summary, and count progress per network. This is what the team's own tool did.
+5. **The interface for programs** (decided 2026-12-19): edit operations as data (add a connector, a
+   wire, a segment; set a length or a colour), a documented schema for `report()`, then a small MCP
+   server on top. The MOVE-IIIa builder is a program doing by hand what these operations would do.
+6. **Signals from the boards.** Read the connectors and nets of the two boards a cable joins
+   (KiCad first, then Altium) and propose names and pins. Measure on MOVE-IIIa first: how many of
+   its 241 wires the rules alone name.
+
+Later, in no fixed order: gauge against current and voltage drop, connector face views (needs
+housing geometry), mating connectors, WireViz and CSV import, PyPI and offline use, one colour
+table shared by the three renderers.
+
 ## Routing on the canvas: one rule for every bend (after 0.2.0)
 
 Dragging a fold behind its connectors used to leave a pinched angle where the bundle left the

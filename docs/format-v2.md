@@ -104,6 +104,9 @@ Every row of the bill of materials has a `find` number, which the drawing's ball
 pin to `[x, y]` as fractions of the picture's width and height. The editor writes these; the model
 ignores them.
 
+**Other keys** on any item are kept as they are, so a design can carry its own bookkeeping, such as
+a `status` or a `note` on a segment.
+
 **Ids.** Connector, node and splice ids share one namespace and may not contain `.` or spaces.
 Segment and wire ids are optional (`S1`, `S2`, … and `W1`, `W2`, … by position).
 
@@ -213,6 +216,10 @@ removed or changed with the fields that differ. Networks with no project are lef
 
 ## Not in the format yet
 
-- Terminals chosen by wire gauge, strip lengths and other data per wire end.
-- Labels and markers along a run.
 - Connector pictures at any angle other than quarter turns.
+- A wire end soldered to a board or a cell, with no housing. It is written as a one-pin connector
+  today, and the bill of materials lists it as one.
+- A finished cable assembly as one thing to order with its length variant. Its ends are counted
+  per end; what runs inside it (its cores, its pairs, the joints of its shield) is not counted.
+- Build progress per cable. The MOVE-IIIa design keeps the cable list's `status` on each segment as
+  a key of its own, which the editor keeps but does not show.

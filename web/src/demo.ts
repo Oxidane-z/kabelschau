@@ -7,7 +7,9 @@ import pico3 from './builtin/cs-b9f167e1.png?inline'
 import pico4 from './builtin/cs-8634b461.png?inline'
 import pico5 from './builtin/cs-0452e5bb.png?inline'
 import pico6 from './builtin/cs-6bc3b5bc.png?inline'
-import { type Doc, type Style, type Pos, bodyOf, setFold } from './doc'
+import yaml from 'js-yaml'
+import { type Doc, type Style, type Pos, bodyOf, emptyDoc, normalize, setFold } from './doc'
+import { refreshBuiltins } from './shelf'
 import { fromYaml } from './store'
 
 const builtin = JSON.parse(catalogue) as Style[]
@@ -45,4 +47,15 @@ export function demoDoc(): Doc {
   }
   // the debug jumper is a flat cable folded over once, at its place of rest
   return setFold(placed, 'S7')
+}
+
+/** MOVE-IIIa, a student CubeSat's whole harness (examples/move-iiia/harness.yaml): 99 connectors and
+ *  54 cables in 7 system networks, with part numbers, terminals, gauges, colours and labels. It has
+ *  no positions and is laid out on opening, once the catalogue's pictures give each housing its size.
+ *  Fetched when asked for, so the editor does not carry it otherwise. */
+export async function moveDoc(): Promise<Doc> {
+  const { default: text } = await import('../../examples/move-iiia/harness.yaml?raw')
+  const raw = yaml.load(text) as Partial<Doc>
+  const pictured = await refreshBuiltins({ ...emptyDoc(), styles: (raw.styles ?? []).filter(s => s?.id) }).catch(() => null)
+  return normalize(pictured ? { ...raw, styles: pictured.styles } : raw)
 }

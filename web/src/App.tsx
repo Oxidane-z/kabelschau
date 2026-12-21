@@ -3,7 +3,7 @@ import { version } from '../package.json'
 import { lengthPreview, measured } from './lengthPreview'
 import mark from './mark.svg'
 import yaml from 'js-yaml'
-import { demoDoc } from './demo'
+import { demoDoc, moveDoc } from './demo'
 import { Harnesses } from './Harnesses'
 import { Assembly, type Diff, type Summary } from './Assembly'
 import { Canvas, type Target, type Tool, type View } from './Canvas'
@@ -606,6 +606,10 @@ export function App() {
           ...(fixes.length ? [{ label: `Review ${fixes.length} cable route${fixes.length > 1 ? 's' : ''}…`, run: () => setReview(true) }] : []),
           null,
           { label: 'Load the demo harness', run: () => openDoc(demoDoc()) },
+          { label: 'Load MOVE-IIIa (a CubeSat’s whole harness)', run: () => {
+            setBusy('Opening MOVE-IIIa…')
+            moveDoc().then(d => { openDoc(d); setList(true) }, e => say(`Could not open MOVE-IIIa: ${message(e)}`)).finally(() => setBusy(''))
+          } },
         ]} />
         <button className={`ghost icon-only${inspect ? ' on' : ''}`} aria-pressed={inspect} onClick={toggleInspector}
                 title="Inspector (I)" aria-label="Inspector"><Icon name="inspector" /></button>

@@ -1,0 +1,641 @@
+# MOVE-IIIa, the harness of a student CubeSat, as one complete design: every connector with its
+# maker's part number and crimp terminal, every cable with its length, pin map, gauge and colour,
+# a printed label on every cable, and the RF and AcceleRate cables described as cables.
+#
+# Built by tools/examples/move_iiia.py from the team's cable list, cables.yaml, which it leaves as it
+# is. Open it in the editor (File > Load MOVE-IIIa) or with `kabelschau check / bom / draw`. In the
+# editor, Harnesses > Split into 7 networks gives one project per system network.
+#
+# Ids: a short name for the system and a number when it has several connectors. CDH-4.17 is pin 17 of
+# CDH's fourth connector; HDRM1.2 is pin 2 of the first hold-down release mechanism.
+#
+# Assumed here, not stated in the cable list:
+#   - Pin numbers on CDH's two Gecko housings (CDH-4, CDH-5) beyond K11 and K12 are numbered in
+#     cable order by the converter: the cable list does not give them.
+#   - Every Pico-Lock 1.00 wire is AWG 28, as the cable list gives for most; the terminal takes 28
+#     to 30.
+#   - The Pico-Lock 2.00 solar panel cables K41 to K43 are AWG 24: the cable list gives no gauge.
+#   - Cables without a pin map in the cable list are wired 1 to 1.
+#   - Wire colours, except K27 and K28, are proposed here by the rules in the comment above the
+#     wires. Cables already crimped on one side (K05, K22, K23, K30 to K40, K44, K45, K52 to K54)
+#     may have been made in other colours: check them against the wires.
+#
+# Still open in the cable list: K03, K46 and K47 have no length.
+
+kabelschau: 2
+name: MOVE-IIIa
+
+meta:
+  part_number: MOVE-IIIa harness
+  revision: A
+  notes: ["Wire colours: black return, red supply, I2C SDA blue and SCL yellow, the rest brown, orange, yellow, green, blue, violet, grey, white in pin order."]
+allowance: { per_end_mm: 3 }   # strip and crimp; check against the crimp tool
+
+styles:
+  - { id: cs-5ab04926, model: "MMCX, straight", pincount: 1, family: RF coax }
+  - { id: ump-u3, model: UMP-U3 (adapt to MMCX), pincount: 1, family: RF coax }
+  - { id: cs-5b88b5da, model: "AcceleRate cable, 2 differential pairs", pincount: 4, maker: Samtec, family: AcceleRate, mates: AMF6-02-S-RA-TR, prebuilt: true, note: "Bought as a finished cable assembly; its part number is not known yet." }
+  - { id: cs-e8944dec, model: "MCX, right angle", pincount: 1, family: RF coax }
+  - { id: cs-b7aea173, model: "MMCX, right angle", pincount: 1, family: RF coax }
+  - { id: cs-0452e5bb, model: "Pico-Lock 1.00 mm, 5 circuits", pincount: 5, maker: Molex, part: "503764-0501", family: Pico-Lock 1.00, pitch_mm: 1.0, terminals: [{ part: "503765-0098", awg: [28, 30], strip_mm: 1.1 }], mates: "503763" }
+  - { id: cs-71554b88, model: UMRF, pincount: 1, family: RF coax }
+  - { id: solder, model: "Soldered, no connector", pincount: 1 }
+  - { id: cs-e5e128c5, model: "Gecko 1.25 mm, 34 contacts, cable housing with latches", pincount: 34, maker: Harwin, part: G125-2043496L0, family: Gecko G125, pitch_mm: 1.25, rows: 2, terminals: [{ part: G125-0010005, awg: 26, strip_mm: 1.6 }, { part: G125-0020005, awg: [28, 32], strip_mm: 1.6 }] }
+  - { id: cs-8634b461, model: "Pico-Lock 1.00 mm, 4 circuits", pincount: 4, maker: Molex, part: "503764-0401", family: Pico-Lock 1.00, pitch_mm: 1.0, terminals: [{ part: "503765-0098", awg: [28, 30], strip_mm: 1.1 }], mates: "503763" }
+  - { id: cs-e1aaeff0, model: "Gecko 1.25 mm, 50 contacts, cable housing with latches", pincount: 50, maker: Harwin, part: G125-2045096L0, family: Gecko G125, pitch_mm: 1.25, rows: 2, terminals: [{ part: G125-0010005, awg: 26, strip_mm: 1.6 }, { part: G125-0020005, awg: [28, 32], strip_mm: 1.6 }] }
+  - { id: cs-6bc3b5bc, model: "Pico-Lock 1.00 mm, 6 circuits", pincount: 6, maker: Molex, part: "503764-0601", family: Pico-Lock 1.00, pitch_mm: 1.0, terminals: [{ part: "503765-0098", awg: [28, 30], strip_mm: 1.1 }], mates: "503763" }
+  - { id: cs-2502ea23, model: "AcceleRate cable, 8 differential pairs", pincount: 26, maker: Samtec, part: ARC6-08-xx.x-LU-LU-3-1, family: AcceleRate, pitch_mm: 0.635, rows: 2, mates: ARF6-08, prebuilt: true, note: "One end of the cable, seen into its mating face; a finished assembly, xx.x is its length in inches. Two rows of 13 at 0.635 mm: odd numbers in one row, even in the other, each row ground-pair-pair-ground. Grounds join the cable shield. Samtec does not name the pairs or their polarity: P1-P8 and a/b are this catalogue's. Which row sits on the latch side is read from a small drawing view and NOT verified; the row spacing in the picture is estimated." }
+  - { id: cs-68d83ca2, model: "Pico-Lock 1.50 mm, 7 circuits", pincount: 7, maker: Molex, part: "504051-0701", family: Pico-Lock 1.50, pitch_mm: 1.5, terminals: [{ part: "504052-0098", awg: [24, 28] }, { part: "504052-0298", awg: [30, 32] }], mates: "504050" }
+  - { id: cs-9f1a27d8, model: "Pico-Lock 1.00 mm, 2 circuits", pincount: 2, maker: Molex, part: "503764-0201", family: Pico-Lock 1.00, pitch_mm: 1.0, terminals: [{ part: "503765-0098", awg: [28, 30], strip_mm: 1.1 }], mates: "503763" }
+  - { id: cs-0f3be9ee, model: "Pico-Lock 2.00 mm, 6 circuits", pincount: 6, maker: Molex, part: "205341-0206", family: Pico-Lock 2.00, pitch_mm: 2.0, terminals: [{ part: "205342-5028", awg: [20, 22] }, { part: "205342-5128", awg: [24, 26] }], mates: "205338" }
+  - { id: cs-bec1d5ec, model: "Pico-Lock 2.00 mm, 2 circuits", pincount: 2, maker: Molex, part: "205341-0202", family: Pico-Lock 2.00, pitch_mm: 2.0, terminals: [{ part: "205342-5028", awg: [20, 22] }, { part: "205342-5128", awg: [24, 26] }], mates: "205338" }
+  - { id: cs-b9f167e1, model: "Pico-Lock 1.00 mm, 3 circuits", pincount: 3, maker: Molex, part: "503764-0301", family: Pico-Lock 1.00, pitch_mm: 1.0, terminals: [{ part: "503765-0098", awg: [28, 30], strip_mm: 1.1 }], mates: "503763" }
+
+connectors:
+  - { id: SBC-1, label: S-band SatNOGS COMMS, style: cs-5ab04926 }
+  - { id: SBA-1, label: S-band antenna, style: ump-u3 }
+  - { id: SBC-2, label: S-band SatNOGS COMMS, style: cs-5ab04926 }
+  - { id: SBA-2, label: S-band antenna, style: ump-u3 }
+  - { id: SBC-3, label: S-band SatNOGS COMMS, style: cs-5b88b5da }
+  - { id: CDH-1, label: CDH, style: cs-5b88b5da }
+  - { id: AX100, label: AX100 UHF radio, style: cs-e8944dec }
+  - { id: UAS-1, label: UHF antenna splitter, style: cs-b7aea173 }
+  - { id: UAS-2, label: UHF antenna splitter, style: cs-0452e5bb }
+  - { id: CDH-2, label: CDH, style: cs-0452e5bb }
+  - { id: UAS-3, label: UHF antenna splitter, style: cs-71554b88 }
+  - { id: ANT1, label: UHF antenna 1, style: solder }
+  - { id: UAS-4, label: UHF antenna splitter, style: cs-71554b88 }
+  - { id: ANT2, label: UHF antenna 2, style: solder }
+  - { id: UAS-5, label: UHF antenna splitter, style: cs-71554b88 }
+  - { id: ANT3, label: UHF antenna 3, style: solder }
+  - { id: UAS-6, label: UHF antenna splitter, style: cs-71554b88 }
+  - { id: ANT4, label: UHF antenna 4, style: solder }
+  - { id: CDH-3, label: CDH, style: cs-b7aea173 }
+  - { id: GNSS-1, label: GNSS antenna, style: cs-b7aea173 }
+  - { id: CDH-4, label: CDH, style: cs-e5e128c5 }
+  - { id: HDRM1, label: HDRM solar panel BP X+, style: cs-8634b461 }
+  - { id: HDRM2, label: "HDRM solar panel BP X-", style: cs-8634b461 }
+  - { id: HDRM3, label: HDRM solar panel DEDRA X+, style: cs-8634b461 }
+  - { id: HDRM4, label: "HDRM solar panel DEDRA X-", style: cs-8634b461 }
+  - { id: HDRM5, label: HDRM antenna X+ Y+, style: cs-8634b461 }
+  - { id: HDRM6, label: "HDRM antenna X+ Y-", style: cs-8634b461 }
+  - { id: HDRM7, label: HDRM antenna X- Y+, style: cs-8634b461 }
+  - { id: HDRM8, label: "HDRM antenna X- Y-", style: cs-8634b461 }
+  - { id: CDH-5, label: CDH, style: cs-e1aaeff0 }
+  - { id: TS-1, label: Temperature sensor, style: cs-8634b461 }
+  - { id: TS-2, label: Temperature sensor, style: cs-8634b461 }
+  - { id: TS-3, label: Temperature sensor, style: cs-8634b461 }
+  - { id: BB-1, label: Battery board, style: cs-6bc3b5bc }
+  - { id: BB2-1, label: "Battery board, second PCB", style: cs-6bc3b5bc }
+  - { id: BB-2, label: Battery board, style: cs-8634b461 }
+  - { id: BB2-2, label: "Battery board, second PCB", style: cs-8634b461 }
+  - { id: BB2-3, label: "Battery board, second PCB", style: solder }
+  - { id: CELL, label: Battery cells, style: solder }
+  - { id: PLSB-1, label: Payload switch board, style: cs-2502ea23 }
+  - { id: DEDRA, label: DEDRA feed, style: cs-2502ea23 }
+  - { id: PLSB-2, label: Payload switch board, style: cs-68d83ca2 }
+  - { id: TOSS, label: TOSS, style: cs-68d83ca2 }
+  - { id: PLSB-3, label: Payload switch board, style: cs-8634b461 }
+  - { id: SSTV-1, label: SSTV ESP, style: cs-8634b461 }
+  - { id: PLSB-4, label: Payload switch board, style: cs-6bc3b5bc }
+  - { id: SSTV-2, label: SSTV ESP, style: cs-6bc3b5bc }
+  - { id: PLSB-5, label: Payload switch board, style: cs-b7aea173 }
+  - { id: SSTVA-1, label: SSTV antenna, style: cs-b7aea173 }
+  - { id: PLSB-6, label: Payload switch board, style: cs-6bc3b5bc }
+  - { id: SSTVA-2, label: SSTV antenna, style: cs-6bc3b5bc }
+  - { id: ADCS-1, label: ADCS switch board, style: cs-9f1a27d8 }
+  - { id: MQT1, label: Magnetorquer 1, style: cs-9f1a27d8 }
+  - { id: ADCS-2, label: ADCS switch board, style: cs-9f1a27d8 }
+  - { id: MQT2, label: Magnetorquer 2, style: cs-9f1a27d8 }
+  - { id: ADCS-3, label: ADCS switch board, style: cs-9f1a27d8 }
+  - { id: MQT3, label: Magnetorquer 3, style: cs-9f1a27d8 }
+  - { id: ADCS-4, label: ADCS switch board, style: cs-8634b461 }
+  - { id: GNSS-2, label: GNSS antenna, style: cs-8634b461 }
+  - { id: ADCS-5, label: ADCS switch board, style: cs-8634b461 }
+  - { id: GNSS-3, label: GNSS antenna, style: cs-8634b461 }
+  - { id: ADCS-6, label: ADCS switch board, style: cs-6bc3b5bc }
+  - { id: SUS1, label: Sun sensor 1 (GNSS PCB), style: cs-6bc3b5bc }
+  - { id: ADCS-7, label: ADCS switch board, style: cs-6bc3b5bc }
+  - { id: SUS2, label: Sun sensor 2 (Y+ panel), style: cs-6bc3b5bc }
+  - { id: ADCS-8, label: ADCS switch board, style: cs-6bc3b5bc }
+  - { id: SUS3, label: Sun sensor 3 (Y- panel), style: cs-6bc3b5bc }
+  - { id: ADCS-9, label: ADCS switch board, style: cs-6bc3b5bc }
+  - { id: SUS4, label: Sun sensor 4 (X+), style: cs-6bc3b5bc }
+  - { id: ADCS-10, label: ADCS switch board, style: cs-6bc3b5bc }
+  - { id: SUS5, label: Sun sensor 5 (X-), style: cs-6bc3b5bc }
+  - { id: BP-1, label: BP, style: cs-0f3be9ee }
+  - { id: SPYM-1, label: "Solar panel Y-", style: cs-0f3be9ee }
+  - { id: BP-2, label: BP, style: cs-0f3be9ee }
+  - { id: SPYP-1, label: Solar panel Y+, style: cs-0f3be9ee }
+  - { id: BP-3, label: BP, style: cs-bec1d5ec }
+  - { id: SPXM, label: "Solar panel X-", style: cs-bec1d5ec }
+  - { id: BP-4, label: BP, style: cs-b9f167e1 }
+  - { id: DPSYP, label: Deployment switch Y+, style: cs-b9f167e1 }
+  - { id: BP-5, label: BP, style: cs-b9f167e1 }
+  - { id: DPSYM, label: "Deployment switch Y-", style: cs-b9f167e1 }
+  - { id: SSTV-3, label: SSTV ESP, style: cs-8634b461 }
+  - { id: TCAM-1, label: Thermal camera PCB, style: cs-8634b461 }
+  - { id: SSTV-4, label: SSTV ESP, style: cs-6bc3b5bc }
+  - { id: TCAM-2, label: Thermal camera PCB, style: cs-6bc3b5bc }
+  - { id: SPYM-2, label: "Solar panel Y-", style: cs-8634b461 }
+  - { id: SPYMD-1, label: "Solar panel Y-, deployable", style: cs-8634b461 }
+  - { id: SPYM-3, label: "Solar panel Y-", style: cs-8634b461 }
+  - { id: SPYMD-2, label: "Solar panel Y-, deployable", style: cs-8634b461 }
+  - { id: SPYP-2, label: Solar panel Y+, style: cs-8634b461 }
+  - { id: SPYPD-1, label: "Solar panel Y+, deployable", style: cs-8634b461 }
+  - { id: SPYP-3, label: Solar panel Y+, style: cs-8634b461 }
+  - { id: SPYPD-2, label: "Solar panel Y+, deployable", style: cs-8634b461 }
+  - { id: SUSG, label: Sun sensor (GNSS), style: cs-6bc3b5bc }
+  - { id: GNSSPCB, label: GNSS PCB, style: cs-6bc3b5bc }
+  - { id: SUSYP, label: Sun sensor Y+, style: cs-6bc3b5bc }
+  - { id: SPYP-4, label: Solar panel Y+, style: cs-6bc3b5bc }
+  - { id: SUSYM, label: "Sun sensor Y-", style: cs-6bc3b5bc }
+  - { id: SPYM-4, label: "Solar panel Y-", style: cs-6bc3b5bc }
+
+topology:
+  nodes: []
+  segments:
+    - { id: K01, between: [SBC-1, SBA-1], length_mm: 130, network: CDH, status: not-started, note: "The antenna's UMP-U3 is in the clean room; adapt it to MMCX." }
+    - { id: K02, between: [SBC-2, SBA-2], length_mm: 110, network: CDH, status: not-started, note: "The antenna's UMP-U3 is in the clean room; adapt it to MMCX." }
+    - { id: K03, between: [SBC-3, CDH-1], network: CDH, fold_hint: auto, status: arrived, note: "Samtec AcceleRate assembly, two versions in the Samtec box. Length not known." }
+    - { id: K04, between: [AX100, UAS-1], length_mm: 150, network: CDH, status: not-started, note: "450 MHz." }
+    - { id: K05, between: [UAS-2, CDH-2], length_mm: 85, network: CDH, status: crimped-1side, note: "Standard cable, wired 1 to 5." }
+    - { id: K06, between: [UAS-3, ANT1], length_mm: 65, network: CDH, status: arrived }
+    - { id: K07, between: [UAS-4, ANT2], length_mm: 65, network: CDH, status: arrived }
+    - { id: K08, between: [UAS-5, ANT3], length_mm: 65, network: CDH, status: arrived }
+    - { id: K09, between: [UAS-6, ANT4], length_mm: 65, network: CDH, status: arrived }
+    - { id: K10, between: [CDH-3, GNSS-1], length_mm: 304.8, network: CDH, status: arrived, note: "Amphenol RF 265104-08-12.00, 304.8 mm. Flight cable in the FM cable box." }
+    - { id: K11, between: [CDH-4, HDRM1], length_mm: 75, network: CDH, status: to-crimp, note: Based on the Harwin cable. }
+    - { id: K12, between: [CDH-4, HDRM2], length_mm: 190, network: CDH, status: to-crimp }
+    - { id: K13, between: [CDH-4, HDRM3], length_mm: 190, network: CDH, status: to-crimp }
+    - { id: K14, between: [CDH-4, HDRM4], length_mm: 250, network: CDH, status: to-crimp }
+    - { id: K15, between: [CDH-4, HDRM5], length_mm: 200, network: CDH, status: to-crimp }
+    - { id: K16, between: [CDH-4, HDRM6], length_mm: 135, network: CDH, status: to-crimp }
+    - { id: K17, between: [CDH-4, HDRM7], length_mm: 175, network: CDH, status: to-crimp }
+    - { id: K18, between: [CDH-4, HDRM8], length_mm: 175, network: CDH, status: to-crimp }
+    - { id: K19, between: [CDH-5, TS-1], length_mm: 200, network: CDH, status: to-crimp }
+    - { id: K20, between: [CDH-5, TS-2], length_mm: 140, network: CDH, status: to-crimp }
+    - { id: K21, between: [CDH-5, TS-3], length_mm: 170, network: CDH, twisted: true, fold_hint: auto, status: to-crimp }
+    - { id: K22, between: [BB-1, BB2-1], length_mm: 47, network: Battery, status: crimped-1side, note: "Wired 1 to 1, not the standard cable." }
+    - { id: K23, between: [BB-2, BB2-2], length_mm: 47, network: Battery, status: crimped-1side, note: "Wired 1 to 1, not the standard cable." }
+    - { id: K24, between: [BB2-3, CELL], length_mm: 10, network: Battery, status: not-started, note: Soldered to the battery cells. }
+    - { id: K25, between: [PLSB-1, DEDRA], length_mm: 170, network: PL SB, status: not-started, note: "Samtec ARC6-08-12.0-LU-LU-3-1 (305 mm) ordered, ARC6-08-07.5-LU-LU-3-1 (190.5 mm) proposed; the run is 170 mm." }
+    - { id: K26, between: [PLSB-2, TOSS], length_mm: 165, network: PL SB, status: not-started }
+    - { id: K27, between: [PLSB-3, SSTV-1], length_mm: 85, network: PL SB, fold_hint: auto, status: crimped-1side }
+    - { id: K28, between: [PLSB-4, SSTV-2], length_mm: 70, network: PL SB, status: crimped-1side }
+    - { id: K29, between: [PLSB-5, SSTVA-1], length_mm: 100, network: PL SB, status: not-started }
+    - { id: K30, between: [PLSB-6, SSTVA-2], length_mm: 110, network: PL SB, status: crimped-1side }
+    - { id: K31, between: [ADCS-1, MQT1], length_mm: 100, network: CDH, status: crimped-1side }
+    - { id: K32, between: [ADCS-2, MQT2], length_mm: 140, network: CDH, status: crimped-1side }
+    - { id: K33, between: [ADCS-3, MQT3], length_mm: 140, network: CDH, status: crimped-1side }
+    - { id: K34, between: [ADCS-4, GNSS-2], length_mm: 240, network: CDH, status: crimped-1side }
+    - { id: K35, between: [ADCS-5, GNSS-3], length_mm: 240, network: CDH, status: crimped-1side }
+    - { id: K36, between: [ADCS-6, SUS1], length_mm: 240, network: CDH, status: crimped-1side }
+    - { id: K37, between: [ADCS-7, SUS2], length_mm: 140, network: CDH, status: crimped-1side }
+    - { id: K38, between: [ADCS-8, SUS3], length_mm: 65, network: CDH, status: crimped-1side }
+    - { id: K39, between: [ADCS-9, SUS4], length_mm: 150, network: CDH, status: crimped-1side }
+    - { id: K40, between: [ADCS-10, SUS5], length_mm: 150, network: CDH, status: crimped-1side }
+    - { id: K41, between: [BP-1, SPYM-1], length_mm: 140, network: BP, status: not-started, note: "Wired 1-1, 2-2, 3-4, 4-3, 5-6, 6-5." }
+    - { id: K42, between: [BP-2, SPYP-1], length_mm: 60, network: BP, status: not-started, note: "Wired 1-1, 2-2, 3-4, 4-3, 5-6, 6-5." }
+    - { id: K43, between: [BP-3, SPXM], length_mm: 130, network: BP, status: not-started, note: "Wired 1 to 1, not the standard cable." }
+    - { id: K44, between: [BP-4, DPSYP], length_mm: 50, network: BP, status: crimped-1side }
+    - { id: K45, between: [BP-5, DPSYM], length_mm: 130, network: BP, status: crimped-1side }
+    - { id: K46, between: [SSTV-3, TCAM-1], network: PL SB, status: not-started, note: Old PCB on the CAD side. Length not known. }
+    - { id: K47, between: [SSTV-4, TCAM-2], network: PL SB, status: not-started, note: "Old PCB on the CAD side. Length not known. The cable list gives the camera end a 4-circuit housing but lands six wires on it; drawn here as 6 circuits." }
+    - { id: K48, between: [SPYM-2, SPYMD-1], length_mm: 50, network: "Solar panel Y-", status: not-started }
+    - { id: K49, between: [SPYM-3, SPYMD-2], length_mm: 50, network: "Solar panel Y-", status: not-started }
+    - { id: K50, between: [SPYP-2, SPYPD-1], length_mm: 50, network: Solar panel Y+, status: not-started }
+    - { id: K51, between: [SPYP-3, SPYPD-2], length_mm: 50, network: Solar panel Y+, status: not-started }
+    - { id: K52, between: [SUSG, GNSSPCB], length_mm: 19, network: SUS, status: crimped-1side }
+    - { id: K53, between: [SUSYP, SPYP-4], length_mm: 22, network: SUS, status: crimped-1side }
+    - { id: K54, between: [SUSYM, SPYM-4], length_mm: 22, network: SUS, status: crimped-1side }
+
+# AcceleRate K25: the grounds of each end join the cable's shield
+splices:
+  - { id: K25-SH1, at: PLSB-1, label: shield, shield: true }
+  - { id: K25-SH2, at: DEDRA, label: shield, shield: true }
+
+cables:
+  - { id: K01, type: "RF coax, 50 ohm", shield: true }
+  - { id: K02, type: "RF coax, 50 ohm", shield: true }
+  - { id: K03, type: "Samtec AcceleRate, 2 differential pairs", shield: true }
+  - { id: K04, type: "RF coax, 50 ohm", shield: true }
+  - { id: K06, type: "RF coax, 50 ohm", shield: true }
+  - { id: K07, type: "RF coax, 50 ohm", shield: true }
+  - { id: K08, type: "RF coax, 50 ohm", shield: true }
+  - { id: K09, type: "RF coax, 50 ohm", shield: true }
+  - { id: K10, type: "RF coax, 50 ohm", shield: true, part: "265104-08-12.00", maker: Amphenol RF }
+  - { id: K25-P1, type: "twinax, 100 ohm, 34 AWG", shield: true, pair: true }
+  - { id: K25-P2, type: "twinax, 100 ohm, 34 AWG", shield: true, pair: true }
+  - { id: K25-P3, type: "twinax, 100 ohm, 34 AWG", shield: true, pair: true }
+  - { id: K25-P4, type: "twinax, 100 ohm, 34 AWG", shield: true, pair: true }
+  - { id: K25-P5, type: "twinax, 100 ohm, 34 AWG", shield: true, pair: true }
+  - { id: K25-P6, type: "twinax, 100 ohm, 34 AWG", shield: true, pair: true }
+  - { id: K25-P7, type: "twinax, 100 ohm, 34 AWG", shield: true, pair: true }
+  - { id: K25-P8, type: "twinax, 100 ohm, 34 AWG", shield: true, pair: true }
+  - { id: K29, type: "RF coax, 50 ohm", shield: true }
+
+# Colours. AWG 28 hook-up wire comes in solid colours, so every colour is solid.
+#   Black is the return (GND), red the supply. Nothing else is black or red.
+#   I2C as Qwiic: SDA blue, SCL yellow.
+#   Every other wire takes the next of brown, orange, yellow, green, blue, violet, grey, white, in pin
+#   order of the cable's first end: no two wires of a cable share a colour.
+#   K27 and K28 keep the colours the cable list gives: they are crimped already.
+#   Coax and finished assemblies (K03, K25) have no wire colour.
+wires:
+  # K01
+  - { id: K01-1, from: SBC-1.1, to: SBA-1.1, signal: S-band TX, cable: K01 }
+  # K02
+  - { id: K02-1, from: SBC-2.1, to: SBA-2.1, signal: S-band RX, cable: K02 }
+  # K03
+  - { id: K03-1, from: SBC-3.1, to: CDH-1.1, signal: COMMS data, cable: K03 }
+  - { id: K03-2, from: SBC-3.2, to: CDH-1.2, signal: COMMS data, cable: K03 }
+  - { id: K03-3, from: SBC-3.3, to: CDH-1.3, signal: COMMS data, cable: K03 }
+  - { id: K03-4, from: SBC-3.4, to: CDH-1.4, signal: COMMS data, cable: K03 }
+  # K04
+  - { id: K04-1, from: AX100.1, to: UAS-1.1, signal: UHF RF, cable: K04 }
+  # K05
+  - { id: K05-1, from: UAS-2.1, to: CDH-2.5, signal: Antenna deployment switch, color: BN, awg: 28, cable: K05 }
+  - { id: K05-2, from: UAS-2.2, to: CDH-2.4, signal: Antenna deployment switch, color: OG, awg: 28, cable: K05 }
+  - { id: K05-3, from: UAS-2.3, to: CDH-2.3, signal: Antenna deployment switch, color: YE, awg: 28, cable: K05 }
+  - { id: K05-4, from: UAS-2.4, to: CDH-2.2, signal: Antenna deployment switch, color: GN, awg: 28, cable: K05 }
+  - { id: K05-5, from: UAS-2.5, to: CDH-2.1, signal: Antenna deployment switch, color: BU, awg: 28, cable: K05 }
+  # K06
+  - { id: K06-1, from: UAS-3.1, to: ANT1.1, signal: UHF antenna feed, cable: K06 }
+  # K07
+  - { id: K07-1, from: UAS-4.1, to: ANT2.1, signal: UHF antenna feed, cable: K07 }
+  # K08
+  - { id: K08-1, from: UAS-5.1, to: ANT3.1, signal: UHF antenna feed, cable: K08 }
+  # K09
+  - { id: K09-1, from: UAS-6.1, to: ANT4.1, signal: UHF antenna feed, cable: K09 }
+  # K10
+  - { id: K10-1, from: CDH-3.1, to: GNSS-1.1, signal: GNSS RF, cable: K10 }
+  # K11
+  - { id: K11-1, from: CDH-4.1, to: HDRM1.1, color: BN, awg: 28, cable: K11 }
+  - { id: K11-2, from: CDH-4.2, to: HDRM1.3, color: OG, awg: 28, cable: K11 }
+  - { id: K11-3, from: CDH-4.3, to: HDRM1.2, color: YE, awg: 28, cable: K11 }
+  - { id: K11-4, from: CDH-4.4, to: HDRM1.4, color: GN, awg: 28, cable: K11 }
+  # K12
+  - { id: K12-1, from: CDH-4.5, to: HDRM2.1, color: BN, awg: 28, cable: K12 }
+  - { id: K12-2, from: CDH-4.6, to: HDRM2.2, color: OG, awg: 28, cable: K12 }
+  - { id: K12-3, from: CDH-4.7, to: HDRM2.3, color: YE, awg: 28, cable: K12 }
+  - { id: K12-4, from: CDH-4.8, to: HDRM2.4, color: GN, awg: 28, cable: K12 }
+  # K13
+  - { id: K13-1, from: CDH-4.9, to: HDRM3.1, color: BN, awg: 28, cable: K13 }
+  - { id: K13-2, from: CDH-4.10, to: HDRM3.2, color: OG, awg: 28, cable: K13 }
+  - { id: K13-3, from: CDH-4.11, to: HDRM3.3, color: YE, awg: 28, cable: K13 }
+  - { id: K13-4, from: CDH-4.12, to: HDRM3.4, color: GN, awg: 28, cable: K13 }
+  # K14
+  - { id: K14-1, from: CDH-4.13, to: HDRM4.1, color: BN, awg: 28, cable: K14 }
+  - { id: K14-2, from: CDH-4.14, to: HDRM4.2, color: OG, awg: 28, cable: K14 }
+  - { id: K14-3, from: CDH-4.15, to: HDRM4.3, color: YE, awg: 28, cable: K14 }
+  - { id: K14-4, from: CDH-4.16, to: HDRM4.4, color: GN, awg: 28, cable: K14 }
+  # K15
+  - { id: K15-1, from: CDH-4.17, to: HDRM5.1, color: BN, awg: 28, cable: K15 }
+  - { id: K15-2, from: CDH-4.18, to: HDRM5.2, color: OG, awg: 28, cable: K15 }
+  - { id: K15-3, from: CDH-4.19, to: HDRM5.3, color: YE, awg: 28, cable: K15 }
+  - { id: K15-4, from: CDH-4.20, to: HDRM5.4, color: GN, awg: 28, cable: K15 }
+  # K16
+  - { id: K16-1, from: CDH-4.21, to: HDRM6.1, color: BN, awg: 28, cable: K16 }
+  - { id: K16-2, from: CDH-4.22, to: HDRM6.2, color: OG, awg: 28, cable: K16 }
+  - { id: K16-3, from: CDH-4.23, to: HDRM6.3, color: YE, awg: 28, cable: K16 }
+  - { id: K16-4, from: CDH-4.24, to: HDRM6.4, color: GN, awg: 28, cable: K16 }
+  # K17
+  - { id: K17-1, from: CDH-4.25, to: HDRM7.1, color: BN, awg: 28, cable: K17 }
+  - { id: K17-2, from: CDH-4.26, to: HDRM7.2, color: OG, awg: 28, cable: K17 }
+  - { id: K17-3, from: CDH-4.27, to: HDRM7.3, color: YE, awg: 28, cable: K17 }
+  - { id: K17-4, from: CDH-4.28, to: HDRM7.4, color: GN, awg: 28, cable: K17 }
+  # K18
+  - { id: K18-1, from: CDH-4.29, to: HDRM8.1, color: BN, awg: 28, cable: K18 }
+  - { id: K18-2, from: CDH-4.30, to: HDRM8.2, color: OG, awg: 28, cable: K18 }
+  - { id: K18-3, from: CDH-4.31, to: HDRM8.3, color: YE, awg: 28, cable: K18 }
+  - { id: K18-4, from: CDH-4.32, to: HDRM8.4, color: GN, awg: 28, cable: K18 }
+  # K19
+  - { id: K19-1, from: CDH-5.1, to: TS-1.1, color: BN, awg: 28, cable: K19 }
+  - { id: K19-2, from: CDH-5.2, to: TS-1.2, color: OG, awg: 28, cable: K19 }
+  - { id: K19-3, from: CDH-5.3, to: TS-1.3, color: YE, awg: 28, cable: K19 }
+  - { id: K19-4, from: CDH-5.4, to: TS-1.4, color: GN, awg: 28, cable: K19 }
+  # K20
+  - { id: K20-1, from: CDH-5.5, to: TS-2.1, color: BN, awg: 28, cable: K20 }
+  - { id: K20-2, from: CDH-5.6, to: TS-2.2, color: OG, awg: 28, cable: K20 }
+  - { id: K20-3, from: CDH-5.7, to: TS-2.3, color: YE, awg: 28, cable: K20 }
+  - { id: K20-4, from: CDH-5.8, to: TS-2.4, color: GN, awg: 28, cable: K20 }
+  # K21
+  - { id: K21-1, from: CDH-5.9, to: TS-3.1, color: BN, awg: 28, cable: K21 }
+  - { id: K21-2, from: CDH-5.10, to: TS-3.2, color: OG, awg: 28, cable: K21 }
+  - { id: K21-3, from: CDH-5.11, to: TS-3.3, color: YE, awg: 28, cable: K21 }
+  - { id: K21-4, from: CDH-5.12, to: TS-3.4, color: GN, awg: 28, cable: K21 }
+  # K22
+  - { id: K22-1, from: BB-1.1, to: BB2-1.1, color: BN, awg: 28, cable: K22 }
+  - { id: K22-2, from: BB-1.2, to: BB2-1.2, color: OG, awg: 28, cable: K22 }
+  - { id: K22-3, from: BB-1.3, to: BB2-1.3, color: YE, awg: 28, cable: K22 }
+  - { id: K22-4, from: BB-1.4, to: BB2-1.4, color: GN, awg: 28, cable: K22 }
+  - { id: K22-5, from: BB-1.5, to: BB2-1.5, color: BU, awg: 28, cable: K22 }
+  - { id: K22-6, from: BB-1.6, to: BB2-1.6, color: VT, awg: 28, cable: K22 }
+  # K23
+  - { id: K23-1, from: BB-2.1, to: BB2-2.1, color: BN, awg: 28, cable: K23 }
+  - { id: K23-2, from: BB-2.2, to: BB2-2.2, color: OG, awg: 28, cable: K23 }
+  - { id: K23-3, from: BB-2.3, to: BB2-2.3, color: YE, awg: 28, cable: K23 }
+  - { id: K23-4, from: BB-2.4, to: BB2-2.4, color: GN, awg: 28, cable: K23 }
+  # K24
+  - { id: K24-1, from: BB2-3.1, to: CELL.1, color: BN, awg: 28, cable: K24 }
+  # K25
+  - { id: K25-1, from: PLSB-1.3, to: DEDRA.23, signal: P1a, cable: K25-P1 }
+  - { id: K25-2, from: PLSB-1.5, to: DEDRA.21, signal: P1b, cable: K25-P1 }
+  - { id: K25-3, from: PLSB-1.9, to: DEDRA.17, signal: P2a, cable: K25-P2 }
+  - { id: K25-4, from: PLSB-1.11, to: DEDRA.15, signal: P2b, cable: K25-P2 }
+  - { id: K25-5, from: PLSB-1.15, to: DEDRA.11, signal: P3a, cable: K25-P3 }
+  - { id: K25-6, from: PLSB-1.17, to: DEDRA.9, signal: P3b, cable: K25-P3 }
+  - { id: K25-7, from: PLSB-1.21, to: DEDRA.5, signal: P4a, cable: K25-P4 }
+  - { id: K25-8, from: PLSB-1.23, to: DEDRA.3, signal: P4b, cable: K25-P4 }
+  - { id: K25-9, from: PLSB-1.4, to: DEDRA.24, signal: P5a, cable: K25-P5 }
+  - { id: K25-10, from: PLSB-1.6, to: DEDRA.22, signal: P5b, cable: K25-P5 }
+  - { id: K25-11, from: PLSB-1.10, to: DEDRA.18, signal: P6a, cable: K25-P6 }
+  - { id: K25-12, from: PLSB-1.12, to: DEDRA.16, signal: P6b, cable: K25-P6 }
+  - { id: K25-13, from: PLSB-1.16, to: DEDRA.12, signal: P7a, cable: K25-P7 }
+  - { id: K25-14, from: PLSB-1.18, to: DEDRA.10, signal: P7b, cable: K25-P7 }
+  - { id: K25-15, from: PLSB-1.22, to: DEDRA.6, signal: P8a, cable: K25-P8 }
+  - { id: K25-16, from: PLSB-1.24, to: DEDRA.4, signal: P8b, cable: K25-P8 }
+  - { id: K25-17, from: PLSB-1.1, to: K25-SH1, signal: GND }
+  - { id: K25-18, from: PLSB-1.7, to: K25-SH1, signal: GND }
+  - { id: K25-19, from: PLSB-1.13, to: K25-SH1, signal: GND }
+  - { id: K25-20, from: PLSB-1.19, to: K25-SH1, signal: GND }
+  - { id: K25-21, from: PLSB-1.25, to: K25-SH1, signal: GND }
+  - { id: K25-22, from: PLSB-1.2, to: K25-SH1, signal: GND }
+  - { id: K25-23, from: PLSB-1.8, to: K25-SH1, signal: GND }
+  - { id: K25-24, from: PLSB-1.14, to: K25-SH1, signal: GND }
+  - { id: K25-25, from: PLSB-1.20, to: K25-SH1, signal: GND }
+  - { id: K25-26, from: PLSB-1.26, to: K25-SH1, signal: GND }
+  - { id: K25-27, from: DEDRA.1, to: K25-SH2, signal: GND }
+  - { id: K25-28, from: DEDRA.7, to: K25-SH2, signal: GND }
+  - { id: K25-29, from: DEDRA.13, to: K25-SH2, signal: GND }
+  - { id: K25-30, from: DEDRA.19, to: K25-SH2, signal: GND }
+  - { id: K25-31, from: DEDRA.25, to: K25-SH2, signal: GND }
+  - { id: K25-32, from: DEDRA.2, to: K25-SH2, signal: GND }
+  - { id: K25-33, from: DEDRA.8, to: K25-SH2, signal: GND }
+  - { id: K25-34, from: DEDRA.14, to: K25-SH2, signal: GND }
+  - { id: K25-35, from: DEDRA.20, to: K25-SH2, signal: GND }
+  - { id: K25-36, from: DEDRA.26, to: K25-SH2, signal: GND }
+  - { id: K25-37, from: K25-SH1, to: K25-SH2, signal: GND }
+  # K26
+  - { id: K26-1, from: PLSB-2.1, to: TOSS.1, color: BN, awg: 24, cable: K26 }
+  - { id: K26-2, from: PLSB-2.2, to: TOSS.2, color: OG, awg: 24, cable: K26 }
+  - { id: K26-3, from: PLSB-2.3, to: TOSS.3, color: YE, awg: 24, cable: K26 }
+  - { id: K26-4, from: PLSB-2.4, to: TOSS.4, color: GN, awg: 24, cable: K26 }
+  - { id: K26-5, from: PLSB-2.5, to: TOSS.5, color: BU, awg: 24, cable: K26 }
+  - { id: K26-6, from: PLSB-2.6, to: TOSS.6, color: VT, awg: 24, cable: K26 }
+  - { id: K26-7, from: PLSB-2.7, to: TOSS.7, color: GY, awg: 24, cable: K26 }
+  # K27
+  - { id: K27-1, from: PLSB-3.1, to: SSTV-1.1, signal: RS485_A, color: OG, awg: 28, cable: K27 }
+  - { id: K27-2, from: PLSB-3.2, to: SSTV-1.2, signal: RS485_B, color: OG, awg: 28, cable: K27 }
+  - { id: K27-3, from: PLSB-3.3, to: SSTV-1.3, signal: RS485_Z, color: VT, awg: 28, cable: K27 }
+  - { id: K27-4, from: PLSB-3.4, to: SSTV-1.4, signal: RS485_Y, color: VT, awg: 28, cable: K27 }
+  # K28
+  - { id: K28-1, from: PLSB-4.1, to: SSTV-2.6, signal: GND, color: BK, awg: 28, cable: K28 }
+  - { id: K28-2, from: PLSB-4.2, to: SSTV-2.5, signal: "5V", color: RD, awg: 28, cable: K28 }
+  - { id: K28-3, from: PLSB-4.3, to: SSTV-2.4, signal: SCK, color: LB, awg: 28, cable: K28 }
+  - { id: K28-4, from: PLSB-4.4, to: SSTV-2.3, signal: BCK, color: LB, awg: 28, cable: K28 }
+  - { id: K28-5, from: PLSB-4.5, to: SSTV-2.2, signal: DIN, color: LB, awg: 28, cable: K28 }
+  - { id: K28-6, from: PLSB-4.6, to: SSTV-2.1, signal: LRCK, color: LB, awg: 28, cable: K28 }
+  # K29
+  - { id: K29-1, from: PLSB-5.1, to: SSTVA-1.1, signal: SSTV RF, cable: K29 }
+  # K30
+  - { id: K30-1, from: PLSB-6.1, to: SSTVA-2.1, signal: HDRM, color: BN, awg: 28, cable: K30 }
+  - { id: K30-2, from: PLSB-6.2, to: SSTVA-2.2, signal: HDRM, color: OG, awg: 28, cable: K30 }
+  - { id: K30-3, from: PLSB-6.3, to: SSTVA-2.3, signal: HDRM, color: YE, awg: 28, cable: K30 }
+  - { id: K30-4, from: PLSB-6.4, to: SSTVA-2.4, signal: HDRM, color: GN, awg: 28, cable: K30 }
+  - { id: K30-5, from: PLSB-6.5, to: SSTVA-2.5, signal: HDRM, color: BU, awg: 28, cable: K30 }
+  - { id: K30-6, from: PLSB-6.6, to: SSTVA-2.6, signal: HDRM, color: VT, awg: 28, cable: K30 }
+  # K31
+  - { id: K31-1, from: ADCS-1.1, to: MQT1.1, color: BN, awg: 28, cable: K31 }
+  - { id: K31-2, from: ADCS-1.2, to: MQT1.2, color: OG, awg: 28, cable: K31 }
+  # K32
+  - { id: K32-1, from: ADCS-2.1, to: MQT2.1, color: BN, awg: 28, cable: K32 }
+  - { id: K32-2, from: ADCS-2.2, to: MQT2.2, color: OG, awg: 28, cable: K32 }
+  # K33
+  - { id: K33-1, from: ADCS-3.1, to: MQT3.1, color: BN, awg: 28, cable: K33 }
+  - { id: K33-2, from: ADCS-3.2, to: MQT3.2, color: OG, awg: 28, cable: K33 }
+  # K34
+  - { id: K34-1, from: ADCS-4.1, to: GNSS-2.1, color: BN, awg: 28, cable: K34 }
+  - { id: K34-2, from: ADCS-4.2, to: GNSS-2.2, color: OG, awg: 28, cable: K34 }
+  - { id: K34-3, from: ADCS-4.3, to: GNSS-2.3, color: YE, awg: 28, cable: K34 }
+  - { id: K34-4, from: ADCS-4.4, to: GNSS-2.4, color: GN, awg: 28, cable: K34 }
+  # K35
+  - { id: K35-1, from: ADCS-5.1, to: GNSS-3.1, color: BN, awg: 28, cable: K35 }
+  - { id: K35-2, from: ADCS-5.2, to: GNSS-3.2, color: OG, awg: 28, cable: K35 }
+  - { id: K35-3, from: ADCS-5.3, to: GNSS-3.3, color: YE, awg: 28, cable: K35 }
+  - { id: K35-4, from: ADCS-5.4, to: GNSS-3.4, color: GN, awg: 28, cable: K35 }
+  # K36
+  - { id: K36-1, from: ADCS-6.1, to: SUS1.1, color: BN, awg: 28, cable: K36 }
+  - { id: K36-2, from: ADCS-6.2, to: SUS1.2, color: OG, awg: 28, cable: K36 }
+  - { id: K36-3, from: ADCS-6.3, to: SUS1.3, color: YE, awg: 28, cable: K36 }
+  - { id: K36-4, from: ADCS-6.4, to: SUS1.4, color: GN, awg: 28, cable: K36 }
+  - { id: K36-5, from: ADCS-6.5, to: SUS1.5, color: BU, awg: 28, cable: K36 }
+  - { id: K36-6, from: ADCS-6.6, to: SUS1.6, color: VT, awg: 28, cable: K36 }
+  # K37
+  - { id: K37-1, from: ADCS-7.1, to: SUS2.1, color: BN, awg: 28, cable: K37 }
+  - { id: K37-2, from: ADCS-7.2, to: SUS2.2, color: OG, awg: 28, cable: K37 }
+  - { id: K37-3, from: ADCS-7.3, to: SUS2.3, color: YE, awg: 28, cable: K37 }
+  - { id: K37-4, from: ADCS-7.4, to: SUS2.4, color: GN, awg: 28, cable: K37 }
+  - { id: K37-5, from: ADCS-7.5, to: SUS2.5, color: BU, awg: 28, cable: K37 }
+  - { id: K37-6, from: ADCS-7.6, to: SUS2.6, color: VT, awg: 28, cable: K37 }
+  # K38
+  - { id: K38-1, from: ADCS-8.1, to: SUS3.1, color: BN, awg: 28, cable: K38 }
+  - { id: K38-2, from: ADCS-8.2, to: SUS3.2, color: OG, awg: 28, cable: K38 }
+  - { id: K38-3, from: ADCS-8.3, to: SUS3.3, color: YE, awg: 28, cable: K38 }
+  - { id: K38-4, from: ADCS-8.4, to: SUS3.4, color: GN, awg: 28, cable: K38 }
+  - { id: K38-5, from: ADCS-8.5, to: SUS3.5, color: BU, awg: 28, cable: K38 }
+  - { id: K38-6, from: ADCS-8.6, to: SUS3.6, color: VT, awg: 28, cable: K38 }
+  # K39
+  - { id: K39-1, from: ADCS-9.1, to: SUS4.1, color: BN, awg: 28, cable: K39 }
+  - { id: K39-2, from: ADCS-9.2, to: SUS4.2, color: OG, awg: 28, cable: K39 }
+  - { id: K39-3, from: ADCS-9.3, to: SUS4.3, color: YE, awg: 28, cable: K39 }
+  - { id: K39-4, from: ADCS-9.4, to: SUS4.4, color: GN, awg: 28, cable: K39 }
+  - { id: K39-5, from: ADCS-9.5, to: SUS4.5, color: BU, awg: 28, cable: K39 }
+  - { id: K39-6, from: ADCS-9.6, to: SUS4.6, color: VT, awg: 28, cable: K39 }
+  # K40
+  - { id: K40-1, from: ADCS-10.1, to: SUS5.1, color: BN, awg: 28, cable: K40 }
+  - { id: K40-2, from: ADCS-10.2, to: SUS5.2, color: OG, awg: 28, cable: K40 }
+  - { id: K40-3, from: ADCS-10.3, to: SUS5.3, color: YE, awg: 28, cable: K40 }
+  - { id: K40-4, from: ADCS-10.4, to: SUS5.4, color: GN, awg: 28, cable: K40 }
+  - { id: K40-5, from: ADCS-10.5, to: SUS5.5, color: BU, awg: 28, cable: K40 }
+  - { id: K40-6, from: ADCS-10.6, to: SUS5.6, color: VT, awg: 28, cable: K40 }
+  # K41
+  - { id: K41-1, from: BP-1.1, to: SPYM-1.1, color: BN, awg: 24, cable: K41 }
+  - { id: K41-2, from: BP-1.2, to: SPYM-1.2, color: OG, awg: 24, cable: K41 }
+  - { id: K41-3, from: BP-1.3, to: SPYM-1.4, color: YE, awg: 24, cable: K41 }
+  - { id: K41-4, from: BP-1.4, to: SPYM-1.3, color: GN, awg: 24, cable: K41 }
+  - { id: K41-5, from: BP-1.5, to: SPYM-1.6, color: BU, awg: 24, cable: K41 }
+  - { id: K41-6, from: BP-1.6, to: SPYM-1.5, color: VT, awg: 24, cable: K41 }
+  # K42
+  - { id: K42-1, from: BP-2.1, to: SPYP-1.1, color: BN, awg: 24, cable: K42 }
+  - { id: K42-2, from: BP-2.2, to: SPYP-1.2, color: OG, awg: 24, cable: K42 }
+  - { id: K42-3, from: BP-2.3, to: SPYP-1.4, color: YE, awg: 24, cable: K42 }
+  - { id: K42-4, from: BP-2.4, to: SPYP-1.3, color: GN, awg: 24, cable: K42 }
+  - { id: K42-5, from: BP-2.5, to: SPYP-1.6, color: BU, awg: 24, cable: K42 }
+  - { id: K42-6, from: BP-2.6, to: SPYP-1.5, color: VT, awg: 24, cable: K42 }
+  # K43
+  - { id: K43-1, from: BP-3.1, to: SPXM.1, color: BN, awg: 24, cable: K43 }
+  - { id: K43-2, from: BP-3.2, to: SPXM.2, color: OG, awg: 24, cable: K43 }
+  # K44
+  - { id: K44-1, from: BP-4.1, to: DPSYP.1, color: BN, awg: 28, cable: K44 }
+  - { id: K44-2, from: BP-4.2, to: DPSYP.2, color: OG, awg: 28, cable: K44 }
+  - { id: K44-3, from: BP-4.3, to: DPSYP.3, color: YE, awg: 28, cable: K44 }
+  # K45
+  - { id: K45-1, from: BP-5.1, to: DPSYM.1, color: BN, awg: 28, cable: K45 }
+  - { id: K45-2, from: BP-5.2, to: DPSYM.2, color: OG, awg: 28, cable: K45 }
+  - { id: K45-3, from: BP-5.3, to: DPSYM.3, color: YE, awg: 28, cable: K45 }
+  # K46
+  - { id: K46-1, from: SSTV-3.1, to: TCAM-1.4, signal: DRDY, color: BN, awg: 28, cable: K46 }
+  - { id: K46-2, from: SSTV-3.2, to: TCAM-1.3, signal: MODE, color: OG, awg: 28, cable: K46 }
+  - { id: K46-3, from: SSTV-3.3, to: TCAM-1.2, signal: SDA, color: BU, awg: 28, cable: K46 }
+  - { id: K46-4, from: SSTV-3.4, to: TCAM-1.1, signal: SCL, color: YE, awg: 28, cable: K46 }
+  # K47
+  - { id: K47-1, from: SSTV-4.1, to: TCAM-2.6, signal: GND, color: BK, awg: 28, cable: K47 }
+  - { id: K47-2, from: SSTV-4.2, to: TCAM-2.5, signal: "5V", color: RD, awg: 28, cable: K47 }
+  - { id: K47-3, from: SSTV-4.3, to: TCAM-2.4, signal: MISO, color: BN, awg: 28, cable: K47 }
+  - { id: K47-4, from: SSTV-4.4, to: TCAM-2.3, signal: MOSI, color: OG, awg: 28, cable: K47 }
+  - { id: K47-5, from: SSTV-4.5, to: TCAM-2.2, signal: CLK, color: YE, awg: 28, cable: K47 }
+  - { id: K47-6, from: SSTV-4.6, to: TCAM-2.1, signal: CS, color: GN, awg: 28, cable: K47 }
+  # K48
+  - { id: K48-1, from: SPYM-2.1, to: SPYMD-1.1, color: BN, awg: 28, cable: K48 }
+  - { id: K48-2, from: SPYM-2.2, to: SPYMD-1.2, color: OG, awg: 28, cable: K48 }
+  - { id: K48-3, from: SPYM-2.3, to: SPYMD-1.3, color: YE, awg: 28, cable: K48 }
+  - { id: K48-4, from: SPYM-2.4, to: SPYMD-1.4, color: GN, awg: 28, cable: K48 }
+  # K49
+  - { id: K49-1, from: SPYM-3.1, to: SPYMD-2.1, color: BN, awg: 28, cable: K49 }
+  - { id: K49-2, from: SPYM-3.2, to: SPYMD-2.2, color: OG, awg: 28, cable: K49 }
+  - { id: K49-3, from: SPYM-3.3, to: SPYMD-2.3, color: YE, awg: 28, cable: K49 }
+  - { id: K49-4, from: SPYM-3.4, to: SPYMD-2.4, color: GN, awg: 28, cable: K49 }
+  # K50
+  - { id: K50-1, from: SPYP-2.1, to: SPYPD-1.1, color: BN, awg: 28, cable: K50 }
+  - { id: K50-2, from: SPYP-2.2, to: SPYPD-1.2, color: OG, awg: 28, cable: K50 }
+  - { id: K50-3, from: SPYP-2.3, to: SPYPD-1.3, color: YE, awg: 28, cable: K50 }
+  - { id: K50-4, from: SPYP-2.4, to: SPYPD-1.4, color: GN, awg: 28, cable: K50 }
+  # K51
+  - { id: K51-1, from: SPYP-3.1, to: SPYPD-2.1, color: BN, awg: 28, cable: K51 }
+  - { id: K51-2, from: SPYP-3.2, to: SPYPD-2.2, color: OG, awg: 28, cable: K51 }
+  - { id: K51-3, from: SPYP-3.3, to: SPYPD-2.3, color: YE, awg: 28, cable: K51 }
+  - { id: K51-4, from: SPYP-3.4, to: SPYPD-2.4, color: GN, awg: 28, cable: K51 }
+  # K52
+  - { id: K52-1, from: SUSG.1, to: GNSSPCB.1, color: BN, awg: 28, cable: K52 }
+  - { id: K52-2, from: SUSG.2, to: GNSSPCB.2, color: OG, awg: 28, cable: K52 }
+  - { id: K52-3, from: SUSG.3, to: GNSSPCB.3, color: YE, awg: 28, cable: K52 }
+  - { id: K52-4, from: SUSG.4, to: GNSSPCB.4, color: GN, awg: 28, cable: K52 }
+  - { id: K52-5, from: SUSG.5, to: GNSSPCB.5, color: BU, awg: 28, cable: K52 }
+  - { id: K52-6, from: SUSG.6, to: GNSSPCB.6, color: VT, awg: 28, cable: K52 }
+  # K53
+  - { id: K53-1, from: SUSYP.1, to: SPYP-4.1, color: BN, awg: 28, cable: K53 }
+  - { id: K53-2, from: SUSYP.2, to: SPYP-4.2, color: OG, awg: 28, cable: K53 }
+  - { id: K53-3, from: SUSYP.3, to: SPYP-4.3, color: YE, awg: 28, cable: K53 }
+  - { id: K53-4, from: SUSYP.4, to: SPYP-4.4, color: GN, awg: 28, cable: K53 }
+  - { id: K53-5, from: SUSYP.5, to: SPYP-4.5, color: BU, awg: 28, cable: K53 }
+  - { id: K53-6, from: SUSYP.6, to: SPYP-4.6, color: VT, awg: 28, cable: K53 }
+  # K54
+  - { id: K54-1, from: SUSYM.1, to: SPYM-4.1, color: BN, awg: 28, cable: K54 }
+  - { id: K54-2, from: SUSYM.2, to: SPYM-4.2, color: OG, awg: 28, cable: K54 }
+  - { id: K54-3, from: SUSYM.3, to: SPYM-4.3, color: YE, awg: 28, cable: K54 }
+  - { id: K54-4, from: SUSYM.4, to: SPYM-4.4, color: GN, awg: 28, cable: K54 }
+  - { id: K54-5, from: SUSYM.5, to: SPYM-4.5, color: BU, awg: 28, cable: K54 }
+  - { id: K54-6, from: SUSYM.6, to: SPYM-4.6, color: VT, awg: 28, cable: K54 }
+
+# a sleeve with its id on every cable; a flag on every wire end at CDH's Gecko housings
+labels:
+  - { text: "{segment}", where: K01, kind: sleeve }
+  - { text: "{segment}", where: K02, kind: sleeve }
+  - { text: "{segment}", where: K03, kind: sleeve }
+  - { text: "{segment}", where: K04, kind: sleeve }
+  - { text: "{segment}", where: K05, kind: sleeve }
+  - { text: "{segment}", where: K06, kind: sleeve }
+  - { text: "{segment}", where: K07, kind: sleeve }
+  - { text: "{segment}", where: K08, kind: sleeve }
+  - { text: "{segment}", where: K09, kind: sleeve }
+  - { text: "{segment}", where: K10, kind: sleeve }
+  - { text: "{segment}", where: K11, kind: sleeve }
+  - { text: "{segment}", where: K12, kind: sleeve }
+  - { text: "{segment}", where: K13, kind: sleeve }
+  - { text: "{segment}", where: K14, kind: sleeve }
+  - { text: "{segment}", where: K15, kind: sleeve }
+  - { text: "{segment}", where: K16, kind: sleeve }
+  - { text: "{segment}", where: K17, kind: sleeve }
+  - { text: "{segment}", where: K18, kind: sleeve }
+  - { text: "{segment}", where: K19, kind: sleeve }
+  - { text: "{segment}", where: K20, kind: sleeve }
+  - { text: "{segment}", where: K21, kind: sleeve }
+  - { text: "{segment}", where: K22, kind: sleeve }
+  - { text: "{segment}", where: K23, kind: sleeve }
+  - { text: "{segment}", where: K24, kind: sleeve }
+  - { text: "{segment}", where: K25, kind: sleeve }
+  - { text: "{segment}", where: K26, kind: sleeve }
+  - { text: "{segment}", where: K27, kind: sleeve }
+  - { text: "{segment}", where: K28, kind: sleeve }
+  - { text: "{segment}", where: K29, kind: sleeve }
+  - { text: "{segment}", where: K30, kind: sleeve }
+  - { text: "{segment}", where: K31, kind: sleeve }
+  - { text: "{segment}", where: K32, kind: sleeve }
+  - { text: "{segment}", where: K33, kind: sleeve }
+  - { text: "{segment}", where: K34, kind: sleeve }
+  - { text: "{segment}", where: K35, kind: sleeve }
+  - { text: "{segment}", where: K36, kind: sleeve }
+  - { text: "{segment}", where: K37, kind: sleeve }
+  - { text: "{segment}", where: K38, kind: sleeve }
+  - { text: "{segment}", where: K39, kind: sleeve }
+  - { text: "{segment}", where: K40, kind: sleeve }
+  - { text: "{segment}", where: K41, kind: sleeve }
+  - { text: "{segment}", where: K42, kind: sleeve }
+  - { text: "{segment}", where: K43, kind: sleeve }
+  - { text: "{segment}", where: K44, kind: sleeve }
+  - { text: "{segment}", where: K45, kind: sleeve }
+  - { text: "{segment}", where: K46, kind: sleeve }
+  - { text: "{segment}", where: K47, kind: sleeve }
+  - { text: "{segment}", where: K48, kind: sleeve }
+  - { text: "{segment}", where: K49, kind: sleeve }
+  - { text: "{segment}", where: K50, kind: sleeve }
+  - { text: "{segment}", where: K51, kind: sleeve }
+  - { text: "{segment}", where: K52, kind: sleeve }
+  - { text: "{segment}", where: K53, kind: sleeve }
+  - { text: "{segment}", where: K54, kind: sleeve }
+  - { text: "{wire} {here}", where: K11-1.from, kind: flag }
+  - { text: "{wire} {here}", where: K11-2.from, kind: flag }
+  - { text: "{wire} {here}", where: K11-3.from, kind: flag }
+  - { text: "{wire} {here}", where: K11-4.from, kind: flag }
+  - { text: "{wire} {here}", where: K12-1.from, kind: flag }
+  - { text: "{wire} {here}", where: K12-2.from, kind: flag }
+  - { text: "{wire} {here}", where: K12-3.from, kind: flag }
+  - { text: "{wire} {here}", where: K12-4.from, kind: flag }
+  - { text: "{wire} {here}", where: K13-1.from, kind: flag }
+  - { text: "{wire} {here}", where: K13-2.from, kind: flag }
+  - { text: "{wire} {here}", where: K13-3.from, kind: flag }
+  - { text: "{wire} {here}", where: K13-4.from, kind: flag }
+  - { text: "{wire} {here}", where: K14-1.from, kind: flag }
+  - { text: "{wire} {here}", where: K14-2.from, kind: flag }
+  - { text: "{wire} {here}", where: K14-3.from, kind: flag }
+  - { text: "{wire} {here}", where: K14-4.from, kind: flag }
+  - { text: "{wire} {here}", where: K15-1.from, kind: flag }
+  - { text: "{wire} {here}", where: K15-2.from, kind: flag }
+  - { text: "{wire} {here}", where: K15-3.from, kind: flag }
+  - { text: "{wire} {here}", where: K15-4.from, kind: flag }
+  - { text: "{wire} {here}", where: K16-1.from, kind: flag }
+  - { text: "{wire} {here}", where: K16-2.from, kind: flag }
+  - { text: "{wire} {here}", where: K16-3.from, kind: flag }
+  - { text: "{wire} {here}", where: K16-4.from, kind: flag }
+  - { text: "{wire} {here}", where: K17-1.from, kind: flag }
+  - { text: "{wire} {here}", where: K17-2.from, kind: flag }
+  - { text: "{wire} {here}", where: K17-3.from, kind: flag }
+  - { text: "{wire} {here}", where: K17-4.from, kind: flag }
+  - { text: "{wire} {here}", where: K18-1.from, kind: flag }
+  - { text: "{wire} {here}", where: K18-2.from, kind: flag }
+  - { text: "{wire} {here}", where: K18-3.from, kind: flag }
+  - { text: "{wire} {here}", where: K18-4.from, kind: flag }
+  - { text: "{wire} {here}", where: K19-1.from, kind: flag }
+  - { text: "{wire} {here}", where: K19-2.from, kind: flag }
+  - { text: "{wire} {here}", where: K19-3.from, kind: flag }
+  - { text: "{wire} {here}", where: K19-4.from, kind: flag }
+  - { text: "{wire} {here}", where: K20-1.from, kind: flag }
+  - { text: "{wire} {here}", where: K20-2.from, kind: flag }
+  - { text: "{wire} {here}", where: K20-3.from, kind: flag }
+  - { text: "{wire} {here}", where: K20-4.from, kind: flag }
+  - { text: "{wire} {here}", where: K21-1.from, kind: flag }
+  - { text: "{wire} {here}", where: K21-2.from, kind: flag }
+  - { text: "{wire} {here}", where: K21-3.from, kind: flag }
+  - { text: "{wire} {here}", where: K21-4.from, kind: flag }

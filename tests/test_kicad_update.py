@@ -1,0 +1,248 @@
+"""A board revised after a harness was made from it: what changed, and only what is chosen applied.
+
+tests/fixtures/kicad/fc-rev-c.kicad_pcb is fc with J1 renamed J7 and its +3V3 and GND pins swapped;
+sensor-rev-b.kicad_pcb is the sensor with a 3-pin header where J1 was (the same symbol, so the same
+uuid) and J2 placed again (a new uuid). Smaller cases are made by changing a board as read.
+"""
+import copy
+import json
+from pathlib import Path
+
+import pytest
+import yaml
+
+from kabelschau.assembly import split_networks
+from kabelschau.design import Design
+from kabelschau.kicad import apply_update, board_harness, compare
+from test_kicad import LIBRARY, board, harness, part
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def changes(doc, *boards, **kw):
+    c = compare(doc, list(boards), styles=LIBRARY, **kw)
+    return c, {ch["id"]: ch for ch in c["changes"]}
+
+
+def same_json(a, b):
+    return json.dumps(a, sort_keys=True) == json.dumps(b, sort_keys=True)
+
+
+def test_the_same_board_again_is_no_change():
+    doc = harness()["document"]
+    c, found = changes(doc, board("fc.kicad_pcb"), board("sensor.kicad_pcb"))
+    assert c["ready"] and found == {}
+    assert [(i["interface"], i["status"], i["basis"]) for i in c["interfaces"]] == [
+        ("fc-J1", "same", "the same KiCad uuid"), ("sensor-J1", "same", "the same KiCad uuid")]
+    r = apply_update(doc, [board("fc.kicad_pcb"), board("sensor.kicad_pcb")])
+    assert r["applied"] == [] and same_json(r["document"], doc)
+
+
+def test_a_renamed_connector_with_two_pins_swapped():
+    doc = harness()["document"]
+    before = copy.deepcopy(doc)
+    c, found = changes(doc, board("fc-rev-c.kicad_pcb"))
+    assert set(found) == {"fc-J1:ref", "fc-J1:moved"}
+    ref, moved = found["fc-J1:ref"], found["fc-J1:moved"]
+    assert (ref["old"], ref["new"], ref["default"], ref["wires"]) == ("J1", "J7", "accept", [])
+    assert moved["default"] == "keep" and moved["options"] == ["keep", "accept", "follow"]
+    assert moved["wires"] == ["W1", "W4"]                         # the two wires, and only those
+    assert [(p["pin"], p["was"], p["now"]) for p in moved["pins"]] == [("1", "+3V3", "GND"), ("4", "GND", "+3V3")]
+    assert {(t["from"], t["to"]) for t in moved["tests"]} == {("fc-J1.1", "sensor-J1.1"), ("fc-J1.4", "sensor-J1.4")}
+    assert "+3V3 from pin 1 to 4, GND from pin 4 to 1" in moved["message"]
+
+    kept = apply_update(doc, [board("fc-rev-c.kicad_pcb")])        # the defaults: the rename only
+    assert kept["applied"] == ["fc-J1:ref"] and kept["kept"] == ["fc-J1:moved"]
+    itf = kept["document"]["devices"][0]["interfaces"][0]
+    assert itf["ref"] == "J7" and itf["pins"][0]["net"] == "+3V3"  # the confirmed nets stay what it is checked against
+    assert kept["document"]["wires"] == doc["wires"]
+    assert kept["document"]["devices"][0]["source"] == doc["devices"][0]["source"]    # not all of it taken
+    assert same_json(doc, before)                                  # the design given is left as it was
+
+    taken = apply_update(doc, [board("fc-rev-c.kicad_pcb")], decisions={"fc-J1:moved": "accept"})
+    assert [w["from"] for w in taken["document"]["wires"]] == ["fc-J1.1", "fc-J1.2", "fc-J1.3", "fc-J1.4"]
+    assert taken["document"]["devices"][0]["interfaces"][0]["pins"][0]["net"] == "GND"
+    assert taken["document"]["devices"][0]["source"]["file"] == "fc-rev-c"
+
+    followed = apply_update(doc, [board("fc-rev-c.kicad_pcb")], decisions={"fc-J1:moved": "follow"})
+    d = followed["document"]
+    assert [(w["id"], w["from"], w["to"], w.get("signal")) for w in d["wires"]] == [
+        ("W1", "fc-J1.4", "sensor-J1.1", "+3V3"), ("W2", "fc-J1.2", "sensor-J1.3", "I2C_SDA"),
+        ("W3", "fc-J1.3", "sensor-J1.2", "I2C_SCL"), ("W4", "fc-J1.1", "sensor-J1.4", "GND")]
+    assert Design(d).errors == []
+    assert compare(d, [board("fc-rev-c.kicad_pcb")])["changes"] == []          # now it is the board
+
+
+def test_a_pin_gone_and_a_different_part():
+    doc = harness()["document"]
+    c, found = changes(doc, board("sensor-rev-b.kicad_pcb"))
+    assert set(found) == {"sensor-J1:part", "sensor-J1:gone:4"}
+    p = found["sensor-J1:part"]
+    assert p["new"]["part"] == "BM03B-SRSS-TB(LF)(SN)" and p["housings"][0]["style"] == "jst-sh-03"
+    assert "Check that the harness connector sensor-J1" in p["message"]
+    gone = found["sensor-J1:gone:4"]
+    assert gone["wires"] == ["W4"] and gone["default"] == "keep"
+
+    r = apply_update(doc, [board("sensor-rev-b.kicad_pcb")], decisions={"sensor-J1:gone:4": "accept", "sensor-J1:part": "accept"})
+    d = r["document"]
+    assert [w["id"] for w in d["wires"]] == ["W1", "W2", "W3", "W4"]           # no wire is removed
+    assert d["bindings"][1]["pins"] == {"1": 1, "2": 2, "3": 3}
+    assert d["connectors"][1]["style"] == "jst-sh-04"                         # the housing is the person's to change
+    issues = Design(d).issues
+    assert any(i.code == "unbound-pin" and i.where == "W4" for i in issues)   # the wire on the lost pin is marked
+    assert Design(d).errors == []
+
+    unchanged = apply_update(doc, [board("sensor-rev-b.kicad_pcb")], decisions={"sensor-J1:gone:4": "keep", "sensor-J1:part": "keep"})
+    assert unchanged["applied"] == [] and same_json(unchanged["document"], doc)
+
+
+def test_a_connector_placed_again_is_matched_by_what_it_shares():
+    fc, s = board("fc.kicad_pcb"), board("sensor.kicad_pcb")
+    doc = board_harness({"ends": [{"board": fc, "ref": "J2"}, {"board": s, "ref": "J2"}], "pairs": [["3", "2"]]},
+                        LIBRARY)["document"]
+    c, found = changes(doc, board("sensor-rev-b.kicad_pcb"))
+    assert c["devices"][1]["basis"] == "found by its title, Sensor board"         # its one connector's uuid is new
+    row = next(i for i in c["interfaces"] if i["interface"] == "sensor-J2")
+    assert row["ref"] == "J2" and row["basis"] == "the same reference, footprint and pins (its KiCad uuid changed)"
+    assert list(found) == ["sensor-J2:details"] and "uuid" in found["sensor-J2:details"]["message"]
+    d = apply_update(doc, [board("sensor-rev-b.kicad_pcb")])["document"]
+    assert compare(d, [board("sensor-rev-b.kicad_pcb")])["interfaces"][0]["basis"] == "the same KiCad uuid"
+
+
+def test_two_connectors_that_could_be_it_are_the_persons_choice():
+    doc = harness()["document"]
+    fc = board("fc.kicad_pcb")
+    j1 = part(fc, "J1")
+    j1["uuid"] = "/a-new-uuid"
+    fc["parts"].append(dict(copy.deepcopy(j1), ref="J9", uuid="/another"))
+    c, found = changes(doc, fc)
+    row = c["interfaces"][0]
+    assert not c["ready"] and row["status"] == "choose" and [x["ref"] for x in row["candidates"]] == ["J1", "J9"]
+    assert row["candidates"][1]["same"] == ["footprint", "pins"]
+    assert apply_update(doc, [fc])["document"] is None                       # nothing until it is chosen
+    c, found = changes(doc, fc, links={"interfaces": {"fc-J1": "J9"}})
+    assert c["ready"] and c["interfaces"][0]["ref"] == "J9" and set(found) == {"fc-J1:ref", "fc-J1:details"}
+    c, found = changes(doc, fc, links={"interfaces": {"fc-J1": ""}})       # not on the board, as chosen
+    assert c["ready"] and list(found) == ["fc-J1:gone"] and found["fc-J1:gone"]["wires"] == ["W1", "W2", "W3", "W4"]
+
+
+def test_a_connector_gone_from_the_board():
+    doc = harness()["document"]
+    fc = board("fc.kicad_pcb")
+    fc["parts"] = [p for p in fc["parts"] if p["ref"] != "J1"]
+    c, found = changes(doc, fc)
+    assert list(found) == ["fc-J1:gone"] and found["fc-J1:gone"]["default"] == "keep"
+    d = apply_update(doc, [fc], decisions={"fc-J1:gone": "accept"})["document"]
+    assert [x["id"] for x in d["devices"]] == ["sensor"] and [b["interface"] for b in d["bindings"]] == ["sensor-J1"]
+    assert len(d["wires"]) == 4 and [c["id"] for c in d["connectors"]] == ["fc-J1", "sensor-J1"]
+    both = apply_update(d, [board("sensor.kicad_pcb", "(kicad_pcb (version 20260206) (generator \"pcbnew\"))")],
+                        links={"devices": {"sensor": 0}}, decisions={"sensor-J1:gone": "accept"})["document"]
+    assert both["kabelschau"] == 2 and "devices" not in both and "bindings" not in both and Design(both).errors == []
+
+
+def test_a_net_renamed_and_a_pin_added():
+    doc = harness()["document"]
+    fc = board("fc.kicad_pcb")
+    j1 = part(fc, "J1")
+    j1["pins"][1]["net"] = "/SDA"
+    j1["pins"].append({"pin": "5", "state": "net", "net": "GND"})
+    c, found = changes(doc, fc)
+    assert set(found) == {"fc-J1:pin:2", "fc-J1:new:5"}
+    assert found["fc-J1:pin:2"]["message"] == "Pin 2 of J1: /SDA, was /I2C_SDA." and found["fc-J1:pin:2"]["wires"] == ["W2"]
+    assert found["fc-J1:pin:2"]["options"] == ["keep", "accept"]
+    d = apply_update(doc, [fc], decisions={"fc-J1:new:5": "accept", "fc-J1:pin:2": "accept"})["document"]
+    assert [p["pin"] for p in d["devices"][0]["interfaces"][0]["pins"]] == ["1", "2", "3", "4", "5"]
+    assert d["bindings"][0]["pins"] == {"1": 1, "2": 2, "3": 3, "4": 4}       # a 4-pin housing has no pin 5
+
+
+def test_a_net_moved_onto_a_wired_pin_cannot_be_followed():
+    doc = harness()["document"]
+    fc = board("fc.kicad_pcb")
+    j1 = part(fc, "J1")
+    j1["pins"][0].update(state="none", net=None)
+    j1["pins"][1]["net"] = "+3V3"
+    c, found = changes(doc, fc)
+    moved = found["fc-J1:moved"]
+    assert moved["options"] == ["keep", "accept"] and moved["cannot_follow"] == "pin 2 already has W2"
+    r = apply_update(doc, [fc], decisions={"fc-J1:moved": "follow"})
+    assert r["document"] is None and r["issues"][-1]["code"] == "bad-decision"
+
+
+def test_a_board_twice_and_two_boards_with_one_reference_are_kept_apart():
+    fc = board("fc.kicad_pcb")
+    doc = board_harness({"ends": [{"board": fc, "ref": "J1"}, {"board": fc, "ref": "J1"}],
+                         "pairs": [[str(n), str(n)] for n in range(1, 5)]}, LIBRARY)["document"]
+    c, found = changes(doc, board("fc-rev-c.kicad_pcb"))
+    assert [(x["device"], x["board"]) for x in c["devices"]] == [("fc", 0), ("fc-2", 0)]
+    assert set(found) == {"fc-J1:ref", "fc-J1:moved", "fc-2-J1:ref", "fc-2-J1:moved"}
+    d = apply_update(doc, [board("fc-rev-c.kicad_pcb")], decisions={"fc-J1:moved": "follow"})["document"]
+    assert [(w["from"], w["to"]) for w in d["wires"]][0] == ("fc-J1.4", "fc-2-J1.1")     # only this board's end moved
+    assert d["devices"][1]["interfaces"][0]["pins"][0]["net"] == "+3V3"
+    assert compare(d, [board("fc-rev-c.kicad_pcb")], links={"devices": {"fc-2": None}})["changes"] == []
+
+    two = harness()["document"]                                    # fc and the sensor both have a J1
+    c, found = changes(two, board("fc-rev-c.kicad_pcb"))
+    assert [x["board"] for x in c["devices"]] == [0, None] and all(ch["device"] == "fc" for ch in found.values())
+
+
+def test_the_board_is_found_by_its_file_name_or_chosen():
+    fc, s = board("fc.kicad_pcb"), board("sensor.kicad_pcb")
+    named = lambda b, file: dict(b, source=dict(b["source"], file=file))      # noqa: E731
+    doc = board_harness({"ends": [{"board": named(fc, "fc.kicad_pcb"), "ref": "J1"}, {"board": named(s, "sensor.kicad_pcb"), "ref": "J1"}],
+                         "pairs": [["1", "1"]]}, LIBRARY)["document"]
+    rev = named(board("fc-rev-c.kicad_pcb"), "fc.kicad_pcb")       # the next revision, saved over the file
+    c = compare(doc, [board("sensor-rev-b.kicad_pcb"), rev])
+    assert [(x["device"], x["board"], x["basis"]) for x in c["devices"]] == [
+        ("fc", 1, "found by its file name"), ("sensor", 0, "found by its connectors' KiCad uuids (1 of 1)")]
+    c = compare(doc, [rev], links={"devices": {"fc": None}})
+    assert c["devices"][0]["basis"] == "not compared, as chosen" and c["changes"] == []
+
+
+def test_a_design_without_boards_has_nothing_to_compare():
+    doc = yaml.safe_load((ROOT / "examples" / "move-iiia" / "harness.yaml").read_text(encoding="utf-8"))
+    c = compare(doc, [board("fc.kicad_pcb")])
+    assert c["changes"] == [] and c["issues"][0]["code"] == "no-boards"
+
+
+def move_iiia_with_a_board():
+    """MOVE-IIIa, with the board that K28 plugs into recorded as a test assumption: the nets on its
+    pins are taken from the harness's own signals, not from any board file."""
+    doc = yaml.safe_load((ROOT / "examples" / "move-iiia" / "harness.yaml").read_text(encoding="utf-8"))
+    signals = {w["from"].split(".")[1]: w["signal"] for w in doc["wires"] if w["from"].startswith("PLSB-4.")}
+    assert signals == {"1": "GND", "2": "5V", "3": "SCK", "4": "BCK", "5": "DIN", "6": "LRCK"}
+    doc["kabelschau"] = 3
+    doc["devices"] = [{"id": "PLSB", "name": "Payload SB", "interfaces": [
+        {"id": "PLSB-J4", "ref": "J4", "uuid": "/0000-plsb-j4", "pins": [{"pin": p, "net": n} for p, n in signals.items()]}]}]
+    doc["bindings"] = [{"interface": "PLSB-J4", "connector": "PLSB-4", "pins": {p: int(p) for p in signals}}]
+    new = {"name": "plsb", "title": "Payload SB", "source": {"file": "plsb.kicad_pcb", "format": "kicad-pcb"}, "parts": [
+        {"ref": "J4", "value": "", "footprint": "", "part": "", "maker": "", "uuid": "/0000-plsb-j4", "connector": True,
+         "why": [], "mechanical": [], "dnp": False,
+         "pins": [{"pin": p, "state": "net", "net": {"GND": "5V", "5V": "GND"}.get(n, n)} for p, n in signals.items()]}]}
+    return doc, new
+
+
+def test_5v_and_gnd_swapped_on_the_board_k28_plugs_into():
+    doc, new = move_iiia_with_a_board()
+    c, found = changes(doc, new)
+    assert list(found) == ["PLSB-J4:moved"]
+    moved = found["PLSB-J4:moved"]
+    assert moved["wires"] == ["K28-1", "K28-2"]                    # the two wires, nothing else of the 241
+    assert {t["net"].split("#")[0] for t in moved["tests"]} == {"GND", "5V"}     # GND#2: the second net named GND
+
+    kept = apply_update(doc, [new])["document"]                    # by default the confirmed record stays
+    assert same_json(kept, doc)
+    d = Design(kept)
+    assert (len(d.connectors), len(d.segments), len(d.wires), len(split_networks(kept))) == (99, 54, 241, 7)
+
+    followed = apply_update(doc, [new], decisions={"PLSB-J4:moved": "follow"})["document"]
+    wires = {w["id"]: w for w in followed["wires"]}
+    assert (wires["K28-1"]["from"], wires["K28-2"]["from"]) == ("PLSB-4.2", "PLSB-4.1")
+    assert sum(a != b for a, b in zip(doc["wires"], followed["wires"])) == 2
+    assert Design(followed).errors == []
+
+
+@pytest.mark.parametrize("decisions, code", [({"fc-J1:nothing": "accept"}, "bad-decision"),
+                                             ({"fc-J1:ref": "follow"}, "bad-decision")])
+def test_decisions_that_do_not_fit(decisions, code):
+    r = apply_update(harness()["document"], [board("fc-rev-c.kicad_pcb")], decisions=decisions)
+    assert r["document"] is None and r["issues"][-1]["code"] == code

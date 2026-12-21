@@ -56,7 +56,8 @@ def _kp_project(op, data):
 
 def _kp_kicad(p):
     # boards from KiCad (src/kabelschau/kicad.py): read one file; put the files of one board together and
-    # say, for each part, how many pins it has and which housings mate it; propose wires; make the harness
+    # say, for each part, how many pins it has and which housings mate it; propose wires; make the harness;
+    # compare revised boards with a design and make the changes chosen
     from kabelschau import kicad
     act = p["action"]
     if act == "read":
@@ -70,6 +71,13 @@ def _kp_kicad(p):
         return kicad.propose_wires(p["a"], p["b"])
     if act == "harness":
         return kicad.board_harness(p["spec"], p["styles"])
+    if act in ("compare", "apply"):     # revised boards against what a design recorded; links are to the boards as put together
+        got = kicad.combine(p["boards"])
+        if act == "apply":
+            return kicad.apply_update(p["doc"], got["boards"], p.get("links"), p.get("decisions"), p["styles"])
+        out = kicad.compare(p["doc"], got["boards"], p.get("links"), p["styles"])
+        out["boards"], out["issues"] = got["boards"], got["issues"] + out["issues"]
+        return out
     raise ValueError("unknown kicad action " + str(act))
 `)
   py.runPython('import json\ndef _kp_analyze(doc):\n    return json.dumps(Design(json.loads(doc)).report())\n')

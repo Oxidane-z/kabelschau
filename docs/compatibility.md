@@ -3,8 +3,10 @@
 Kabelschau decides what a file is from its content, not its name (`kabelschau.file_format.detect`
 and its twin in the editor). It opens its own designs (format 2) and cable lists (format 1,
 converted on opening). It imports WireViz harnesses, and writes a copy of a design as one. It
-reads the connectors of KiCad boards and netlists, to plan a harness between two boards, and
-recognises a KiCad schematic, saying to export its netlist.
+reads the connectors of KiCad boards and netlists, to plan a harness between two boards and to
+update a harness when a board is revised, and recognises a KiCad schematic, saying to export its
+netlist. Why designs stay YAML rather than a native S-expression format:
+[format-evaluation.md](format-evaluation.md).
 
 | WireViz | |
 | --- | --- |
@@ -17,7 +19,7 @@ recognises a KiCad schematic, saying to export its netlist.
 | KiCad | |
 | --- | --- |
 | **Readable** | From a board (`.kicad_pcb`) or a netlist (`.net`, KiCad's S-expression format) of KiCad 9 or 10: each part's reference, value, footprint, part number and maker, and each pin's net, function and type; pins marked not connected; mounting pads and holes |
-| **Editable** | Nothing in the board: a harness made between two boards is an ordinary design, and keeps what each board said about its connector as read |
+| **Editable** | Nothing in the board: a harness made between two boards is an ordinary design, and keeps what each board said about its connector as read. A revised board is compared with that record, and only the differences chosen are taken (Update from KiCad) |
 | **Writable** | Nothing: KiCad files are only read |
 | **Kept only in Kabelschau** | The boards a harness plugs into (`devices`), which harness connector mates which board connector and pin to pin (`bindings`): format 3, see [format-v2.md](format-v2.md#format-3-the-boards-a-harness-plugs-into) |
 | **Refused on reading** | A schematic (`.kicad_sch`: export its netlist, or open the board), KiCad's XML netlist and other netlist formats, anything that is not a complete S-expression |
@@ -188,6 +190,41 @@ shows each board with its connectors, and **Plan a harness between boards…** o
 the signal where both ends agree), and the boards in it as format 3. The connector inspector then
 shows, for each harness pin, the board pin it mates and the net on it.
 
+### A revised board: Update from KiCad
+
+Open the revised board, or the board and its netlist, with **File > Open**. While the open design
+records boards, the list of files offers **Update from KiCad…**. The dialog compares each board
+with what the design recorded about it, and changes nothing until **Apply**, which can be undone
+in one step.
+
+- **Which board is which.** Each board the design records is compared with the chosen board that
+  has the same file name. Failing that, the board with most of its recorded connectors' KiCad
+  uuids, and failing that, the board with the same title. You can choose another board, or
+  "Not compared". Two boards of one design, or two boards that both have a J1, are compared
+  separately: one never takes another's connectors.
+- **Which connector is which.** Each recorded connector is matched to the board connector with its
+  KiCad uuid. When the uuid is gone, connectors with the same reference, or the same footprint and
+  pins, are candidates. One that shares all three is taken, and the dialog says so. With anything
+  less, you choose which it is, or that it is not on the board.
+- **What changed.** Each difference is listed with the harness wires on the pins it touches and the
+  continuity tests that name those pins:
+
+  | Difference | Its default | What taking it does |
+  | --- | --- | --- |
+  | Renamed (J1 is now J7) | taken | Changes the recorded reference. The harness keeps its ids, wires, lengths, colours and labels |
+  | Details (value, maker, uuid, pin functions) | taken | Changes the record; no wire meets these |
+  | Nets moved between pins (5V and GND swapped) | kept | Records the new nets, or, with **Re-pin the harness to follow**, also moves each wire to the pin its net is on now, where those pins are free |
+  | Net changed on a pin | kept | Records the new net |
+  | Pin gone | kept | Drops the pin from the record and the binding. Its wire stays, and the checks then say it meets no board pin |
+  | New pin | kept | Adds it to the record, and to the binding where the housing has that pin free |
+  | Different part | kept | Records the new part and footprint. The dialog names the housings that mate it; changing the harness's housing is yours to do |
+  | Not on the board | kept | Forgets what the harness connector plugs into. The connector and its wires stay |
+
+  A difference that a wire meets is kept as recorded unless you take it. A revised board is not
+  what the harness is checked against until you say so. No wire is ever removed. When every
+  difference of a board is taken, the board's files become the record's source. A board the same as
+  its record shows no difference.
+
 From Python:
 
 ```python
@@ -198,6 +235,8 @@ both = kicad.combine([board, netlist])        # {boards, issues}: a board and it
 kicad.housings(part, styles)                  # [{style, model, maker, part, pincount, basis, score}]
 kicad.propose_wires(part_a, part_b)           # {pairs: [{a, b, net, basis}], unmatched: {a, b}}
 kicad.board_harness(spec, styles)             # {format: "kabelschau-3", document, issues}
+kicad.compare(doc, boards, links, styles)     # {devices, interfaces, changes, issues, ready}: what a revised board changes
+kicad.apply_update(doc, boards, links, decisions, styles)   # {format, document, applied, kept, issues}
 ```
 
 A board's part is `{ref, value, footprint, part, maker, uuid, connector, why, pins, mechanical, dnp}`
@@ -231,6 +270,18 @@ pairs: [[pin, pin], …]}`. It warns `no-length`, `no-housing`, `nc-pin` and `pi
 not all numbers are given harness pins 1, 2, 3… in natural order), and refuses `bad-spec` and
 `pin-twice`.
 
+`compare` leaves the design as it is.
+- `links` makes the choices the dialog offers:
+  `{devices: {device id: board index or null}, interfaces: {interface id: reference or ""}}`.
+- Each change is `{id, kind, device, interface, connector, message, pins, wires, tests, options,
+  default}`. `kind` is one of `ref`, `details`, `moved`, `net`, `pin-gone`, `pin-new`, `part` and
+  `gone`, and `options` is among `keep`, `accept` and `follow`.
+- `ready` is false while a connector waits to be chosen (`matched-twice` and `bad-link` are errors).
+
+`apply_update` makes the changes named in `decisions` (`{change id: option}`; the others take their
+default) on a copy of the design. It refuses `not-ready` and `bad-decision`, and refuses
+`invalid-result` if the result would fail a check the design passed.
+
 ### Which KiCad
 
 KiCad 9 and 10, whose formats differ where it matters: KiCad 9 numbers its nets in a table and on
@@ -239,7 +290,10 @@ same way, with `untested-version`. Tracks, zones, drawings and 3D models are pas
 being built, so a 6 MB board reads in under a second.
 
 `tests/fixtures/kicad` holds two small boards of our own, written as KiCad 9 and KiCad 10 write
-them, with their netlists. The reference test (`tests/test_kicad_reference.py`, run in CI by
+them, with their netlists. It also holds a revision of each:
+- `fc-rev-c.kicad_pcb`: J1 renamed J7, with its +3V3 and GND swapped.
+- `sensor-rev-b.kicad_pcb`: a 3-pin header where the 4-pin J1 was, and J2 placed again with a new
+  uuid. The reference test (`tests/test_kicad_reference.py`, run in CI by
 `tools/kicad_reference.sh` with KiCad's own Docker images, 9.0.9 and 10.0.9) has `kicad-cli`
 export KiCad's demo projects and these boards, then checks that:
 

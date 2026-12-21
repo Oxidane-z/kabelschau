@@ -50,7 +50,8 @@ const connectorsOf = (b: Board) => {
 
 /** What each chosen file is, before anything is opened. Nothing changes until "Open" is pressed. A board
  *  from KiCad is not a design: it is where a harness plugs in, and a harness can be planned between boards. */
-export function ImportReport({ rows, open, plan, close }: { rows: ImportRow[]; open: (docs: Doc[]) => void; plan: (boards: Board[]) => void; close: () => void }) {
+export function ImportReport({ rows, open, plan, update, close }: { rows: ImportRow[]; open: (docs: Doc[]) => void; plan: (boards: Board[]) => void
+  /** offered when the open design records boards: compare these with them */ update?: (boards: Board[]) => void; close: () => void }) {
   const ready = rows.flatMap(r => (r.doc ? [r.doc] : []))
   const boards = rows.flatMap(r => (r.board?.board ? [r.board.board] : []))
   return <div className="modal-back" onClick={close}>
@@ -78,7 +79,9 @@ export function ImportReport({ rows, open, plan, close }: { rows: ImportRow[]; o
       </div>
       <footer><span className="muted">Nothing has been opened or changed yet. The files themselves are only read.</span>
         <span className="actions">
-          {boards.length > 0 && <button className={ready.length ? '' : 'primary'} autoFocus={!ready.length} onClick={() => plan(boards)}>
+          {boards.length > 0 && update && <button className={ready.length ? '' : 'primary'} autoFocus={!ready.length} onClick={() => update(boards)}>
+            Update from KiCad…</button>}
+          {boards.length > 0 && <button className={ready.length || update ? '' : 'primary'} autoFocus={!ready.length && !update} onClick={() => plan(boards)}>
             Plan a harness between boards…</button>}
           {ready.length > 0 && <button className="primary" autoFocus onClick={() => open(ready)}>
             Open {ready.length} design{ready.length === 1 ? '' : 's'}</button>}</span></footer>

@@ -12,6 +12,7 @@ import { Review } from './Review'
 import { type Detection, detectText } from './fileFormat'
 import { type EngineIssue, ImportReport, type ImportRow, type WirevizExport, type WirevizImport, WirevizCopy, issueText } from './ImportReport'
 import { type Board, BoardHarness, type BoardRead } from './BoardHarness'
+import { UpdateFromKicad } from './UpdateFromKicad'
 import { applyRouteFixes, routeFixes } from './routeFixes'
 import { Icon } from './Icons'
 import { PART_MIME, type Part, Parts } from './Parts'
@@ -90,6 +91,7 @@ export function App() {
   const [review, setReview] = useState(false)
   const [imported, setImported] = useState<ImportRow[] | null>(null)   // chosen files, shown before any is opened
   const [planning, setPlanning] = useState<Board[] | null>(null)       // boards to plan a harness between
+  const [updating, setUpdating] = useState<Board[] | null>(null)       // revised boards to compare with the design
   const fixes = useMemo(() => (engine.stale ? [] : routeFixes(doc, engine.report)), [doc, engine.report, engine.stale])
   const [busy, setBusy] = useState('')
   // a WireViz copy of the design, written and waiting to be saved
@@ -422,6 +424,7 @@ export function App() {
       if (review) { if (e.key === 'Escape') setReview(false); return }
       if (imported) { if (e.key === 'Escape') setImported(null); return }
       if (planning) { if (e.key === 'Escape') setPlanning(null); return }
+      if (updating) { if (e.key === 'Escape') setUpdating(null); return }
       if (wirevizCopy) { if (e.key === 'Escape') setWirevizCopy(null); return }
       if (library || help) {
         if (e.key === 'Escape') { setLibrary(false); setHelp(false) }
@@ -810,7 +813,10 @@ export function App() {
         say(`${chosen.length} cable${chosen.length > 1 ? 's' : ''} now follow${chosen.length > 1 ? '' : 's'} their own run. Check the cut list.`)
       }} />}
       {imported && <ImportReport rows={imported} close={() => setImported(null)}
-        open={docs => { setImported(null); openDocs(docs) }} plan={boards => { setImported(null); setPlanning(boards) }} />}
+        open={docs => { setImported(null); openDocs(docs) }} plan={boards => { setImported(null); setPlanning(boards) }}
+        update={doc.devices?.length ? boards => { setImported(null); setUpdating(boards) } : undefined} />}
+      {updating && <UpdateFromKicad boards={updating} doc={doc} library={housingLibrary} task={engine.task}
+        close={() => setUpdating(null)} apply={(next, note) => { setUpdating(null); store.commit(next); say(note) }} />}
       {planning && <BoardHarness boards={planning} library={housingLibrary} task={engine.task} resolve={fullStyle}
         close={() => setPlanning(null)} create={(d, issues) => { setPlanning(null); openDocs([d]); madeFromBoards(d, issues) }} />}
       {wirevizCopy && <WirevizCopy result={wirevizCopy} name={doc.name} close={() => setWirevizCopy(null)}

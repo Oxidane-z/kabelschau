@@ -16,6 +16,8 @@ unverified against KiCad.
   schematic. The XML is a second encoding of the same netlist, read here with the standard library.
 - Our test boards, the revised ones among them: KiCad opens them (KiCad 9 cannot open the sensor's,
   which are in KiCad 10's format), and KiCad 10's saving them again changes nothing the reader reads.
+- A sheet used twice (complex_hierarchy): one symbol is two footprints, at two paths that end the
+  same way. Their connectors are told apart, on the board and between the board and its netlist.
 """
 import os
 import xml.etree.ElementTree as ET
@@ -23,7 +25,7 @@ from pathlib import Path
 
 import pytest
 
-from kabelschau.kicad import TESTED, read_board
+from kabelschau.kicad import TESTED, _last, _path, board_harness, combine, compare, read_board
 
 REF = Path(os.environ["KICAD_REFERENCE"]) if os.environ.get("KICAD_REFERENCE") else None
 FIXTURES = Path(__file__).parent / "fixtures" / "kicad"
@@ -33,6 +35,7 @@ BOARDS = sorted(REF.glob("*/*.d356")) if REF else []
 NETLISTS = sorted(REF.glob("*/*.xml")) if REF else []
 UPGRADED = sorted(REF.glob("ours/*.upgraded.kicad_pcb")) if REF else []
 DEMOS = ("pic_programmer", "complex_hierarchy", "video", "kit-dev-coldfire-xilinx_5213")
+HIERARCHY = sorted(REF.glob("complex_hierarchy/complex_hierarchy.kicad_pcb")) if REF else []
 
 
 def name(p: Path) -> str:
@@ -140,3 +143,41 @@ def test_our_boards_saved_again_by_kicad_read_the_same(path):
     assert again["board"]["source"]["version"] in TESTED and again["issues"] == []
     keep = ("ref", "value", "footprint", "part", "maker", "uuid", "connector", "why", "pins", "mechanical", "dnp")
     assert [{k: p[k] for k in keep} for p in again["board"]["parts"]] == [{k: p[k] for k in keep} for p in original["board"]["parts"]]
+
+
+def twins(board: dict) -> list:
+    """Pairs of connectors whose paths end the same way: one symbol, on a sheet used twice."""
+    by: dict = {}
+    for p in board["parts"]:
+        if p["connector"] and p["pins"]:
+            by.setdefault(_last(p["uuid"]), []).append(p)
+    return [g for g in by.values() if len(g) > 1]
+
+
+@pytest.mark.parametrize("path", HIERARCHY, ids=name)
+def test_connectors_of_a_sheet_used_twice_are_told_apart(path):
+    board = read(path)["board"]
+    pairs = twins(board)
+    assert pairs and all(len({_path(p["uuid"]) for p in g}) == len(g) for g in pairs)   # one uuid, two paths
+    for a, b, *_ in pairs:
+        made = board_harness({"boards": [board], "ends": [{"board": 0, "instance": 0, "ref": a["ref"]},
+                                                          {"board": 0, "instance": 0, "ref": b["ref"]}],
+                              "pairs": [[a["pins"][0]["pin"], b["pins"][0]["pin"]]], "length_mm": 100})
+        doc = made["document"]
+        assert doc is not None, made["issues"]
+        assert [len(d["interfaces"]) for d in doc["devices"]] == [2]
+        for parts in (board["parts"], board["parts"][::-1]):
+            c = compare(doc, [dict(board, parts=parts)])
+            assert c["ready"] and c["changes"] == [] and [i["ref"] for i in c["interfaces"]] == [a["ref"], b["ref"]]
+
+
+@pytest.mark.parametrize("path", HIERARCHY, ids=name)
+def test_a_board_and_its_netlist_pair_each_footprint_with_the_symbol_at_its_path(path):
+    pcb, net = read(path)["board"], read(path.with_suffix(".net"))["board"]
+    at = {_path(q["uuid"]): q for q in net["parts"]}
+    assert twins(pcb) and len(at) == len(net["parts"])
+    got = combine([pcb, net])
+    mismatched = {i["where"] for i in got["issues"] if i["code"] == "ref-mismatch"}
+    assert mismatched == {p["ref"] for p in pcb["parts"] if _path(p["uuid"]) in at and at[_path(p["uuid"])]["ref"] != p["ref"]}
+    for g in twins(pcb):
+        assert [q.get("sheet") for q in (at[_path(p["uuid"])] for p in g)] == [p.get("sheet") for p in g]

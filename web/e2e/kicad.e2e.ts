@@ -73,7 +73,7 @@ test('a revised board: what changed, only what is chosen applied, and one undo',
   await choose(page, 'fc-rev-c.kicad_pcb')                    // J1 renamed J7, its +3V3 and GND swapped
   await files(page).getByRole('button', { name: 'Update from KiCad…' }).click(ENGINE)
   const d = page.getByRole('dialog', { name: 'Update from KiCad' })
-  await expect(d).toContainText('J1 is now J7 (the same KiCad uuid)', ENGINE)
+  await expect(d).toContainText('J1 is now J7 (the same KiCad path)', ENGINE)
   await expect(d).toContainText('+3V3 from pin 1 to 4, GND from pin 4 to 1')
   await expect(d).toContainText('Wires: W1, W4')
   await expect(d.getByLabel('Nets moved, fc-J1')).toHaveValue('keep')          // not taken until chosen

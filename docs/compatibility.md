@@ -173,6 +173,9 @@ shows each board with its connectors, and **Plan a harness between boards…** o
    (`Connector…`), unless it is a mounting hole, test point, fiducial, net tie, jumper or logo; the
    dialog says which. **List every part** lets any other part with pins be chosen. One board may be
    both ends: as one board (a loop between two of its connectors) or as two boards of the same design.
+   A board read once is a design. Each end is on one physical board of it, so a loop is one device
+   with two connectors, and two boards of one design are two devices (`fc` and `fc-2`), each with its
+   own J1. One connector at both ends is always two boards.
 2. **The housing on the harness**, recommended from the connector library: a model whose `mates`
    names a series that the board's part number starts with, or that its footprint's name contains,
    with the board connector's pin count, and preferred when the pitch in the footprint name
@@ -199,20 +202,29 @@ in one step.
 
 - **Which board is which.** Each board the design records is compared with the chosen board that
   has the same file name. Failing that, the board with most of its recorded connectors' KiCad
-  uuids, and failing that, the board with the same title. You can choose another board, or
+  paths, and failing that, the board with the same title. You can choose another board, or
   "Not compared". Two boards of one design, or two boards that both have a J1, are compared
   separately: one never takes another's connectors.
-- **Which connector is which.** Each recorded connector is matched to the board connector with its
-  KiCad uuid. When the uuid is gone, connectors with the same reference, or the same footprint and
-  pins, are candidates. One that shares all three is taken, and the dialog says so. With anything
-  less, you choose which it is, or that it is not on the board.
+- **Which connector is which.** Each recorded connector is matched to the board connector at its
+  whole KiCad path: the sheet instances down to the symbol (`/<sheet>/<symbol>`). A sheet used twice
+  puts one symbol on the board twice, at two paths that end the same way, and each connector is the
+  one at its own path, in whatever order the board lists them. A reference is only ever a candidate.
+  When the path is gone, connectors with the same reference, or the same footprint and pins, are
+  candidates. One that shares all three is taken, and the dialog says so. With anything less, you
+  choose which it is, or that it is not on the board.
+- **A connector recorded without its sheet.** A design may record a connector by its symbol's uuid
+  alone, without the sheet it was on. On a board where one connector's path ends in that uuid, it
+  fits the record (the same footprint and pins), and no other recorded connector ends so, that
+  connector is taken, and the dialog says it was recorded without its sheet. Otherwise every
+  connector whose path ends so is listed, with its sheet and its path, and you choose. Nothing is
+  taken for you. Applying records the whole path, as a detail.
 - **What changed.** Each difference is listed with the harness wires on the pins it touches and the
   continuity tests that name those pins:
 
   | Difference | Its default | What taking it does |
   | --- | --- | --- |
   | Renamed (J1 is now J7) | taken | Changes the recorded reference. The harness keeps its ids, wires, lengths, colours and labels |
-  | Details (value, maker, uuid, pin functions) | taken | Changes the record; no wire meets these |
+  | Details (value, maker, KiCad path, pin functions) | taken | Changes the record; no wire meets these |
   | Nets moved between pins (5V and GND swapped) | kept | Records the new nets, or, with **Re-pin the harness to follow**, also moves each wire to the pin its net is on now, where those pins are free |
   | Net changed on a pin | kept | Records the new net |
   | Pin gone | kept | Drops the pin from the record and the binding. Its wire stays, and the checks then say it meets no board pin |
@@ -245,8 +257,11 @@ kicad.compare(doc, boards, links, styles)     # {devices, interfaces, changes, i
 kicad.apply_update(doc, boards, links, decisions, styles, token)   # {format, document, applied, kept, issues}
 ```
 
-A board's part is `{ref, value, footprint, part, maker, uuid, connector, why, pins, mechanical, dnp}`
-and each pin `{pin, state, net, function, type}`. Pin numbers stay text (`A1`, `MP`). Pads with the
+A board's part is `{ref, value, footprint, part, maker, uuid, connector, why, pins, mechanical, dnp}`,
+with `sheet` (the sheet's name, as KiCad gives it) for a part on a sheet below the root, and each pin
+`{pin, state, net, function, type}`. `uuid` is the part's KiCad path: on a board the footprint's
+`path`, in a netlist the symbol's sheet path and uuid. Paths are compared whole, whatever their case
+or slashes. Pin numbers stay text (`A1`, `MP`). Pads with the
 same number are one pin. `state` says which of these the pin is:
 
 | `state` | The pin |
@@ -264,21 +279,30 @@ whatever the case, spaces and punctuation; the maker likewise, from `Manufacture
 `Manufacturer Name`, `Maker` or `MFG`.
 
 `combine` takes a board and a netlist as one board when at least half of the netlist's symbols are
-on the board, by their schematic uuid. Where they disagree, nothing is overwritten:
+on the board, by their whole KiCad paths. Each footprint is paired with the symbol at its path, and
+only those left over by reference. Where they disagree, nothing is overwritten:
 `only-on-board`, `only-in-netlist` and `ref-mismatch` (a part renamed on one side) are warnings, and
 a pin on different nets in each is a `conflict` that keeps both. Other issues: `parse-error`,
 `not-kicad`, `schematic` (errors), and `untested-version` for a board not written in KiCad 9's
 (20241229) or KiCad 10's (20260206) format, or a netlist not from Eeschema 9 or 10, which is read
 all the same.
 
-`board_harness` takes `{name, length_mm, ends: [{board, ref, device, connector, housing}] x 2,
-pairs: [[pin, pin], …]}`. It warns `no-length`, `no-housing`, `nc-pin` and `pin-order` (pins that are
-not all numbers are given harness pins 1, 2, 3… in natural order), and refuses `bad-spec` and
-`pin-twice`.
+`board_harness` takes `{name, length_mm, boards, ends: [{board, instance, ref, device, connector,
+housing}] x 2, pairs: [[pin, pin], …]}`. `boards` lists each board once. An end's `board` is its index
+in that list, and its `instance` says which physical board of that design it is on. Two ends with one
+board and one instance, or one `device`, are on one board; otherwise they are on two. A board is known
+by what it holds, so the request means the same once copied as JSON. A board may also be given in
+the end itself, as before. It warns `no-length`, `no-housing`, `nc-pin` and `pin-order` (pins that are
+not all numbers are given harness pins 1, 2, 3… in natural order), and refuses `bad-spec` (among
+others: a connector wired to itself, one device given two different boards, one instance given two
+devices, an index not in `boards`) and `pin-twice`.
 
 `compare` leaves the design as it is.
 - `links` makes the choices the dialog offers:
-  `{devices: {device id: board index or null}, interfaces: {interface id: reference or ""}}`.
+  `{devices: {device id: board index or null}, interfaces: {interface id: reference, KiCad path or ""}}`.
+- Each connector it lists (`interfaces`) has `candidates` while it waits to be chosen:
+  `{ref, same, path, sheet}`, where `same` says what it shares with the record (`KiCad uuid`,
+  `KiCad path`, `reference`, `footprint`, `pins`).
 - Each change is `{id, kind, device, interface, connector, message, pins, wires, tests, options,
   default}`. `kind` is one of `ref`, `details`, `moved`, `net`, `pin-gone`, `pin-new`, `part` and
   `gone`, and `options` is among `keep`, `accept` and `follow`.
@@ -310,7 +334,10 @@ export KiCad's demo projects and these boards, then checks that:
 
 - on every board, which pins share a net is exactly as in KiCad's IPC-D-356 list of its pads;
 - in every netlist, each pin's net is the one KiCad's XML netlist of the same schematic names;
-- KiCad opens our boards, and KiCad 10's saving them again changes nothing the reader reads.
+- KiCad opens our boards, and KiCad 10's saving them again changes nothing the reader reads;
+- on `complex_hierarchy`, whose sheets are used twice, each connector whose path ends like another's
+  is told apart: a harness between two of them compares again with no change, in KiCad's order and
+  reversed, and with its netlist each footprint pairs with the symbol at its path.
 
 The demos are GPL, so they are fetched there and never kept in this repository. Without KiCad the
 test is skipped, and the reader is unverified against KiCad.

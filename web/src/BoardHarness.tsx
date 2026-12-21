@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { type Doc, type Style, normalize } from './doc'
 import { type EngineIssue, issueText } from './ImportReport'
-import { type Wires, latestOnly, mergeProposal } from './requests'
+import { type Wires, harnessEnds, latestOnly, mergeProposal } from './requests'
 
 // A harness between two boards read from KiCad (src/kabelschau/kicad.py). The engine reads the boards,
 // says which housings mate each connector and why, and proposes wires by net name; the person chooses
@@ -115,23 +115,20 @@ export function BoardHarness({ boards, library, task, resolve, create, close }: 
   const pairs = a ? a.pins.flatMap(p => (wires[p.pin]?.to ? [[p.pin, wires[p.pin].to]] : [])) : []
   const taken = new Set(pairs.map(([, to]) => to))
   const numbered = !!a && !!b && [...a.pins, ...b.pins].every(p => /^\d+$/.test(p.pin))
-  // as the engine names it: a second board of the same design is that board's name with -2
-  const second = plan && ends.length === 2 ? plan.boards[ends[1].board].name + (sameBoard && (sameConnector || !oneBoard) ? '-2' : '') : ''
-  const defaultName = a && b && plan ? `${plan.boards[ends[0].board].name} ${a.ref} to ${second} ${b.ref}` : 'Harness'
+  // each board once, each end on one physical board of it; and the devices as the engine will name them
+  const request = plan && a && b ? harnessEnds(plan.boards, ends.map(e => ({ board: e.board, ref: plan.boards[e.board].parts[e.part].ref,
+    housing: e.housing || undefined })), oneBoard) : null
+  const defaultName = request ? `${request.devices[0]} ${a!.ref} to ${request.devices[1]} ${b!.ref}` : 'Harness'
   const otherModels = useMemo(() => (plan ? ends.map(e => library.filter(s => Number(s.pincount) === plan.parts[e.board][e.part]?.count)) : []), [plan, ends, library])
 
   const make = async () => {
-    if (!plan || !a || !b) return
+    if (!plan || !request) return
     const current = makes.start()
     setBusy(true); setError('')
     try {
       const styles = (await Promise.all(ends.map(e => (e.housing ? resolve(e.housing) : undefined)))).filter(Boolean)
-      const one = sameBoard && oneBoard && !sameConnector
-      const spec = {
-        name: name.trim() || undefined, length_mm: Number(length) > 0 ? Number(length) : undefined, pairs,
-        ends: ends.map(e => ({ board: plan.boards[e.board], ref: plan.boards[e.board].parts[e.part].ref, housing: e.housing || undefined,
-          ...(one ? { device: plan.boards[e.board].name } : {}) })),
-      }
+      const spec = { name: name.trim() || undefined, length_mm: Number(length) > 0 ? Number(length) : undefined, pairs,
+                     boards: request.boards, ends: request.ends }
       const made = await task<Made>('kicad', { action: 'harness', spec, styles })
       if (!current()) return                                    // cancelled since
       if (!made.document) setError(made.issues.filter(i => i.level === 'error').map(issueText).join(' ') || 'The harness could not be made.')

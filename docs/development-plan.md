@@ -359,8 +359,11 @@ rules alone already match on real boards. The last should be measured first, on 
 Done so far (KiCad only): the editor reads KiCad 9 and 10 boards and netlists, recommends the
 housing that mates each board connector, proposes wires between nets of the same name only, and
 makes the harness, which keeps each board's connector as read (format 3,
-[compatibility.md](compatibility.md#kicad)). Matching nets by meaning, Altium, and noticing when a
-board has changed since it was read (by its connectors' uuids) are still to come.
+[compatibility.md](compatibility.md#kicad)). When a board is revised, Update from KiCad matches its
+connectors by their KiCad uuids, lists each difference with the wires and continuity tests it
+touches, and takes only what is chosen. Matching nets by meaning, and Altium, are still to come.
+Designs stay YAML: a native S-expression format was measured and is not worth a switch
+([format-evaluation.md](format-evaluation.md)).
 
 ## v0.1.1
 

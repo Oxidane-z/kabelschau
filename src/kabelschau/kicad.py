@@ -10,6 +10,8 @@ other programs:
     housings(part, styles)    wire-side housings from a library that mate a board connector
     propose_wires(a, b)       pins of two board connectors whose nets have the same name
     board_harness(spec, ...)  a format 3 design: the two housings, the wires, and what they mate
+    compare(doc, boards)      how revised boards differ from what a design recorded about them
+    apply_update(doc, ...)    the design with the differences chosen taken, as a new document
 
 Only what a harness needs is read from a board: each footprint's reference, footprint, value,
 part number and maker, and each pad's number, net, pin function and pin type. Copper, tracks
@@ -588,3 +590,442 @@ def board_harness(spec: dict, styles: list = ()) -> dict:
         return fail("invalid-result", "The harness made from these boards does not pass Kabelschau's checks: %s. "
                     "Please report this." % d.errors[0])
     return {"format": "kabelschau-3", "document": doc, "issues": issues}
+
+
+# --- a board changed since the design recorded it ------------------------------------------------
+#
+# The design keeps, for each board connector a harness plugs into, what the board said about it when
+# that was confirmed (its interface). A revised board is compared with that record, connector by
+# connector and pin by pin; each difference is listed with the harness wires and continuity tests it
+# touches, and nothing in the design changes unless the person takes it. A pin whose net changed
+# keeps the recorded net until they do: a new board does not become what the harness is checked
+# against by being opened.
+
+KEEP, ACCEPT, FOLLOW = "keep", "accept", "follow"
+
+
+def _key(uuid) -> str:
+    return str(uuid or "").rsplit("/", 1)[-1]
+
+
+def _meaning(p) -> tuple:
+    """What a recorded pin means electrically: its net, not connected, the nets its files disagree
+    on, or nothing."""
+    if p is None:
+        return ("absent",)
+    if p.get("nc"):
+        return ("nc",)
+    if p.get("nets"):
+        return ("nets",) + tuple(sorted(map(str, p["nets"])))
+    if p.get("net"):
+        return ("net", str(p["net"]))
+    return ("none",)
+
+
+def _words(p) -> str:
+    if p is None:
+        return "no such pin"
+    if p.get("nc"):
+        return "not connected"
+    if p.get("nets"):
+        return "the files disagree (%s)" % ", ".join(map(str, p["nets"]))
+    return str(p["net"]) if p.get("net") else "no net"
+
+
+def _named(p) -> bool:
+    """A net a person named: one that says the same thing wherever it lands."""
+    return bool(p and p.get("net") and not p.get("nc") and not p.get("nets")
+                and not str(p["net"]).startswith(("Net-(", "unconnected-(")))
+
+
+def _files(thing: dict) -> set:
+    return {str(s.get("file")) for s in [thing.get("source") or {}] + list(thing.get("sources") or [])
+            if isinstance(s, dict) and s.get("file")}
+
+
+def _candidates(itf: dict, parts: list) -> list:
+    """Board connectors that may be this recorded one when its uuid is gone: the same reference, or
+    the same footprint with the same pins. Each with what it shares."""
+    pins = {str(p.get("pin")) for p in itf.get("pins") or [] if isinstance(p, dict)}
+    out = []
+    for p in parts:
+        same = []
+        if itf.get("ref") and p["ref"] == itf.get("ref"):
+            same.append("reference")
+        if itf.get("footprint") and p.get("footprint") == itf.get("footprint"):
+            same.append("footprint")
+        if pins and {q["pin"] for q in p["pins"]} == pins:
+            same.append("pins")
+        if "reference" in same or ("footprint" in same and "pins" in same):
+            out.append({"ref": p["ref"], "same": same})
+    out.sort(key=lambda c: (-len(c["same"]), _natural(c["ref"])))
+    return out
+
+
+def compare(doc: dict, boards: list, links: dict = None, styles: list = ()) -> dict:
+    """``{devices, interfaces, changes, issues, ready}``: how revised boards differ from what a format 3
+    design recorded about them. Nothing is changed; ``apply_update`` takes the changes chosen.
+
+    ``boards``: boards from ``read_board``/``combine``. Each device of the design is compared with the
+    board that has its file's name, or failing that most of its connectors' KiCad uuids, or failing
+    that its title; each
+    recorded connector with the board connector that has its uuid. Where the uuid is gone, connectors
+    with the same reference, or the same footprint and pins, are candidates: one that shares all three
+    is taken, saying so, and anything less is the person's choice. ``links`` makes those choices:
+    ``{"devices": {device id: board index or None}, "interfaces": {interface id: reference or ""}}``,
+    ``""`` saying the connector is not on the board.
+
+    Each change is ``{id, kind, device, interface, connector, message, pins, wires, tests, options,
+    default}``: ``kind`` one of ``ref``, ``part``, ``details``, ``moved``, ``net``, ``pin-gone``,
+    ``pin-new`` and ``gone``; ``wires`` the harness wires on the pins it touches and ``tests`` the
+    continuity checks that name those pins; ``options`` among ``keep`` (the record stays as it is),
+    ``accept`` (the record takes the board's) and ``follow`` (the harness is re-pinned so that each
+    wire keeps its net, where nets only moved between pins).
+    """
+    from .design import Design
+    links = links if isinstance(links, dict) else {}
+    dev_links = links.get("devices") if isinstance(links.get("devices"), dict) else {}
+    itf_links = links.get("interfaces") if isinstance(links.get("interfaces"), dict) else {}
+    boards = [b for b in boards or [] if isinstance(b, dict) and isinstance(b.get("parts"), list)]
+    out: dict = {"devices": [], "interfaces": [], "changes": [], "issues": [], "ready": True}
+    if not isinstance(doc, dict) or not doc.get("devices"):
+        out["issues"].append(_issue("no-boards", "The design records no boards. Open two boards and plan a harness "
+                                    "between them first; a design then keeps what each board said."))
+        return out
+    design = Design(doc)
+    on: dict = {}                                   # (connector, harness pin) -> wire ids
+    for w in design.wires:
+        for ep in (w.get("_from"), w.get("_to")):
+            if ep and ep.get("connector"):
+                on.setdefault((ep["connector"], str(ep["pin"])), []).append(w["id"])
+    tests: dict = {}
+    for row in design.test_table():
+        for k in (row["from"], row["to"]):
+            if k:
+                tests.setdefault(k, []).append(row)
+    binding_of = {str(b.get("interface")): b for b in doc.get("bindings") or [] if isinstance(b, dict)}
+    library = {s.get("id"): s for s in list(doc.get("styles") or []) + list(styles or []) if isinstance(s, dict)}
+
+    for dev in doc["devices"]:
+        if not isinstance(dev, dict):
+            continue
+        did = str(dev.get("id"))
+        itfs = [i for i in dev.get("interfaces") or [] if isinstance(i, dict)]
+        uuids = {_key(i.get("uuid")) for i in itfs if i.get("uuid")}
+        entry = {"device": did, "name": dev.get("name") or did, "board": None, "basis": "", "candidates": []}
+        by_file = [k for k, b in enumerate(boards) if _files(dev) & _files(b)]
+        shared = sorted(((len(uuids & {_key(p.get("uuid")) for p in b["parts"]}), k) for k, b in enumerate(boards)),
+                        reverse=True)
+        shared = [(n, k) for n, k in shared if n and (not by_file or k in by_file)]
+        titled = [k for k, b in enumerate(boards) if b.get("title") and b.get("title") == dev.get("name")]
+        entry["candidates"] = sorted(set(by_file) | {k for _, k in shared} | set(titled))
+        if did in dev_links:
+            k = dev_links[did]
+            if isinstance(k, int) and not isinstance(k, bool) and 0 <= k < len(boards):
+                entry.update(board=k, basis="chosen")
+            else:
+                entry["basis"] = "not compared, as chosen"
+        elif len(by_file) == 1:
+            entry.update(board=by_file[0], basis="found by its file name")
+        elif shared and (len(shared) == 1 or shared[0][0] > shared[1][0]):
+            entry.update(board=shared[0][1], basis="found by its connectors' KiCad uuids (%d of %d)" % (shared[0][0], len(uuids)))
+        elif not shared and len(titled) == 1:
+            entry.update(board=titled[0], basis="found by its title, %s" % dev.get("name"))
+        else:
+            entry["basis"] = ("more than one board could be it: choose one" if entry["candidates"]
+                              else "no board chosen has its file name, its title or its connectors' uuids")
+        out["devices"].append(entry)
+        if entry["board"] is None:
+            continue
+        board = boards[entry["board"]]
+        parts = [p for p in board["parts"] if p["pins"]]
+        by_uuid = {_key(p.get("uuid")): p for p in parts if p.get("uuid")}
+        taken: dict = {}
+        matched = []
+        for itf in itfs:
+            iid = str(itf.get("id"))
+            row = {"interface": iid, "device": did, "connector": (binding_of.get(iid) or {}).get("connector"),
+                   "was": itf.get("ref") or iid, "ref": None, "basis": "", "status": "", "candidates": []}
+            part = None
+            same_uuid = by_uuid.get(_key(itf["uuid"])) if itf.get("uuid") else None
+            free = [p for p in parts if not (p.get("uuid") and _key(p["uuid"]) in uuids)]
+            if same_uuid is None:
+                row["candidates"] = _candidates(itf, free)
+            if iid in itf_links:
+                ref = itf_links[iid]
+                part = next((p for p in parts if p["ref"] == ref), None) if ref else None
+                row["basis"] = "chosen"
+                if ref and part is None:
+                    out["issues"].append(_issue("bad-link", "%s has no connector %s." % (entry["name"], ref), iid,
+                                                level="error", refs=[iid]))
+                    out["ready"] = False
+            elif same_uuid is not None:
+                part, row["basis"] = same_uuid, "the same KiCad uuid"
+            else:
+                full = [c for c in row["candidates"] if len(c["same"]) == 3]
+                if len(row["candidates"]) == 1 and full:
+                    part = next(p for p in free if p["ref"] == full[0]["ref"])
+                    row["basis"] = "the same reference, footprint and pins (its KiCad uuid %s)" % (
+                        "changed" if itf.get("uuid") else "was not recorded")
+                elif row["candidates"]:
+                    row.update(status="choose", basis="its KiCad uuid is not on the board: choose the connector it is now")
+                    out["ready"] = False
+                else:
+                    row["basis"] = "no connector on the board has its uuid, its reference, or its footprint and pins"
+            if part is not None:
+                if part["ref"] in taken:
+                    out["issues"].append(_issue("matched-twice", "%s on %s is matched to both %s and %s."
+                                                % (part["ref"], entry["name"], taken[part["ref"]], iid),
+                                                iid, level="error", refs=[taken[part["ref"]], iid]))
+                    out["ready"] = False
+                taken[part["ref"]] = iid
+                row["ref"] = part["ref"]
+            out["interfaces"].append(row)
+            if row["status"] != "choose":
+                matched.append((itf, part, row))
+        for itf, part, row in matched:
+            changes = _changes(did, itf, part, row, binding_of.get(row["interface"]), on, tests, design, library, board)
+            row["status"] = "gone" if part is None else ("changed" if changes else "same")
+            out["changes"] += changes
+    return out
+
+
+def _changes(did, itf, part, row, binding, on, tests, design, library, board) -> list:
+    iid, conn = row["interface"], row["connector"]
+    bmap = {str(k): str(v) for k, v in ((binding or {}).get("pins") or {}).items()}
+    name = itf.get("ref") or iid
+
+    def touched(pins):
+        cav = [bmap[p] for p in pins if p in bmap]
+        wires = sorted({w for c in cav for w in on.get((conn, c), [])}, key=_natural)
+        rows, seen = [], set()
+        for c in cav:
+            for r in tests.get("%s.%s" % (conn, c), []):
+                if id(r) not in seen:
+                    seen.add(id(r))
+                    rows.append(r)
+        return wires, rows
+
+    def change(kind, key, message, pins=(), options=(KEEP, ACCEPT), default=KEEP, **more):
+        wires, rows = touched([p["pin"] for p in pins])
+        c = {"id": "%s:%s" % (iid, key), "kind": kind, "device": did, "interface": iid, "connector": conn,
+             "message": message, "pins": list(pins), "wires": wires, "tests": rows, "options": list(options),
+             "default": default}
+        c.update(more)
+        return c
+
+    if part is None:
+        wires = sorted({w for (c, _), ws in on.items() if c == conn for w in ws}, key=_natural) if conn else []
+        c = change("gone", "gone", "%s is not on %s (%s). %s" % (name, board.get("title") or board.get("name"), row["basis"],
+                   ("The harness connector %s keeps its wires either way; taking this forgets what it plugs into."
+                    % conn) if conn else "No harness connector is bound to it."))
+        c["wires"] = wires
+        return [c]
+
+    new = _snapshot(part, iid)
+    out = []
+    if new["ref"] != itf.get("ref"):
+        out.append(change("ref", "ref", "%s is now %s (%s). The harness keeps its wires, lengths, colours and labels."
+                          % (name, new["ref"], row["basis"]), default=ACCEPT, old=itf.get("ref"), new=new["ref"]))
+    if any(itf.get(k) != new.get(k) for k in ("footprint", "part")):
+        old_text = itf.get("part") or (itf.get("footprint") or "").split(":")[-1] or "nothing recorded"
+        new_text = new.get("part") or (new.get("footprint") or "").split(":")[-1] or "nothing"
+        style = (design.connectors.get(conn) or {}).get("style") if conn else None
+        current = library.get(style, {}).get("model") or style
+        mates = housings(part, list(library.values()), limit=3) if part["pins"] else []
+        msg = "%s is a different part: %s, was %s." % (new["ref"], new_text, old_text)
+        if conn:
+            msg += " Check that the harness connector %s%s still mates it." % (conn, " (%s)" % current if current else "")
+        if mates:
+            msg += " Housings that mate the new part: %s." % ", ".join("%s (%s)" % (h["model"], "; ".join(h["basis"])) for h in mates)
+        out.append(change("part", "part", msg, old={k: itf.get(k) for k in ("footprint", "part")},
+                          new={k: new.get(k) for k in ("footprint", "part")}, housings=mates))
+
+    old_pins = {str(p.get("pin")): p for p in itf.get("pins") or [] if isinstance(p, dict)}
+    new_pins = {p["pin"]: p for p in new["pins"]}
+    changed = sorted((p for p in old_pins.keys() & new_pins.keys() if _meaning(old_pins[p]) != _meaning(new_pins[p])),
+                     key=_natural)
+    moves: dict = {}
+    for p in changed:
+        if not _named(old_pins[p]):
+            continue
+        net = old_pins[p]["net"]
+        dest = [q for q in changed if q != p and _named(new_pins[q]) and new_pins[q]["net"] == net
+                and not (_named(old_pins[q]) and old_pins[q]["net"] == net)]
+        if len(dest) == 1:
+            moves[p] = dest[0]
+    for q in {q for q in moves.values() if list(moves.values()).count(q) > 1}:     # two nets onto one pin
+        moves = {p: d for p, d in moves.items() if d != q}
+    group = sorted(set(moves) | set(moves.values()), key=_natural)
+    pin_row = lambda p: {"pin": p, "was": _words(old_pins.get(p)), "now": _words(new_pins.get(p)),   # noqa: E731
+                         "harness": bmap.get(p)}
+    if group:
+        rows = [pin_row(p) for p in group]
+        options, why_not = [KEEP, ACCEPT], ""
+        if conn and all(p in bmap for p in group):
+            for p, q in moves.items():
+                if q not in moves and on.get((conn, bmap[q])):
+                    why_not = "pin %s already has %s" % (q, ", ".join(on[(conn, bmap[q])]))
+            if not why_not:
+                options.append(FOLLOW)
+        else:
+            why_not = "not every pin is bound to the harness connector"
+        moved = ["%s from pin %s to %s" % (old_pins[p]["net"], p, q) for p, q in sorted(moves.items(), key=lambda m: _natural(m[0]))]
+        out.append(change("moved", "moved", "Nets moved between pins of %s: %s." % (new["ref"], ", ".join(moved)), rows,
+                          options=options, moves=[{"from": p, "to": q, "net": old_pins[p]["net"]} for p, q in moves.items()],
+                          follow=("Re-pin %s: " % conn + ", ".join("the wire%s on pin %s to pin %s" % (
+                              "s" if len(on.get((conn, bmap[p]), [])) > 1 else "", bmap[p], bmap[q])
+                              for p, q in sorted(moves.items(), key=lambda m: _natural(m[0])) if on.get((conn, bmap[p])))
+                              + ". Each wire then keeps its net.") if FOLLOW in options else "",
+                          cannot_follow=why_not))
+    for p in changed:
+        if p not in group:
+            out.append(change("net", "pin:" + p, "Pin %s of %s: %s, was %s." % (p, new["ref"], _words(new_pins[p]),
+                              _words(old_pins[p])), [pin_row(p)]))
+    for p in sorted(old_pins.keys() - new_pins.keys(), key=_natural):
+        r = pin_row(p)
+        c = change("pin-gone", "gone:" + p, "Pin %s of %s (%s) is not on the board any more." % (p, new["ref"], r["was"]), [r])
+        if c["wires"]:
+            c["message"] += " Taking this leaves %s on a harness pin that meets no board pin; the wires stay." % ", ".join(c["wires"])
+        out.append(c)
+    for p in sorted(new_pins.keys() - old_pins.keys(), key=_natural):
+        out.append(change("pin-new", "new:" + p, "%s has a new pin %s (%s)." % (new["ref"], p, _words(new_pins[p])),
+                          [pin_row(p)]))
+    details = []
+    for k in ("value", "maker", "uuid"):
+        if itf.get(k) != new.get(k):
+            details.append("%s %s, was %s" % (k, new.get(k) or "none", itf.get(k) or "none"))
+    if list(itf.get("mechanical") or []) != list(new.get("mechanical") or []):
+        details.append("mounting pads %s, were %s" % (", ".join(new.get("mechanical") or []) or "none",
+                                                      ", ".join(itf.get("mechanical") or []) or "none"))
+    for p in sorted(old_pins.keys() & new_pins.keys(), key=_natural):
+        for k in ("function", "type"):
+            if old_pins[p].get(k) != new_pins[p].get(k):
+                details.append("pin %s %s %s, was %s" % (p, k, new_pins[p].get(k) or "none", old_pins[p].get(k) or "none"))
+    if details:
+        out.append(change("details", "details", "%s: %s. Nothing that a wire meets." % (new["ref"], "; ".join(details)),
+                          default=ACCEPT))
+    return out
+
+
+def apply_update(doc: dict, boards: list, links: dict = None, decisions: dict = None, styles: list = ()) -> dict:
+    """``{format, document, applied, kept, issues}``: the design with the chosen changes of
+    ``compare(doc, boards, links)`` made, as a new document; ``doc`` itself is left as it was.
+
+    ``decisions``: ``{change id: "keep" | "accept" | "follow"}``; a change not named takes its
+    default, which is ``keep`` for anything a wire meets. Taking a change only ever changes what the
+    design records about the board, apart from ``follow``, which moves wire ends between pins of the
+    harness connector so that each wire keeps its net. No wire is removed: a wire whose board pin is
+    gone stays, and the design's checks then say it meets no board pin. A device whose changes were
+    all taken records the new board's files as its source."""
+    import copy
+    from .design import Design
+    issues: list = []
+    fail = lambda code, msg: {"format": None, "document": None, "applied": [], "kept": [],   # noqa: E731
+                              "issues": issues + [_issue(code, msg, level="error")]}
+    cmp = compare(doc, boards, links, styles)
+    issues += [i for i in cmp["issues"] if i["level"] == "error"]
+    if not cmp["ready"] or issues:
+        return fail("not-ready", "Choose the connector each recorded one is now, or say it is not on the board, first.")
+    decisions = decisions if isinstance(decisions, dict) else {}
+    for cid in decisions:
+        if all(c["id"] != cid for c in cmp["changes"]):
+            return fail("bad-decision", "There is no change %s (the boards or the design have changed since they were "
+                        "compared: compare them again)." % cid)
+    out = copy.deepcopy(doc)
+    boards = [b for b in boards or [] if isinstance(b, dict) and isinstance(b.get("parts"), list)]
+    devices = {str(d.get("id")): d for d in out.get("devices") or [] if isinstance(d, dict)}
+    bindings = {str(b.get("interface")): b for b in out.get("bindings") or [] if isinstance(b, dict)}
+    wires = [w for w in out.get("wires") or [] if isinstance(w, dict)]
+    design = Design(doc)
+    board_of = {e["device"]: boards[e["board"]] for e in cmp["devices"] if e["board"] is not None}
+    applied, kept, forgotten = [], [], []
+    for ch in cmp["changes"]:
+        choice = decisions.get(ch["id"], ch["default"])
+        if choice not in ch["options"]:
+            return fail("bad-decision", "%s cannot be %r; it can be %s." % (ch["id"], choice, " or ".join(ch["options"])))
+        if choice == KEEP:
+            kept.append(ch["id"])
+            continue
+        applied.append(ch["id"])
+        dev = devices[ch["device"]]
+        itf = next(i for i in dev["interfaces"] if str(i.get("id")) == ch["interface"])
+        row = next(r for r in cmp["interfaces"] if r["interface"] == ch["interface"])
+        part = next((p for p in board_of[ch["device"]]["parts"] if p["ref"] == row["ref"]), None)
+        new = _snapshot(part, ch["interface"]) if part is not None else None
+        binding = bindings.get(ch["interface"])
+        if ch["kind"] == "gone":
+            forgotten.append(ch["interface"])
+            continue
+        if ch["kind"] == "ref":
+            itf["ref"] = new["ref"]
+        elif ch["kind"] in ("part", "details"):
+            keys = ("footprint", "part") if ch["kind"] == "part" else ("value", "maker", "uuid", "mechanical")
+            for k in keys:
+                if new.get(k):
+                    itf[k] = new[k]
+                else:
+                    itf.pop(k, None)
+            if ch["kind"] == "details":
+                fresh = {p["pin"]: p for p in new["pins"]}
+                for p in itf.get("pins") or []:
+                    for k in ("function", "type"):
+                        q = fresh.get(str(p.get("pin")))
+                        if q is not None and q.get(k):
+                            p[k] = q[k]
+                        elif q is not None:
+                            p.pop(k, None)
+        elif ch["kind"] in ("moved", "net", "pin-new"):
+            fresh = {p["pin"]: p for p in new["pins"]}
+            pins = {str(p.get("pin")): p for p in itf.get("pins") or []}
+            for r in ch["pins"]:
+                pins[r["pin"]] = dict(fresh[r["pin"]])
+            itf["pins"] = [pins[k] for k in sorted(pins, key=_natural)]
+            if ch["kind"] == "pin-new" and binding is not None and r["pin"].isdigit():
+                n, used = int(r["pin"]), {str(v) for v in (binding.get("pins") or {}).values()}
+                if n <= (design.pincount(ch["connector"]) or 0) and str(n) not in used:
+                    binding.setdefault("pins", {})[r["pin"]] = n
+            if choice == FOLLOW:
+                bmap = {str(k): str(v) for k, v in (binding.get("pins") or {}).items()}
+                moves = {bmap[m["from"]]: bmap[m["to"]] for m in ch["moves"]}
+                for w in wires:
+                    for end in ("from", "to"):
+                        raw = w.get(end)
+                        if isinstance(raw, str) and "." in raw and raw not in design.splices:
+                            cid, pin = raw.rsplit(".", 1)
+                            if cid == ch["connector"] and pin in moves:
+                                w[end] = "%s.%s" % (cid, moves[pin])
+        elif ch["kind"] == "pin-gone":
+            pin = ch["pins"][0]["pin"]
+            itf["pins"] = [p for p in itf.get("pins") or [] if str(p.get("pin")) != pin]
+            if binding is not None:
+                binding["pins"] = {k: v for k, v in (binding.get("pins") or {}).items() if str(k) != pin}
+    for iid in forgotten:
+        for dev in devices.values():
+            dev["interfaces"] = [i for i in dev.get("interfaces") or [] if str(i.get("id")) != iid]
+    out["bindings"] = [b for b in out.get("bindings") or [] if str(b.get("interface")) not in forgotten]
+    out["devices"] = [d for d in out.get("devices") or [] if d.get("interfaces")]
+    for e in cmp["devices"]:
+        mine = [c["id"] for c in cmp["changes"] if c["device"] == e["device"]]
+        dev = devices.get(e["device"])
+        if dev is not None and mine and all(c in applied for c in mine) and e["board"] is not None:
+            b = boards[e["board"]]
+            dev["source"] = dict(b.get("source") or {})
+            if b.get("sources"):
+                dev["sources"] = [dict(s) for s in b["sources"]]
+            else:
+                dev.pop("sources", None)
+            if b.get("title"):
+                dev["name"] = b["title"]
+            dev["interfaces"] = dev.pop("interfaces")              # keep interfaces last
+    if not out["devices"] and not out["bindings"]:
+        out.pop("devices", None)
+        out.pop("bindings", None)
+        out["kabelschau"] = 2
+    before = {str(i) for i in Design(doc).errors}
+    after = [str(i) for i in Design(out).errors if str(i) not in before]
+    if after:
+        return fail("invalid-result", "Making these changes would leave the design failing its checks: %s. Please "
+                    "report this." % after[0])
+    return {"format": "kabelschau-%d" % out["kabelschau"], "document": out, "applied": applied, "kept": kept,
+            "issues": issues}

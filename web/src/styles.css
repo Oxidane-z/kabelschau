@@ -466,6 +466,26 @@ details.more h4 { display: none; }
 .bh-wires .pin-conflict, .bh-wires .doubt { color: var(--hot); }
 .bh-fields { display: grid; grid-template-columns: minmax(180px, 260px) 1fr; gap: 2px 12px; align-items: center; margin-top: 10px; }
 @media (max-width: 720px) { .bh-ends, .bh-fields { grid-template-columns: 1fr; } }
+.modal.board-update { width: min(980px, 96vw); }
+.board-update h4 { margin: 12px 0 4px; font-size: 13px; }
+.board-update label { display: inline-flex; align-items: center; gap: 6px; margin: 2px 0; font-size: 13px; }
+.board-update label select { padding: 3px 6px; font: inherit; max-width: 360px; }
+.board-update p { margin: 6px 0; font-size: 12.5px; }
+.board-update ul.notes { margin: 4px 0; padding-left: 16px; font-size: 12.5px; }
+.board-update .doubt { color: var(--hot); }
+.bu-device { border-top: 1px solid var(--line); padding: 4px 0 8px; }
+.bu-device:first-of-type { border-top: 0; }
+.bu-itf { margin: 6px 0 0 12px; }
+.bu-changes { width: 100%; border-collapse: collapse; margin: 4px 0; }
+.board-update .bu-changes > tbody > tr > th, .board-update .bu-changes > tbody > tr > td { text-align: left; vertical-align: top; padding: 6px 8px;
+  border-top: 1px solid var(--line); white-space: normal; font-size: 12.5px; }
+.bu-changes > tbody > tr > th { width: 110px; color: var(--muted); font-weight: 600; }
+.bu-changes > tbody > tr > td:last-child { width: 230px; }
+.bu-changes select { width: 100%; font: inherit; padding: 3px 4px; }
+.bu-changes p { margin: 0 0 4px; }
+.bu-pins { border-collapse: collapse; margin: 2px 0 6px; }
+.board-update .bu-pins th, .board-update .bu-pins td { padding: 2px 10px 2px 0; font-size: 12px; text-align: left; border: 0; }
+.bu-pins thead th { color: var(--muted); font-weight: 500; background: none; position: static; }
 .fd .network-action { margin: 6px 12px; color: var(--accent); background: var(--accent-soft); justify-content: center; }
 .wire-fade path { stroke-linecap: butt; }
 

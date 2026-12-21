@@ -51,7 +51,9 @@ WireViz copy…** writes one; both list what they leave out first ([docs/compati
 or one twice, and **Plan a harness between boards…**: pick the connector on each, take a recommended
 housing from the library (each says why it mates), check the wires proposed between nets of the same
 name, and give the length you measured. The harness opens as a new design that keeps what each board
-said about its connector.
+said about its connector. When a board is revised, open it the same way and choose **Update from
+KiCad…**: it lists each difference with the wires and continuity tests it touches, and takes only
+what you choose, as one step you can undo.
 
 The checking engine is Python run in the browser (Pyodide, about 11 MB, served with the editor: it
 fetches nothing from any other site). The first load takes a moment; drawing, opening and saving work

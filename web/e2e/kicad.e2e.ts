@@ -60,3 +60,41 @@ test('two boards, a harness between them, and the boards kept in it', async ({ p
   await expect(page.getByLabel('Design name')).toHaveValue('fc J1 to sensor J1')
   expect((await stored(page)).bindings).toHaveLength(2)
 })
+
+test('a revised board: what changed, only what is chosen applied, and one undo', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Load the demo' }).click()
+  await choose(page, 'fc.kicad_pcb', 'sensor.kicad_pcb')
+  await files(page).getByRole('button', { name: 'Plan a harness between boards…' }).click({ timeout: 60_000 })
+  await plan(page).getByLabel('Length in mm').fill('250', ENGINE)
+  await plan(page).getByRole('button', { name: 'Create harness' }).click()
+  await expect(page.getByLabel('Design name')).toHaveValue('fc J1 to sensor J1')
+
+  await choose(page, 'fc-rev-c.kicad_pcb')                    // J1 renamed J7, its +3V3 and GND swapped
+  await files(page).getByRole('button', { name: 'Update from KiCad…' }).click(ENGINE)
+  const d = page.getByRole('dialog', { name: 'Update from KiCad' })
+  await expect(d).toContainText('J1 is now J7 (the same KiCad uuid)', ENGINE)
+  await expect(d).toContainText('+3V3 from pin 1 to 4, GND from pin 4 to 1')
+  await expect(d).toContainText('Wires: W1, W4')
+  await expect(d.getByLabel('Nets moved, fc-J1')).toHaveValue('keep')          // not taken until chosen
+  await expect(d.getByLabel('Board for Sensor board')).toHaveValue('')         // the other board is not touched
+
+  await d.getByLabel('Nets moved, fc-J1').selectOption('follow')
+  await expect(d).toContainText('Re-pin fc-J1: the wire on pin 1 to pin 4, the wire on pin 4 to pin 1.')
+  await d.getByRole('button', { name: 'Apply 2 changes' }).click()
+  await expect(d).toHaveCount(0)
+  await expect(page.getByText('Updated from KiCad: 2 changes taken.')).toBeVisible()
+  const wires = async () => ((await stored(page))?.wires ?? []).map((w: { from: string }) => w.from)
+  await expect.poll(wires).toEqual(['fc-J1.4', 'fc-J1.2', 'fc-J1.3', 'fc-J1.1'])
+  expect((await stored(page)).devices[0].interfaces[0].ref).toBe('J7')
+
+  await page.keyboard.press(`${process.platform === 'darwin' ? 'Meta' : 'Control'}+z`)   // one step back: all of it
+  await expect.poll(wires).toEqual(['fc-J1.1', 'fc-J1.2', 'fc-J1.3', 'fc-J1.4'])
+  expect((await stored(page)).devices[0].interfaces[0].ref).toBe('J1')
+
+  await choose(page, 'fc.kicad_pcb')                            // the board as recorded: nothing to do
+  await files(page).getByRole('button', { name: 'Update from KiCad…' }).click(ENGINE)
+  await expect(d).toContainText('The boards match what the design recorded: nothing to update.', ENGINE)
+  await d.getByRole('button', { name: 'Close' }).last().click()
+  await expect(d).toHaveCount(0)
+})

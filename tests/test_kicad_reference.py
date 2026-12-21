@@ -14,8 +14,8 @@ unverified against KiCad.
   left out of the comparison; a pin it says is on no net must be on none in KiCad's list too.
 - A netlist: each pin's net, by name, must be as in the XML netlist KiCad writes of the same
   schematic. The XML is a second encoding of the same netlist, read here with the standard library.
-- Our test boards: KiCad opens them (KiCad 9 cannot open sensor.kicad_pcb, which is in KiCad 10's
-  format), and KiCad 10's saving them again changes nothing the reader reads.
+- Our test boards, the revised ones among them: KiCad opens them (KiCad 9 cannot open the sensor's,
+  which are in KiCad 10's format), and KiCad 10's saving them again changes nothing the reader reads.
 """
 import os
 import xml.etree.ElementTree as ET
@@ -54,10 +54,12 @@ def test_kicad_wrote_everything_the_checks_need():
     v = version()
     tenth = int(v.split(".")[0]) >= 10
     opened_not = set((REF / "not-opened").read_text(encoding="utf-8").split())
-    assert opened_not == (set() if tenth else {"ours/sensor.kicad_pcb"})     # KiCad 9 cannot open a KiCad 10 board
-    assert {name(p) for p in BOARDS} == {"%s/%s" % (d, d) for d in DEMOS} | {"ours/fc"} | ({"ours/sensor"} if tenth else set())
+    tens = {"ours/sensor", "ours/sensor-rev-b"}                          # our boards in the KiCad 10 format
+    assert opened_not == (set() if tenth else {t + ".kicad_pcb" for t in tens})    # KiCad 9 cannot open them
+    assert {name(p) for p in BOARDS} == {"%s/%s" % (d, d) for d in DEMOS} | {"ours/fc", "ours/fc-rev-c"} | (tens if tenth else set())
     assert {name(p) for p in NETLISTS} == {"%s/%s" % (d, d) for d in DEMOS}
-    assert {p.name for p in UPGRADED} == ({"fc.upgraded.kicad_pcb", "sensor.upgraded.kicad_pcb"} if tenth else set())
+    assert {p.name for p in UPGRADED} == ({"%s.upgraded.kicad_pcb" % b for b in ("fc", "fc-rev-c", "sensor", "sensor-rev-b")}
+                                          if tenth else set())
 
 
 def d356(path: Path) -> dict:

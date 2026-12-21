@@ -26,6 +26,9 @@ MARGIN = 40
 MIN_RUN = 96          # shortest a run is drawn, in px, so its dimension fits
 TARGET = 880          # the longest path through the harness is drawn about this long
 ROW = 17
+# what a length may be off by where the design does not say: plus only, as IPC/WHMA-A-620 has it,
+# but tighter than its table, which allows 25 mm on the shortest lead
+LENGTH_TOLERANCE = "+3 mm or +2 %, whichever is more, and -0"
 CONN_W, CONN_H = 96, 38
 
 
@@ -160,6 +163,40 @@ def _table(x, y, title, cols, rows, subtitle=""):
     return "".join(out), cy - y
 
 
+def _balloon(x, y, number, tx=None, ty=None) -> str:
+    """A find number in a circle at (x, y), with a leader to (tx, ty) when given."""
+    lead = "" if tx is None else ('<line x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f" stroke="%s" stroke-width="0.8"/>'
+                                  % (x, y, tx, ty, INK))
+    return (lead + '<circle cx="%.1f" cy="%.1f" r="8" fill="#fff" stroke="%s" stroke-width="1"/>' % (x, y, INK)
+            + _t(x, y + 3.5, str(number), 9, "middle", 700, family=MONO))
+
+
+def _face(d, cid, x, y, width):
+    """The cavities of a connector in a row, pin 1 first and marked, each filled with the colour of
+    its wire and crossed where it stays empty. Nominal: the format does not hold the housing's
+    shape, so the row says which cavity takes which wire, not how the housing looks. Returns
+    ``(svg, height)``; nothing for a connector with no numbered pins."""
+    n = d.pincount(cid)
+    if n < 1:
+        return "", 0
+    per = min(n, max(1, int((width - 96) // 13)))            # cavities to a line
+    cell = min(18.0, (width - 96) / per)
+    out = [_t(x, y + 12, "CAVITIES", 8, weight=600, fill=GREY), _t(x, y + 22, "pin 1 first", 7, fill=GREY)]
+    for i in range(n):
+        key = "%s.%d" % (cid, i + 1)
+        ws = [w for w in d.wires if key in (w["_from"]["key"], w["_to"]["key"])]
+        cx, cy = x + 92 + (i % per) * cell, y + 3 + (i // per) * (cell + 9)
+        css = _css(ws[0].get("color")) if ws else None
+        out.append('<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" fill="%s" stroke="%s" stroke-width="%s"/>'
+                   % (cx, cy, cell - 2, cell - 2, css or "#fff", INK, "1.8" if i == 0 else "0.8"))
+        if not ws:
+            out.append('<path d="M%.1f,%.1f l%.1f,%.1f m0,%.1f l%.1f,%.1f" stroke="%s" stroke-width="0.6"/>'
+                       % (cx, cy, cell - 2, cell - 2, -(cell - 2), -(cell - 2), cell - 2, GREY))
+        out.append(_t(cx + (cell - 2) / 2, cy + cell + 5, str(i + 1), 7, "middle", 700 if i == 0 else 400, family=MONO))
+    rows = (n - 1) // per + 1
+    return "".join(out), rows * (cell + 9) + 6
+
+
 def _pins(d, cid):
     """Pin names of a connector, in order: 1..pincount, then any named pins that wires use."""
     used = []
@@ -181,6 +218,8 @@ def draw(d, date: str = "") -> str:
     ox, oy = MARGIN + 60 - min(xs), MARGIN + 110 - min(ys)
     P = {n: (p[0] + ox, p[1] + oy) for n, p in pos.items()}
     body = []
+    bom = d.bom()
+    find = {ref: b["find"] for b in bom if b["kind"] in ("connector", "covering", "splice") for ref in b["refs"]}
 
     def run_label(seg) -> str:
         i = info[seg["id"]]
@@ -214,6 +253,9 @@ def draw(d, date: str = "") -> str:
             body.append('<rect x="%.1f" y="%.1f" width="44" height="14" fill="#fff"/>' % (mx - 22, dy - 8))
             body.append(_t(mx, dy + 4, dim, 12, "middle", 700))
             body.append(_t(mx, my + 17, run_label(seg), 9, "middle", fill=GREY))
+            if seg["id"] in find:
+                bx = a + (b - a) * 0.86
+                body.append(_balloon(bx, my + 34, find[seg["id"]], bx, my + 3))
         else:                                        # vertical: dimension to the right, details left
             a, b, dx = min(y1, y2), max(y1, y2), mx + 20
             body.append('<path d="M%.1f,%.1f H%.1f M%.1f,%.1f H%.1f M%.1f,%.1f V%.1f" fill="none" '
@@ -222,6 +264,9 @@ def draw(d, date: str = "") -> str:
             body.append('<rect x="%.1f" y="%.1f" width="40" height="16" fill="#fff"/>' % (dx - 4, my - 8))
             body.append(_t(dx + 6, my + 4, dim, 12, weight=700))
             body.append(_t(mx - 10, my + 3, run_label(seg), 9, "end", fill=GREY))
+            if seg["id"] in find:
+                by = a + (b - a) * 0.25
+                body.append(_balloon(mx - 30, by, find[seg["id"]], mx - 3, by))
 
     # labels on runs: a tick where each sits, with its distance from the run's first end
     seg_by_id = {s["id"]: s for s in d.segments}
@@ -251,6 +296,8 @@ def draw(d, date: str = "") -> str:
             body.append(_t(x, y + (-2 if label else 4.5), nid, 13, "middle", 700, family=MONO))
             if label:
                 body.append(_t(x, y + 11, label if len(label) <= 15 else label[:14] + "\u2026", 9, "middle", fill=GREY))
+            if nid in find:
+                body.append(_balloon(x + CONN_W / 2 + 6, y - CONN_H / 2 - 8, find[nid], x + CONN_W / 2 - 4, y - CONN_H / 2 + 3))
         else:
             body.append('<circle cx="%.1f" cy="%.1f" r="5.5" fill="%s"/>' % (x, y, INK))
             body.append(_t(x + 9, y - 9, nid, 10, weight=700, family=MONO))
@@ -265,6 +312,8 @@ def draw(d, date: str = "") -> str:
         body.append('<rect x="%.1f" y="%.1f" width="10" height="10" fill="#fff" stroke="%s" '
                     'stroke-width="1.5" transform="rotate(45 %.1f %.1f)"/>' % (sx - 5, sy - 5, INK, sx, sy))
         body.append(_t(sx + 10, sy + 4, sid, 10, weight=700, family=MONO))
+        if sid in find and at_node[sp["at"]] == 1:      # one number for every splice: once at each node
+            body.append(_balloon(sx - 2, sy + 20, find[sid], sx, sy + 7))
 
     diagram_w = max(xs) - min(xs) + 2 * MARGIN + 180
     sheet_w = max(1100.0, diagram_w)
@@ -294,7 +343,12 @@ def draw(d, date: str = "") -> str:
         sub = (order or str(style.get("model") or ""))[:30] + ("  (pre-built)" if style.get("prebuilt") else "")
         svg, h = _table(MARGIN + k * (tw + gap), heights[k], title, cols, rows, sub)
         body.append(svg)
-        heights[k] += h + 18
+        heights[k] += h
+        if not style.get("prebuilt"):
+            face, fh = _face(d, cid, MARGIN + k * (tw + gap), heights[k] + 4, tw)
+            body.append(face)
+            heights[k] += fh + (4 if fh else 0)
+        heights[k] += 18
     y = max(heights) + 12
 
     def full(title, cols, rows, y):
@@ -345,12 +399,29 @@ def draw(d, date: str = "") -> str:
                l["part"][:24]] for l in labels], y)
 
     y = full("BILL OF MATERIALS",
-             [("KIND", 86, "start"), ("ITEM", 250, "start"), ("MAKER", 90, "start"), ("PART NO.", 130, "start"),
-              ("QTY", 70, "end"), ("UNIT", 44, "start"), ("NOTE", 280, "start")],
-             [[b["kind"], b["item"][:40], b["maker"][:14], b["part"][:20], _fmt(b["qty"]), b["unit"], b["note"][:46]]
-              for b in d.bom()], y)
+             [("FIND", 44, "end"), ("KIND", 86, "start"), ("ITEM", 250, "start"), ("MAKER", 90, "start"),
+              ("PART NO.", 130, "start"), ("QTY", 70, "end"), ("UNIT", 44, "start"), ("NOTE", 280, "start")],
+             [[str(b["find"]), b["kind"], b["item"][:40], b["maker"][:14], b["part"][:20], _fmt(b["qty"]), b["unit"],
+               b["note"][:46]] for b in bom], y)
 
-    notes = list(d.meta.get("notes") or []) + ["Not to scale. Dimensions in mm, measured along the run between the points shown."]
+    notes = list(d.meta.get("notes") or [])
+    if d.meta.get("workmanship") not in (None, ""):
+        notes.append("Workmanship: %s." % str(d.meta["workmanship"]).rstrip("."))
+    notes.append("Not to scale. Dimensions in mm, measured along the run: from the centre of a branch point, "
+                 "and to the face of a housing its wires enter by.")
+    notes.append("Length tolerance unless stated: %s." % str(d.meta.get("length_tolerance") or LENGTH_TOLERANCE).rstrip("."))
+    if bom:
+        notes.append("A number in a circle is the FIND number of that part in the bill of materials.")
+    if any(e["terminal"] for e in d.ends()):
+        notes.append("Crimp every terminal with the tool, and to the crimp height, that its maker gives for the wire's gauge; "
+                     "strip lengths are in WIRE ENDS.")
+    tests = d.test_table()
+    if tests:
+        notes.append("Test every harness built: continuity along each net, and none between nets or to a pin "
+                     "listed open (%d checks in the test table)." % len(tests))
+    if d.connectors:
+        notes.append("CAVITIES shows which cavity takes which wire, pin 1 with a heavy outline. It is not the "
+                     "housing's shape: find pin 1 by the marking on the housing itself.")
     if d.allowance["per_end_mm"] or d.allowance["percent"]:
         notes.append("Cut lengths include an allowance of %s%% plus %s mm at each end."
                      % (_fmt(d.allowance["percent"]), _fmt(d.allowance["per_end_mm"])))
@@ -359,8 +430,11 @@ def draw(d, date: str = "") -> str:
     if d.errors or d.warnings:
         notes.append("This design has %d error(s) and %d warning(s): run 'kabelschau check' before building."
                      % (len(d.errors), len(d.warnings)))
-    for n in notes:
-        body.append(_t(MARGIN, y + 4, n, 10, fill=GREY))
+    body.append(_t(MARGIN, y + 4, "NOTES", 11, weight=700))
+    y += 17
+    for k, n in enumerate(notes, 1):
+        body.append(_t(MARGIN, y + 4, "%d." % k, 10, fill=GREY, family=MONO))
+        body.append(_t(MARGIN + 22, y + 4, n, 10, fill=GREY))
         y += 15
 
     head = [_t(MARGIN, MARGIN + 14, d.name, 22, weight=700),

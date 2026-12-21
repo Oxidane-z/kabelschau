@@ -93,6 +93,12 @@ unless they carry an `id`.
 
 **Title block.** Top-level `meta: { part_number: H-001, revision: B, author: ..., date: ... }` is
 printed in the drawing's title block, and `meta.notes` (a list) above its standard notes.
+`meta.length_tolerance` (text, such as `+5/-0 mm`) is printed on the drawing and the formboard in
+place of the default, +3 mm or +2 %, whichever is more, and -0. `meta.workmanship` (text, such as
+`IPC/WHMA-A-620 Class 2`) is printed as a note; nothing is assumed where it is absent.
+
+Every row of the bill of materials has a `find` number, which the drawing's balloons refer to, and
+`refs`, the connectors, pins, wires, cables, segments, splices or labels it is used for.
 
 **Pictures.** A style may carry `image` (a data URL), `image_size: [w, h]` and `pin_at`, a map from
 pin to `[x, y]` as fractions of the picture's width and height. The editor writes these; the model

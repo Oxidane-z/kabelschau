@@ -838,17 +838,21 @@ class Design:
         return out
 
     def bom(self) -> list:
-        """The bill of materials: ``[{kind, item, maker, part, qty, unit, note}]``. Connector housings
+        """The bill of materials: ``[{find, kind, item, maker, part, qty, unit, note, refs}]``. ``find``
+        numbers the rows from 1, as the drawing's balloons refer to them; ``refs`` lists where the
+        row is used: connectors, pins (for terminals, seals and plugs), wires, cables, segments,
+        splices or labels. Connector housings
         by model; a terminal (and seal) for every populated pin, chosen by the wire's gauge (see
         ``pin_terminals``), and a cavity plug for every empty one where the style names it; loose wire by gauge and
         colour and cable by type, as cut; coverings; splices; and the design's own ``parts``."""
         rows: dict = {}
 
-        def add(kind, item, qty, unit="pcs", maker="", part="", note=""):
+        def add(kind, item, qty, unit="pcs", maker="", part="", note="", ref=()):
             key = (kind, str(item), str(maker), str(part), unit)
             r = rows.setdefault(key, {"kind": kind, "item": str(item), "maker": str(maker),
-                                      "part": str(part), "qty": 0.0, "unit": unit, "notes": []})
+                                      "part": str(part), "qty": 0.0, "unit": unit, "notes": [], "refs": []})
             r["qty"] += qty
+            r["refs"] += [x for x in ([ref] if isinstance(ref, str) else ref) if x not in r["refs"]]
             if note and note not in r["notes"]:
                 r["notes"].append(note)
 
@@ -857,15 +861,15 @@ class Design:
             style = self.styles.get(str(c.get("style"))) or {}
             model = str(style.get("model") or c.get("model") or "%d-pin connector" % self.pincount(cid))
             add("connector", model, 1, maker=style.get("maker") or "", part=style.get("part") or "",
-                note="pre-built cable assembly, counted per end" if style.get("prebuilt") else "")
+                note="pre-built cable assembly, counted per end" if style.get("prebuilt") else "", ref=cid)
             empty = max(0, self.pincount(cid) - sum(1 for p in populated[cid] if p.isdigit()))
             if style.get("plug") and empty and not style.get("prebuilt"):
-                add("cavity plug", style["plug"], empty, maker=style.get("maker") or "")
-        for t in self.pin_terminals().values():      # one terminal to a pin, however many wires
+                add("cavity plug", style["plug"], empty, maker=style.get("maker") or "", ref=cid)
+        for pin, t in self.pin_terminals().items():      # one terminal to a pin, however many wires
             if t["part"]:
-                add("terminal", t["part"], 1, maker=t["maker"])
+                add("terminal", t["part"], 1, maker=t["maker"], ref=pin)
             if t["seal"]:
-                add("seal", t["seal"], 1, maker=t["maker"])
+                add("seal", t["seal"], 1, maker=t["maker"], ref=pin)
         in_cable = set()
         for row in self.cable_list():
             spec = self.cables.get(row["cable"])
@@ -874,28 +878,28 @@ class Design:
             in_cable.update(row["wires"])
             name = str(spec.get("type") or "cable %s" % row["cable"])
             add("cable", name, row["cut_mm"] or 0.0, "mm", part=spec.get("part") or "",
-                note="" if row["cut_mm"] is not None else "+ %s of unknown length" % row["cable"])
+                note="" if row["cut_mm"] is not None else "+ %s of unknown length" % row["cable"], ref=row["cable"])
         for w in self.wires:
             if w["id"] in in_cable:
                 continue
             cut = self.cut_length(w)
             awg = w.get("awg")
             name = " ".join(x for x in ("AWG %s" % awg if awg is not None else "", str(w.get("color") or "")) if x)
-            add("wire", name or "wire", cut or 0.0, "mm", note="" if cut is not None else "+ unknown lengths")
+            add("wire", name or "wire", cut or 0.0, "mm", note="" if cut is not None else "+ unknown lengths", ref=w["id"])
         for c in self.coverings():
             add("covering", c["covering"], float(c["total_mm"]), "mm",
-                note="+ %d run(s) of unknown length" % c["unknown"] if c["unknown"] else "")
+                note="+ %d run(s) of unknown length" % c["unknown"] if c["unknown"] else "", ref=c["segments"])
         if self.splices:
-            add("splice", "splice", len(self.splices))
+            add("splice", "splice", len(self.splices), ref=list(self.splices))
         for l in self.label_defs:             # only labels that are bought: one with a part number
             if l.get("part"):
-                add("label", "%s label" % l["kind"], 1, maker=l.get("maker") or "", part=l["part"])
+                add("label", "%s label" % l["kind"], 1, maker=l.get("maker") or "", part=l["part"], ref=l["id"])
         for it in self.parts:
             add("part", it.get("item") or it.get("part"), it["qty"], str(it.get("unit") or "pcs"),
                 maker=it.get("maker") or "", part=it.get("part") or "", note=str(it.get("note") or ""))
-        return [{"kind": r["kind"], "item": r["item"], "maker": r["maker"], "part": r["part"],
-                 "qty": _fmt_len(r["qty"]), "unit": r["unit"], "note": "; ".join(r["notes"])}
-                for r in rows.values()]
+        return [{"find": n, "kind": r["kind"], "item": r["item"], "maker": r["maker"], "part": r["part"],
+                 "qty": _fmt_len(r["qty"]), "unit": r["unit"], "note": "; ".join(r["notes"]), "refs": r["refs"]}
+                for n, r in enumerate(rows.values(), 1)]
 
     def test_table(self) -> list:
         """What to check with a continuity tester: ``[{net, from, to, expect}]``. Each net is one

@@ -10,8 +10,9 @@ export function measured(s: Segment) {
 }
 
 /** Project a copy of the layout. Keep the housings at symbol size and scale the
- * routed centre lines, including both legs of a fold, in the same units per mm. */
-export function lengthPreview(source: Doc, load: Report['segment_load'] = {}) {
+ * routed centre lines, including both legs of a fold, in the same units per mm.
+ * `bend_mm` asks for runs bent no tighter than that many millimetres, by segment id. */
+export function lengthPreview(source: Doc, load: Report['segment_load'] = {}, bend_mm: Record<string, number> = {}) {
   const groups = connectedGroups(source)
   // Traverse each branch once from its root. A child inherits its parent's
   // displacement even when the connecting run has no specified length.
@@ -25,11 +26,12 @@ export function lengthPreview(source: Doc, load: Report['segment_load'] = {}) {
     }
   }
 
+  let scale = 0
   function measure(d: Doc) {
     const boxes = housings(d)
     return new Map(d.topology.segments.flatMap(s => {
       if (!measured(s)) return []
-      const p = segPath(d, s, load[s.id]?.length, boxes)
+      const p = segPath(d, s, load[s.id]?.length, boxes, (bend_mm[s.id] ?? 0) * scale)
       return p ? [[s.id, { a: p[0], b: p[p.length - 1], length: distances(p)[p.length - 1] }] as const] : []
     }))
   }
@@ -37,8 +39,9 @@ export function lengthPreview(source: Doc, load: Report['segment_load'] = {}) {
   const runs = source.topology.segments.filter(s => paths.has(s.id))
   // Extend rather than compress the shortest runs. Bound extreme input so
   // malformed lengths cannot create unbounded SVG coordinates.
-  const scale = Math.min(100000 / Math.max(1, ...runs.map(s => s.length_mm!)),
+  scale = Math.min(100000 / Math.max(1, ...runs.map(s => s.length_mm!)),
     Math.max(4, ...runs.map(s => paths.get(s.id)!.length / s.length_mm!)))
+  if (Object.keys(bend_mm).length) paths = measure(doc)      // again, now that the radii have a size
   const target = (s: Segment) => s.length_mm! * scale
   const misses = (s: Segment) => Math.abs((paths.get(s.id)?.length ?? 0) - target(s)) > target(s) * 0.005
 

@@ -495,3 +495,39 @@ def test_the_pico_lock_demo_reads_its_labels_from_yaml():
     assert [(r["label"], r["text"], r["where"], r["at_mm"]) for r in d.labels()] == [
         ("L1", "KS-DEMO-01 rev A", "S1", 30), ("L2", "DEBUG", "S7", 15), ("L3", "5V J5.1", "W4.to", 20),
         ("L4", "GND J5.2", "W10.to", 20), ("L5", "TACH J5.3", "W11.to", 20)]
+
+
+def test_bom_rows_are_numbered_and_say_where_they_are_used():
+    d = Design({"kabelschau": 2, "name": "t", "meta": {"length_tolerance": "+5/-0 mm", "workmanship": "IPC/WHMA-A-620 Class 2"},
+                "connectors": [{"id": "J1", "pincount": 3}, {"id": "J2", "pincount": 2}, {"id": "J3", "pincount": 2}],
+                "topology": {"nodes": [{"id": "B1"}], "segments": [
+                    {"id": "S1", "between": ["J1", "B1"], "length_mm": 100, "covering": "braid"},
+                    {"id": "S2", "between": ["B1", "J2"], "length_mm": 50},
+                    {"id": "S3", "between": ["B1", "J3"], "length_mm": 50}]},
+                "splices": [{"id": "SP1", "at": "B1"}],
+                "wires": [{"id": "W1", "from": "J1.1", "to": "SP1", "awg": 26, "color": "RD"},
+                          {"id": "W2", "from": "SP1", "to": "J2.1", "awg": 26, "color": "RD"},
+                          {"id": "W3", "from": "SP1", "to": "J3.1", "awg": 26, "color": "RD"}]})
+    assert not d.errors, d.errors
+    bom = d.bom()
+    assert [b["find"] for b in bom] == list(range(1, len(bom) + 1))
+    by = {b["kind"]: b for b in bom}
+    assert by["covering"]["refs"] == ["S1"] and by["splice"]["refs"] == ["SP1"]
+    assert sorted(r for b in bom if b["kind"] == "connector" for r in b["refs"]) == ["J1", "J2", "J3"]
+    assert by["wire"]["refs"] == ["W1", "W2", "W3"]
+    import json
+    json.dumps(d.report()["bom"])
+
+    from kabelschau.drawing import draw
+    svg = draw(d)
+    assert ">FIND<" in svg and ">NOTES<" in svg and ">CAVITIES<" in svg
+    assert "Length tolerance unless stated: +5/-0 mm." in svg
+    assert "Workmanship: IPC/WHMA-A-620 Class 2." in svg
+    assert "Test every harness built" in svg
+    # a balloon for each housing, the covered run and the splice
+    assert svg.count('r="8" fill="#fff"') == 3 + 1 + 1
+    # without the fields, the default tolerance and no claim about workmanship
+    plain = draw(Design({"kabelschau": 2, "name": "t", "connectors": [{"id": "J1", "pincount": 1}, {"id": "J2", "pincount": 1}],
+                         "topology": {"segments": [{"id": "S1", "between": ["J1", "J2"], "length_mm": 80}]},
+                         "wires": [{"id": "W1", "from": "J1.1", "to": "J2.1"}]}))
+    assert "+3 mm or +2 %" in plain and "Workmanship" not in plain

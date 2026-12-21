@@ -178,10 +178,10 @@ const STUB = 8
  *  In order of preference: an easy curve where one fits, the gentlest arcs that stay clear of the
  *  housings, a way round them, and at last the shortest line whatever is in the way. Each of them
  *  starts along `a.dir`, ends along `b.dir` and keeps the bundle's radius. */
-function link(a: Pose, b: Pose, obstacles: Bounds[], half: number): Pos[] {
+function link(a: Pose, b: Pose, obstacles: Bounds[], half: number, least = 0): Pos[] {
   const start = a.at, end = b.at, span = distance(start, end)
   if (span < 0.01) return [start, end]
-  const r = bendRadius(half)
+  const r = Math.max(bendRadius(half), least)
   // Keep the search local. If a way round leaves this window, repeat with every obstacle.
   const margin = 180 + 2 * r
   const l = Math.min(start[0], end[0]) - margin, right = Math.max(start[0], end[0]) + margin
@@ -262,10 +262,12 @@ function link(a: Pose, b: Pose, obstacles: Bounds[], half: number): Pos[] {
 
 /** A line through `poses` in turn: it has each pose's heading where it passes it, is bent no tighter
  *  than a bundle `half` wide on each side may be, and stays out of the `obstacles` where it can. */
-export function route(poses: Pose[], obstacles: Bounds[] = [], half = 0): Pos[] {
+/** `least` asks for a centre line bent no tighter than that, where the bundle's own radius is less:
+ *  a drawing at full size has the bundle's least bend radius in its own units. */
+export function route(poses: Pose[], obstacles: Bounds[] = [], half = 0, least = 0): Pos[] {
   const out: Pos[] = []
   for (let i = 1; i < poses.length; i++) {
-    const leg = link(poses[i - 1], poses[i], obstacles, half)
+    const leg = link(poses[i - 1], poses[i], obstacles, half, least)
     out.push(...(i > 1 ? leg.slice(1) : leg))
   }
   return out

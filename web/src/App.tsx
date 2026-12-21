@@ -18,6 +18,7 @@ import {
   type Align, type Doc, type Pos, type Report, type Sel, PANEL_HEAD, PANEL_W, ROW, addConnector, addSegment, mapPins, mappingsFor, addNode, addSplice, align, bodySize, duplicate,
   emptyDoc, addLabel, exitOf, footprint, housings, segPath, moveBy, remove, removeMany, rotate, normalize, connectedGroups, pinConnector, packComponents,
 } from './doc'
+import { type Paper, formboard } from './formboard'
 import { archiveFiles, download, projectStem, slug, toYaml, useDocStore, useEngine } from './store'
 import { zip } from './zip'
 
@@ -523,6 +524,20 @@ export function App() {
     download(`${projectStem(doc)}-${stem}.csv`, [cols.join(','), ...rows].join('\n') + '\n', 'text/csv')
   }
 
+  /** The layout at full size, cut into sheets of paper, as a ZIP of SVG files. */
+  const exportFormboard = (paper: Paper) => {
+    if (engine.error || engine.state === 'failed') return say('The formboard is unavailable. Check Problems for details.')
+    if (!engine.report || engine.stale) return say('Still checking the wiring. Try again when the check finishes.')
+    const made = formboard(doc, engine.report, paper, projectStem(doc))
+    if (!made) return say('A formboard needs at least one segment with a length.')
+    download(`${projectStem(doc)}-formboard-${paper}.zip`, zip(made.files), 'application/zip')
+    const { cols, rows, used, split } = made.tiling, n = used.length
+    say([`Formboard: ${n} ${paper} sheet${n > 1 ? 's' : ''} (${cols} x ${rows}) and the whole board as one file. Print at 100 % and measure the 100 mm scale.`,
+      made.nts.length ? `Not to scale, drawn dashed: ${made.nts.join(', ')}.` : '',
+      made.tight.length ? `Bend drawn tighter than the bundle allows: ${made.tight.join(', ')}.` : '',
+      split.length ? `Cut by a sheet edge: ${split.join(', ')}.` : ''].filter(Boolean).join(' '))
+  }
+
   const exportCsv = () => {
     if (engine.error || engine.state === 'failed') return say('The cut list is unavailable. Check Problems for details.')
     if (!engine.report || engine.stale) return say('Still checking the wiring. Try again when the check finishes.')
@@ -604,6 +619,8 @@ export function App() {
         <Menu label="Export" icon="export" title="Drawing, print, cut list" items={[
           { label: 'Manufacturing drawing (SVG)', run: () => void drawing(false) },
           { label: 'Print, or save as PDF…', run: () => void drawing(true) },
+          { label: 'Formboard 1:1, A4 sheets (ZIP)', run: () => exportFormboard('A4') },
+          { label: 'Formboard 1:1, A3 sheets (ZIP)', run: () => exportFormboard('A3') },
           { label: 'Cut list (CSV)', run: exportCsv },
           { label: 'Bill of materials (CSV)', run: () => exportTable('bom', ['kind', 'item', 'maker', 'part', 'qty', 'unit', 'note'], 'bom', 'bill of materials') },
           { label: 'Wire ends: terminals and strip lengths (CSV)', run: () => exportTable('ends', ['wire', 'end', 'at', 'signal', 'color', 'awg', 'terminal', 'seal', 'strip_mm', 'shared'], 'ends', 'wire ends table') },

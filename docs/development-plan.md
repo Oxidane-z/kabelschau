@@ -153,7 +153,7 @@ wire end is placed by its number in the inspector and cannot be dragged; only a 
 can. Hand-written files name wires by position (`W7`), so inserting a wire above moves the labels
 below it to the wrong wire; the editor writes ids and does not have this problem.
 
-#### 3. Formboard
+#### 3. Formboard (done)
 
 A 1:1 print of the layout that wires are laid on.
 
@@ -173,6 +173,58 @@ A 1:1 print of the layout that wires are laid on.
 - **Done when** a printed 100 mm check scale measures 100 mm, the sum along every drawn run equals
   its `length_mm` within 0.5 %, and the demo tiles onto A4 without a connector split across a
   sheet edge where a shift of the whole layout could avoid it.
+
+As built (`web/src/formboard.ts`, from the true-length preview): Export > Formboard 1:1 gives a
+ZIP with one SVG per sheet that has something on it and the whole board as one SVG. Each sheet has
+corner marks, dashed lines where its neighbours' edges lie, its name ("A1 of 2 x 1"), a small map
+of all sheets and the 100 mm scale. The board is moved, and the paper turned, to split the fewest
+connectors and then to use the fewest sheets. Differences from the plan above:
+
+- Bends: see below; first built with the editor's bends, since then at the least bend radius.
+- A connector is a nominal outline: as wide as its row of pins (the catalogue's pitch, 2.5 mm
+  where unknown) and 8 mm deep, with pin 1 marked. The format does not hold housing dimensions.
+- The map of sheets is on every sheet, not only the first. Labels on wire ends are not drawn.
+- Not checked on paper: no sheet has been printed and measured.
+
+Added after looking at what professional formboards carry (Zuken, Altium, Inventor, Creo and
+Siemens help pages; NASA-STD-8739.4A; makers' guides; the IPC texts themselves were not read):
+
+- A table beside each connector, one row per wire end: pin, wire, colour, gauge, signal, far end,
+  terminal. Empty cavities are listed for housings of up to 16 pins. A table moves aside rather
+  than cover a run, a housing or another table.
+- Wires fanned out from the last pair of nails to their pins, and a thick datum line on the face
+  of the housing the wires enter by. Lengths are stated to run to that line.
+- A dimension beside each run from end to end, with arrowheads; dashed when not to scale.
+- Nail marks in pairs: at each fan-out, 8 mm from a branch point, in the middle of each bend, and
+  no further apart than 60 mm. The 60 mm and the 8 mm are ours: no source gives a figure.
+- Notes on the board: where lengths are measured, the tolerance, the nails, NTS. The tolerance
+  (+3 mm or +2 %, whichever is more, -0) is ours and fixed; the design cannot yet state its own.
+  Plus-only follows IPC/WHMA-A-620 as reported second-hand, whose own table is far looser.
+- Marks A to D with the length of both diagonals, and on each sheet the part of the board it shows.
+
+- Bends at the bundle's least bend radius in millimetres: `route` takes a least radius, and the
+  true-length preview passes each run's `min_bend_mm` times its scale. A run too short to be true
+  to length with that radius keeps the editor's bend and says "bend drawn tighter than R…". A fold
+  is a crease and is not judged as a bend.
+- A covering is a line along each side of its bundle between two bars, one line style per kind,
+  with "braid 10 to 110" in mm from the run's first end. It stops short of a fan-out and of a
+  branch point (NASA-STD-8739.4A: sleeving ends at a breakout). The format gives a covering to a
+  whole segment, so the start and stop are derived, not chosen.
+- Tie marks on bare runs: after each fan-out, by each branch point, no further apart than 40 mm.
+  The 40 mm is ours; NASA asks 19 mm of space-grade bundles this thin.
+
+- On the assembly drawing: every BOM row has a FIND number, with balloons on the connectors, the
+  covered runs and the splices; numbered NOTES (the design's own first, then where lengths are
+  measured, the tolerance, crimping by the maker's tool, the test of every harness); and under
+  each pin table a row of CAVITIES in the wires' colours, empty ones crossed. `bom()` rows carry
+  `find` and `refs` for the AI interface too.
+- `meta.length_tolerance` and `meta.workmanship` are printed where given. No workmanship class
+  is assumed: that is the customer's to state.
+- The row of cavities is not a face view. The format has no housing shape, no second row of pins
+  and no keying, so a true view "from the mating face" cannot be drawn yet.
+
+Still open from that survey: true connector face views (needs housing geometry in the
+catalogue), a covering over part of a segment, balloons for terminals and labels.
 
 #### Direction: the browser first, and one interface for programs
 

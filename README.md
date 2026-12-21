@@ -83,6 +83,17 @@ bends and folds. Connector symbols keep their diagram dimensions. Runs marked
 **NTS** are outside the 0.5% tolerance or lack a positive length. Press **Esc** to
 return to the original layout. The preview leaves YAML, cut lists and drawings unchanged.
 
+Export > Formboard 1:1 gives the layout at full size to lay wires on: every run as long as its
+segment says, in millimetres, cut into A4 or A3 sheets that overlap by 10 mm and say how they join,
+plus the whole board as one file. Print at 100 % and measure the 100 mm scale on the sheet first.
+Each run has a dimension from end to end and pairs of nail marks; each connector has its wires
+fanned out to their pins and a table of what goes in every cavity (wire, colour, gauge, signal, far
+end, terminal). Lengths run from the centre of a branch point to the datum line of a housing, the
+face its wires enter by. Bends are drawn at the bundle's least bend radius in millimetres. A covering is drawn from where
+it starts to where it stops, and a bare run has tie marks. Four marks A to D check that joined
+sheets lie square. Connectors are
+nominal outlines, not at the housing's size.
+
 Printed labels go on a segment or on a wire end: add one from the inspector or the right-click menu,
 drag a segment's label along its run, or put one on every wire end in one step from the design
 overview. Export > Labels to print (CSV) lists them with their text filled in.

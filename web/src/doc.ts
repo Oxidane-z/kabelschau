@@ -57,7 +57,7 @@ export interface Doc {
   /** Extra length added to every cut: a percentage, and a fixed amount at each end. */
   allowance?: { per_end_mm?: number; percent?: number }
   /** The drawing's title block, and notes printed on it. */
-  meta?: { part_number?: string; revision?: string; author?: string; date?: string; notes?: string[] | string; [k: string]: unknown }
+  meta?: { part_number?: string; revision?: string; author?: string; date?: string; /** what a length may be off by, as printed */ length_tolerance?: string; /** the standard and class to build to, as printed */ workmanship?: string; notes?: string[] | string; [k: string]: unknown }
   /** Extra lines for the bill of materials: ties, labels, tape. */
   parts?: { item?: string; part?: string; maker?: string; qty?: number; unit?: string; note?: string }[]
   labels?: Label[]
@@ -91,7 +91,8 @@ export interface Report {
   ends: EndRow[]
   labels: LabelRow[]
 }
-export interface BomRow { kind: string; item: string; maker: string; part: string; qty: number; unit: string; note: string }
+/** `find` numbers the rows as the drawing's balloons do; `refs` lists where the row is used. */
+export interface BomRow { find: number; refs: string[]; kind: string; item: string; maker: string; part: string; qty: number; unit: string; note: string }
 
 // ---- geometry ----------------------------------------------------------------------------------
 // A connector is drawn as its body (its picture, or a generated housing when it has none). `pos` is
@@ -397,7 +398,7 @@ export function foldHeadings(a: Pos, ta: Pos, f: Pos, b: Pos, tb: Pos): { d1: Po
  *  along `d2` (see foldHeadings). Null for a run with no fold. The cable lies flat and straight for a
  *  little way on both sides of the fold. Up to there each leg is a line like any other: from its
  *  end's pose to the pose the fold asks for, bent no tighter than the bundle may be. */
-export function segFold(doc: Doc, seg: Segment, count = 0, boxes = housings(doc)): { legs: [Pos[], Pos[]]; d1: Pos; d2: Pos } | null {
+export function segFold(doc: Doc, seg: Segment, count = 0, boxes = housings(doc), least = 0): { legs: [Pos[], Pos[]]; d1: Pos; d2: Pos } | null {
   const e = seg.fold ? runEnds(doc, seg, boxes) : null
   if (!e || !seg.fold) return null
   const f = seg.fold, { a, b } = e
@@ -407,23 +408,23 @@ export function segFold(doc: Doc, seg: Segment, count = 0, boxes = housings(doc)
   const flat = (half + LANE) / Math.tan(phi / 2) + FOLD_R * Math.tan(phi / 2) + 22
   const p: Pos = [f[0] - d1[0] * flat, f[1] - d1[1] * flat], q: Pos = [f[0] + d2[0] * flat, f[1] + d2[1] * flat]
   return { d1, d2, legs: [
-    resample([...route([a, { at: p, dir: d1 }], boxes, half), f]),
-    resample([f, ...route([{ at: q, dir: d2 }, b], boxes, half)]),
+    resample([...route([a, { at: p, dir: d1 }], boxes, half, least), f]),
+    resample([f, ...route([{ at: q, dir: d2 }, b], boxes, half, least)]),
   ] }
 }
 
 /** One path shared by the sleeve, hit target, label, lane ordering and individual wires. */
-export function segPath(doc: Doc, seg: Segment, count = 0, boxes = housings(doc)): Pos[] | null {
-  const folded = segFold(doc, seg, count, boxes)
+export function segPath(doc: Doc, seg: Segment, count = 0, boxes = housings(doc), least = 0): Pos[] | null {
+  const folded = segFold(doc, seg, count, boxes, least)
   if (folded) return [...folded.legs[0], ...folded.legs[1].slice(1)]
   const e = runEnds(doc, seg, boxes)
   if (!e) return null
   const { a, b, bow } = e, half = Math.max(0, (count - 1) * LANE / 2)
-  if (!bow[0] && !bow[1]) return resample(route([a, b], boxes, half))
+  if (!bow[0] && !bow[1]) return resample(route([a, b], boxes, half, least))
   // one of several runs between the same two ends: it passes through a point of its own half way
   const l = Math.hypot(b.at[0] - a.at[0], b.at[1] - a.at[1]) || 1
   const mid: Pose = { at: [(a.at[0] + b.at[0]) / 2 + bow[0] * 0.75, (a.at[1] + b.at[1]) / 2 + bow[1] * 0.75], dir: [(b.at[0] - a.at[0]) / l, (b.at[1] - a.at[1]) / l] }
-  return resample(route([a, mid, b], boxes, half))
+  return resample(route([a, mid, b], boxes, half, least))
 }
 
 type FoldHint = 'auto' | 'up' | 'down'

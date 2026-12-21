@@ -104,4 +104,13 @@ test('the engine checks the demo and lists what to buy', async ({ page }) => {
   const text = await readFile(await file.path(), 'utf8')
   expect(text.split('\n')[0]).toBe('kind,item,maker,part,qty,unit,note')
   expect(text).toContain('connector,"Pico-Lock 1.00 mm, 6 circuits",Molex,503764-0601,1,pcs,')
+  // the formboard: sheets at full size in one archive
+  await page.getByRole('button', { name: 'Export' }).click()
+  const [board] = await Promise.all([page.waitForEvent('download'), page.getByRole('menuitem', { name: 'Formboard 1:1, A4 sheets (ZIP)' }).click()])
+  expect(board.suggestedFilename()).toMatch(/-formboard-A4\.zip$/)
+  const packed = (await readFile(await board.path())).toString('latin1')
+  expect(packed).toContain('-formboard-A4-A1.svg')
+  expect(packed).toContain('-formboard-whole.svg')
+  expect(packed).toContain('100 mm: measure this before use')      // stored, not compressed
+  await expect(page.locator('.toast, [role=status]').filter({ hasText: 'Formboard:' }).first()).toBeVisible()
 })

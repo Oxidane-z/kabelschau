@@ -10,7 +10,7 @@ import { Bottom, Inspector } from './Panels'
 import { Library } from './Library'
 import { Review } from './Review'
 import { type Detection, detectText } from './fileFormat'
-import { ImportReport, type ImportRow, type WirevizImport } from './ImportReport'
+import { ImportReport, type ImportRow, type WirevizExport, type WirevizImport, WirevizCopy } from './ImportReport'
 import { applyRouteFixes, routeFixes } from './routeFixes'
 import { Icon } from './Icons'
 import { PART_MIME, type Part, Parts } from './Parts'
@@ -23,7 +23,7 @@ import { type Paper, formboard } from './formboard'
 import { archiveFiles, download, projectStem, slug, toYaml, useDocStore, useEngine } from './store'
 import { zip } from './zip'
 
-const CUT_COLS = ['wire', 'signal', 'color', 'awg', 'cable', 'from', 'to', 'length_mm', 'cut_mm', 'route', 'from_terminal', 'to_terminal'] as const
+const CUT_COLS = ['wire', 'signal', 'color', 'awg', 'mm2', 'cable', 'from', 'to', 'length_mm', 'cut_mm', 'route', 'from_terminal', 'to_terminal'] as const
 const cell = (v: unknown) => { const s = v == null ? '' : String(v); return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s }
 const message = (error: unknown) => String(error).trim().split('\n').at(-1)?.replace(/^(?:ValueError|Error): /, '') ?? 'Could not process networks.'
 
@@ -90,6 +90,8 @@ export function App() {
   const [imported, setImported] = useState<ImportRow[] | null>(null)   // chosen files, shown before any is opened
   const fixes = useMemo(() => (engine.stale ? [] : routeFixes(doc, engine.report)), [doc, engine.report, engine.stale])
   const [busy, setBusy] = useState('')
+  // a WireViz copy of the design, written and waiting to be saved
+  const [wirevizCopy, setWirevizCopy] = useState<WirevizExport | null>(null)
   // say so once for each harness that has cables routed off their own run, not on every edit
   const told = useRef(new Set<string>())
   useEffect(() => {
@@ -404,6 +406,7 @@ export function App() {
       if (summary) { if (e.key === 'Escape') setSummary(null); return }
       if (review) { if (e.key === 'Escape') setReview(false); return }
       if (imported) { if (e.key === 'Escape') setImported(null); return }
+      if (wirevizCopy) { if (e.key === 'Escape') setWirevizCopy(null); return }
       if (library || help) {
         if (e.key === 'Escape') { setLibrary(false); setHelp(false) }
         return
@@ -569,6 +572,23 @@ export function App() {
       engine.report.issues.some(i => i.level === 'error') ? 'The design has errors: every sheet is stamped NOT FOR MANUFACTURE.' : ''].filter(Boolean).join(' '))
   }
 
+  // A copy of the design as a WireViz file: the engine writes it, and says what it leaves out first.
+  const exportWireviz = async () => {
+    if (engine.state !== 'ready') return say(engine.state === 'failed' ? 'A WireViz copy needs the checking engine, which could not start.' : 'The engine is still starting; try again in a moment.')
+    if (!engine.report || engine.stale) return say('Still checking the wiring. Try again when the check finishes.')
+    if (engine.report.issues.some(i => i.level === 'error')) return say('Resolve the errors in Problems before saving a WireViz copy.')
+    setBusy('Writing the WireViz copy…')
+    try {
+      const result = await engine.exportWireviz(doc)
+      if (result.text == null) return say(result.issues[0]?.message ?? 'The design could not be written as WireViz.')
+      setWirevizCopy(result)
+    } catch (err) {
+      say(`Could not write the WireViz copy: ${message(err)}`)
+    } finally {
+      setBusy('')
+    }
+  }
+
   const exportCsv = () => {
     if (engine.error || engine.state === 'failed') return say('The cut list is unavailable. Check Problems for details.')
     if (!engine.report || engine.stale) return say('Still checking the wiring. Try again when the check finishes.')
@@ -633,6 +653,7 @@ export function App() {
           { label: 'Open…', keys: 'Ctrl+O', run: () => file.current?.click() },
           { label: 'Save as YAML', keys: 'Ctrl+S', run: save },
           { label: `Save all ${store.all.length} harnesses (ZIP)`, run: saveAll },
+          { label: 'Save a WireViz copy…', run: () => void exportWireviz() },
           ...(networkAction ? [{ label: networkAction, run: networks }] : []),
           ...(fixes.length ? [{ label: `Review ${fixes.length} cable route${fixes.length > 1 ? 's' : ''}…`, run: () => setReview(true) }] : []),
           null,
@@ -658,7 +679,7 @@ export function App() {
           { label: 'Formboard 1:1, A3 sheets (ZIP)', run: () => exportFormboard('A3') },
           { label: 'Cut list (CSV)', run: exportCsv },
           { label: 'Bill of materials (CSV)', run: () => exportTable('bom', ['find', 'kind', 'item', 'maker', 'part', 'qty', 'unit', 'note'], 'bom', 'bill of materials') },
-          { label: 'Wire ends: terminals and strip lengths (CSV)', run: () => exportTable('ends', ['wire', 'end', 'at', 'signal', 'color', 'awg', 'terminal', 'seal', 'strip_mm', 'shared'], 'ends', 'wire ends table') },
+          { label: 'Wire ends: terminals and strip lengths (CSV)', run: () => exportTable('ends', ['wire', 'end', 'at', 'signal', 'color', 'awg', 'mm2', 'terminal', 'seal', 'strip_mm', 'shared'], 'ends', 'wire ends table') },
           { label: 'Labels to print (CSV)', run: () => exportTable('labels', ['label', 'text', 'kind', 'where', 'at_mm', 'part', 'maker'], 'labels', 'label list') },
           { label: 'Continuity test table (CSV)', run: () => exportTable('test_table', ['net', 'from', 'to', 'expect'], 'testtable', 'test table') },
         ]} />
@@ -772,6 +793,8 @@ export function App() {
       }} />}
       {imported && <ImportReport rows={imported} close={() => setImported(null)}
         open={docs => { setImported(null); openDocs(docs) }} />}
+      {wirevizCopy && <WirevizCopy result={wirevizCopy} name={doc.name} close={() => setWirevizCopy(null)}
+        save={() => { download(`${projectStem(doc)}.wireviz.yml`, wirevizCopy.text ?? '', 'text/yaml'); setWirevizCopy(null) }} />}
       {library && <Library doc={doc} commit={store.commit} onClose={() => setLibrary(false)} say={say} mine={mine} setMine={setMine} />}
     </div>
   )

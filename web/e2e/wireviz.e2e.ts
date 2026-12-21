@@ -74,11 +74,35 @@ test('a WireViz file that cannot be imported says why, and nothing changes', asy
 })
 
 test('without the engine a WireViz file cannot be opened, and says so', async ({ page }) => {
-  await page.route('**/cdn.jsdelivr.net/**', route => route.abort())
+  await page.route('**/pyodide/**', route => route.abort())
   await page.goto('/')
   await expect(page.getByText('Engine unavailable')).toBeVisible({ timeout: 20_000 })
   await choose(page, 'formats/wireviz.yml')
   await expect(dialog(page)).toContainText('Cannot be opened')
   await expect(dialog(page)).toContainText('Engine unavailable')
   await expect(dialog(page).getByRole('button', { name: /^Open/ })).toHaveCount(0)
+})
+
+test('a WireViz copy says what it leaves out, saves as a new file, and opens again', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Load the demo' }).click()
+  await expect(page.locator('.engine')).toHaveText('Checked', { timeout: 80_000 })
+  await page.getByRole('button', { name: 'File' }).click()
+  await page.getByRole('menuitem', { name: 'Save a WireViz copy…' }).click()
+  const copy = page.getByRole('dialog', { name: 'WireViz copy' })
+  await expect(copy).toContainText('A WireViz copy of Pico-Lock demo', ENGINE)
+  await expect(copy).toContainText('10 connectors, 2 cables, 10 bundles of loose wires, 20 wires')
+  await expect(copy).toContainText('The copy leaves out or changes:')
+  await expect(copy).toContainText('Written as connectors of style simple')
+  await expect(copy).toContainText('the printed labels')
+
+  const [file] = await Promise.all([page.waitForEvent('download'), copy.getByRole('button', { name: 'Save the copy' }).click()])
+  expect(file.suggestedFilename()).toBe('Pico_Lock_demo.wireviz.yml')
+  await expect(copy).toHaveCount(0)
+  await expect(page.getByLabel('Design name')).toHaveValue('Pico-Lock demo')     // the design is as it was
+
+  await page.locator('input[type=file]').setInputFiles(await file.path())
+  await expect(dialog(page)).toContainText('Ready to open', ENGINE)
+  await expect(dialog(page)).toContainText('WireViz harness')
+  await expect(dialog(page)).toContainText('20 wires')
 })

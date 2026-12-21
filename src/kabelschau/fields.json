@@ -1,0 +1,61 @@
+{
+  "$comment": [
+    "What each field of a Kabelschau file holds, read by the engine (reader.py) and the editor (yamlRead.ts) alike.",
+    "text: kept as written. number: read as a number when it is one, as written otherwise. flag: true/false, yes/no, on/off.",
+    "any: a field this table does not know; a plain value is a number, true/false or null only when it reads back the same.",
+    "[T]: a list of T (a single value counts as a list of one). {field: T}: a mapping; '*' covers keys not listed.",
+    "Other names are the definitions below. The sections of 'design' are also the fields the checks know (unknown-key)."
+  ],
+  "defs": {
+    "point": ["number"],
+    "terminal": {"part": "text", "awg": "number", "strip_mm": "number", "seal": "text", "maker": "text"},
+    "style": {
+      "id": "text", "model": "text", "family": "text", "category": "text", "pincount": "number", "maker": "text",
+      "part": "text", "terminal": "text", "terminals": ["terminal"], "seal": "text", "plug": "text", "mates": "text",
+      "strip_mm": "number", "prebuilt": "flag", "exit": "text", "image": "text", "thumb": "text", "image_size": "point",
+      "pin_at": {"*": "point"}, "signals": ["text"], "colors": ["text"], "note": "text", "gender": "text",
+      "pitch_mm": "number", "row_pitch_mm": "number", "rows": "number", "cables": ["text"], "cable_type": "text",
+      "wirings": [{"name": "text", "to": ["number"]}], "pairs": [["number"]], "shield_pins": ["number"]
+    }
+  },
+  "design": {
+    "kabelschau": "number", "kabelplot": "number", "name": "text",
+    "assembly": {"id": "text", "name": "text", "network": "text", "networks": ["text"]},
+    "meta": {"part_number": "text", "revision": "text", "author": "text", "date": "text", "notes": ["text"],
+             "length_tolerance": "text", "workmanship": "text"},
+    "allowance": {"per_end_mm": "number", "percent": "number"},
+    "styles": ["style"],
+    "connectors": [{"id": "text", "label": "text", "style": "text", "model": "text", "pincount": "number",
+                    "pos": "point", "exit": "text", "rot": "number", "flip": "flag"}],
+    "topology": {
+      "nodes": [{"id": "text", "pos": "point", "kind": "text"}],
+      "segments": [{"id": "text", "between": ["text"], "length_mm": "number", "covering": "text", "fold": "any",
+                    "fold_hint": "text", "network": "text"}]
+    },
+    "splices": [{"id": "text", "at": "text", "label": "text"}],
+    "cables": [{"id": "text", "type": "text", "shield": "flag", "twisted": "flag", "pair": "flag", "part": "text",
+                "maker": "text"}],
+    "wires": [{"id": "text", "from": "text", "to": "text", "signal": "text", "color": "text", "awg": "number",
+               "mm2": "number", "cable": "text", "core": "any", "via": ["text"], "extra_mm": "number",
+               "from_terminal": "text", "to_terminal": "text", "label": "text", "stripe": "text", "twist": "any",
+               "network": "text"}],
+    "labels": [{"id": "text", "text": "text", "where": "text", "at_mm": "number", "kind": "text", "part": "text",
+                "maker": "text"}],
+    "parts": [{"item": "text", "part": "text", "maker": "text", "qty": "number", "unit": "text", "note": "text"}]
+  },
+  "library": {"styles": ["style"]},
+  "cables-v1": {
+    "name": "text",
+    "styles": ["style"],
+    "types": [{"name": "text", "spec": "text"}],
+    "connectors": [{"id": "text", "designator": "text", "style_ref": "text"}],
+    "cables": [{
+      "id": "text", "name": "text", "type": "text", "length_mm": "number", "awg": "number", "color": "text",
+      "label": "text", "status": "text", "at": "text", "shield": "flag", "twisted": "flag", "fold": "any",
+      "from": {"system": "text", "connector": "text", "cref": "text", "node": "text", "pin": "any", "label": "text"},
+      "to": {"system": "text", "connector": "text", "cref": "text", "node": "text", "pin": "any", "label": "text"},
+      "wires": [{"from_pin": "any", "to_pin": "any", "color": "text", "label": "text", "signal": "text",
+                 "awg": "number"}]
+    }]
+  }
+}

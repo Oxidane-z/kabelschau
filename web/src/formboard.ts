@@ -265,12 +265,12 @@ export function board(source: Doc, report: Report | null): Board | null {
     const t = flat ? corner(0, DEPTH + 2) : corner(0, DEPTH + (dir[1] > 0 ? 5 : 3))
     out.push(text(t[0], t[1] + (flat ? 1 : 0), name, 3, `font-weight="700" text-anchor="${flat ? (dir[0] > 0 ? 'start' : 'end') : 'middle'}"`))
     // the table: one row per wire end, and the empty cavities of a small housing
-    const rows: string[][] = [['PIN', 'WIRE', 'COLOUR', 'AWG', 'SIGNAL', 'TO', 'TERMINAL']]
+    const rows: string[][] = [['PIN', 'WIRE', 'COLOUR', 'SIZE', 'SIGNAL', 'TO', 'TERMINAL']]
     for (const pin of pins) {
       const mine = here.filter(e => e.at === `${c.id}.${pin}`)
       for (const e of mine) {
         const w = doc.wires.find(x => x.id === e.wire)
-        rows.push([pin, e.wire, e.color, String(e.awg), e.signal, (e.end === 'from' ? w?.to : w?.from) ?? '', e.terminal])
+        rows.push([pin, e.wire, e.color, e.awg != null ? String(e.awg) : e.mm2 != null ? `${e.mm2} mm²` : '', e.signal, (e.end === 'from' ? w?.to : w?.from) ?? '', e.terminal])
       }
       if (!mine.length && pins.length <= 16) rows.push([pin, '–', '', '', '', 'empty', ''])
     }

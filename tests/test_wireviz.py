@@ -16,7 +16,7 @@ def run(text: str, name: str = "t") -> dict:
 
 def ok(text: str) -> dict:
     r = run(text)
-    errors = [i for i in r["issues"] if i["severity"] == "error"]
+    errors = [i for i in r["issues"] if i["level"] == "error"]
     assert not errors, errors
     return r
 
@@ -24,12 +24,12 @@ def ok(text: str) -> dict:
 def refused(text: str, code: str) -> dict:
     r = run(text)
     assert r["document"] is None and r["sourceMap"] == {}
-    assert code in [i["code"] for i in r["issues"] if i["severity"] == "error"], r["issues"]
+    assert code in [i["code"] for i in r["issues"] if i["level"] == "error"], r["issues"]
     return r
 
 
-def codes(r: dict, severity: str = "warning") -> set:
-    return {i["code"] for i in r["issues"] if i["severity"] == severity}
+def codes(r: dict, level: str = "warning") -> set:
+    return {i["code"] for i in r["issues"] if i["level"] == level}
 
 
 def wires(r: dict) -> dict:
@@ -105,7 +105,7 @@ def test_a_gauge_is_kept_in_its_own_unit(gauge, unit, field, value):
     w = r["document"]["wires"][0]
     assert w[field] == value and ({"awg", "mm2"} - {field}).isdisjoint(w)
     row = Design(r["document"]).cut_list()[0]
-    assert row["awg"] == (value if field == "awg" else "%s mm²" % value)
+    assert (row["awg"], row["mm2"]) == ((value, None) if field == "awg" else (None, value))
 
 
 def test_pins_are_found_by_label_and_the_same_label_twice_names_no_pin():
@@ -158,7 +158,7 @@ def test_a_shield_joined_at_both_ends_is_a_wire_of_its_cable_and_at_one_end_is_n
           - [{A: [1, 2, 3]}, {W1: [1, 2, s]}, {B: [1, 2, 3]}]
     """)
     s = wires(r)["W1-s"]
-    assert (s["from"], s["to"], s["cable"]) == ("A.3", "B.3", "W1") and "core" not in s and "color" not in s
+    assert (s["from"], s["to"], s["cable"]) == ("A.3", "B.3", "W1") and s["core"] == "s" and "color" not in s
     assert r["document"]["cables"][0]["shield"] is True and "shield" in codes(r)
     one = ok("""
         connectors: {A: {pincount: 3}, B: {pincount: 3}}
@@ -302,7 +302,7 @@ def test_metadata_title_and_part_number_are_kept_and_drawing_settings_are_report
     """)
     doc = r["document"]
     assert doc["name"] == "Sensor loom" and doc["meta"] == {"part_number": "HAR-001", "notes": ["Keep dry"]}
-    notes = {(i["code"], i["path"]): i["refs"] for i in r["issues"]}
+    notes = {(i["code"], i["where"]): i["refs"] for i in r["issues"]}
     assert notes[("appearance", "options")] == ["bgcolor", "color_mode"]
     assert notes[("appearance", "connectors")] == ["A"] and notes[("appearance", "cables")] == ["W1"]
     assert notes[("not-kept", "metadata.authors")] == ["authors"]
@@ -394,6 +394,6 @@ def test_every_issue_says_what_and_where():
         connections: [[{A: [1, 2]}, {W1: [1, 2]}, {B: [1, 2]}], [{A: 1}, {W1: s}]]
     """)
     for i in r["issues"]:
-        assert set(i) == {"severity", "code", "path", "message", "refs"}
-        assert i["severity"] in ("error", "warning") and i["code"] and i["message"]
+        assert set(i) == {"level", "code", "where", "message", "refs"}
+        assert i["level"] in ("error", "warning") and i["code"] and i["message"]
     assert r["document"] is not None

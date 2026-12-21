@@ -24,7 +24,7 @@ def _write_text(path: Path, text: str) -> None:
 _V1, _V2 = "kabelschau-1", "kabelschau-2"
 _OTHER = {_V1: "a format 1 cable list: convert it first with 'kabelschau convert'",
           "wireviz": "a WireViz harness: open it in the editor, which imports it "
-                     "(from Python: kabelschau.wireviz.import_wireviz)",
+                     "(from Python: kabelschau.wireviz.import_wireviz; export_wireviz writes one)",
           _V2: "a format 2 design, and this command reads format 1 cable lists"}
 
 
@@ -37,7 +37,7 @@ def _read(path, want: str):
         return found["data"]
     if found["status"] == "supported":
         raise ValueError("%s is %s" % (path, _OTHER[found["format"]]))
-    raise ValueError("%s: %s" % (path, next(i for i in found["issues"] if i["severity"] == "error")["message"]))
+    raise ValueError("%s: %s" % (path, next(i for i in found["issues"] if i["level"] == "error")["message"]))
 
 
 def _theme(args) -> dict | None:
@@ -103,7 +103,7 @@ def _cmd_check(args) -> int:
     return 1 if d.errors else 0
 
 
-_CUT_COLS = ("wire", "signal", "color", "awg", "cable", "from", "to", "length_mm", "cut_mm", "route",
+_CUT_COLS = ("wire", "signal", "color", "awg", "mm2", "cable", "from", "to", "length_mm", "cut_mm", "route",
              "from_terminal", "to_terminal")
 
 
@@ -129,8 +129,8 @@ def _cmd_cutlist(args) -> int:
     out = sys.stderr if not args.out else sys.stdout
     for t in d.cut_summary():
         note = "  (+%d of unknown length)" % t["unknown"] if t["unknown"] else ""
-        print("  AWG %-4s %-6s %3d wire(s)  %s mm%s"
-              % (t["awg"] or "?", t["color"] or "-", t["wires"], t["total_mm"], note), file=out)
+        print("  %-9s %-6s %3d wire(s)  %s mm%s"
+              % (t["gauge"] or "?", t["color"] or "-", t["wires"], t["total_mm"], note), file=out)
     return 0
 
 
@@ -159,7 +159,7 @@ def _table(args, cols, rows_of, what) -> int:
 
 _BOM_COLS = ("kind", "item", "maker", "part", "qty", "unit", "note")
 _TEST_COLS = ("net", "from", "to", "expect")
-_END_COLS = ("wire", "end", "at", "signal", "color", "awg", "terminal", "seal", "strip_mm", "shared")
+_END_COLS = ("wire", "end", "at", "signal", "color", "awg", "mm2", "terminal", "seal", "strip_mm", "shared")
 
 
 def _cmd_bom(args) -> int:
@@ -190,10 +190,11 @@ def _cmd_convert(args) -> int:
     import yaml
     from .assembly import split_networks
     from .convert import v1_to_v2
+    from .reader import load as read
     src = Path(args.harness)
     doc = _read(src, _V1)
     lib = Path(args.connectors) if args.connectors else src.parent / "connectors.yaml"
-    styles = (yaml.safe_load(lib.read_text(encoding="utf-8")) or {}).get("styles") if lib.exists() else None
+    styles = (read(lib.read_text(encoding="utf-8"), "library") or {}).get("styles") if lib.exists() else None
     v2 = v1_to_v2(doc, styles, args.name or src.stem)
     if args.split_dir:
         parts = split_networks(v2)
@@ -236,7 +237,8 @@ def _cmd_summary(args) -> int:
             writer.writeheader()
             for row in networks:
                 for cut in row["cuts"]:
-                    writer.writerow(dict(cut, network=row["network"]))
+                    writer.writerow({"network": row["network"],
+                                     **{k: "" if cut[k] is None else cut[k] for k in _CUT_COLS}})
     if args.against:
         from .assembly import compare
         diff = compare(_read(args.against, _V2), [_read(p, _V2) for p in files])

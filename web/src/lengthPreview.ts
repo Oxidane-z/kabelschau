@@ -65,6 +65,7 @@ export function lengthPreview(source: Doc, load: Report['segment_load'] = {}, be
     const translate = <T extends { id: string; pos?: Pos }>(item: T) =>
       ({ ...item, pos: add(item.pos ?? zero, shift.get(item.id) ?? zero) })
     doc = packComponents({ ...doc, connectors: doc.connectors.map(translate), topology: {
+      ...doc.topology,
       nodes: doc.topology.nodes.map(translate),
       segments: doc.topology.segments.map(s => s.fold
         ? { ...s, fold: add(s.fold, folds.get(s.id) ?? shift.get(s.between[0]) ?? zero) } : s),

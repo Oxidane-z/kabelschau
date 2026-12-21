@@ -215,7 +215,7 @@ def test_cli_check_and_cutlist(tmp_path, capsys):
     assert "0 error(s), 0 warning(s)" in capsys.readouterr().out
     out = tmp_path / "cut.csv"
     assert main(["cutlist", str(DEMO), "-o", str(out)]) == 0
-    assert out.read_text(encoding="utf-8").splitlines()[1] == "W1,5V,RD,26,,J1.1,J2.1,230,230,S1 > S2,,"
+    assert out.read_text(encoding="utf-8").splitlines()[1] == "W1,5V,RD,26,,,J1.1,J2.1,230,230,S1 > S2,,"
     bad = tmp_path / "bad.yaml"
     bad.write_text(yaml.safe_dump(_doc(wires=[{"from": "J9.1", "to": "J2.1"}])), encoding="utf-8")
     assert main(["check", str(bad)]) == 1 and main(["cutlist", str(bad)]) == 1
@@ -400,8 +400,8 @@ def test_each_pin_takes_the_terminal_for_its_gauge():
     ends = d.ends()
     assert len(ends) == 2 * len(d.wires)
     row = next(e for e in ends if e["wire"] == "W3" and e["end"] == "from")
-    assert row == {"wire": "W3", "end": "from", "at": "A.2", "signal": "", "color": "", "awg": 28,
-                   "terminal": "T-HEAVY", "seal": "SEAL-9", "strip_mm": 2, "shared": "W2"}
+    assert row == {"wire": "W3", "end": "from", "at": "A.2", "signal": "", "color": "", "awg": 28, "mm2": None,
+                   "gauge": "AWG 28", "terminal": "T-HEAVY", "seal": "SEAL-9", "strip_mm": 2, "shared": "W2"}
     bom = {(r["kind"], r["item"]): r["qty"] for r in d.bom()}
     assert bom[("terminal", "T-FINE")] == 3 and bom[("terminal", "T-HEAVY")] == 2    # one to a pin
     assert bom[("seal", "SEAL-9")] == 2
@@ -443,8 +443,8 @@ def test_one_terminal_for_the_whole_style_still_works_and_prebuilt_ends_are_left
     path.write_text(yaml.safe_dump(_ends_doc()), encoding="utf-8")
     assert main(["ends", str(path)]) == 0
     out = capsys.readouterr().out.splitlines()
-    assert out[0] == "wire,end,at,signal,color,awg,terminal,seal,strip_mm,shared"
-    assert out[1] == "W1,from,A.1,,,28,T-FINE,,1.5,"
+    assert out[0] == "wire,end,at,signal,color,awg,mm2,terminal,seal,strip_mm,shared"
+    assert out[1] == "W1,from,A.1,,,28,,T-FINE,,1.5,"
 
 
 def _label_doc(labels):
@@ -576,7 +576,8 @@ def test_a_wire_size_in_mm2_is_kept_as_mm2_and_cores_are_one_wire_each():
                      {"from": "A.3", "to": "B.3", "mm2": 0.75, "color": "BU"}]}
     d = Design(doc)
     assert not d.issues
-    assert [r["awg"] for r in d.cut_list()] == ["0.5 mm²", "0.5 mm²", "0.75 mm²"]
+    assert [(r["awg"], r["mm2"], r["gauge"]) for r in d.cut_list()] == \
+        [(None, 0.5, "0.5 mm²"), (None, 0.5, "0.5 mm²"), (None, 0.75, "0.75 mm²")]
     bom = {(r["kind"], r["item"]): r for r in d.bom()}
     assert bom[("wire", "0.75 mm² BU")]["qty"] == 100
     assert (bom[("cable", "2 x 0.5 mm2")]["maker"], bom[("cable", "2 x 0.5 mm2")]["part"]) == ("Lapp", "LC-2")
@@ -586,3 +587,81 @@ def test_a_wire_size_in_mm2_is_kept_as_mm2_and_cores_are_one_wire_each():
     got = sorted((i.level, i.code, i.where) for i in Design(bad).issues if i.code.startswith("bad-"))
     assert got == [("error", "bad-core", "W2"), ("error", "bad-gauge", "W1"), ("error", "bad-mm2", "W3"),
                    ("warning", "bad-core", "W3")]
+
+
+def test_a_wire_sized_in_mm2_gets_its_terminal_and_bundle_size():
+    doc = _ends_doc()
+    doc["wires"] = [{"from": "A.1", "to": "B.1", "mm2": 0.08}, {"from": "A.2", "to": "B.2", "mm2": 0.14},
+                    {"from": "A.3", "to": "B.3", "mm2": 2.5}]
+    d = Design(doc)
+    pins = d.pin_terminals()
+    # 0.08 mm² is AWG 28, 0.14 mm² lies between AWG 26 and 25, too thick for the fine terminal and
+    # too thin for the heavy one by AWG number, yet within the heavy one's range by cross-section
+    assert pins["A.1"]["part"] == "T-FINE" and pins["A.2"]["part"] == "T-HEAVY" and pins["A.3"]["part"] == ""
+    assert [(i.code, i.where) for i in d.errors if i.code == "no-terminal-for-gauge"] == [("no-terminal-for-gauge", "A.3"),
+                                                                                         ("no-terminal-for-gauge", "B.3")]
+    assert "2.5 mm²" in next(i.message for i in d.errors if i.where == "A.3")
+    assert not [i for i in d.warnings if i.code == "terminal-needs-gauge"]
+    # a bundle of mm² wires is sized from their cross-sections, not as 1 mm wires
+    one = Design({"kabelschau": 2, "connectors": [{"id": "A", "model": "x", "pincount": 1},
+                                                  {"id": "B", "model": "x", "pincount": 1}],
+                  "topology": {"segments": [{"id": "S1", "between": ["A", "B"], "length_mm": 10}]},
+                  "wires": [{"from": "A.1", "to": "B.1", "mm2": 6}]})
+    assert one.segment_info()["S1"]["diameter_mm"] == 4.7
+
+
+def test_core_s_is_the_shield_of_a_cable():
+    def issues(cable, *cores):
+        d = Design({"kabelschau": 2, "connectors": [{"id": "A", "model": "x", "pincount": 3},
+                                                    {"id": "B", "model": "x", "pincount": 3}],
+                    "topology": {"segments": [{"id": "S1", "between": ["A", "B"], "length_mm": 10}]},
+                    "cables": [cable],
+                    "wires": [{"from": "A.%d" % (i + 1), "to": "B.%d" % (i + 1), "cable": "C1", "core": c,
+                               "awg": 24, "color": "BK"} for i, c in enumerate(cores)]})
+        return [(i.level, i.where) for i in d.issues if i.code == "bad-core"]
+    assert issues({"id": "C1", "shield": True}, 1, "s") == []
+    assert issues({"id": "C1"}, 1, "s") == [("warning", "W2")]
+    assert issues({"id": "C1", "shield": True}, "s", "s") == [("error", "W2")]
+    assert issues({"id": "C1", "shield": True}, "x") == [("error", "W1")]
+
+
+def _loop(lengths, via=None):
+    """A to B two ways: over N1, and over N2."""
+    a, b, c, e = lengths
+    wire = {"id": "W1", "from": "A.1", "to": "B.1", "awg": 24, "color": "BK"}
+    if via:
+        wire["via"] = via
+    return Design({"kabelschau": 2, "connectors": [{"id": "A", "model": "x", "pincount": 1},
+                                                   {"id": "B", "model": "x", "pincount": 1}],
+                   "topology": {"nodes": [{"id": "N1"}, {"id": "N2"}],
+                                "segments": [{"id": "S1", "between": ["A", "N1"], "length_mm": a},
+                                             {"id": "S2", "between": ["N1", "B"], "length_mm": b},
+                                             {"id": "S3", "between": ["A", "N2"], "length_mm": c},
+                                             {"id": "S4", "between": ["N2", "B"], "length_mm": e}]},
+                   "wires": [wire]})
+
+
+def test_a_wire_that_could_run_more_than_one_way_is_reported():
+    def why(d):
+        return [i.message for i in d.warnings if i.code == "ambiguous-route"]
+    assert why(_loop((10, 10, 30, 30))) == []                      # one way is shorter
+    tie = why(_loop((10, 20, 15, 15)))
+    assert len(tie) == 1 and "each as short" in tie[0] and "S1 > S2" in tie[0]
+    assert "no length" in why(_loop((10, None, 30, 30)))[0]        # its own way may be longer
+    assert "no length" in why(_loop((10, 10, 5, None)))[0]         # the other way may be shorter
+    assert why(_loop((10, 10, 3, None))) != [] and why(_loop((10, 10, 30, None))) == []
+    assert why(_loop((10, 20, 15, 15), via=["N2"])) == []           # the via decides
+    assert _loop((10, 20, 15, 15), via=["N2"]).cut_list()[0]["route"] == "S3 > S4"
+
+
+def test_two_runs_between_the_same_ends_are_a_loop_and_a_tree_has_none():
+    d = Design({"kabelschau": 2, "connectors": [{"id": "A", "model": "x", "pincount": 1},
+                                                {"id": "B", "model": "x", "pincount": 1}],
+                "topology": {"nodes": [{"id": "N"}],
+                             "segments": [{"id": "S1", "between": ["A", "N"], "length_mm": 10},
+                                          {"id": "S2", "between": ["N", "B"], "length_mm": 10},
+                                          {"id": "S3", "between": ["N", "B"], "length_mm": 10}]},
+                "wires": [{"id": "W1", "from": "A.1", "to": "B.1", "awg": 24, "color": "BK"}]})
+    assert d._loop_segments() == {"S2", "S3"}
+    assert [i.where for i in d.warnings if i.code == "ambiguous-route"] == ["W1"]
+    assert Design.load(DEMO)._loop_segments() == set()

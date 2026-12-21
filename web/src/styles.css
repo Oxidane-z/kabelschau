@@ -439,6 +439,9 @@ details.more h4 { display: none; }
 .import-report ul.notes { margin: 4px 0 0; padding-left: 16px; font-size: 12.5px; max-width: 62ch; }
 .import-report ul.notes:empty { display: none; }
 .import-report ul.notes li { margin: 2px 0; }
+.import-report .assembly-scroll > p { margin: 0 0 6px; }
+.import-report .assembly-scroll > p.counts { color: var(--ink); }
+.import-report .assembly-scroll > ul.notes { max-width: 72ch; }
 .fd .network-action { margin: 6px 12px; color: var(--accent); background: var(--accent-soft); justify-content: center; }
 .wire-fade path { stroke-linecap: butt; }
 

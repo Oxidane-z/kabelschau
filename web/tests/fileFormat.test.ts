@@ -8,7 +8,7 @@ import { normalize } from '../src/doc'
 const DIR = new URL('../../tests/fixtures/formats/', import.meta.url)
 // read as Node reads text, keeping a byte order mark, to show that detectText ignores it
 const text = (name: string) => readFileSync(new URL(name, DIR), 'utf8')
-type Want = { format: string | null; status: string; codes: string[]; path?: string }
+type Want = { format: string | null; status: string; codes: string[]; where?: string }
 const EXPECTED = Object.fromEntries(Object.entries(JSON.parse(text('expected.json')) as Record<string, Want>)
   .filter(([k]) => !k.startsWith('_')))
 
@@ -22,14 +22,14 @@ describe('shared fixtures', () => {
       const got = detectText(text(name))
       expect([got.format, got.status]).toEqual([want.format, want.status])
       expect(got.issues.map(i => i.code)).toEqual(want.codes)
-      if (want.path !== undefined) expect(got.issues[0].path).toBe(want.path)
+      if (want.where !== undefined) expect(got.issues[0].where).toBe(want.where)
       for (const issue of got.issues) {
-        expect(Object.keys(issue).sort()).toEqual(['code', 'message', 'path', 'severity'])
-        expect(['error', 'warning']).toContain(issue.severity)
+        expect(Object.keys(issue).sort()).toEqual(['code', 'level', 'message', 'where'])
+        expect(['error', 'warning']).toContain(issue.level)
       }
       expect(got.label).toBeTruthy()
       expect(got.status === 'supported').toBe(['kabelschau-1', 'kabelschau-2', 'wireviz'].includes(got.format ?? ''))
-      if (got.status !== 'supported') expect(got.issues.some(i => i.severity === 'error')).toBe(true)
+      if (got.status !== 'supported') expect(got.issues.some(i => i.level === 'error')).toBe(true)
     })
   }
 })

@@ -42,6 +42,19 @@ cut list. `examples/branch-demo/harness.yaml` is a complete example.
 
 ## Rules
 
+**How values are read.** Every value is read as the text it is written as, and then by what its
+field holds (`src/kabelschau/fields.json`, which the command line and the editor both read), so a
+file means the same in both. Ids, part numbers, signals and wire ends stay text exactly as written:
+`part: 0123` keeps its zero, `from: J1.10` is pin 10, `signal: ON` is ON. A number field (lengths,
+gauges, pin counts) is a number when it reads as one; a flag (`shield`, `twisted`, `prebuilt`) takes
+`true`/`false`, `yes`/`no` or `on`/`off`. A field of your own keeps its text unless it reads back the
+same as a number, true/false or null. A key given twice in one mapping is refused; `<<: *anchor`
+merges another mapping in. A wire end that is not text (data handed in as JSON) is `bad-endpoint`.
+
+**Your own fields and sections.** Fields the format does not know are kept on every item, and
+sections it does not know (a revision log, notes) are kept too: the editor writes them back after
+the known sections. Start them with `x-` to be safe from the `unknown-key` check.
+
 **Positions.** The editor stores where each connector and node sits on its canvas as `pos: [x, y]`.
 It is layout only; nothing is computed from it, and a file without positions is laid out on opening.
 
@@ -72,13 +85,15 @@ short form of a list with one entry for every gauge. A wire can name its own wit
 or `to_terminal`. Pins of a `prebuilt` style get none.
 
 **Wire size.** A wire's size is `awg`, or `mm2` (its cross-section in mm²), not both. A size in mm²
-is not converted: the cut list shows it as `0.5 mm²`, and the bill of materials counts that wire by
-it. Terminals are chosen by AWG, so on a connector with several terminals a wire given in mm²
-needs its terminal named (`from_terminal`, `to_terminal`). Crimp areas use mm² directly.
+is kept as mm², never rounded to an AWG: the cut list, the wire ends and the totals carry `awg` and
+`mm2` as numbers (one of them empty) and `gauge` as text (`AWG 24`, `0.5 mm²`), and the bill of
+materials counts the wire by it. A terminal listed for AWG 22 to 26 takes any wire whose
+cross-section lies between those of AWG 26 and AWG 22, so a wire given in mm² gets its terminal too.
+A bundle's diameter is estimated from each wire's AWG, or from its cross-section.
 
-**Cores.** A wire of a cable may say which core of it it is, `core: 3`, counted from 1, as a
-WireViz import does. Two wires of one cable cannot be the same core. A cable in `cables` may carry
-`maker` beside `part`.
+**Cores.** A wire of a cable may say which core of it it is, `core: 3`, counted from 1, or `core: s`
+for the cable's shield (drain), as WireViz writes them. Two wires of one cable cannot be the same
+core. A cable in `cables` may carry `maker` beside `part`.
 
 **Labels.** Top-level `labels` lists what is printed and stuck on the harness:
 
@@ -182,7 +197,9 @@ routes; wires whose `cable` names a run joining their two ends but which are rou
 (`cable-off-run`, see below); a wire without `awg` on a connector with several terminals to choose
 from (`terminal-needs-gauge`); wires that together are more copper than their shared terminal's
 thickest gauge (`double-crimp-area`); a label placed past the end of its segment or wire
-(`label-off-run`).
+(`label-off-run`); a wire with no `via` that could run more than one way between its ends, because
+another way is as short or a length on the way is missing (`ambiguous-route`). That happens only
+where runs form a loop, or two runs join the same ends; give the wire a `via`.
 
 ## Converting a point-to-point cable list
 
@@ -240,8 +257,9 @@ A design with no problems should be one that can be cut and bought. So, besides 
 - `bad-awg` (error): a wire's `awg` is not a number from 0 to 50.
 - `bad-mm2` (error): a wire's `mm2` is not a number above 0. `bad-gauge` (error): a wire has both
   `awg` and `mm2`.
-- `bad-core` (error): `core` is not a whole number from 1, or two wires of one cable are the same
-  core; a warning when the wire is in no cable.
+- `bad-core` (error): `core` is neither a whole number from 1 nor `s`, or two wires of one cable are
+  the same core; a warning when the wire is in no cable, or is core `s` of a cable not marked
+  `shield: true`.
 - `incomplete-wire` (warning): a wire has no `awg` or `mm2`, or no `color`. Wires of a pre-built cable
   assembly are left alone.
 - `unknown-color` (warning): `color` is neither a hex colour nor known codes (`RD`, or `RD/WH`

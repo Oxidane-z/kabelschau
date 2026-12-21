@@ -1,3 +1,4 @@
+import FIELDS from '../../src/kabelschau/fields.json'
 import { type Bounds, type Pose, BEND, LANE, distances, port, resample, route } from './routing'
 
 // The design document (format 2, see docs/format-v2.md) and the pure edits the editor makes to it.
@@ -53,7 +54,8 @@ export interface Doc {
   assembly?: { id: string; name: string; network: string; networks: string[] }
   styles: Style[]
   connectors: Connector[]
-  topology: { nodes: TNode[]; segments: Segment[] }
+  /** Any other keys a file's topology has are kept as they are. */
+  topology: { nodes: TNode[]; segments: Segment[]; [k: string]: unknown }
   splices: Splice[]
   wires: Wire[]
   cables?: Cable[]
@@ -64,6 +66,9 @@ export interface Doc {
   /** Extra lines for the bill of materials: ties, labels, tape. */
   parts?: { item?: string; part?: string; maker?: string; qty?: number; unit?: string; note?: string }[]
   labels?: Label[]
+  /** Sections of a file this editor does not know (notes of its own, a revision log): written back
+   *  after the known ones, and handed to the engine as the file has them. */
+  extra?: Record<string, unknown>
 }
 
 export type Sel =
@@ -73,9 +78,11 @@ export type Sel =
 // What the Python engine derives from a Doc (Design.report()).
 export interface Issue { level: 'error' | 'warning'; code: string; where: string; message: string }
 export interface Net { name: string; pins: string[]; splices: string[]; wires: string[]; signals: string[] }
-export interface CutRow { wire: string; signal: string; color: string; awg: number | string; cable: string; from: string; to: string; length_mm: number | null; cut_mm: number | null; route: string; from_terminal: string; to_terminal: string }
+/** A wire's size: `awg` and `mm2` as numbers (null where not given), and `gauge` as text, such as AWG 24 or 0.5 mm². */
+export interface Gauge { awg: number | null; mm2: number | null; gauge: string }
+export interface CutRow extends Gauge { wire: string; signal: string; color: string; cable: string; from: string; to: string; length_mm: number | null; cut_mm: number | null; route: string; from_terminal: string; to_terminal: string }
 /** What to do to one end of a wire. `at` is its pin or splice; `shared` the other wires in the same terminal. */
-export interface EndRow { wire: string; end: 'from' | 'to'; at: string; signal: string; color: string; awg: number | string; terminal: string; seal: string; strip_mm: number | null; shared: string }
+export interface EndRow extends Gauge { wire: string; end: 'from' | 'to'; at: string; signal: string; color: string; terminal: string; seal: string; strip_mm: number | null; shared: string }
 /** A label as printed: its text filled in, and where it sits along its segment or wire. */
 export interface LabelRow { label: string; text: string; kind: string; where: string; at_mm: number | null; run_mm: number | null; part: string; maker: string }
 export interface Report {
@@ -85,7 +92,7 @@ export interface Report {
   segment_load: Record<string, string[]>
   double_crimps: Record<string, string[]>
   cut_list: CutRow[]
-  cut_summary: { awg: number | string; color: string; wires: number; total_mm: number; unknown: number }[]
+  cut_summary: (Gauge & { color: string; wires: number; total_mm: number; unknown: number })[]
   segments: Record<string, { wires: number; diameter_mm: number; min_bend_mm: number }>
   coverings: { covering: string; segments: string[]; total_mm: number; unknown: number }[]
   cables: { cable: string; type: string; shield: boolean; twisted: boolean; wires: string[]; length_mm: number | null; cut_mm: number | null }[]
@@ -781,7 +788,7 @@ export function moveBy(doc: Doc, ids: string[], dx: number, dy: number): Doc {
     set.has(x.id) ? { ...x, pos: [Math.round((x.pos?.[0] ?? 0) + dx), Math.round((x.pos?.[1] ?? 0) + dy)] } : x
   const segments = doc.topology.segments.map(s => s.fold && s.between.every(id => set.has(id))
     ? { ...s, fold: [s.fold[0] + Math.round(dx), s.fold[1] + Math.round(dy)] as Pos } : s)
-  return { ...doc, connectors: doc.connectors.map(shift), topology: { nodes: doc.topology.nodes.map(shift), segments } }
+  return { ...doc, connectors: doc.connectors.map(shift), topology: { ...doc.topology, nodes: doc.topology.nodes.map(shift), segments } }
 }
 
 /** Copy connectors and branch nodes, with the segments that run between two of them, shifted by
@@ -923,6 +930,7 @@ function removeOnly(doc: Doc, sel: NonNullable<Sel>): Doc {
         ...doc,
         connectors: doc.connectors.filter(c => c.id !== sel.id),
         topology: {
+          ...doc.topology,
           nodes: doc.topology.nodes.filter(n => n.id !== sel.id),
           segments: doc.topology.segments.filter(s => !s.between.includes(sel.id)),
         },
@@ -942,6 +950,8 @@ export function normalize(raw: unknown): Doc {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
   const topo = (r.topology && typeof r.topology === 'object' ? r.topology : {}) as Record<string, unknown>
   const pendingFolds = new Map<string, FoldHint>()
+  const { nodes: _n, segments: _s, ...topoExtra } = topo
+  const extra = Object.fromEntries(Object.entries(r).filter(([k]) => !Object.hasOwn(FIELDS.design, k)))
   const assembly = r.assembly as Doc['assembly']
   if (assembly != null && (typeof assembly.id !== 'string' || !assembly.id || typeof assembly.name !== 'string'
     || !Array.isArray(assembly.networks) || !assembly.networks.every(n => typeof n === 'string')
@@ -953,6 +963,7 @@ export function normalize(raw: unknown): Doc {
     styles: list(r.styles) as Style[],
     connectors: list(r.connectors).map(c => ({ ...c, id: String(c.id) })) as Connector[],
     topology: {
+      ...topoExtra,
       nodes: list(topo.nodes).map(n => ({ ...n, id: String(n.id) })) as TNode[],
       // ids default by position, exactly as the Python model numbers them
       segments: list(topo.segments).map(({ fold, fold_hint, ...s }, i) => {
@@ -976,6 +987,7 @@ export function normalize(raw: unknown): Doc {
     ...(list(r.parts).length ? { parts: list(r.parts) as Doc['parts'] } : {}),
     // ids default by position, as the engine numbers them
     ...(list(r.labels).length ? { labels: list(r.labels).map((l, i) => ({ ...l, id: String(l.id ?? `L${i + 1}`), text: String(l.text ?? ''), where: String(l.where ?? '') })) as Label[] } : {}),
+    ...(Object.keys(extra).length ? { extra } : {}),
   }
   const placed = [...doc.connectors, ...doc.topology.nodes].every(x => Array.isArray(x.pos) && x.pos.length === 2)
   // files from before connectors had an exit direction: turn each towards its first run

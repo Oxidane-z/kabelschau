@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import yaml from 'js-yaml'
 import { type Doc, type Report, normalize } from './doc'
+import { load } from './yamlRead'
+import type { WirevizExport } from './ImportReport'
 import { type Hist, type Project, addDoc, duplicateDoc, edit, moveDoc, newId, projectOf, removeDoc, selectDoc } from './project'
 
 // The project was first called KabelPlot: carry over what a browser kept under that name
@@ -177,17 +179,20 @@ export function useEngine(doc: Doc) {
   const draw = (d: Doc) => request(forEngine(d))
   const task = async <T>(op: 'convert' | 'split' | 'summary' | 'compare' | 'import-wireviz', data: unknown): Promise<T> =>
     JSON.parse(await request(JSON.stringify(data), op))
+  /** The design as a WireViz file (src/kabelschau/wireviz.py export_wireviz), with what it leaves out. */
+  const exportWireviz = async (d: Doc): Promise<WirevizExport> => JSON.parse(await request(forEngine(d), 'export-wireviz'))
 
-  return { state, error, report, stale, draw, task }
+  return { state, error, report, stale, draw, task, exportWireviz }
 }
 
 /** The document as the engine needs it: without the pictures, which it ignores and which are large. */
-const forEngine = (doc: Doc): string =>
+const forEngine = ({ extra, ...doc }: Doc): string =>
   JSON.stringify({
+    ...extra,
     ...doc,
     styles: doc.styles.map(({ image: _i, pin_at: _p, ...s }) => s),
     connectors: doc.connectors.map(({ pos, exit, rot, ...c }) => c),
-    topology: { nodes: doc.topology.nodes.map(({ pos, ...n }) => n), segments: doc.topology.segments.map(({ fold, ...s }) => s) },
+    topology: { ...doc.topology, nodes: doc.topology.nodes.map(({ pos, ...n }) => n), segments: doc.topology.segments.map(({ fold, ...s }) => s) },
   })
 
 // ---- files -----------------------------------------------------------------------------------
@@ -201,10 +206,12 @@ export function toYaml(doc: Doc): string {
           part('topology', 3), part('splices', 2), ...(doc.cables?.length ? [part('cables', 2)] : []),
           ...(doc.allowance && Object.keys(doc.allowance).length ? [part('allowance', 2)] : []),
           ...(doc.parts?.length ? [part('parts', 2)] : []), part('wires', 2),
-          ...(doc.labels?.length ? [part('labels', 2)] : [])].join('')
+          ...(doc.labels?.length ? [part('labels', 2)] : []),
+          ...(doc.extra && Object.keys(doc.extra).length
+            ? [yaml.dump(doc.extra, { flowLevel: 3, lineWidth: 160, noRefs: true })] : [])].join('')
 }
 
-export const fromYaml = (text: string): Doc => normalize(yaml.load(text))
+export const fromYaml = (text: string): Doc => normalize(load(text))
 
 export function download(name: string, text: string | Uint8Array, type = 'text/plain') {
   const a = document.createElement('a')

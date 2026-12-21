@@ -5,10 +5,11 @@
 // 'supported' files open as they always have. 'unsupported' ones are recognised and refused with
 // a message saying so, rather than opened as an empty harness. 'refused' covers empty, broken,
 // unrecognised and ambiguous files. The file name is never consulted.
-import yaml from 'js-yaml'
+import { parse, typed } from './yamlRead'
 
 export type FileFormat = 'kabelschau-2' | 'kabelschau-1' | 'wireviz' | 'kicad-pcb' | 'kicad-netlist' | 'kicad-sch'
-export interface FormatIssue { severity: 'error' | 'warning'; code: string; path: string; message: string }
+/** The same shape as the engine's issues: `where` names the section or field. */
+export interface FormatIssue { level: 'error' | 'warning'; code: string; where: string; message: string }
 export interface Detection {
   format: FileFormat | null
   status: 'supported' | 'unsupported' | 'refused'
@@ -34,8 +35,8 @@ const NAMES: Record<string, string> = { 'kabelschau-2': 'Kabelschau format 2', '
 const ROOTS: Record<string, FileFormat> = { kicad_pcb: 'kicad-pcb', kicad_sch: 'kicad-sch' }
 const TOKEN = /"(?:[^"\\]|\\[\s\S])*"|[()]|[^\s()"]+|"/g
 
-const issue = (code: string, message: string, path = '', severity: FormatIssue['severity'] = 'error'): FormatIssue =>
-  ({ severity, code, path, message })
+const issue = (code: string, message: string, where = '', level: FormatIssue['level'] = 'error'): FormatIssue =>
+  ({ level, code, where, message })
 
 function result(format: FileFormat | null, issues: FormatIssue[], data?: unknown): Detection {
   const label = LABELS[format ?? 'null']
@@ -52,15 +53,18 @@ const isMap = (v: unknown): v is Record<string, unknown> =>
 export function detectText(text: string): Detection {
   if (text.startsWith('\uFEFF')) text = text.slice(1)
   if (/^\s*\(/.test(text)) return detectSexpr(text)
-  let data: unknown
-  try { data = yaml.load(text) }
+  let raw: unknown
+  try { raw = parse(text) }
   catch (e) {
     const err = e as { reason?: string; mark?: { line: number; column: number }; message?: string }
     const reason = err.mark && err.reason ? `${err.reason} (line ${err.mark.line + 1}, column ${err.mark.column + 1})`
       : String(err.message ?? e).split('\n')[0]
     return result(null, [issue('parse-error', `Not valid YAML: ${reason}`)])
   }
-  return detectData(data)
+  const found = detectData(typed(raw, 'design'))
+  if (found.status === 'supported' && found.format !== 'kabelschau-2')
+    found.data = typed(raw, found.format === 'kabelschau-1' ? 'cables-v1' : 'any')
+  return found
 }
 
 const lineAt = (text: string, at: number) => text.slice(0, at).split('\n').length
@@ -102,7 +106,7 @@ function endpointCable(c: unknown): boolean {
   return ends.some(isMap) && ends.every(e => e == null || isMap(e))
 }
 
-/** The format of a YAML file already parsed with js-yaml. */
+/** The format of a YAML file already read (yamlRead.load: the same values as in Python). */
 export function detectData(data: unknown): Detection {
   if (data == null) return result(null, [issue('empty-file', 'The file is empty.')])
   if (!isMap(data)) return result(null, [issue('unknown-structure', `The top level is ${Array.isArray(data) ? 'a list' : 'a single value'}, not a mapping of sections.`)])

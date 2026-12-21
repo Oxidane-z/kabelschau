@@ -78,13 +78,13 @@ def load(path: str | Path, connectors: str | Path | None = None,
     Connector styles come from the file's own ``styles:`` list and/or a separate style library:
     ``connectors`` if given, else a ``connectors.yaml`` next to the harness file if one exists.
     Relative photo paths resolve against ``asset_root`` (default: the harness file's directory)."""
-    import yaml
+    from .reader import load as read
 
     path = Path(path)
-    doc = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    doc = read(path.read_text(encoding="utf-8"), "cables-v1") or {}
     lib = Path(connectors) if connectors is not None else path.parent / "connectors.yaml"
     if connectors is not None and not lib.exists():
         raise FileNotFoundError("connector library not found: %s" % lib)
-    lib_doc = (yaml.safe_load(lib.read_text(encoding="utf-8")) or {}) if lib.exists() else {}
+    lib_doc = (read(lib.read_text(encoding="utf-8"), "library") or {}) if lib.exists() else {}
     return from_dict(doc, styles=lib_doc.get("styles"),
                      asset_root=asset_root if asset_root is not None else path.parent)

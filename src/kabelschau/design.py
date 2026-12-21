@@ -21,11 +21,14 @@ the derived results they touch, ``warnings`` do not). See ``docs/format-v2.md`` 
 """
 from __future__ import annotations
 
+import json
 import re
 
 import heapq
 from dataclasses import dataclass
 from pathlib import Path
+
+from .reader import section_keys
 
 FORMAT_VERSION = 2
 LABEL_KINDS = ("flag", "sleeve", "wrap")
@@ -76,22 +79,10 @@ def _known_color(color) -> bool:
     return bool(parts) and all(p.upper() in COLOR_CODES for p in parts)
 
 
-# the fields of each section, to tell a misspelt one from a note of the user's own
-_KEYS = {
-    "top": ("kabelschau", "kabelplot", "name", "assembly", "styles", "connectors", "topology", "splices",
-            "wires", "cables", "allowance", "meta", "parts", "labels"),
-    "meta": ("part_number", "revision", "author", "date", "notes", "length_tolerance", "workmanship"),
-    "allowance": ("per_end_mm", "percent"),
-    "connectors": ("id", "label", "style", "model", "pincount", "pos", "exit", "rot", "flip"),
-    "nodes": ("id", "pos", "kind"),
-    "segments": ("id", "between", "length_mm", "covering", "fold", "fold_hint", "network"),
-    "splices": ("id", "at", "label"),
-    "wires": ("id", "from", "to", "signal", "color", "awg", "mm2", "cable", "core", "via", "extra_mm",
-              "from_terminal", "to_terminal", "label", "stripe", "twist", "network"),
-    "cables": ("id", "type", "shield", "twisted", "pair", "part", "maker"),
-    "labels": ("id", "text", "where", "at_mm", "kind", "part", "maker"),
-    "parts": ("item", "part", "maker", "qty", "unit", "note"),
-}
+# the fields of each section (fields.json, which the editor reads too), to tell a misspelt one from
+# a note of the user's own
+_KEYS = {s: section_keys(s) for s in ("top", "meta", "allowance", "connectors", "nodes", "segments",
+                                      "splices", "wires", "cables", "labels", "parts")}
 
 
 def wire_area_mm2(awg) -> float | None:
@@ -103,14 +94,25 @@ def wire_area_mm2(awg) -> float | None:
     return 0.012668 * 92 ** ((36 - n) / 19.5)
 
 
-def wire_gauge(w: dict):
-    """A wire's size as the cut list shows it: its AWG number, its cross-section as text such as
-    ``0.5 mm²``, or "" if it has neither."""
-    if w.get("awg") is not None:
-        return w["awg"]
-    if _num(w.get("mm2")) is not None and not isinstance(w.get("mm2"), bool):
+def _size(v) -> float | None:
+    return None if isinstance(v, bool) else _num(v)
+
+
+def wire_gauge(w: dict) -> str:
+    """A wire's size as text, for reading: ``AWG 24``, ``0.5 mm²``, or "" if it has neither. The
+    numbers themselves are in the rows' ``awg`` and ``mm2``."""
+    if _size(w.get("awg")) is not None:
+        return "AWG %s" % _fmt_len(float(w["awg"]))
+    if _size(w.get("mm2")) is not None:
         return "%s mm²" % _fmt_len(float(w["mm2"]))
     return ""
+
+
+def gauge_cells(w: dict) -> dict:
+    """``{awg, mm2, gauge}`` for a row: the two sizes as numbers (None where not given) and the text."""
+    a, m = _size(w.get("awg")), _size(w.get("mm2"))
+    return {"awg": None if a is None else _fmt_len(a), "mm2": None if m is None else _fmt_len(m),
+            "gauge": wire_gauge(w)}
 
 
 def wire_area(w: dict) -> float | None:
@@ -126,6 +128,19 @@ def wire_od_mm(awg) -> float:
         return _WIRE_OD_MM.get(int(float(awg)), _DEFAULT_OD_MM)
     except (TypeError, ValueError):
         return _DEFAULT_OD_MM
+
+
+def wire_od(w: dict) -> float:
+    """Estimated outside diameter of a wire in mm: by its AWG where the table lists it, else from its
+    conductor's cross-section (0.4 mm + 1.56 x the conductor's diameter, which matches the table
+    within 0.1 mm), else 1 mm."""
+    a = _size(w.get("awg"))
+    if a is not None and float(a).is_integer() and int(a) in _WIRE_OD_MM:
+        return _WIRE_OD_MM[int(a)]
+    area = wire_area(w)
+    if area:
+        return round(0.4 + 1.56 * (4 * area / 3.141592653589793) ** 0.5, 2)
+    return _DEFAULT_OD_MM
 
 
 class Design:
@@ -150,13 +165,15 @@ class Design:
         self.label_defs: list = []     # printed labels, each on a segment or a wire end
         self._adj: dict = {}           # node id -> [(neighbour id, segment)]
         self._routes: dict = {}        # wire id -> route (filled on demand)
+        self._loops: set | None = None # ids of the segments on a loop of the topology (on demand)
+        self._ways: dict = {}          # (from node, to node) -> why another way is as good, or None
         self._parse(doc)
 
     # ---- loading -------------------------------------------------------------------------------
     @classmethod
     def load(cls, path: str | Path) -> "Design":
-        import yaml
-        return cls(yaml.safe_load(Path(path).read_text(encoding="utf-8")))
+        from .reader import load
+        return cls(load(Path(path).read_text(encoding="utf-8")))
 
     def _issue(self, level: str, code: str, where, message: str) -> None:
         self.issues.append(Issue(level, code, str(where or ""), message))
@@ -305,15 +322,20 @@ class Design:
                 self._issue("error", "bad-gauge", w["id"], "give the wire's size as awg or as mm2, not both")
             core = w.get("core")
             if core is not None:
-                if not isinstance(core, int) or isinstance(core, bool) or core < 1:
-                    self._issue("error", "bad-core", w["id"], "core must be a whole number from 1 (found %r)" % (core,))
+                spec = self.cables.get(str(w.get("cable")))
+                if core != "s" and (not isinstance(core, int) or isinstance(core, bool) or core < 1):
+                    self._issue("error", "bad-core", w["id"], "core must be a whole number from 1, or s for the "
+                                "cable's shield (found %r)" % (core,))
                 elif w.get("cable") in (None, ""):
-                    self._issue("warning", "bad-core", w["id"], "core %d is given, but the wire is in no cable" % core)
+                    self._issue("warning", "bad-core", w["id"], "core %s is given, but the wire is in no cable" % core)
                 elif (str(w["cable"]), core) in cores:
-                    self._issue("error", "bad-core", w["id"], "core %d of cable %s is wire %s already"
+                    self._issue("error", "bad-core", w["id"], "core %s of cable %s is wire %s already"
                                 % (core, w["cable"], cores[(str(w["cable"]), core)]))
                 else:
                     cores[(str(w["cable"]), core)] = w["id"]
+                    if core == "s" and spec is not None and not spec.get("shield"):
+                        self._issue("warning", "bad-core", w["id"], "core s is the shield of cable %s, which is not "
+                                    "marked shield: true" % w["cable"])
             if color not in (None, "") and not _known_color(color):
                 self._issue("warning", "unknown-color", w["id"],
                             "colour %r is not a known code (%s) or a hex colour such as #ff8000"
@@ -490,7 +512,11 @@ class Design:
         if raw in (None, ""):
             self._issue("error", "bad-endpoint", wid, "wire end is missing")
             return None
-        text = str(raw)
+        if not isinstance(raw, str):
+            self._issue("error", "bad-endpoint", wid, "wire end %s is a %s, not text like 'J1.2'; a number would lose "
+                        "the pin (1.10 reads as 1.1)" % (json.dumps(raw, default=str), type(raw).__name__))
+            return None
+        text = raw
         if text in self.splices:
             sp = self.splices[text]
             return {"key": text, "node": sp["at"], "connector": None, "pin": None, "splice": text}
@@ -549,25 +575,33 @@ class Design:
                 else:
                     per_pin[ep["key"]] = per_pin.get(ep["key"], 0) + 1
                     wired_connectors.add(ep["connector"])
-            if self.route(w) is None:
+            path = self.route(w)
+            if path is None:
                 self._issue("error", "no-route", w["id"],
                             "no path through the topology from %s to %s"
                             % (w["_from"]["key"], w["_to"]["key"]))
+            elif not w.get("_via"):
+                why = self._other_way(w, path)
+                if why:
+                    self._issue("warning", "ambiguous-route", w["id"], "it can run more than one way from %s to %s%s: "
+                                "it takes %s. Give it a via to choose%s." % (
+                                    w["_from"]["key"], w["_to"]["key"],
+                                    ", each as short" if why == "tie" else ", and a run on the way has no length, so "
+                                    "which way is shortest is not known", " > ".join(s["id"] for s in path),
+                                    "" if why == "tie" else ", or the missing lengths"))
         for key, n in per_pin.items():
             if n > 2:
                 self._issue("warning", "crowded-pin", key,
                             "%d wires share this pin; more than two rarely fit one terminal" % n)
         for key, t in self.pin_terminals().items():
             if t["problem"] == "gauge":
-                self._issue("error", "no-terminal-for-gauge", key,
-                            "none of the connector's terminals takes AWG %s (%s)"
-                            % (_fmt_len(t["awg"]), ", ".join(t["offered"])))
+                size = "AWG %s" % _fmt_len(t["awg"]) if t["awg"] is not None else "%s mm²" % _fmt_len(t["mm2"])
+                self._issue("error", "no-terminal-for-gauge", key, "none of the connector's terminals takes %s (%s)"
+                            % (size, ", ".join(t["offered"])))
             elif t["problem"] == "unknown":
                 self._issue("warning", "terminal-needs-gauge", key,
-                            "the connector has several terminals, chosen by AWG, and the wire has no awg to "
-                            "choose by" + (" (its size is given in mm², which is not converted)"
-                                           if any(w.get("mm2") not in (None, "") for w in self.wires
-                                                  if w["id"] in t["wires"]) else ""))
+                            "the connector has several terminals, chosen by wire size, and the wire has no awg "
+                            "or mm2 to choose by")
             elif t["problem"] == "area":
                 self._issue("warning", "double-crimp-area", key,
                             "%d wires of %s mm2 together exceed what terminal %s takes (%s mm2)"
@@ -639,9 +673,70 @@ class Design:
         except (TypeError, ValueError):
             return 0
 
-    def _shortest(self, start: str, goal: str) -> list | None:
+    def _loop_segments(self) -> set:
+        """Ids of the segments that lie on a loop of the topology: every segment but the bridges,
+        the ones whose removal would cut the harness in two. Two runs between the same ends are a loop."""
+        if self._loops is not None:
+            return self._loops
+        index: dict = {}
+        low: dict = {}
+        bridges = set()
+        for root in self._adj:
+            if root in index:
+                continue
+            index[root] = low[root] = len(index)
+            stack = [(root, None, iter(self._adj[root]))]
+            while stack:
+                node, came, todo = stack[-1]
+                for nxt, seg in todo:
+                    if seg is came:                     # back the way it came; a second run is not
+                        continue
+                    if nxt in index:
+                        low[node] = min(low[node], index[nxt])
+                    else:
+                        index[nxt] = low[nxt] = len(index)
+                        stack.append((nxt, seg, iter(self._adj.get(nxt, []))))
+                        break
+                else:
+                    stack.pop()
+                    if stack:
+                        up = stack[-1][0]
+                        low[up] = min(low[up], low[node])
+                        if low[node] > index[up]:
+                            bridges.add(came["id"])
+        self._loops = {s["id"] for s in self.segments} - bridges
+        return self._loops
+
+    def _other_way(self, wire: dict, path: list) -> str | None:
+        """For a wire with no ``via``: "tie" if another way between its ends is as short as its route,
+        "unknown" if another way might be shorter because a length is missing, else None."""
+        loops = self._loop_segments()
+        if not any(s["id"] in loops for s in path):
+            return None                                 # every segment on the way is the only one
+        key = (wire["_from"]["node"], wire["_to"]["node"])
+        if key in self._ways:
+            return self._ways[key]
+        known = all(s["length_mm"] is not None for s in path)
+        length = sum(s["length_mm"] or 0.0 for s in path)
+        why = None
+        for s in path:
+            if s["id"] not in loops:
+                continue
+            alt = self._shortest(key[0], key[1], avoid=s["id"])
+            if alt is None:
+                continue
+            if not known:
+                why = "unknown"
+                break
+            if sum(x["length_mm"] or 0.0 for x in alt) <= length + 1e-9:
+                why = "tie" if all(x["length_mm"] is not None for x in alt) else "unknown"
+                break
+        self._ways[key] = why
+        return why
+
+    def _shortest(self, start: str, goal: str, avoid: str | None = None) -> list | None:
         """Shortest path of segments from one node to another (by length, then fewest segments,
-        then file order). A segment without a length counts as zero."""
+        then file order), not through segment ``avoid``. A segment without a length counts as zero."""
         if start == goal:
             return []
         best: dict = {start: (0.0, 0)}
@@ -655,6 +750,8 @@ class Design:
             if (dist, hops) > best[node]:
                 continue
             for nxt, seg in self._adj.get(node, []):
+                if seg["id"] == avoid:
+                    continue
                 cand = (dist + (seg["length_mm"] or 0.0), hops + 1)
                 if nxt not in best or cand < best[nxt]:
                     best[nxt] = cand
@@ -721,11 +818,12 @@ class Design:
 
     def segment_info(self) -> dict:
         """``{segment id: {wires, diameter_mm, min_bend_mm}}``: an estimate of each bundle's
-        diameter from its wires' AWG, and the bend radius that implies. 0 for an empty segment."""
+        diameter from its wires' sizes (``wire_od``), and the bend radius that implies. 0 for an empty
+        segment."""
         by_id = {w["id"]: w for w in self.wires}
         out = {}
         for sid, ids in self.segment_load().items():
-            ods = [wire_od_mm(by_id[i].get("awg")) for i in ids]
+            ods = [wire_od(by_id[i]) for i in ids]
             if not ods:
                 d = 0.0
             elif len(ods) == 1:
@@ -809,8 +907,10 @@ class Design:
             if style.get("prebuilt"):
                 continue
             offered = style.get("_terminals") or []
-            sizes = [float(w["awg"]) for w, _ in ends if _num(w.get("awg")) is not None]
-            awg = min(sizes) if sizes else None          # the thickest wire in the pin
+            sizes = [float(w["awg"]) for w, _ in ends if _size(w.get("awg")) is not None]
+            awg = min(sizes) if sizes else None          # the thickest wire in the pin, by AWG
+            areas = [wire_area(w) for w, _ in ends]
+            thick = max((a for a in areas if a is not None), default=None)   # by cross-section
             row = {"part": "", "seal": "", "strip_mm": None, "maker": "", "problem": "",
                    "wires": [w["id"] for w, _ in ends], "awg": awg,
                    "offered": [t["part"] for t in offered]}
@@ -820,16 +920,19 @@ class Design:
                 pick = next((t for t in offered if t["part"] == named[0]), None) or \
                     {"part": named[0], "lo": None, "hi": None, "strip_mm": None, "seal": "", "maker": ""}
             elif offered:
-                fits = [t for t in offered if t["lo"] is None or (awg is not None and t["lo"] <= awg <= t["hi"])]
+                # a terminal for AWG lo..hi takes a wire whose cross-section lies between theirs, so a
+                # wire sized in mm² is matched as well as one sized in AWG
+                fits = [t for t in offered if t["lo"] is None or (thick is not None and
+                        wire_area_mm2(t["hi"]) * 0.999 <= thick <= wire_area_mm2(t["lo"]) * 1.001)]
                 if fits:
                     pick = fits[0]
-                elif awg is None:
+                elif thick is None:
                     row["problem"] = "unknown"
                 else:
                     row["problem"] = "gauge"
+                    row["mm2"] = round(thick, 3)
             if pick:
                 row.update(part=pick["part"], seal=pick["seal"], strip_mm=pick["strip_mm"], maker=pick["maker"])
-                areas = [wire_area(w) for w, _ in ends]
                 if len(ends) > 1 and pick["lo"] is not None and all(a is not None for a in areas):
                     row["area"], row["limit"] = sum(areas), wire_area_mm2(pick["lo"])
                     if row["area"] > row["limit"] * 1.001:
@@ -849,7 +952,7 @@ class Design:
                 rows.append({
                     "wire": w["id"], "end": side, "at": ep["key"],
                     "signal": str(w.get("signal") or ""), "color": str(w.get("color") or ""),
-                    "awg": wire_gauge(w),
+                    **gauge_cells(w),
                     "terminal": t.get("part", ""), "seal": t.get("seal", ""),
                     "strip_mm": None if t.get("strip_mm") is None else _fmt_len(t["strip_mm"]),
                     "shared": ", ".join(i for i in t.get("wires", []) if i != w["id"]),
@@ -922,7 +1025,7 @@ class Design:
                 "wire": w["id"],
                 "signal": str(w.get("signal") or ""),
                 "color": str(w.get("color") or ""),
-                "awg": wire_gauge(w),
+                **gauge_cells(w),
                 "cable": str(w.get("cable") or ""),
                 "from": w["_from"]["key"],
                 "to": w["_to"]["key"],
@@ -935,13 +1038,14 @@ class Design:
         return rows
 
     def cut_summary(self) -> list:
-        """Totals per (awg, color): ``[{awg, color, wires, total_mm, unknown}]``, summing the cut
-        lengths; ``unknown`` counts wires whose length could not be computed (not in ``total_mm``)."""
+        """Totals per wire size and colour: ``[{awg, mm2, gauge, color, wires, total_mm, unknown}]``,
+        summing the cut lengths; ``unknown`` counts wires whose length could not be computed (not in
+        ``total_mm``)."""
         acc: dict = {}
         for r in self.cut_list():
-            a = acc.setdefault((str(r["awg"]), r["color"]),
-                               {"awg": r["awg"], "color": r["color"], "wires": 0,
-                                "total_mm": 0.0, "unknown": 0})
+            a = acc.setdefault((r["gauge"], r["color"]),
+                               {"awg": r["awg"], "mm2": r["mm2"], "gauge": r["gauge"], "color": r["color"],
+                                "wires": 0, "total_mm": 0.0, "unknown": 0})
             a["wires"] += 1
             if r["cut_mm"] is None:
                 a["unknown"] += 1
@@ -1020,8 +1124,7 @@ class Design:
             if w["id"] in in_cable or w["id"] in bought:
                 continue
             cut = self.cut_length(w)
-            awg, size = w.get("awg"), wire_gauge(w)
-            name = " ".join(x for x in ("AWG %s" % awg if awg is not None else str(size), str(w.get("color") or "")) if x)
+            name = " ".join(x for x in (wire_gauge(w), str(w.get("color") or "")) if x)
             add("wire", name or "wire", cut or 0.0, "mm", note="" if cut is not None else "+ unknown lengths", ref=w["id"])
         for c in self.coverings():
             add("covering", c["covering"], float(c["total_mm"]), "mm",

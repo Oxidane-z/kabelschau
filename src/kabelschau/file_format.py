@@ -2,14 +2,15 @@
 
 ``detect(text)`` answers with plain data::
 
-    {"format": "kabelschau-2" | "kabelschau-1" | "wireviz" | "kicad-pcb" | "kicad-netlist"
-               | "kicad-sch" | None,
+    {"format": "kabelschau-3" | "kabelschau-2" | "kabelschau-1" | "wireviz" | "kicad-pcb"
+               | "kicad-netlist" | "kicad-sch" | None,
      "status": "supported" | "unsupported" | "refused",
      "label":  "a Kabelschau design (format 2)",
      "issues": [{"level", "code", "where", "message"}],
      "data":   <the parsed YAML>}            # only when status is "supported"
 
-``supported`` files open as they always have. ``unsupported`` ones are recognised, and refused
+``supported`` files open as they always have; KiCad boards and netlists go to kicad.read_board,
+which reads their connectors (they carry no ``data``). ``unsupported`` ones are recognised, and refused
 with a message saying so, rather than read as an empty design. ``refused`` covers empty, broken,
 unrecognised and ambiguous files. The file name is never consulted.
 
@@ -22,8 +23,10 @@ import json
 import re
 
 FORMAT_VERSION = 2              # as in design.py; repeated so this module imports nothing heavy
+BOARD_FORMAT_VERSION = 3        # format 2 with devices and bindings
 
 LABELS = {
+    "kabelschau-3": "a Kabelschau design with boards (format 3)",
     "kabelschau-2": "a Kabelschau design (format 2)",
     "kabelschau-1": "a Kabelschau cable list (format 1)",
     "wireviz": "a WireViz harness",
@@ -32,13 +35,15 @@ LABELS = {
     "kicad-sch": "a KiCad schematic",
     None: "an unrecognized file",
 }
-SUPPORTED = ("kabelschau-2", "kabelschau-1", "wireviz")
-_NAMES = {"kabelschau-2": "Kabelschau format 2", "kabelschau-1": "Kabelschau format 1", "wireviz": "WireViz"}
+SUPPORTED = ("kabelschau-3", "kabelschau-2", "kabelschau-1", "wireviz", "kicad-pcb", "kicad-netlist")
+_NAMES = {"kabelschau-3": "Kabelschau format 3", "kabelschau-2": "Kabelschau format 2",
+          "kabelschau-1": "Kabelschau format 1", "wireviz": "WireViz"}
+_UNSUPPORTED = {"kicad-sch": "Recognized as a KiCad schematic. Kabelschau reads a board's netlist: export it from KiCad (File > Export > Netlist, KiCad format), or open the board (.kicad_pcb)."}
 _ROOTS = {"kicad_pcb": "kicad-pcb", "kicad_sch": "kicad-sch"}
 _TOKEN = re.compile(r'"(?:[^"\\]|\\[\s\S])*"|[()]|[^\s()"]+|"')
 
 
-_V2_FORMAT = "kabelschau-2"
+_NATIVE = ("kabelschau-2", "kabelschau-3")
 
 
 def _issue(code: str, message: str, where: str = "", level: str = "error") -> dict:
@@ -46,15 +51,16 @@ def _issue(code: str, message: str, where: str = "", level: str = "error") -> di
 
 
 def _result(fmt, issues: list, data=None) -> dict:
-    if fmt in SUPPORTED:
+    if fmt in SUPPORTED and not any(i["level"] == "error" for i in issues):
         status = "supported"
     elif fmt is not None and not issues:
         status = "unsupported"
-        issues = [_issue("unsupported-format", "Recognized as %s, which Kabelschau cannot open yet." % LABELS[fmt])]
+        issues = [_issue("unsupported-format", _UNSUPPORTED.get(fmt) or "Recognized as %s, which Kabelschau cannot "
+                         "open yet." % LABELS[fmt])]
     else:
         status = "refused"
     out = {"format": fmt, "status": status, "label": LABELS[fmt], "issues": issues}
-    if status == "supported":
+    if status == "supported" and fmt in _NATIVE + ("kabelschau-1", "wireviz"):
         out["data"] = data
     return out
 
@@ -72,7 +78,7 @@ def detect(text: str) -> dict:
     except yaml.YAMLError as e:
         return _result(None, [_issue("parse-error", "Not valid YAML: %s" % _yaml_reason(e))])
     found = detect_data(reader.typed(raw, "design"))
-    if found["status"] == "supported" and found["format"] != _V2_FORMAT:
+    if found["status"] == "supported" and found["format"] not in _NATIVE:
         found["data"] = reader.typed(raw, "cables-v1" if found["format"] == "kabelschau-1" else "any")
     return found
 
@@ -150,13 +156,16 @@ def detect_data(data) -> dict:
     key = "kabelschau" if "kabelschau" in data else "kabelplot" if "kabelplot" in data else None
     if key is not None:
         v = data[key]
-        if not (v == FORMAT_VERSION and not isinstance(v, bool) or v == str(FORMAT_VERSION)):
-            return _result(None, [_issue("unknown-version", "'%s: %s' is not a version this Kabelschau reads (it reads %d)."
-                                         % (key, json.dumps(v, default=str, ensure_ascii=False).strip('"'), FORMAT_VERSION), key)])
+        version = next((n for n in (FORMAT_VERSION, BOARD_FORMAT_VERSION)
+                        if v == n and not isinstance(v, bool) or v == str(n)), None)
+        if version is None:
+            return _result(None, [_issue("unknown-version", "'%s: %s' is not a version this Kabelschau reads (it reads %d "
+                                         "and %d)." % (key, json.dumps(v, default=str, ensure_ascii=False).strip('"'),
+                                                       FORMAT_VERSION, BOARD_FORMAT_VERSION), key)])
 
     matches = []                                     # (format, the sections that say so)
     if key is not None:
-        matches.append(("kabelschau-2", [key]))
+        matches.append(("kabelschau-3" if version == BOARD_FORMAT_VERSION else "kabelschau-2", [key]))
     elif isinstance(data.get("topology"), dict):
         matches.append(("kabelschau-2", ["topology"]))
     elif isinstance(data.get("connectors"), list) and isinstance(data.get("wires"), list):

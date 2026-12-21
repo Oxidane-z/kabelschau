@@ -5,7 +5,7 @@ import {
   type Align, type Doc, type Label, type Report, type Sel, type Wire,
   LABEL_KINDS, addLabel, labelWireEnds, patchLabel, removeLabel,
   WIRE_COLORS, joinLooseParts, drawnRatio, exitOf, rotate, addSplice, mapPins, mappingOf, mappingsFor, pairMates, setFold, setPair, wiresBetween, patchCable, patchConnector, patchSegment, patchSplice, patchWire,
-  pinConnector, pinCount, pinsOf, remove, wireCss,
+  mateOf, pinConnector, pinCount, pinsOf, remove, wireCss,
 } from './doc'
 
 /** The labels on a segment, or on the two ends of a wire: their text, place and kind. */
@@ -300,6 +300,7 @@ export function Inspector({ doc, sel, multi, report, commit, setSel, say, onAlig
           </p>
         )}
         {!!model?.note && <details className="more"><summary>Model notes</summary><p className="muted">{String(model.note)}</p></details>}
+        <BoardMate doc={doc} id={k.id} />
         {!k.style && (
           <Field label="Pins" type="number" value={pinCount(doc, k)}
                  onCommit={v => { const n = num(v); if (n && n >= 1) commit(patchConnector(doc, k.id, { pincount: Math.floor(n) })) }} />
@@ -571,4 +572,24 @@ export function Bottom({ doc, report, setSel, engine, stale }: {
       {open && <div className="bottom-body">{body}</div>}
     </section>
   )
+}
+
+/** The board connector this one plugs into, as the board was read: each harness pin's board pin and net. */
+function BoardMate({ doc, id }: { doc: Doc; id: string }) {
+  const mate = mateOf(doc, id)
+  if (!mate) return null
+  const { binding, device, iface } = mate
+  const sources = (device.sources ?? (device.source ? [device.source] : [])).map(s => String(s.file ?? '')).filter(Boolean)
+  const rows = Object.entries(binding.pins ?? {}).sort((a, b) => Number(a[1]) - Number(b[1]))
+  const said = (pin: string) => {
+    const p = iface.pins?.find(x => x.pin === pin)
+    return !p ? '' : p.nc ? 'not connected' : p.nets ? `the files disagree: ${p.nets.join(', ')}` : p.net ?? 'no net'
+  }
+  return <details className="more board-mate" open>
+    <summary>Plugs into {iface.ref ?? iface.id} on {device.name ?? device.id}</summary>
+    <p className="muted">{[iface.maker, iface.part].filter(Boolean).join(' ') || iface.footprint || 'board connector'}
+      {sources.length ? <> · read from {sources.join(' and ')}</> : null}. Not a harness part.</p>
+    <table><thead><tr><th>Pin</th><th>Board pin</th><th>Net on the board</th></tr></thead>
+      <tbody>{rows.map(([board, pin]) => <tr key={board}><td>{pin}</td><td>{board}</td><td>{said(board)}</td></tr>)}</tbody></table>
+  </details>
 }

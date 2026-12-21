@@ -7,6 +7,8 @@ import convertSource from '../../src/kabelschau/convert.py?raw'
 import assemblySource from '../../src/kabelschau/assembly.py?raw'
 import wirevizSource from '../../src/kabelschau/wireviz.py?raw'
 import readerSource from '../../src/kabelschau/reader.py?raw'
+import sexprSource from '../../src/kabelschau/sexpr.py?raw'
+import kicadSource from '../../src/kabelschau/kicad.py?raw'
 import fieldsSource from '../../src/kabelschau/fields.json?raw'
 import pyodidePackage from 'pyodide/package.json'
 
@@ -27,7 +29,8 @@ const ready = (async () => {
   // Use the CLI modules unchanged, including their relative imports.
   py.FS.mkdir('kabelschau')
   for (const [file, source] of Object.entries({ __init__: '', design: designSource, model: modelSource,
-    convert: convertSource, assembly: assemblySource, wireviz: wirevizSource, reader: readerSource })) py.FS.writeFile(`kabelschau/${file}.py`, source)
+    convert: convertSource, assembly: assemblySource, wireviz: wirevizSource, reader: readerSource,
+    sexpr: sexprSource, kicad: kicadSource })) py.FS.writeFile(`kabelschau/${file}.py`, source)
   py.FS.writeFile('kabelschau/fields.json', fieldsSource)
   py.runPython(`
 from kabelschau.design import Design
@@ -43,11 +46,31 @@ def _kp_project(op, data):
     if op == "export-wireviz":
         from kabelschau.wireviz import export_wireviz
         return json.dumps(export_wireviz(payload))
+    if op == "kicad":
+        return json.dumps(_kp_kicad(payload))
     if op == "split":
         return json.dumps(split_networks(payload))
     if op == "compare":
         return json.dumps(compare(payload["original"], payload["members"]))
     return json.dumps(summarize(payload))
+
+def _kp_kicad(p):
+    # boards from KiCad (src/kabelschau/kicad.py): read one file; put the files of one board together and
+    # say, for each part, how many pins it has and which housings mate it; propose wires; make the harness
+    from kabelschau import kicad
+    act = p["action"]
+    if act == "read":
+        return kicad.read_board(p["text"], p["name"])
+    if act == "plan":
+        got = kicad.combine(p["boards"])
+        got["parts"] = [[{"count": kicad.electrical_count(q), "housings": kicad.housings(q, p["styles"]) if q["pins"] else []}
+                         for q in b["parts"]] for b in got["boards"]]
+        return got
+    if act == "propose":
+        return kicad.propose_wires(p["a"], p["b"])
+    if act == "harness":
+        return kicad.board_harness(p["spec"], p["styles"])
+    raise ValueError("unknown kicad action " + str(act))
 `)
   py.runPython('import json\ndef _kp_analyze(doc):\n    return json.dumps(Design(json.loads(doc)).report())\n')
   py.runPython(drawingSource)

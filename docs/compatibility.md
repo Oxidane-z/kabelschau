@@ -3,7 +3,8 @@
 Kabelschau decides what a file is from its content, not its name (`kabelschau.file_format.detect`
 and its twin in the editor). It opens its own designs (format 2) and cable lists (format 1,
 converted on opening). It imports WireViz harnesses, and writes a copy of a design as one. It
-recognises KiCad boards, netlists and schematics, and says that it cannot open them yet.
+reads the connectors of KiCad boards and netlists, to plan a harness between two boards, and
+recognises a KiCad schematic, saying to export its netlist.
 
 | WireViz | |
 | --- | --- |
@@ -12,6 +13,14 @@ recognises KiCad boards, netlists and schematics, and says that it cannot open t
 | **Writable** | All of the above, from any design (File > Save a WireViz copy). What a WireViz file cannot say is listed first; see below |
 | **Kept only in Kabelschau** | Branch points and shared runs, splices (written as one-pin connectors), terminals, seals and mating parts, coverings, printed labels, allowance, a wire's extra length, positions and pictures |
 | **Refused on reading** | Named pins, mating arrows, loops, open ends, split wires, cables back to their own connector, cables with more than two ends |
+
+| KiCad | |
+| --- | --- |
+| **Readable** | From a board (`.kicad_pcb`) or a netlist (`.net`, KiCad's S-expression format) of KiCad 9 or 10: each part's reference, value, footprint, part number and maker, and each pin's net, function and type; pins marked not connected; mounting pads and holes |
+| **Editable** | Nothing in the board: a harness made between two boards is an ordinary design, and keeps what each board said about its connector as read |
+| **Writable** | Nothing: KiCad files are only read |
+| **Kept only in Kabelschau** | The boards a harness plugs into (`devices`), which harness connector mates which board connector and pin to pin (`bindings`): format 3, see [format-v2.md](format-v2.md#format-3-the-boards-a-harness-plugs-into) |
+| **Refused on reading** | A schematic (`.kicad_sch`: export its netlist, or open the board), KiCad's XML netlist and other netlist formats, anything that is not a complete S-expression |
 
 ## WireViz
 
@@ -150,3 +159,93 @@ written (`design-errors`).
 
 `tests/test_wireviz_export.py` writes every example and reads it back with the same connections,
 colours, sizes and lengths; the reference test has WireViz 0.4.1 read the same files.
+
+## KiCad
+
+The editor reads a KiCad board (`.kicad_pcb`) or its netlist (`.net`) with **File > Open**, one or
+several at a time. A board is not a design: it is where a harness plugs in. The list of chosen files
+shows each board with its connectors, and **Plan a harness between boards…** opens a dialog:
+
+1. **The two ends.** For each, a board and one of its connectors. A part counts as a connector by its
+   reference (`J`, `P`, `X`, `CN`, `CON`, `XS`, `XP`, `XJ`, `JK` and a number) or its footprint library
+   (`Connector…`), unless it is a mounting hole, test point, fiducial, net tie, jumper or logo; the
+   dialog says which. **List every part** lets any other part with pins be chosen. One board may be
+   both ends: as one board (a loop between two of its connectors) or as two boards of the same design.
+2. **The housing on the harness**, recommended from the connector library: a model whose `mates`
+   names a series that the board's part number starts with, or that its footprint's name contains,
+   with the board connector's pin count, and preferred when the pitch in the footprint name
+   (`_P1.00mm`) matches too. Each recommendation says why. Any model with that many pins can be
+   chosen, or none: a plain connector stands in. The board's own connector is never a harness part.
+3. **The wires**, one per board pin, each to a pin of the other end or to none. They are proposed
+   between pins on nets of the same name, after the sheet path (`/I2C_SDA` matches `I2C_SDA`), never
+   from a net KiCad named itself (`Net-(…)`) or a pin marked not connected. **Pin to pin** and
+   **None** start over. A wire on a pin the board marks not connected, or between nets of different
+   names, is marked. A net name only proposes a wire: nothing is inferred about voltage, direction
+   or what joins the two boards.
+4. **The length**, which you measure. It is never taken from the boards.
+
+**Create harness** opens a new design: the two housings, one run, the wires (with the net name as
+the signal where both ends agree), and the boards in it as format 3. The connector inspector then
+shows, for each harness pin, the board pin it mates and the net on it.
+
+From Python:
+
+```python
+from kabelschau import kicad
+
+r = kicad.read_board(text, "fc.kicad_pcb")   # {format, board, issues, summary}
+both = kicad.combine([board, netlist])        # {boards, issues}: a board and its netlist as one
+kicad.housings(part, styles)                  # [{style, model, maker, part, pincount, basis, score}]
+kicad.propose_wires(part_a, part_b)           # {pairs: [{a, b, net, basis}], unmatched: {a, b}}
+kicad.board_harness(spec, styles)             # {format: "kabelschau-3", document, issues}
+```
+
+A board's part is `{ref, value, footprint, part, maker, uuid, connector, why, pins, mechanical, dnp}`
+and each pin `{pin, state, net, function, type}`. Pin numbers stay text (`A1`, `MP`). Pads with the
+same number are one pin. `state` says which of these the pin is:
+
+| `state` | The pin |
+| --- | --- |
+| `net` | is on a named net |
+| `unnamed` | is on a net KiCad named itself, `Net-(…)` |
+| `nc` | is marked not connected: KiCad's `unconnected-(…)` net, or a pin type `…+no_connect` |
+| `none` | is on no net |
+| `conflict` | has pads on different nets (`pad-net-conflict`), or a board and its netlist disagree (`source-conflict`): both are kept, with where each came from |
+
+A non-plated hole, a pad with no number, and a pad numbered `MP`, `MH` or `SH` on no net are
+mounting pads, listed apart as `mechanical`. The part number is the part's first field named
+`MPN`, `Manufacturer Part Number`, `MFR Part Number`, `MFR PN`, `MFR No`, `Part Number` or `PN`,
+whatever the case, spaces and punctuation; the maker likewise, from `Manufacturer`, `MFR`,
+`Manufacturer Name`, `Maker` or `MFG`.
+
+`combine` takes a board and a netlist as one board when at least half of the netlist's symbols are
+on the board, by their schematic uuid. Where they disagree, nothing is overwritten:
+`only-on-board`, `only-in-netlist` and `ref-mismatch` (a part renamed on one side) are warnings, and
+a pin on different nets in each is a `conflict` that keeps both. Other issues: `parse-error`,
+`not-kicad`, `schematic` (errors), and `untested-version` for a board not written in KiCad 9's
+(20241229) or KiCad 10's (20260206) format, or a netlist not from Eeschema 9 or 10, which is read
+all the same.
+
+`board_harness` takes `{name, length_mm, ends: [{board, ref, device, connector, housing}] x 2,
+pairs: [[pin, pin], …]}`. It warns `no-length`, `no-housing`, `nc-pin` and `pin-order` (pins that are
+not all numbers are given harness pins 1, 2, 3… in natural order), and refuses `bad-spec` and
+`pin-twice`.
+
+### Which KiCad
+
+KiCad 9 and 10, whose formats differ where it matters: KiCad 9 numbers its nets in a table and on
+each pad (`(net 3 "GND")`), KiCad 10 writes the name only (`(net "GND")`). Older boards are read the
+same way, with `untested-version`. Tracks, zones, drawings and 3D models are passed over without
+being built, so a 6 MB board reads in under a second.
+
+`tests/fixtures/kicad` holds two small boards of our own, written as KiCad 9 and KiCad 10 write
+them, with their netlists. The reference test (`tests/test_kicad_reference.py`, run in CI by
+`tools/kicad_reference.sh` with KiCad's own Docker images, 9.0.9 and 10.0.9) has `kicad-cli`
+export KiCad's demo projects and these boards, then checks that:
+
+- on every board, which pins share a net is exactly as in KiCad's IPC-D-356 list of its pads;
+- in every netlist, each pin's net is the one KiCad's XML netlist of the same schematic names;
+- KiCad opens our boards, and KiCad 10's saving them again changes nothing the reader reads.
+
+The demos are GPL, so they are fetched there and never kept in this repository. Without KiCad the
+test is skipped, and the reader is unverified against KiCad.

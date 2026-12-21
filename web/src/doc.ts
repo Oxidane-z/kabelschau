@@ -1,8 +1,8 @@
 import FIELDS from '../../src/kabelschau/fields.json'
 import { type Bounds, type Pose, BEND, LANE, distances, port, resample, route } from './routing'
 
-// The design document (format 2, see docs/format-v2.md) and the pure edits the editor makes to it.
-// Every edit returns a new Doc; nothing here mutates its input.
+// The design document (format 2, see docs/format-v2.md; format 3 when it records the boards it plugs
+// into) and the pure edits the editor makes to it. Every edit returns a new Doc; nothing here mutates its input.
 
 export type Pos = [number, number]
 
@@ -48,8 +48,30 @@ export interface Cable { id: string; type?: string; shield?: boolean; twisted?: 
 export interface Label { id: string; text: string; where: string; at_mm?: number; kind?: 'flag' | 'sleeve' | 'wrap'; part?: string; maker?: string; [k: string]: unknown }
 export const LABEL_KINDS = ['flag', 'sleeve', 'wrap'] as const
 
+/** One pin of a board connector as the board was read (src/kabelschau/kicad.py): its net, or `nc`
+ *  where the board marks it not connected, or `nets` where its sources disagree. Pin names are text. */
+export interface BoardPin { pin: string; net?: string; nc?: boolean; nets?: string[]; function?: string; type?: string; [k: string]: unknown }
+/** A connector on a board: what the board said about it when it was read. The board's own connector
+ *  is not a harness part; the harness connector bound to it is. */
+export interface Interface { id: string; ref?: string; uuid?: string; footprint?: string; part?: string; maker?: string; value?: string
+  pins?: BoardPin[]; /** pads that are not pins: mounting tabs and holes */ mechanical?: string[]; [k: string]: unknown }
+export interface Device { id: string; name?: string; source?: Record<string, unknown>; sources?: Record<string, unknown>[]; interfaces?: Interface[]; [k: string]: unknown }
+/** A harness connector that plugs into a board interface; `pins` maps board pin to harness pin. */
+export interface Binding { interface: string; connector: string; pins?: Record<string, number>; [k: string]: unknown }
+/** The board connector a harness connector plugs into, if the design records one. */
+export function mateOf(doc: Doc, connector: string): { binding: Binding; device: Device; iface: Interface } | undefined {
+  const binding = doc.bindings?.find(b => b.connector === connector)
+  for (const device of binding ? doc.devices ?? [] : []) {
+    const iface = device.interfaces?.find(i => i.id === binding!.interface)
+    if (iface) return { binding: binding!, device, iface }
+  }
+  return undefined
+}
+/** The format a design is written in: 3 when it records boards, which an older Kabelschau would lose. */
+export const formatOf = (doc: Pick<Doc, 'devices' | 'bindings'>): 2 | 3 => (doc.devices?.length || doc.bindings?.length ? 3 : 2)
+
 export interface Doc {
-  kabelschau: 2
+  kabelschau: 2 | 3
   name: string
   assembly?: { id: string; name: string; network: string; networks: string[] }
   styles: Style[]
@@ -66,6 +88,9 @@ export interface Doc {
   /** Extra lines for the bill of materials: ties, labels, tape. */
   parts?: { item?: string; part?: string; maker?: string; qty?: number; unit?: string; note?: string }[]
   labels?: Label[]
+  /** The boards the harness plugs into, and which connector mates which of their connectors (format 3). */
+  devices?: Device[]
+  bindings?: Binding[]
   /** Sections of a file this editor does not know (notes of its own, a revision log): written back
    *  after the known ones, and handed to the engine as the file has them. */
   extra?: Record<string, unknown>
@@ -913,7 +938,23 @@ export function labelWireEnds(doc: Doc): [Doc, number] {
 const pruneLabels = (doc: Doc): Doc =>
   doc.labels?.some(l => !labelTarget(doc, l)) ? withLabels(doc, doc.labels.filter(l => labelTarget(doc, l))) : doc
 
-export const remove = (doc: Doc, sel: NonNullable<Sel>): Doc => pruneLabels(removeOnly(doc, sel))
+/** Without the bindings of connectors that have gone, nor the board connectors only they mated. */
+function pruneBindings(doc: Doc): Doc {
+  const ids = new Set(doc.connectors.map(c => c.id))
+  if (!doc.bindings?.some(b => !ids.has(b.connector))) return doc
+  const bindings = doc.bindings.filter(b => ids.has(b.connector))
+  const loose = new Set(doc.bindings.filter(b => !ids.has(b.connector)).map(b => b.interface))
+  for (const b of bindings) loose.delete(b.interface)
+  const devices = (doc.devices ?? []).flatMap(d => {
+    const left = (d.interfaces ?? []).filter(i => !loose.has(i.id))
+    return left.length === (d.interfaces ?? []).length ? [d] : left.length ? [{ ...d, interfaces: left }] : []
+  })
+  const { bindings: _b, devices: _d, ...rest } = doc
+  const next: Doc = { ...rest, ...(devices.length ? { devices } : {}), ...(bindings.length ? { bindings } : {}) }
+  return { ...next, kabelschau: formatOf(next) }
+}
+
+export const remove = (doc: Doc, sel: NonNullable<Sel>): Doc => pruneBindings(pruneLabels(removeOnly(doc, sel)))
 function removeOnly(doc: Doc, sel: NonNullable<Sel>): Doc {
   switch (sel.kind) {
     case 'wire': return { ...doc, wires: doc.wires.filter(w => w.id !== sel.id) }
@@ -956,8 +997,12 @@ export function normalize(raw: unknown): Doc {
   if (assembly != null && (typeof assembly.id !== 'string' || !assembly.id || typeof assembly.name !== 'string'
     || !Array.isArray(assembly.networks) || !assembly.networks.every(n => typeof n === 'string')
     || !assembly.networks.includes(assembly.network))) throw new Error('Invalid assembly membership.')
+  const devices = list(r.devices).map(d => ({ ...d, id: String(d.id ?? ''),
+    ...(d.interfaces != null ? { interfaces: list(d.interfaces).map(i => ({ ...i, id: String(i.id ?? ''),
+      ...(i.pins != null ? { pins: list(i.pins).map(p => ({ ...p, pin: String(p.pin ?? '') })) } : {}) })) } : {}) })) as Device[]
+  const bindings = list(r.bindings).map(b => ({ ...b, interface: String(b.interface ?? ''), connector: String(b.connector ?? '') })) as Binding[]
   const doc: Doc = {
-    kabelschau: 2,
+    kabelschau: formatOf({ devices, bindings }),
     name: String(r.name ?? 'Untitled harness'),
     ...(assembly ? { assembly } : {}),
     styles: list(r.styles) as Style[],
@@ -987,6 +1032,8 @@ export function normalize(raw: unknown): Doc {
     ...(list(r.parts).length ? { parts: list(r.parts) as Doc['parts'] } : {}),
     // ids default by position, as the engine numbers them
     ...(list(r.labels).length ? { labels: list(r.labels).map((l, i) => ({ ...l, id: String(l.id ?? `L${i + 1}`), text: String(l.text ?? ''), where: String(l.where ?? '') })) as Label[] } : {}),
+    ...(devices.length ? { devices } : {}),
+    ...(bindings.length ? { bindings } : {}),
     ...(Object.keys(extra).length ? { extra } : {}),
   }
   const placed = [...doc.connectors, ...doc.topology.nodes].every(x => Array.isArray(x.pos) && x.pos.length === 2)

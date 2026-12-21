@@ -28,7 +28,7 @@ describe('shared fixtures', () => {
         expect(['error', 'warning']).toContain(issue.level)
       }
       expect(got.label).toBeTruthy()
-      expect(got.status === 'supported').toBe(['kabelschau-1', 'kabelschau-2', 'wireviz'].includes(got.format ?? ''))
+      expect(got.status === 'supported').toBe(['kabelschau-1', 'kabelschau-2', 'kabelschau-3', 'wireviz', 'kicad-pcb', 'kicad-netlist'].includes(got.format ?? '') && !got.issues.some(i => i.level === 'error'))
       if (got.status !== 'supported') expect(got.issues.some(i => i.level === 'error')).toBe(true)
     })
   }
@@ -53,11 +53,12 @@ describe('detectText', () => {
 
   it('writes the same messages as the command line where neither depends on a YAML parser', () => {
     // the Python side builds these from the same templates; see file_format.py
-    expect(detectText(text('board.kicad_pcb')).issues[0].message).toBe('Recognized as a KiCad board, which Kabelschau cannot open yet.')
+    expect(detectText(text('board.kicad_sch')).issues[0].message)
+      .toBe("Recognized as a KiCad schematic. Kabelschau reads a board's netlist: export it from KiCad (File > Export > Netlist, KiCad format), or open the board (.kicad_pcb).")
     expect(detectText(text('mixed-v1-v2.yaml')).issues[0].message)
       .toBe('It matches more than one format: Kabelschau format 2 (topology), Kabelschau format 1 (cables).')
     expect(detectText(text('unknown-version.yaml')).issues[0].message)
-      .toBe("'kabelschau: 3' is not a version this Kabelschau reads (it reads 2).")
+      .toBe("'kabelschau: 4' is not a version this Kabelschau reads (it reads 2 and 3).")
   })
 })
 

@@ -136,9 +136,9 @@ of the commercial products are taken from their own pages and were not tested.
 | 1:1 formboard print, tiled with join marks | RapidHarness, Zuken, Capital, EPLAN, HarnessDesigner | planned for 0.3 |
 | Strip length and terminal per wire end | RapidHarness, Zuken, wire-agent | planned for 0.3 |
 | Electrical checks: gauge against current, voltage drop | Arcadia, Capital, EPLAN, wire-agent | planned for 0.3 |
-| Mating connectors and devices carrying several connectors | WireViz (`==`), WireViz issue 325 | open |
+| Mating connectors and devices carrying several connectors | WireViz (`==`), WireViz issue 325 | partly: a harness connector records the board connector it mates (format 3) |
 | Jumpers between pins of one connector, bussed pins | WireViz (`loops`), WireViz issue 286 | open; a double crimp covers two wires |
-| Import from WireViz YAML, CSV wire lists, KiCad | Loomo, Splice, RapidHarness | WireViz imported and written in the editor ([compatibility.md](compatibility.md)); CSV and KiCad open |
+| Import from WireViz YAML, CSV wire lists, KiCad | Loomo, Splice, RapidHarness | WireViz imported and written in the editor; KiCad boards and netlists read to plan a harness between two boards ([compatibility.md](compatibility.md)); CSV open |
 | Shared connector library files | WireViz issue 220 | partly: the editor's library exports to a file |
 | Distributor lookup, costing, cutting-machine output, 3D routing | Splice, Zuken, Capital, SOLIDWORKS | out of scope |
 
@@ -355,6 +355,12 @@ and have the wires proposed.
 Open before this starts: where the model runs (in the browser beside Pyodide, or only in the
 CLI), how large a download is acceptable for an editor that needs no install, and how much the
 rules alone already match on real boards. The last should be measured first, on MOVE-IIIa.
+
+Done so far (KiCad only): the editor reads KiCad 9 and 10 boards and netlists, recommends the
+housing that mates each board connector, proposes wires between nets of the same name only, and
+makes the harness, which keeps each board's connector as read (format 3,
+[compatibility.md](compatibility.md#kicad)). Matching nets by meaning, Altium, and noticing when a
+board has changed since it was read (by its connectors' uuids) are still to come.
 
 ## v0.1.1
 

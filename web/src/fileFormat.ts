@@ -7,7 +7,7 @@
 // unrecognised and ambiguous files. The file name is never consulted.
 import { parse, typed } from './yamlRead'
 
-export type FileFormat = 'kabelschau-2' | 'kabelschau-1' | 'wireviz' | 'kicad-pcb' | 'kicad-netlist' | 'kicad-sch'
+export type FileFormat = 'kabelschau-3' | 'kabelschau-2' | 'kabelschau-1' | 'wireviz' | 'kicad-pcb' | 'kicad-netlist' | 'kicad-sch'
 /** The same shape as the engine's issues: `where` names the section or field. */
 export interface FormatIssue { level: 'error' | 'warning'; code: string; where: string; message: string }
 export interface Detection {
@@ -20,7 +20,9 @@ export interface Detection {
 }
 
 const FORMAT_VERSION = 2
+const BOARD_FORMAT_VERSION = 3                 // format 2 with devices and bindings
 export const LABELS: Record<FileFormat | 'null', string> = {
+  'kabelschau-3': 'a Kabelschau design with boards (format 3)',
   'kabelschau-2': 'a Kabelschau design (format 2)',
   'kabelschau-1': 'a Kabelschau cable list (format 1)',
   wireviz: 'a WireViz harness',
@@ -30,8 +32,13 @@ export const LABELS: Record<FileFormat | 'null', string> = {
   null: 'an unrecognized file',
 }
 /** What the editor opens: designs, cable lists (converted) and WireViz files (imported). */
-export const SUPPORTED: FileFormat[] = ['kabelschau-2', 'kabelschau-1', 'wireviz']
-const NAMES: Record<string, string> = { 'kabelschau-2': 'Kabelschau format 2', 'kabelschau-1': 'Kabelschau format 1', wireviz: 'WireViz' }
+export const SUPPORTED: FileFormat[] = ['kabelschau-3', 'kabelschau-2', 'kabelschau-1', 'wireviz', 'kicad-pcb', 'kicad-netlist']
+const NAMES: Record<string, string> = { 'kabelschau-3': 'Kabelschau format 3', 'kabelschau-2': 'Kabelschau format 2', 'kabelschau-1': 'Kabelschau format 1', wireviz: 'WireViz' }
+const UNSUPPORTED: Record<string, string> = {
+  'kicad-sch': "Recognized as a KiCad schematic. Kabelschau reads a board's netlist: export it from KiCad (File > Export > Netlist, KiCad format), or open the board (.kicad_pcb).",
+}
+/** Designs Kabelschau opens as they are (format 3 is format 2 with the boards it connects). */
+export const NATIVE: FileFormat[] = ['kabelschau-2', 'kabelschau-3']
 const ROOTS: Record<string, FileFormat> = { kicad_pcb: 'kicad-pcb', kicad_sch: 'kicad-sch' }
 const TOKEN = /"(?:[^"\\]|\\[\s\S])*"|[()]|[^\s()"]+|"/g
 
@@ -40,9 +47,10 @@ const issue = (code: string, message: string, where = '', level: FormatIssue['le
 
 function result(format: FileFormat | null, issues: FormatIssue[], data?: unknown): Detection {
   const label = LABELS[format ?? 'null']
-  if (format && SUPPORTED.includes(format)) return { format, status: 'supported', label, issues, data }
+  if (format && SUPPORTED.includes(format) && !issues.some(i => i.level === 'error'))
+    return { format, status: 'supported', label, issues, ...(format.startsWith('kicad') ? {} : { data }) }
   if (format && !issues.length)
-    return { format, status: 'unsupported', label, issues: [issue('unsupported-format', `Recognized as ${label}, which Kabelschau cannot open yet.`)] }
+    return { format, status: 'unsupported', label, issues: [issue('unsupported-format', UNSUPPORTED[format] ?? `Recognized as ${label}, which Kabelschau cannot open yet.`)] }
   return { format, status: 'refused', label, issues }
 }
 
@@ -62,7 +70,7 @@ export function detectText(text: string): Detection {
     return result(null, [issue('parse-error', `Not valid YAML: ${reason}`)])
   }
   const found = detectData(typed(raw, 'design'))
-  if (found.status === 'supported' && found.format !== 'kabelschau-2')
+  if (found.status === 'supported' && !NATIVE.includes(found.format!))
     found.data = typed(raw, found.format === 'kabelschau-1' ? 'cables-v1' : 'any')
   return found
 }
@@ -113,14 +121,16 @@ export function detectData(data: unknown): Detection {
   if (!Object.keys(data).length) return result(null, [issue('empty-file', 'The file has no sections.')])
 
   const key = 'kabelschau' in data ? 'kabelschau' : 'kabelplot' in data ? 'kabelplot' : null
+  let version: number | null = null
   if (key !== null) {
     const v = data[key]
-    if (v !== FORMAT_VERSION && v !== String(FORMAT_VERSION))
-      return result(null, [issue('unknown-version', `'${key}: ${String(JSON.stringify(v)).replace(/^"|"$/g, '')}' is not a version this Kabelschau reads (it reads ${FORMAT_VERSION}).`, key)])
+    version = [FORMAT_VERSION, BOARD_FORMAT_VERSION].find(n => v === n || v === String(n)) ?? null
+    if (version === null)
+      return result(null, [issue('unknown-version', `'${key}: ${String(JSON.stringify(v)).replace(/^"|"$/g, '')}' is not a version this Kabelschau reads (it reads ${FORMAT_VERSION} and ${BOARD_FORMAT_VERSION}).`, key)])
   }
 
   const matches: [FileFormat, string[]][] = []          // a format, and the sections that say so
-  if (key !== null) matches.push(['kabelschau-2', [key]])
+  if (key !== null) matches.push([version === BOARD_FORMAT_VERSION ? 'kabelschau-3' : 'kabelschau-2', [key]])
   else if (isMap(data.topology)) matches.push(['kabelschau-2', ['topology']])
   else if (Array.isArray(data.connectors) && Array.isArray(data.wires)) matches.push(['kabelschau-2', ['connectors', 'wires']])
   const cables = data.cables

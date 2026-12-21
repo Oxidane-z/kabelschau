@@ -1,0 +1,590 @@
+"""Board interfaces from KiCad: the connectors of a board, their pins, and the nets on those pins.
+
+Read only. Nothing is written back to KiCad, and a board never becomes a harness by itself: it is
+read into a preview, the user picks a connector on each of two boards, and a harness is made of
+that only once the pairing has been confirmed. Plain data in and out, for the editor and for
+other programs:
+
+    read_board(text, name)    a .kicad_pcb (KiCad 9 and 10) or an S-expression .net netlist
+    combine(boards)           the board and the netlist of one design, read as one board
+    housings(part, styles)    wire-side housings from a library that mate a board connector
+    propose_wires(a, b)       pins of two board connectors whose nets have the same name
+    board_harness(spec, ...)  a format 3 design: the two housings, the wires, and what they mate
+
+Only what a harness needs is read from a board: each footprint's reference, footprint, value,
+part number and maker, and each pad's number, net, pin function and pin type. Copper, tracks
+and drawings are passed over. Pads with the same number are one pin; mechanical pads (no number,
+NPTH, or an unconnected MP, MH or SH pad) are listed apart. A pin is on a named net, on a net
+KiCad named itself (``Net-(...)``, function unknown), marked not connected, or on no net at all.
+Nothing is inferred from a net's name: a match by name is a suggestion for the user to confirm.
+"""
+from __future__ import annotations
+
+import re
+
+from . import sexpr
+
+TESTED = {"20241229": "KiCad 9", "20260206": "KiCad 10"}       # .kicad_pcb versions read in tests
+TESTED_TOOLS = ("Eeschema 9.", "Eeschema 10.")                  # netlists
+BOARD_FORMAT = 3
+
+_SKIP = frozenset((
+    "segment arc via zone gr_line gr_arc gr_circle gr_rect gr_poly gr_curve gr_text gr_text_box gr_bbox gr_vector "
+    "dimension target image generated table barcode point fp_line fp_arc fp_circle fp_rect fp_poly fp_curve "
+    "fp_text_box model teardrops setup layers stackup primitives embedded_files").split())
+_MECHANICAL = re.compile(r"(?:MP|MH|SH)\d*\Z", re.I)
+_REF_CONNECTOR = re.compile(r"(?:J|P|X|CN|CON|XS|XP|XJ|JK)\d", re.I)
+_NOT_CONNECTOR = re.compile(r"(?:MountingHole|TestPoint|Fiducial|NetTie|Jumper|Symbol|Mounting_Wuerth)", re.I)  # library, or name start
+_PART_FIELDS = ("mpn", "manufacturerpartnumber", "mfrpartnumber", "mfrpn", "mfrno", "partnumber", "pn")
+_MAKER_FIELDS = ("manufacturer", "mfr", "manufacturername", "maker", "mfg")
+_KICAD_ESCAPES = {"dblquote": '"', "quote": "'", "lt": "<", "gt": ">", "backslash": "\\", "slash": "/",
+                  "bar": "|", "comma": ",", "colon": ":", "space": " ", "dollar": "$", "tab": "\t",
+                  "return": "\n", "brace": "{"}
+_ESCAPED = re.compile(r"(?<![$~^_])\{(%s)\}" % "|".join(_KICAD_ESCAPES))
+
+
+def _issue(code: str, message: str, where: str = "", level: str = "warning", refs=()) -> dict:
+    return {"level": level, "code": code, "where": where, "message": message, "refs": list(refs)}
+
+
+def unescape(name: str) -> str:
+    """A net or field name as KiCad shows it: ``{slash}`` is ``/``."""
+    return _ESCAPED.sub(lambda m: _KICAD_ESCAPES[m.group(1)], name) if "{" in name else name
+
+
+def base_name(net: str) -> str:
+    """A net's name without the sheet path KiCad puts before a local label (``/power/VIN`` is ``VIN``)."""
+    return net.rsplit("/", 1)[-1] if net else ""
+
+
+def _natural(pin: str):
+    return [(0, int(t), "") if t.isdigit() else (1, 0, t) for t in re.findall(r"\d+|\D+", pin)] or [(2, 0, "")]
+
+
+def _field(props: dict, names: tuple) -> str:
+    for k, v in props.items():
+        if re.sub(r"[^a-z]", "", k.lower()) in names and str(v).strip() not in ("", "~"):
+            return str(v).strip()
+    return ""
+
+
+def _summary(board) -> dict:
+    parts = board["parts"] if board else []
+    return {"parts": len(parts), "connectors": sum(1 for p in parts if p["connector"]),
+            "nets": len({q.get("net") for p in parts for q in p["pins"] if q.get("net")})}
+
+
+def read_board(text: str, name: str = "board") -> dict:
+    """``{format, board, issues, summary}``: the parts of a KiCad board or netlist, or why not.
+
+    ``name`` is the file's name: the board is named after it without its extension, and the source
+    keeps it whole. ``board`` is ``{name, title, source: {file, format, version, tool}, parts}``; each part is
+    ``{ref, value, footprint, part, maker, uuid, connector, why, pins, mechanical, dnp}`` and each
+    pin ``{pin, state, net?, function?, type?, alone?, conflict?}``, ``state`` being ``net``,
+    ``unnamed``, ``nc``, ``none`` or ``conflict``.
+    """
+    fmt = None
+    try:
+        tree = sexpr.parse(text if isinstance(text, str) else "", skip=_SKIP)
+    except sexpr.SexprError as e:
+        return {"format": fmt, "board": None, "summary": _summary(None),
+                "issues": [_issue("parse-error", "Not a complete S-expression: %s" % e, level="error")]}
+    root = sexpr.head(tree)
+    if root == "kicad_pcb":
+        fmt, board, issues = "kicad-pcb", *_pcb(tree, name)
+    elif root == "export":
+        fmt, board, issues = "kicad-netlist", *_netlist(tree, name)
+    else:
+        message = ("A KiCad schematic. Export its netlist (in KiCad: File > Export > Netlist, KiCad format; or "
+                   "kicad-cli sch export netlist --format kicadsexpr), or open the board (.kicad_pcb)."
+                   if root == "kicad_sch" else "Not a KiCad board or netlist (its root is %r)." % root)
+        return {"format": "kicad-sch" if root == "kicad_sch" else None, "board": None, "summary": _summary(None),
+                "issues": [_issue("schematic" if root == "kicad_sch" else "not-kicad", message, level="error")]}
+    board["name"] = re.sub(r"\.(?:kicad_pcb|net)\Z", "", name, flags=re.I) or name
+    _mark_connectors(board["parts"])
+    return {"format": fmt, "board": board, "issues": issues, "summary": _summary(board)}
+
+
+def _pins(pads: dict, counts: dict, ref: str, issues: list) -> list:
+    """``pads``: pin number -> [(net or None, function, type)]. One pin per number."""
+    out = []
+    for num in sorted(pads, key=_natural):
+        entries = pads[num]
+        nets = sorted({n for n, _, _ in entries if n})
+        function = next((f for _, f, _ in entries if f), "")
+        ptype = next((t for _, _, t in entries if t), "")
+        pin: dict = {"pin": num}
+        if len(nets) > 1:
+            pin.update(state="conflict", conflict=[{"net": n, "source": "pad"} for n in nets])
+            issues.append(_issue("pad-net-conflict", "Pads %s of %s are on different nets: %s." % (num, ref, ", ".join(nets)),
+                                 ref, refs=[ref]))
+        elif not nets:
+            pin["state"] = "nc" if "no_connect" in ptype else "none"
+        elif nets[0].startswith("unconnected-(") or "no_connect" in ptype:
+            pin["state"] = "nc"
+        else:
+            pin["state"] = "unnamed" if nets[0].startswith("Net-(") else "net"
+            pin["net"] = nets[0]
+            if counts.get(nets[0], 0) <= 1:
+                pin["alone"] = True                    # the net reaches nothing else on this board
+        if function:
+            pin["function"] = function
+        if ptype:
+            pin["type"] = ptype
+        out.append(pin)
+    return out
+
+
+def _pcb(tree: list, name: str):
+    issues: list = []
+    version = sexpr.value(tree, "version")
+    tool = " ".join(x for x in (sexpr.value(tree, "generator"), sexpr.value(tree, "generator_version")) if x)
+    if version not in TESTED:
+        issues.append(_issue("untested-version", "Written by %s (format %s). Kabelschau is tested on KiCad 9 and 10 "
+                             "boards; check what it read." % (tool or "an unknown program", version or "unknown")))
+    codes = {}
+    for n in sexpr.children(tree, "net"):                 # KiCad 9 and older: a table of net numbers
+        a = sexpr.atoms(n)
+        if len(a) >= 2:
+            codes[a[0]] = a[1]
+    found = []                                            # (footprint, props, attrs, pads, mechanical)
+    counts: dict = {}
+    for fp in sexpr.children(tree, "footprint") + sexpr.children(tree, "module"):
+        props = {}
+        for p in sexpr.children(fp, "property"):
+            a = sexpr.atoms(p)
+            if len(a) >= 2:
+                props.setdefault(unescape(a[0]), a[1])
+        for t in sexpr.children(fp, "fp_text"):           # KiCad 7 and older
+            a = sexpr.atoms(t)
+            if len(a) >= 2 and a[0] in ("reference", "value"):
+                props.setdefault(a[0].capitalize(), a[1])
+        pads: dict = {}
+        mechanical = []
+        for pad in sexpr.children(fp, "pad"):
+            a = sexpr.atoms(pad)
+            num, kind = (a + ["", ""])[:2]
+            nc = sexpr.child(pad, "net")
+            na = sexpr.atoms(nc) if nc else []
+            net = na[-1] if na else ""
+            if len(na) == 1 and na[0] in codes and not version >= "20251028":   # a number, before KiCad 10
+                net = codes[na[0]]
+            net = unescape(net) or None
+            if kind == "np_thru_hole" or num == "" or (_MECHANICAL.match(num) and not net):
+                mechanical.append(num or "(no number)")
+                continue
+            pads.setdefault(num, []).append((net, sexpr.value(pad, "pinfunction"), sexpr.value(pad, "pintype")))
+        for entries in pads.values():                 # each pin counts once, however many pads it has
+            for net in {n for n, _, _ in entries if n}:
+                counts[net] = counts.get(net, 0) + 1
+        attrs = set(sexpr.atoms(sexpr.child(fp, "attr") or []))
+        found.append((fp, props, attrs, pads, mechanical))
+    parts = []
+    for fp, props, attrs, pads, mechanical in found:
+        ref = props.get("Reference", "")
+        if attrs & {"board_only"} and not pads:
+            continue
+        parts.append({
+            "ref": ref, "value": props.get("Value", ""), "footprint": fp[1] if len(fp) > 1 and isinstance(fp[1], str) else "",
+            "part": _field(props, _PART_FIELDS), "maker": _field(props, _MAKER_FIELDS),
+            "uuid": sexpr.value(fp, "path") or sexpr.value(fp, "uuid") or sexpr.value(fp, "tstamp"),
+            "pins": _pins(pads, counts, ref, issues), "mechanical": mechanical,
+            "dnp": "dnp" in attrs})
+    title = sexpr.value(sexpr.child(tree, "title_block") or [], "title")
+    board = {"name": name, "title": title, "parts": parts,
+             "source": {"file": name, "format": "kicad-pcb", "version": version, "tool": tool}}
+    return board, issues
+
+
+def _netlist(tree: list, name: str):
+    issues: list = []
+    design = sexpr.child(tree, "design") or []
+    tool = sexpr.value(design, "tool")
+    version = sexpr.value(tree, "version")
+    if not tool.startswith(TESTED_TOOLS):
+        issues.append(_issue("untested-version", "Written by %s. Kabelschau is tested on netlists from KiCad 9 and 10; "
+                             "check what it read." % (tool or "an unknown program")))
+    libpins = {}
+    for lp in sexpr.children(sexpr.child(tree, "libparts") or [], "libpart"):
+        pins = sexpr.children(sexpr.child(lp, "pins") or [], "pin")
+        libpins[(sexpr.value(lp, "lib"), sexpr.value(lp, "part"))] = [
+            (sexpr.value(p, "num"), sexpr.value(p, "name"), sexpr.value(p, "type")) for p in pins]
+    nodes: dict = {}
+    counts: dict = {}
+    for net in sexpr.children(sexpr.child(tree, "nets") or [], "net"):
+        nname = unescape(sexpr.value(net, "name"))
+        for node in sexpr.children(net, "node"):
+            ref = sexpr.value(node, "ref")
+            nodes.setdefault(ref, {}).setdefault(sexpr.value(node, "pin"), []).append(
+                (nname or None, sexpr.value(node, "pinfunction"), sexpr.value(node, "pintype")))
+            if nname:
+                counts[nname] = counts.get(nname, 0) + 1
+    parts = []
+    for comp in sexpr.children(sexpr.child(tree, "components") or [], "comp"):
+        ref = sexpr.value(comp, "ref")
+        props = {}
+        for f in sexpr.children(sexpr.child(comp, "fields") or [], "field"):
+            a = sexpr.atoms(f)
+            props[unescape(sexpr.value(f, "name"))] = a[0] if a else ""
+        flags = set()
+        for p in sexpr.children(comp, "property"):
+            pname = sexpr.value(p, "name")
+            if pname in ("exclude_from_board", "dnp", "exclude_from_bom"):
+                flags.add(pname)
+            elif pname:
+                props.setdefault(unescape(pname), sexpr.value(p, "value"))
+        if "exclude_from_board" in flags:
+            continue
+        src = sexpr.child(comp, "libsource") or []
+        pads = {num: list(v) for num, v in nodes.get(ref, {}).items()}
+        for num, _pname, ptype in libpins.get((sexpr.value(src, "lib"), sexpr.value(src, "part")), []):
+            pads.setdefault(num, [(None, "", ptype)])
+        stamps = sexpr.atoms(sexpr.child(comp, "tstamps") or sexpr.child(comp, "tstamp") or [])
+        sheet = sexpr.value(sexpr.child(comp, "sheetpath") or [], "tstamps")
+        parts.append({
+            "ref": ref, "value": sexpr.value(comp, "value"), "footprint": sexpr.value(comp, "footprint"),
+            "part": _field(props, _PART_FIELDS), "maker": _field(props, _MAKER_FIELDS),
+            "uuid": (sheet + stamps[-1]) if stamps else "",
+            "pins": _pins(pads, counts, ref, issues), "mechanical": [], "dnp": "dnp" in flags})
+    sheet = next(iter(sexpr.children(design, "sheet")), [])
+    title = sexpr.value(sexpr.child(sheet, "title_block") or [], "title")
+    board = {"name": name, "title": title, "parts": parts,
+             "source": {"file": name, "format": "kicad-netlist", "version": version, "tool": tool}}
+    return board, issues
+
+
+def _mark_connectors(parts: list) -> None:
+    """Which parts look like connectors, and why: the reference (J1, P2, X3, CN4) and the footprint
+    library (Connector_*). The user can tick any other part, or untick these."""
+    for p in parts:
+        lib = p["footprint"].split(":", 1)[0]
+        why = []
+        if _REF_CONNECTOR.match(p["ref"]):
+            why.append("reference %s" % p["ref"])
+        if lib.lower().startswith("connector") or lib.lower().startswith("conn_"):
+            why.append("footprint library %s" % lib)
+        name = p["footprint"].split(":")[-1]
+        if _NOT_CONNECTOR.match(lib) or _NOT_CONNECTOR.match(name) or not p["pins"]:
+            why = []
+        p["connector"] = bool(why)
+        p["why"] = why
+
+
+# ---- the board and the netlist of one design ----------------------------------------------------
+
+def _paths(board) -> set:
+    return {p["uuid"].rsplit("/", 1)[-1] for p in board["parts"] if p.get("uuid")}
+
+
+def combine(boards: list) -> dict:
+    """``{boards, issues}``. A board read from the PCB and one read from the netlist of the same
+    design (most of their symbols the same) become one board with both sources. Where they disagree
+    about a pin, the pin says so and keeps both nets: neither is taken over the other."""
+    issues: list = []
+    boards = [b for b in boards if isinstance(b, dict) and isinstance(b.get("parts"), list)]
+    pcbs = [(i, b) for i, b in enumerate(boards) if b.get("source", {}).get("format") == "kicad-pcb"]
+    out, used = [], set()
+    for i, net in enumerate(boards):
+        if net.get("source", {}).get("format") != "kicad-netlist":
+            continue
+        mine = _paths(net)
+        free = [(j, b) for j, b in pcbs if j not in used]
+        j, best = max(free, key=lambda jb: len(mine & _paths(jb[1])), default=(None, None))
+        shared = len(mine & _paths(best)) if best is not None else 0
+        if best is None or not shared or shared * 2 < min(len(mine), len(_paths(best))):
+            out.append((i, net))
+            continue
+        used.add(j)
+        out.append((min(i, j), _merge(best, net, issues)))
+    out += [(j, b) for j, b in pcbs if j not in used]
+    return {"boards": [b for _, b in sorted(out, key=lambda ib: ib[0])], "issues": issues}
+
+
+def _merge(pcb: dict, net: dict, issues: list) -> dict:
+    by_uuid = {p["uuid"].rsplit("/", 1)[-1]: p for p in net["parts"] if p.get("uuid")}
+    by_ref = {p["ref"]: p for p in net["parts"]}
+    seen = set()
+    parts = []
+    names = (pcb["source"]["file"], net["source"]["file"])
+    for p in pcb["parts"]:
+        q = by_uuid.get(p.get("uuid", "").rsplit("/", 1)[-1]) or by_ref.get(p["ref"])
+        if q is None:
+            issues.append(_issue("only-on-board", "%s is on the board but not in the netlist." % p["ref"], p["ref"], refs=[p["ref"]]))
+            parts.append(p)
+            continue
+        seen.add(id(q))
+        merged = dict(p, part=p["part"] or q["part"], maker=p["maker"] or q["maker"])
+        if q["ref"] != p["ref"]:
+            issues.append(_issue("ref-mismatch", "%s on the board is %s in the netlist: update the board from the "
+                                 "schematic." % (p["ref"], q["ref"]), p["ref"], refs=[p["ref"], q["ref"]]))
+        theirs = {x["pin"]: x for x in q["pins"]}
+        pins = []
+        for x in p["pins"]:
+            y = theirs.pop(x["pin"], None)
+            if y is None or _same(x, y):
+                pins.append(x)
+                continue
+            pins.append({"pin": x["pin"], "state": "conflict",
+                         "conflict": [{"net": _shown(x), "source": names[0]}, {"net": _shown(y), "source": names[1]}],
+                         **{k: x[k] for k in ("function", "type") if k in x}})
+            issues.append(_issue("source-conflict", "Pin %s of %s is %s on the board and %s in the netlist; neither is "
+                                 "taken over the other." % (x["pin"], p["ref"], _shown(x), _shown(y)),
+                                 p["ref"], refs=[p["ref"]]))
+        for y in theirs.values():
+            pins.append(dict(y))
+        merged["pins"] = sorted(pins, key=lambda x: _natural(x["pin"]))
+        parts.append(merged)
+    for q in net["parts"]:
+        if id(q) not in seen:
+            issues.append(_issue("only-in-netlist", "%s is in the netlist but not on the board." % q["ref"], q["ref"], refs=[q["ref"]]))
+    return {"name": pcb["name"], "title": pcb["title"] or net["title"], "parts": parts,
+            "source": pcb["source"], "sources": [pcb["source"], net["source"]]}
+
+
+def _same(x: dict, y: dict) -> bool:
+    return x["state"] == y["state"] and x.get("net") == y.get("net")
+
+
+def _shown(pin: dict) -> str:
+    return pin.get("net") or {"nc": "not connected", "none": "on no net"}.get(pin["state"], pin["state"])
+
+
+# ---- from two board connectors to a harness ------------------------------------------------------
+
+def _norm(s) -> str:
+    return re.sub(r"[^0-9A-Z]", "", str(s or "").upper())
+
+
+def electrical_count(part: dict) -> int:
+    """The pins a mating housing needs: up to the highest pin number when every pin is numbered,
+    otherwise one for each pin."""
+    pins = [p["pin"] for p in part["pins"]]
+    return max(int(p) for p in pins) if pins and all(p.isdigit() for p in pins) else len(pins)
+
+
+def _series(mates) -> list:
+    """The board parts a housing mates, as written in a library: ``503763``, ``SM04B-SRSS-TB (side) /
+    BM04B-SRSS-TB (top)``, ``214525 / 505567``. Each as ``(written, normalised)``."""
+    out = []
+    for alt in re.split(r"/|,|;|\bor\b", re.sub(r"\([^)]*\)", " ", str(mates or ""))):
+        n = _norm(alt)
+        if len(n) >= 4:
+            out.append((alt.strip(), n))
+    return out
+
+
+def housings(part: dict, styles: list, limit: int = 6) -> list:
+    """Wire-side housings in ``styles`` that mate a board connector, best first, each with the
+    reasons: ``{style, model, maker, part, pincount, basis, score}``. A housing is offered only
+    when its pin count fits and a series it mates is the board's part number or is named in the
+    board's footprint. The board connector itself is not a harness part and is not offered."""
+    n = electrical_count(part)
+    board_part, footprint = _norm(part.get("part")), _norm(part.get("footprint", "").split(":")[-1])
+    pitch = re.search(r"_P(\d+(?:\.\d+)?)mm", part.get("footprint") or "")
+    out = []
+    for s in styles if isinstance(styles, list) else []:
+        if not isinstance(s, dict) or not s.get("mates") or s.get("pincount") != n:
+            continue
+        basis, score = [], 0.0
+        for written, series in _series(s["mates"]):
+            if board_part and board_part.startswith(series):
+                basis, score = ["mates %s, and the board's part is %s" % (written, part["part"])], 3.0
+                break
+            if series in footprint and not basis:
+                basis, score = ["mates %s, which the footprint %s names" % (written, part["footprint"].split(":")[-1])], 2.0
+        if not basis:
+            continue
+        basis.append("%d pins" % n)
+        if pitch and s.get("pitch_mm") and abs(float(pitch.group(1)) - float(s["pitch_mm"])) < 1e-6:
+            basis.append("pitch %s mm" % pitch.group(1))
+            score += 0.5
+        out.append({"style": s.get("id"), "model": s.get("model", ""), "maker": s.get("maker", ""),
+                    "part": s.get("part", ""), "pincount": n, "basis": basis, "score": score})
+    out.sort(key=lambda c: (-c["score"], str(c["model"])))
+    return out[:limit]
+
+
+def propose_wires(a: dict, b: dict) -> dict:
+    """``{pairs, unmatched}``: pins of connector ``a`` and of connector ``b`` whose nets have the same
+    name (after the sheet path, ignoring case). Several pins on one net pair up in pin order. A pin
+    not connected, on no net, or on a net KiCad named itself is never paired. These are suggestions:
+    a name says nothing certain about voltage, direction or what the other board expects."""
+    def by_net(part):
+        nets: dict = {}
+        for p in part["pins"]:
+            if p.get("state") == "net":
+                nets.setdefault(base_name(p["net"]).upper(), []).append(p)
+        return nets
+    na, nb = by_net(a), by_net(b)
+    pairs = []
+    for key in sorted(na.keys() & nb.keys(), key=lambda k: _natural(na[k][0]["pin"])):
+        for x, y in zip(na[key], nb[key]):
+            pairs.append({"a": x["pin"], "b": y["pin"], "net": base_name(x["net"]),
+                          "basis": "same net name" if len(na[key]) == len(nb[key]) == 1
+                          else "same net name, in pin order (%d and %d pins on it)" % (len(na[key]), len(nb[key]))})
+    paired_a, paired_b = {p["a"] for p in pairs}, {p["b"] for p in pairs}
+    pairs.sort(key=lambda p: _natural(p["a"]))
+    return {"pairs": pairs,
+            "unmatched": {"a": [p["pin"] for p in a["pins"] if p["pin"] not in paired_a],
+                          "b": [p["pin"] for p in b["pins"] if p["pin"] not in paired_b]}}
+
+
+def _id(text: str, fallback: str) -> str:
+    out = re.sub(r"[^0-9A-Za-z_-]+", "_", str(text or "")).strip("_")
+    return out or fallback
+
+
+def _snapshot(part: dict, iid: str) -> dict:
+    """The interface as the design keeps it: what the board said about this connector when it was read."""
+    pins = []
+    for p in part["pins"]:
+        q = {"pin": p["pin"]}
+        if p["state"] in ("net", "unnamed"):
+            q["net"] = p["net"]
+        elif p["state"] == "nc":
+            q["nc"] = True
+        elif p["state"] == "conflict":
+            q["nets"] = ["%s (%s)" % (c["net"], c["source"]) for c in p["conflict"]]
+        for k in ("function", "type"):
+            if p.get(k):
+                q[k] = p[k]
+        pins.append(q)
+    out = {"id": iid, "ref": part["ref"]}
+    for k in ("uuid", "footprint", "part", "maker", "value"):
+        if part.get(k):
+            out[k] = part[k]
+    out["pins"] = pins
+    if part.get("mechanical"):
+        out["mechanical"] = list(part["mechanical"])
+    return out
+
+
+def board_harness(spec: dict, styles: list = ()) -> dict:
+    """``{format, document, issues}``: a format 3 design joining two board connectors.
+
+    ``spec``: ``{name, length_mm, ends: [end, end], pairs: [[pin on end 0, pin on end 1], ...]}``, each
+    end ``{board, ref, device?, connector?, housing?}``: a board from ``read_board``/``combine``, the
+    reference of one of its parts, and optionally the device and harness connector ids and the id
+    of a housing in ``styles``. A board used at both ends with one device id is one board; with two
+    ids (the default) it is two boards of the same design. The length is the user's: it is never
+    taken from where the connectors sit on two separate boards.
+    """
+    issues: list = []
+    fail = lambda code, msg: {"format": None, "document": None,                  # noqa: E731
+                              "issues": issues + [_issue(code, msg, level="error")]}
+    ends = spec.get("ends") if isinstance(spec, dict) else None
+    if not isinstance(ends, list) or len(ends) != 2:
+        return fail("bad-spec", "A harness from boards joins two board connectors: give two ends.")
+    library = {s.get("id"): s for s in styles if isinstance(s, dict)} if isinstance(styles, (list, tuple)) else {}
+    resolved = []
+    device_ids: dict = {}
+    for i, end in enumerate(ends):
+        board = end.get("board") if isinstance(end, dict) else None
+        part = next((p for p in (board or {}).get("parts", []) if p["ref"] == end.get("ref")), None)
+        if part is None:
+            return fail("bad-spec", "End %d names %r, which is not a part of its board." % (i + 1, end.get("ref")))
+        dev = _id(end.get("device") or board.get("name"), "BOARD%d" % (i + 1))
+        if i == 1 and dev == resolved[0]["device"] and end.get("device") in (None, ""):
+            dev = dev + "-2"                                   # a second board of the same design
+        if dev in device_ids and device_ids[dev] is not board:
+            return fail("bad-spec", "Device %s is given to two different boards." % dev)
+        device_ids[dev] = board
+        if i == 1 and dev == resolved[0]["device"] and part["ref"] == resolved[0]["part"]["ref"]:
+            return fail("bad-spec", "Both ends are the same connector of the same board.")
+        resolved.append({"board": board, "part": part, "device": dev, "housing": library.get(end.get("housing")),
+                         "connector": end.get("connector")})
+    for r in resolved:
+        if r["connector"] in (None, ""):
+            r["connector"] = _id("%s-%s" % (r["device"], r["part"]["ref"]), "X")
+        r["connector"] = _id(r["connector"], "X")
+        r["interface"] = _id("%s-%s" % (r["device"], r["part"]["ref"]), "IF")
+    if resolved[0]["connector"] == resolved[1]["connector"]:
+        resolved[1]["connector"] += "-2"
+
+    # board pin -> harness pin: the same number on a housing whose cavities are numbered like the
+    # header's pins; otherwise the board's pins in order, which the user is told to check
+    for r in resolved:
+        pins = [p["pin"] for p in r["part"]["pins"]]
+        h = r["housing"]
+        if pins and all(p.isdigit() for p in pins):
+            r["map"] = {p: int(p) for p in pins}
+            count = max(r["map"].values())
+        else:
+            r["map"] = {p: i for i, p in enumerate(sorted(pins, key=_natural), 1)}
+            count = len(pins)
+            issues.append(_issue("pin-order", "%s %s has pins that are not numbered (%s); they are given harness pins 1 "
+                                 "to %d in that order. Check them against the housing." % (r["device"], r["part"]["ref"],
+                                 ", ".join(pins[:6]) + ("…" if len(pins) > 6 else ""), count), r["connector"],
+                                 refs=[r["connector"]]))
+        if h is not None and (h.get("pincount") or 0) < count:
+            return fail("bad-spec", "Housing %s has %s pins; %s %s needs %d." % (h.get("model") or h.get("id"),
+                        h.get("pincount"), r["device"], r["part"]["ref"], count))
+        r["count"] = h.get("pincount") if h is not None else count
+
+    pairs = spec.get("pairs") or []
+    used: list = [set(), set()]
+    wires = []
+    nets = [{p["pin"]: p for p in r["part"]["pins"]} for r in resolved]
+    for k, pair in enumerate(pairs, 1):
+        if not (isinstance(pair, (list, tuple)) and len(pair) == 2):
+            return fail("bad-spec", "Pair %d is not two pins." % k)
+        a, b = str(pair[0]), str(pair[1])
+        for side, pin in ((0, a), (1, b)):
+            if pin not in nets[side]:
+                return fail("bad-spec", "%s has no pin %s." % (resolved[side]["part"]["ref"], pin))
+            if pin in used[side]:
+                return fail("pin-twice", "Pin %s of %s is in two pairs; one wire per pin." % (pin, resolved[side]["part"]["ref"]))
+            used[side].add(pin)
+        w = {"id": "W%d" % k, "from": "%s.%d" % (resolved[0]["connector"], resolved[0]["map"][a]),
+             "to": "%s.%d" % (resolved[1]["connector"], resolved[1]["map"][b])}
+        na, nb = nets[0][a].get("net"), nets[1][b].get("net")
+        if na and nb and nets[0][a]["state"] == nets[1][b]["state"] == "net" and base_name(na).upper() == base_name(nb).upper():
+            w["signal"] = base_name(na)
+        for side, pin in ((0, a), (1, b)):
+            if nets[side][pin]["state"] == "nc":
+                issues.append(_issue("nc-pin", "Pin %s of %s is marked not connected on the board, and wire %s ends on it."
+                                     % (pin, resolved[side]["part"]["ref"], w["id"]), w["id"], refs=[w["id"]]))
+        wires.append(w)
+
+    doc: dict = {"kabelschau": BOARD_FORMAT,
+                 "name": str(spec.get("name") or "%s to %s" % tuple("%s %s" % (r["device"], r["part"]["ref"]) for r in resolved)),
+                 "styles": [], "connectors": [], "topology": {"segments": []}, "wires": wires}
+    for r in resolved:
+        h = r["housing"]
+        c = {"id": r["connector"]}
+        if h is not None:
+            if all(s["id"] != h["id"] for s in doc["styles"]):
+                doc["styles"].append({k: v for k, v in h.items() if not str(k).startswith("_")})
+            c["style"] = h["id"]
+        else:
+            c.update(model="%d-pin connector" % r["count"], pincount=r["count"])
+            issues.append(_issue("no-housing", "No housing chosen for %s %s: a plain %d-pin connector stands in for it."
+                                 % (r["device"], r["part"]["ref"], r["count"]), r["connector"], refs=[r["connector"]]))
+        doc["connectors"].append(c)
+    seg = {"id": "S1", "between": [resolved[0]["connector"], resolved[1]["connector"]]}
+    length = spec.get("length_mm")
+    if isinstance(length, (int, float)) and not isinstance(length, bool) and length > 0:
+        seg["length_mm"] = length
+    else:
+        issues.append(_issue("no-length", "No length given: measure the run between the two boards and enter it. "
+                             "It is not taken from the boards.", "S1", refs=["S1"]))
+    doc["topology"]["segments"].append(seg)
+    devices: dict = {}
+    for r in resolved:
+        d = devices.setdefault(r["device"], {"id": r["device"], "name": r["board"].get("title") or r["board"].get("name") or r["device"],
+                                             "source": dict(r["board"].get("source") or {}), "interfaces": []})
+        if r["board"].get("sources") and "sources" not in d:            # a board read from its netlist too
+            d["sources"] = [dict(s) for s in r["board"]["sources"]]
+            d["interfaces"] = d.pop("interfaces")                       # keep interfaces last
+        if all(x["id"] != r["interface"] for x in d["interfaces"]):
+            d["interfaces"].append(_snapshot(r["part"], r["interface"]))
+    doc["devices"] = list(devices.values())
+    doc["bindings"] = [{"interface": r["interface"], "connector": r["connector"],
+                        "pins": {p: h for p, h in r["map"].items()}} for r in resolved]
+
+    from .design import Design
+    d = Design(doc)
+    if d.errors:
+        return fail("invalid-result", "The harness made from these boards does not pass Kabelschau's checks: %s. "
+                    "Please report this." % d.errors[0])
+    return {"format": "kabelschau-3", "document": doc, "issues": issues}

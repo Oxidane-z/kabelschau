@@ -47,6 +47,7 @@ def split_networks(doc: dict) -> list[dict]:
         raise ValueError("Assign each cable to a network before splitting.")
 
     assembly = {"id": uuid4().hex, "name": doc.get("name", "Assembly"), "networks": sorted(groups)}
+    bound_anywhere = {str(b.get("interface")) for b in doc.get("bindings") or [] if isinstance(b, dict)}
     result = []
     for name in sorted(groups):
         def members(items):
@@ -60,6 +61,19 @@ def split_networks(doc: dict) -> list[dict]:
                     splices=members(doc.get("splices", [])), wires=wires[name])
         if "cables" in doc:
             part["cables"] = [c for c in doc["cables"] if cable_owner[str(c["id"])] == name]
+        if doc.get("devices") or doc.get("bindings"):
+            # a binding goes with its connector, a board with the bindings of its connectors; a board
+            # bound nowhere stays in every project, so that nothing read from it is lost
+            here = {str(c["id"]) for c in connectors}
+            part["bindings"] = [b for b in doc.get("bindings") or [] if str(b.get("connector")) in here]
+            bound = {str(b.get("interface")) for b in part["bindings"]}
+            part["devices"] = [d for d in doc.get("devices") or []
+                               if {str(i.get("id")) for i in d.get("interfaces") or []} & bound
+                               or not {str(i.get("id")) for i in d.get("interfaces") or []} & bound_anywhere]
+            part["kabelschau"] = 3 if part["devices"] or part["bindings"] else 2
+            for key in ("devices", "bindings"):
+                if not part[key]:
+                    del part[key]
         if "labels" in doc:
             # a label goes with the segment or wire it is on; numbered ones keep their number
             here = {str(s["id"]) for s in groups[name]} | {w["id"] for w in wires[name]}

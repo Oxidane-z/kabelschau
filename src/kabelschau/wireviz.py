@@ -1004,8 +1004,11 @@ class _Writer:
         self._fields("meta", [d.meta], ref="meta")
         for key in doc:
             if key not in ("kabelschau", "kabelplot", "name", "assembly", "meta", "styles", "connectors", "topology",
-                           "splices", "cables", "wires", "parts", "labels", "allowance"):
+                           "splices", "cables", "wires", "parts", "labels", "allowance", "devices", "bindings"):
                 self.warn("not-written", str(key), "Not written: '%s'." % key, [str(key)])
+        if d.devices or d.bindings:
+            self.warn("not-written", "devices", "Not written: the boards the harness connects, and which pin of theirs "
+                      "each harness pin meets (devices and bindings).", sorted(d.interfaces) or sorted(d.devices))
         if d.label_defs:
             self.warn("not-written", "labels", "Not written: the printed labels.",
                       [l["id"] for l in d.label_defs])

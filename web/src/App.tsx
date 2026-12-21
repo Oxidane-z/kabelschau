@@ -10,13 +10,14 @@ import { Bottom, Inspector } from './Panels'
 import { Library } from './Library'
 import { Review } from './Review'
 import { type Detection, detectText } from './fileFormat'
-import { ImportReport, type ImportRow, type WirevizExport, type WirevizImport, WirevizCopy } from './ImportReport'
+import { type EngineIssue, ImportReport, type ImportRow, type WirevizExport, type WirevizImport, WirevizCopy, issueText } from './ImportReport'
+import { type Board, BoardHarness, type BoardRead } from './BoardHarness'
 import { applyRouteFixes, routeFixes } from './routeFixes'
 import { Icon } from './Icons'
 import { PART_MIME, type Part, Parts } from './Parts'
 import { BUILTIN, fromBuiltin, loadLibrary, refreshBuiltins, saveLibrary, withStyle } from './shelf'
 import {
-  type Align, type Doc, type Pos, type Report, type Sel, PANEL_HEAD, PANEL_W, ROW, addConnector, addSegment, mapPins, mappingsFor, addNode, addSplice, align, bodySize, duplicate,
+  type Align, type Doc, type Pos, type Report, type Sel, type Style, PANEL_HEAD, PANEL_W, ROW, addConnector, addSegment, mapPins, mappingsFor, addNode, addSplice, align, bodySize, duplicate,
   emptyDoc, addLabel, exitOf, footprint, housings, segPath, moveBy, remove, removeMany, rotate, normalize, connectedGroups, pinConnector, packComponents,
 } from './doc'
 import { type Paper, formboard } from './formboard'
@@ -88,6 +89,7 @@ export function App() {
   const [summary, setSummary] = useState<Summary | null>(null)
   const [review, setReview] = useState(false)
   const [imported, setImported] = useState<ImportRow[] | null>(null)   // chosen files, shown before any is opened
+  const [planning, setPlanning] = useState<Board[] | null>(null)       // boards to plan a harness between
   const fixes = useMemo(() => (engine.stale ? [] : routeFixes(doc, engine.report)), [doc, engine.report, engine.stale])
   const [busy, setBusy] = useState('')
   // a WireViz copy of the design, written and waiting to be saved
@@ -181,6 +183,19 @@ export function App() {
   const file = useRef<HTMLInputElement>(null)
 
   const say = (msg: string) => setToast(msg)
+
+  /** Connector models to look for a board connector's mating housing in: your own first, then the
+   *  built-in ones, without their pictures. */
+  const housingLibrary = useMemo(() => {
+    const own = mine.map(({ image: _i, pin_at: _p, ...s }) => s)
+    return [...own, ...BUILTIN.filter(b => !own.some(s => s.id === b.id)).map(({ url: _u, iso: _s, ...s }) => s)]
+  }, [mine])
+  const fullStyle = async (id: string): Promise<Style | undefined> => {
+    const b = BUILTIN.find(x => x.id === id)
+    return mine.find(s => s.id === id) ?? (b ? fromBuiltin(b) : undefined)
+  }
+  const madeFromBoards = (d: Doc, issues: EngineIssue[]) => say(`Created ${d.name}.` + (issues.length
+    ? ` To check: ${issues.slice(0, 2).map(issueText).join(' ')}${issues.length > 2 ? ` And ${issues.length - 2} more.` : ''}` : ''))
   useEffect(() => {
     if (!toast) return
     const t = setTimeout(() => setToast(''), 3500)
@@ -406,6 +421,7 @@ export function App() {
       if (summary) { if (e.key === 'Escape') setSummary(null); return }
       if (review) { if (e.key === 'Escape') setReview(false); return }
       if (imported) { if (e.key === 'Escape') setImported(null); return }
+      if (planning) { if (e.key === 'Escape') setPlanning(null); return }
       if (wirevizCopy) { if (e.key === 'Escape') setWirevizCopy(null); return }
       if (library || help) {
         if (e.key === 'Escape') { setLibrary(false); setHelp(false) }
@@ -504,6 +520,8 @@ export function App() {
         if (row.detection.status === 'supported') {
           try {
             if (row.detection.format === 'wireviz') Object.assign(row, await importWireviz(text, f.name))
+            else if (row.detection.format === 'kicad-pcb' || row.detection.format === 'kicad-netlist')
+              row.board = await engine.task<BoardRead>('kicad', { action: 'read', text, name: f.name })
             else row.doc = await prepare(row.detection, f.name)
           } catch (err) { row.error = message(err) }
         }
@@ -792,7 +810,9 @@ export function App() {
         say(`${chosen.length} cable${chosen.length > 1 ? 's' : ''} now follow${chosen.length > 1 ? '' : 's'} their own run. Check the cut list.`)
       }} />}
       {imported && <ImportReport rows={imported} close={() => setImported(null)}
-        open={docs => { setImported(null); openDocs(docs) }} />}
+        open={docs => { setImported(null); openDocs(docs) }} plan={boards => { setImported(null); setPlanning(boards) }} />}
+      {planning && <BoardHarness boards={planning} library={housingLibrary} task={engine.task} resolve={fullStyle}
+        close={() => setPlanning(null)} create={(d, issues) => { setPlanning(null); openDocs([d]); madeFromBoards(d, issues) }} />}
       {wirevizCopy && <WirevizCopy result={wirevizCopy} name={doc.name} close={() => setWirevizCopy(null)}
         save={() => { download(`${projectStem(doc)}.wireviz.yml`, wirevizCopy.text ?? '', 'text/yaml'); setWirevizCopy(null) }} />}
       {library && <Library doc={doc} commit={store.commit} onClose={() => setLibrary(false)} say={say} mine={mine} setMine={setMine} />}

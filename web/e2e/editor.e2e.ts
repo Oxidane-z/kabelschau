@@ -102,8 +102,8 @@ test('the engine checks the demo and lists what to buy', async ({ page }) => {
   await page.getByRole('button', { name: 'Export' }).click()
   const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('menuitem', { name: 'Bill of materials (CSV)' }).click()])
   const text = await readFile(await file.path(), 'utf8')
-  expect(text.split('\n')[0]).toBe('kind,item,maker,part,qty,unit,note')
-  expect(text).toContain('connector,"Pico-Lock 1.00 mm, 6 circuits",Molex,503764-0601,1,pcs,')
+  expect(text.split('\n')[0]).toBe('find,kind,item,maker,part,qty,unit,note')
+  expect(text).toContain('1,connector,"Pico-Lock 1.00 mm, 6 circuits",Molex,503764-0601,1,pcs,')
   // the formboard: sheets at full size in one archive
   await page.getByRole('button', { name: 'Export' }).click()
   const [board] = await Promise.all([page.waitForEvent('download'), page.getByRole('menuitem', { name: 'Formboard 1:1, A4 sheets (ZIP)' }).click()])

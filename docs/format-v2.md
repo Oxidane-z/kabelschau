@@ -223,3 +223,20 @@ removed or changed with the fields that differ. Networks with no project are lef
   per end; what runs inside it (its cores, its pairs, the joints of its shield) is not counted.
 - Build progress per cable. The MOVE-IIIa design keeps the cable list's `status` on each segment as
   a key of its own, which the editor keeps but does not show.
+
+## Ready to build
+
+A design with no problems should be one that can be cut and bought. So, besides the checks above:
+
+- `bad-awg` (error): a wire's `awg` is not a number from 0 to 50.
+- `incomplete-wire` (warning): a wire has no `awg` or no `color`. Wires of a pre-built cable
+  assembly are left alone.
+- `unknown-color` (warning): `color` is neither a hex colour nor known codes (`RD`, or `RD/WH`
+  for a stripe).
+- `unknown-key` (warning): a field that is nearly the name of a known one, such as `colour` or
+  `lenght_mm`. It is ignored as written, and the message says which field was probably meant.
+  Fields unlike any known one are kept and ignored without a message, so a file may carry notes of
+  its own; start them with `x-` to be safe from this check.
+
+A design with errors still gives a drawing and a formboard, to look at, but both are stamped
+NOT FOR MANUFACTURE.

@@ -63,7 +63,7 @@ describe('the formboard', () => {
     expect(svg).toMatch(t.landscape ? /width="297mm" height="210mm" viewBox="0 0 297 210"/ : /width="210mm" height="297mm" viewBox="0 0 210 297"/)
     expect(svg).toContain('100 mm: measure this before use')
     expect(svg).toMatch(/H\d+(\.\d+)? /)                       // the scale's line
-    expect(svg).toContain(`sheet ${sheetName(i, j)} of ${t.cols} x ${t.rows}`)
+    expect(svg).toContain(`sheet ${sheetName(i, j)}, one of ${t.used.length}`)
     expect(svg).toContain('print at 100 %')
     if (t.cols > 1 || t.rows > 1) expect(svg).toContain('edge of ')
     const made = formboard(doc, rep, 'A4', 'demo')!
@@ -150,6 +150,13 @@ describe('the formboard', () => {
     }
     const t = tiling(b, 'A4'), [i, j] = t.used[0]
     expect(sheet(b, t, i, j, 'Demo')).toMatch(/shows x -?\d+ to -?\d+, y -?\d+ to -?\d+ mm of the board/)
+  })
+
+  it('stamps every sheet of a design that has errors', () => {
+    const bad = { ...rep, issues: [{ level: 'error', code: 'bad-awg', where: 'W1', message: 'x' }, { level: 'warning', code: 'no-length', where: 'S1', message: 'y' }] } as unknown as Report
+    const made = formboard(doc, bad, 'A4', 'demo')!
+    for (const f of made.files) expect(f.text).toContain('NOT FOR MANUFACTURE · 1 error<')
+    for (const f of formboard(doc, rep, 'A4', 'demo')!.files) expect(f.text).not.toContain('NOT FOR MANUFACTURE')
   })
 
   it('marks a run without a length, and has nothing to draw when none has one', () => {

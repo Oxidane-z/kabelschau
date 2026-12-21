@@ -11,7 +11,13 @@ DEMO = EXAMPLES / "branch-demo" / "harness.yaml"
 
 
 def _codes(d, level=None):
-    return sorted(i.code for i in d.issues if level in (None, i.level))
+    """The codes found, without the wires that lack a gauge or a colour: most designs here are
+    about something else and leave them out."""
+    return sorted(i.code for i in d.issues if level in (None, i.level) and i.code != "incomplete-wire")
+
+
+def _rest(d):
+    return [i for i in d.issues if i.code != "incomplete-wire"]
 
 
 def _doc(**over):
@@ -68,13 +74,13 @@ def test_demo_segment_load_and_summary():
 
 
 def test_valid_base_doc():
-    assert Design(_doc()).issues == []
+    assert _rest(Design(_doc())) == []
 
 
 def test_files_from_before_the_rename_still_load():
     doc = _doc()
     doc["kabelplot"] = doc.pop("kabelschau")
-    assert Design(doc).issues == []
+    assert _rest(Design(doc)) == []
 
 
 def test_loops_are_allowed_and_wires_take_the_shortest_way():
@@ -82,7 +88,7 @@ def test_loops_are_allowed_and_wires_take_the_shortest_way():
     doc["topology"]["segments"].append({"id": "x", "between": ["J2", "J3"], "length_mm": 60})
     doc["wires"].append({"from": "J2.2", "to": "J3.2"})
     d = Design(doc)
-    assert d.issues == []
+    assert _rest(d) == []
     rows = {r["wire"]: (r["route"], r["length_mm"]) for r in d.cut_list()}
     assert rows["W3"] == ("x", 60)                          # direct, not round by the branch (80)
     assert rows["W1"] == ("a > b", 130)                     # unaffected by the new shortcut
@@ -385,7 +391,7 @@ def _ends_doc(**style):
 
 def test_each_pin_takes_the_terminal_for_its_gauge():
     d = Design(_ends_doc())
-    assert not d.errors and not d.warnings
+    assert not d.errors and not _rest(d)
     pins = d.pin_terminals()
     assert pins["A.1"]["part"] == "T-FINE" and pins["B.1"]["strip_mm"] == 1.5
     # two wires in A.2: one terminal, chosen for the thicker wire
@@ -427,7 +433,7 @@ def test_a_gauge_no_terminal_takes_and_too_much_wire_in_one_terminal_are_reporte
 
 def test_one_terminal_for_the_whole_style_still_works_and_prebuilt_ends_are_left_alone(tmp_path, capsys):
     d = Design(_ends_doc(terminals=None, terminal="T-1", strip_mm=3))
-    assert not d.errors and not d.warnings
+    assert not d.errors and not _rest(d)
     assert {t["part"] for t in d.pin_terminals().values()} == {"T-1"}
     assert d.ends()[0]["strip_mm"] == 3
     assert Design(_ends_doc(prebuilt=True)).pin_terminals() == {}
@@ -454,7 +460,7 @@ def test_labels_are_filled_in_and_placed():
         {"text": "{part_number} rev {revision}", "where": "S1", "at_mm": 30, "kind": "wrap", "part": "TL-1", "maker": "Acme"},
         {"text": "{wire} {signal} {here}>{there}", "where": "W2.to"},
         {"id": "MID", "text": "{from}-{to}", "where": "S1"}]))
-    assert not d.issues
+    assert not _rest(d)
     rows = {r["label"]: r for r in d.labels()}
     assert rows["L1"] == {"label": "L1", "text": "PN-7 rev B", "kind": "wrap", "where": "S1", "at_mm": 30,
                           "run_mm": 100, "part": "TL-1", "maker": "Acme"}
@@ -480,7 +486,7 @@ def test_a_label_that_cannot_be_made_or_sits_past_its_run_is_reported():
         {"where": "S1"},
         {"id": "L1", "text": "x", "where": "S1"}]))
     assert [(i.code, i.where) for i in d.errors] == [("bad-label", "L%d" % n) for n in (3, 4, 5, 6, 7, 8)] + [("duplicate-id", "L1")]
-    assert [(i.code, i.where) for i in d.warnings] == [("label-off-run", "L1")]
+    assert [(i.code, i.where) for i in d.warnings if i.code != "incomplete-wire"] == [("label-off-run", "L1")]
     assert [r["label"] for r in d.labels()] == ["L1", "L2"]
     # a design without labels has an empty table, and the drawing leaves the table out
     from kabelschau.drawing import draw
@@ -531,3 +537,31 @@ def test_bom_rows_are_numbered_and_say_where_they_are_used():
                          "topology": {"segments": [{"id": "S1", "between": ["J1", "J2"], "length_mm": 80}]},
                          "wires": [{"id": "W1", "from": "J1.1", "to": "J2.1"}]}))
     assert "+3 mm or +2 %" in plain and "Workmanship" not in plain
+
+
+def test_a_wire_that_cannot_be_bought_and_a_misspelt_field_are_reported():
+    doc = {"kabelschau": 2, "naem": "t", "meta": {"revison": "A", "my_own_note": 1},
+           "connectors": [{"id": "J1", "pincount": 4, "lable": "x"}, {"id": "J2", "pincount": 4}],
+           "topology": {"segments": [{"id": "S1", "between": ["J1", "J2"], "lenght_mm": 80, "x-note": "free"}]},
+           "wires": [{"id": "W1", "from": "J1.1", "to": "J2.1", "awg": "banana", "color": "ZZ"},
+                     {"id": "W2", "from": "J1.2", "to": "J2.2", "colour": "RD"},
+                     {"id": "W3", "from": "J1.3", "to": "J2.3", "awg": 28, "color": "rd/wh"},
+                     {"id": "W4", "from": "J1.4", "to": "J2.4", "awg": 26, "color": "#ff8000", "torque": 3}]}
+    d = Design(doc)
+    got = sorted((i.level, i.code, i.where) for i in d.issues)
+    assert got == sorted([
+        ("error", "bad-awg", "W1"), ("warning", "unknown-color", "W1"),
+        ("warning", "incomplete-wire", "W2"), ("warning", "unknown-key", "W2"),      # colour for color
+        ("warning", "unknown-key", ""), ("warning", "unknown-key", "meta"), ("warning", "unknown-key", "J1"),
+        ("warning", "unknown-key", "S1"), ("warning", "no-length", "S1")]), got
+    said = {i.where: i.message for i in d.issues if i.code == "unknown-key"}
+    assert "'colour'" in said["W2"] and "'color'" in said["W2"]
+    assert "'lenght_mm'" in said["S1"] and "'length_mm'" in said["S1"]
+    assert "no gauge (awg) and no colour" in next(i.message for i in d.issues if i.code == "incomplete-wire")
+    # a field of the user's own, nothing like a known one, is left alone; so is a pre-built cable's wire
+    assert not any("torque" in i.message or "my_own_note" in i.message or "x-note" in i.message for i in d.issues)
+    pre = Design({"kabelschau": 2, "styles": [{"id": "st", "prebuilt": True, "pincount": 1}],
+                  "connectors": [{"id": "A", "style": "st"}, {"id": "B", "pincount": 1}],
+                  "topology": {"segments": [{"id": "S", "between": ["A", "B"], "length_mm": 50}]},
+                  "wires": [{"id": "W", "from": "A.1", "to": "B.1"}]})
+    assert "incomplete-wire" not in [i.code for i in pre.issues]

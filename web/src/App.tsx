@@ -535,7 +535,8 @@ export function App() {
     say([`Formboard: ${n} ${paper} sheet${n > 1 ? 's' : ''} (${cols} x ${rows}) and the whole board as one file. Print at 100 % and measure the 100 mm scale.`,
       made.nts.length ? `Not to scale, drawn dashed: ${made.nts.join(', ')}.` : '',
       made.tight.length ? `Bend drawn tighter than the bundle allows: ${made.tight.join(', ')}.` : '',
-      split.length ? `Cut by a sheet edge: ${split.join(', ')}.` : ''].filter(Boolean).join(' '))
+      split.length ? `Cut by a sheet edge: ${split.join(', ')}.` : '',
+      engine.report.issues.some(i => i.level === 'error') ? 'The design has errors: every sheet is stamped NOT FOR MANUFACTURE.' : ''].filter(Boolean).join(' '))
   }
 
   const exportCsv = () => {
@@ -626,7 +627,7 @@ export function App() {
           { label: 'Formboard 1:1, A4 sheets (ZIP)', run: () => exportFormboard('A4') },
           { label: 'Formboard 1:1, A3 sheets (ZIP)', run: () => exportFormboard('A3') },
           { label: 'Cut list (CSV)', run: exportCsv },
-          { label: 'Bill of materials (CSV)', run: () => exportTable('bom', ['kind', 'item', 'maker', 'part', 'qty', 'unit', 'note'], 'bom', 'bill of materials') },
+          { label: 'Bill of materials (CSV)', run: () => exportTable('bom', ['find', 'kind', 'item', 'maker', 'part', 'qty', 'unit', 'note'], 'bom', 'bill of materials') },
           { label: 'Wire ends: terminals and strip lengths (CSV)', run: () => exportTable('ends', ['wire', 'end', 'at', 'signal', 'color', 'awg', 'terminal', 'seal', 'strip_mm', 'shared'], 'ends', 'wire ends table') },
           { label: 'Labels to print (CSV)', run: () => exportTable('labels', ['label', 'text', 'kind', 'where', 'at_mm', 'part', 'maker'], 'labels', 'label list') },
           { label: 'Continuity test table (CSV)', run: () => exportTable('test_table', ['net', 'from', 'to', 'expect'], 'testtable', 'test table') },

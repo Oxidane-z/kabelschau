@@ -62,6 +62,38 @@ _DEFAULT_OD_MM = 1.0        # a wire with no (or an unlisted) AWG
 BEND_FACTOR = 6             # minimum bend radius = this many bundle diameters (rule of thumb)
 
 
+# colour codes (DIN 47100 / IEC 60757 and the further ones the drawings know)
+COLOR_CODES = ("BK", "WH", "GY", "PK", "RD", "OG", "YE", "GN", "TQ", "BU", "VT", "BN",
+               "OL", "LB", "BG", "IV", "SL", "CU", "SN", "SR", "GD")
+
+
+def _known_color(color) -> bool:
+    """A hex colour, or one or more codes: RD, or RD/WH or RD:WH for a stripe."""
+    c = str(color).strip()
+    if c.startswith("#"):
+        return True
+    parts = [p for p in c.replace(":", "/").replace("-", "/").split("/") if p]
+    return bool(parts) and all(p.upper() in COLOR_CODES for p in parts)
+
+
+# the fields of each section, to tell a misspelt one from a note of the user's own
+_KEYS = {
+    "top": ("kabelschau", "kabelplot", "name", "assembly", "styles", "connectors", "topology", "splices",
+            "wires", "cables", "allowance", "meta", "parts", "labels"),
+    "meta": ("part_number", "revision", "author", "date", "notes", "length_tolerance", "workmanship"),
+    "allowance": ("per_end_mm", "percent"),
+    "connectors": ("id", "label", "style", "model", "pincount", "pos", "exit", "rot", "flip"),
+    "nodes": ("id", "pos", "kind"),
+    "segments": ("id", "between", "length_mm", "covering", "fold", "fold_hint", "network"),
+    "splices": ("id", "at", "label"),
+    "wires": ("id", "from", "to", "signal", "color", "awg", "cable", "via", "extra_mm", "from_terminal",
+              "to_terminal", "label", "stripe", "twist", "network"),
+    "cables": ("id", "type", "shield", "twisted", "pair", "part"),
+    "labels": ("id", "text", "where", "at_mm", "kind", "part", "maker"),
+    "parts": ("item", "part", "maker", "qty", "unit", "note"),
+}
+
+
 def wire_area_mm2(awg) -> float | None:
     """Conductor cross-section of an AWG size in mm2, or None if `awg` is not a number."""
     try:
@@ -237,6 +269,57 @@ class Design:
         self._parse_labels(self._items(doc.get("labels"), "labels"))
         self._check_usage()
         self._check_labels()
+        self._check_wires()
+        self._check_keys(doc, topo)
+
+    def _check_wires(self) -> None:
+        """What a wire needs before it can be cut and bought: a gauge that is a number, and a colour
+        that is a known code. Wires of a pre-built cable assembly are bought as they come."""
+        for w in self.wires:
+            awg, color = w.get("awg"), w.get("color")
+            if awg not in (None, "") and (_num(awg) is None or isinstance(awg, bool) or not 0 <= float(awg) <= 50):
+                self._issue("error", "bad-awg", w["id"], "awg must be a wire gauge, a number from 0 to 50 (found %r)" % (awg,))
+            if color not in (None, "") and not _known_color(color):
+                self._issue("warning", "unknown-color", w["id"],
+                            "colour %r is not a known code (%s) or a hex colour such as #ff8000"
+                            % (color, " ".join(sorted(COLOR_CODES))))
+            styles = [self.styles.get(str(self.connectors.get(ep["connector"], {}).get("style"))) or {}
+                      for ep in (w["_from"], w["_to"]) if ep.get("connector")]
+            if any(s.get("prebuilt") for s in styles):
+                continue
+            missing = [name for name, v in (("gauge (awg)", awg), ("colour", color)) if v in (None, "")]
+            if missing:
+                self._issue("warning", "incomplete-wire", w["id"],
+                            "no %s: the wire cannot be cut or bought as it is" % " and no ".join(missing))
+
+    def _check_keys(self, doc: dict, topo: dict) -> None:
+        """A field the format does not know is kept and ignored, so that a file may carry notes of
+        its own. One that is nearly the name of a known field is most likely that field misspelt,
+        and is reported."""
+        import difflib
+
+        def look(where, item, known):
+            for key in item:
+                k = str(key)
+                if k in known or k.startswith(("x-", "x_", "_")):
+                    continue
+                near = difflib.get_close_matches(k, known, n=1, cutoff=0.75)
+                if near:
+                    self._issue("warning", "unknown-key", where,
+                                "%r is not a field; did you mean %r? It is ignored as written" % (k, near[0]))
+
+        look("", doc, _KEYS["top"])
+        if isinstance(doc.get("meta"), dict):
+            look("meta", doc["meta"], _KEYS["meta"])
+        if isinstance(doc.get("allowance"), dict):
+            look("allowance", doc["allowance"], _KEYS["allowance"])
+        for section, raw in (("connectors", doc.get("connectors")), ("nodes", topo.get("nodes")),
+                             ("segments", topo.get("segments")), ("splices", doc.get("splices")),
+                             ("wires", doc.get("wires")), ("cables", doc.get("cables")),
+                             ("labels", doc.get("labels")), ("parts", doc.get("parts"))):
+            for i, it in enumerate(raw if isinstance(raw, list) else []):
+                if isinstance(it, dict):
+                    look(str(it.get("id") or "%s[%d]" % (section, i)), it, _KEYS[section])
 
     def _parse_labels(self, raw: list) -> None:
         """Printed labels: ``{id, text, where, at_mm, kind, part, maker}``. ``where`` is a segment id, or

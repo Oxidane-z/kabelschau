@@ -381,6 +381,14 @@ export function tiling(b: Board, paper: Paper): Tiling {
 
 export const sheetName = (col: number, row: number) => String.fromCharCode(65 + col % 26) + (row + 1)
 
+/** Across the whole board, where a design has errors. */
+function stamp(width: number, height: number, errors: number): string {
+  const out: string[] = []
+  for (let y = 40; y < height; y += 90) for (let x = 60; x < width; x += 170) out.push(
+    `<text x="${x}" y="${y}" font-size="9" font-weight="700" fill="#c8102e" fill-opacity="0.22" text-anchor="middle" transform="rotate(-18 ${x} ${y})">NOT FOR MANUFACTURE · ${errors} error${errors > 1 ? 's' : ''}</text>`)
+  return `<g font-family="ui-monospace, Consolas, monospace">${out.join('')}</g>`
+}
+
 /** One sheet: its part of the board, where the neighbours' edges lie, its place among the others
  *  and the check scale. */
 export function sheet(b: Board, t: Tiling, col: number, row: number, title: string): string {
@@ -399,7 +407,7 @@ export function sheet(b: Board, t: Tiling, col: number, row: number, title: stri
   if (has(col, row + 1)) out.push(`<path d="M${MARGIN},${MARGIN + sy} H${x1}" stroke="#000" stroke-width="0.2" stroke-dasharray="1 2"/>`,
     text(MARGIN + pw / 2, MARGIN + sy - 1, `edge of ${sheetName(col, row + 1)}`, 2.2))
   // what it is, in the top left
-  const head = `${title}  ·  FORMBOARD 1:1  ·  sheet ${sheetName(col, row)} of ${t.cols} x ${t.rows}  ·  print at 100 %, not fitted to the page`
+  const head = `${title}  ·  FORMBOARD 1:1  ·  sheet ${sheetName(col, row)}, one of ${t.used.length}  ·  print at 100 %, not fitted to the page`
   out.push(`<rect x="${MARGIN + 1}" y="${MARGIN + 1}" width="${Math.min(pw - 2, head.length * 1.55 + 4)}" height="5" fill="#fff"/>`, text(MARGIN + 3, MARGIN + 4.6, head, 2.5))
   const bx = col * sx - t.shift[0], by = row * sy - t.shift[1]
   const where = `shows x ${n2(Math.round(bx))} to ${n2(Math.round(bx + pw))}, y ${n2(Math.round(by))} to ${n2(Math.round(by + ph))} mm of the board  ·  lay the next sheet's corner marks on the dashed line`
@@ -427,8 +435,11 @@ export interface Formboard {
 
 /** The formboard as files: one SVG per sheet that has something on it, and the whole board as one. */
 export function formboard(doc: Doc, report: Report | null, paper: Paper, stem: string): Formboard | null {
-  const b = board(doc, report)
-  if (!b) return null
+  const made = board(doc, report)
+  if (!made) return null
+  // a design with errors still gives a board, to look at, but one that says it is not to build from
+  const errors = (report?.issues ?? []).filter(i => i.level === 'error').length
+  const b: Board = errors ? { ...made, body: made.body + stamp(made.width, made.height, errors) } : made
   const t = tiling(b, paper)
   const title = [doc.name, doc.meta?.part_number, doc.meta?.revision ? 'rev ' + doc.meta.revision : ''].filter(Boolean).join('  ·  ')
   const whole = `<svg xmlns="http://www.w3.org/2000/svg" width="${n2(b.width)}mm" height="${n2(b.height + 14)}mm" viewBox="0 0 ${n2(b.width)} ${n2(b.height + 14)}" font-family="ui-monospace, Consolas, monospace">`

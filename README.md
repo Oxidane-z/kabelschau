@@ -1,122 +1,108 @@
 # Kabelschau
 
-Kabelschau draws each connector as a schematic socket with its mating plug, and each cable as a
-bundle of parallel wires:
+Kabelschau is a wire harness editor that runs in the browser. You place connectors and branch
+points, give each run its length and wire pin to pin; it works out every wire's route and cut
+length and gives you what a harness is built from: a drawing, a full-size formboard, a bill of
+materials, a cut list, what to do to every wire end, and a continuity test table.
 
-- **Parallel bundles** — the wires of a cable stay parallel at a constant spacing through every bend.
-- **Hub fan-out** — a connector carrying several cables is drawn once, with each cable fanning out
-  to its partner.
-- **Crossings stay in the box** — when pins are reordered between the two ends, the wires cross
-  inside the cable's labelled box, nowhere else.
-- **Mating view** — the right-hand connector is drawn rotated 180°, as the two halves face each other.
-- **Twisted pairs, coax, folded cables**, wire colours (DIN/IEC codes or hex), stripe colours, and
-  stroke width by AWG.
-- **Proportional length** — a cable's drawn run tracks its `length_mm`.
-- **Reference photos** — a connector style can carry housing and socket photos, embedded in the SVG.
+It is for small harnesses of signal connectors (JST, Molex Pico-Lock and PicoBlade, Harwin Gecko,
+Dupont), built in-house or by a small shop. A design is one YAML file that reads well in a diff.
+There is no server and no account: a design never leaves your machine.
 
-Status: **0.2.0, early.** The layout was tuned on one real harness (the example below). Expect rough
-edges on harnesses shaped differently, and expect the input format to change.
+**[Open the editor](https://oxidane-z.github.io/kabelschau/)** and choose **Load the demo**.
 
-## Install
+![The editor with the demo harness: parts on the left, the canvas, and the list of wire ends](docs/img/editor.png)
 
-Not on PyPI yet. From a checkout:
+## What you get
 
-```
-pip install -e .            # PyYAML only
-pip install -e ".[photos]"  # + Pillow, for correctly proportioned reference photos
-```
+| | |
+|---|---|
+| **Checks as you draw** | A pin that does not exist, a wire with no way through, a gauge no terminal of the connector takes, two wires too thick for one terminal, a wire with no gauge or colour, a misspelt field. Each says where it is. |
+| **Cut list** | Every wire with its route and length, plus the allowance you set. |
+| **Wire ends** | Which terminal to crimp on each end, chosen by the wire's gauge from those the connector model lists, and how far to strip. |
+| **Bill of materials** | Housings and terminals by part number, cavity plugs, wire by gauge and colour, cables, coverings, splices, labels and your own extra parts. Rows are numbered; the drawing's balloons refer to them. |
+| **Test table** | The continuity checks to make on the finished harness, and the pins that must stay open. |
+| **Drawing** | The layout drawn square with every run dimensioned, a pin table and a row of cavities per connector, the tables above and numbered notes. SVG, or print to PDF. |
+| **Formboard 1:1** | The layout at full size on A4 or A3 sheets, to lay the wires on. |
 
-## Use
+![Part of the drawing: the layout with dimensions and find numbers, and the pin tables](docs/img/drawing.png)
 
-```
-kabelschau list   examples/move-iiia/cables.yaml
-kabelschau render examples/move-iiia/cables.yaml -o out/
-kabelschau render examples/move-iiia/cables.yaml -o out/ --network SUS --accent "#B03060"
-```
+![One sheet of the formboard: dimensions, nail and tie marks, a covering from start to stop](docs/img/formboard.png)
 
-`render` writes one SVG per wiring network (cables that share no endpoint are separate networks);
-`--all` puts every cable in one diagram.
+## Start
 
-```python
-import kabelschau
+1. [Open the editor](https://oxidane-z.github.io/kabelschau/). **Load the demo** shows a finished
+   harness; **File > New harness** starts an empty one.
+2. Press `/` and search Parts by family, model or part number. Drag two connectors onto the canvas.
+3. Drag from a pin of one to a pin of the other. That makes the wire and, if there is none yet, the
+   segment between the two connectors.
+4. Double-click the segment's label and give its length in millimetres. Select the wire and give it
+   a gauge and a colour.
+5. Look at **Problems** at the bottom. When it is empty, take what you need from **Export**.
 
-harness = kabelschau.load("cables.yaml")
-for name, svg in harness.render().items():
-    open(kabelschau.slug(name) + ".svg", "w", encoding="utf-8").write(svg)
+Add a **branch node** from Parts where the harness forks, and a splice on it where wires join.
+**File > Save as YAML** writes the file; open it again with **File > Open**. The browser also keeps
+your work between visits.
 
-# or from data you already have in memory
-svg = kabelschau.from_dict({"cables": [...]}).render_all()
-```
+The first load fetches the checking engine (Pyodide, about 10 MB, from jsDelivr). Drawing, opening
+and saving work before it is up; the checks, the tables and the exports need it.
 
-## Branching harnesses
+## What it does not do
 
-The diagrams above cover point-to-point cables. A second format describes a harness with a trunk
-and branches: nodes, segments with lengths, splices, and pin-to-pin wires. Wire routes, lengths
-and the cut list are computed from it, and `draw` makes the sheet to build it from: the layout
-drawn square with every run dimensioned, a pin table per connector, the splices, the cut list, and
-the cables and coverings to order. See [docs/format-v2.md](docs/format-v2.md).
+Read this before you send anything to a manufacturer.
 
-```
-kabelschau check     examples/picolock-demo/harness.yaml
-kabelschau cutlist   examples/picolock-demo/harness.yaml
-kabelschau bom       examples/picolock-demo/harness.yaml
-kabelschau testtable examples/picolock-demo/harness.yaml
-kabelschau ends      examples/picolock-demo/harness.yaml
-kabelschau draw      examples/picolock-demo/harness.yaml -o harness.svg
-```
+- **Status: 0.2.0, early.** The format ([docs/format-v2.md](docs/format-v2.md)) is a draft and may
+  change. The project is young and has one maintainer.
+- **Wire, coverings and splices have no part numbers.** The BOM says "AWG 28 RD", not an insulation
+  type or a maker's part. Add what your shop needs as extra `parts`, or finish the BOM by hand.
+- **Shield termination is not modelled.** A cable can be marked shielded; where its shield ends is
+  not described.
+- **The drawing is one long sheet**, not paged A3 or A4 with a border and a revision table.
+- **No true connector views.** Housings on the formboard are outlines of nominal size, and the
+  drawing's row of cavities says which wire goes where, not what the housing looks like. Find pin 1
+  by the marking on the housing itself.
+- **No workmanship class is assumed.** State yours in `meta.workmanship`, and your tolerance in
+  `meta.length_tolerance`; otherwise the drawings print +3 mm or +2 %, whichever is more, and -0.
+- **The formboard has not been checked on paper** by the maintainers. Print at 100 % and measure
+  the 100 mm scale and the two diagonals it gives before you build on it.
+- Terminal data comes from makers' pages and distributors;
+  [what was not verified](tools/connectors/research/terminals.md) is listed.
 
-`bom` lists what to buy: housings by part number, a crimp terminal for every populated pin and a
-cavity plug for every empty one (where the connector model names them), wire by gauge and colour,
-cables, coverings and any extra `parts`. `testtable` lists the continuity checks to make on the
-finished harness, and the pins that must stay open. `ends` lists what to do to each wire end: which
-terminal to crimp, chosen by the wire's gauge from those the connector model lists, and how far to
-strip.
+A design with errors still gives a drawing and a formboard, to look at, stamped NOT FOR MANUFACTURE.
 
-### Editor
+## Working in the editor
 
-[Open the editor](https://oxidane-z.github.io/kabelschau/) or
-[report an issue](https://github.com/Oxidane-z/kabelschau/issues/new).
+**Keys.** `/` search Parts · `R` rotate the selected connector · `F` fit the drawing · `Shift+F`
+fit the group of the selected wire or connector · `I` inspector · `T` all pin tables · `L` the list
+of harnesses · `Esc` leave a mode.
 
-Use **True length** beside the zoom controls to compare segment lengths at a common
-scale. The ruler tracks zoom. Measurements follow each routed centre line through
-bends and folds. Connector symbols keep their diagram dimensions. Runs marked
-**NTS** are outside the 0.5% tolerance or lack a positive length. Press **Esc** to
-return to the original layout. The preview leaves YAML, cut lists and drawings unchanged.
+**Parts.** A set of common connectors is built in, drawn from the makers' CAD models with their
+part numbers and terminals (see [tools/connectors](tools/connectors/README.md)). You can add your
+own models, with a photo or render on which each pin is marked, keep them in a library that every
+design in the browser shares, and export the library to a file.
 
-Export > Formboard 1:1 gives the layout at full size to lay wires on: every run as long as its
-segment says, in millimetres, cut into A4 or A3 sheets that overlap by 10 mm and say how they join,
-plus the whole board as one file. Print at 100 % and measure the 100 mm scale on the sheet first.
-Each run has a dimension from end to end and pairs of nail marks; each connector has its wires
-fanned out to their pins and a table of what goes in every cavity (wire, colour, gauge, signal, far
-end, terminal). Lengths run from the centre of a branch point to the datum line of a housing, the
-face its wires enter by. Bends are drawn at the bundle's least bend radius in millimetres. A covering is drawn from where
-it starts to where it stops, and a bare run has tie marks. Four marks A to D check that joined
-sheets lie square. Connectors are
-nominal outlines, not at the housing's size.
+**Wiring.** Drag pin to pin, or wire two connectors 1 to 1 or 1 to N in one step. Moving or
+rotating a connector changes the picture only: lengths are the ones you enter on the segments.
 
-Printed labels go on a segment or on a wire end: add one from the inspector or the right-click menu,
-drag a segment's label along its run, or put one on every wire end in one step from the design
-overview. Export > Labels to print (CSV) lists them with their text filled in.
+**Folds.** A run can be folded over as a flat cable is. Drag a fold by its diamond, hold `Alt` to
+override the clearance to housings, double-click the diamond to place it again.
 
-`web/` is a browser editor for branching designs: place connectors and branch nodes, join them
-with segments, drag from pin to pin to wire them (or wire two connectors 1 to 1 or 1 to N in one
-step). A connector model can carry a photo or render with each pin marked on it, so selecting a pin
-shows where it is on the real part. Models can be kept in a library that every design in the
-browser shares (and exported to a file), and a set of common connectors is built in, drawn from the
-manufacturers' CAD models with their part numbers (see [tools/connectors](tools/connectors/README.md)). There is a light and a dark look. **Drawing**
-saves the manufacturing drawing as SVG; **Print** opens it to print or save as PDF. It is a static app — the Python model above runs
-in the browser through Pyodide, so there is no server and a design never leaves your machine.
+**True length.** The button beside the zoom controls redraws the layout so that every run is as
+long on screen as its segment says, at one scale. Runs marked **NTS** cannot be shown to length, or
+have none. `Esc` returns to your own layout. Nothing in the file changes.
 
-```
-cd web
-npm install
-npm run dev
-```
+**Labels.** A printed label goes on a segment or on a wire end: add one from the inspector or the
+right-click menu, drag a segment's label along its run, or put one on every wire end in one step
+from the design overview. Export > Labels to print (CSV) lists them with their text filled in.
 
-The first load fetches Pyodide (about 10 MB) from jsDelivr; validation and the cut list appear once
-it is up. Editing, opening and saving YAML work without it; the drawing needs it.
+**Formboard.** Export > Formboard 1:1 gives a ZIP with one SVG per sheet and the whole board as one
+file. Every run is as long as its segment says, bent no tighter than its bundle allows, with a
+dimension, pairs of nail marks, tie marks on bare runs and its covering from start to stop. Each
+connector has its wires fanned out and a table of what goes in every cavity. Lengths run from the
+centre of a branch point to the datum line of a housing, the face its wires enter by. Sheets
+overlap by 10 mm and carry marks to join them by.
 
-### Independent network projects
+### Several networks as separate projects
 
 Open a v1 cable list or a newly converted whole design. In **Harnesses** (L), click **Split into
 7 networks** for MOVE-IIIa. The original remains a snapshot. Each network has its own canvas,
@@ -141,23 +127,97 @@ Use an empty output directory. You can open all seven network files together in 
 Save edited networks back to their respective files before running the CLI summary again.
 See [network membership and totals](docs/format-v2.md#network-projects).
 
-### Canvas controls
+## The file
 
-Press `/` to search Parts by family, model or part number. Filter by pin count, then drag two
-connectors onto the canvas. Drag from one pin to the other to add a wire. If neither connector
-belongs to a segment yet, the editor also creates the first segment. Double-click its label to
-set the physical length in millimetres.
+A design is YAML: connectors, a topology of nodes and segments, splices, and wires from pin to pin.
 
-Press `R` to rotate a selected connector, `F` to fit the drawing, `I` to toggle the inspector
-and `T` to show all pin tables. Moving or rotating a connector changes the path on screen.
-The cut list uses the segment lengths you enter.
+```yaml
+kabelschau: 2
+name: Sensor lead
+connectors:
+  - { id: J1, label: Controller, pincount: 2 }
+  - { id: J2, label: Sensor, pincount: 2 }
+topology:
+  segments:
+    - { id: S1, between: [J1, J2], length_mm: 150, covering: braid }
+wires:
+  - { id: W1, from: J1.1, to: J2.1, signal: 5V,  color: RD, awg: 28 }
+  - { id: W2, from: J1.2, to: J2.2, signal: GND, color: BK, awg: 28 }
+```
 
-On a large drawing, select a wire or connector and press `Shift+F` to fit its connected group.
-Press `F` to return to the whole design. Drag a fold by its diamond, hold `Alt` to override
-housing clearance or double-click the diamond to recalculate its position. Drawings with 30
-or more segments preview the moving outlines and paths until you release the pointer.
+[docs/format-v2.md](docs/format-v2.md) describes every field and every check.
 
-## Input format
+## The engine, for scripts and for AI tools
+
+The checks and tables come from a Python package, the same code the editor runs in the browser.
+Everything it derives is plain data:
+
+```python
+from kabelschau.design import Design
+
+d = Design.load("examples/picolock-demo/harness.yaml")
+report = d.report()          # issues, routes, cut_list, bom, ends, labels, test_table, ... as JSON
+for issue in report["issues"]:
+    print(issue["level"], issue["code"], issue["where"], issue["message"])
+```
+
+From a checkout (`pip install -e .`; it is not on PyPI yet) the same is on the command line:
+
+```
+kabelschau check     examples/picolock-demo/harness.yaml
+kabelschau cutlist   examples/picolock-demo/harness.yaml
+kabelschau bom       examples/picolock-demo/harness.yaml
+kabelschau testtable examples/picolock-demo/harness.yaml
+kabelschau ends      examples/picolock-demo/harness.yaml
+kabelschau draw      examples/picolock-demo/harness.yaml -o harness.svg
+```
+
+The editor is where new work goes; the formboard and the label list are exports of the editor only.
+
+## Run the editor yourself
+
+```
+cd web
+npm install
+npm run dev
+```
+
+It is a static site: `npm run build` puts it in `web/dist`.
+
+## Cable diagrams (the first tool)
+
+Kabelschau began as a renderer of point-to-point cables, and still is one: from a list of cables it
+draws each connector as a schematic socket with its mating plug and each cable as a bundle of
+parallel wires, one SVG per wiring network.
+
+```
+pip install -e .            # PyYAML only
+pip install -e ".[photos]"  # + Pillow, for correctly proportioned reference photos
+
+kabelschau list   examples/move-iiia/cables.yaml
+kabelschau render examples/move-iiia/cables.yaml -o out/
+kabelschau render examples/move-iiia/cables.yaml -o out/ --network SUS --accent "#B03060"
+```
+
+`render` writes one SVG per network (cables that share no endpoint are separate networks); `--all`
+puts every cable in one diagram. Wires of a cable stay parallel through every bend, a connector
+carrying several cables is drawn once with each cable fanning out, crossings stay inside the
+cable's labelled box, and twisted pairs, coax, folded cables, stripes and reference photos are
+drawn.
+
+```python
+import kabelschau
+
+harness = kabelschau.load("cables.yaml")
+for name, svg in harness.render().items():
+    open(kabelschau.slug(name) + ".svg", "w", encoding="utf-8").write(svg)
+
+svg = kabelschau.from_dict({"cables": [...]}).render_all()   # or from data in memory
+```
+
+A cable list can be turned into a branching design: see the network projects above.
+
+### Its input format
 
 ```yaml
 cables:
@@ -204,7 +264,7 @@ that plug into the same physical connector must name the same `cref`; nothing is
 (`WHBN`), or hex (`#rrggbb`, `#rrggbb:#rrggbb` for striped). Wires without a colour get one from a
 palette, consistent per signal name.
 
-## Theme
+### Theme
 
 `render(theme={...})`, or `--accent`, `--accent-light`, `--accent-mid`, `--font` on the command line.
 Keys: `accent`, `accent_light`, `accent_mid`, `ink`, `grey`, `font`, `palette`, `coax_sheath`.
@@ -212,9 +272,12 @@ Keys: `accent`, `accent_light`, `accent_mid`, `ink`, `grey`, `font`, `palette`, 
 The default font is Montserrat. The SVG only names the font, so it must be installed wherever the
 SVG is displayed or converted; otherwise the viewer substitutes one and labels may not fit their boxes.
 
-## Example
+## Examples
 
-`examples/move-iiia/` is the harness of MOVE-IIIa, a student CubeSat: 54 cables in 7 networks, the
+- `examples/picolock-demo/harness.yaml`: the demo the editor loads. Seven connectors, two branch
+  points, three splices, labels.
+- `examples/branch-demo/harness.yaml`: a smaller branching design.
+- `examples/move-iiia/` is the harness of MOVE-IIIa, a student CubeSat: 54 cables in 7 networks, the
 largest a hub with 31 cables. It is also the test fixture — `tests/snapshots/` holds its expected
 output.
 
@@ -249,6 +312,8 @@ the skipped deployment in the workflow summary.
 
 The snapshot tests compare the example's output byte-for-byte. After an intended rendering change,
 refresh them with `KABELSCHAU_UPDATE_SNAPSHOTS=1 pytest` and review the SVG diff.
+
+Questions and problems: [open an issue](https://github.com/Oxidane-z/kabelschau/issues/new).
 
 ## License
 

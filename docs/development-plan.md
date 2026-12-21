@@ -284,6 +284,17 @@ Siemens help pages; NASA-STD-8739.4A; makers' guides; the IPC texts themselves w
 Still open from that survey: true connector face views (needs housing geometry in the
 catalogue), a covering over part of a segment, balloons for terminals and labels.
 
+#### Checks that mean "ready to build" (done)
+
+An outside review found that a wire with no gauge or colour, `awg: banana`, `color: ZZ` and
+misspelt fields all gave "0 problems". Now: `bad-awg`, `incomplete-wire`, `unknown-color` and
+`unknown-key` (only for a field close to a known one; others stay free). A drawing or formboard of
+a design with errors is stamped NOT FOR MANUFACTURE. The exported BOM has the find numbers.
+
+Still open from that review: wire, cable and covering as parts with a maker's part number; shield
+termination; the drawing as paged A3/A4 sheets with a title block and revision table; texts that
+overlap on the drawing and the formboard; a README written around the editor, with pictures.
+
 #### Direction: the browser first, and one interface for programs
 
 Decided on 2026-12-19. The editor in the browser is how the tool is used. The command line is not

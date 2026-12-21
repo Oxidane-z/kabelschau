@@ -431,7 +431,7 @@ def draw(d, date: str = "") -> str:
     if any(i["diameter_mm"] for i in info.values()):
         notes.append("⌀ is the estimated bundle diameter; keep the bend radius to at least 6 diameters.")
     if d.errors or d.warnings:
-        notes.append("This design has %d error(s) and %d warning(s): run 'kabelschau check' before building."
+        notes.append("This design has %d error(s) and %d warning(s): see Problems in the editor before building."
                      % (len(d.errors), len(d.warnings)))
     body.append(_t(MARGIN, y + 4, "NOTES", 11, weight=700))
     y += 17
@@ -453,6 +453,14 @@ def draw(d, date: str = "") -> str:
             '<line x1="%d" y1="%d" x2="%.1f" y2="%d" stroke="%s" stroke-width="1.5"/>'
             % (MARGIN, MARGIN + 46, sheet_w - MARGIN, MARGIN + 46, INK)]
     height = y + MARGIN
+    if d.errors:      # a design with errors still draws, to show what is there, but not as something to build from
+        words = "NOT FOR MANUFACTURE  \u00b7  %d ERROR%s IN THE DESIGN" % (len(d.errors), "" if len(d.errors) == 1 else "S")
+        body.append('<rect x="%d" y="%d" width="%.1f" height="22" fill="#c8102e"/>' % (MARGIN, MARGIN + 54, sheet_w - 2 * MARGIN)
+                    + _t(sheet_w / 2, MARGIN + 69, words, 12, "middle", 700, fill="#fff"))
+        for wy in range(260, int(height), 420):
+            body.append('<text x="%.1f" y="%d" font-family="%s" font-size="54" font-weight="700" text-anchor="middle" '
+                        'fill="#c8102e" fill-opacity="0.16" transform="rotate(-18 %.1f %d)">%s</text>'
+                        % (sheet_w / 2, wy, FONT, sheet_w / 2, wy, "NOT FOR MANUFACTURE"))
     return ('<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %d %d">'
             '<rect width="100%%" height="100%%" fill="#fff"/>%s%s</svg>\n'
             % (sheet_w, height, sheet_w, height, "".join(head), "".join(body)))

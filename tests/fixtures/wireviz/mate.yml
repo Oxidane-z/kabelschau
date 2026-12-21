@@ -1,0 +1,6 @@
+# Two connectors plugged into each other, with no wire between them (written for Kabelschau's tests).
+connectors:
+  X1: {pincount: 2}
+  X2: {pincount: 2}
+connections:
+  - [X1, -->, X2]

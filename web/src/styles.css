@@ -435,6 +435,10 @@ details.more h4 { display: none; }
 .import-report td:last-child { white-space: normal; }
 .import-report td:last-child div { margin-top: 2px; font-size: 12.5px; }
 .import-report tr.refused strong { color: var(--hot); }
+.import-report td .counts { color: var(--ink); }
+.import-report ul.notes { margin: 4px 0 0; padding-left: 16px; font-size: 12.5px; max-width: 62ch; }
+.import-report ul.notes:empty { display: none; }
+.import-report ul.notes li { margin: 2px 0; }
 .fd .network-action { margin: 6px 12px; color: var(--accent); background: var(--accent-soft); justify-content: center; }
 .wire-fade path { stroke-linecap: butt; }
 

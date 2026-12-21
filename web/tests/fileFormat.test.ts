@@ -28,7 +28,7 @@ describe('shared fixtures', () => {
         expect(['error', 'warning']).toContain(issue.severity)
       }
       expect(got.label).toBeTruthy()
-      expect(got.status === 'supported').toBe(got.format === 'kabelschau-1' || got.format === 'kabelschau-2')
+      expect(got.status === 'supported').toBe(['kabelschau-1', 'kabelschau-2', 'wireviz'].includes(got.format ?? ''))
       if (got.status !== 'supported') expect(got.issues.some(i => i.severity === 'error')).toBe(true)
     })
   }
@@ -53,7 +53,7 @@ describe('detectText', () => {
 
   it('writes the same messages as the command line where neither depends on a YAML parser', () => {
     // the Python side builds these from the same templates; see file_format.py
-    expect(detectText(text('wireviz.yml')).issues[0].message).toBe('Recognized as a WireViz harness, which Kabelschau cannot open yet.')
+    expect(detectText(text('board.kicad_pcb')).issues[0].message).toBe('Recognized as a KiCad board, which Kabelschau cannot open yet.')
     expect(detectText(text('mixed-v1-v2.yaml')).issues[0].message)
       .toBe('It matches more than one format: Kabelschau format 2 (topology), Kabelschau format 1 (cables).')
     expect(detectText(text('unknown-version.yaml')).issues[0].message)
@@ -70,10 +70,10 @@ describe('detectData', () => {
     expect(detectData(doc).format).toBe('kabelschau-2')
   })
 
-  it('stops the WireViz sample that normalize alone opened as an empty harness', () => {
+  it('sends the WireViz sample, that normalize alone opened as an empty harness, to the importer', () => {
     const data = yaml.load(text('wireviz.yml'))
     const blank = normalize(data)            // what the editor did before the check
     expect([blank.connectors.length, blank.wires.length]).toEqual([0, 0])
-    expect(detectData(data).status).toBe('unsupported')
+    expect(detectData(data).format).toBe('wireviz')
   })
 })

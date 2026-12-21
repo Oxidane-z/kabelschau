@@ -26,8 +26,8 @@ test('a file that cannot be opened leaves the canvas, its undo history and the d
   const before = await harnessCount(page)
 
   // an empty harness used to be replaced by whatever the file was read as: here, nothing
-  await choose(page, 'wireviz.yml')
-  await expect(dialog(page)).toContainText('WireViz harness')
+  await choose(page, 'board.kicad_pcb')
+  await expect(dialog(page)).toContainText('KiCad board')
   await expect(dialog(page)).toContainText('Not supported yet')
   await expect(dialog(page).getByRole('button', { name: /^Open/ })).toHaveCount(0)
   await dialog(page).getByRole('button', { name: 'Close' }).click()
@@ -42,7 +42,7 @@ test('a file that cannot be opened leaves the canvas, its undo history and the d
 
 test('several files are listed one by one, and only the confirmed ones open', async ({ page }) => {
   await demo(page)
-  const files = ['v2.yaml', 'wireviz.yml', 'empty.yaml', 'board.kicad_pcb', 'mixed-v2-wireviz.yaml']
+  const files = ['v2.yaml', 'board.net', 'empty.yaml', 'board.kicad_pcb', 'mixed-v2-wireviz.yaml']
   await choose(page, ...files)
   await expect(dialog(page).locator('tbody tr')).toHaveCount(5)
   await expect(dialog(page).locator('tbody tr.ok')).toHaveCount(1)

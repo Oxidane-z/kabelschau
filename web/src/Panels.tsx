@@ -105,7 +105,9 @@ function WireRow({ w, doc, commit, setSel, active }: Common & { w: Wire; active:
       <div className="wire-fields" onClick={e => e.stopPropagation()}>
         <Field label="Signal" value={w.signal} onCommit={v => commit(patchWire(doc, w.id, { signal: v }))} />
         <Swatches value={w.color} onPick={color => commit(patchWire(doc, w.id, { color }))} />
-        <Field label="AWG" type="number" value={w.awg} onCommit={v => commit(patchWire(doc, w.id, { awg: num(v) }))} />
+        {w.mm2 != null   /* a size in mm², as from a WireViz file; cleared, the wire takes an AWG size */
+          ? <Field label="mm²" type="number" value={w.mm2} onCommit={v => commit(patchWire(doc, w.id, { mm2: num(v) }))} />
+          : <Field label="AWG" type="number" value={w.awg} onCommit={v => commit(patchWire(doc, w.id, { awg: num(v) }))} />}
       </div>
     </div>
   )

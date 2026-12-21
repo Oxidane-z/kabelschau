@@ -175,7 +175,7 @@ export function useEngine(doc: Doc) {
     worker.current.postMessage({ seq: id, doc, op, draw: op ? undefined : new Date().toISOString().slice(0, 10) })
   })
   const draw = (d: Doc) => request(forEngine(d))
-  const task = async <T>(op: 'convert' | 'split' | 'summary' | 'compare', data: unknown): Promise<T> =>
+  const task = async <T>(op: 'convert' | 'split' | 'summary' | 'compare' | 'import-wireviz', data: unknown): Promise<T> =>
     JSON.parse(await request(JSON.stringify(data), op))
 
   return { state, error, report, stale, draw, task }

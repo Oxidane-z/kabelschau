@@ -557,7 +557,7 @@ def test_a_wire_that_cannot_be_bought_and_a_misspelt_field_are_reported():
     said = {i.where: i.message for i in d.issues if i.code == "unknown-key"}
     assert "'colour'" in said["W2"] and "'color'" in said["W2"]
     assert "'lenght_mm'" in said["S1"] and "'length_mm'" in said["S1"]
-    assert "no gauge (awg) and no colour" in next(i.message for i in d.issues if i.code == "incomplete-wire")
+    assert "no gauge (awg or mm2) and no colour" in next(i.message for i in d.issues if i.code == "incomplete-wire")
     # a field of the user's own, nothing like a known one, is left alone; so is a pre-built cable's wire
     assert not any("torque" in i.message or "my_own_note" in i.message or "x-note" in i.message for i in d.issues)
     pre = Design({"kabelschau": 2, "styles": [{"id": "st", "prebuilt": True, "pincount": 1}],
@@ -565,3 +565,24 @@ def test_a_wire_that_cannot_be_bought_and_a_misspelt_field_are_reported():
                   "topology": {"segments": [{"id": "S", "between": ["A", "B"], "length_mm": 50}]},
                   "wires": [{"id": "W", "from": "A.1", "to": "B.1"}]})
     assert "incomplete-wire" not in [i.code for i in pre.issues]
+
+
+def test_a_wire_size_in_mm2_is_kept_as_mm2_and_cores_are_one_wire_each():
+    doc = {"kabelschau": 2, "connectors": [{"id": "A", "pincount": 3}, {"id": "B", "pincount": 3}],
+           "topology": {"segments": [{"id": "S1", "between": ["A", "B"], "length_mm": 100}]},
+           "cables": [{"id": "K1", "type": "2 x 0.5 mm2", "maker": "Lapp", "part": "LC-2"}],
+           "wires": [{"from": "A.1", "to": "B.1", "mm2": 0.5, "color": "RD", "cable": "K1", "core": 1},
+                     {"from": "A.2", "to": "B.2", "mm2": 0.5, "color": "BK", "cable": "K1", "core": 2},
+                     {"from": "A.3", "to": "B.3", "mm2": 0.75, "color": "BU"}]}
+    d = Design(doc)
+    assert not d.issues
+    assert [r["awg"] for r in d.cut_list()] == ["0.5 mm²", "0.5 mm²", "0.75 mm²"]
+    bom = {(r["kind"], r["item"]): r for r in d.bom()}
+    assert bom[("wire", "0.75 mm² BU")]["qty"] == 100
+    assert (bom[("cable", "2 x 0.5 mm2")]["maker"], bom[("cable", "2 x 0.5 mm2")]["part"]) == ("Lapp", "LC-2")
+
+    bad = dict(doc, wires=[dict(doc["wires"][0], awg=20), dict(doc["wires"][1], core=1),
+                           dict(doc["wires"][2], mm2=0, core=2)])
+    got = sorted((i.level, i.code, i.where) for i in Design(bad).issues if i.code.startswith("bad-"))
+    assert got == [("error", "bad-core", "W2"), ("error", "bad-gauge", "W1"), ("error", "bad-mm2", "W3"),
+                   ("warning", "bad-core", "W3")]

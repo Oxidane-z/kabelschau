@@ -28,6 +28,8 @@ export const LABELS: Record<FileFormat | 'null', string> = {
   'kicad-sch': 'a KiCad schematic',
   null: 'an unrecognized file',
 }
+/** What the editor opens: designs, cable lists (converted) and WireViz files (imported). */
+export const SUPPORTED: FileFormat[] = ['kabelschau-2', 'kabelschau-1', 'wireviz']
 const NAMES: Record<string, string> = { 'kabelschau-2': 'Kabelschau format 2', 'kabelschau-1': 'Kabelschau format 1', wireviz: 'WireViz' }
 const ROOTS: Record<string, FileFormat> = { kicad_pcb: 'kicad-pcb', kicad_sch: 'kicad-sch' }
 const TOKEN = /"(?:[^"\\]|\\[\s\S])*"|[()]|[^\s()"]+|"/g
@@ -37,7 +39,7 @@ const issue = (code: string, message: string, path = '', severity: FormatIssue['
 
 function result(format: FileFormat | null, issues: FormatIssue[], data?: unknown): Detection {
   const label = LABELS[format ?? 'null']
-  if (format === 'kabelschau-2' || format === 'kabelschau-1') return { format, status: 'supported', label, issues, data }
+  if (format && SUPPORTED.includes(format)) return { format, status: 'supported', label, issues, data }
   if (format && !issues.length)
     return { format, status: 'unsupported', label, issues: [issue('unsupported-format', `Recognized as ${label}, which Kabelschau cannot open yet.`)] }
   return { format, status: 'refused', label, issues }

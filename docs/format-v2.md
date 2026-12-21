@@ -71,6 +71,15 @@ chosen for the thicker of them. `terminal: T-1` (with `seal` and `strip_mm` besi
 short form of a list with one entry for every gauge. A wire can name its own with `from_terminal`
 or `to_terminal`. Pins of a `prebuilt` style get none.
 
+**Wire size.** A wire's size is `awg`, or `mm2` (its cross-section in mm²), not both. A size in mm²
+is not converted: the cut list shows it as `0.5 mm²`, and the bill of materials counts that wire by
+it. Terminals are chosen by AWG, so on a connector with several terminals a wire given in mm²
+needs its terminal named (`from_terminal`, `to_terminal`). Crimp areas use mm² directly.
+
+**Cores.** A wire of a cable may say which core of it it is, `core: 3`, counted from 1, as a
+WireViz import does. Two wires of one cable cannot be the same core. A cable in `cables` may carry
+`maker` beside `part`.
+
 **Labels.** Top-level `labels` lists what is printed and stuck on the harness:
 
 ```yaml
@@ -229,7 +238,11 @@ removed or changed with the fields that differ. Networks with no project are lef
 A design with no problems should be one that can be cut and bought. So, besides the checks above:
 
 - `bad-awg` (error): a wire's `awg` is not a number from 0 to 50.
-- `incomplete-wire` (warning): a wire has no `awg` or no `color`. Wires of a pre-built cable
+- `bad-mm2` (error): a wire's `mm2` is not a number above 0. `bad-gauge` (error): a wire has both
+  `awg` and `mm2`.
+- `bad-core` (error): `core` is not a whole number from 1, or two wires of one cable are the same
+  core; a warning when the wire is in no cable.
+- `incomplete-wire` (warning): a wire has no `awg` or `mm2`, or no `color`. Wires of a pre-built cable
   assembly are left alone.
 - `unknown-color` (warning): `color` is neither a hex colour nor known codes (`RD`, or `RD/WH`
   for a stripe).

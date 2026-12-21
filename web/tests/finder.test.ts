@@ -1,7 +1,7 @@
 // The connector finder's query logic: what a search and a pin filter find, and how it is grouped.
 import { describe, expect, it } from 'vitest'
 import {
-  EMPTY_QUERY, OTHER, type FinderItem, differs, familyMeta, findFamilies, fold, isActive, matches, modelItem, parsePins, pinRange, terms,
+  EMPTY_QUERY, OTHER, type FinderItem, byCategory, differs, familyMeta, findFamilies, fold, isActive, matches, modelItem, parsePins, pinRange, terms,
 } from '../src/Finder'
 
 const item = (id: string, title: string, family: string | undefined, pins: number | undefined, maker?: string, part?: string): FinderItem =>
@@ -136,6 +136,31 @@ describe('findFamilies', () => {
   })
 })
 
+describe('categories', () => {
+  const rf = (id: string, title: string, family: string): FinderItem =>
+    ({ ...item(id, title, family, 1, 'Würth Elektronik', id), category: 'RF coaxial' })
+  const sma = rf('60346021210320', 'SMA plug, straight, crimp, RG174/RG316/RG188', 'SMA')
+  const bnc = rf('60745022510320', 'BNC plug, straight, crimp, RG174/RG316/RG188', 'BNC')
+  const w2b = (it: FinderItem): FinderItem => ({ ...it, category: 'Wire-to-board' })
+  const list = [w2b(pico2), sma, w2b(ph4), bnc, odd]
+
+  it('files families under their category, by name, the uncategorised last', () => {
+    const { families } = findFamilies(list, EMPTY_QUERY)
+    expect(families.map(f => [f.category, f.name])).toEqual([
+      ['RF coaxial', 'BNC'], ['RF coaxial', 'SMA'], ['Wire-to-board', 'JST PH'], ['Wire-to-board', 'Pico-Lock 1.00'], [undefined, OTHER]])
+  })
+  it('makes one run per category, calling the rest "Other" only beside named ones', () => {
+    const runs = byCategory(findFamilies(list, EMPTY_QUERY).families)
+    expect(runs.map(r => [r.name, r.families.map(f => f.name)])).toEqual([
+      ['RF coaxial', ['BNC', 'SMA']], ['Wire-to-board', ['JST PH', 'Pico-Lock 1.00']], [OTHER, [OTHER]]])
+    expect(byCategory(findFamilies(all, EMPTY_QUERY).families).map(r => r.name)).toEqual([undefined])
+  })
+  it('finds every model of a category by its name', () => {
+    expect(findFamilies(list, q('coax')).count).toBe(2)
+    expect(findFamilies(list, q('rf sma')).families.map(f => f.name)).toEqual(['SMA'])
+  })
+})
+
 describe('pinRange and familyMeta', () => {
   it('gives the span of pin counts', () => {
     expect(pinRange([pico2, pico4, pico12])).toBe('2–12 pins')
@@ -166,6 +191,8 @@ describe('modelItem', () => {
     expect(modelItem('builtin', { id: 'q', model: 'Qwiic', pincount: 4, maker: 'SparkFun', part: 'PRT-14427', prebuilt: true }, { inDesign: true, note: 'in design' }))
       .toMatchObject({ sub: 'SparkFun PRT-14427 · pre-built · in design', inDesign: true })
     expect(modelItem('mine', { id: 'x', family: 7 }).family).toBeUndefined()
+    expect(modelItem('builtin', { id: 'r', family: 'SMA', category: 'RF coaxial' }).category).toBe('RF coaxial')
+    expect(modelItem('mine', { id: 'x', category: ' ' }).category).toBeUndefined()
   })
   it('keeps the same id on different shelves apart', () => {
     expect(modelItem('design', { id: 'a' }).key).not.toBe(modelItem('builtin', { id: 'a' }).key)

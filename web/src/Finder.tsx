@@ -18,6 +18,8 @@ export interface FinderItem {
   drawn?: boolean
   pins?: number
   family?: string
+  /** The kind of connector its family is, such as "RF coaxial": families are listed under it. */
+  category?: string
   maker?: string
   part?: string
   /** This model has a copy in the open design. */
@@ -49,9 +51,9 @@ export function parsePins(raw: string): number | null {
   return Number.isFinite(n) && n >= 1 ? Math.min(n, 999) : null
 }
 
-/** Model, part number, maker and family, each folded, kept apart so no word matches across two. */
+/** Model, part number, maker, family and category, each folded, kept apart so no word matches across two. */
 const haystack = (it: FinderItem): string =>
-  [it.title, it.part, it.maker, it.family, it.id].map(fold).filter(Boolean).join(' ')
+  [it.title, it.part, it.maker, it.family, it.category, it.id].map(fold).filter(Boolean).join(' ')
 
 /** Every word of the search is somewhere in the item, and its pin count is exactly the one asked for. */
 export function matches(it: FinderItem, q: FinderQuery): boolean {
@@ -64,14 +66,22 @@ export function matches(it: FinderItem, q: FinderQuery): boolean {
 
 export interface Family {
   name: string
+  /** The category its models give (the first that names one), if any. */
+  category?: string
   /** The items that match, in the order they were given. */
   items: FinderItem[]
   /** How many the family has in all, matching or not. */
   total: number
 }
 
-/** The items that match a query, by family: families by name (numbers in order, "Other" last),
- *  without those that have no match. `count` is the number of matching items. */
+/** By name, numbers in order and "Other" last; with `undefined` (no name at all) after that. */
+const byName = (a: string | undefined, b: string | undefined): number =>
+  a === b ? 0 : a === undefined ? 1 : b === undefined ? -1 : a === OTHER ? 1 : b === OTHER ? -1
+    : a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' })
+
+/** The items that match a query, by family: families by category, then by name (numbers in order,
+ *  "Other" and families of no category last), without those that have no match. `count` is the
+ *  number of matching items. */
 export function findFamilies(items: FinderItem[], q: FinderQuery): { families: Family[]; count: number } {
   const groups = new Map<string, Family>()
   let count = 0
@@ -79,13 +89,26 @@ export function findFamilies(items: FinderItem[], q: FinderQuery): { families: F
     const name = it.family?.trim() || OTHER
     let f = groups.get(name)
     if (!f) groups.set(name, f = { name, items: [], total: 0 })
+    f.category ??= it.category?.trim() || undefined
     f.total++
     if (matches(it, q)) { f.items.push(it); count++ }
   }
-  const families = [...groups.values()].filter(f => f.items.length > 0).sort((a, b) =>
-    a.name === OTHER ? (b.name === OTHER ? 0 : 1) : b.name === OTHER ? -1
-      : a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }))
+  const families = [...groups.values()].filter(f => f.items.length > 0)
+    .sort((a, b) => byName(a.category, b.category) || byName(a.name, b.name))
   return { families, count }
+}
+
+/** The families in runs of one category each, in order: what goes under each category's heading.
+ *  Families of no category make a run of their own, called "Other" if any other run has a name. */
+export function byCategory(families: Family[]): { name?: string; families: Family[] }[] {
+  const runs: { name?: string; families: Family[] }[] = []
+  for (const f of families) {
+    const last = runs[runs.length - 1]
+    if (last && last.name === f.category) last.families.push(f)
+    else runs.push({ name: f.category, families: [f] })
+  }
+  if (runs.some(r => r.name)) for (const r of runs) r.name ??= OTHER
+  return runs
 }
 
 /** The pin counts a set of items covers: "2–15 pins", "4 pins", or nothing if none says. */
@@ -105,7 +128,7 @@ export function familyMeta(items: FinderItem[]): string {
 
 /** As much of a connector model as the finder needs to know. */
 export interface ModelLike {
-  id: string; model?: string; pincount?: number; maker?: string; part?: string; family?: unknown
+  id: string; model?: string; pincount?: number; maker?: string; part?: string; family?: unknown; category?: unknown
   prebuilt?: boolean; exit?: string; pin_at?: Record<string, [number, number]>
 }
 
@@ -126,6 +149,7 @@ export function modelItem(scope: string, s: ModelLike,
     sub: [order || 'No part number', s.prebuilt ? 'pre-built' : '', o.note].filter(Boolean).join(' · '),
     img: o.img, drawn: o.drawn, pins: Number.isFinite(pins) ? pins : undefined,
     family: typeof s.family === 'string' && s.family.trim() ? s.family : undefined,
+    category: typeof s.category === 'string' && s.category.trim() ? s.category : undefined,
     maker: s.maker || undefined, part: s.part || undefined, inDesign: o.inDesign, tag: o.tag,
   }
 }
@@ -301,9 +325,10 @@ const flip = (set: ReadonlySet<string>, name: string): ReadonlySet<string> => {
 }
 const NONE: ReadonlySet<string> = new Set()
 
-/** Connector models by family. Every family starts as one closed line (a picture, its name, how
- *  many models) that a click opens; a search opens the families it finds something in, and shows
- *  how many of each match. */
+/** Connector models by family, the families under a heading for each kind of connector (where the
+ *  models name one). Every family starts as one closed line (a picture, its name, how many models)
+ *  that a click opens; a search opens the families it finds something in, and shows how many of
+ *  each match. */
 export function FamilyBrowser({ items, query, mode, onActivate, onDragStart, hint, selectedKey, label = 'Connector families' }: {
   items: FinderItem[]; query: FinderQuery; mode: FinderMode
   onActivate: (item: FinderItem) => void
@@ -323,40 +348,48 @@ export function FamilyBrowser({ items, query, mode, onActivate, onDragStart, hin
     active ? setShut({ key: searchKey, set: flip(shutNow, name) }) : setOpened(flip(opened, name))
 
   if (!families.length) return null
+  const family = (f: Family) => {
+    const open = isOpen(f.name), panel = `${uid}-f${families.indexOf(f)}`
+    const face = f.items.filter(it => it.img)
+    const shown = face[Math.floor((face.length - 1) / 2)]          // a middling one says most about the family
+    return (
+      <section key={f.name} className={`fd-fam${open ? ' open' : ''}`}>
+        <button type="button" className="fd-head" data-fd-row data-fd-head aria-expanded={open} aria-controls={panel}
+                onClick={() => toggle(f.name)}>
+          <Thumb img={shown?.img} drawn={shown?.drawn} />
+          <span className="fd-text">
+            <span className="fd-title">{f.name}</span>
+            <small>{familyMeta(f.items)}</small>
+          </span>
+          <span className={`fd-n${active ? ' hit' : ''}`}
+                aria-label={active ? `${f.items.length} of ${f.total} models match` : `${f.total} models`}>
+            {active ? `${f.items.length}/${f.total}` : f.total}
+          </span>
+          <span className="fd-chev" aria-hidden="true"><Icon name="chevron" size={16} /></span>
+        </button>
+        {open && (
+          <ul id={panel} className="fd-items" aria-label={f.name}>
+            {f.items.map(it => (
+              <FinderRow key={it.key} item={it} mode={mode} selected={it.key === selectedKey}
+                         hint={typeof hint === 'function' ? hint(it) : hint}
+                         onActivate={() => onActivate(it)}
+                         onDragStart={onDragStart && (e => onDragStart(e, it))} />
+            ))}
+          </ul>
+        )}
+      </section>
+    )
+  }
   return (
     <div className="fd-fams" role="group" aria-label={label}>
-      {families.map((f, i) => {
-        const open = isOpen(f.name), panel = `${uid}-f${i}`
-        const face = f.items.filter(it => it.img)
-        const shown = face[Math.floor((face.length - 1) / 2)]          // a middling one says most about the family
-        return (
-          <section key={f.name} className={`fd-fam${open ? ' open' : ''}`}>
-            <button type="button" className="fd-head" data-fd-row data-fd-head aria-expanded={open} aria-controls={panel}
-                    onClick={() => toggle(f.name)}>
-              <Thumb img={shown?.img} drawn={shown?.drawn} />
-              <span className="fd-text">
-                <span className="fd-title">{f.name}</span>
-                <small>{familyMeta(f.items)}</small>
-              </span>
-              <span className={`fd-n${active ? ' hit' : ''}`}
-                    aria-label={active ? `${f.items.length} of ${f.total} models match` : `${f.total} models`}>
-                {active ? `${f.items.length}/${f.total}` : f.total}
-              </span>
-              <span className="fd-chev" aria-hidden="true"><Icon name="chevron" size={16} /></span>
-            </button>
-            {open && (
-              <ul id={panel} className="fd-items" aria-label={f.name}>
-                {f.items.map(it => (
-                  <FinderRow key={it.key} item={it} mode={mode} selected={it.key === selectedKey}
-                             hint={typeof hint === 'function' ? hint(it) : hint}
-                             onActivate={() => onActivate(it)}
-                             onDragStart={onDragStart && (e => onDragStart(e, it))} />
-                ))}
-              </ul>
-            )}
-          </section>
-        )
-      })}
+      {byCategory(families).map(run => !run.name ? run.families.map(family) : (
+        <section key={run.name} className="fd-cat" aria-label={run.name}>
+          <h6 className="fd-cat-h"><span>{run.name}</span>
+            <span className={`fd-n${active ? ' hit' : ''}`}>{run.families.reduce((n, f) => n + (active ? f.items.length : f.total), 0)}</span>
+          </h6>
+          {run.families.map(family)}
+        </section>
+      ))}
     </div>
   )
 }

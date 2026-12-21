@@ -1,4 +1,5 @@
-"""Reading ``catalogue.yaml``: its entries, with every series written out as one entry per circuit count.
+"""Reading ``catalogue.yaml``: its entries, with every series written out as one entry per circuit count
+and every set of variants as one entry per part.
 
 A series is an entry with ``counts`` (a list, or ``"2-10"``). It stands for one connector per count
 ``n``, made from the series' other keys:
@@ -8,6 +9,11 @@ A series is an entry with ``counts`` (a list, or ``"2-10"``). It stands for one 
 * ``pins`` is ``n`` unless given;
 * ``each: {7: {...}, "5,8-10": {...}}`` holds what differs for some counts; a key set to null there
   is left out.
+
+An entry with ``variants`` stands for parts that look the same and differ in little else, such as
+an RF connector made for several cables: one connector per item of the list, each the entry's other
+keys with the item's own over them. A text value can name an item's keys in braces, e.g.
+``id: 'we-{part}'``. The first variant is drawn; the others show its picture (``picture``).
 """
 from __future__ import annotations
 
@@ -57,10 +63,41 @@ def counts_of(spec) -> list:
     return out
 
 
+def _fill_in(value, item: dict):
+    if isinstance(value, str):
+        for k, v in item.items():
+            if isinstance(v, (str, int, float)):
+                value = value.replace("{%s}" % k, str(v))
+        return value
+    if isinstance(value, list):
+        return [_fill_in(v, item) for v in value]
+    if isinstance(value, dict):
+        return {k: _fill_in(v, item) for k, v in value.items()}
+    return value
+
+
+def variants(entry: dict) -> list:
+    """An entry with ``variants`` as one connector per variant, the first one's picture shown by all."""
+    if "counts" in entry:
+        raise ValueError("%s: an entry has `counts` or `variants`, not both" % entry.get("id"))
+    common = {k: v for k, v in entry.items() if k != "variants"}
+    out = []
+    for item in entry["variants"]:
+        one = _fill_in(common, item)
+        one.update(item)
+        if out:
+            one.setdefault("picture", out[0]["id"])
+        out.append({k: v for k, v in one.items() if v is not None})
+    return out
+
+
 def expand(entries: list) -> list:
     """The entries with every series replaced by its connectors, in order."""
     out = []
     for entry in entries:
+        if "variants" in entry:
+            out += variants(entry)
+            continue
         if "counts" not in entry:
             out.append(entry)
             continue

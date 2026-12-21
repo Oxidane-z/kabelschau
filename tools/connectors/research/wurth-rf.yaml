@@ -1,0 +1,313 @@
+# Würth Elektronik RF coaxial connectors: what the RF entries of catalogue.yaml were written from.
+# Read on 2026-12-21 from Würth's online catalogue (product tables, characteristics and the STEP and datasheet
+# links of each row), in a browser: the site turns scripts away. Nothing here is guessed; where Würth's
+# own table disagrees with itself it is said so under `doubts`.
+
+sources:
+  catalogue: "https://www.we-online.com/en/components/products/em/connectors/coax"   # the RF overview, series by series
+  category_page: "https://www.we-online.com/en/components/products/<category>"   # one product table per category below
+  step: "https://www.we-online.com/components/products/download/<file named in the table row>"
+  datasheet: "https://www.we-online.com/components/products/datasheet/<part number>.pdf"
+
+scope: >-
+  The cable-side connectors of every Würth RF series (the parts a harness maker crimps or solders onto a
+  cable), each a catalogue entry: 156 parts in 9 series, plus the UMRF plug, which Würth sells only on
+  finished cables (one entry per cable size, drawn from the UMRF-UMRF cable model). Left out: board and
+  panel connectors (named in each entry's `mates` instead), adapters, and the finished cables' other ends.
+
+models: >-
+  One STEP per part number, from the row's STEP link; kept outside the repository as <part>.stp (the UMRF
+  cables as 636201040100.stp, 636201070100.stp, 636201100100.stp: the 100 mm black ones). Each is a kit:
+  every solid twice and the loose pieces (ferrule, centre contact, cap) beside the body, hence `parts: main`.
+  Only line drawings made from them are in the repository.
+
+terms: >-
+  Würth's component-library page (https://www.we-online.com/en/support/design-tools/libraries) offers its
+  CAD files free of charge with no registration. No licence written for the CAD data was found: the "terms
+  of use" page that search engines give for the WE Online Services
+  (https://www.we-online.com/en/service/termsofuse-weonlineservices) answered 404 on 2026-12-21, and a search's
+  summary of it (not read here) allows only unaltered reproduction. The drawings here are made from the
+  models, not copies of them; confirm with Würth before publishing them outside this project.
+
+cable_codes:   # the last digits of a cable connector's part number name the cable it takes
+  "..0320 / ..0321": "RG174, RG316, RG188"
+  "..0420": "RG178, RG196"
+  "..0620": "RG316 double braid"
+  "..0820": "RG405 (.085\"), soldered"
+  "..0720 / ..0721": "RG402 (.141\"), soldered"
+  "..0120 / ..0121": "RG58, RG141, LL195"
+  "..0220": "RG142, RG55, RG223, RG400 (SMA)"
+  "..1121": "RG142, RG223, RG400 (N-type)"
+  "..1521": "Low Loss 200 (N-type)"
+  "..2120 / ..2220 / ..2320": "1.13 / 1.32 / 1.37 mm micro-coax"
+  "..2420": "RG58 (TNC plugs)"
+  "..0820 / ..0920 (SMP)": ".085\"/.086\" / .047\", soldered"
+
+doubts:
+  - part: "60326521112120"
+    what: "The SMA table gives cable 1.32 for it, as for 60326521112220; by its number and every other series it is for 1.13 mm. Catalogued as 1.13 mm with a note: check the datasheet."
+
+series:
+  - title: "WR-MMCX Cable Connectors"
+    category: "WR_MMCX_CABLE_CONNECTORS"
+    characteristics: "Interface: IEC 61169-52 Mating Cycle: 500 Cycles Impedance: 50 Ω Insulation Resistance: 1000 MΩ (min.) Withstanding Voltage: 500 Vrms (min.) Mating: Snap on"
+    parts:
+      - {pn: "66036011210320", type: "Right Angle Plug", cable: "RG174/RG316/RG188", mount: "Crimp", stp: "Download_STEP_66036011210320%20%28rev1%29.stp"}
+      - {pn: "66036011210420", type: "Right Angle Plug", cable: "RG178/RG196", mount: "Crimp", stp: "Download_STEP_66036011210420%20%28rev1%29.stp"}
+      - {pn: "66036011210620", type: "Right Angle Plug", cable: "RG316 Double Braid", mount: "Crimp", stp: "Download_STEP_66036011210620%20%28rev1%29.stp"}
+      - {pn: "66036020212120", type: "Right Angle Plug", cable: "1.13", mount: "Crimp", stp: "STP_WERI_66036020212120%20%28rev1%29.stp"}
+      - {pn: "66036020212220", type: "Right Angle Plug", cable: "1.32", mount: "Crimp", stp: "STP_WERI_MMCX_66036020212220%20%28rev1%29.stp"}
+      - {pn: "66036020212320", type: "Right Angle Plug", cable: "1.37", mount: "Crimp", stp: "STP_WERI_MMCX_66036020212320%20%28rev1%29.stp"}
+      - {pn: "66039011210820", type: "Right Angle Plug", cable: "RG405/.085\"", mount: "Solder", stp: "Download_STEP_66039011210820%20%28rev1%29.stp"}
+      - {pn: "66026421110320", type: "Straight Bulkhead Jack", cable: "RG174/RG316/RG188", mount: "Crimp", centre_contact: "Ø 0.6 mm", stp: "Download_STEP_66026421110320%20%28rev1%29.stp"}
+      - {pn: "66026421110420", type: "Straight Bulkhead Jack", cable: "RG178/RG196", mount: "Crimp", centre_contact: "Ø 0.4 mm", stp: "Download_STEP_66026421110420%20%28rev1%29.stp"}
+      - {pn: "66026421110620", type: "Straight Bulkhead Jack", cable: "RG316 Double Braid", mount: "Crimp", centre_contact: "Ø 0.6 mm", stp: "Download_STEP_66026421110620%20%28rev1%29.stp"}
+      - {pn: "66029421110820", type: "Straight Bulkhead Jack", cable: "RG405/.085\"", mount: "Solder", centre_contact: "Ø 0.6 mm", stp: "Download_STEP_66029421110820%20%28rev1%29.stp"}
+      - {pn: "66026021110320", type: "Straight Jack", cable: "RG174/RG316/RG188", mount: "Crimp", centre_contact: "Ø 0.6 mm", stp: "Download_STEP_66026021110320%20%28rev1%29.stp"}
+      - {pn: "66026021110420", type: "Straight Jack", cable: "RG178/RG196", mount: "Crimp", centre_contact: "Ø 0.4 mm", stp: "Download_STEP_66026021110420%20%28rev1%29.stp"}
+      - {pn: "66026021110620", type: "Straight Jack", cable: "RG316 Double Braid", mount: "Crimp", centre_contact: "Ø 0.6 mm", stp: "Download_STEP_66026021110620%20%28rev1%29.stp"}
+      - {pn: "66029021110820", type: "Straight Jack", cable: "RG405/.085\"", mount: "Solder", centre_contact: "Ø 0.6 mm", stp: "Download_STEP_66029021110820%20%28rev1%29.stp"}
+      - {pn: "66046011210320", type: "Straight Plug", cable: "RG174/RG316/RG188", mount: "Crimp", centre_contact: "Ø 0.6 mm", stp: "Download_STEP_66046011210320%20%28rev1%29.stp"}
+      - {pn: "66046011210420", type: "Straight Plug", cable: "RG178/RG196", mount: "Crimp", centre_contact: "Ø 0.4 mm", stp: "Download_STEP_66046011210420%20%28rev1%29.stp"}
+      - {pn: "66046011210620", type: "Straight Plug", cable: "RG316 Double Braid", mount: "Crimp", centre_contact: "Ø 0.6 mm", stp: "Download_STEP_66046011210620%20%28rev1%29.stp"}
+      - {pn: "66046020212120", type: "Straight Plug", cable: "1.13", mount: "Crimp", centre_contact: "Ø 0.4 mm", stp: "STP_WERI_MMCX_66046020212120%20%28rev1%29.stp"}
+      - {pn: "66046020212220", type: "Straight Plug", cable: "1.32", mount: "Crimp", centre_contact: "Ø 0.4 mm", stp: "STP_WERI_MMCX_66046020212220%20%28rev1%29.stp"}
+      - {pn: "66046020212320", type: "Straight Plug", cable: "1.37", mount: "Crimp", centre_contact: "Ø 0.4 mm", stp: "STP_WERI_MMCX_66046020212320%20%28rev1%29.stp"}
+      - {pn: "66049011210820", type: "Straight Plug", cable: "RG405/.085\"", mount: "Solder", centre_contact: "Ø 0.6 mm", stp: "Download_STEP_66049011210820%20%28rev1%29.stp"}
+  - title: "WR-MCX Cable Connectors"
+    category: "WR_MCX_CABLE_CONNECTORS"
+    characteristics: "Interface: IEC 61169-36 Mating Cycle: 500 Cycles Impedance: 50 Ω Insulation Resistance: 1000 MΩ (min.) Withstanding Voltage: 750 Vrms (min.) Mating: Snap on"
+    parts:
+      - {pn: "60636030212120", type: "Right Angle Plug", cable: "1.13", mount: "Crimp", stp: "STP_WR-SMA_60636030212120%20%28rev1%29.stp"}
+      - {pn: "60636030212220", type: "Right Angle Plug", cable: "1.32", mount: "Crimp", stp: "STP_WR-SMA_60636030212220%20%28rev1%29.stp"}
+      - {pn: "60636030212320", type: "Right Angle Plug", cable: "1.37", mount: "Crimp", stp: "STP_WR-SMA_60636030212320%20%28rev1%29.stp"}
+      - {pn: "60636031210320", type: "Right Angle Plug", cable: "RG174/RG316/RG188", mount: "Crimp", stp: "Download_STEP_60636031210320%20%28rev1%29.stp"}
+      - {pn: "60636031210420", type: "Right Angle Plug", cable: "RG178/RG196", mount: "Crimp", stp: "Download_STEP_60636031210420%20%28rev1%29.stp"}
+      - {pn: "60636031210620", type: "Right Angle Plug", cable: "RG316 Double Braid", mount: "Crimp", stp: "Download_STEP_60636031210620%20%28rev1%29.stp"}
+      - {pn: "60639031210820", type: "Right Angle Plug", cable: "RG405/.085\"", mount: "Solder", stp: "Download_STEP_60639031210820%20%28rev1%29.stp"}
+      - {pn: "60626421110320", type: "Straight Bulkhead Jack", cable: "RG174/RG316/RG188", mount: "Crimp", centre_contact: "Ø 0.6 mm", stp: "Download_STEP_60626421110320%20%28rev1%29.stp"}
+      - {pn: "60626421110420", type: "Straight Bulkhead Jack", cable: "RG178/RG196", mount: "Crimp", centre_contact: "Ø 0.4 mm", stp: "Download_STEP_60626421110420%20%28rev1%29.stp"}
+      - {pn: "60626421110620", type: "Straight Bulkhead Jack", cable: "RG316 Double Braid", mount: "Crimp", centre_contact: "Ø 0.6 mm", stp: "Download_STEP_60626421110620%20%28rev1%29.stp"}
+      - {pn: "60629421110820", type: "Straight Bulkhead Jack", cable: "RG405/.085\"", mount: "Solder", centre_contact: "Ø 0.6 mm", stp: "Download_STEP_60629421110820%20%28rev1%29.stp"}
+      - {pn: "60626021110320", type: "Straight Jack", cable: "RG174/RG316/RG188", mount: "Crimp", centre_contact: "Ø 0.6 mm", stp: "Download_STEP_60626021110320%20%28rev1%29.stp"}
+      - {pn: "60626021110420", type: "Straight Jack", cable: "RG178/RG196", mount: "Crimp", centre_contact: "Ø 0.4 mm", stp: "Download_STEP_60626021110420%20%28rev1%29.stp"}
+      - {pn: "60626021110620", type: "Straight Jack", cable: "RG316 Double Braid", mount: "Crimp", centre_contact: "Ø 0.6 mm", stp: "Download_STEP_60626021110620%20%28rev1%29.stp"}
+      - {pn: "60629021110820", type: "Straight Jack", cable: "RG405/.085\"", mount: "Solder", centre_contact: "Ø 0.6 mm", stp: "Download_STEP_60629021110820%20%28rev1%29.stp"}
+      - {pn: "60646030212120", type: "Straight Plug", cable: "1.13", mount: "Crimp", centre_contact: "Ø 0.4 mm", stp: "STP_WR-SMA_60646030212120%20%28rev1%29.stp"}
+      - {pn: "60646030212220", type: "Straight Plug", cable: "1.32", mount: "Crimp", centre_contact: "Ø 0.4 mm", stp: "STP_WR-SMA_60646030212220%20%28rev1%29.stp"}
+      - {pn: "60646030212320", type: "Straight Plug", cable: "1.37", mount: "Crimp", centre_contact: "Ø 0.4 mm", stp: "STP_WR-SMA_60646030212320%20%28rev1%29.stp"}
+      - {pn: "60646031210320", type: "Straight Plug", cable: "RG174/RG316/RG188", mount: "Crimp", centre_contact: "Ø 0.6 mm", stp: "Download_STEP_60646031210320%20%28rev1%29.stp"}
+      - {pn: "60646031210420", type: "Straight Plug", cable: "RG178/RG196", mount: "Crimp", centre_contact: "Ø 0.4 mm", stp: "Download_STEP_60646031210420%20%28rev1%29.stp"}
+      - {pn: "60646031210620", type: "Straight Plug", cable: "RG316 Double Braid", mount: "Crimp", centre_contact: "Ø 0.6 mm", stp: "Download_STEP_60646031210620%20%28rev1%29.stp"}
+      - {pn: "60649031210820", type: "Straight Plug", cable: "RG405/.085\"", mount: "Solder", centre_contact: "Ø 0.6 mm", stp: "Download_STEP_60649031210820%20%28rev1%29.stp"}
+  - title: "WR-SMB Cable Connectors"
+    category: "WR_SMB_CABLE_CONNECTORS"
+    characteristics: "Interface: MIL-STD-348 Mating Cycle: 500 Cycles Impedance: 50 Ω Insulation Resistance: 1000 MΩ (min.) Withstanding Voltage: 750 Vrms (min.) Mating: Snap on"
+    parts:
+      - {pn: "61636021110320", type: "Right Angle Plug", cable: "RG174/RG316/RG188", mount: "Crimp", stp: "STEP_61636021110320%20%28rev1%29.stp"}
+      - {pn: "61636021110420", type: "Right Angle Plug", cable: "RG178/RG196", mount: "Crimp", stp: "STEP_61636021110420%20%28rev1%29.stp"}
+      - {pn: "61636021110620", type: "Right Angle Plug", cable: "RG316 Double Braid", mount: "Crimp", stp: "STEP_61636021110620%20%28rev1%29.stp"}
+      - {pn: "61626421210320", type: "Straight Bulkhead Jack", cable: "RG174/RG316/RG188", mount: "Crimp", centre_contact: "Ø 0.6 mm", panel_min: "2.5 mm", stp: "STP_61626421210320%20%28rev1%29.stp"}
+      - {pn: "61626421210420", type: "Straight Bulkhead Jack", cable: "RG178/RG196", mount: "Crimp", centre_contact: "Ø 0.4 mm", panel_min: "2.5 mm", stp: "STEP_61626421210420%20%28rev1%29.stp"}
+      - {pn: "61626421210620", type: "Straight Bulkhead Jack", cable: "RG316 Double Braid", mount: "Crimp", centre_contact: "Ø 0.6 mm", panel_min: "2.5 mm", stp: "STEP_61626421210620%20%28rev1%29.stp"}
+      - {pn: "61626021210320", type: "Straight Jack", cable: "RG174/RG316/RG188", mount: "Crimp", centre_contact: "Ø 0.6 mm", stp: "STEP_61626021210320%20%28rev1%29.stp"}
+      - {pn: "61626021210420", type: "Straight Jack", cable: "RG178/RG196", mount: "Crimp", centre_contact: "Ø 0.4 mm", stp: "STEP_61626021210420%20%28rev1%29.stp"}
+      - {pn: "61626021210620", type: "Straight Jack", cable: "RG316 Double Braid", mount: "Crimp", centre_contact: "Ø 0.6 mm", stp: "STEP_61626021210620%20%28rev1%29.stp"}
+      - {pn: "61646020112120", type: "Straight Plug", cable: "1.13", mount: "Crimp", centre_contact: "Ø 0.4 mm", stp: "STP_WR-SMA_61646020112120%20%28rev1%29.stp"}
+      - {pn: "61646020112220", type: "Straight Plug", cable: "1.32", mount: "Crimp", centre_contact: "Ø 0.4 mm", stp: "STP_WR-SMA_61646020112220%20%28rev1%29.stp"}
+      - {pn: "61646020112320", type: "Straight Plug", cable: "1.37", mount: "Crimp", centre_contact: "Ø 0.4 mm", stp: "STP_WR-SMA_61646020112320%20%28rev1%29.stp"}
+      - {pn: "61646021110320", type: "Straight Plug", cable: "RG174/RG316/RG188", mount: "Crimp", centre_contact: "Ø 0.6 mm", stp: "Step_61646021110320%20%28rev1%29.stp"}
+      - {pn: "61646021110420", type: "Straight Plug", cable: "RG178/RG196", mount: "Crimp", centre_contact: "Ø 0.4 mm", stp: "STEP_61646021110420%20%28rev1%29.stp"}
+      - {pn: "61646021110620", type: "Straight Plug", cable: "RG316 Double Braid", mount: "Crimp", centre_contact: "Ø 0.6 mm", stp: "STEP_61646021110620%20%28rev1%29.stp"}
+  - title: "WR-SMP Cable Connectors"
+    category: "COAX_SMP_CONNECTOR_CABLE_CONNECTORS"
+    characteristics: "Interface: MIL-STD-348 Mating Cycle: 100 Cycles (mated with full detent) / 500 Cycles (mated with limited detent) / 1000 Cycles (mated with smooth bore) Impedance: 50 Ω Insulation Resistance: 5000 MΩ (min.) Withstanding Voltage: 260 Vrms (min.) Mating: Snap on"
+    parts:
+      - {pn: "60119011120820", type: "Right Angle Jack", cable: ".085\"/.086\"", mount: "Solder", tool: "WR-ToolRF SMP Extraction Tool", stp: "STEP_60119011120820%20%28rev1%29.stp"}
+      - {pn: "60119011120920", type: "Right Angle Jack", cable: ".047\"", mount: "Solder", tool: "WR-ToolRF SMP Extraction Tool", stp: "STEP_60119011120920%20%28rev1%29.stp"}
+      - {pn: "60129011120820", type: "Straight Jack", cable: ".085\"/.086\"", mount: "Solder", centre_contact: "Ø 0.6 mm", tool: "WR-ToolRF SMP Extraction Tool", stp: "STEP_60129011120820%20%28rev1%29.stp"}
+      - {pn: "60129011120920", type: "Straight Jack", cable: ".047\"", mount: "Solder", centre_contact: "Ø 0.35 mm", tool: "WR-ToolRF SMP Extraction Tool", stp: "STEP_60129011120920%20%28rev1%29.stp"}
+  - title: "WR-SMA Cable Connectors"
+    category: "COAX_SMA_CONNECTOR_CABLE_CONNECTORS"
+    characteristics: "Interface: MIL-STD-348 Mating Cycle: 500 Cycles Impedance: 50 Ω Insulation Resistance: 5000 MΩ (min.) Withstanding Voltage: 1000 Vrms (min.) Ingress Protection: None / IP67 Mating: Screw (Recommended by torque wrench tool)"
+    parts:
+      - {pn: "60316420112120", type: "Right Angle Bulkhead Jack", cable: "1.13", mount: "Crimp", ip: "None", stp: "STP_WR-SMA_60316420112120%20%28rev1%29.stp"}
+      - {pn: "60316420112220", type: "Right Angle Bulkhead Jack", cable: "1.32", mount: "Crimp", ip: "None", stp: "STP_WR-SMA_60316420112220%20%28rev1%29.stp"}
+      - {pn: "60316420112320", type: "Right Angle Bulkhead Jack", cable: "1.37", mount: "Crimp", ip: "None", stp: "STP_WR-SMA_60316420112320%20%28rev1%29.stp"}
+      - {pn: "60316521112120", type: "Right Angle Bulkhead Jack", cable: "1.13", mount: "Crimp", ip: "IP67", stp: "STP_WR-SMA_60316521112120%20%28rev1%29.stp"}
+      - {pn: "60316521112220", type: "Right Angle Bulkhead Jack", cable: "1.32", mount: "Crimp", ip: "IP67", stp: "STP_WR-SMA_60316521112220%20%28rev1%29.stp"}
+      - {pn: "60316521112320", type: "Right Angle Bulkhead Jack", cable: "1.37", mount: "Crimp", ip: "IP67", stp: "STP_WR-SMA_60316521112320%20%28rev1%29.stp"}
+      - {pn: "60336021210120", type: "Right Angle Plug", cable: "RG58/RG141", mount: "Crimp", ip: "None", stp: "Download_STEP_60336021210120%20%28rev1%29.stp"}
+      - {pn: "60336021210220", type: "Right Angle Plug", cable: "RG142/RG55/RG223/RG400", mount: "Crimp", ip: "None", stp: "Download_STEP_60336021210220%20%28rev1%29.stp"}
+      - {pn: "60336021210320", type: "Right Angle Plug", cable: "RG174/RG316/RG188", mount: "Crimp", ip: "None", stp: "Download_STEP_60336021210320%20%28rev1%29.stp"}
+      - {pn: "60336021210420", type: "Right Angle Plug", cable: "RG178/RG196", mount: "Crimp", ip: "None", stp: "Download_STEP_60336021210420%20%28rev1%29.stp"}
+      - {pn: "60336021210620", type: "Right Angle Plug", cable: "RG316 Double Braid", mount: "Crimp", ip: "None", stp: "Download_STEP_60336021210620%20%28rev1%29.stp"}
+      - {pn: "60339021210720", type: "Right Angle Plug", cable: "RG402/.141\"", mount: "Solder", ip: "None", stp: "Download_Step_60339021210720%20%28rev1%29.stp"}
+      - {pn: "60339021210820", type: "Right Angle Plug", cable: "RG405/.085\"", mount: "Solder", ip: "None", stp: "Download_STEP_60339021210820%20%28rev1%29.stp"}
+      - {pn: "60326420112120", type: "Straight Bulkhead Jack", cable: "1.13", mount: "Crimp", centre_contact: "Ø 0.4 mm", ip: "None", stp: "STP_60326420112120%20%28rev1%29.stp"}
+      - {pn: "60326420112220", type: "Straight Bulkhead Jack", cable: "1.32", mount: "Crimp", centre_contact: "Ø 0.4 mm", ip: "None", stp: "STP_60326420112220%20%28rev1%29.stp"}
+      - {pn: "60326420112320", type: "Straight Bulkhead Jack", cable: "1.37", mount: "Crimp", centre_contact: "Ø 0.4 mm", ip: "None", stp: "STP_60326420112320%20%28rev1%29.stp"}
+      - {pn: "60326421110120", type: "Straight Bulkhead Jack", cable: "RG58/RG141", mount: "Crimp", centre_contact: "Ø 1.05 mm", ip: "None", stp: "Download_STEP_60326421110120%20%28rev1%29.stp"}
+      - {pn: "60326421110220", type: "Straight Bulkhead Jack", cable: "RG142/RG55/RG223/RG400", mount: "Crimp", centre_contact: "Ø 1.1 mm", ip: "None", stp: "Download_STEP_60326421110220%20%28rev1%29.stp"}
+      - {pn: "60326421110320", type: "Straight Bulkhead Jack", cable: "RG174/RG316/RG188", mount: "Crimp", centre_contact: "Ø 0.6 mm", ip: "None", stp: "Download_STEP_60326421110320%20%28rev1%29.stp"}
+      - {pn: "60326421110420", type: "Straight Bulkhead Jack", cable: "RG178/RG196", mount: "Crimp", centre_contact: "Ø 0.4 mm", ip: "None", stp: "Downloads_STEP_60326421110420%20%28rev1%29.stp"}
+      - {pn: "60326421110620", type: "Straight Bulkhead Jack", cable: "RG316 Double Braid", mount: "Crimp", centre_contact: "Ø 0.6 mm", ip: "None", stp: "Download_STEP_60326421110620%20%28rev1%29.stp"}
+      - {pn: "60326521110320", type: "Straight Bulkhead Jack", cable: "RG174/RG316/RG188", mount: "Crimp", centre_contact: "Ø 0.6 mm", ip: "IP67", stp: "STP_60326521110320%20%28rev1%29.stp"}
+      - {pn: "60326521110420", type: "Straight Bulkhead Jack", cable: "RG178/RG196", mount: "Crimp", centre_contact: "Ø 0.4 mm", ip: "IP67", stp: "STP_60326521110420%20%28rev1%29.stp"}
+      - {pn: "60326521112120", type: "Straight Bulkhead Jack", cable: "1.32", mount: "Crimp", centre_contact: "Ø 0.4 mm", ip: "IP67", stp: "STP_60326521112120%20%28rev1%29.stp"}
+      - {pn: "60326521112220", type: "Straight Bulkhead Jack", cable: "1.32", mount: "Crimp", centre_contact: "Ø 0.4 mm", ip: "IP67", stp: "STP_60326521112220%20%28rev1%29.stp"}
+      - {pn: "60326521112320", type: "Straight Bulkhead Jack", cable: "1.37", mount: "Crimp", centre_contact: "Ø 0.4 mm", ip: "IP67", stp: "STP_60326521112320%20%28rev1%29.stp"}
+      - {pn: "60329421110720", type: "Straight Bulkhead Jack", cable: "RG402.141", mount: "Solder", centre_contact: "Ø 1.0 mm", ip: "None", stp: "Download_STEP_60329421110720%20%28rev1%29.stp"}
+      - {pn: "60329421110820", type: "Straight Bulkhead Jack", cable: "RG405.085", mount: "Solder", centre_contact: "Ø 0.6 mm", ip: "None", stp: "Download_STEP_60329421110820%20%28rev1%29.stp"}
+      - {pn: "60346020212120", type: "Straight Plug", cable: "1.13", mount: "Crimp", centre_contact: "Ø 0.4 mm", ip: "None", stp: "60346020212120%20%28rev1%29.stp"}
+      - {pn: "60346020212220", type: "Straight Plug", cable: "1.32", mount: "Crimp", centre_contact: "Ø 0.4 mm", ip: "None", stp: "60346020212220%20%28rev1%29.stp"}
+      - {pn: "60346020212320", type: "Straight Plug", cable: "1.37", mount: "Crimp", centre_contact: "Ø 0.4 mm", ip: "None", stp: "60346020212320%20%28rev1%29.stp"}
+      - {pn: "60346021210120", type: "Straight Plug", cable: "RG58/RG141", mount: "Crimp", centre_contact: "Ø 1.05 mm", ip: "None", stp: "Download_STEP_60346021210120%20%28rev1%29.stp"}
+      - {pn: "60346021210220", type: "Straight Plug", cable: "RG142/RG55/RG223/RG400", mount: "Crimp", centre_contact: "Ø 1.05 mm", ip: "None", stp: "Download_STEP_60346021210220%20%28rev1%29.stp"}
+      - {pn: "60346021210320", type: "Straight Plug", cable: "RG174/RG316/RG188", mount: "Crimp", centre_contact: "Ø 0.6 mm", ip: "None", stp: "Download_STEP_60346021210320%20%28rev1%29.stp"}
+      - {pn: "60346021210420", type: "Straight Plug", cable: "RG178/RG196", mount: "Crimp", centre_contact: "Ø 0.4 mm", ip: "None", stp: "Download_STEP_60346021210420%20%28rev1%29.stp"}
+      - {pn: "60346021210620", type: "Straight Plug", cable: "RG316 Double Braid", mount: "Crimp", centre_contact: "Ø 0.6 mm", ip: "None", stp: "Download_STEP_60346021210620%20%28rev1%29.stp"}
+      - {pn: "60349021210720", type: "Straight Plug", cable: "RG402/.141\"", mount: "Solder", centre_contact: "Ø 1.0 mm", ip: "None", stp: "Download_Step_60349021210720%20%28rev1%29.stp"}
+      - {pn: "60349021210820", type: "Straight Plug", cable: "RG405/.085\"", mount: "Solder", centre_contact: "Ø 0.6 mm", ip: "None", stp: "Download_Step_60349021210820%20%28rev1%29.stp"}
+  - title: "WR-RPSMA Cable Connectors"
+    category: "WR_RPSMA_CABLE_CONNECTOR"
+    characteristics: "Interface: MIL-STD-348 Mating Cycle: 500 Cycles Impedance: 50 Ω Insulation Resistance: 5000 MΩ (min.) Withstanding Voltage: 1000 Vrms (min.) Ingress Protection: None / IP67 Mating: Screw (Recommended by torque wrench tool)"
+    parts:
+      - {pn: "63026420210320", type: "Straight Bulkhead Jack", cable: "For Flexible Cable RG174/RG316/RG188", mount: "Crimp", centre_contact: "Ø 0.6 mm", ip: "None", stp: "STP_63026420210320%20%28rev1%29.stp"}
+      - {pn: "63026420210420", type: "Straight Bulkhead Jack", cable: "For Flexible Cable RG178/RG196", mount: "Crimp", centre_contact: "Ø 0.4 mm", ip: "None", stp: "STP_63026420210420%20%28rev1%29.stp"}
+      - {pn: "63026420212120", type: "Straight Bulkhead Jack", cable: "For Flexible Cable 1.13", mount: "Crimp", centre_contact: "Ø 0.4 mm", ip: "None", stp: "STP_63026420212120%20%28rev1%29.stp"}
+      - {pn: "63026420212220", type: "Straight Bulkhead Jack", cable: "For Flexible Cable 1.32", mount: "Crimp", centre_contact: "Ø 0.4 mm", ip: "None", stp: "STP_63026420212220%20%28rev1%29.stp"}
+      - {pn: "63026420212320", type: "Straight Bulkhead Jack", cable: "For Flexible Cable 1.37", mount: "Crimp", centre_contact: "Ø 0.4 mm", ip: "None", stp: "STP_63026420212320%20%28rev1%29.stp"}
+      - {pn: "63026521210320", type: "Straight Bulkhead Jack", cable: "For Flexible Cable RG174/RG316/RG188", mount: "Crimp", centre_contact: "Ø 0.6 mm", ip: "IP67", stp: "STP_63026521210320%20%28rev1%29.stp"}
+      - {pn: "63026521210420", type: "Straight Bulkhead Jack", cable: "For Flexible Cable RG178/RG196", mount: "Crimp", centre_contact: "Ø 0.4 mm", ip: "IP67", stp: "STP_63026521210420%20%28rev1%29.stp"}
+      - {pn: "63026521212120", type: "Straight Bulkhead Jack", cable: "For Flexible Cable 1.13", mount: "Crimp", centre_contact: "Ø 0.4 mm", ip: "IP67", stp: "STP_63026521212120%20%28rev1%29.stp"}
+      - {pn: "63026521212220", type: "Straight Bulkhead Jack", cable: "For Flexible Cable 1.32", mount: "Crimp", centre_contact: "Ø 0.4 mm", ip: "IP67", stp: "STP_63026521212220%20%28rev1%29.stp"}
+      - {pn: "63026521212320", type: "Straight Bulkhead Jack", cable: "For Flexible Cable 1.37", mount: "Crimp", centre_contact: "Ø 0.4 mm", ip: "IP67", stp: "STP_63026521212320%20%28rev1%29.stp"}
+      - {pn: "63046020110320", type: "Straight Plug", cable: "For Flexible Cable RG174/RG316/RG188", mount: "Crimp", centre_contact: "Ø 0.6 mm", ip: "None", stp: "STP_63046020110320%20%28rev1%29.stp"}
+      - {pn: "63046020110420", type: "Straight Plug", cable: "For Flexible Cable RG178/RG196", mount: "Crimp", centre_contact: "Ø 0.4 mm", ip: "None", stp: "STP_63046020110420%20%28rev1%29.stp"}
+  - title: "WR-TNC Cable Connectors"
+    category: "WR_TNC_TNC_CABLE_CONNECTORS"
+    characteristics: "Interface: MIL-STD-348 Mating Cycle: 500 Cycles Impedance: 50 Ω Insulation Resistance: 5000 MΩ (min.) Withstanding Voltage 1500 Vrms (min.) Plating: Nickel and Gold Mating: Screw (Recommended by torque wrench tool)"
+    parts:
+      - {pn: "67036026210320", type: "Right Angle Plug", cable: "RG174/188/316", mount: "Crimp", stp: "STP_WERI_ConTNC_67036026210320%20%28rev1%29.stp"}
+      - {pn: "67036026212420", type: "Right Angle Plug", cable: "RG58", mount: "Crimp", stp: "STP_WERI_ConTNC_67036026212420%20%28rev1%29.stp"}
+      - {pn: "67025522510320", type: "Straight Bulkhead Jack", cable: "RG174/316/188", mount: "Crimp", centre_contact: "Ø 0.6 mm", stp: "STP_ConTNC_67025522510320%20%28rev1%29.stp"}
+      - {pn: "67025522510420", type: "Straight Bulkhead Jack", cable: "RG178/RG196", mount: "Crimp", centre_contact: "Ø 0.4 mm", stp: "STP_ConTNC_67025522510420%20%28rev1%29.stp"}
+      - {pn: "67025522512120", type: "Straight Bulkhead Jack", cable: "1.13", mount: "Crimp", centre_contact: "Ø 0.4 mm", stp: "STP_ConTNC_67025522512120%20%28rev1%29.stp"}
+      - {pn: "67025522512220", type: "Straight Bulkhead Jack", cable: "1.32", mount: "Crimp", centre_contact: "Ø 0.4 mm", stp: "STP_ConTNC_67025522512220%20%28rev1%29.stp"}
+      - {pn: "67025522512320", type: "Straight Bulkhead Jack", cable: "1.37", mount: "Crimp", centre_contact: "Ø 0.4 mm", stp: "STP_ConTNC_67025522512320%20%28rev1%29.stp"}
+      - {pn: "67026522410120", type: "Straight Bulkhead Jack", cable: "RG58/141/LL195", mount: "Crimp", centre_contact: "Ø 1.05 mm", stp: "STP_ConTNC_67026522410120%20%28rev1%29.stp"}
+      - {pn: "67025022510320", type: "Straight Jack", cable: "RG174/316/188", mount: "Crimp", centre_contact: "Ø 0.6 mm", stp: "STP_ConTNC_67025022510320%20%28rev1%29.stp"}
+      - {pn: "67026022410120", type: "Straight Jack", cable: "RG58/141/LL195", mount: "Crimp", centre_contact: "Ø 1.05 mm", stp: "STP_ConTNC_67026022410120%20%28rev1%29.stp"}
+      - {pn: "67045026510320", type: "Straight Plug", cable: "RG174/188/316", mount: "Crimp", centre_contact: "Ø 0.6 mm", stp: "STP_WERI_ConTNC_67045026510320%20%28rev1%29.stp"}
+      - {pn: "67046026212420", type: "Straight Plug", cable: "RG58", mount: "Crimp", centre_contact: "Ø 1.1 mm", stp: "STP_WERI_ConTNC_67046026212420%20%28rev1%29.stp"}
+  - title: "WR-BNC Cable Connectors"
+    category: "BNC_CONNECTORS_CABLE_CONNECTORS"
+    characteristics: "Interface: MIL-STD-348 Mating Cycle: 500 Cycles Impedance: 50 Ω Insulation Resistance: 5000 MΩ (min.) Withstanding Voltage: 1500 Vrms (min.) Plating: Nickel and Gold Mating: bayonet lock"
+    parts:
+      - {pn: "60736022210120", type: "Right Angle Plug", cable: "RG58/141/LL195", stp: "STP_WR-BCN_60736022210120%20%28rev1%29.stp"}
+      - {pn: "60736022210320", type: "Right Angle Plug", cable: "RG174/316/188", stp: "STP_WR-BCN_60736022210320%20%28rev1%29.stp"}
+      - {pn: "60725522510320", type: "Straight Bulkhead Jack", cable: "RG174/316/188", centre_contact: "Ø 0.6 mm", stp: "STP_ConBNC_60725522510320%20%28rev1%29.stp"}
+      - {pn: "60725522510420", type: "Straight Bulkhead Jack", cable: "RG178/RG196", centre_contact: "Ø 0.4 mm", stp: "STP_ConBNC_60725522510420%20%28rev1%29.stp"}
+      - {pn: "60725522512120", type: "Straight Bulkhead Jack", cable: "1.13", centre_contact: "Ø 0.4 mm", stp: "STP_ConBNC_60725522512120%20%28rev1%29.stp"}
+      - {pn: "60725522512220", type: "Straight Bulkhead Jack", cable: "1.32", centre_contact: "Ø 0.4 mm", stp: "STP_ConBNC_60725522512220%20%28rev1%29.stp"}
+      - {pn: "60725522512320", type: "Straight Bulkhead Jack", cable: "1.37", centre_contact: "Ø 0.4 mm", stp: "STP_ConBNC_60725522512320%20%28rev1%29.stp"}
+      - {pn: "60726522410120", type: "Straight Bulkhead Jack", cable: "RG58/141/LL195", centre_contact: "Ø 1.05 mm", stp: "STP_ConBNC_60726522410120%20%28rev1%29.stp"}
+      - {pn: "60725022510320", type: "Straight Jack", cable: "RG174/316/188", centre_contact: "Ø 0.6 mm", stp: "STP_WR-BNC_60725022510320%20%28rev1%29.stp"}
+      - {pn: "60726022410120", type: "Straight Jack", cable: "RG58/141/LL195", centre_contact: "Ø 1.05 mm", stp: "STP_ConBNC_60726022410120%20%28rev1%29.stp"}
+      - {pn: "60745022510320", type: "Straight Plug", cable: "RG174/316/188", centre_contact: "Ø 0.6 mm", stp: "STP_WR-BCN_60745022510320%20%28rev1%29.stp"}
+      - {pn: "60746022210120", type: "Straight Plug", cable: "RG58/141/LL195", centre_contact: "Ø 1.1 mm", stp: "STP_WR-BCN_60746022210120%20%28rev1%29.stp"}
+  - title: "WR-NTYPE Cable Connectors"
+    category: "WR-NTYPE_NTYPE_CABLE_CONNECTORS"
+    characteristics: "Interface: MIL-STD-348 Mating Cycle: 500 Cycles Impedance: 50 Ω Plating: Nickel and Gold Mating: Screw (Recommended by torque wrench tool) Ingress Protection: IP67"
+    parts:
+      - {pn: "60436022210121", type: "Right Angle Plug", cable: "RG58/141/Low Loss195", mount: "Crimp", ip: "None", stp: "Download_STP_60436022210121%20%28rev1%29.stp"}
+      - {pn: "60436022210321", type: "Right Angle Plug", cable: "RG174/188/316", mount: "Crimp", ip: "None", stp: "Download_STP_60436022210321%20%28rev1%29.stp"}
+      - {pn: "60436022211121", type: "Right Angle Plug", cable: "RG142/223/400", mount: "Crimp", ip: "None", stp: "Download_STP_60436022211121%20%28rev1%29.stp"}
+      - {pn: "60436022211521", type: "Right Angle Plug", cable: "Low Loss 200", mount: "Crimp", ip: "None", stp: "Download_STP_60436022211521%20%28rev1%29.stp"}
+      - {pn: "60439022210721", type: "Right Angle Plug", cable: "RG402/.141", mount: "Solder", ip: "None", stp: "Download_STP_60439022210721%20%28rev1%29.stp"}
+      - {pn: "60425522510320", type: "Straight Bulkhead Jack", cable: "RG174/188/316", mount: "Crimp", centre_contact: "Ø 0.6 mm", ip: "IP67", stp: "Download_STP_60425522510320%20%28rev1%29.stp"}
+      - {pn: "60425522510420", type: "Straight Bulkhead Jack", cable: "RG178/RG196", mount: "Crimp", centre_contact: "Ø 0.4 mm", ip: "IP67", stp: "Download_STP_60425522510420%20%28rev1%29.stp"}
+      - {pn: "60425522512120", type: "Straight Bulkhead Jack", cable: "1,13", mount: "Crimp", centre_contact: "Ø 0.4 mm", ip: "IP67", stp: "Download_STP_60425522512120%20%28rev1%29.stp"}
+      - {pn: "60425522512220", type: "Straight Bulkhead Jack", cable: "1,32", mount: "Crimp", centre_contact: "Ø 0.4 mm", ip: "IP67", stp: "Download_STP_60425522512220%20%28rev1%29.stp"}
+      - {pn: "60425522512320", type: "Straight Bulkhead Jack", cable: "1,37", mount: "Crimp", centre_contact: "Ø 0.4 mm", ip: "IP67", stp: "Download_STP_60425522512320%20%28rev1%29.stp"}
+      - {pn: "60426522410120", type: "Straight Bulkhead Jack", cable: "RG58/141/Low Loss195", mount: "Crimp", centre_contact: "Ø 1.05 mm", ip: "IP67", stp: "Download_STP_60426522410120%20%28rev1%29.stp"}
+      - {pn: "60426522411120", type: "Straight Bulkhead Jack", cable: "RG142/223/400", mount: "Crimp", centre_contact: "Ø 1.1 mm", ip: "IP67", stp: "Download_STP_60426522411120%20%28rev1%29.stp"}
+      - {pn: "60426522411520", type: "Straight Bulkhead Jack", cable: "Low Loss 200", mount: "Crimp", centre_contact: "Ø 1.2 mm", ip: "IP67", stp: "Download_STP_60426522411520%20%28rev1%29.stp"}
+      - {pn: "60429522410720", type: "Straight Bulkhead Jack", cable: "RG402/.141", mount: "Solder", centre_contact: "Ø 1 mm", ip: "IP67", stp: "Download_STP_60429522410720%20%28rev1%29.stp"}
+      - {pn: "60445022210321", type: "Straight Plug", cable: "RG174/188/316", mount: "Crimp", centre_contact: "Ø 0.6 mm", ip: "None", stp: "Download_STP_60445022210321%20%28rev1%29.stp"}
+      - {pn: "60446022210121", type: "Straight Plug", cable: "RG58/141/Low Loss195", mount: "Crimp", centre_contact: "Ø 1.05 mm", ip: "None", stp: "Download_STP_60446022210121%20%28rev1%29.stp"}
+      - {pn: "60446022211121", type: "Straight Plug", cable: "RG142/223/400", mount: "Crimp", centre_contact: "Ø 1.1 mm", ip: "None", stp: "Download_STP_60446022211121%20%28rev1%29.stp"}
+      - {pn: "60446022211521", type: "Straight Plug", cable: "Low Loss 200", mount: "Crimp", centre_contact: "Ø 1.2 mm", ip: "None", stp: "Download_STP_60446022211521%20%28rev1%29.stp"}
+      - {pn: "60449022210721", type: "Straight Plug", cable: "RG402/.141", mount: "Solder", centre_contact: "Ø 1.05 mm", ip: "None", stp: "Download_STP_60449022210721%20%28rev1%29.stp"}
+  - title: "WR-UMRF UMRF to UMRF"
+    category: "WR-UMRF_UMRF_TO_UMRF_SERIES"
+    characteristics: "Interface: Equivalent of MHF 1 and U.FL Mating Cycle: 30 cycles Impedance: 50 Ω Plating: Gold over Nickel Mating: Snap on"
+    parts:
+      - {pn: "636201040100", type: "Right Angle Plug | Right Angle Plug 1.13", row: "Nominal Cable Length100 mm / Cable Jacket ColorBlack / Impedance50 Ω / Ingress Protection CodeNone", stp: "Download_STP_63620104XXXX%20%28rev1%29.stp"}
+      - {pn: "636201050100", type: "Right Angle Plug | Right Angle Plug 1.13", row: "Nominal Cable Length100 mm / Cable Jacket ColorGrey / Impedance50 Ω / Ingress Protection CodeNone", stp: "Download_STP_63620105XXXX%20%28rev1%29.stp"}
+      - {pn: "636201070100", type: "Right Angle Plug | Right Angle Plug 1.32", row: "Nominal Cable Length100 mm / Cable Jacket ColorBlack / Impedance50 Ω / Ingress Protection CodeNone", stp: "Download_STP_63620107XXXX%20%28rev1%29.stp"}
+      - {pn: "636201080100", type: "Right Angle Plug | Right Angle Plug 1.32", row: "Nominal Cable Length100 mm / Cable Jacket ColorGrey / Impedance50 Ω / Ingress Protection CodeNone", stp: "Download_STP_63620108XXXX%20%28rev1%29.stp"}
+      - {pn: "636201100100", type: "Right Angle Plug | Right Angle Plug 1.37", row: "Nominal Cable Length100 mm / Cable Jacket ColorBlack / Impedance50 Ω / Ingress Protection CodeNone", stp: "Download_STP_63620110XXXX%20%28rev1%29.stp"}
+      - {pn: "636201110100", type: "Right Angle Plug | Right Angle Plug 1.37", row: "Nominal Cable Length100 mm / Cable Jacket ColorGrey / Impedance50 Ω / Ingress Protection CodeNone", stp: "Download_STP_63620111XXXX%20%28rev1%29.stp"}
+    lengths_mm: "each cable comes in lengths named by the last four digits; listed here at 100 mm only"
+  - title: "WR-UMRF SMA to UMRF"
+    category: "WR-UMRF_SMA_TO_UMRF"
+    characteristics: "Interface SMA: MIL-STD-348 Interface UMRF: Equivalent of MHF 1 and U.FL Mating Cycle: 500 cycles SMA | 30 cycles UMRF Impedance: 50 Ω Plating: Gold over Nickel Mating: Screw SMA | Snap on UMRF Ingress Protection: None ⅼ IP67"
+    parts:
+      - {pn: "636207040100", type: "SMA Straight Jack | UMRF Right Angle Plug 1.13", row: "Nominal Cable Length100 mm / Cable Jacket ColorBlack / Impedance50 Ω / Ingress Protection CodeNone", stp: "Download_STP_63620704XXXX%20%28rev1%29.stp"}
+      - {pn: "636207050100", type: "SMA Straight Jack | UMRF Right Angle Plug 1.13", row: "Nominal Cable Length100 mm / Cable Jacket ColorGrey / Impedance50 Ω / Ingress Protection CodeNone", stp: "Download_STP_63620705XXXX%20%28rev1%29.stp"}
+      - {pn: "636208040100", type: "SMA Straight Jack | UMRF Right Angle Plug 1.13", row: "Nominal Cable Length100 mm / Cable Jacket ColorBlack / Impedance50 Ω / Ingress Protection CodeIP67", stp: "Download_STP_63620804XXXX%20%28rev1%29.stp"}
+      - {pn: "636208050100", type: "SMA Straight Jack | UMRF Right Angle Plug 1.13", row: "Nominal Cable Length100 mm / Cable Jacket ColorGrey / Impedance50 Ω / Ingress Protection CodeIP67", stp: "Download_STP_63620805XXXX%20%28rev1%29.stp"}
+      - {pn: "636207070100", type: "SMA Straight Jack | UMRF Right Angle Plug 1.32", row: "Nominal Cable Length100 mm / Cable Jacket ColorBlack / Impedance50 Ω / Ingress Protection CodeNone", stp: "Download_STP_63620707XXXX%20%28rev1%29.stp"}
+      - {pn: "636207080100", type: "SMA Straight Jack | UMRF Right Angle Plug 1.32", row: "Nominal Cable Length100 mm / Cable Jacket ColorGrey / Impedance50 Ω / Ingress Protection CodeNone", stp: "Download_STP_63620708XXXX%20%28rev1%29.stp"}
+      - {pn: "636208070100", type: "SMA Straight Jack | UMRF Right Angle Plug 1.32", row: "Nominal Cable Length100 mm / Cable Jacket ColorBlack / Impedance50 Ω / Ingress Protection CodeIP67", stp: "Download_STP_63620807XXXX%20%28rev1%29.stp"}
+      - {pn: "636208080100", type: "SMA Straight Jack | UMRF Right Angle Plug 1.32", row: "Nominal Cable Length100 mm / Cable Jacket ColorGrey / Impedance50 Ω / Ingress Protection CodeIP67", stp: "Download_STP_63620808XXXX%20%28rev1%29.stp"}
+      - {pn: "636207100100", type: "SMA Straight Jack | UMRF Right Angle Plug 1.37", row: "Nominal Cable Length100 mm / Cable Jacket ColorBlack / Impedance50 Ω / Ingress Protection CodeNone", stp: "Download_STP_63620711XXXX%20%28rev1%29.stp"}
+      - {pn: "636207110100", type: "SMA Straight Jack | UMRF Right Angle Plug 1.37", row: "Nominal Cable Length100 mm / Cable Jacket ColorGrey / Impedance50 Ω / Ingress Protection CodeNone", stp: "Download_STP_63620711XXXX%20%28rev1%29.stp"}
+      - {pn: "636208100100", type: "SMA Straight Jack | UMRF Right Angle Plug 1.37", row: "Nominal Cable Length100 mm / Cable Jacket ColorBlack / Impedance50 Ω / Ingress Protection CodeIP67", stp: "Download_STP_63620810XXXX%20%28rev1%29.stp"}
+      - {pn: "636208110100", type: "SMA Straight Jack | UMRF Right Angle Plug 1.37", row: "Nominal Cable Length100 mm / Cable Jacket ColorGrey / Impedance50 Ω / Ingress Protection CodeIP67", stp: "Download_STP_63620811xxxx%20%28rev1%29.stp"}
+    lengths_mm: "each cable comes in lengths named by the last four digits; listed here at 100 mm only"
+  - title: "WR-UMRF RPSMA to UMRF"
+    category: "WR-UMRF_RPSAM_TO_UMRF"
+    characteristics: "Interface RPSMA: MIL-STD-348 Interface UMRF: Equivalent of MHF 1 and U.FL Mating Cycle: 500 cycles RPSMA | 30 cycles UMRF Impedance: 50 Ω Plating: Gold over Nickel Mating: Screw RPSMA | Snap on UMRF Ingress Protection: None ⅼ IP67"
+    parts:
+      - {pn: "636209040100", type: "RPSMA Straight Jack | UMRF Right Angle Plug 1.13", row: "Nominal Cable Length100 mm / Cable Jacket ColorBlack / Impedance50 Ω / Ingress Protection CodeNone", stp: "Download_STP_63620904XXXX%20%28rev1%29.stp"}
+      - {pn: "636209050100", type: "RPSMA Straight Jack | UMRF Right Angle Plug 1.13", row: "Nominal Cable Length100 mm / Cable Jacket ColorGrey / Impedance50 Ω / Ingress Protection CodeNone", stp: "Download_STP_63620905XXXX%20%28rev1%29.stp"}
+      - {pn: "636210040100", type: "RPSMA Straight Jack | UMRF Right Angle Plug 1.13", row: "Nominal Cable Length100 mm / Cable Jacket ColorBlack / Impedance50 Ω / Ingress Protection CodeIP67", stp: "Download_STP_63621004XXXX%20%28rev1%29.stp"}
+      - {pn: "636210050100", type: "RPSMA Straight Jack | UMRF Right Angle Plug 1.13", row: "Nominal Cable Length100 mm / Cable Jacket ColorGrey / Impedance50 Ω / Ingress Protection CodeIP67", stp: "Download_STP_63621005XXXX%20%28rev1%29.stp"}
+      - {pn: "636209070100", type: "RPSMA Straight Jack | UMRF Right Angle Plug 1.32", row: "Nominal Cable Length100 mm / Cable Jacket ColorBlack / Impedance50 Ω / Ingress Protection CodeNone", stp: "Download_STP_63620907XXXX%20%28rev1%29.stp"}
+      - {pn: "636209080100", type: "RPSMA Straight Jack | UMRF Right Angle Plug 1.32", row: "Nominal Cable Length100 mm / Cable Jacket ColorGrey / Impedance50 Ω / Ingress Protection CodeNone", stp: "Download_STP_63620908XXXX%20%28rev1%29.stp"}
+      - {pn: "636210070100", type: "RPSMA Straight Jack | UMRF Right Angle Plug 1.32", row: "Nominal Cable Length100 mm / Cable Jacket ColorBlack / Impedance50 Ω / Ingress Protection CodeIP67", stp: "Download_STP_63621007XXXX%20%28rev1%29.stp"}
+      - {pn: "636210080100", type: "RPSMA Straight Jack | UMRF Right Angle Plug 1.32", row: "Nominal Cable Length100 mm / Cable Jacket ColorGrey / Impedance50 Ω / Ingress Protection CodeIP67", stp: "Download_STP_63621008XXXX%20%28rev1%29.stp"}
+      - {pn: "636209100100", type: "RPSMA Straight Jack | UMRF Right Angle Plug 1.37", row: "Nominal Cable Length100 mm / Cable Jacket ColorBlack / Impedance50 Ω / Ingress Protection CodeNone", stp: "Download_STP_63620910XXXX%20%28rev1%29.stp"}
+      - {pn: "636209110100", type: "RPSMA Straight Jack | UMRF Right Angle Plug 1.37", row: "Nominal Cable Length100 mm / Cable Jacket ColorGrey / Impedance50 Ω / Ingress Protection CodeNone", stp: "Download_STP_63620911XXXX%20%28rev1%29.stp"}
+      - {pn: "636210100100", type: "RPSMA Straight Jack | UMRF Right Angle Plug 1.37", row: "Nominal Cable Length100 mm / Cable Jacket ColorBlack / Impedance50 Ω / Ingress Protection CodeIP67", stp: "STP_63621010xxxx%20%28rev1%29.stp"}
+      - {pn: "636210110100", type: "RPSMA Straight Jack | UMRF Right Angle Plug 1.37", row: "Nominal Cable Length100 mm / Cable Jacket ColorGrey / Impedance50 Ω / Ingress Protection CodeIP67", stp: "Download_STP_63621011XXXX%20%28rev1%29.stp"}
+    lengths_mm: "each cable comes in lengths named by the last four digits; listed here at 100 mm only"
+  - title: "WR-UMRF PCB Receptacle SMT with 3 Pads"
+    category: "PCB_RECECTACLE_SMT_WITH_3_PADS"
+    parts:
+      - {pn: "636101111001", type: "1438098", row: "PackagingTape and Reel / Packaging Unit1300", stp: "Download_STP_WR-URMF_63610111x001%20%28rev1%29.stp"}
+      - {pn: "636101112001", type: "1438098", row: "PackagingTape and Reel / Packaging Unit5000", stp: "Download_STP_WR-URMF_63610111x001%20%28rev1%29.stp"}
+
+board_and_panel_parts:   # not catalogued (they are not on a cable); named in `mates`
+  "WR-MCX Panel Connectors": {"Straight Jack": ["60612432111512", "60612702111513"]}
+  "WR-SMA Panel 2-Hole and 4-Hole Flange": {"Straight Jack": ["60312512114515", "60312312114616", "60312412114517", "60312412114518", "60312522114519", "60312322114620", "60312422114521", "60312422114522"]}
+  "WR-NTYPE Panel Connectors": {"Straight Jack": ["60412422241505", "60412522241506"]}
+  "WR-MMCX PCB THT/SMT": {"Straight Jack": ["66012102111404", "66012002111503"], "Right Angle Jack": ["66011102111302", "66011002111501"], "Right Angle Plug": ["66013002121501"], "Straight Plug": ["66014002121503"]}
+  "WR-MMCX PCB End Launch": {"Straight Jack": ["66012202111305"]}
+  "WR-MCX PCB THT/SMT": {"Right Angle Jack": ["60611102111303", "60611002111501", "60611002111502"], "Straight Jack": ["60612102111406", "60612002111504", "60612002111505"], "Right Angle Plug": ["60613003121501"], "Straight Plug": ["60614003121504"]}
+  "WR-MCX PCB End Launch": {"Straight Jack": ["60612202111510", "60612202111307", "60612202111308", "60612202111309", "60612202111511"]}
+  "WR-SMP PCB THT/ THR/ SMT Connectors": {"Right Angle Plug": ["60123002122501"], "Straight Plug": ["60124002122502", "60124102122403", "60124602122404", "60114002122502", "60114102122403", "60114602122404"]}
+  "WR-SMP PCB End Launch": {"Straight Plug": ["60124202122305", "60114202122305"]}
+  "WR-SMB PCB THT/SMT": {"Right Angle Jack": ["61611042121502", "61611002121501"], "Straight Jack": ["61612042121504", "61612102121405", "61612002121503"], "Right Angle Plug": ["61613002111501"], "Straight Plug": ["61614002111503"]}
+  "WR-SMB PCB End Launch": {"Straight Jack": ["61612202121306"]}
+  "WR-SMA PCB THT/THR/SMT": {"Right Angle Jack": ["60331002111526", "60331042111502", "60311002114501", "60311042114502", "60311002111526", "60311052111534", "60311082111559", "60316002111357", "60311002641526", "60311042641502"], "Straight Jack": ["60332002111503", "60332042111504", "60332102111506", "60332102111405", "60312002114503", "60312042114504", "60312102114405", "60312102114506", "60312042111532", "60312052111533", "60312082111560", "60312102141406", "60312002641503", "60312042641504", "60312102641406", "60312102641405"], "Right Angle Plug": ["60313002124523"], "Straight Plug": ["60314002124524"]}
+  "WR-SMA PCB End Launch": {"Straight Jack": ["60332242111510", "60332202111307", "60332202111508", "60332202111509", "60332202111511", "60332202111512", "60332202111513", "60332202111514", "60312202114307", "60312202114508", "60312202114509", "60312242114510", "60312202114511", "60312202114512", "60312202114513", "60312202114514", "60312202111527", "60312252111535", "60312202111561", "60312202111562", "60312202111563", "60312242641510", "60312202641307", "60312202641511", "60312202641509", "60312202641513", "60312202641514"], "Straight Plug": ["60314202124525"]}
+  "WR-SMA PCB Solderless": {"CWP Microstrip Line": ["60312862112552", "60312872112545"], "Strip Line": ["60312872112546"]}
+  "WR-RPSMA PCB THT Connectors": {"Right Angle Jack": ["63011002124501", "63011042124502", "63011052121510", "63011002621507", "63011042621502"], "Straight Jack": ["63012002124503", "63012042124504", "63012052121509", "63012002621503"]}
+  "WR-RPSMA PCB End Launch Connectors": {"Straight Jack": ["63012202124505", "63012242124506", "63012242121508", "63012252111511"]}
+  "WR-TNC PCB Connectors THT": {"Right Angle Jack": ["67011042241505", "67011002241501", "67011002241507"], "Straight Jack": ["67012042221506", "67012002221502"]}
+  "WR-BNC PCB Connectors - THT": {"Right Angle Jack": ["60711002241501", "60711002241505"], "Straight Jack": ["60712002241502", "60712002241507", "60712002241506"]}
+  "WR-NTYPE N Type PCB Connectors": {"Right Angle Jack": ["60411052241502", "60411042241501"], "Straight Jack": ["60412052241504", "60412042241503"]}

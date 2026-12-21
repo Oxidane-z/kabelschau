@@ -18,6 +18,8 @@ needs FreeCAD (headless `freecadcmd`; set `FREECADCMD` if it is not found), PyYA
    repository. `build.py` looks for `<part number without dashes>.stp` anywhere below it.
    - Molex: the part page offers "STEP AP242" without signing in.
    - Harwin and Samtec ask for an e-mail address and agreement to their terms first.
+   - Würth Elektronik: each product table row has a STEP download, no sign-in. The site turns
+     scripts away, so download in a browser and rename to `<part number>.stp`.
    - Component Search Engine has most parts of every maker behind one free account; its zip
      holds the model as `3D/<part number>.stp`.
 3. **Choose the view.** `python tools/connectors/build.py models --views <id> --sheet views.png`
@@ -83,6 +85,40 @@ crude, `from: {part, pins}` makes the picture from another count's model: the tw
 the middle, which repeats every pitch, is lengthened or cut by whole pitches (`KP_STRETCH` in
 `fc_extract.py`). The note shown in the editor says so. A housing with no model at all
 (`draw: housing`) is built as plain boxes from `body_mm` and drawn the same way.
+
+## RF coaxial connectors
+
+Würth Elektronik's cable-side RF connectors are the standard set: MMCX, MCX, SMB, SMP, SMA,
+RP-SMA, TNC, BNC and N-type, plus the UMRF plug (U.FL / MHF 1 size), which Würth sells only on
+finished cables. `research/wurth-rf.yaml` lists every part, where it came from and what was left out
+(board and panel connectors, adapters). In the editor they are under **RF coaxial**, one family per
+series; every connector in the catalogue has a `category` like that, and the editor lists the
+families under it.
+
+- **One entry per look.** Würth makes most connectors for several cables (RG174/RG316/RG188,
+  RG178/RG196, RG316 double braid, 1.13/1.32/1.37 mm micro-coax, RG58, RG142, RG402/RG405 for
+  soldering), each with its own part number. Parts that look the same are one entry with
+  `variants: [{part, cables}, ...]`: one connector each, named and ordered by its own part number,
+  all showing the first one's picture (`picture`), with a note that says so. A different cable class
+  (micro-coax, RG58) changes the ferrule enough to get its own entry and picture.
+- **Kits.** Würth's models are kits: every solid twice, and the ferrule, centre contact or cap lying
+  loose beside the body. `fc_extract.py` drops repeated solids always; `parts: main` also drops
+  what does not touch the largest one.
+- **Knurling and threads** make the exact hidden-line drawing take an hour a view. `hlr: poly`
+  asks FreeCAD's TechDraw for a coarse one instead (about half a minute); its outline is found
+  afterwards from the drawing itself.
+- **Seen from the side, cable down.** `iso: upright` stands the three-quarter view the same way, and
+  `centre: row` puts the one pin mark on the cable barrel at `pin_y`, not in the middle of a
+  right-angle body. Würth draws jacks along x (cable at -x: `view: "0,0,1/1,0,0"`) and plugs along z
+  (`view: front`), with exceptions; `--views` shows which.
+- **`--jobs N`** reads N models at once (a big TNC or N-type model needs up to 2 GB), and
+  `--only` with the RF ids rebuilds just those.
+
+Every run writes the catalogue's words as they are now (model, family, category, note, mates…) into
+the entries it does not redraw, keeping their pictures and pins; `--only` with an id that is in no
+entry does only that, without FreeCAD.
+
+Pictures are saved as 16 greys, a fifth of the size of full colour.
 
 `research/` holds what each family's entries were written from: part numbers, dimension tables and
 circuit-1 position as read from the maker's catalogue sheet (`<family>.yaml`), and how each model's

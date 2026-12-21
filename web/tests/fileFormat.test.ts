@@ -1,0 +1,79 @@
+import { readdirSync, readFileSync } from 'node:fs'
+import { describe, expect, it } from 'vitest'
+import yaml from 'js-yaml'
+import { detectData, detectText } from '../src/fileFormat'
+import { normalize } from '../src/doc'
+
+// The same files and answers as tests/test_file_format.py: the editor and the command line agree.
+const DIR = new URL('../../tests/fixtures/formats/', import.meta.url)
+// read as Node reads text, keeping a byte order mark, to show that detectText ignores it
+const text = (name: string) => readFileSync(new URL(name, DIR), 'utf8')
+type Want = { format: string | null; status: string; codes: string[]; path?: string }
+const EXPECTED = Object.fromEntries(Object.entries(JSON.parse(text('expected.json')) as Record<string, Want>)
+  .filter(([k]) => !k.startsWith('_')))
+
+describe('shared fixtures', () => {
+  it('has an answer for every file', () => {
+    expect(new Set(readdirSync(DIR).filter(n => n !== 'expected.json'))).toEqual(new Set(Object.keys(EXPECTED)))
+  })
+
+  for (const [name, want] of Object.entries(EXPECTED)) {
+    it(name, () => {
+      const got = detectText(text(name))
+      expect([got.format, got.status]).toEqual([want.format, want.status])
+      expect(got.issues.map(i => i.code)).toEqual(want.codes)
+      if (want.path !== undefined) expect(got.issues[0].path).toBe(want.path)
+      for (const issue of got.issues) {
+        expect(Object.keys(issue).sort()).toEqual(['code', 'message', 'path', 'severity'])
+        expect(['error', 'warning']).toContain(issue.severity)
+      }
+      expect(got.label).toBeTruthy()
+      expect(got.status === 'supported').toBe(got.format === 'kabelschau-1' || got.format === 'kabelschau-2')
+      if (got.status !== 'supported') expect(got.issues.some(i => i.severity === 'error')).toBe(true)
+    })
+  }
+})
+
+describe('detectText', () => {
+  it('hands back the parsed data of a file it can open', () => {
+    expect(detectText(text('v2.yaml')).data).toEqual(yaml.load(text('v2.yaml')))
+    expect((detectText(text('v2-bom.yaml')).data as { name: string }).name).toBe('With BOM')
+    expect(detectText(text('board.kicad_pcb')).data).toBeUndefined()
+  })
+
+  it('calls a NUL byte a parse error', () => {
+    expect(detectText('kabelschau: 2\nname: a\u0000b\n').issues.map(i => i.code)).toEqual(['parse-error'])
+  })
+
+  it('says where an S-expression breaks off', () => {
+    expect(detectText(text('truncated.kicad_pcb')).issues[0].message).toContain('closing parenthesis')
+    expect(detectText(text('unterminated-string.net')).issues[0].message).toContain('line 1')
+    expect(detectText(text('broken.yaml')).issues[0].message).toContain('line')
+  })
+
+  it('writes the same messages as the command line where neither depends on a YAML parser', () => {
+    // the Python side builds these from the same templates; see file_format.py
+    expect(detectText(text('wireviz.yml')).issues[0].message).toBe('Recognized as a WireViz harness, which Kabelschau cannot open yet.')
+    expect(detectText(text('mixed-v1-v2.yaml')).issues[0].message)
+      .toBe('It matches more than one format: Kabelschau format 2 (topology), Kabelschau format 1 (cables).')
+    expect(detectText(text('unknown-version.yaml')).issues[0].message)
+      .toBe("'kabelschau: 3' is not a version this Kabelschau reads (it reads 2).")
+  })
+})
+
+describe('detectData', () => {
+  it('does not take a format 2 cable list for format 1', () => {
+    const doc = yaml.load(text('v2.yaml')) as Record<string, unknown>
+    doc.cables = [{ id: 'C1', type: '2-core', shield: true }]
+    expect(detectData(doc).format).toBe('kabelschau-2')
+    delete doc.kabelschau
+    expect(detectData(doc).format).toBe('kabelschau-2')
+  })
+
+  it('stops the WireViz sample that normalize alone opened as an empty harness', () => {
+    const data = yaml.load(text('wireviz.yml'))
+    const blank = normalize(data)            // what the editor did before the check
+    expect([blank.connectors.length, blank.wires.length]).toEqual([0, 0])
+    expect(detectData(data).status).toBe('unsupported')
+  })
+})

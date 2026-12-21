@@ -430,6 +430,11 @@ details.more h4 { display: none; }
 .assembly tfoot { font-weight: 650; }
 .assembly footer { display: flex; padding: 14px 18px; align-items: center; gap: 14px; justify-content: space-between; }
 .assembly [role=alert] { color: var(--hot); }
+/* files to open: messages wrap, and a refused file is marked */
+.import-report th, .import-report td { text-align: left; vertical-align: top; }
+.import-report td:last-child { white-space: normal; }
+.import-report td:last-child div { margin-top: 2px; font-size: 12.5px; }
+.import-report tr.refused strong { color: var(--hot); }
 .fd .network-action { margin: 6px 12px; color: var(--accent); background: var(--accent-soft); justify-content: center; }
 .wire-fade path { stroke-linecap: butt; }
 

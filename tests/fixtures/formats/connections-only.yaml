@@ -1,0 +1,4 @@
+connectors:
+  - { id: J1, pincount: 2 }
+connections:
+  - [J1, J2]

@@ -1,0 +1,17 @@
+connectors:
+  X1:
+    pincount: 4
+    pinlabels: ['5V', GND, TX, RX]
+  X2:
+    pincount: 4
+cables:
+  W1:
+    wirecount: 4
+    length: 0.3
+    gauge: 28 AWG
+    colors: [RD, BK, YE, GN]
+connections:
+  -
+    - X1: [1-4]
+    - W1: [1-4]
+    - X2: [1, 2, 4, 3]

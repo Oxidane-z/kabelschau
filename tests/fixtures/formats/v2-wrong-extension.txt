@@ -1,0 +1,11 @@
+kabelschau: 2
+name: Two connectors
+connectors:
+  - { id: J1, pincount: 2 }
+  - { id: J2, pincount: 2 }
+topology:
+  segments:
+    - { id: S1, between: [J1, J2], length_mm: 120 }
+wires:
+  - { from: J1.1, to: J2.1, color: RD, awg: 26 }
+  - { from: J1.2, to: J2.2, color: BK, awg: 26 }

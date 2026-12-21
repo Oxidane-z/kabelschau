@@ -21,6 +21,23 @@ def _write_text(path: Path, text: str) -> None:
         out.write(text)
 
 
+_V1, _V2 = "kabelschau-1", "kabelschau-2"
+_OTHER = {_V1: "a format 1 cable list: convert it first with 'kabelschau convert'",
+          _V2: "a format 2 design, and this command reads format 1 cable lists"}
+
+
+def _read(path, want: str):
+    """The parsed YAML of an input file, once its content shows it is format ``want``. Anything
+    else (the other format, WireViz, KiCad, an empty or broken file) stops the command."""
+    from .file_format import detect
+    found = detect(Path(path).read_text(encoding="utf-8"))
+    if found["format"] == want:
+        return found["data"]
+    if found["status"] == "supported":
+        raise ValueError("%s is %s" % (path, _OTHER[found["format"]]))
+    raise ValueError("%s: %s" % (path, next(i for i in found["issues"] if i["severity"] == "error")["message"]))
+
+
 def _theme(args) -> dict | None:
     t = {k: v for k, v in (("accent", args.accent), ("accent_light", args.accent_light),
                            ("accent_mid", args.accent_mid), ("font", args.font)) if v}
@@ -28,6 +45,7 @@ def _theme(args) -> dict | None:
 
 
 def _cmd_list(args) -> int:
+    _read(args.harness, _V1)
     for name, po in load(args.harness, args.connectors, args.asset_root).pinouts():
         print("%-28s %3d connectors  %3d cables" % (name[:28], po["_stats"]["connectors"],
                                                     po["_stats"]["cables"]))
@@ -35,6 +53,7 @@ def _cmd_list(args) -> int:
 
 
 def _cmd_render(args) -> int:
+    _read(args.harness, _V1)
     h = load(args.harness, args.connectors, args.asset_root)
     if not h.cables:
         print("error: no cables in %s" % args.harness, file=sys.stderr)
@@ -70,7 +89,7 @@ def _cmd_render(args) -> int:
 
 
 def _cmd_check(args) -> int:
-    d = Design.load(args.design)
+    d = Design(_read(args.design, _V2))
     for issue in d.issues:
         print(issue)
     nets = d.nets()
@@ -87,7 +106,7 @@ _CUT_COLS = ("wire", "signal", "color", "awg", "cable", "from", "to", "length_mm
 
 
 def _cmd_cutlist(args) -> int:
-    d = Design.load(args.design)
+    d = Design(_read(args.design, _V2))
     if d.errors:
         for issue in d.errors:
             print(issue, file=sys.stderr)
@@ -115,7 +134,7 @@ def _cmd_cutlist(args) -> int:
 
 def _table(args, cols, rows_of, what) -> int:
     """Print or save one of a design's derived tables as CSV."""
-    d = Design.load(args.design)
+    d = Design(_read(args.design, _V2))
     if d.errors:
         for issue in d.errors:
             print(issue, file=sys.stderr)
@@ -156,7 +175,7 @@ def _cmd_ends(args) -> int:
 def _cmd_draw(args) -> int:
     import datetime
     from .drawing import draw
-    d = Design.load(args.design)
+    d = Design(_read(args.design, _V2))
     for issue in d.errors:
         print(issue, file=sys.stderr)
     date = "" if args.no_date else datetime.date.today().isoformat()
@@ -170,7 +189,7 @@ def _cmd_convert(args) -> int:
     from .assembly import split_networks
     from .convert import v1_to_v2
     src = Path(args.harness)
-    doc = yaml.safe_load(src.read_text(encoding="utf-8")) or {}
+    doc = _read(src, _V1)
     lib = Path(args.connectors) if args.connectors else src.parent / "connectors.yaml"
     styles = (yaml.safe_load(lib.read_text(encoding="utf-8")) or {}).get("styles") if lib.exists() else None
     v2 = v1_to_v2(doc, styles, args.name or src.stem)
@@ -197,10 +216,9 @@ def _cmd_convert(args) -> int:
 
 
 def _cmd_summary(args) -> int:
-    import yaml
     from .assembly import summarize
     files = sorted(p for p in Path(args.directory).iterdir() if p.suffix.lower() in (".yaml", ".yml"))
-    report = summarize([yaml.safe_load(p.read_text(encoding="utf-8")) for p in files])
+    report = summarize([_read(p, _V2) for p in files])
     if report["missing"]:
         raise ValueError("Missing networks: " + ", ".join(report["missing"]))
     networks = report["networks"]
@@ -219,8 +237,7 @@ def _cmd_summary(args) -> int:
                     writer.writerow(dict(cut, network=row["network"]))
     if args.against:
         from .assembly import compare
-        original = yaml.safe_load(Path(args.against).read_text(encoding="utf-8"))
-        diff = compare(original, [yaml.safe_load(p.read_text(encoding="utf-8")) for p in files])
+        diff = compare(_read(args.against, _V2), [_read(p, _V2) for p in files])
         for c in diff["changes"]:
             mm = lambda v: "?" if v is None else "%g" % v
             detail = ("%s -> %s mm" % (mm(c["before_mm"]), mm(c["after_mm"])) if c["change"] == "changed"

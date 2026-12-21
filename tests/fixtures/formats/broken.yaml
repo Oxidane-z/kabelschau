@@ -1,0 +1,4 @@
+kabelschau: 2
+connectors: [ { id: J1, pincount: 2 }
+wires:
+  - { from: J1.1, to: J2.1 }

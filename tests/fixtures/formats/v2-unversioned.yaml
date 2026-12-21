@@ -1,0 +1,10 @@
+# Written before files carried a version line.
+name: Old design
+connectors:
+  - { id: J1, pincount: 1 }
+  - { id: J2, pincount: 1 }
+topology:
+  segments:
+    - { id: S1, between: [J1, J2] }
+wires:
+  - { from: J1.1, to: J2.1 }

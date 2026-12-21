@@ -1,0 +1,140 @@
+"""Which format a file is, decided before anything reads it as a design.
+
+The fixtures and the answers in tests/fixtures/formats/expected.json are shared with
+web/tests/fileFormat.test.ts: the editor and the command line must agree on every file.
+"""
+import json
+from pathlib import Path
+
+import pytest
+import yaml
+
+from kabelschau.cli import main
+from kabelschau.design import Design
+from kabelschau.file_format import detect, detect_data
+
+FIXTURES = Path(__file__).parent / "fixtures" / "formats"
+EXPECTED = {k: v for k, v in json.loads((FIXTURES / "expected.json").read_text(encoding="utf-8")).items()
+            if not k.startswith("_")}
+
+
+def _text(name: str) -> str:
+    # utf-8, not utf-8-sig: the byte order mark must reach detect() to show that it is ignored
+    return (FIXTURES / name).read_text(encoding="utf-8")
+
+
+def test_every_fixture_has_an_answer():
+    on_disk = {p.name for p in FIXTURES.iterdir() if p.name != "expected.json"}
+    assert on_disk == set(EXPECTED)
+
+
+@pytest.mark.parametrize("name", sorted(EXPECTED))
+def test_fixture(name):
+    want, got = EXPECTED[name], detect(_text(name))
+    assert (got["format"], got["status"]) == (want["format"], want["status"])
+    assert [i["code"] for i in got["issues"]] == want["codes"]
+    if "path" in want:
+        assert got["issues"][0]["path"] == want["path"]
+    json.dumps({k: v for k, v in got.items() if k != "data"})       # plain data, for programs
+
+
+@pytest.mark.parametrize("name", sorted(EXPECTED))
+def test_issues_are_complete(name):
+    got = detect(_text(name))
+    for issue in got["issues"]:
+        assert set(issue) == {"severity", "code", "path", "message"}
+        assert issue["severity"] in ("error", "warning") and issue["message"]
+    assert got["label"]
+    assert (got["status"] == "supported") == (got["format"] in ("kabelschau-1", "kabelschau-2"))
+    assert got["status"] == "supported" or any(i["severity"] == "error" for i in got["issues"])
+
+
+def test_supported_files_come_with_their_data():
+    got = detect(_text("v2.yaml"))
+    assert got["data"] == yaml.safe_load(_text("v2.yaml"))
+    assert detect(_text("v2-bom.yaml"))["data"]["name"] == "With BOM"
+    assert "data" not in detect(_text("board.kicad_pcb"))
+
+
+def test_a_nul_byte_is_a_parse_error():
+    assert [i["code"] for i in detect("kabelschau: 2\nname: a\x00b\n")["issues"]] == ["parse-error"]
+
+
+def test_parse_errors_say_where():
+    msg = detect(_text("truncated.kicad_pcb"))["issues"][0]["message"]
+    assert "closing parenthesis" in msg
+    assert "line 1" in detect(_text("unterminated-string.net"))["issues"][0]["message"]
+    assert "line" in detect(_text("broken.yaml"))["issues"][0]["message"]
+
+
+def test_detect_data_takes_parsed_yaml():
+    assert detect_data(yaml.safe_load(_text("v1.yaml")))["format"] == "kabelschau-1"
+    assert detect_data(None)["issues"][0]["code"] == "empty-file"
+
+
+def test_a_v2_cable_list_is_not_mistaken_for_format_1():
+    # format 2 has a 'cables' list too, of cable definitions without endpoints
+    doc = yaml.safe_load(_text("v2.yaml"))
+    doc["cables"] = [{"id": "C1", "type": "2-core", "shield": True}]
+    assert detect_data(doc)["format"] == "kabelschau-2"
+    del doc["kabelschau"]
+    assert detect_data(doc)["format"] == "kabelschau-2"
+
+
+def test_the_wireviz_sample_was_a_risk_before_this_check():
+    # Read as a design, the WireViz sample has no connectors and no wires that could be shown:
+    # the editor used to open it as an empty harness. The check refuses it instead.
+    data = yaml.safe_load(_text("wireviz.yml"))
+    d = Design(data)
+    assert not d.connectors and not d.wires
+    assert detect_data(data)["status"] == "unsupported"
+
+
+# ---- the command line ----------------------------------------------------------------------------
+
+def test_cli_refuses_wireviz_and_writes_nothing(tmp_path, capsys):
+    out = tmp_path / "out.yaml"
+    assert main(["convert", str(FIXTURES / "wireviz.yml"), "-o", str(out)]) == 1
+    assert "WireViz" in capsys.readouterr().err
+    assert not out.exists()
+    assert main(["check", str(FIXTURES / "wireviz.yml")]) == 1
+
+
+def test_cli_names_the_command_for_the_other_format(capsys):
+    assert main(["check", str(FIXTURES / "v1.yaml")]) == 1
+    assert "kabelschau convert" in capsys.readouterr().err
+    assert main(["cutlist", str(FIXTURES / "v1.yaml")]) == 1
+    assert main(["list", str(FIXTURES / "v2.yaml")]) == 1
+    assert "format 2" in capsys.readouterr().err
+
+
+def test_cli_refuses_boards_conflicts_and_empty_files(capsys):
+    for name in ("board.kicad_pcb", "mixed-v2-wireviz.yaml", "empty.yaml", "unknown-version.yaml", "broken.yaml"):
+        assert main(["check", str(FIXTURES / name)]) == 1, name
+    err = capsys.readouterr().err
+    assert "KiCad board" in err and "WireViz (connections, connectors)" in err and "empty" in err
+    assert "Traceback" not in err
+
+
+def test_cli_reads_by_content_not_by_extension(capsys):
+    assert main(["check", str(FIXTURES / "v2-wrong-extension.txt")]) == 0
+    assert main(["check", str(FIXTURES / "v2-bom.yaml")]) == 0
+    assert main(["list", str(FIXTURES / "v1.yaml")]) == 0
+    assert main(["check", str(FIXTURES / "v2-unversioned.yaml")]) == 0
+    assert "expected 'kabelschau: 2'" in capsys.readouterr().out
+
+
+def test_cli_convert_still_reads_format_1(tmp_path):
+    out = tmp_path / "v2.yaml"
+    assert main(["convert", str(FIXTURES / "v1.yaml"), "-o", str(out)]) == 0
+    assert detect(out.read_text(encoding="utf-8"))["format"] == "kabelschau-2"
+
+
+def test_messages_match_the_editor():
+    # web/tests/fileFormat.test.ts checks the same three sentences
+    assert detect(_text("wireviz.yml"))["issues"][0]["message"] == \
+        "Recognized as a WireViz harness, which Kabelschau cannot open yet."
+    assert detect(_text("mixed-v1-v2.yaml"))["issues"][0]["message"] == \
+        "It matches more than one format: Kabelschau format 2 (topology), Kabelschau format 1 (cables)."
+    assert detect(_text("unknown-version.yaml"))["issues"][0]["message"] == \
+        "'kabelschau: 3' is not a version this Kabelschau reads (it reads 2)."

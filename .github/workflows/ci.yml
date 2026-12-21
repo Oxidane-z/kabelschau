@@ -34,6 +34,24 @@ jobs:
       - run: git clone --branch v0.4.1 --depth 1 https://github.com/wireviz/WireViz "$RUNNER_TEMP/WireViz"
       - run: WIREVIZ_SRC="$RUNNER_TEMP/WireViz" pytest tests/test_wireviz_reference.py
 
+  kicad-reference:
+    # The KiCad reader against KiCad itself: kicad-cli, in KiCad's own image, exports KiCad's demo
+    # projects and our test boards, and the reader must agree. The demos are GPL, so they are
+    # fetched here and never kept in this repository. See docs/compatibility.md.
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        kicad: ["9.0.9", "10.0.9"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -e ".[dev]"
+      - run: tools/kicad_reference.sh "${{ matrix.kicad }}" "$RUNNER_TEMP/kicad"
+      - run: KICAD_REFERENCE="$RUNNER_TEMP/kicad" pytest -v tests/test_kicad_reference.py
+
   web:
     runs-on: ubuntu-latest
     defaults:

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import yaml from 'js-yaml'
-import { type Doc, type Report, normalize } from './doc'
+import { type Doc, type Report, formatOf, normalize } from './doc'
 import { load } from './yamlRead'
 import type { WirevizExport } from './ImportReport'
 import { type Hist, type Project, addDoc, duplicateDoc, edit, moveDoc, newId, projectOf, removeDoc, selectDoc } from './project'
@@ -177,7 +177,7 @@ export function useEngine(doc: Doc) {
     worker.current.postMessage({ seq: id, doc, op, draw: op ? undefined : new Date().toISOString().slice(0, 10) })
   })
   const draw = (d: Doc) => request(forEngine(d))
-  const task = async <T>(op: 'convert' | 'split' | 'summary' | 'compare' | 'import-wireviz', data: unknown): Promise<T> =>
+  const task = async <T>(op: 'convert' | 'split' | 'summary' | 'compare' | 'import-wireviz' | 'kicad', data: unknown): Promise<T> =>
     JSON.parse(await request(JSON.stringify(data), op))
   /** The design as a WireViz file (src/kabelschau/wireviz.py export_wireviz), with what it leaves out. */
   const exportWireviz = async (d: Doc): Promise<WirevizExport> => JSON.parse(await request(forEngine(d), 'export-wireviz'))
@@ -201,12 +201,15 @@ export function toYaml(doc: Doc): string {
   const part = (key: keyof Doc, flowLevel: number) =>
     yaml.dump({ [key]: doc[key] }, { flowLevel, lineWidth: 160, noRefs: true })
   const meta = doc.meta && Object.keys(doc.meta).length ? [part('meta', 2)] : []
-  return [part('kabelschau', -1), part('name', -1), ...meta, ...(doc.assembly ? [part('assembly', 2)] : []),
+  const version = yaml.dump({ kabelschau: formatOf(doc) })
+  return [version, part('name', -1), ...meta, ...(doc.assembly ? [part('assembly', 2)] : []),
           part('styles', 2), part('connectors', 2),
           part('topology', 3), part('splices', 2), ...(doc.cables?.length ? [part('cables', 2)] : []),
           ...(doc.allowance && Object.keys(doc.allowance).length ? [part('allowance', 2)] : []),
           ...(doc.parts?.length ? [part('parts', 2)] : []), part('wires', 2),
           ...(doc.labels?.length ? [part('labels', 2)] : []),
+          // one line per board pin and per binding
+          ...(doc.devices?.length ? [part('devices', 6)] : []), ...(doc.bindings?.length ? [part('bindings', 2)] : []),
           ...(doc.extra && Object.keys(doc.extra).length
             ? [yaml.dump(doc.extra, { flowLevel: 3, lineWidth: 160, noRefs: true })] : [])].join('')
 }

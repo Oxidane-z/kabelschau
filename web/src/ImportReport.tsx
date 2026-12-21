@@ -1,10 +1,14 @@
+import type { Board, BoardRead } from './BoardHarness'
 import type { Doc } from './doc'
 import type { Detection } from './fileFormat'
+
+/** A finding of the engine's readers: what it is about, in `where` and `refs`. */
+export interface EngineIssue { level: 'error' | 'warning'; code: string; where: string; message: string; refs: string[] }
 
 /** What the engine's WireViz import returns (src/kabelschau/wireviz.py). */
 export interface WirevizImport {
   format: 'wireviz'; version: string; document: unknown | null
-  issues: { level: 'error' | 'warning'; code: string; where: string; message: string; refs: string[] }[]
+  issues: EngineIssue[]
   summary: { connectors: number; cables: number; wires: number }
 }
 
@@ -15,15 +19,16 @@ export interface WirevizExport {
   summary: { connectors: number; cables: number; bundles: number; wires: number }
 }
 
-/** One chosen file: what its content was recognised as, and the design made of it if it can be opened. */
-export interface ImportRow { name: string; detection: Detection; doc?: Doc; error?: string; wireviz?: WirevizImport }
+/** One chosen file: what its content was recognised as, and the design made of it if it can be opened,
+ *  or the board read from it. */
+export interface ImportRow { name: string; detection: Detection; doc?: Doc; error?: string; wireviz?: WirevizImport; board?: BoardRead }
 
 const kind = (label: string) => { const s = label.replace(/^an? /, ''); return s[0].toUpperCase() + s.slice(1) }
 const count = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
 const MAX_REFS = 8
 
 /** An issue as a line: its message, and the items it is about. */
-const issueText = (i: WirevizImport['issues'][number]) => {
+export const issueText = (i: EngineIssue) => {
   const refs = i.refs.length > 1 || (i.refs.length === 1 && !i.message.includes(i.refs[0]))
     ? ` (${i.refs.slice(0, MAX_REFS).join(', ')}${i.refs.length > MAX_REFS ? ` and ${i.refs.length - MAX_REFS} more` : ''})` : ''
   return i.message + refs
@@ -33,12 +38,21 @@ const issueText = (i: WirevizImport['issues'][number]) => {
 function notes(r: ImportRow): string[] {
   if (r.error) return [r.error]
   if (r.wireviz) return (r.doc ? r.wireviz.issues : r.wireviz.issues.filter(i => i.level === 'error')).map(issueText)
+  if (r.board) return r.board.issues.map(issueText)
   return r.detection.issues.filter(x => !r.doc || x.level === 'warning').map(x => x.message)
 }
 
-/** What each chosen file is, before anything is opened. Nothing changes until "Open" is pressed. */
-export function ImportReport({ rows, open, close }: { rows: ImportRow[]; open: (docs: Doc[]) => void; close: () => void }) {
+/** The connectors of a board, as a line: how many, and the first few references. */
+const connectorsOf = (b: Board) => {
+  const refs = b.parts.filter(p => p.connector).map(p => p.ref)
+  return refs.length ? `${count(refs.length, 'connector')} (${refs.slice(0, 6).join(', ')}${refs.length > 6 ? '…' : ''})` : 'no connectors found'
+}
+
+/** What each chosen file is, before anything is opened. Nothing changes until "Open" is pressed. A board
+ *  from KiCad is not a design: it is where a harness plugs in, and a harness can be planned between boards. */
+export function ImportReport({ rows, open, plan, close }: { rows: ImportRow[]; open: (docs: Doc[]) => void; plan: (boards: Board[]) => void; close: () => void }) {
   const ready = rows.flatMap(r => (r.doc ? [r.doc] : []))
+  const boards = rows.flatMap(r => (r.board?.board ? [r.board.board] : []))
   return <div className="modal-back" onClick={close}>
     <section className="modal assembly import-report" role="dialog" aria-modal="true" aria-label="Files to open" onClick={e => e.stopPropagation()}>
       <header><div><span className="muted">{rows.length} file{rows.length === 1 ? '' : 's'} chosen</span><h3>Files to open</h3></div>
@@ -48,10 +62,13 @@ export function ImportReport({ rows, open, close }: { rows: ImportRow[]; open: (
           <thead><tr><th>File</th><th>Read as</th><th>Result</th></tr></thead>
           <tbody>{rows.map((r, i) => {
             const s = r.wireviz?.summary
-            return <tr key={i} className={r.doc ? 'ok' : 'refused'}>
+            const b = r.board?.board
+            return <tr key={i} className={r.doc || b ? 'ok' : 'refused'}>
               <th>{r.name}</th>
               <td>{kind(r.detection.label)}</td>
-              <td>{r.doc ? <strong>Ready to open</strong> : <strong>{r.detection.status === 'unsupported' ? 'Not supported yet' : 'Cannot be opened'}</strong>}
+              <td>{r.doc ? <strong>Ready to open</strong> : b ? <strong>Board read</strong>
+                : <strong>{r.detection.status === 'unsupported' ? 'Not supported yet' : 'Cannot be opened'}</strong>}
+                {b && <div className="counts">{b.title ? `${b.title}: ` : ''}{connectorsOf(b)}, {count(b.parts.length, 'part')}</div>}
                 {r.doc && s && <div className="counts">{count(s.connectors, 'connector')}, {count(s.cables, 'cable')}, {count(s.wires, 'wire')}</div>}
                 {r.doc && r.wireviz?.issues.length ? <div className="muted">Opening it leaves out or changes:</div> : null}
                 <ul className="notes">{notes(r).map((p, j) => <li key={j} className="muted">{p}</li>)}</ul></td>
@@ -60,8 +77,11 @@ export function ImportReport({ rows, open, close }: { rows: ImportRow[]; open: (
         </table>
       </div>
       <footer><span className="muted">Nothing has been opened or changed yet. The files themselves are only read.</span>
-        {ready.length > 0 && <button className="primary" autoFocus onClick={() => open(ready)}>
-          Open {ready.length} design{ready.length === 1 ? '' : 's'}</button>}</footer>
+        <span className="actions">
+          {boards.length > 0 && <button className={ready.length ? '' : 'primary'} autoFocus={!ready.length} onClick={() => plan(boards)}>
+            Plan a harness between boards…</button>}
+          {ready.length > 0 && <button className="primary" autoFocus onClick={() => open(ready)}>
+            Open {ready.length} design{ready.length === 1 ? '' : 's'}</button>}</span></footer>
     </section>
   </div>
 }

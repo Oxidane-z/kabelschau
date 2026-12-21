@@ -240,6 +240,61 @@ mixed assembly members are rejected. The original whole file is unchanged by chi
 split from. Wires are matched by network and id, which a split keeps, and reported as added,
 removed or changed with the fields that differ. Networks with no project are left out.
 
+## Format 3: the boards a harness plugs into
+
+A design that records the boards its connectors mate is written `kabelschau: 3`: format 2 with two
+more sections. Everything else is as above. A design without them is still written as format 2, so
+an older Kabelschau opens it; a format 3 file it refuses (an unknown version) rather than opening it
+without its boards. Format 2 stays readable.
+
+```yaml
+kabelschau: 3
+name: fc J1 to sensor J1
+styles: [...]
+connectors:
+  - { id: fc-J1, style: jst-sh-04 }
+  - { id: sensor-J1, style: jst-sh-04 }
+...
+devices:                                  # the boards, as they were read
+  - id: fc
+    name: Flight computer
+    source: { file: fc.kicad_pcb, format: kicad-pcb, version: '20241229', tool: pcbnew 9.0 }
+    sources: [...]                        # when read from a board and its netlist together
+    interfaces:                           # the board's connectors this design uses
+      - id: fc-J1
+        ref: J1
+        uuid: /f0c00000-0000-4000-8000-000000000001
+        footprint: Connector_JST:JST_SH_SM04B-SRSS-TB_1x04-1MP_P1.00mm_Horizontal
+        part: SM04B-SRSS-TB(LF)(SN)
+        maker: JST
+        pins:                             # pin numbers are text
+          - { pin: '1', net: +3V3, function: Pin_1, type: passive }
+          - { pin: '2', nc: true }        # marked not connected on the board
+          - { pin: '3', nets: [/A (fc.kicad_pcb), /B (fc.net)] }   # the board's files disagree
+        mechanical: [MP, MP]              # mounting pads, not pins
+bindings:                                 # which harness connector mates which board connector
+  - { interface: fc-J1, connector: fc-J1, pins: { '1': 1, '2': 2, '3': 3, '4': 4 } }   # board pin: harness pin
+```
+
+An interface is a record of what the board said when it was read; nothing in Kabelschau changes it.
+The board's connector is not a harness part and is not in the bill of materials: the harness
+connector bound to it is. A connector is bound to at most one interface, and an interface to at most
+one connector. Deleting a connector in the editor removes its binding, and the interface if nothing
+else is bound to it.
+
+Errors: `missing-id` and `duplicate-id` for devices and interfaces; `bad-interface` (a pin with no
+number, listed twice, or pins that are not a list); `bad-binding` (an interface or connector that
+does not exist, an interface or connector bound twice, a board pin not on the interface, a harness
+pin bound to two board pins); `pin-out-of-range` (a harness pin the connector does not have).
+Warnings, for each wire end on a bound connector: `unbound-pin` (its pin meets no board pin),
+`nc-pin` (it meets a pin the board marks not connected), `board-conflict` (it meets a pin the
+board's files disagree about); and `format-version` when a file has devices or bindings but does
+not say `kabelschau: 3`.
+
+A split into network projects keeps each binding with its connector and each device with the
+interfaces bound in that project; a device bound in none stays in every project. A WireViz copy
+leaves devices and bindings out, and says so (`not-written`).
+
 ## Not in the format yet
 
 - Connector pictures at any angle other than quarter turns.

@@ -9,6 +9,10 @@
   "defs": {
     "point": ["number"],
     "terminal": {"part": "text", "awg": "number", "strip_mm": "number", "seal": "text", "maker": "text"},
+    "source": {"file": "text", "format": "text", "version": "text", "tool": "text"},
+    "board_pin": {"pin": "text", "net": "text", "nc": "flag", "nets": ["text"], "function": "text", "type": "text"},
+    "interface": {"id": "text", "ref": "text", "uuid": "text", "footprint": "text", "part": "text", "maker": "text",
+                  "value": "text", "pins": ["board_pin"], "mechanical": ["text"]},
     "style": {
       "id": "text", "model": "text", "family": "text", "category": "text", "pincount": "number", "maker": "text",
       "part": "text", "terminal": "text", "terminals": ["terminal"], "seal": "text", "plug": "text", "mates": "text",
@@ -41,7 +45,9 @@
                "network": "text"}],
     "labels": [{"id": "text", "text": "text", "where": "text", "at_mm": "number", "kind": "text", "part": "text",
                 "maker": "text"}],
-    "parts": [{"item": "text", "part": "text", "maker": "text", "qty": "number", "unit": "text", "note": "text"}]
+    "parts": [{"item": "text", "part": "text", "maker": "text", "qty": "number", "unit": "text", "note": "text"}],
+    "devices": [{"id": "text", "name": "text", "source": "source", "sources": ["source"], "interfaces": ["interface"]}],
+    "bindings": [{"interface": "text", "connector": "text", "pins": {"*": "any"}}]
   },
   "library": {"styles": ["style"]},
   "cables-v1": {

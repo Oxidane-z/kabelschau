@@ -31,6 +31,7 @@ from pathlib import Path
 from .reader import section_keys
 
 FORMAT_VERSION = 2
+BOARD_FORMAT_VERSION = 3        # format 2 with devices (boards) and the bindings of their connectors
 LABEL_KINDS = ("flag", "sleeve", "wrap")
 WIRE_LABEL_AT_MM = 20.0        # where a label on a wire end sits when the design does not say
 
@@ -82,7 +83,7 @@ def _known_color(color) -> bool:
 # the fields of each section (fields.json, which the editor reads too), to tell a misspelt one from
 # a note of the user's own
 _KEYS = {s: section_keys(s) for s in ("top", "meta", "allowance", "connectors", "nodes", "segments",
-                                      "splices", "wires", "cables", "labels", "parts")}
+                                      "splices", "wires", "cables", "labels", "parts", "devices", "bindings")}
 
 
 def wire_area_mm2(awg) -> float | None:
@@ -163,6 +164,9 @@ class Design:
         self.meta: dict = {}           # title block: part_number, revision, author, date, notes
         self.parts: list = []          # extra items for the bill of materials (ties, labels, tape)
         self.label_defs: list = []     # printed labels, each on a segment or a wire end
+        self.devices: dict = {}        # boards the harness connects, by id (format 3)
+        self.interfaces: dict = {}     # their connectors, by id: what the board said about each pin
+        self.bindings: list = []       # which harness connector mates which board connector, pin by pin
         self._adj: dict = {}           # node id -> [(neighbour id, segment)]
         self._routes: dict = {}        # wire id -> route (filled on demand)
         self._loops: set | None = None # ids of the segments on a loop of the topology (on demand)
@@ -212,10 +216,15 @@ class Design:
 
     def _parse(self, doc: dict) -> None:
         v = doc.get("kabelschau", doc.get("kabelplot"))   # "kabelplot" was the project's first name
-        if v != FORMAT_VERSION:
+        boards = bool(doc.get("devices") or doc.get("bindings"))
+        if v not in (FORMAT_VERSION, BOARD_FORMAT_VERSION) or isinstance(v, bool):
             self._issue("warning", "format-version", "",
                         "expected 'kabelschau: %d' at the top of the file (found %r)"
-                        % (FORMAT_VERSION, v))
+                        % (BOARD_FORMAT_VERSION if boards else FORMAT_VERSION, v))
+        elif boards and v != BOARD_FORMAT_VERSION:
+            self._issue("warning", "format-version", "",
+                        "devices and bindings are format 3: write 'kabelschau: 3', so that an older Kabelschau "
+                        "refuses the file instead of dropping them")
 
         for s in self._items(doc.get("styles"), "styles"):
             sid = s.get("id")
@@ -302,10 +311,111 @@ class Design:
 
         self._parse_wires(self._items(doc.get("wires"), "wires"))
         self._parse_labels(self._items(doc.get("labels"), "labels"))
+        self._parse_boards(doc)
         self._check_usage()
         self._check_labels()
         self._check_wires()
+        self._check_boards()
         self._check_keys(doc, topo)
+
+    def _parse_boards(self, doc: dict) -> None:
+        """Devices: the boards the harness connects, each with the connectors read from it (its
+        interfaces: reference, part, and each pin's net as the board had it). Bindings: which
+        harness connector mates which interface, board pin to harness pin. The harness keeps its
+        own colours, gauges, routes and lengths; a binding only says what each pin meets."""
+        for d in self._items(doc.get("devices"), "devices"):
+            did = d.get("id")
+            if did in (None, ""):
+                self._issue("error", "missing-id", "devices", "a device has no id")
+                continue
+            did = str(did)
+            if did in self.devices:
+                self._issue("error", "duplicate-id", did, "duplicate device id")
+                continue
+            self.devices[did] = d
+            for it in self._items(d.get("interfaces"), "devices.interfaces"):
+                iid = it.get("id")
+                if iid in (None, ""):
+                    self._issue("error", "missing-id", did, "an interface of device %s has no id" % did)
+                    continue
+                iid = str(iid)
+                if iid in self.interfaces:
+                    self._issue("error", "duplicate-id", iid, "interface id is used by device %s already"
+                                % self.interfaces[iid]["_device"])
+                    continue
+                pins: dict = {}
+                raw = it.get("pins")
+                for p in raw if isinstance(raw, list) else []:
+                    key = str(p.get("pin")) if isinstance(p, dict) and p.get("pin") not in (None, "") else None
+                    if key is None:
+                        self._issue("error", "bad-interface", iid, "a pin of interface %s has no pin number" % iid)
+                    elif key in pins:
+                        self._issue("error", "bad-interface", iid, "pin %s of interface %s is listed twice" % (key, iid))
+                    else:
+                        pins[key] = p
+                if raw is not None and not isinstance(raw, list):
+                    self._issue("error", "bad-interface", iid, "the pins of interface %s must be a list" % iid)
+                self.interfaces[iid] = dict(it, id=iid, _device=did, _pins=pins)
+        bound_interfaces, bound_connectors = set(), set()        # two kinds of id, which may be spelled alike
+        for i, b in enumerate(self._items(doc.get("bindings"), "bindings")):
+            iid, cid = str(b.get("interface") or ""), str(b.get("connector") or "")
+            itf = self.interfaces.get(iid)
+            if itf is None:
+                self._issue("error", "bad-binding", "bindings[%d]" % i, "binding names interface %r, which no device "
+                            "has" % iid)
+                continue
+            if cid not in self.connectors:
+                self._issue("error", "bad-binding", iid, "interface %s is bound to %r, which is not a connector" % (iid, cid))
+                continue
+            if iid in bound_interfaces or cid in bound_connectors:
+                self._issue("error", "bad-binding", iid, "%s is bound twice: a board connector mates one harness "
+                            "connector, and a harness connector one board connector"
+                            % (iid if iid in bound_interfaces else cid))
+                continue
+            bound_interfaces.add(iid)
+            bound_connectors.add(cid)
+            raw = b.get("pins")
+            if raw is not None and not isinstance(raw, dict):
+                self._issue("error", "bad-binding", iid, "the pins of a binding map board pins to harness pins, "
+                            "such as {\"1\": 1}")
+                raw = {}
+            count = self.pincount(cid)
+            mapping, by_harness = {}, {}
+            for bp, hp in (raw or {}).items():
+                bp, hps = str(bp), str(hp)
+                if bp not in itf["_pins"]:
+                    self._issue("error", "bad-binding", iid, "board pin %s is not a pin of interface %s" % (bp, iid))
+                elif hp in (None, "") or isinstance(hp, bool) or isinstance(hp, float):
+                    self._issue("error", "bad-binding", iid, "board pin %s is bound to %r, which is not a pin" % (bp, hp))
+                elif count and hps.isdigit() and not 1 <= int(hps) <= count:
+                    self._issue("error", "pin-out-of-range", iid, "%s has %d pins; pin %s does not exist" % (cid, count, hps))
+                elif hps in by_harness:
+                    self._issue("error", "bad-binding", iid, "pin %s of %s is bound to board pins %s and %s"
+                                % (hps, cid, by_harness[hps], bp))
+                else:
+                    mapping[bp], by_harness[hps] = hps, bp
+            self.bindings.append(dict(b, interface=iid, connector=cid, _pins=mapping, _harness=by_harness))
+
+    def _check_boards(self) -> None:
+        """A wire on a harness pin that meets no board pin, or a pin the board marks not connected."""
+        by_connector = {b["connector"]: b for b in self.bindings}
+        for w in self.wires:
+            for ep in (w["_from"], w["_to"]):
+                b = by_connector.get(ep.get("connector"))
+                if b is None:
+                    continue
+                itf = self.interfaces[b["interface"]]
+                bp = b["_harness"].get(str(ep["pin"]))
+                if bp is None:
+                    self._issue("warning", "unbound-pin", w["id"], "wire %s ends on %s, which meets no pin of board "
+                                "connector %s" % (w["id"], ep["key"], itf.get("ref") or itf["id"]))
+                elif itf["_pins"][bp].get("nc"):
+                    self._issue("warning", "nc-pin", w["id"], "wire %s ends on %s, which meets pin %s of %s, marked not "
+                                "connected on the board" % (w["id"], ep["key"], bp, itf.get("ref") or itf["id"]))
+                elif itf["_pins"][bp].get("nets"):
+                    self._issue("warning", "board-conflict", w["id"], "wire %s ends on %s, which meets pin %s of %s, "
+                                "where the board and its netlist disagree (%s)" % (w["id"], ep["key"], bp,
+                                itf.get("ref") or itf["id"], ", ".join(map(str, itf["_pins"][bp]["nets"]))))
 
     def _check_wires(self) -> None:
         """What a wire needs before it can be cut and bought: a gauge that is a number, and a colour
@@ -374,7 +484,8 @@ class Design:
         for section, raw in (("connectors", doc.get("connectors")), ("nodes", topo.get("nodes")),
                              ("segments", topo.get("segments")), ("splices", doc.get("splices")),
                              ("wires", doc.get("wires")), ("cables", doc.get("cables")),
-                             ("labels", doc.get("labels")), ("parts", doc.get("parts"))):
+                             ("labels", doc.get("labels")), ("parts", doc.get("parts")),
+                             ("devices", doc.get("devices")), ("bindings", doc.get("bindings"))):
             for i, it in enumerate(raw if isinstance(raw, list) else []):
                 if isinstance(it, dict):
                     look(str(it.get("id") or "%s[%d]" % (section, i)), it, _KEYS[section])

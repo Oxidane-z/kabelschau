@@ -1,0 +1,25 @@
+# Format 3: a format 2 design with the boards its connectors mate.
+kabelschau: 3
+name: boards
+connectors:
+  - { id: A-J1, model: Plug, pincount: 2 }
+  - { id: B-J1, model: Plug, pincount: 2 }
+topology:
+  segments:
+    - { id: S1, between: [A-J1, B-J1], length_mm: 300 }
+wires:
+  - { id: W1, from: A-J1.1, to: B-J1.1, signal: VIN, awg: 24, color: RD }
+devices:
+  - id: A
+    interfaces:
+      - id: A-J1
+        ref: J1
+        pins: [{ pin: "1", net: /VIN }, { pin: "2", nc: true }]
+  - id: B
+    interfaces:
+      - id: B-J1
+        ref: J1
+        pins: [{ pin: "1", net: VIN }, { pin: "2", net: GND }]
+bindings:
+  - { interface: A-J1, connector: A-J1, pins: { "1": 1, "2": 2 } }
+  - { interface: B-J1, connector: B-J1, pins: { "1": 1, "2": 2 } }

@@ -1,0 +1,214 @@
+import { useEffect, useMemo, useState } from 'react'
+import { type Doc, type Style, normalize } from './doc'
+import { type EngineIssue, issueText } from './ImportReport'
+
+// A harness between two boards read from KiCad (src/kabelschau/kicad.py). The engine reads the boards,
+// says which housings mate each connector and why, and proposes wires by net name; the person chooses
+// the connectors, the housings, every wire and the length. Nothing here guesses a voltage, a direction
+// or a connection between boards: a net name only ever proposes a wire.
+
+export interface BoardPinState { pin: string; state: 'net' | 'unnamed' | 'nc' | 'none' | 'conflict'; net?: string; function?: string
+  type?: string; /** the net reaches nothing else on the board */ alone?: boolean; conflict?: { net: string; source: string }[] }
+export interface BoardPart { ref: string; value: string; footprint: string; part: string; maker: string; uuid: string
+  connector: boolean; /** why it was taken for a connector */ why: string[]; pins: BoardPinState[]; mechanical: string[]; dnp: boolean }
+export interface BoardSource { file: string; format: string; version: string; tool: string }
+export interface Board { name: string; title: string; source: BoardSource; sources?: BoardSource[]; parts: BoardPart[] }
+/** One KiCad file as read: the board, or why there is none. */
+export interface BoardRead { format: string | null; board: Board | null; issues: EngineIssue[]; summary?: { parts: number; connectors: number; nets: number } }
+export interface Housing { style: string; model: string; maker: string; part: string; pincount: number; basis: string[]; score: number }
+interface Plan { boards: Board[]; issues: EngineIssue[]; parts: { count: number; housings: Housing[] }[][] }
+interface Proposal { pairs: { a: string; b: string; net: string; basis: string }[]; unmatched: { a: string[]; b: string[] } }
+interface Made { format: string | null; document: unknown | null; issues: EngineIssue[] }
+type Task = <T>(op: 'kicad', data: unknown) => Promise<T>
+interface End { board: number; part: number; housing: string; all: boolean }
+type Wires = Record<string, { to: string; basis: string }>
+
+const baseName = (net = '') => net.slice(net.lastIndexOf('/') + 1)
+/** What the board says about a pin, in words. */
+export function netText(p: BoardPinState | undefined): string {
+  if (!p) return ''
+  switch (p.state) {
+    case 'net': return p.net ?? ''
+    case 'unnamed': return `${p.net} (named by KiCad)`
+    case 'nc': return 'not connected'
+    case 'none': return 'no net'
+    case 'conflict': return `the files disagree: ${(p.conflict ?? []).map(c => `${c.net} in ${c.source}`).join(', ')}`
+  }
+}
+/** KiCad's generic connector symbols call pin 1 "Pin_1": that says nothing. */
+const fn = (p: BoardPinState) => (p.function && !/^Pin_\w+$/.test(p.function) ? p.function : '')
+const sourcesOf = (b: Board) => (b.sources ?? [b.source]).map(s => s.file).join(' + ')
+const wanted = (b: Board, all: boolean) => b.parts.map((p, i) => ({ p, i })).filter(({ p }) => p.pins.length && (all || p.connector))
+const fromProposal = (p: Proposal): Wires => Object.fromEntries(p.pairs.map(x => [x.a, { to: x.b, basis: x.basis }]))
+
+/** Why a wire may be wrong: the board marks a pin not connected, or the two nets are named differently. */
+function doubt(a: BoardPinState, b: BoardPinState | undefined): string {
+  if (!b) return ''
+  if (a.state === 'nc' || b.state === 'nc') return 'a pin the board marks not connected'
+  if (a.state === 'conflict' || b.state === 'conflict') return 'the board files disagree about this pin'
+  if (a.state === 'net' && b.state === 'net' && baseName(a.net).toUpperCase() !== baseName(b.net).toUpperCase()) return 'the nets are named differently'
+  return ''
+}
+
+export function BoardHarness({ boards, library, task, resolve, create, close }: {
+  boards: Board[]; /** models to look for a mating housing in, without pictures */ library: Style[]; task: Task
+  /** a model in full, with its picture, to put in the design */ resolve: (id: string) => Promise<Style | undefined>
+  create: (doc: Doc, issues: EngineIssue[]) => void; close: () => void
+}) {
+  const [plan, setPlan] = useState<Plan | null>(null)
+  const [error, setError] = useState('')
+  const [ends, setEnds] = useState<End[]>([])
+  const [oneBoard, setOneBoard] = useState(true)
+  const [proposal, setProposal] = useState<Proposal | null>(null)
+  const [wires, setWires] = useState<Wires>({})
+  const [length, setLength] = useState('')
+  const [name, setName] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  useEffect(() => {
+    let live = true
+    task<Plan>('kicad', { action: 'plan', boards, styles: library }).then(p => {
+      if (!live) return
+      const first = (b: number) => (wanted(p.boards[b], false)[0] ?? wanted(p.boards[b], true)[0])?.i ?? -1
+      const end = (b: number): End => ({ board: b, part: first(b), housing: p.parts[b][first(b)]?.housings[0]?.style ?? '', all: false })
+      setPlan(p)
+      setEnds([end(0), end(Math.min(1, p.boards.length - 1))])
+    }, e => live && setError(String(e)))
+    return () => { live = false }
+  }, [])
+
+  const part = (e: End | undefined) => (plan && e && e.part >= 0 ? plan.boards[e.board].parts[e.part] : undefined)
+  const [a, b] = [part(ends[0]), part(ends[1])]
+  useEffect(() => {
+    if (!a || !b) return
+    let live = true
+    task<Proposal>('kicad', { action: 'propose', a, b }).then(p => { if (live) { setProposal(p); setWires(fromProposal(p)) } },
+      e => live && setError(String(e)))
+    return () => { live = false }
+  }, [a, b])
+
+  const setEnd = (i: number, change: Partial<End>) => setEnds(list => list.map((e, k) => {
+    if (k !== i) return e
+    const next = { ...e, ...change }
+    if (change.board !== undefined && change.board !== e.board) {
+      const pick = wanted(plan!.boards[next.board], next.all)
+      next.part = pick[0]?.i ?? -1
+    }
+    if (next.part !== e.part || next.board !== e.board) next.housing = plan!.parts[next.board][next.part]?.housings[0]?.style ?? ''
+    return next
+  }))
+
+  const sameBoard = ends.length === 2 && ends[0].board === ends[1].board
+  const sameConnector = sameBoard && ends[0].part === ends[1].part
+  const pairs = a ? a.pins.flatMap(p => (wires[p.pin]?.to ? [[p.pin, wires[p.pin].to]] : [])) : []
+  const taken = new Set(pairs.map(([, to]) => to))
+  const numbered = !!a && !!b && [...a.pins, ...b.pins].every(p => /^\d+$/.test(p.pin))
+  // as the engine names it: a second board of the same design is that board's name with -2
+  const second = plan && ends.length === 2 ? plan.boards[ends[1].board].name + (sameBoard && (sameConnector || !oneBoard) ? '-2' : '') : ''
+  const defaultName = a && b && plan ? `${plan.boards[ends[0].board].name} ${a.ref} to ${second} ${b.ref}` : 'Harness'
+  const otherModels = useMemo(() => (plan ? ends.map(e => library.filter(s => Number(s.pincount) === plan.parts[e.board][e.part]?.count)) : []), [plan, ends, library])
+
+  const make = async () => {
+    if (!plan || !a || !b) return
+    setBusy(true); setError('')
+    try {
+      const styles = (await Promise.all(ends.map(e => (e.housing ? resolve(e.housing) : undefined)))).filter(Boolean)
+      const one = sameBoard && oneBoard && !sameConnector
+      const spec = {
+        name: name.trim() || undefined, length_mm: Number(length) > 0 ? Number(length) : undefined, pairs,
+        ends: ends.map(e => ({ board: plan.boards[e.board], ref: plan.boards[e.board].parts[e.part].ref, housing: e.housing || undefined,
+          ...(one ? { device: plan.boards[e.board].name } : {}) })),
+      }
+      const made = await task<Made>('kicad', { action: 'harness', spec, styles })
+      if (!made.document) setError(made.issues.filter(i => i.level === 'error').map(issueText).join(' ') || 'The harness could not be made.')
+      else create(normalize(made.document), made.issues)
+    } catch (e) { setError(String(e)) } finally { setBusy(false) }
+  }
+
+  const endPanel = (e: End, i: number) => {
+    const board = plan!.boards[e.board], p = board.parts[e.part], info = plan!.parts[e.board][e.part]
+    const choices = wanted(board, e.all), chosen = info?.housings.find(h => h.style === e.housing)
+    return <fieldset key={i} className="bh-end">
+      <legend>End {i + 1}</legend>
+      <label>Board <select value={e.board} onChange={ev => setEnd(i, { board: Number(ev.target.value) })}>
+        {plan!.boards.map((x, k) => <option key={k} value={k}>{x.title ? `${x.title} (${sourcesOf(x)})` : sourcesOf(x)}</option>)}</select></label>
+      <label>Connector <select value={e.part} onChange={ev => setEnd(i, { part: Number(ev.target.value) })}>
+        {!choices.some(c => c.i === e.part) && p && <option value={e.part}>{p.ref}</option>}
+        {choices.map(({ p: x, i: k }) => <option key={k} value={k}>{x.ref}{x.value ? ` · ${x.value}` : ''} · {x.pins.length} pins</option>)}</select></label>
+      <label className="check"><input type="checkbox" checked={e.all} onChange={ev => setEnd(i, { all: ev.target.checked })} /> List every part, not only connectors</label>
+      {!choices.length && <p className="muted">This board has no part with pins to choose.</p>}
+      {p && <>
+        <p className="muted">{p.why.length ? `Taken for a connector by its ${p.why.join(' and its ')}.` : 'Not recognised as a connector: chosen by hand.'}</p>
+        <dl>
+          <dt>Footprint</dt><dd>{p.footprint || '—'}</dd>
+          <dt>Part</dt><dd>{[p.maker, p.part].filter(Boolean).join(' ') || '—'}{p.dnp ? ' (not fitted)' : ''}</dd>
+          {p.mechanical.length > 0 && <><dt>Not pins</dt><dd>{p.mechanical.join(', ')}</dd></>}
+        </dl>
+        <label>Housing on the harness <select value={e.housing} onChange={ev => setEnd(i, { housing: ev.target.value })}>
+          {info.housings.length > 0 && <optgroup label="Mates this connector">
+            {info.housings.map(h => <option key={h.style} value={h.style}>{h.model}{h.part ? ` (${[h.maker, h.part].filter(Boolean).join(' ')})` : ''}</option>)}</optgroup>}
+          {otherModels[i]?.some(s => !info.housings.some(h => h.style === s.id)) && <optgroup label={`Other ${info.count}-pin models`}>
+            {otherModels[i].filter(s => !info.housings.some(h => h.style === s.id)).map(s => <option key={s.id} value={s.id}>{s.model ?? s.id}</option>)}</optgroup>}
+          <option value="">None yet: a plain {info.count}-pin connector</option></select></label>
+        <ul className="notes">
+          {chosen ? chosen.basis.map((x, k) => <li key={k}>{x}</li>)
+            : e.housing ? <li>Chosen by hand: nothing says it mates {p.ref}.</li>
+            : <li>{info.housings.length ? 'No housing chosen.' : 'Nothing in the library is known to mate it.'} The board connector itself is not a harness part.</li>}
+        </ul>
+      </>}
+    </fieldset>
+  }
+
+  return <div className="modal-back" onClick={close}>
+    <section className="modal assembly board-harness" role="dialog" aria-modal="true" aria-label="Harness between boards" onClick={ev => ev.stopPropagation()}>
+      <header><div><span className="muted">{boards.length} board file{boards.length === 1 ? '' : 's'}</span><h3>A harness between boards</h3></div>
+        <button onClick={close}>Cancel</button></header>
+      <div className="assembly-scroll">
+        {!plan && !error && <p className="muted" role="status">Reading the boards…</p>}
+        {plan && plan.issues.length > 0 && <><p className="muted">Where a board's files disagree, both are shown:</p>
+          <ul className="notes">{plan.issues.map((x, k) => <li key={k}>{issueText(x)}</li>)}</ul></>}
+        {plan && ends.length === 2 && <>
+          <div className="bh-ends">{ends.map(endPanel)}</div>
+          {sameBoard && <label className="check">
+            <input type="checkbox" checked={oneBoard && !sameConnector} disabled={sameConnector} onChange={ev => setOneBoard(ev.target.checked)} />
+            {' '}Both connectors are on one board{sameConnector ? ' (one connector at both ends: two boards of the same design)' : ', not on two boards of the same design'}</label>}
+          {a && b && <>
+            <h4>Wires</h4>
+            <div className="bh-tools"><span className="muted">Propose:</span>
+              <button onClick={() => proposal && setWires(fromProposal(proposal))}>Same net names</button>
+              <button onClick={() => setWires(Object.fromEntries(a.pins.filter(p => b.pins.some(q => q.pin === p.pin)).map(p => [p.pin, { to: p.pin, basis: 'pin to pin' }])))}>Pin to pin</button>
+              <button onClick={() => setWires({})}>None</button></div>
+            <table className="bh-wires">
+              <thead><tr><th>End 1 pin</th><th>On board 1</th><th>End 2 pin</th><th>On board 2</th><th>Why</th></tr></thead>
+              <tbody>{a.pins.map(p => {
+                const w = wires[p.pin], q = w ? b.pins.find(x => x.pin === w.to) : undefined, odd = doubt(p, q)
+                return <tr key={p.pin}>
+                  <th>{p.pin}{fn(p) && <small> {fn(p)}</small>}</th>
+                  <td className={`pin-${p.state}`}>{netText(p)}</td>
+                  <td><select aria-label={`End 2 pin wired to end 1 pin ${p.pin}`} value={w?.to ?? ''}
+                              onChange={ev => setWires(ws => ({ ...ws, [p.pin]: { to: ev.target.value, basis: 'chosen' } }))}>
+                    <option value="">no wire</option>
+                    {b.pins.map(x => <option key={x.pin} value={x.pin} disabled={taken.has(x.pin) && x.pin !== w?.to}>{x.pin} · {netText(x)}</option>)}</select></td>
+                  <td className={q ? `pin-${q.state}` : ''}>{netText(q)}</td>
+                  <td className={odd ? 'doubt' : 'muted'}>{w?.to ? odd || w.basis : ''}</td>
+                </tr>
+              })}</tbody>
+            </table>
+            {b.pins.some(x => !taken.has(x.pin)) && <p className="muted">Not wired on end 2: {b.pins.filter(x => !taken.has(x.pin)).map(x => `${x.pin} (${netText(x)})`).join(', ')}.</p>}
+            <p className="muted">{numbered ? `Harness pin n mates board pin n: check the cavity numbers against the housing's drawing before crimping.`
+              : `Not every pin is a number: the harness numbers each connector's pins 1, 2, 3… in this order: ${[a, b].map(x => x.pins.map(y => y.pin).sort((m, n) => m.localeCompare(n, undefined, { numeric: true })).join(', ')).join('; ')}.`}
+              {' '}A net name only proposes a wire; it says nothing about voltage or direction.</p>
+            <div className="bh-fields">
+              <label>Length <input type="number" min="1" step="1" inputMode="numeric" value={length} onChange={ev => setLength(ev.target.value)} aria-label="Length in mm" /> mm</label>
+              <span className="muted">Measure the run between the boards: it is never taken from the board files.</span>
+              <label>Name <input value={name} placeholder={defaultName} onChange={ev => setName(ev.target.value)} /></label>
+            </div>
+          </>}
+        </>}
+        {error && <p role="alert">{error}</p>}
+      </div>
+      <footer><span className="muted">{pairs.length} wire{pairs.length === 1 ? '' : 's'}. The harness opens as a new design, with the boards it plugs into kept in it as read.</span>
+        <button className="primary" disabled={busy || !pairs.length} onClick={() => void make()}>Create harness</button></footer>
+    </section>
+  </div>
+}

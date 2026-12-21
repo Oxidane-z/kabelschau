@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import {
   pairMates, pinGrid, segFold, segPath, setFold, setPair,
@@ -8,7 +9,7 @@ import {
 import { LANE, bendRadius, distances, joinRuns, offsetPath, tightest } from '../src/routing'
 import { addDoc, duplicateDoc, edit as editProject, moveDoc, projectOf, removeDoc, selectDoc } from '../src/project'
 import { laneOrder } from '../src/lanes'
-import { fromYaml, toYaml, projectStem } from '../src/store'
+import { archiveFiles, fromYaml, toYaml, projectStem } from '../src/store'
 
 describe('network projects', () => {
   it('keeps assembly membership on save, separates similar filenames and detaches duplicates', () => {
@@ -230,6 +231,44 @@ wires: [{ id: W1, from: J1.1, to: J1.2, x-test: ok }]
     expect(again.topology['x-route-notes']).toBe('under the tray')
     expect(again.connectors[0]['x-tag']).toBe('blue')
     expect(again.wires[0]['x-test']).toBe('ok')
+  })
+})
+
+describe('the boards a design plugs into (format 3)', () => {
+  const text = readFileSync(new URL('../../tests/fixtures/formats/v3-boards.yaml', import.meta.url), 'utf8')
+
+  it('are kept as read, written back as format 3, and board pins stay text', () => {
+    const d = fromYaml(text)
+    expect(d.kabelschau).toBe(3)
+    expect(d.extra).toBeUndefined()
+    expect(d.devices?.map(x => x.id)).toEqual(['A', 'B'])
+    expect(d.devices?.[0].interfaces?.[0].pins).toEqual([{ pin: '1', net: '/VIN' }, { pin: '2', nc: true }])
+    expect(d.bindings?.[0]).toEqual({ interface: 'A-J1', connector: 'A-J1', pins: { 1: 1, 2: 2 } })
+    expect(Object.keys(d.bindings![0].pins!)).toEqual(['1', '2'])
+    const saved = toYaml(d)
+    expect(saved.startsWith('kabelschau: 3\n')).toBe(true)
+    expect(saved).toContain("- {pin: '1', net: /VIN}")
+    expect(saved).toContain("- {interface: A-J1, connector: A-J1, pins: {'1': 1, '2': 2}}")
+    expect(fromYaml(saved)).toEqual(d)
+    expect(archiveFiles([d])[0].text).toBe(saved)
+  })
+
+  it('deleting a connector takes its binding and the board connector only it mated', () => {
+    let d = remove(fromYaml(text), { kind: 'connector', id: 'A-J1' })
+    expect(d.bindings?.map(b => b.connector)).toEqual(['B-J1'])
+    expect(d.devices?.map(x => x.id)).toEqual(['B'])
+    expect(d.kabelschau).toBe(3)
+    d = remove(d, { kind: 'connector', id: 'B-J1' })
+    expect(d.bindings).toBeUndefined()
+    expect(d.devices).toBeUndefined()
+    expect(toYaml(d).startsWith('kabelschau: 2\n')).toBe(true)
+  })
+
+  it('a device no binding names stays, and one that is format 2 is written as 2', () => {
+    const d = fromYaml(text.replace(/^bindings:[\s\S]*$/m, ''))
+    expect(d.bindings).toBeUndefined()
+    expect(remove(d, { kind: 'connector', id: 'A-J1' }).devices).toHaveLength(2)
+    expect(fromYaml('kabelschau: 3\nname: x\n').kabelschau).toBe(2)
   })
 })
 

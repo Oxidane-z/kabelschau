@@ -45,7 +45,9 @@ def test_issues_are_complete(name):
         assert set(issue) == {"level", "code", "where", "message"}
         assert issue["level"] in ("error", "warning") and issue["message"]
     assert got["label"]
-    assert (got["status"] == "supported") == (got["format"] in ("kabelschau-1", "kabelschau-2", "wireviz"))
+    assert (got["status"] == "supported") == (got["format"] in ("kabelschau-1", "kabelschau-2", "kabelschau-3", "wireviz",
+                                                                 "kicad-pcb", "kicad-netlist") and not any(
+        i["level"] == "error" for i in got["issues"]))
     assert got["status"] == "supported" or any(i["level"] == "error" for i in got["issues"])
 
 
@@ -134,9 +136,9 @@ def test_cli_convert_still_reads_format_1(tmp_path):
 
 def test_messages_match_the_editor():
     # web/tests/fileFormat.test.ts checks the same three sentences
-    assert detect(_text("board.kicad_pcb"))["issues"][0]["message"] == \
-        "Recognized as a KiCad board, which Kabelschau cannot open yet."
+    assert detect(_text("board.kicad_sch"))["issues"][0]["message"] == (
+        "Recognized as a KiCad schematic. Kabelschau reads a board's netlist: export it from KiCad (File > Export > Netlist, KiCad format), or open the board (.kicad_pcb).")
     assert detect(_text("mixed-v1-v2.yaml"))["issues"][0]["message"] == \
         "It matches more than one format: Kabelschau format 2 (topology), Kabelschau format 1 (cables)."
     assert detect(_text("unknown-version.yaml"))["issues"][0]["message"] == \
-        "'kabelschau: 3' is not a version this Kabelschau reads (it reads 2)."
+        "'kabelschau: 4' is not a version this Kabelschau reads (it reads 2 and 3)."

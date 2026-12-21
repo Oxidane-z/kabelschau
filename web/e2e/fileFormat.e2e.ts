@@ -26,9 +26,10 @@ test('a file that cannot be opened leaves the canvas, its undo history and the d
   const before = await harnessCount(page)
 
   // an empty harness used to be replaced by whatever the file was read as: here, nothing
-  await choose(page, 'board.kicad_pcb')
-  await expect(dialog(page)).toContainText('KiCad board')
+  await choose(page, 'board.kicad_sch')
+  await expect(dialog(page)).toContainText('KiCad schematic')
   await expect(dialog(page)).toContainText('Not supported yet')
+  await expect(dialog(page)).toContainText('export it from KiCad')
   await expect(dialog(page).getByRole('button', { name: /^Open/ })).toHaveCount(0)
   await dialog(page).getByRole('button', { name: 'Close' }).click()
   await expect(dialog(page)).toHaveCount(0)
@@ -44,10 +45,11 @@ test('several files are listed one by one, and only the confirmed ones open', as
   await demo(page)
   const files = ['v2.yaml', 'board.net', 'empty.yaml', 'board.kicad_pcb', 'mixed-v2-wireviz.yaml']
   await choose(page, ...files)
-  await expect(dialog(page).locator('tbody tr')).toHaveCount(5)
-  await expect(dialog(page).locator('tbody tr.ok')).toHaveCount(1)
+  await expect(dialog(page).locator('tbody tr')).toHaveCount(5, { timeout: 60_000 })    // the boards are read by the engine
+  await expect(dialog(page).locator('tbody tr.ok')).toHaveCount(3)           // the design, and the board read twice
   await expect(dialog(page)).toContainText('The file is empty.')
   await expect(dialog(page)).toContainText('KiCad board')
+  await expect(dialog(page).getByText('Board read')).toHaveCount(2)
   await expect(dialog(page)).toContainText('matches more than one format')
 
   await page.keyboard.press('Escape')                       // cancel: nothing opens

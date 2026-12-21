@@ -1,0 +1,62 @@
+import { fileURLToPath } from 'node:url'
+import { type Page, expect, test } from '@playwright/test'
+
+// A harness between two boards read from KiCad: the boards are listed before anything opens, the
+// dialog recommends housings and proposes wires, and the harness it makes keeps the boards.
+const fixture = (name: string) => fileURLToPath(new URL(`../../tests/fixtures/kicad/${name}`, import.meta.url))
+const connectors = (page: Page) => page.locator('g.conn[data-node]')
+const files = (page: Page) => page.getByRole('dialog', { name: 'Files to open' })
+const plan = (page: Page) => page.getByRole('dialog', { name: 'Harness between boards' })
+const choose = (page: Page, ...names: string[]) => page.locator('input[type=file]').setInputFiles(names.map(fixture))
+const ENGINE = { timeout: 60_000 }
+const stored = (page: Page) => page.evaluate(() => {
+  const current = JSON.parse(localStorage.getItem('kabelschau.project.v1') ?? '{}').current
+  const h = JSON.parse(localStorage.getItem(`kabelschau.harness.${current}`) ?? 'null')
+  return h?.doc ?? h
+})
+
+test.describe.configure({ timeout: 120_000 })
+
+test('two boards, a harness between them, and the boards kept in it', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Load the demo' }).click()
+  await expect(connectors(page)).toHaveCount(7)
+
+  await choose(page, 'fc.kicad_pcb', 'fc.net', 'sensor.kicad_pcb')
+  await expect(files(page).getByText('Board read')).toHaveCount(3, ENGINE)
+  await expect(files(page)).toContainText('Flight computer: 3 connectors (J1, J2, J3), 8 parts')
+  await expect(files(page)).toContainText('Sensor board: 2 connectors (J1, J2), 5 parts')
+  await expect(files(page).getByRole('button', { name: /^Open/ })).toHaveCount(0)    // a board is not a design
+  await files(page).getByRole('button', { name: 'Plan a harness between boards…' }).click()
+
+  const d = plan(page)
+  await expect(d.getByRole('combobox', { name: 'Board' }).first()).toHaveValue('0', ENGINE)
+  await expect(d).toContainText('Flight computer (fc.kicad_pcb + fc.net)')        // the board and its netlist, as one
+  await expect(d).toContainText('H1 is on the board but not in the netlist')
+  await expect(d).toContainText("mates SM04B-SRSS-TB, and the board's part is SM04B-SRSS-TB(LF)(SN)")
+  await expect(d.getByRole('combobox', { name: 'End 2 pin wired to end 1 pin 2' })).toHaveValue('3')   // SDA, crossed
+  await expect(d.getByText('same net name', { exact: true })).toHaveCount(4)
+  await expect(d.getByRole('button', { name: 'Create harness' })).toBeEnabled()
+
+  await d.getByRole('button', { name: 'None' }).click()
+  await expect(d.getByRole('button', { name: 'Create harness' })).toBeDisabled()
+  await d.getByRole('button', { name: 'Same net names' }).click()
+  await d.getByLabel('Length in mm').fill('250')
+  await d.getByRole('button', { name: 'Create harness' }).click()
+  await expect(plan(page)).toHaveCount(0)
+
+  await expect(page.getByLabel('Design name')).toHaveValue('fc J1 to sensor J1')
+  await expect(connectors(page)).toHaveCount(2)
+  await expect(page.getByText('250 mm').first()).toBeVisible()
+  await expect.poll(async () => (await stored(page))?.name).toBe('fc J1 to sensor J1')   // the draft is saved
+  const doc = await stored(page)
+  expect(doc.kabelschau).toBe(3)
+  expect(doc.devices.map((x: { id: string }) => x.id)).toEqual(['fc', 'sensor'])
+  expect(doc.bindings.map((b: { connector: string }) => b.connector)).toEqual(['fc-J1', 'sensor-J1'])
+  expect(doc.wires.map((w: { from: string; to: string }) => `${w.from}>${w.to}`))
+    .toEqual(['fc-J1.1>sensor-J1.1', 'fc-J1.2>sensor-J1.3', 'fc-J1.3>sensor-J1.2', 'fc-J1.4>sensor-J1.4'])
+
+  await page.reload()                                      // the boards survive a visit
+  await expect(page.getByLabel('Design name')).toHaveValue('fc J1 to sensor J1')
+  expect((await stored(page)).bindings).toHaveLength(2)
+})

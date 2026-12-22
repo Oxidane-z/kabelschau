@@ -17,7 +17,7 @@ from __future__ import annotations
 # on one line, topology's nodes and segments are at 3, and devices at 6 give one line per board pin.
 SECTIONS = (("name", -1), ("meta", 2), ("assembly", 2), ("styles", 2), ("connectors", 2), ("topology", 3),
             ("splices", 2), ("cables", 2), ("allowance", 2), ("parts", 2), ("wires", 2), ("labels", 2),
-            ("devices", 6), ("bindings", 2))
+            ("devices", 6), ("bindings", 2), ("confirmations", 2))
 OTHER_KEYS = 3          # every key the editor does not know, written together after its sections
 
 _DUMPER = None

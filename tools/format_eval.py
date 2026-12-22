@@ -230,7 +230,7 @@ def write_json(doc: dict) -> str:
 
 EDITOR_ORDER = [("name", -1), ("meta", 2), ("assembly", 2), ("styles", 2), ("connectors", 2), ("topology", 3),
                 ("splices", 2), ("cables", 2), ("allowance", 2), ("parts", 2), ("wires", 2), ("labels", 2),
-                ("devices", 6), ("bindings", 2)]
+                ("devices", 6), ("bindings", 2), ("confirmations", 2)]
 _EDITOR_JS = """
 import { readFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'

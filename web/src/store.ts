@@ -261,6 +261,7 @@ export function toYaml(doc: Doc): string {
           ...(doc.devices?.length ? [part('devices', 6)] : []), ...(doc.bindings?.length ? [part('bindings', 2)] : []),
           // one line per box of the System view
           ...(doc.system_view ? [part('system_view', 3)] : []),
+          ...(doc.confirmations?.length ? [part('confirmations', 2)] : []),
           ...(doc.extra && Object.keys(doc.extra).length
             ? [yaml.dump(doc.extra, { flowLevel: 3, lineWidth: 160, noRefs: true })] : [])].join('')
 }

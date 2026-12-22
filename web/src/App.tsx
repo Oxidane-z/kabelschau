@@ -25,6 +25,7 @@ import {
   emptyDoc, addLabel, exitOf, footprint, housings, segPath, moveBy, remove, removeMany, rotate, normalize, connectedGroups, pinConnector, packComponents,
 } from './doc'
 import { type Paper, formboard } from './formboard'
+import { draftWords, refusal } from './release'
 import { archiveFiles, download, isBlank, projectStem, slug, toYaml, useDocStore, useEngine } from './store'
 import { zip } from './zip'
 
@@ -580,6 +581,7 @@ export function App() {
   }
 
   const combinedCsv = (report: Summary) => {
+    if (report.formal === false) return say(`${report.message} The combined CSV is not exported until then.`)
     const rows = report.networks.flatMap(n => n.cuts.map(r => [cell(n.network), ...CUT_COLS.map(k => cell(r[k]))].join(',')))
     download(`${slug(report.name)}-assembly.csv`, ['network,' + CUT_COLS.join(','), ...rows].join('\n') + '\n', 'text/csv')
   }
@@ -594,7 +596,8 @@ export function App() {
   const exportTable = <K extends 'bom' | 'test_table' | 'ends' | 'labels'>(key: K, cols: readonly (keyof Report[K][number])[], stem: string, what: string) => {
     if (engine.error || engine.state === 'failed') return say(`The ${what} is unavailable. Check Problems for details.`)
     if (!engine.report || engine.stale) return say('Still checking the wiring. Try again when the check finishes.')
-    if (engine.report.issues.some(i => i.level === 'error')) return say(`Resolve the errors in Problems before exporting the ${what}.`)
+    const refused = refusal(engine.report, what)              // the engine's judgement, as the command line's
+    if (refused) return say(refused)
     const rows = (engine.report[key] as Report[K][number][]).map(r => cols.map(c => cell(r[c])).join(','))
     download(`${projectStem(doc)}-${stem}.csv`, [cols.join(','), ...rows].join('\n') + '\n', 'text/csv')
   }
@@ -605,13 +608,14 @@ export function App() {
     if (!engine.report || engine.stale) return say('Still checking the wiring. Try again when the check finishes.')
     const made = formboard(doc, engine.report, paper, projectStem(doc))
     if (!made) return say('A formboard needs at least one segment with a length.')
-    download(`${projectStem(doc)}-formboard-${paper}.zip`, zip(made.files), 'application/zip')
+    const draft = draftWords(engine.report)                  // a draft, stamped on every sheet, and named so
+    download(`${projectStem(doc)}-formboard-${paper}${draft ? '-draft' : ''}.zip`, zip(made.files), 'application/zip')
     const { cols, rows, used, split } = made.tiling, n = used.length
     say([`Formboard: ${n} ${paper} sheet${n > 1 ? 's' : ''} (${cols} x ${rows}) and the whole board as one file. Print at 100 % and measure the 100 mm scale.`,
       made.nts.length ? `Not to scale, drawn dashed: ${made.nts.join(', ')}.` : '',
       made.tight.length ? `Bend drawn tighter than the bundle allows: ${made.tight.join(', ')}.` : '',
       split.length ? `Cut by a sheet edge: ${split.join(', ')}.` : '',
-      engine.report.issues.some(i => i.level === 'error') ? 'The design has errors: every sheet is stamped NOT FOR MANUFACTURE.' : ''].filter(Boolean).join(' '))
+      draft ? `A draft: every sheet is stamped NOT FOR MANUFACTURE (${draft}).` : ''].filter(Boolean).join(' '))
   }
 
   // A copy of the design as a WireViz file: the engine writes it, and says what it leaves out first.
@@ -636,7 +640,8 @@ export function App() {
   const exportCsv = () => {
     if (engine.error || engine.state === 'failed') return say('The cut list is unavailable. Check Problems for details.')
     if (!engine.report || engine.stale) return say('Still checking the wiring. Try again when the check finishes.')
-    if (engine.report.issues.some(i => i.level === 'error')) return say('Resolve the errors in Problems before exporting the cut list.')
+    const refused = refusal(engine.report, 'cut list')
+    if (refused) return say(refused)
     const rows = engine.report.cut_list.map(r => CUT_COLS.map(c => cell(r[c])).join(','))
     download(`${projectStem(doc)}-cutlist.csv`, [CUT_COLS.join(','), ...rows].join('\n') + '\n', 'text/csv')
   }
@@ -647,7 +652,10 @@ export function App() {
     const tab = print ? window.open('', '_blank') : null      // opened now, while the click still allows it
     try {
       const svg = await engine.draw(doc)
-      if (!print) return download(`${projectStem(doc)}-drawing.svg`, svg, 'image/svg+xml')
+      // the engine stamps a design that may not be made; such a drawing is a draft, and named so
+      const draft = svg.includes('NOT FOR MANUFACTURE')
+      if (draft) say('A draft: the drawing is stamped NOT FOR MANUFACTURE. See Problems for what stands in the way.')
+      if (!print) return download(`${projectStem(doc)}-drawing${draft ? '-draft' : ''}.svg`, svg, 'image/svg+xml')
       if (!tab) return say('The browser blocked the print window. Allow pop-ups for this page, or save the SVG instead.')
       tab.document.write(`<!doctype html><title>${doc.name.replace(/[<&]/g, '')}</title><style>@page{margin:8mm}body{margin:0}svg{width:100%;height:auto}</style>${svg}`)
       tab.document.close()
@@ -808,7 +816,7 @@ export function App() {
                    onAlign={lineUp} onDuplicate={() => dup()} onDelete={deleteSel} />
       </div>}
 
-      <Bottom doc={doc} report={engine.report} setSel={setSel} engine={engine} stale={engine.stale}
+      <Bottom doc={doc} report={engine.report} setSel={setSel} engine={engine} stale={engine.stale} commit={store.commit}
               focus={focus} show={showRows} clearFocus={() => setFocus(null)} />
       <div className="status">
         {!blank && <span className="hintline">{hint}</span>}

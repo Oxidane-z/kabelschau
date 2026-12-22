@@ -78,7 +78,7 @@ def test_names_that_differ_are_for_a_person_to_review():
     assert risks(doc) == [("net-mismatch", "warning", "W2"), ("net-mismatch", "warning", "W3")]
     msg = next(i.message for i in Design(doc).issues if i.where == "W2" and i.code == "net-mismatch")
     assert msg == ("W2 joins nets with different names: I2C_SDA (fc J1 pin 2; signal of W2) and I2C_SCL (sensor J1 pin 2). "
-                   "Check it, and fix the wiring if it is wrong.")
+                   "Confirm it if it is right, or fix the wiring.")
 
 
 def test_a_pin_on_no_net_is_for_a_person_to_review():

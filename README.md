@@ -81,7 +81,10 @@ Read this before you send anything to a manufacturer.
 - Terminal data comes from makers' pages and distributors;
   [what was not verified](tools/connectors/research/terminals.md) is listed.
 
-A design with errors still gives a drawing and a formboard, to look at, stamped NOT FOR MANUFACTURE.
+A design that may not be made yet (an error, a wire that joins a ground and a supply, or a net
+mismatch nobody has confirmed) gives no cut list or other manufacturing table; its drawing and
+formboard are drafts, to look at, stamped NOT FOR MANUFACTURE (on the command line, `draw --draft`).
+See [Ready to be made](docs/format-v2.md#ready-to-be-made).
 
 ## Working in the editor
 

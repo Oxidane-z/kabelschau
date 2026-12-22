@@ -442,6 +442,9 @@ def draw(d, date: str = "") -> str:
     if d.errors or d.warnings:
         notes.append("This design has %d error(s) and %d warning(s): see Problems in the editor before building."
                      % (len(d.errors), len(d.warnings)))
+    release = d.release()
+    if not release["formal"]:
+        notes.append(release["message"])
     body.append(_t(MARGIN, y + 4, "NOTES", 11, weight=700))
     y += 17
     for k, n in enumerate(notes, 1):
@@ -462,8 +465,8 @@ def draw(d, date: str = "") -> str:
             '<line x1="%d" y1="%d" x2="%.1f" y2="%d" stroke="%s" stroke-width="1.5"/>'
             % (MARGIN, MARGIN + 46, sheet_w - MARGIN, MARGIN + 46, INK)]
     height = y + MARGIN
-    if d.errors:      # a design with errors still draws, to show what is there, but not as something to build from
-        words = "NOT FOR MANUFACTURE  \u00b7  %d ERROR%s IN THE DESIGN" % (len(d.errors), "" if len(d.errors) == 1 else "S")
+    if not release["formal"]:      # a design not ready to be made still draws, to show what is there, as a draft
+        words = "NOT FOR MANUFACTURE  \u00b7  %s" % release["summary"].upper()
         body.append('<rect x="%d" y="%d" width="%.1f" height="22" fill="#c8102e"/>' % (MARGIN, MARGIN + 54, sheet_w - 2 * MARGIN)
                     + _t(sheet_w / 2, MARGIN + 69, words, 12, "middle", 700, fill="#fff"))
         for wy in range(260, int(height), 420):

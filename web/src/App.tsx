@@ -273,10 +273,10 @@ export function App() {
     fit(displayed, false, new Set(ids))
   }
   /** Bring the wires picked in the system into view: their ends and the runs they take. */
-  const showFocus = () => {
-    if (!focus?.wires.length) return
+  const showFocus = (wires = focus?.wires) => {
+    if (!wires?.length) return
     const ids = new Set<string>(), seg = new Map(doc.topology.segments.map(s => [s.id, s]))
-    for (const w of doc.wires.filter(x => focus.wires.includes(x.id))) {
+    for (const w of doc.wires.filter(x => wires.includes(x.id))) {
       for (const end of [w.from, w.to]) { const at = pinConnector(end) ?? doc.splices.find(v => v.id === end)?.at; if (at) ids.add(at) }
       for (const s of engine.report?.routes[w.id] ?? []) seg.get(s)?.between.forEach(n => ids.add(n))
     }
@@ -804,7 +804,7 @@ export function App() {
           <button className="ghost icon-only" onClick={() => setFocus(null)} title="Clear (Esc)" aria-label="Clear"><Icon name="close" size={14} /></button>
         </div>}
         {mode === 'system' && <SystemView doc={doc} report={engine.report} focus={focus} setFocus={setFocus} live={store.live} checkpoint={store.checkpoint}
-          harness={() => { setSel(null); setMode('harness'); showFocus() }} manufacture={() => setShowRows(n => n + 1)} />}
+          commit={store.commit} harness={() => { setSel(null); setMode('harness'); showFocus() }} manufacture={() => setShowRows(n => n + 1)} />}
         {toast && <div className="toast" role="status">{toast}</div>}
       </div>
 
@@ -817,7 +817,8 @@ export function App() {
       </div>}
 
       <Bottom doc={doc} report={engine.report} setSel={setSel} engine={engine} stale={engine.stale} commit={store.commit}
-              focus={focus} show={showRows} clearFocus={() => setFocus(null)} />
+              focus={focus} show={showRows} clearFocus={() => setFocus(null)}
+              light={(label, key, wires) => { setSel(null); setFocus({ label, keys: [key], wires }); setMode('harness'); showFocus(wires) }} />
       <div className="status">
         {!blank && <span className="hintline">{hint}</span>}
         <div className="zoom" role="group" aria-label="Zoom">

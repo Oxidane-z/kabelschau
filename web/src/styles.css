@@ -143,7 +143,7 @@ button.link { border: 0; padding: 2px 0; color: var(--accent); display: block; b
 .chip-lg { display: inline-block; width: 11px; height: 11px; border-radius: 3px; border: 1px solid var(--case); vertical-align: -1px; }
 
 /* dock: a row of tabs that opens into a sheet */
-.bottom { position: absolute; z-index: 2; inset: auto var(--inspector) 0 calc(var(--rail) + var(--parts)); background: var(--card);
+.bottom { position: absolute; z-index: 3; inset: auto var(--inspector) 0 calc(var(--rail) + var(--parts)); background: var(--card);
   border-top: 1px solid var(--line); display: flex; flex-direction: column-reverse; height: var(--dock); }
 .bottom.open { height: min(295px, 44%); box-shadow: 0 -6px 24px rgba(var(--tint), .08); }
 .bottom nav { display: flex; align-items: center; gap: 4px; padding: 0 8px; flex: none; height: calc(var(--dock) - 1px); }
@@ -544,9 +544,11 @@ details.more h4 { display: none; }
 .board-mate th, .board-mate td { text-align: left; padding: 2px 6px; border-bottom: 1px solid var(--line); }
 .board-mate th { color: var(--muted); font-weight: 500; }
 
-/* the System view: boards and loose connectors as boxes over the canvas, what joins them, and a list */
+/* the System view: boards and loose connectors as boxes over the canvas, what joins them, and a list;
+   the dock (Problems) opens over it, as over the canvas */
 .views { display: inline-flex; gap: 2px; }
 .system-view { position: absolute; inset: 0; z-index: 3; display: flex; background: var(--bg); }
+.app:has(.bottom.open) .system-list, .app:has(.bottom.open) .system-sheet { padding-bottom: 300px; }   /* scrolls clear of it */
 .system-sheet { flex: 1; min-width: 0; overflow: auto; }
 .system-svg { display: block; user-select: none; touch-action: none; }
 .sys-box rect { fill: var(--card); stroke: var(--line); stroke-width: 1.5; }
@@ -575,6 +577,18 @@ details.more h4 { display: none; }
 .sys-pins { font-size: 12px; }
 .sys-pins th, .sys-pins td { padding: 3px 6px; }
 .sys-pins tr.on td { background: var(--hot-soft); }
+.erc { font-style: normal; white-space: nowrap; }
+.erc.verified, .erc.confirmed { color: var(--accent); }
+.erc.error { color: var(--danger); font-weight: 600; }
+.erc.review { color: var(--hot); }
+.erc.not-enough-data { color: var(--muted); }
+.pin-data { margin-top: 10px; border: 1px solid var(--line); border-radius: 10px; padding: 4px 10px 8px; display: flex; flex-direction: column; gap: 6px; }
+.pin-data h4 { margin: 8px 0 0; }
+.pin-data p { margin: 0; font-size: 12px; }
+.pin-data label { display: flex; align-items: center; gap: 6px; font-size: 12px; }
+.pin-data input, .pin-data select { font: inherit; font-size: 12px; padding: 2px 5px; }
+.issues code.rule { color: var(--muted); white-space: nowrap; }
+p.erc-note { margin: 0; padding: 6px 14px; border-bottom: 1px solid var(--soft); }
 .focus-note { color: var(--hot); z-index: 2; flex-wrap: nowrap; }
 .mfg h4 { margin: 4px 0 0; font-size: 10.5px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); }
 .mfg h4.pad { padding: 8px 14px 4px; }

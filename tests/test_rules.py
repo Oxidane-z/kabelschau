@@ -215,3 +215,34 @@ def test_a_design_with_a_power_conflict_still_splits_and_each_part_keeps_its_ris
     assert risks(doc) == [("power-conflict", "error", "W1"), ("net-mismatch", "warning", "W3")]
     a, b = split_networks(doc)
     assert risks(a) == [("power-conflict", "error", "W1")] and risks(b) == [("net-mismatch", "warning", "W3")]
+
+
+def zero_padded(doc) -> dict:
+    """The same harness with its harness pins written 01..04, at the wire ends and in the bindings: the
+    same cavities (Design.cavity), so the same risks and the same follow."""
+    doc = copy.deepcopy(doc)
+    for w in doc["wires"]:
+        for end in ("from", "to"):
+            cid, p = w[end].rsplit(".", 1)
+            w[end] = "%s.%02d" % (cid, int(p))
+    for b in doc["bindings"]:
+        b["pins"] = {k: "%02d" % int(v) for k, v in b["pins"].items()}
+    return doc
+
+
+def test_a_cavity_written_01_meets_its_board_pin_as_1_does():
+    padded = zero_padded(accepted())
+    assert [i for i in Design(padded).issues if i.level == "error" and i.code not in RULES] == []
+    assert risks(padded) == risks(accepted()) == [("power-conflict", "error", "W1"), ("power-conflict", "error", "W4")]
+
+
+def test_follow_moves_wire_ends_written_01_as_it_moves_1():
+    from kabelschau.kicad import compare
+    doc = zero_padded(harness()["document"])
+    cmp = compare(doc, [board("fc-rev-c.kicad_pcb")])
+    moved = next(c for c in cmp["changes"] if c["id"] == "fc-J1:moved")
+    assert sorted(a["wire"] for a in moved["affected"]) == ["W1", "W4"]
+    r = apply_update(doc, [board("fc-rev-c.kicad_pcb")], decisions={"fc-J1:moved": "follow"})
+    assert r["document"] is not None, r["issues"]
+    assert risks(r["document"]) == []
+    assert [Design(r["document"]).cavity(*w["from"].rsplit(".", 1)) for w in r["document"]["wires"]] == ["4", "2", "3", "1"]

@@ -23,7 +23,8 @@
       "strip_mm": "number", "prebuilt": "flag", "exit": "text", "image": "text", "thumb": "text", "image_size": "point",
       "pin_at": {"*": "point"}, "signals": ["text"], "colors": ["text"], "note": "text", "gender": "text",
       "pitch_mm": "number", "row_pitch_mm": "number", "rows": "number", "cables": ["text"], "cable_type": "text",
-      "wirings": [{"name": "text", "to": ["number"]}], "pairs": [["number"]], "shield_pins": ["number"]
+      "wirings": [{"name": "text", "to": ["number"]}], "pairs": [["number"]], "shield_pins": ["number"],
+      "pins": ["text"]
     }
   },
   "design": {

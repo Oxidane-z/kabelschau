@@ -332,8 +332,11 @@ def test_pins_listed_out_of_order_keep_their_numbers():
 
 
 @pytest.mark.parametrize("text, code", [
-    ("connectors: {A: {pins: [A, B]}, B: {pincount: 2}}\ncables: {W1: {wirecount: 1}}\n"
-     "connections: [[{A: A}, {W1: 1}, {B: 1}]]", "pin-name"),
+    # a pin named by a number other than its cavity's (a name is kept: see test_pin_names.py)
+    ("connectors: {A: {pins: [B, 1]}, B: {pincount: 2}}\ncables: {W1: {wirecount: 1}}\n"
+     "connections: [[{A: B}, {W1: 1}, {B: 1}]]", "pin-name"),
+    ("connectors: {A: {pins: [A.1, B]}, B: {pincount: 2}}\ncables: {W1: {wirecount: 1}}\n"
+     "connections: [[{A: B}, {W1: 1}, {B: 1}]]", "pin-name"),
     ("connectors: {A: {pincount: 2}, B: {pincount: 2}}\nconnections: [[A, -->, B]]", "mate"),
     ("connectors: {A: {pincount: 2, loops: [[1, 2]]}, B: {pincount: 2}}\ncables: {W1: {wirecount: 1}}\n"
      "connections: [[{A: 1}, {W1: 1}, {B: 1}]]", "loops"),

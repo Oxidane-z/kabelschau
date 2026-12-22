@@ -452,13 +452,21 @@ class _Reader:
             self.error("invalid-wireviz", path + ".pins", "The pins of %s are not unique." % tpl, [designator])
             c["bad"] = True
             return
-        named = [p for p in pins if not _is_int(p) or p < 1]
-        if named:
-            self.error("pin-name", path + ".pins", "%s has pins named %s; Kabelschau numbers pins 1, 2, 3 and cannot "
-                       "keep these names." % (designator, ", ".join(str(p) for p in named)), [designator])
-            c["bad"] = True
-            return
-        c.update(pins=pins, labels=lists["pinlabels"], pincount=pincount)
+        names = None
+        if any(not _is_int(p) or p < 1 for p in pins):
+            # pins named by letters (T, R, S; z2, b2...): kept as the names of the model's cavities, in
+            # their order, which is how Kabelschau numbers them
+            bad = [p for i, p in enumerate(pins, 1) if not isinstance(p, (str, int)) or isinstance(p, bool)
+                   or (_is_int(p) and p != i) or not _text(p).strip() or "." in _text(p)
+                   or any(ch.isspace() for ch in _text(p))]
+            if bad:
+                self.error("pin-name", path + ".pins", "%s has pins named %s. Kabelschau keeps pin names that are text "
+                           "without a dot or a space, and a pin named by a number must be that cavity (in the order "
+                           "of pins)." % (designator, ", ".join(repr(p) for p in bad)), [designator])
+                c["bad"] = True
+                return
+            names = [_text(p) for p in pins]
+        c.update(pins=pins, labels=lists["pinlabels"], pincount=pincount, names=names)
         if a.get("loops"):
             self.error("loops", path + ".loops", "%s joins pins with loops; loops are not read yet." % designator, [designator])
         if set(a) & _CONNECTOR_LOOK:
@@ -584,6 +592,11 @@ class _Reader:
             return None
         return _tidy(v * _LENGTH_MM[unit])
 
+    def _label(self, connector: str, pin) -> str:
+        """The label of a pin, by its number, or by its place among the connector's named pins."""
+        names = self.connectors[connector].get("names")
+        return self._labels[connector][names.index(_text(pin)) if names else pin - 1]
+
     # ---- the design --------------------------------------------------------------------------
     def _document(self, data: dict) -> dict:
         styles, style_of, connectors, labels_of = [], {}, [], {}
@@ -593,18 +606,19 @@ class _Reader:
                 continue
             c = self.connectors[designator]
             a = c["attrs"]
-            count = max([c["pincount"]] + c["pins"])
-            numbered = c["pins"] == list(range(1, len(c["pins"]) + 1))
+            names = c.get("names")
+            count = max(c["pincount"], len(names)) if names else max([c["pincount"]] + c["pins"])
+            numbered = names is not None or c["pins"] == list(range(1, len(c["pins"]) + 1))
             if not numbered:
                 self.note("pins", "connectors.pins", "connectors.%s.pins" % c["tpl"], "Pins are numbered as written, "
                           "from 1 up to the highest: a pin left out of the list is shown as an unused pin.", designator)
             labels = [""] * count
-            for pin, label in zip(c["pins"], c["labels"]):
+            for i, (pin, label) in enumerate(zip(c["pins"], c["labels"])):
                 if isinstance(label, bool):
                     self.note("yaml-1.1", "pinlabels-bool", "connectors.%s.pinlabels" % c["tpl"],
                               "A pin label such as ON, OFF, YES or NO is read by YAML 1.1 as true or false, and WireViz "
                               "shows it as True or False; so does this import. Quote the label to keep the word.", designator)
-                labels[pin - 1] = "" if label is None else _text(label)
+                labels[i if names else pin - 1] = "" if label is None else _text(label)
             if len(c["labels"]) > len(c["pins"]):
                 self.note("not-kept", "pinlabels-extra", "connectors.%s.pinlabels" % c["tpl"],
                           "There are more pin labels than pins; the extra labels are not kept.", designator)
@@ -616,6 +630,8 @@ class _Reader:
             if c["tpl"] not in style_of:        # a WireViz template is a connector model: one style each
                 style_of[c["tpl"]] = c["tpl"]
                 style = {"id": c["tpl"], "model": model or part or "%d-pin connector" % count, "pincount": count}
+                if names:
+                    style["pins"] = names
                 style.update({k: v for k, v in (("maker", maker), ("part", part)) if v})
                 if labels:
                     style["signals"] = labels
@@ -749,7 +765,7 @@ class _Reader:
             for core, ca, pa, cb, pb, sets in made:
                 wid = "%s-%s" % (designator, core)
                 w = {"id": wid, "from": "%s.%s" % (ca, pa), "to": "%s.%s" % (cb, pb)}
-                named = {x for x in (self._labels[ca][pa - 1], self._labels[cb][pb - 1]) if x}
+                named = {x for x in (self._label(ca, pa), self._label(cb, pb)) if x}
                 if len(named) == 1:             # the pins' labels agree, or only one pin has one
                     w["signal"] = named.pop()
                 if core == "s":
@@ -933,7 +949,7 @@ def import_wireviz(text: str, name: str = "harness") -> dict:
 # word because it is only how the editor shows the item or keeps its files; or left out and reported.
 _WRITTEN = {
     "connectors": {"id", "style", "model", "pincount"},
-    "styles": {"id", "model", "maker", "part", "pincount", "signals"},
+    "styles": {"id", "model", "maker", "part", "pincount", "signals", "pins"},
     "wires": {"id", "from", "to", "signal", "color", "awg", "mm2", "cable", "core", "label"},
     "cables": {"id", "type", "shield", "cores", "part", "maker", "shield_ends"},
     "splices": {"id", "at", "label"},
@@ -1354,17 +1370,17 @@ class _Writer:
         for key, field in (("manufacturer", "maker"), ("mpn", "part")):
             if _text(style.get(field)).strip():
                 entry[key] = _text(style[field]).strip()
-        ends = [(w, e) for w in d.wires for e in (w["_from"], w["_to"]) if e["connector"] == cid]
-        named = sorted({e["pin"] for _, e in ends if not e["pin"].isdigit()})
-        numbers = [int(e["pin"]) for _, e in ends if e["pin"].isdigit()]
-        count = max([count] + numbers + [0])
+        ends = [(w, e) for w, _side, e in d._held() if e["connector"] == cid]
+        cavities = d.pin_names(cid)               # by the names its model gives them, else by number
+        named = sorted({e["pin"] for _, e in ends if e["pin"] not in cavities}, key=_natural)
+        pins = [_pin_key(p) for p in cavities] + named
         if named:
-            entry["pins"] = list(range(1, count + 1)) + named
-            self.warn("pin-name", "connectors.%s" % cid, "Pins with names are written in the connector's pins list. "
-                      "WireViz reads them; Kabelschau reads back only numbered pins.", [cid])
+            self.warn("pin-name", "connectors.%s" % cid, "Pins named outside the connector model's cavities are "
+                      "written after them in its pins list; read back, each is a cavity of its own.", [cid])
+        if named or d._names(cid):
+            entry["pins"] = pins
         else:
             entry["pincount"] = max(count, 1)
-        pins = list(range(1, count + 1)) + named
         signals = style.get("signals") if isinstance(style.get("signals"), list) else []
         labels = [_text(signals[i]) if i < len(signals) and signals[i] is not None else "" for i in range(len(pins))]
         for w, e in ends:

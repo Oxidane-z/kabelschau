@@ -26,6 +26,8 @@ export interface Style { exit?: Exit;
   pairs?: number[][]; shield_pins?: number[]; cable_type?: string
   /** For a connector with a fixed pinout (Qwiic, Grove): each pin's signal and wire colour, pin 1 first. */
   signals?: string[]; colors?: string[]
+  /** The name of each cavity, cavity 1 first, where the housing names its pins (T, R, S): format 4. */
+  pins?: string[]
   [k: string]: unknown
 }
 export type Exit = 'up' | 'right' | 'down' | 'left'
@@ -143,21 +145,24 @@ export function declarePin(doc: Doc, at: PinPlace, patch: Partial<PinData>): Doc
 }
 
 /** The format a design is written in, as src/kabelschau/design.py format_version: 4 when a cable
- *  lists the ends of its shield, else 3 when it records boards; what an older Kabelschau would lose,
- *  so that it refuses the file instead. */
-export const formatOf = (doc: Pick<Doc, 'devices' | 'bindings' | 'cables'>): 2 | 3 | 4 =>
-  doc.cables?.some(c => c.shield_ends?.length) ? 4 : doc.devices?.length || doc.bindings?.length ? 3 : 2
-/** The shields terminated on each pin or splice at one end only, as `W1.s`, by the pin or splice
- *  they are on (as written: see `shield_ends`). */
-const shieldLists = new WeakMap<Cable[], Map<string, string[]>>()
-export function shieldEnds(doc: Pick<Doc, 'cables'>): Map<string, string[]> {
-  const cables = doc.cables ?? NO_CABLES
-  let m = shieldLists.get(cables)
-  if (m) return m
-  m = new Map()
-  for (const c of cables) for (const e of c.shield_ends ?? [])
-    if (e.to != null && e.to !== '') m.set(String(e.to), [...(m.get(String(e.to)) ?? []), `${c.id}.s`])
-  shieldLists.set(cables, m)
+ *  lists the ends of its shield or a model names its pins, else 3 when it records boards; what an
+ *  older Kabelschau would lose, so that it refuses the file instead. */
+export const formatOf = (doc: Partial<Pick<Doc, 'devices' | 'bindings' | 'cables' | 'styles'>>): 2 | 3 | 4 =>
+  doc.cables?.some(c => c.shield_ends?.length) || doc.styles?.some(s => s.pins?.length) ? 4
+    : doc.devices?.length || doc.bindings?.length ? 3 : 2
+/** The shields terminated on each pin or splice at one end only, as `W1.s`, by the pin (its cavity,
+ *  see `pinKey`) or splice they are on. */
+const shieldLists = new WeakMap<Cable[], { styles: Style[]; connectors: Connector[]; m: Map<string, string[]> }>()
+export function shieldEnds(doc: Pick<Doc, 'cables' | 'styles' | 'connectors' | 'splices'>): Map<string, string[]> {
+  const cables = doc.cables ?? NO_CABLES, kept = shieldLists.get(cables)
+  if (kept && kept.styles === doc.styles && kept.connectors === doc.connectors) return kept.m
+  const m = new Map<string, string[]>()
+  for (const c of cables) for (const e of c.shield_ends ?? []) {
+    if (e.to == null || e.to === '') continue
+    const at = pinKey(doc, String(e.to))
+    m.set(at, [...(m.get(at) ?? []), `${c.id}.s`])
+  }
+  shieldLists.set(cables, { styles: doc.styles, connectors: doc.connectors, m })
   return m
 }
 const NO_CABLES: Cable[] = []
@@ -353,7 +358,7 @@ export function pinLocal(doc: Doc, c: Connector, pin: string, index: number, cou
 export function pinWorld(doc: Doc, key: string): Pos | null {
   const c = doc.connectors.find(c => c.id === pinConnector(key))
   if (!c) return null
-  const pins = pinsOf(doc, c), i = pins.indexOf(pinName(key))
+  const pins = pinsOf(doc, c), i = pins.indexOf(pinName(pinKey(doc, key)))
   if (i < 0) return null
   const [x, y] = c.pos ?? [0, 0], l = pinLocal(doc, c, pins[i], i, pins.length)
   return [x + l[0], y + l[1]]
@@ -683,8 +688,51 @@ export const emptyDoc = (): Doc => ({
 
 // ---- reading ---------------------------------------------------------------------------------
 export function pinCount(doc: Doc, c: Connector): number {
-  const n = Number(c.pincount ?? doc.styles.find(s => s.id === c.style)?.pincount ?? 1)
+  const style = doc.styles.find(s => s.id === c.style)
+  const n = Number(c.pincount ?? style?.pincount ?? (style?.pins?.length || 1))
   return Number.isFinite(n) && n >= 1 ? Math.floor(n) : 1
+}
+
+// ---- cavities: the same rule as src/kabelschau/design.py Design.cavity -----------------------
+const NUMBER = /^[0-9]+$/
+const pinNames = (doc: Pick<Doc, 'styles'>, c: Connector): string[] =>
+  (doc.styles.find(s => s.id === c.style)?.pins ?? []).map(p => String(p ?? '').trim())
+/** The cavities, by number, that `pin` can name on connector `c`: the one its model names so and
+ *  the one of its number. One as a rule; none for a name it does not have; several where its model
+ *  gives a name twice, which a wire end must not pick from. */
+export function cavitiesOf(doc: Pick<Doc, 'styles'>, c: Connector, pin: string): number[] {
+  const text = String(pin).trim(), num = NUMBER.test(text) ? Number(text) : null
+  const found = pinNames(doc, c).flatMap((n, i) => n === text || (num != null && NUMBER.test(n) && Number(n) === num) ? [i + 1] : [])
+  if (num != null && num >= 1 && !found.includes(num)) found.push(num)
+  return found
+}
+/** The cavity `pin` names on connector `c`, as it is kept: its model's name for it, else its number
+ *  (`01` is `1`); "" for a name the model does not have or gives twice. Without names, any other
+ *  text is a pin of its own, as written. */
+export function cavityOf(doc: Pick<Doc, 'styles'>, c: Connector, pin: string): string {
+  const text = String(pin).trim(), names = pinNames(doc, c)
+  if (!names.length) return NUMBER.test(text) ? String(Number(text)) : text
+  const found = cavitiesOf(doc, c, text)
+  return found.length !== 1 ? '' : found[0] <= names.length ? names[found[0] - 1] : String(found[0])
+}
+/** A wire end as the pin it is on, `J1.3` (`J1.03` and, on a model that names pin 3 so, `J1.C`,
+ *  are the same); a splice, or an end that names no cavity, as written. */
+export function pinKey(doc: Pick<Doc, 'styles' | 'connectors' | 'splices'>, end: string): string {
+  if (doc.splices.some(s => s.id === end)) return end
+  const id = pinConnector(end), c = id == null ? undefined : doc.connectors.find(x => x.id === id)
+  const cav = c ? cavityOf(doc, c, pinName(end)) : ''
+  return cav ? `${id}.${cav}` : end
+}
+/** Each cavity of a connector in order, as its pins are written: by name, else by number. */
+export function cavityNames(doc: Doc, c: Connector): string[] {
+  const names = pinNames(doc, c)
+  return Array.from({ length: Math.max(pinCount(doc, c), names.length) }, (_, i) => names[i] || String(i + 1))
+}
+/** The number of the cavity a wire end is on, counted from 1, or 0 if it is on none. */
+function cavityNumber(doc: Doc, end: string): number {
+  const c = doc.connectors.find(x => x.id === pinConnector(end))
+  const found = c ? cavitiesOf(doc, c, pinName(end)) : []
+  return found.length === 1 ? found[0] : 0
 }
 
 /** Connector id of a pin key ("J1.3" -> "J1"), or null for a splice id. */
@@ -700,12 +748,13 @@ const pinLists = new WeakMap<Wire[], Map<string, string[]>>()
 export function pinsOf(doc: Doc, c: Connector): string[] {
   let lists = pinLists.get(doc.wires)
   if (!lists) { lists = new Map(); pinLists.set(doc.wires, lists) }
-  const n = pinCount(doc, c), key = n + ':' + c.id
+  const names = cavityNames(doc, c), key = c.id + ':' + names.join(',')
   let out = lists.get(key)
   if (!out) {
-    out = Array.from({ length: n }, (_, i) => String(i + 1))
+    out = [...names]
     for (const w of doc.wires) for (const end of [w.from, w.to]) {
-      if (pinConnector(end) === c.id && !out.includes(pinName(end))) out.push(pinName(end))
+      const pin = pinConnector(end) === c.id ? pinName(pinKey(doc, end)) : null
+      if (pin != null && !out.includes(pin)) out.push(pin)
     }
     lists.set(key, out)
   }
@@ -778,7 +827,7 @@ export function mappingOf(doc: Doc, a: string, b: string): string | null {
   const ca = doc.connectors.find(c => c.id === a), cb = doc.connectors.find(c => c.id === b)
   if (!ws.length || !ca || !cb) return null
   const n = Math.min(pinCount(doc, ca), pinCount(doc, cb))
-  const pairs = new Set(ws.map(w => (pinConnector(w.from) === a ? [w.from, w.to] : [w.to, w.from]).map(e => e.slice(e.indexOf('.') + 1)).join('>')))
+  const pairs = new Set(ws.map(w => (pinConnector(w.from) === a ? [w.from, w.to] : [w.to, w.from]).map(e => cavityNumber(doc, e)).join('>')))
   for (const mode of mappingsFor(doc, a, b)) {
     const pins = mode.pairs?.flat() ?? Array.from({ length: n }, (_, k) => k + 1)
     if (pairs.size === pins.length && ws.length === pins.length && pins.every(i => pairs.has(`${i}>${mode.to(i, n)}`))) return mode.key
@@ -814,9 +863,9 @@ const listed = (ids: string[]) => ids.length > 1 ? `${ids.slice(0, -1).join(', '
 function pinPairs(doc: Doc, a: string, b: string, mode: Mapping): [string, string][] {
   const ca = doc.connectors.find(c => c.id === a), cb = doc.connectors.find(c => c.id === b)
   if (!ca || !cb || a === b) return []
-  const n = Math.min(pinCount(doc, ca), pinCount(doc, cb))
+  const n = Math.min(pinCount(doc, ca), pinCount(doc, cb)), na = cavityNames(doc, ca), nb = cavityNames(doc, cb)
   return (mode.pairs?.flat() ?? Array.from({ length: n }, (_, k) => k + 1))
-    .flatMap(i => { const far = mode.to(i, n); return far ? [[String(i), String(far)] as [string, string]] : [] })
+    .flatMap(i => { const far = mode.to(i, n); return far ? [[na[i - 1] ?? String(i), nb[far - 1] ?? String(far)] as [string, string]] : [] })
 }
 
 /** The shield joints of a cable of shielded pairs between `a` and `b`, as `rewire` makes them: a
@@ -844,7 +893,7 @@ function shieldLinks(doc: Doc, a: string, b: string) {
 export function remapPins(doc: Doc, a: string, b: string, mode: Mapping): Rewiring | null {
   const pairs = pinPairs(doc, a, b, mode), ws = wiresBetween(doc, a, b)
   if (!ws.length || ws.length !== pairs.length) return null
-  const byPin = new Map(ws.map(w => [pinName(w[endAt(w, a)]), w]))
+  const byPin = new Map(ws.map(w => [pinName(pinKey(doc, w[endAt(w, a)])), w]))
   if (byPin.size !== ws.length || pairs.some(([p]) => !byPin.has(p))) return null
   if (mode.pairs?.some(pair => {
     const cables = new Set(pair.map(i => byPin.get(String(i))?.cable))
@@ -858,7 +907,7 @@ export function remapPins(doc: Doc, a: string, b: string, mode: Mapping): Rewiri
   const target = new Map(pairs), moved: Moved[] = []
   const wires = doc.wires.map(w => {
     if (!ws.includes(w)) return w
-    const end = otherEnd(endAt(w, a)), now = `${b}.${target.get(pinName(w[endAt(w, a)]))}`
+    const end = otherEnd(endAt(w, a)), now = `${b}.${target.get(pinName(pinKey(doc, w[endAt(w, a)])))}`
     if (w[end] === now) return w
     moved.push({ wire: w.id, end, was: w[end], now })
     return { ...w, [end]: now }
@@ -871,7 +920,7 @@ export function remapPins(doc: Doc, a: string, b: string, mode: Mapping): Rewiri
 /** For each of `pins`, a sentence if wires other than `mine`, or a shield's end, are on it too. */
 function shared(doc: Doc, pins: string[], mine: Wire[]): string[] {
   return [...new Set(pins)].filter(p => p.includes('.')).flatMap(p => {
-    const others = [...doc.wires.filter(w => (w.from === p || w.to === p) && !mine.some(m => m.id === w.id)).map(w => w.id),
+    const others = [...doc.wires.filter(w => (pinKey(doc, w.from) === p || pinKey(doc, w.to) === p) && !mine.some(m => m.id === w.id)).map(w => w.id),
                     ...shieldEnds(doc).get(p) ?? []]
     return others.length ? [`${p} also has ${listed(others)}: the wires there would share a terminal.`] : []
   })
@@ -894,7 +943,7 @@ export function rewire(doc: Doc, a: string, b: string, mode: Mapping): Rewiring 
   if (only) return only
   const ws = wiresBetween(doc, a, b), target = new Map(pairs), doubts: string[] = []
   const byPin = new Map<string, Wire[]>()
-  for (const w of ws) { const p = pinName(w[endAt(w, a)]); byPin.set(p, [...byPin.get(p) ?? [], w]) }
+  for (const w of ws) { const p = pinName(pinKey(doc, w[endAt(w, a)])); byPin.set(p, [...byPin.get(p) ?? [], w]) }
   const kept = new Map<string, Wire>(), removed: Wire[] = []
   for (const [pin, list] of byPin) {
     if (!target.has(pin)) { removed.push(...list); continue }
@@ -917,7 +966,7 @@ export function rewire(doc: Doc, a: string, b: string, mode: Mapping): Rewiring 
   const moved: Moved[] = [], changed: Rewiring['changed'] = [], added: string[] = []
   let next: Doc = { ...doc, splices: doc.splices.filter(s => !staleJoints.includes(s.id)),
     wires: doc.wires.filter(w => !removed.includes(w)).map(w => {
-      const pin = ws.includes(w) ? pinName(w[endAt(w, a)]) : null
+      const pin = ws.includes(w) ? pinName(pinKey(doc, w[endAt(w, a)])) : null
       if (pin == null || kept.get(pin) !== w) return w
       const end = otherEnd(endAt(w, a)), now = `${b}.${target.get(pin)}`
       if (w[end] === now) return w
@@ -1030,13 +1079,14 @@ export function addSplice(doc: Doc, at: string): [Doc, string] {
 export function addWire(doc: Doc, from: string, to: string): [Doc, string] {
   const id = nextId('W', doc.wires.map(w => w.id))
   // a new wire continues whatever net it joins: inherit signal/colour/gauge from a wire already there
-  const peer = doc.wires.find(w => [w.from, w.to].some(e => e === from || e === to))
+  const here = [pinKey(doc, from), pinKey(doc, to)]
+  const peer = doc.wires.find(w => [w.from, w.to].some(e => here.includes(pinKey(doc, e))))
   const wire: Wire = { id, from, to }
   // ... or, on a connector with a fixed pinout, starts with that pin's signal and colour
   const fixed = [from, to].map(end => {
     const k = doc.connectors.find(c => end.startsWith(c.id + '.'))
     const style = k && doc.styles.find(s => s.id === k.style)
-    const i = k ? Number(end.slice(k.id.length + 1)) - 1 : -1
+    const i = k ? cavityNumber(doc, end) - 1 : -1
     return { signal: style?.signals?.[i], color: style?.colors?.[i] }
   })
   const signal = peer?.signal ?? fixed[0].signal ?? fixed[1].signal
@@ -1224,7 +1274,8 @@ function pruneShields(doc: Doc, pin?: string): Doc {
   if (!doc.cables?.some(c => c.shield_ends?.length)) return doc
   const places = new Set([...doc.connectors, ...doc.topology.nodes, ...doc.splices].map(x => x.id))
   const there = (v: unknown) => v == null || v === '' || places.has(pinConnector(String(v)) ?? String(v))
-  const keep = (e: ShieldEnd) => String(e.to ?? '') !== pin && there(e.to) && (e.at == null || e.at === '' || places.has(String(e.at)))
+  const keep = (e: ShieldEnd) => (pin == null || pinKey(doc, String(e.to ?? '')) !== pin) && there(e.to)
+    && (e.at == null || e.at === '' || places.has(String(e.at)))
   if (doc.cables.every(c => (c.shield_ends ?? []).every(keep))) return doc
   const cables = doc.cables.map(c => {
     if ((c.shield_ends ?? []).every(keep)) return c
@@ -1240,7 +1291,7 @@ export const remove = (doc: Doc, sel: NonNullable<Sel>): Doc =>
 function removeOnly(doc: Doc, sel: NonNullable<Sel>): Doc {
   switch (sel.kind) {
     case 'wire': return { ...doc, wires: doc.wires.filter(w => w.id !== sel.id) }
-    case 'pin': return { ...doc, wires: doc.wires.filter(w => w.from !== sel.id && w.to !== sel.id) }
+    case 'pin': return { ...doc, wires: doc.wires.filter(w => pinKey(doc, w.from) !== sel.id && pinKey(doc, w.to) !== sel.id) }
     case 'segment':
       return { ...doc, topology: { ...doc.topology, segments: doc.topology.segments.filter(s => s.id !== sel.id) } }
     case 'splice':
@@ -1292,7 +1343,7 @@ export function normalize(raw: unknown): Doc {
   const confirmations = list(r.confirmations).map(c => ({ ...c,
     wires: (Array.isArray(c.wires) ? c.wires : c.wires != null ? [c.wires] : []).map(String) })) as Confirmation[]
   const doc: Doc = {
-    kabelschau: formatOf({ devices, bindings, cables: list(r.cables) as Cable[] }),
+    kabelschau: formatOf({ devices, bindings, cables: list(r.cables) as Cable[], styles: list(r.styles) as Style[] }),
     name: String(r.name ?? 'Untitled harness'),
     ...(assembly ? { assembly } : {}),
     styles: list(r.styles) as Style[],

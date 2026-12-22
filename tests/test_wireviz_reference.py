@@ -28,7 +28,7 @@ SRC = os.environ.get("WIREVIZ_SRC")
 wireviz = pytest.importorskip("wireviz.wireviz", reason="needs wireviz==0.4.1") if SRC else None
 pytestmark = pytest.mark.skipif(not SRC, reason="set WIREVIZ_SRC to a WireViz 0.4.1 checkout")
 
-REFUSED = {"ex08.yml": "pin-name", "ex09.yml": "pin-name",          # pins named by letters
+REFUSED = {"ex08.yml": "open-end",                                  # three wires with a loose end
            "ex11.yml": "mate", "ex12.yml": "mate", "ex14.yml": "mate"}  # connectors mated without a wire
 FILES = sorted(Path(SRC).glob("examples/*.yml")) + sorted(Path(SRC).glob("tutorial/*.yml")) if SRC else []
 
@@ -40,19 +40,19 @@ def harness(text: str, folder: Path):
 
 def reference(path: Path) -> set:
     h = harness(path.read_text(encoding="utf-8"), path.parent)
-    return {(cid, str(k.via_port), k.from_name, int(k.from_pin), k.to_name, int(k.to_pin))
+    return {(cid, str(k.via_port), k.from_name, str(k.from_pin), k.to_name, str(k.to_pin))
             for cid, c in h.cables.items() for k in c.connections if k.from_name and k.to_name}
 
 
 def one_ended(h) -> set:
     """The connections WireViz reads with one end only: ``(cable, core, connector, pin)``."""
-    return {(cid, str(k.via_port), k.from_name or k.to_name, int(k.from_pin if k.from_name else k.to_pin))
+    return {(cid, str(k.via_port), k.from_name or k.to_name, str(k.from_pin if k.from_name else k.to_pin))
             for cid, c in h.cables.items() for k in c.connections if not (k.from_name and k.to_name)}
 
 
 def shield_ends(doc: dict) -> set:
     """The ends of shields a design lists as terminated, in the same terms."""
-    return {(c["id"], "s", e["to"].rsplit(".", 1)[0], int(e["to"].rsplit(".", 1)[1]))
+    return {(c["id"], "s", e["to"].rsplit(".", 1)[0], e["to"].rsplit(".", 1)[1])
             for c in doc.get("cables") or [] for e in c.get("shield_ends") or [] if e.get("to")}
 
 
@@ -71,7 +71,7 @@ def test_imports_what_wireviz_reads_or_says_why_not(path):
     got = set()
     for w in r["document"]["wires"]:
         (a, pa), (b, pb) = w["from"].rsplit(".", 1), w["to"].rsplit(".", 1)
-        got.add((w["cable"], str(w.get("core", "s")), a, int(pa), b, int(pb)))
+        got.add((w["cable"], str(w.get("core", "s")), a, pa, b, pb))
     assert got == reference(path)
     assert shield_ends(r["document"]) == one_ended(harness(path.read_text(encoding="utf-8"), path.parent))
 
@@ -81,7 +81,7 @@ EXAMPLES = sorted(Path(__file__).resolve().parents[1].glob("examples/*/harness.y
 
 def joined(doc: dict) -> list:
     d = Design(doc)
-    end = lambda e: (e["connector"], int(e["pin"])) if e["connector"] else (e["key"], 1)   # noqa: E731
+    end = lambda e: (e["connector"], e["pin"]) if e["connector"] else (e["key"], "1")   # noqa: E731
     return sorted(tuple(sorted((end(w["_from"]), end(w["_to"])))) for w in d.wires)
 
 
@@ -92,7 +92,7 @@ def test_wireviz_reads_what_is_written(path):
     doc = detect(text)["data"] if path.name == "harness.yaml" else import_wireviz(text, path.stem)["document"]
     r = export_wireviz(doc)
     h = harness(r["text"], path.parent)
-    got = sorted(tuple(sorted(((k.from_name, int(k.from_pin)), (k.to_name, int(k.to_pin)))))
+    got = sorted(tuple(sorted(((k.from_name, str(k.from_pin)), (k.to_name, str(k.to_pin)))))
                  for c in h.cables.values() for k in c.connections if k.from_name and k.to_name)
     assert got == joined(doc)
     assert one_ended(h) == shield_ends(doc)

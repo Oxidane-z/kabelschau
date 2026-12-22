@@ -33,18 +33,20 @@ from .reader import section_keys
 
 FORMAT_VERSION = 2
 BOARD_FORMAT_VERSION = 3        # format 2 with devices (boards) and the bindings of their connectors
-END_FORMAT_VERSION = 4          # format 3 with the ends of a cable's shield
+END_FORMAT_VERSION = 4          # format 3 with what it would drop: shield ends, pin names
 LABEL_KINDS = ("flag", "sleeve", "wrap")
 WIRE_LABEL_AT_MM = 20.0        # where a label on a wire end sits when the design does not say
 
 
 def format_version(doc: dict) -> int:
     """The lowest format that holds everything ``doc`` says: 4 when a cable lists the ends of its
-    shield, else 3 when it records boards, else 2. An older Kabelschau refuses a version it does
-    not know, rather than reading the file without what it cannot hold."""
+    shield or a connector model names its pins, else 3 when it records boards, else 2. An older
+    Kabelschau refuses a version it does not know, rather than reading the file without what it
+    cannot hold."""
     doc = doc if isinstance(doc, dict) else {}
-    cables = doc.get("cables") if isinstance(doc.get("cables"), list) else []
-    if any(isinstance(c, dict) and c.get("shield_ends") not in (None, [], "") for c in cables):
+    listed = lambda key, field: any(isinstance(x, dict) and x.get(field) not in (None, [], "")   # noqa: E731
+                                    for x in (doc.get(key) if isinstance(doc.get(key), list) else []))
+    if listed("cables", "shield_ends") or listed("styles", "pins"):
         return END_FORMAT_VERSION
     return BOARD_FORMAT_VERSION if doc.get("devices") or doc.get("bindings") else FORMAT_VERSION
 
@@ -273,8 +275,8 @@ class Design:
                         "expected 'kabelschau: %d' at the top of the file (found %r)" % (need, v))
         elif need == END_FORMAT_VERSION and v != END_FORMAT_VERSION:
             self._issue("warning", "format-version", "",
-                        "the ends of a cable's shield are format 4: write 'kabelschau: 4', so that an older "
-                        "Kabelschau refuses the file instead of dropping them")
+                        "the ends of a cable's shield and the names of pins are format 4: write 'kabelschau: 4', "
+                        "so that an older Kabelschau refuses the file instead of dropping them")
         elif need == BOARD_FORMAT_VERSION and v == FORMAT_VERSION:
             self._issue("warning", "format-version", "",
                         "devices and bindings are format 3: write 'kabelschau: 3', so that an older Kabelschau "
@@ -287,7 +289,8 @@ class Design:
             elif str(sid) in self.styles:
                 self._issue("error", "duplicate-id", sid, "duplicate style id")
             else:
-                self.styles[str(sid)] = dict(s, _terminals=self._parse_terminals(s, str(sid)))
+                self.styles[str(sid)] = dict(s, _terminals=self._parse_terminals(s, str(sid)),
+                                             _pins=self._parse_pin_names(s, str(sid)))
 
         taken: dict = {}
         for c in self._items(doc.get("connectors"), "connectors"):
@@ -762,9 +765,16 @@ class Design:
                         "%r is neither a splice nor a CONNECTOR.PIN reference%s" % (text, hint))
             return None
         cid, pin = text.rsplit(".", 1)
+        found = self.cavities(cid, pin) if cid in self.connectors else []
+        if len(found) > 1:
+            self._issue("error", "ambiguous-pin", wid, "%r could be cavity %s of %s: the name is given to more than "
+                        "one; name the cavity by its number" % (text, " or ".join(map(str, found)), cid))
+            return None
         pin = self.cavity(cid, pin)
         if cid not in self.connectors or pin == "":
-            self._issue("error", "bad-endpoint", wid, "%r does not name a pin of a known connector" % text)
+            names = self._names(cid) if cid in self.connectors else []
+            self._issue("error", "bad-endpoint", wid, "%r does not name a pin of a known connector%s" % (
+                text, " (the pins of %s are %s)" % (cid, ", ".join(names)) if names else ""))
             return None
         count = self.pincount(cid)
         if count and _NUMBER.fullmatch(pin) and not 1 <= int(pin) <= count:
@@ -1000,16 +1010,78 @@ class Design:
         it. Every harness pin is resolved here, at a wire end or in a binding, before pins are counted,
         compared or checked against the pin count, so that a cavity cannot take wires under two names
         unseen. Board pins are not: KiCad pad numbers ``01``, ``1`` and ``A1`` stay three pins, which
-        meet the harness only where a binding maps them."""
+        meet the harness only where a binding maps them.
+
+        A connector whose model names its pins (``pins: [T, R, S]``, cavity 1 first) has a cavity for
+        each name: ``T`` and ``1`` are one cavity, kept as ``T``. A name it does not have is no cavity
+        (""), and nor is one its model gives to several cavities: ``cavities`` lists them, so that a
+        wire end is not put in the first of them unseen."""
         text = str(pin).strip()
-        return str(int(text)) if _NUMBER.fullmatch(text) else text
+        names = self._names(connector_id)
+        if not names:
+            return str(int(text)) if _NUMBER.fullmatch(text) else text
+        found = self.cavities(connector_id, text)
+        if len(found) != 1:
+            return ""
+        return names[found[0] - 1] if found[0] <= len(names) else str(found[0])
+
+    def cavities(self, connector_id: str, pin) -> list:
+        """The cavities, by number, that ``pin`` can name on harness connector ``connector_id``: the
+        one its model names so, and the one of its number. One, as a rule; none for a name the
+        connector does not have; several where its model lists a name twice (``bad-pins``)."""
+        text = str(pin).strip()
+        names = self._names(connector_id)
+        num = int(text) if _NUMBER.fullmatch(text) else None
+        same = lambda n: n == text or (num is not None and bool(_NUMBER.fullmatch(n)) and int(n) == num)  # noqa: E731
+        found = [i + 1 for i, n in enumerate(names) if same(n)]
+        if num is not None and num >= 1 and num not in found:
+            found.append(num)
+        return found
+
+    def pin_names(self, connector_id: str) -> list:
+        """The cavities of a harness connector in order, as their pins are written: the names its
+        model gives them, else their numbers (``["T", "R", "S"]``, ``["1", "2", "3"]``)."""
+        names = self._names(connector_id)
+        return [names[i] if i < len(names) else str(i + 1) for i in range(max(self.pincount(connector_id), len(names)))]
+
+    def _names(self, connector_id: str) -> list:
+        c = self.connectors.get(connector_id) or {}
+        return (self.styles.get(str(c.get("style"))) or {}).get("_pins") or []
+
+    def _parse_pin_names(self, style: dict, sid: str) -> list:
+        """A model's ``pins``: the name of each cavity, cavity 1 first. A name is text without a dot or
+        a space; one that is a number is the number of its own cavity, so that a pin written as a
+        number means one cavity whichever way it is read."""
+        raw = style.get("pins")
+        if raw in (None, []):
+            return []
+        if not isinstance(raw, list):
+            self._issue("error", "bad-pins", sid, "pins lists the name of each cavity, cavity 1 first, such as [T, R, S]")
+            return []
+        names, seen = [str(p).strip() if p is not None else "" for p in raw], {}
+        for i, n in enumerate(names, 1):
+            key = str(int(n)) if _NUMBER.fullmatch(n) else n
+            if n == "" or "." in n or re.search(r"\s", n):
+                self._issue("error", "bad-pins", sid, "pin %d is named %r: a pin name is text without a dot or a space"
+                            % (i, n))
+            elif _NUMBER.fullmatch(n) and int(n) != i:
+                self._issue("error", "bad-pins", sid, "cavity %d is named %s, which is the number of cavity %s: a "
+                            "number names the cavity of that number" % (i, n, int(n)))
+            elif key in seen:
+                self._issue("error", "bad-pins", sid, "the name %s is given to cavities %d and %d" % (n, seen[key], i))
+            seen.setdefault(key, i)
+        count = _num(style.get("pincount"))
+        if count is not None and count < len(names):
+            self._issue("error", "bad-pins", sid, "%d pins are named, and the model has %d" % (len(names), int(count)))
+        return names
 
     def pincount(self, connector_id: str) -> int:
-        """The connector's pin count (its own ``pincount``, else its style's), or 0 if unknown."""
+        """The connector's pin count (its own ``pincount``, else its style's, else the number of pins
+        its style names), or 0 if unknown."""
         c = self.connectors.get(connector_id) or {}
         style = self.styles.get(str(c.get("style"))) or {}
         try:
-            return int(c.get("pincount") or style.get("pincount") or 0)
+            return int(c.get("pincount") or style.get("pincount") or len(style.get("_pins") or []) or 0)
         except (TypeError, ValueError):
             return 0
 
@@ -1468,7 +1540,7 @@ class Design:
             model = str(style.get("model") or c.get("model") or "%d-pin connector" % self.pincount(cid))
             add("connector", model, 1, maker=style.get("maker") or "", part=style.get("part") or "",
                 note="pre-built cable assembly, counted per end" if style.get("prebuilt") else "", ref=cid)
-            empty = max(0, self.pincount(cid) - sum(1 for p in populated[cid] if _NUMBER.fullmatch(p)))
+            empty = len(set(self.pin_names(cid)) - set(populated[cid]))
             if style.get("plug") and empty and not style.get("prebuilt"):
                 add("cavity plug", style["plug"], empty, maker=style.get("maker") or "", ref=cid)
         for pin, t in self.pin_terminals().items():      # one terminal to a pin, however many wires
@@ -1531,9 +1603,9 @@ class Design:
                 rows.append({"net": net["name"], "from": pins[0], "to": "", "expect": "open"})
         populated = self.populated()
         for cid in self.connectors:
-            for i in range(1, self.pincount(cid) + 1):
-                if str(i) not in populated[cid]:
-                    rows.append({"net": "", "from": "%s.%d" % (cid, i), "to": "", "expect": "open"})
+            for pin in self.pin_names(cid):
+                if pin not in populated[cid]:
+                    rows.append({"net": "", "from": "%s.%s" % (cid, pin), "to": "", "expect": "open"})
         return rows
 
     def report(self) -> dict:

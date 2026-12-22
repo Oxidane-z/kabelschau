@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from 'react'
 import {
   type Curve, type Doc, type Pos, type Report, type Sel, type Wire,
   PANEL_HEAD, PANEL_W, ROW, THROAT, bezier, bodyOf, center, exitDir, exitOf, imageBox, housings, pairMates, panelBox, panelPos, pinRadius, pinSpacing,
-  pinLocal, pinWorld, pinsOf, pinConnector, segPath, shieldEnds, styleOf, throat, turns, wireCss,
+  pinKey, pinLocal, pinWorld, pinsOf, pinConnector, segPath, shieldEnds, styleOf, throat, turns, wireCss,
   addNode, addSegment, addWire, joinLooseParts, move, moveBy, segFold, setFold, freeFold, FOLD_R, labelTarget, patchLabel,
 } from './doc'
 import { LANE, crossings, distances, joinRuns, offsetPath, sleeveHits, stretch, upperParts } from './routing'
@@ -88,11 +88,13 @@ export function Canvas({ unscaled, doc, report, loading, sel, setSel, multi, set
     return [(e.clientX - r.left - view.tx) / view.k, (e.clientY - r.top - view.ty) / view.k]
   }
 
+  // by the cavity each end is on, as the engine counts them: J1.01 and J1.1 are one pin, and so are
+  // J1.C and J1.3 on a model that names pin 3 C
   const wiresAt = useMemo(() => {
     const m = new Map<string, Wire[]>()
-    for (const w of doc.wires) for (const end of [w.from, w.to]) m.set(end, [...(m.get(end) ?? []), w])
+    for (const w of doc.wires) for (const end of [w.from, w.to]) { const k = pinKey(doc, end); m.set(k, [...(m.get(k) ?? []), w]) }
     return m
-  }, [doc.wires])
+  }, [doc.wires, doc.styles, doc.connectors, doc.splices])
   /** The shields terminated on each pin at one end only: no wire is drawn for them. */
   const shieldsAt = shieldEnds(doc)
 
@@ -117,7 +119,7 @@ export function Canvas({ unscaled, doc, report, loading, sel, setSel, multi, set
       list = doc.wires.filter(w => pinConnector(w.from) === sel.id || pinConnector(w.to) === sel.id)
     }
     for (const w of list) {
-      wires.add(w.id); pins.add(w.from); pins.add(w.to)
+      wires.add(w.id); pins.add(pinKey(doc, w.from)); pins.add(pinKey(doc, w.to))
       for (const s of report?.routes[w.id] ?? []) segs.add(s)
     }
     return { pins, segs, wires }
@@ -864,7 +866,7 @@ export function Canvas({ unscaled, doc, report, loading, sel, setSel, multi, set
                 const ws = wiresAt.get(key) ?? [], shields = shieldsAt.get(key) ?? []
                 const [cx, ry] = cell.get(pin)!
                 // a shield on the pin is named, as W1.s: it ends here, and goes nowhere else
-                const peers = [...ws.map(w => (w.from === key ? w.to : w.from)), ...shields].join(' ')
+                const peers = [...ws.map(w => (pinKey(doc, w.from) === key ? w.to : w.from)), ...shields].join(' ')
                 const signal = ws.find(w => w.signal)?.signal ?? ''
                 const cls = `pin${is('pin', key) ? ' selected' : ''}${hot.pins.has(key) ? ' hot' : ''}${ws.length || shields.length ? '' : ' free'}${tgt(key)}`
                 return (

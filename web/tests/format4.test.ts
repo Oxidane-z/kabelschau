@@ -1,6 +1,9 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { formatOf, normalize, pinsOf, remove, shieldEnds } from '../src/doc'
+import {
+  type Doc, REVERSED, STRAIGHT, cavitiesOf, cavityOf, formatOf, mapPins, mappingOf, normalize, pinKey, pinWorld, pinsOf,
+  remove, shieldEnds,
+} from '../src/doc'
 import { detectText } from '../src/fileFormat'
 import { commitDoc, projectOf, undoDoc } from '../src/project'
 import { archiveFiles, draftOf, fromDraft, fromYaml, toYaml } from '../src/store'
@@ -54,5 +57,55 @@ describe('the ends of a cable shield (format 4)', () => {
     const old = fromYaml(text.replace('kabelschau: 4', 'kabelschau: 2'))
     expect(old.kabelschau).toBe(4)
     expect(formatOf({ cables: [{ id: 'W1', shield_ends: [] }] })).toBe(2)
+  })
+})
+
+/** K, a 3.5 mm plug whose model names its pins T, R, S, and B, a numbered 3-pin connector. */
+const lettered = (wires: [string, string][], pins = ['T', 'R', 'S']): Doc => normalize({
+  kabelschau: 4, name: 'plug',
+  styles: [{ id: 'trs', model: '3.5 mm plug', pins }, { id: 'h3', pincount: 3 }],
+  connectors: [{ id: 'K', style: 'trs', pos: [0, 0] }, { id: 'B', style: 'h3', pos: [400, 0] }],
+  topology: { segments: [{ id: 'S1', between: ['K', 'B'], length_mm: 200 }] },
+  wires: wires.map(([from, to], i) => ({ id: `W${i + 1}`, from, to })),
+})
+
+describe('pins named by their model (format 4)', () => {
+  it('a name and its number are one cavity, kept by the name, as the engine keeps it', () => {
+    const d = lettered([['K.T', 'B.1'], ['K.2', 'B.02']])
+    const k = d.connectors[0]
+    expect(cavitiesOf(d, k, 'T')).toEqual([1])
+    expect([cavityOf(d, k, 'R'), cavityOf(d, k, '02'), cavityOf(d, k, 'X')]).toEqual(['R', 'R', ''])
+    expect([pinKey(d, 'K.2'), pinKey(d, 'B.02'), pinKey(d, 'K.X')]).toEqual(['K.R', 'B.2', 'K.X'])
+    expect(pinsOf(d, k)).toEqual(['T', 'R', 'S'])                  // no pin '2' beside R
+    expect(pinsOf(d, d.connectors[1])).toEqual(['1', '2', '3'])    // nor '02' beside 2
+    expect(pinWorld(d, 'K.2')).toEqual(pinWorld(d, 'K.R'))
+    expect(d.kabelschau).toBe(4)
+    const saved = toYaml(d)
+    expect(saved.startsWith('kabelschau: 4\n')).toBe(true)
+    expect(saved).toContain('pins: [T, R, S]')
+    expect(fromYaml(saved)).toEqual(d)
+    expect(fromDraft(draftOf(d))).toEqual(d)
+    const [file] = archiveFiles([d])
+    expect(fromYaml(file.text)).toEqual(d)
+    // undo takes the names away with the rest, and the format back with them
+    const p = undoDoc(commitDoc(projectOf([['h', lettered([['K.1', 'B.1']], [])]]), d))
+    expect(p.hists.h.doc.kabelschau).toBe(2)
+    expect(p.hists.h.doc.styles[0].pins).toEqual([])
+  })
+
+  it('a name given twice names neither of its cavities', () => {
+    const d = lettered([['K.T', 'B.1']], ['T', 'R', 'T'])
+    expect(cavitiesOf(d, d.connectors[0], 'T')).toEqual([1, 3])
+    expect(cavityOf(d, d.connectors[0], 'T')).toBe('')
+    expect(pinKey(d, 'K.T')).toBe('K.T')                           // left as written, for the engine to refuse
+  })
+
+  it('wiring pin to pin follows the cavities, by their names', () => {
+    const [d] = mapPins(lettered([]), 'K', 'B', REVERSED)
+    expect(d.wires.map(w => [w.from, w.to])).toEqual([['K.T', 'B.3'], ['K.R', 'B.2'], ['K.S', 'B.1']])
+    expect(mappingOf(d, 'K', 'B')).toBe('reversed')
+    expect(mappingOf(lettered([['K.1', 'B.1'], ['K.R', 'B.2'], ['K.3', 'B.3']]), 'K', 'B')).toBe(STRAIGHT.key)
+    // deleting a pin takes the wires on it however their ends are written
+    expect(remove(lettered([['K.1', 'B.1'], ['K.T', 'B.2']]), { kind: 'pin', id: 'K.T' }).wires).toEqual([])
   })
 })

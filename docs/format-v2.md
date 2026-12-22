@@ -146,8 +146,9 @@ order. It then takes the shortest path from each to the next.
 pin beyond the connector's `pincount` is an error. A number is a cavity however it is written:
 `J1.01`, `J1.001` and `J1.1` are cavity 1, so wires there count as sharing it (a double crimp, a
 crowded pin, one terminal), and the cut list, test table and bill of materials name it `J1.1`. A
-name is kept as written: `J1.A1` and `J1.A01` are two pins. Harness pins in a binding are read the
-same way.
+name is kept as written: `J1.A1` and `J1.A01` are two pins. A style can name its cavities in order
+(`pins: [T, R, S]`, format 4, below); on such a connector a name and its number are one cavity. Harness
+pins in a binding are read the same way.
 
 **One signal to several places** can be built two ways, and they are different things to make:
 
@@ -572,11 +573,12 @@ the harness with the wires of its path lit.
 ## Format 4: what a format 3 reader would drop
 
 A design is written `kabelschau: 4` when it says something an older Kabelschau would read past
-without a word, losing what it means: today, the ends of a cable's shield. Everything else is as in
-format 3. A design without it is still written as format 2 or 3, so an older Kabelschau opens it; a
-format 4 file it refuses (an unknown version). Formats 2 and 3 stay readable, and a file opened in
-one of them is saved in it again unless something of format 4 is added. A file that lists the ends
-of a shield under an older number opens with the warning `format-version`, and is saved as 4.
+without a word, losing what it means: today, the ends of a cable's shield and the names a style gives
+its pins. Everything else is as in format 3. A design without them is still written as format 2 or 3,
+so an older Kabelschau opens it; a format 4 file it refuses (an unknown version). Formats 2 and 3 stay
+readable, and a file opened in one of them is saved in it again unless something of format 4 is
+added. A file that has either under an older number opens with the warning `format-version`, and is
+saved as 4.
 
 ### The ends of a cable's shield
 
@@ -612,6 +614,32 @@ nor `at`, or a value of `insulated` that is not true or false; two ends at one n
 ends, or two terminated ends (write the shield as a wire of the cable instead). A `to` that names no
 pin or splice is `bad-endpoint` or `pin-out-of-range`, as for a wire; an `at` that names no node is
 `unknown-node`. Warning `shield-off-end`: an end at a node where none of the cable's wires ends.
+
+### Pins named by their model
+
+A housing that names its pins (a phone plug's tip, ring and sleeve; the rows of a DIN 41612 header)
+lists the names in its style, cavity 1 first:
+
+```yaml
+styles:
+  - { id: trs, model: 3.5 mm plug, pins: [T, R, S] }      # pincount 3, from the names
+  - { id: f48, model: F48, pincount: 48, pins: [z2, b2, d2, z4] }   # cavities 5 to 48 by number
+wires:
+  - { id: W1, from: K.T, to: X.1 }      # K.T and K.1 are one cavity
+```
+
+A wire end names a cavity by its name or by its number: on a connector of style `trs`, `K.T` and
+`K.1` are one cavity, so two wires there are a double crimp, and the cut list, test table, wire ends
+and bill of materials name it `K.T`. Cavities past the names are named by their number. Without
+`pins`, nothing changes: numbers are cavities and other names are pins of their own, as above. The
+cavity plugs, the open rows of the test table and the drawing's pin tables go through the cavities
+by their names.
+
+Errors: `bad-pins` on the style for a list that is not a list of names, a name that is empty or has
+a dot or a space, a name that is a number other than its own cavity's (`pins: [T, 1]`), a name given
+to two cavities, or more names than `pincount`. `ambiguous-pin` on a wire whose end names a pin its
+style gives to two cavities: the end names neither, and the error says which cavities it could be.
+An end that names no cavity is `bad-endpoint`, which lists the style's names.
 
 ## Not in the format yet
 

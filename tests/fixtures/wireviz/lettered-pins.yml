@@ -1,0 +1,10 @@
+# A phone plug whose pins are named Tip, Ring and Sleeve, wired to a numbered header, with the cable's
+# shield on the sleeve (written for Kabelschau's tests).
+connectors:
+  Key: {type: Phone Connector, pins: [T, R, S], pinlabels: [Dot, Dash, Ground]}
+  X: {pincount: 3}
+cables:
+  W1: {wirecount: 3, length: 0.2, shield: true}
+connections:
+  - [{Key: [S, R, T]}, {W1: [1, 2, 3]}, {X: [1, 2, 3]}]
+  - [{Key: S}, {W1: s}]

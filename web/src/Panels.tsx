@@ -7,7 +7,7 @@ import {
   type Align, type Doc, type Issue, type Label, type Report, type Rewiring, type Sel, type Wire,
   LABEL_KINDS, addLabel, labelWireEnds, patchLabel, removeLabel,
   WIRE_COLORS, joinLooseParts, drawnRatio, exitOf, rotate, addSplice, rewire, mappingOf, mappingsFor, pairMates, setFold, setPair, wiresBetween, patchCable, patchConnector, patchSegment, patchSplice, patchWire,
-  fitting, mateOf, pinConnector, pinCount, pinsOf, remove, shieldEnds, wireCss,
+  fitting, mateOf, pinConnector, pinCount, pinKey, pinsOf, remove, shieldEnds, wireCss,
 } from './doc'
 import { confirmFinding, confirmable, withdraw } from './release'
 
@@ -211,14 +211,15 @@ function RewirePreview({ plan, from, to, onApply, onCancel }: { plan: Rewiring; 
 function PinGrid({ doc, id, commit, setSel, sel }: Common & { id: string; sel: Sel }) {
   const k = doc.connectors.find(c => c.id === id)!
   const [picking, setPicking] = useState<string | null>(null)
+  const on = (w: Wire, key: string) => pinKey(doc, w.from) === key || pinKey(doc, w.to) === key
   const set = (key: string, p: Partial<Wire>) =>
-    commit(doc.wires.filter(w => w.from === key || w.to === key).reduce((d, w) => patchWire(d, w.id, p), doc))
+    commit(doc.wires.filter(w => on(w, key)).reduce((d, w) => patchWire(d, w.id, p), doc))
   return (
     <div className="pingrid">
       {pinsOf(doc, k).map(pin => {
         const key = `${id}.${pin}`
-        const ws = doc.wires.filter(w => w.from === key || w.to === key)
-        const peers = [...ws.map(w => (w.from === key ? w.to : w.from)), ...shieldEnds(doc).get(key) ?? []].join(', ')
+        const ws = doc.wires.filter(w => on(w, key))
+        const peers = [...ws.map(w => (pinKey(doc, w.from) === key ? w.to : w.from)), ...shieldEnds(doc).get(key) ?? []].join(', ')
         return (
           <div key={key} className={`pinrow${sel?.kind === 'pin' && sel.id === key ? ' active' : ''}${peers ? '' : ' free'}`}>
             <button className="pinno" tabIndex={-1} onClick={() => setSel({ kind: 'pin', id: key })} title={`Select pin ${pin}`}>{pin}</button>
@@ -428,7 +429,7 @@ export function Inspector({ doc, sel, multi, report, commit, setSel, say, onAlig
   }
 
   if (sel.kind === 'pin') {
-    const wires = doc.wires.filter(w => w.from === sel.id || w.to === sel.id), shields = shieldEnds(doc).get(sel.id) ?? []
+    const wires = doc.wires.filter(w => pinKey(doc, w.from) === sel.id || pinKey(doc, w.to) === sel.id), shields = shieldEnds(doc).get(sel.id) ?? []
     return (
       <aside className="inspector">
         <h3>Pin {sel.id}</h3>

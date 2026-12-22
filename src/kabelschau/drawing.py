@@ -188,7 +188,8 @@ def _face(d, cid, x, y, width):
     its wire and crossed where it stays empty. Nominal: the format does not hold the housing's
     shape, so the row says which cavity takes which wire, not how the housing looks. Returns
     ``(svg, height)``; nothing for a connector with no numbered pins."""
-    n = d.pincount(cid)
+    names = d.pin_names(cid)
+    n = len(names)
     if n < 1:
         return "", 0
     per = min(n, max(1, int((width - 96) // 13)))            # cavities to a line
@@ -196,29 +197,25 @@ def _face(d, cid, x, y, width):
     out = [_t(x, y + 12, "CAVITIES", 8, weight=600, fill=GREY), _t(x, y + 22, "pin 1 first", 7, fill=GREY)]
     held = d.populated().get(cid, [])                 # a shield terminated there fills it too
     for i in range(n):
-        key = "%s.%d" % (cid, i + 1)
+        key = "%s.%s" % (cid, names[i])
         ws = [w for w in d.wires if key in (w["_from"]["key"], w["_to"]["key"])]
         cx, cy = x + 92 + (i % per) * cell, y + 3 + (i // per) * (cell + 9)
         css = _css(ws[0].get("color")) if ws else None
         out.append('<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" fill="%s" stroke="%s" stroke-width="%s"/>'
                    % (cx, cy, cell - 2, cell - 2, css or "#fff", INK, "1.8" if i == 0 else "0.8"))
-        if not ws and str(i + 1) not in held:
+        if not ws and names[i] not in held:
             out.append('<path d="M%.1f,%.1f l%.1f,%.1f m0,%.1f l%.1f,%.1f" stroke="%s" stroke-width="0.6"/>'
                        % (cx, cy, cell - 2, cell - 2, -(cell - 2), -(cell - 2), cell - 2, GREY))
-        out.append(_t(cx + (cell - 2) / 2, cy + cell + 5, str(i + 1), 7, "middle", 700 if i == 0 else 400, family=MONO))
+        out.append(_t(cx + (cell - 2) / 2, cy + cell + 5, names[i], 7, "middle", 700 if i == 0 else 400, family=MONO))
     rows = (n - 1) // per + 1
     return "".join(out), rows * (cell + 9) + 6
 
 
 def _pins(d, cid):
-    """Pin names of a connector, in order: 1..pincount, then any named pins that wires use."""
-    used = []
-    for w in d.wires:
-        for ep in (w["_from"], w["_to"]):
-            if ep["connector"] == cid and ep["pin"] not in used:
-                used.append(ep["pin"])
-    numbered = [str(i) for i in range(1, d.pincount(cid) + 1)]
-    return numbered + [p for p in used if p not in numbered]
+    """Pin names of a connector, in order: its cavities (by name, else number), then any other named
+    pins that wires use."""
+    numbered = d.pin_names(cid)
+    return numbered + [p for p in d.populated()[cid] if p not in numbered]
 
 
 # ---- the sheet ---------------------------------------------------------------------------------

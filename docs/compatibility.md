@@ -66,15 +66,17 @@ git clone --branch v0.4.1 --depth 1 https://github.com/wireviz/WireViz <dir>
 WIREVIZ_SRC=<dir> pytest tests/test_wireviz_reference.py
 ```
 
-19 of the 24 files import with exactly the connections WireViz reads: every wire with its cable,
-core, and the connector and pin at each end, and every shield connected at one end with that end.
-The other 5 are refused: two name pins by letters, and three mate connectors without a wire.
+20 of the 24 files import with exactly the connections WireViz reads: every wire with its cable,
+core, and the connector and pin at each end (by the pin's name where the connector names its pins),
+and every shield connected at one end with that end. The other 4 are refused: one has wires connected
+at one end only, and three mate connectors without a wire.
 
 ### How a WireViz harness becomes a design
 
 | WireViz | Kabelschau |
 | --- | --- |
 | A connector (a template) | A style with the template's name: `type, subtype` as its model, `manufacturer` and `mpn` as its maker and part, its pin count, and `pinlabels` as the style's pin names (`signals`) |
+| `pins` with names (`[T, R, S]`, `[z2, b2, ...]`) | The style's `pins`, in their order (format 4): wires end on the pins by those names. Pins that are all numbers are cavities by number, as before |
 | A connector used in a connection, also `T.NAME` and auto-numbered `T.` | A connector of that style. A template used several times gives several connectors with one style |
 | A connector that is defined but in no connection | Not imported (WireViz does not draw it either); warning `unused-definition` |
 | A cable | A run (segment) named after it, with the cable's length in mm (from m, cm, mm, in or ft). A length of 0 or none is unknown. Plus a `cables` entry with what it is bought as: its type, shield, maker, part and `cores` (its `wirecount`, though a wire is connected at neither end); a bundle has no entry |
@@ -92,8 +94,8 @@ The other 5 are refused: two name pins by letters, and three mate connectors wit
 
 ### What is refused (errors)
 
-- `pin-name`: pins named other than 1, 2, 3, such as `A`, `T`, `z2`. Kabelschau numbers its pins,
-  and renumbering them would send a crimp to the wrong cavity.
+- `pin-name`: a pin name Kabelschau cannot keep: one with a dot or a space, or, among named pins, a
+  number other than its own place (`pins: [B, 1]`), which would send a crimp to the wrong cavity.
 - `mate`: mating arrows (`-->`, `==>`, `<=>`). Connectors joined without a wire are not in the format.
 - `loops`: jumpers between pins of one connector.
 - `open-end`: a wire connected at one end only.
@@ -153,7 +155,7 @@ size is written with it and reads back with it.
 
 | Kabelschau | WireViz |
 | --- | --- |
-| A connector | A connector of its id: its model as `type`, the style's maker and part as `manufacturer` and `mpn`, its pin count |
+| A connector | A connector of its id: its model as `type`, the style's maker and part as `manufacturer` and `mpn`, its pin count, or its style's pin names as `pins` (with numbers for the cavities past them); wires end on the pins by name |
 | The style's `signals`, and each wire's `signal` | `pinlabels`: a pin's label is its model's signal, else the signal of the wires at it; read back, a wire whose two pins agree gets the signal again |
 | A cable in `cables` | A cable of its id: `type`, `manufacturer`, `mpn`, `shield`, `cores` as its `wirecount` (or its highest core, if more); its wires' gauge (`24 AWG`, `0.5 mm2`), colours (`GN/YE` becomes `GNYE`, `#ff8000` stays), labels and the length of their run in metres |
 | A wire's `core` | The wire number in the cable; `core: s` is the shield, `s` in the connection |
@@ -170,8 +172,9 @@ cables: each WireViz cable is one run with one length), `not-written` (with the 
 seals, mating parts, coverings, labels, allowance, a wire's extra length, revision, author, date,
 fields and sections of your own), `length` (a cable whose wires run different lengths, or 0 mm, which
 WireViz takes for no length), `gauge` (a cable written with the size chosen for it), `colour`, `signal`,
-`renamed` (a cable named like a connector, or with a `.` in its name), and `pin-name`, `cable-ends`
-and `loopback` for what WireViz reads but Kabelschau's reader refuses. A design with errors is not
+`renamed` (a cable named like a connector, or with a `.` in its name), `pin-name` (a wire end on a
+pin its connector's model does not name, written after the model's pins; read back, it is a cavity
+of its own), and `cable-ends` and `loopback` for what WireViz reads but Kabelschau's reader refuses. A design with errors is not
 written (`design-errors`), nor one with a cable of several sizes and no size chosen (`mixed-gauge`).
 
 `tests/test_wireviz_export.py` writes every example and reads it back with the same connections,

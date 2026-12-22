@@ -46,3 +46,15 @@ test('a shield connected at one end is that end of the shield, on its pin, and n
   await expect(page.locator('g.pin-dot[data-pin="A.3"]')).toHaveClass(/\bshield\b/)
   expect(await save(page)).toBe(text)
 })
+
+test('pins named by letters are drawn by their names, each wire on its cavity, and saved as they were', async ({ page }) => {
+  await open(page, 'wireviz/lettered-pins.yml', 'lettered-pins')
+  await expect(page.locator('g.pin-dot[data-pin^="Key."]')).toHaveCount(3)
+  for (const pin of ['T', 'R', 'S']) await expect(page.locator(`g.pin-dot[data-pin="Key.${pin}"]`)).not.toHaveClass(/\bfree\b/)
+  await expect(page.locator('g[data-wire]')).toHaveCount(3)
+  await page.getByRole('button', { name: 'Pin tables' }).click()
+  await expect(page.locator('g.pin[data-pin="Key.S"] .pin-peer')).toHaveText('X.1 W1.s')
+  const text = await save(page)
+  expect(text).toContain('pins: [T, R, S]')
+  expect(text).toContain('from: Key.S, to: X.1')
+})

@@ -11,6 +11,7 @@ import sexprSource from '../../src/kabelschau/sexpr.py?raw'
 import kicadSource from '../../src/kabelschau/kicad.py?raw'
 import systemSource from '../../src/kabelschau/system.py?raw'
 import rulesSource from '../../src/kabelschau/rules.py?raw'
+import ercSource from '../../src/kabelschau/erc.py?raw'
 import fieldsSource from '../../src/kabelschau/fields.json?raw'
 import pyodidePackage from 'pyodide/package.json'
 
@@ -32,7 +33,7 @@ const ready = (async () => {
   py.FS.mkdir('kabelschau')
   for (const [file, source] of Object.entries({ __init__: '', design: designSource, model: modelSource,
     convert: convertSource, assembly: assemblySource, wireviz: wirevizSource, reader: readerSource,
-    sexpr: sexprSource, kicad: kicadSource, system: systemSource, rules: rulesSource })) py.FS.writeFile(`kabelschau/${file}.py`, source)
+    sexpr: sexprSource, kicad: kicadSource, system: systemSource, rules: rulesSource, erc: ercSource })) py.FS.writeFile(`kabelschau/${file}.py`, source)
   py.FS.writeFile('kabelschau/fields.json', fieldsSource)
   py.runPython(`
 from kabelschau.design import Design

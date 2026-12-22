@@ -28,7 +28,7 @@ import heapq
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import rules
+from . import erc, rules
 from .reader import section_keys
 
 FORMAT_VERSION = 2
@@ -352,6 +352,8 @@ class Design:
         self._check_labels()
         self._check_wires()
         self._check_boards()
+        for where, message in erc.problems(self):
+            self._issue("warning", "bad-pin-data", where, message)
         self._check_keys(doc, topo)
         self.risks = rules.check(self)
         self.confirmations = rules.settle(self, doc.get("confirmations"))

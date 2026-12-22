@@ -250,6 +250,21 @@ in one step.
   what the harness is checked against until you say so. No wire is ever removed. When every
   difference of a board is taken, the board's files become the record's source. A board the same as
   its record shows no difference.
+- **What it does to each wire.** Under a difference that wires meet, each of those wires is shown
+  end by end, followed along the bindings: the harness pin, the board pin it meets, and that pin's
+  net as recorded and on the board now; with **Re-pin the harness to follow**, the pin it moves to.
+  Beside it, what the wire then faces: whether its net joins a ground and a supply, or names that do
+  not match (the checks in [the format](format-v2.md#what-a-net-is-given-as-and-whether-that-agrees)).
+  Kept, the record stays and the design is checked against it, so the checks do not say the
+  harness fits the revised board; the dialog says what the revised board means for the wire as
+  wired, and comparing again shows the same. Taken without moving a wire, the checks report each
+  wire that now joins a ground and a supply, on every check, until it is re-pinned: comparing again
+  shows no difference, because the record is the board now, but the problem stays.
+- **Following a board.** **Re-pin the harness to follow** is offered only where each net moved to
+  exactly one pin, no two nets moved onto one pin, every pin it moves is bound to the harness
+  connector, and no wire is already on a pin a wire moves to. It moves only the wire ends, and
+  nothing else of any wire: ids, colours, gauges, signals, lengths, terminals and labels stay. The
+  whole update is one step, which one undo takes back.
 - **Changing your mind.** Choosing another board or connector compares again, and forgets every
   difference you chose to take or keep: those were choices about the other comparison. **Apply**
   waits for the new one. An update that is still being worked out when you close the dialog is
@@ -293,6 +308,11 @@ kicad.board_harness(spec, styles)             # {format: "kabelschau-3", documen
 kicad.add_board(doc, spec, styles)            # {format, document, added, issues}: one more board connector, wired to `to`
 kicad.compare(doc, boards, links, styles)     # {devices, interfaces, changes, issues, ready, token}: what a revised board changes
 kicad.apply_update(doc, boards, links, decisions, styles, token)   # {format, document, applied, kept, issues}
+
+from kabelschau import rules
+rules.board_pin(design, "fc-J1.1")            # the board pin a harness pin meets, or None
+rules.net_role("+3V3", "passive")             # {role: "supply", volts: 3.3, why}
+rules.check(design)                           # what the electrical rules find, net by net (also Design(doc).risks)
 ```
 
 A board's part is `{ref, value, footprint, part, maker, uuid, connector, why, pins, mechanical, dnp}`,
@@ -342,8 +362,15 @@ devices, an index not in `boards`) and `pin-twice`.
   `{ref, same, path, sheet}`, where `same` says what it shares with the record (`KiCad uuid`,
   `KiCad path`, `reference`, `footprint`, `pins`).
 - Each change is `{id, kind, device, interface, connector, message, pins, wires, tests, options,
-  default}`. `kind` is one of `ref`, `details`, `moved`, `net`, `pin-gone`, `pin-new`, `part` and
+  default, affected}`. `kind` is one of `ref`, `details`, `moved`, `net`, `pin-gone`, `pin-new`, `part` and
   `gone`, and `options` is among `keep`, `accept` and `follow`.
+- `affected` lists each wire in `wires`: `{wire, signal, ends, tests, as_wired, followed}`. Each end
+  is `{end, at}`, the harness pin, with `{device, ref, pin, was, now}` where it meets a board pin
+  (its net as recorded and as the boards compared say now) and `follow: {at, pin, net}` where
+  following re-pins it. `tests` are the continuity tests naming its ends. `as_wired` is what the
+  electrical rules find on its net with every change taken and the wires where they are, and
+  `followed`, given where the change can be followed, with every change that can be followed
+  followed: `{rule, severity, message}`, or null where they find nothing.
 - `ready` is false while a connector waits to be chosen (`matched-twice` and `bad-link` are errors).
 - `token` names the comparison: the design, each board compared (its files, their versions and the
   tools that wrote them), the choices in `links`, and every difference found. It is the same in
@@ -351,7 +378,10 @@ devices, an index not in `boards`) and `pin-twice`.
 
 `apply_update` makes the changes named in `decisions` (`{change id: option}`; the others take their
 default) on a copy of the design. It refuses `not-ready` and `bad-decision`, and refuses
-`invalid-result` if the result would fail a check the design passed. Given the `token` of the
+`invalid-result` if the result would fail a check the design passed. What the electrical rules find
+(`power-conflict`, `net-mismatch`) is not refused: taking a board as it is now is the person's
+choice, and the design's checks then report what it means for the wiring. `board_harness` likewise
+makes a harness that joins a ground and a supply if the pairs given say so, and its checks report it. Given the `token` of the
 comparison the decisions were made on, it compares again first, and if the token is not the same it
 refuses `stale-comparison` and changes nothing. The editor always sends it.
 

@@ -105,7 +105,13 @@ export type Sel =
   | null
 
 // What the Python engine derives from a Doc (Design.report()).
-export interface Issue { level: 'error' | 'warning'; code: string; where: string; message: string }
+export interface Issue { level: 'error' | 'warning'; code: string; where: string; message: string
+  /** what an electrical rule found (src/kabelschau/rules.py): the rule, how it blocks, the wires and board pins of
+   * the net, each name it is given and where that came from, and a fingerprint of exactly what was found */
+  rule?: string; severity?: 'block' | 'review'; wires?: string[]; refs?: string[]; fingerprint?: string
+  endpoints?: { at: string; device: string; interface: string; ref: string; pin: string; wires: string[] }[]
+  evidence?: { basis: 'board' | 'signal'; name: string; net: string; role: string; why: string; at?: string; wire?: string
+    device?: string; ref?: string; pin?: string; file?: string; version?: string }[] }
 export interface Net { name: string; pins: string[]; splices: string[]; wires: string[]; signals: string[] }
 /** A wire's size: `awg` and `mm2` as numbers (null where not given), and `gauge` as text, such as AWG 24 or 0.5 mm². */
 export interface Gauge { awg: number | null; mm2: number | null; gauge: string }

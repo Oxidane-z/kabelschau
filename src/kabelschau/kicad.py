@@ -646,9 +646,9 @@ def board_harness(spec: dict, styles: list = ()) -> dict:
 
     from .design import Design
     d = Design(doc)
-    if d.errors:
+    if d.faults:                    # what the harness joins is the person's choice; the checks then report it
         return fail("invalid-result", "The harness made from these boards does not pass Kabelschau's checks: %s. "
-                    "Please report this." % d.errors[0])
+                    "Please report this." % d.faults[0])
     return {"format": "kabelschau-3", "document": doc, "issues": issues}
 
 
@@ -1088,8 +1088,67 @@ def compare(doc: dict, boards: list, links: dict = None, styles: list = ()) -> d
             changes = _changes(did, itf, part, row, binding_of.get(row["interface"]), on, tests, design, library, board)
             row["status"] = "gone" if part is None else ("changed" if changes else "same")
             out["changes"] += changes
+    _affected(doc, design, out, boards, tests)
     out["token"] = _token(doc, boards, links, out)
     return out
+
+
+def _affected(doc, design, out, boards, tests) -> None:
+    """Each change's ``affected``: every wire on the pins it touches, followed along the bindings to
+    both its ends. Per wire ``{wire, signal, ends, tests, as_wired, followed}``: each end's harness pin
+    (``at``) and, where it meets a board pin, that pin and its net as recorded (``was``) and as the
+    boards compared say it is now (``now``), with ``follow``, where following the boards re-pins it,
+    the harness pin it would move to; the continuity tests that name its ends; and what the electrical
+    rules (rules.py) would find on its net with every change taken and the wires where they are
+    (``as_wired``, what keeping the record leaves the harness facing on the revised boards, and what
+    taking it records), and with every change that can be followed followed (``followed``, given only
+    where this change can be). None where they would find nothing."""
+    from .design import Design
+    from .rules import board_pin
+    for c in out["changes"]:
+        c["affected"] = []
+    if not any(c["wires"] for c in out["changes"]):
+        return
+    take = {c["id"]: ACCEPT for c in out["changes"]}
+    taken = Design(_apply(doc, out, boards, take, design))
+    can_follow = any(FOLLOW in c["options"] for c in out["changes"])
+    followed = Design(_apply(doc, out, boards, dict(take, **{c["id"]: FOLLOW for c in out["changes"]
+                                                             if FOLLOW in c["options"]}), design)) if can_follow else None
+
+    def risk(d, wid):
+        found = next((r for r in d.risks if wid in r["wires"]), None) if d is not None else None
+        return {k: found[k] for k in ("rule", "severity", "message")} if found else None
+
+    moved_to = {}
+    for w in followed.wires if followed is not None else []:
+        moved_to[w["id"]] = {"from": w["_from"]["key"], "to": w["_to"]["key"]}
+    wires = {w["id"]: w for w in design.wires}
+    for c in out["changes"]:
+        for wid in c["wires"]:
+            w = wires[wid]
+            ends, rows, seen = [], [], set()
+            for end in ("from", "to"):
+                at = w["_" + end]["key"]
+                was, now = board_pin(design, at), board_pin(taken, at)
+                e = {"end": end, "at": at}
+                if was is not None or now is not None:
+                    pin = now or was
+                    e.update(device=pin["device"], ref=pin["ref"], pin=pin["pin"],
+                             was=_words(was["record"] if was else None), now=_words(now["record"] if now else None))
+                there = moved_to.get(wid, {}).get(end, at)
+                if there != at:
+                    q = board_pin(followed, there)
+                    e["follow"] = {"at": there, "pin": q["pin"] if q else None, "net": _words(q["record"] if q else None)}
+                ends.append(e)
+                for r in tests.get(at, []):
+                    if id(r) not in seen:
+                        seen.add(id(r))
+                        rows.append(r)
+            a = {"wire": wid, "signal": str(w.get("signal") or ""), "ends": ends, "tests": rows,
+                 "as_wired": risk(taken, wid)}
+            if FOLLOW in c["options"]:
+                a["followed"] = risk(followed, wid)
+            c["affected"].append(a)
 
 
 def _changes(did, itf, part, row, binding, on, tests, design, library, board) -> list:
@@ -1227,7 +1286,6 @@ def apply_update(doc: dict, boards: list, links: dict = None, decisions: dict = 
     harness connector so that each wire keeps its net. No wire is removed: a wire whose board pin is
     gone stays, and the design's checks then say it meets no board pin. A device whose changes were
     all taken records the new board's files as its source."""
-    import copy
     from .design import Design
     issues: list = []
     fail = lambda code, msg: {"format": None, "document": None, "applied": [], "kept": [],   # noqa: E731
@@ -1244,20 +1302,40 @@ def apply_update(doc: dict, boards: list, links: dict = None, decisions: dict = 
         if all(c["id"] != cid for c in cmp["changes"]):
             return fail("bad-decision", "There is no change %s (the boards or the design have changed since they were "
                         "compared: compare them again)." % cid)
+    for ch in cmp["changes"]:
+        choice = decisions.get(ch["id"], ch["default"])
+        if choice not in ch["options"]:
+            return fail("bad-decision", "%s cannot be %r; it can be %s." % (ch["id"], choice, " or ".join(ch["options"])))
+    design = Design(doc)
+    out = _apply(doc, cmp, boards, decisions, design)
+    applied = [c["id"] for c in cmp["changes"] if decisions.get(c["id"], c["default"]) != KEEP]
+    kept = [c["id"] for c in cmp["changes"] if decisions.get(c["id"], c["default"]) == KEEP]
+    before = {str(i) for i in design.faults}              # what the rules find is reported, not refused
+    after = [str(i) for i in Design(out).faults if str(i) not in before]
+    if after:
+        return fail("invalid-result", "Making these changes would leave the design failing its checks: %s. Please "
+                    "report this." % after[0])
+    return {"format": "kabelschau-%d" % out["kabelschau"], "document": out, "applied": applied, "kept": kept,
+            "issues": issues}
+
+
+def _apply(doc: dict, cmp: dict, boards: list, decisions: dict, design=None) -> dict:
+    """``doc`` with the changes of the comparison ``cmp`` made as ``decisions`` choose (each one a
+    choice among its options; a change not named takes its default), as a new document. ``design``:
+    ``Design(doc)``, if it is at hand."""
+    import copy
+    from .design import Design
     out = copy.deepcopy(doc)
     boards = [b for b in boards or [] if isinstance(b, dict) and isinstance(b.get("parts"), list)]
     devices = {str(d.get("id")): d for d in out.get("devices") or [] if isinstance(d, dict)}
     bindings = {str(b.get("interface")): b for b in out.get("bindings") or [] if isinstance(b, dict)}
     wires = [w for w in out.get("wires") or [] if isinstance(w, dict)]
-    design = Design(doc)
+    design = design if design is not None else Design(doc)
     board_of = {e["device"]: boards[e["board"]] for e in cmp["devices"] if e["board"] is not None}
-    applied, kept, forgotten = [], [], []
+    applied, forgotten = [], []
     for ch in cmp["changes"]:
         choice = decisions.get(ch["id"], ch["default"])
-        if choice not in ch["options"]:
-            return fail("bad-decision", "%s cannot be %r; it can be %s." % (ch["id"], choice, " or ".join(ch["options"])))
         if choice == KEEP:
-            kept.append(ch["id"])
             continue
         applied.append(ch["id"])
         dev = devices[ch["device"]]
@@ -1334,10 +1412,4 @@ def apply_update(doc: dict, boards: list, links: dict = None, decisions: dict = 
         out.pop("devices", None)
         out.pop("bindings", None)
         out["kabelschau"] = 2
-    before = {str(i) for i in Design(doc).errors}
-    after = [str(i) for i in Design(out).errors if str(i) not in before]
-    if after:
-        return fail("invalid-result", "Making these changes would leave the design failing its checks: %s. Please "
-                    "report this." % after[0])
-    return {"format": "kabelschau-%d" % out["kabelschau"], "document": out, "applied": applied, "kept": kept,
-            "issues": issues}
+    return out

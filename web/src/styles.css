@@ -473,6 +473,9 @@ details.more h4 { display: none; }
 .board-update p { margin: 6px 0; font-size: 12.5px; }
 .board-update ul.notes { margin: 4px 0; padding-left: 16px; font-size: 12.5px; }
 .board-update .doubt { color: var(--hot); }
+.board-update .block { color: var(--danger); }
+.board-update .review { color: var(--hot); }
+.board-update .bu-wires td { max-width: 320px; }
 .bu-device { border-top: 1px solid var(--line); padding: 4px 0 8px; }
 .bu-device:first-of-type { border-top: 0; }
 .bu-itf { margin: 6px 0 0 12px; }

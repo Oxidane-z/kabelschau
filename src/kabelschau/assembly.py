@@ -10,8 +10,8 @@ def split_networks(doc: dict) -> list[dict]:
     if doc.get("assembly"):
         raise ValueError("This design is already a network project.")
     design = Design(doc)
-    if design.errors:
-        raise ValueError(str(design.errors[0]))
+    if design.faults:                       # what the electrical rules find goes with the parts, and is found there
+        raise ValueError(str(design.faults[0]))
     owners = {}
 
     def claim(key, network):
@@ -89,8 +89,8 @@ def split_networks(doc: dict) -> list[dict]:
                               if str(raw.get("where") or "") in here
                               or str(raw.get("where") or "").rsplit(".", 1)[0] in here]
         check = Design(part)
-        if check.errors:
-            raise ValueError(str(check.errors[0]))
+        if check.faults:
+            raise ValueError(str(check.faults[0]))
         result.append(part)
     return result
 

@@ -25,9 +25,10 @@ import json
 import re
 
 import heapq
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
+from . import rules
 from .reader import section_keys
 
 FORMAT_VERSION = 2
@@ -42,6 +43,7 @@ class Issue:
     code: str       # stable machine-readable id, e.g. "no-route", "bad-endpoint"
     where: str      # the id of the offending item ("" when it has none)
     message: str
+    item: dict = field(default=None, compare=False, repr=False)    # a rule's finding (rules.py), else None
 
     def __str__(self) -> str:
         return "%s: %s%s" % (self.level, ("[%s] " % self.where) if self.where else "", self.message)
@@ -87,6 +89,9 @@ def _known_color(color) -> bool:
     parts = [p for p in c.replace(":", "/").replace("-", "/").split("/") if p]
     return bool(parts) and all(p.upper() in COLOR_CODES for p in parts)
 
+
+# what an issue found by an electrical rule carries in a report, besides its level, code, where and message
+_FINDING = ("rule", "severity", "wires", "refs", "endpoints", "evidence", "fingerprint")
 
 # the fields of each section (fields.json, which the editor reads too), to tell a misspelt one from
 # a note of the user's own
@@ -194,6 +199,7 @@ class Design:
         self.devices: dict = {}        # boards the harness connects, by id (format 3)
         self.interfaces: dict = {}     # their connectors, by id: what the board said about each pin
         self.bindings: list = []       # which harness connector mates which board connector, pin by pin
+        self.risks: list = []          # what the electrical rules found (rules.py), worked out on each check
         self._adj: dict = {}           # node id -> [(neighbour id, segment)]
         self._routes: dict = {}        # wire id -> route (filled on demand)
         self._loops: set | None = None # ids of the segments on a loop of the topology (on demand)
@@ -344,6 +350,9 @@ class Design:
         self._check_wires()
         self._check_boards()
         self._check_keys(doc, topo)
+        self.risks = rules.check(self)
+        for it in self.risks:
+            self.issues.append(Issue(it["level"], it["code"], it["where"], it["message"], item=it))
 
     def _parse_boards(self, doc: dict) -> None:
         """Devices: the boards the harness connects, each with the connectors read from it (its
@@ -833,6 +842,12 @@ class Design:
     @property
     def errors(self) -> list[Issue]:
         return [i for i in self.issues if i.level == "error"]
+
+    @property
+    def faults(self) -> list[Issue]:
+        """The errors in the design itself: every error but what the electrical rules found, which
+        is about what the harness joins, not about whether it can be read and worked out."""
+        return [i for i in self.errors if i.item is None]
 
     @property
     def warnings(self) -> list[Issue]:
@@ -1372,8 +1387,8 @@ class Design:
     def report(self) -> dict:
         """Everything derived, as plain JSON-serialisable data (what an editor needs to show)."""
         return {
-            "issues": [{"level": i.level, "code": i.code, "where": i.where, "message": i.message}
-                       for i in self.issues],
+            "issues": [dict({"level": i.level, "code": i.code, "where": i.where, "message": i.message},
+                            **({k: i.item[k] for k in _FINDING} if i.item else {})) for i in self.issues],
             "nets": self.nets(),
             "routes": {w["id"]: (None if self.route(w) is None else [s["id"] for s in self.route(w)])
                        for w in self.wires},

@@ -228,17 +228,119 @@ def test_5v_and_gnd_swapped_on_the_board_k28_plugs_into():
     moved = found["PLSB-J4:moved"]
     assert moved["wires"] == ["K28-1", "K28-2"]                    # the two wires, nothing else of the 241
     assert {t["net"].split("#")[0] for t in moved["tests"]} == {"GND", "5V"}     # GND#2: the second net named GND
+    assert [a["wire"] for a in moved["affected"]] == ["K28-1", "K28-2"]
+    assert {t["net"].split("#")[0] for a in moved["affected"] for t in a["tests"]} == {"GND", "5V"}
+    assert [a["as_wired"]["rule"] for a in moved["affected"]] == ["power-conflict", "power-conflict"]
+    assert risky(doc) == []
 
     kept = apply_update(doc, [new])["document"]                    # by default the confirmed record stays
     assert same_json(kept, doc)
     d = Design(kept)
     assert (len(d.connectors), len(d.segments), len(d.wires), len(split_networks(kept))) == (99, 54, 241, 7)
 
+    taken = apply_update(doc, [new], decisions={"PLSB-J4:moved": "accept"})["document"]
+    assert risky(taken) == [("power-conflict", "K28-1"), ("power-conflict", "K28-2")]   # and only those
+
     followed = apply_update(doc, [new], decisions={"PLSB-J4:moved": "follow"})["document"]
     wires = {w["id"]: w for w in followed["wires"]}
     assert (wires["K28-1"]["from"], wires["K28-2"]["from"]) == ("PLSB-4.2", "PLSB-4.1")
     assert sum(a != b for a, b in zip(doc["wires"], followed["wires"])) == 2
-    assert Design(followed).errors == []
+    others = [(a, b) for a, b in zip(doc["wires"], followed["wires"]) if a["id"] not in ("K28-1", "K28-2")]
+    assert len(others) == 239 and all(same_json(a, b) for a, b in others)       # field by field
+    for a, b in zip(doc["wires"], followed["wires"]):
+        if a["id"] in ("K28-1", "K28-2"):
+            assert {k for k in a.keys() | b.keys() if a.get(k) != b.get(k)} == {"from"}
+    assert Design(followed).errors == [] and risky(followed) == []
+    d = Design(followed)
+    assert (len(d.connectors), len(d.segments), len(d.wires), len(split_networks(followed))) == (99, 54, 241, 7)
+
+
+# ---- what a revision does to the wires, end by end -------------------------------------------------
+
+def risky(doc) -> list:
+    return [(i.code, i.where) for i in Design(doc).issues if i.code in ("power-conflict", "net-mismatch")]
+
+
+def coloured() -> dict:
+    """The FC to sensor harness with what a shop needs of each wire: a colour, a gauge, and a label."""
+    doc = harness()["document"]
+    for w, colour in zip(doc["wires"], ("RD", "BU", "YE", "BK")):
+        w.update(color=colour, awg=28)
+    doc["labels"] = [{"id": "L1", "text": "{wire} {signal}", "where": "W1.from"}, {"id": "L4", "text": "{wire}", "where": "W4.to"}]
+    return doc
+
+
+def test_each_wire_a_change_meets_is_listed_end_by_end():
+    c, found = changes(harness()["document"], board("fc-rev-c.kicad_pcb"))
+    moved = found["fc-J1:moved"]
+    w1, w4 = moved["affected"]
+    assert (w1["wire"], w1["signal"], w4["wire"]) == ("W1", "+3V3", "W4")
+    assert w1["ends"] == [
+        {"end": "from", "at": "fc-J1.1", "device": "fc", "ref": "J7", "pin": "1", "was": "+3V3", "now": "GND",
+         "follow": {"at": "fc-J1.4", "pin": "4", "net": "+3V3"}},
+        {"end": "to", "at": "sensor-J1.1", "device": "sensor", "ref": "J1", "pin": "1", "was": "+3V3", "now": "+3V3"}]
+    assert [(t["from"], t["to"]) for t in w1["tests"]] == [("fc-J1.1", "sensor-J1.1")]
+    assert (w1["as_wired"]["rule"], w1["as_wired"]["severity"]) == ("power-conflict", "block")    # kept or taken: W1 as wired
+    assert "GND (fc J7 pin 1)" in w1["as_wired"]["message"]
+    assert w1["followed"] is None                                  # re-pinned, both ends are on +3V3
+    assert w4["ends"][0]["now"] == "+3V3" and w4["as_wired"]["rule"] == "power-conflict"
+    assert found["fc-J1:ref"]["affected"] == []                    # a new name meets no wire
+
+
+def test_keep_keeps_what_was_confirmed_and_the_revision_still_shows():
+    doc = harness()["document"]
+    kept = apply_update(doc, [board("fc-rev-c.kicad_pcb")], decisions={"fc-J1:ref": "accept", "fc-J1:moved": "keep"})["document"]
+    itf = kept["devices"][0]["interfaces"][0]
+    assert itf["ref"] == "J7"                                      # the name may be taken on its own
+    assert [p.get("net") for p in itf["pins"]] == ["+3V3", "/I2C_SDA", "/I2C_SCL", "GND"] and kept["wires"] == doc["wires"]
+    assert kept["devices"][0]["source"] == doc["devices"][0]["source"]   # it does not say it is the revised board
+    assert risky(kept) == []                                       # it holds, for the board it records
+    again, found = changes(kept, board("fc-rev-c.kicad_pcb"))
+    assert list(found) == ["fc-J1:moved"]                          # the revision still shows, wire by wire
+    assert [(a["wire"], a["as_wired"]["rule"]) for a in found["fc-J1:moved"]["affected"]] == [
+        ("W1", "power-conflict"), ("W4", "power-conflict")]
+
+
+@pytest.mark.parametrize("decisions", [{"fc-J1:moved": "accept"}, {"fc-J1:moved": "accept", "fc-J1:ref": "accept"}])
+def test_taken_without_moving_a_wire_the_risks_stay_through_save_reopen_and_compare(decisions):
+    from kabelschau import reader
+    from kabelschau.writer import dump
+    d = apply_update(harness()["document"], [board("fc-rev-c.kicad_pcb")], decisions=decisions)["document"]
+    assert risky(d) == [("power-conflict", "W1"), ("power-conflict", "W4")]
+    reopened = reader.load(dump(d))
+    assert compare(reopened, [board("fc-rev-c.kicad_pcb")])["changes"] == []   # the board has nothing new to say…
+    assert risky(reopened) == [("power-conflict", "W1"), ("power-conflict", "W4")]   # …and the wiring still does not fit it
+
+
+def test_follow_or_moving_the_two_wires_by_hand_clears_the_risks_and_nothing_else_changes():
+    doc = coloured()
+    before = Design(doc)
+    followed = apply_update(doc, [board("fc-rev-c.kicad_pcb")], decisions={"fc-J1:moved": "follow"})["document"]
+    by_hand = apply_update(doc, [board("fc-rev-c.kicad_pcb")], decisions={"fc-J1:moved": "accept"})["document"]
+    assert risky(by_hand) == [("power-conflict", "W1"), ("power-conflict", "W4")]
+    by_hand["wires"][0]["from"], by_hand["wires"][3]["from"] = "fc-J1.4", "fc-J1.1"
+    assert same_json(followed, by_hand)
+    after = Design(followed)
+    assert risky(followed) == [] and after.errors == []
+    assert followed["wires"][1:3] == doc["wires"][1:3]                         # W2 and W3 as they were
+    assert [{k: v for k, v in w.items() if k != "from"} for w in followed["wires"]] == [
+        {k: v for k, v in w.items() if k != "from"} for w in doc["wires"]]   # ids, colours, gauges, signals
+    cut = lambda d: [(r["wire"], r["color"], r["awg"], r["cut_mm"], r["to"], r["to_terminal"]) for r in d.cut_list()]  # noqa: E731
+    assert cut(after) == cut(before) and all(r["from_terminal"] == "SSH-003T-P0.2-H" for r in after.cut_list())
+    assert after.labels() == before.labels()
+
+
+def test_a_net_that_could_go_to_two_pins_is_not_followed():
+    doc = harness()["document"]
+    fc = board("fc.kicad_pcb")
+    j1 = part(fc, "J1")
+    for p, net in (("1", "GND"), ("2", "+3V3"), ("3", "+3V3")):   # +3V3 could be on 2 or on 3 now
+        next(q for q in j1["pins"] if q["pin"] == p)["net"] = net
+    c, found = changes(doc, fc)
+    assert sorted(found) == ["fc-J1:pin:1", "fc-J1:pin:2", "fc-J1:pin:3"]   # no move, so nothing to follow
+    assert all(ch["options"] == ["keep", "accept"] for ch in found.values())
+    assert found["fc-J1:pin:1"]["affected"][0]["as_wired"]["rule"] == "power-conflict"
+    assert found["fc-J1:pin:2"]["affected"][0]["as_wired"]["rule"] == "net-mismatch"
 
 
 @pytest.mark.parametrize("decisions, code", [({"fc-J1:nothing": "accept"}, "bad-decision"),

@@ -362,7 +362,12 @@ housing that mates each board connector, proposes wires between nets of the same
 makes the harness, which keeps each board's connector as read (format 3,
 [compatibility.md](compatibility.md#kicad)). When a board is revised, Update from KiCad matches its
 connectors by their KiCad uuids, lists each difference with the wires and continuity tests it
-touches, and takes only what is chosen. Matching nets by meaning, and Altium, are still to come.
+touches, and takes only what is chosen. Each wire a difference meets is shown end to end, with
+what it would join on the revised board, and the design's checks say, on every check, where a net
+of the harness joins a ground and a supply (`power-conflict`) or names that do not match
+(`net-mismatch`), from the boards recorded and the wires' signals
+([format-v2.md](format-v2.md#what-a-net-is-given-as-and-whether-that-agrees)). These are worked out,
+never saved. Matching nets by meaning, and Altium, are still to come.
 Designs stay YAML: a native S-expression format was measured and is not worth a switch
 ([format-evaluation.md](format-evaluation.md)).
 

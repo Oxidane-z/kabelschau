@@ -75,7 +75,7 @@ test('a revised board: what changed, only what is chosen applied, and one undo',
   const d = page.getByRole('dialog', { name: 'Update from KiCad' })
   await expect(d).toContainText('J1 is now J7 (the same KiCad path)', ENGINE)
   await expect(d).toContainText('+3V3 from pin 1 to 4, GND from pin 4 to 1')
-  await expect(d).toContainText('Wires: W1, W4')
+  await expect(d.getByRole('table', { name: 'Wires on fc-J1, nets moved' }).locator('tbody th')).toHaveText(['W1 +3V3', 'W4 GND'])
   await expect(d.getByLabel('Nets moved, fc-J1')).toHaveValue('keep')          // not taken until chosen
   await expect(d.getByLabel('Board for Sensor board')).toHaveValue('')         // the other board is not touched
 

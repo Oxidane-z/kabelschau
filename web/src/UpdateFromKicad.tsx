@@ -27,9 +27,17 @@ interface Candidate { ref: string; same: string[]; path?: string; sheet?: string
 const chosenAs = (x: Candidate, all: Candidate[]) => (x.path && all.filter(y => y.ref === x.ref).length > 1 ? x.path : x.ref)
 const sheet = (x: Candidate) => (x.sheet ? ` on sheet ${x.sheet.replace(/^\/+|\/+$/g, '')}` : '')
 interface TestRow { net: string; from: string; to: string; expect: string }
+/** What the electrical rules (src/kabelschau/rules.py) find on a wire's net. */
+interface Risk { rule: string; severity: 'block' | 'review'; message: string }
+/** One end of a wire: its harness pin, and the board pin it meets, with its net as recorded and on the board now. */
+interface WireEnd { end: 'from' | 'to'; at: string; device?: string; ref?: string; pin?: string; was?: string; now?: string
+  follow?: { at: string; pin: string | null; net: string } }
+/** A wire a change meets, end by end: what it faces with the change taken and the wires where they are
+ * (`as_wired`), and once re-pinned to follow the boards (`followed`, where the change can be followed). */
+interface Affected { wire: string; signal: string; ends: WireEnd[]; tests: TestRow[]; as_wired: Risk | null; followed?: Risk | null }
 interface Change { id: string; kind: Kind; device: string; interface: string; connector: string | null; message: string
   pins: { pin: string; was: string; now: string; harness?: string | null }[]; wires: string[]; tests: TestRow[]
-  options: Choice[]; default: Choice; follow?: string; cannot_follow?: string }
+  options: Choice[]; default: Choice; follow?: string; cannot_follow?: string; affected?: Affected[] }
 interface Comparison { boards: Board[]; devices: DeviceMatch[]; interfaces: InterfaceMatch[]; changes: Change[]; issues: EngineIssue[]; ready: boolean
   /** names what was compared: the design, the boards, the choices and every difference found */ token: string }
 interface Applied { format: string | null; document: unknown | null; applied: string[]; kept: string[]; issues: EngineIssue[] }
@@ -58,6 +66,18 @@ function status(i: InterfaceMatch, n: number): string {
   }
 }
 const testText = (t: TestRow) => (t.to ? `${t.from} – ${t.to}` : `${t.from} open`)
+/** A wire end as the dialog shows it: its harness pin, the board pin it meets and that pin's net, before and now. */
+function endText(e: WireEnd, following: boolean): string {
+  if (following && e.follow) return `${e.at} → ${e.follow.at}${e.follow.pin ? ` (${e.ref} pin ${e.follow.pin}, ${e.follow.net})` : ''}`
+  if (e.pin === undefined) return e.at
+  return `${e.at} (${e.ref} pin ${e.pin}, ${e.was === e.now ? e.now : `${e.was} → ${e.now}`})`
+}
+/** What a wire faces with the choice made: the record kept leaves the harness as wired against the revised board too. */
+function outcome(a: Affected, o: Choice): { text: string; level: string } {
+  const risk = o === 'follow' ? a.followed : a.as_wired
+  if (!risk) return { text: o === 'follow' ? 'Re-pinned, both ends are on one net.' : 'Fits the revised board as wired.', level: 'muted' }
+  return { text: (o === 'keep' ? 'On the revised board: ' : '') + risk.message, level: risk.severity }
+}
 
 export function UpdateFromKicad({ boards, doc, library, task, ticket, apply, close }: {
   boards: Board[]; doc: Doc; /** models to recommend a housing from, without pictures */ library: Style[]; task: Task
@@ -110,7 +130,15 @@ export function UpdateFromKicad({ boards, doc, library, task, ticket, apply, clo
         <thead><tr><th>Board pin</th><th>Recorded</th><th>On the board now</th><th>Harness pin</th></tr></thead>
         <tbody>{c.pins.map(p => <tr key={p.pin}><th>{p.pin}</th><td>{p.was}</td><td>{p.now}</td><td>{p.harness ?? '—'}</td></tr>)}</tbody>
       </table>}
-      {c.wires.length > 0 && <p className="muted">Wires: {c.wires.join(', ')}</p>}
+      {c.affected && c.affected.length > 0 ? <table className="bu-pins bu-wires" aria-label={`Wires on ${c.interface}, ${KIND[c.kind].toLowerCase()}`}>
+        <thead><tr><th>Wire</th><th>From</th><th>To</th><th>{label(c, choice(c))}</th></tr></thead>
+        <tbody>{c.affected.map(a => {
+          const then = outcome(a, choice(c))
+          return <tr key={a.wire}><th>{a.wire}{a.signal && <span className="muted"> {a.signal}</span>}</th>
+            {a.ends.map(e => <td key={e.end}>{endText(e, choice(c) === 'follow')}</td>)}
+            <td className={then.level}>{then.text}</td></tr>
+        })}</tbody>
+      </table> : c.wires.length > 0 && <p className="muted">Wires: {c.wires.join(', ')}</p>}
       {c.tests.length > 0 && <p className="muted">Continuity tests: {c.tests.map(testText).join('; ')}</p>}
       {choice(c) === 'follow' && c.follow && <p className="doubt">{c.follow}</p>}
       {c.kind === 'moved' && c.cannot_follow && <p className="muted">The harness cannot simply follow: {c.cannot_follow}.</p>}

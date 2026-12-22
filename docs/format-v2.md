@@ -312,6 +312,43 @@ Warnings, for each wire end on a bound connector: `unbound-pin` (its pin meets n
 board's files disagree about); and `format-version` when a file has devices or bindings but does
 not say `kabelschau: 3`.
 
+### What a net is given as, and whether that agrees
+
+Each net of the harness (the pins and splices its wires join) that meets a board pin is given names:
+by the board, the net of each board pin it meets as the interface recorded it, and by the harness,
+the `signal` of each of its wires. A board pin is found from a wire end along the binding of its
+connector: harness pin, board pin, the net recorded for that pin. Where the names are not all one
+name (a name is compared without KiCad's sheet path, so `/I2C_SDA` is `I2C_SDA`, without case, and
+without a leading `+`), the checks report it on the net's first wire:
+
+- `power-conflict` (error): one name is a ground and another a supply, or two are supplies with
+  different voltages. The wiring has to be fixed.
+- `net-mismatch` (warning): the names differ in any other way (`+3V3` and `3.3V`, `I2C_SDA` and
+  `I2C_SCL`, `GND` and `AGND`), or a pin the net meets is on no net, marked not connected, or on nets
+  the board's files disagree on.
+
+Nothing about this is saved in the design: it is worked out from `devices`, `bindings` and `wires`
+each time the design is checked, so in the editor after every change, when a design is opened, and
+before anything is exported. Each finding lists the board pins of the net (device, interface,
+reference, pin, and the wires on it), each name and where it came from (the board pin and the
+board file and version it was read from, or the wire whose signal it is), and a fingerprint of
+exactly that: the rule, the wires, each board pin with its net, type and files, and each signal.
+
+A name's role is read from the name and the board pin's type, and only from usual names:
+
+| Role | Names |
+| --- | --- |
+| ground | `GND`, `GNDA`, `GNDD`, `GNDPWR`, `GNDREF`, `AGND`, `DGND`, `PGND`, `SGND`, `VSS`, `VSSA`, `VSSD`, `0V` |
+| supply | a voltage, `+3V3`, `3.3V`, `+5V`, `-12V`, `1V8`, `+5VA`; or a rail, `VCC`, `VDD` (and `VCCA`, `VCCIO`, `VDDA`, `VDDIO` …), `VEE`, `VPP`, `VBAT`, `VBUS`, `VSYS`, `VIN`, `VMOT`, `+BATT` |
+| other | any other name |
+| unknown | no net, a name KiCad made from a pin (`Net-(…)`, `unconnected-(…)`), a ground or supply name on a pin whose type is a signal (`input`, `output`, `bidirectional`, `tri_state`, `open_collector`, `open_emitter`), any other name on a `power_in` or `power_out` pin, a `no_connect` pin |
+
+A name may go on after `_` (`+3V3_SENSOR`, `VDD_1V8`, which gives the rail's voltage), but not with a
+word that makes it a signal about the rail: `EN`, `SENSE`, `FB`, `PG`, `REF`, `DET`, `RST` and the like
+(`+3V3_EN` and `GND_SENSE` are other). Two supplies are in conflict only when both names give a
+voltage and they differ; `+3V3` with `VCC` is a `net-mismatch`. A name the table does not list is
+never taken for power, so a power net with an unusual name is reported as a mismatch at most.
+
 A split into network projects keeps each binding with its connector and each device with the
 interfaces bound in that project; a device bound in none stays in every project. A WireViz copy
 leaves devices and bindings out, and says so (`not-written`).

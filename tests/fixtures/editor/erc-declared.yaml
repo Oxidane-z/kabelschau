@@ -1,0 +1,65 @@
+# FC's J1 to the sensor's J1, an I2C bus and its supply, with a fan module (X1, a connector on no board)
+# hung off the supply and ground at a branch point. Every pin but the sensor's ground (J1 pin 4) is
+# declared (role, voltages, domain, drive): every net but GND is verified, and GND has not enough data.
+# Both board connectors are SM04B-SRSS-TB, which the housing says it mates. Used by tests/test_erc.py
+# and web/e2e/erc.e2e.ts: declaring X1's supply pin a ground is a supply-to-ground along W1 and W5,
+# through the splice SP1.
+kabelschau: 3
+name: FC and sensor, declared
+styles:
+  - {id: sh-4, model: 'SH housing, 4 circuits', pincount: 4, maker: JST, part: SHR-04V-S-B, mates: SM04B-SRSS-TB}
+connectors:
+  - {id: fc-J1, style: sh-4, pos: [0, 0], exit: right}
+  - {id: sensor-J1, style: sh-4, pos: [520, 0], exit: left}
+  - id: X1
+    model: Fan
+    pincount: 2
+    pos: [260, 220]
+    exit: up
+    electrical: [{pin: '1', role: supply-in, volts: [3, 5.5], domain: 3V3}, {pin: '2', role: ground}]
+topology:
+  nodes: [{id: N1, pos: [260, 60]}]
+  segments:
+    - {id: S1, between: [fc-J1, N1], length_mm: 100}
+    - {id: S2, between: [N1, sensor-J1], length_mm: 150}
+    - {id: S3, between: [N1, X1], length_mm: 80}
+splices:
+  - {id: SP1, at: N1}
+  - {id: SP2, at: N1}
+wires:
+  - {id: W1, from: fc-J1.1, to: SP1, signal: +3V3, color: RD, awg: 26}
+  - {id: W2, from: SP1, to: sensor-J1.1, signal: +3V3, color: RD, awg: 26}
+  - {id: W3, from: fc-J1.2, to: sensor-J1.3, signal: I2C_SDA, color: BU, awg: 28}
+  - {id: W4, from: fc-J1.3, to: sensor-J1.2, signal: I2C_SCL, color: YE, awg: 28}
+  - {id: W5, from: SP1, to: X1.1, signal: +3V3, color: RD, awg: 26}
+  - {id: W6, from: fc-J1.4, to: SP2, signal: GND, color: BK, awg: 26}
+  - {id: W7, from: SP2, to: sensor-J1.4, signal: GND, color: BK, awg: 26}
+  - {id: W8, from: SP2, to: X1.2, signal: GND, color: BK, awg: 26}
+devices:
+  - id: fc
+    name: Flight computer
+    source: {file: fc, format: kicad-pcb, version: '20241229', tool: pcbnew 9.0}
+    interfaces:
+      - id: fc-J1
+        ref: J1
+        part: SM04B-SRSS-TB
+        pins:
+          - {pin: '1', net: +3V3, type: passive, role: supply-out, volts: [3.2, 3.4], domain: 3V3}
+          - {pin: '2', net: /I2C_SDA, type: passive, role: bidirectional, drive: open-drain, volts: [0, 3.6]}
+          - {pin: '3', net: /I2C_SCL, type: passive, role: output, drive: open-drain, volts: [0, 3.6]}
+          - {pin: '4', net: GND, type: passive, role: ground}
+  - id: sensor
+    name: Sensor board
+    source: {file: sensor, format: kicad-pcb, version: '20260206', tool: pcbnew 10.0}
+    interfaces:
+      - id: sensor-J1
+        ref: J1
+        part: SM04B-SRSS-TB
+        pins:
+          - {pin: '1', net: +3V3, type: passive, role: supply-in, volts: [1.7, 3.6], domain: 3V3}
+          - {pin: '2', net: I2C_SCL, type: passive, role: input, volts: [-0.3, 3.6]}
+          - {pin: '3', net: I2C_SDA, type: passive, role: bidirectional, drive: open-drain, volts: [-0.3, 3.6]}
+          - {pin: '4', net: GND, type: passive}
+bindings:
+  - {interface: fc-J1, connector: fc-J1, pins: {'1': 1, '2': 2, '3': 3, '4': 4}}
+  - {interface: sensor-J1, connector: sensor-J1, pins: {'1': 1, '2': 2, '3': 3, '4': 4}}

@@ -8,7 +8,7 @@ that the system, the harness and its manufacturing tables are views of one thing
     connectivity(doc)      the graph of a design, as a dictionary
     graph(design)          the same, of a Design already made
     core(design)           its devices, connectors, nodes, edges and nets alone, worked out once per
-                           check: the electrical rules (rules.py) read wire ends to board pins here
+                           check: the electrical rules (rules.py, erc.py) read wire ends to board pins here
     path(graph, a, b)      the nodes and wires between two nodes of the graph, or why there are none
 
 The graph is ``{devices, connectors, nodes, edges, nets, tests, links, networks, issues}``:
@@ -28,7 +28,9 @@ The graph is ``{devices, connectors, nodes, edges, nets, tests, links, networks,
 - ``edges``: one per wire, ``{id, from, to, route, length_mm, cable, signal, network, net}``: the wire
   joins node ``from`` to node ``to`` and runs through the segments in ``route``.
 - ``nets``: the groups of nodes the wires join, named as ``Design.nets()`` names them, with every node,
-  pin, splice and wire in them, the devices they reach and the board pins they meet.
+  pin, splice and wire in them, the devices they reach and the board pins they meet. ``erc``, for a
+  design with boards or declared pins, is the electrical rules' verdict on the net (``rules.states``):
+  ``{state, rules, missing}``.
 - ``tests``: the test table (``Design.test_table()``), each check with the ``wires`` it goes through.
 - ``links``: what joins two places of the system, a place being a device or a harness connector that
   mates no board: ``{id, between: [place, place], interfaces, connectors, nets, wires}``, each place
@@ -74,8 +76,10 @@ def graph(design: Design) -> dict:
                              "touch are left out of the graph." % len(design.faults),
                              refs=sorted({i.where for i in design.faults if i.where})))
     c = core(design)
+    states = getattr(design, "erc", None) or {}
     out = {"devices": c["devices"], "connectors": c["connectors"], "nodes": c["nodes"], "edges": c["edges"],
-           "nets": c["nets"], "tests": [], "links": [], "networks": [], "issues": issues}
+           "nets": [dict(n, erc=states[n["name"]]) if n["name"] in states else n for n in c["nets"]],
+           "tests": [], "links": [], "networks": [], "issues": issues}
     out["tests"] = _tests(design, out)
     out["links"] = _links(out, c["_place_of"])
     out["networks"] = _networks(design, out, c["_owner"])

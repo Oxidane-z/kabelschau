@@ -46,7 +46,8 @@ class Issue:
     item: dict = field(default=None, compare=False, repr=False)    # what a rule found, or a void confirmation of it
 
     def __str__(self) -> str:
-        return "%s: %s%s" % (self.level, ("[%s] " % self.where) if self.where else "", self.message)
+        rule = " (rule %s)" % self.item["rule"] if self.item and self.item.get("severity") else ""
+        return "%s: %s%s%s" % (self.level, ("[%s] " % self.where) if self.where else "", self.message, rule)
 
 
 def _num(v):
@@ -202,6 +203,7 @@ class Design:
         self.bindings: list = []       # which harness connector mates which board connector, pin by pin
         self.risks: list = []          # what the electrical rules found (rules.py), worked out on each check
         self.confirmations: list = []  # a person's confirmations of those, each matched with what is found now
+        self.erc: dict = {}            # each net's verdict of the electrical rules, and what they still need (rules.states)
         self._graph = None             # the connectivity graph the rules read (system.core), worked out once
         self._adj: dict = {}           # node id -> [(neighbour id, segment)]
         self._routes: dict = {}        # wire id -> route (filled on demand)
@@ -357,6 +359,7 @@ class Design:
         self._check_keys(doc, topo)
         self.risks = rules.check(self)
         self.confirmations = rules.settle(self, doc.get("confirmations"))
+        self.erc = rules.states(self)
         for it in self.risks:
             if not it.get("confirmed"):             # a confirmed one is listed by release(), not as a problem
                 self.issues.append(Issue(it["level"], it["code"], it["where"], it["message"], item=it))
@@ -479,7 +482,7 @@ class Design:
                 if bp is None:
                     self._issue("warning", "unbound-pin", w["id"], "wire %s ends on %s, which meets no pin of board "
                                 "connector %s" % (w["id"], ep["key"], itf.get("ref") or itf["id"]))
-                elif itf["_pins"][bp].get("nc"):
+                elif itf["_pins"][bp].get("nc") and not erc.declares_nc(itf["_pins"][bp]):    # else erc.py blocks it
                     self._issue("warning", "nc-pin", w["id"], "wire %s ends on %s, which meets pin %s of %s, marked not "
                                 "connected on the board" % (w["id"], ep["key"], bp, itf.get("ref") or itf["id"]))
                 elif itf["_pins"][bp].get("nets"):

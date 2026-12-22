@@ -15,6 +15,11 @@ the board's files disagree on that, ``pin-type-changed`` (review) for a wired pi
 type changed on a revised board, and ``mating-unverified`` (review) where nothing shows that the
 harness connector's housing mates it.
 
+Names are hints. Where every pin of a net has a declared role (erc.py: what a person declared about
+the pin, or a pin KiCad marks no_connect), its names are not read: the rules of erc.py, on what is
+declared, judge the net instead, and a net whose names differ but whose pins are declared to agree
+passes.
+
 Nothing here is stored. The findings are worked out from ``devices``, ``bindings`` and ``wires``
 each time a design is checked, so they follow every change to any of them. They are read off the
 design's connectivity graph (system.py), the one the system view draws: which board pin each wire end
@@ -35,9 +40,11 @@ import hashlib
 import json
 import re
 
+from . import erc
+
 POWER_CONFLICT, NET_MISMATCH = "power-conflict", "net-mismatch"
 BLOCK, REVIEW = "block", "review"
-RULES = {POWER_CONFLICT: BLOCK, NET_MISMATCH: REVIEW}
+RULES = dict({POWER_CONFLICT: BLOCK, NET_MISMATCH: REVIEW}, **erc.RULES)
 
 _GROUNDS = {"GND", "GNDA", "GNDD", "GNDPWR", "GNDREF", "AGND", "DGND", "PGND", "SGND", "VSS", "VSSA", "VSSD", "0V"}
 _RAILS = {"VCC", "VCCA", "VCCD", "VCCIO", "VCCQ", "VDD", "VDDA", "VDDD", "VDDIO", "VDDQ", "VEE", "VPP", "VBAT",
@@ -163,21 +170,56 @@ def _join(words: list) -> str:
 
 
 def check(design) -> list:
-    """The findings of every rule above, net by net in the order of ``design.nets()``, then those about
-    each bound board connector (:func:`board_connectors`). A finding about a net is ``{rule, severity,
-    level, code, where, message, wires, refs, endpoints, evidence, fingerprint, net}``: ``where`` the
-    net's first wire, ``endpoints`` the board pins it meets, ``evidence`` each name it is given and
-    where that came from."""
-    if not design.bindings:
+    """The findings of every rule, net by net in the order of ``design.nets()``: those of the names
+    (above) where a net has a pin with no declared role, and those of what is declared (erc.py); then
+    those about each bound board connector (:func:`board_connectors`). Each is ``{rule, severity,
+    level, code, where, message, wires, refs, endpoints, evidence, fingerprint}``; a finding about a
+    net has the ``net`` too, ``where`` its first wire, ``endpoints`` the pins it is about and
+    ``evidence`` what each says and where that came from, and a finding of erc.py the ``path``
+    between its two pins."""
+    if not design.bindings and not erc.applies(design):
         return []
     g, nodes = _graph(design)
+    ends = erc.ends(design, g)
     signal = {e["id"]: e["signal"] for e in g["edges"]}
     out = []
     for net in g["nets"]:
-        found = _names(design, net, nodes, signal)
-        if found is not None:
-            out.append(found)
+        mine = [ends[k] for k in net["nodes"] if k in ends]
+        if design.bindings and not all(e["role"] for e in mine):
+            found = _names(design, net, nodes, signal)
+            if found is not None:
+                out.append(found)
+        out += erc.check(design, g, net, mine)
     return out + board_connectors(design)
+
+
+def states(design) -> dict:
+    """``{net: {state, rules, missing}}`` for each net of the graph, once the findings are settled
+    with the confirmations: ``state`` is ``error`` (a block finding on the net), ``review`` (a review
+    finding no one has confirmed), ``not-enough-data`` (nothing found, but a rule could not be decided
+    for want of what is declared: ``missing`` says what), ``confirmed`` (every finding confirmed) or
+    ``verified`` (every rule decided, nothing found). A finding about a board connector rather than a
+    net (:func:`board_connectors`) counts on each net whose wires it names. ``rules`` are the rules of
+    the findings left on it. Empty for a design with no board and nothing declared, which these rules
+    do not apply to."""
+    if not design.bindings and not erc.applies(design):
+        return {}
+    from .system import core
+    wires = {n["name"]: set(n["wires"]) for n in core(design)["nets"]}
+    missing = erc.gaps(design)
+    out = {}
+    for net, needs in missing.items():
+        mine = [r for r in design.risks if r.get("net") == net
+                or (r.get("net") is None and wires[net] & set(r.get("wires") or ()))]
+        left = [r for r in mine if not r.get("confirmed")]
+        state = ("error" if any(r["severity"] == BLOCK for r in left) else "review" if left
+                 else "not-enough-data" if needs else "confirmed" if mine else "verified")
+        rules = []
+        for r in left:
+            if r["rule"] not in rules:
+                rules.append(r["rule"])
+        out[net] = {"state": state, "rules": rules, "missing": needs}
+    return out
 
 
 def _names(design, net: dict, nodes: dict, signal: dict):
@@ -273,7 +315,13 @@ def settle(design, raw) -> list:
 
 
 def _where(items) -> str:
-    return _join([r["where"] for r in items])
+    """The wires to look at: every wire on a finding's path where it has one (erc.py), else its wire."""
+    out = []
+    for r in items:
+        for w in (r.get("path") or {}).get("wires") or [r["where"]]:
+            if w not in out:
+                out.append(w)
+    return _join(out)
 
 
 def release(design) -> dict:

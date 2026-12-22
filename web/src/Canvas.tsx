@@ -39,6 +39,8 @@ interface Props {
   onMenu: (x: number, y: number, at: Target) => void
   onOpen: (s: NonNullable<Sel>) => void
   showPins: boolean
+  /** Wires picked in the System view: lit, with the rest dimmed, while nothing is selected here. */
+  focus?: string[] | null
   view: View
   setView: (v: View) => void
   commit: (d: Doc) => void
@@ -75,7 +77,7 @@ function fan(from: Pos, to: Pos, dir: Pos, n = 12): Pos[] {
   return Array.from({ length: n }, (_, i) => bezier(c, i / n))
 }
 
-export function Canvas({ unscaled, doc, report, loading, sel, setSel, multi, setMulti, tool, panKey, onMenu, onOpen, showPins, view, setView, commit, live, checkpoint, say }: Props) {
+export function Canvas({ unscaled, doc, report, loading, sel, setSel, multi, setMulti, tool, panKey, onMenu, onOpen, showPins, focus, view, setView, commit, live, checkpoint, say }: Props) {
   const svg = useRef<SVGSVGElement>(null)
   const [drag, setDrag] = useState<Drag | null>(null)
   const preview = useRef<SVGPathElement>(null)
@@ -95,9 +97,10 @@ export function Canvas({ unscaled, doc, report, loading, sel, setSel, multi, set
   // Everything electrically or physically tied to the selection lights up.
   const hot = useMemo(() => {
     const pins = new Set<string>(), segs = new Set<string>(), wires = new Set<string>()
-    if (!sel) return { pins, segs, wires }
+    if (!sel && !focus?.length) return { pins, segs, wires }
     let list: Wire[] = []
-    if (sel.kind === 'wire') {
+    if (!sel) list = doc.wires.filter(w => focus!.includes(w.id))       // exactly these wires: no partner, no net
+    else if (sel.kind === 'wire') {
       list = doc.wires.filter(w => w.id === sel.id)          // one wire: its own run, and its partner's in a differential pair
       list = [...list, ...pairMates(doc, sel.id)]
     } else if (sel.kind === 'pin' || sel.kind === 'splice') {
@@ -116,7 +119,7 @@ export function Canvas({ unscaled, doc, report, loading, sel, setSel, multi, set
       for (const s of report?.routes[w.id] ?? []) segs.add(s)
     }
     return { pins, segs, wires }
-  }, [sel, doc.wires, wiresAt, report])
+  }, [sel, focus, doc.wires, wiresAt, report])
 
   const bodies = useMemo(() => housings(doc), [doc])
   /** The folded runs: their two legs, and which way the cable turns at the fold. */
@@ -590,7 +593,7 @@ export function Canvas({ unscaled, doc, report, loading, sel, setSel, multi, set
   }, [doc.topology.segments])
 
   const is = (kind: NonNullable<Sel>['kind'], id: string) => sel?.kind === kind && sel.id === id
-  const dim = sel != null && hot.wires.size > 0
+  const dim = (sel != null || !!focus?.length) && hot.wires.size > 0
 
   // Place auto-opened pin tables only in clear, visible space. The inspector still
   // lists every pin when the entire viewport is occupied by the drawing.

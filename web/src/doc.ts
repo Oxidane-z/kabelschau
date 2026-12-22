@@ -1,5 +1,6 @@
 import FIELDS from '../../src/kabelschau/fields.json'
 import { type Bounds, type Pose, BEND, LANE, distances, port, resample, route } from './routing'
+import { type SystemGraph, type SystemView, readView } from './system'
 
 // The design document (format 2, see docs/format-v2.md; format 3 when it records the boards it plugs
 // into) and the pure edits the editor makes to it. Every edit returns a new Doc; nothing here mutates its input.
@@ -92,6 +93,8 @@ export interface Doc {
   /** The boards the harness plugs into, and which connector mates which of their connectors (format 3). */
   devices?: Device[]
   bindings?: Binding[]
+  /** Where the System view draws each board and loose connector: layout only, like `pos`. */
+  system_view?: SystemView
   /** Sections of a file this editor does not know (notes of its own, a revision log): written back
    *  after the known ones, and handed to the engine as the file has them. */
   extra?: Record<string, unknown>
@@ -126,6 +129,8 @@ export interface Report {
   test_table: { net: string; from: string; to: string; expect: string }[]
   ends: EndRow[]
   labels: LabelRow[]
+  /** boards, harness and wires as one connectivity graph (src/kabelschau/system.py) */
+  system?: SystemGraph
 }
 /** `find` numbers the rows as the drawing's balloons do; `refs` lists where the row is used. */
 export interface BomRow { find: number; refs: string[]; kind: string; item: string; maker: string; part: string; qty: number; unit: string; note: string }
@@ -1181,6 +1186,7 @@ export function normalize(raw: unknown): Doc {
     ...(list(r.labels).length ? { labels: list(r.labels).map((l, i) => ({ ...l, id: String(l.id ?? `L${i + 1}`), text: String(l.text ?? ''), where: String(l.where ?? '') })) as Label[] } : {}),
     ...(devices.length ? { devices } : {}),
     ...(bindings.length ? { bindings } : {}),
+    ...(readView(r.system_view) ? { system_view: readView(r.system_view) } : {}),
     ...(Object.keys(extra).length ? { extra } : {}),
   }
   const placed = [...doc.connectors, ...doc.topology.nodes].every(x => Array.isArray(x.pos) && x.pos.length === 2)

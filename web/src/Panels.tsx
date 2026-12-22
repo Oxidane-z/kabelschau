@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Icon } from './Icons'
 import { isoFor, partOf } from './shelf'
+import type { Focus } from './system'
+import { Manufacturing } from './SystemView'
 import {
   type Align, type Doc, type Label, type Report, type Rewiring, type Sel, type Wire,
   LABEL_KINDS, addLabel, labelWireEnds, patchLabel, removeLabel,
@@ -510,12 +512,15 @@ function locate(doc: Doc, where: string): Sel {
   return null
 }
 
-export function Bottom({ doc, report, setSel, engine, stale }: {
+export function Bottom({ doc, report, setSel, engine, stale, focus = null, show = 0, clearFocus }: {
   doc: Doc; report: Report | null; setSel: (s: Sel) => void
   engine: { state: 'loading' | 'ready' | 'failed'; error: string }; stale: boolean
+  /** wires picked in the System view, whose rows Manufacturing shows; `show` changes to open it */
+  focus?: Focus | null; show?: number; clearFocus?: () => void
 }) {
-  const [tab, setTab] = useState<'issues' | 'cut' | 'ends' | 'labels' | 'bom' | 'nets'>('issues')
+  const [tab, setTab] = useState<'issues' | 'cut' | 'ends' | 'labels' | 'bom' | 'nets' | 'mfg'>('issues')
   const [open, setOpen] = useState(false)
+  useEffect(() => { if (show) { setTab('mfg'); setOpen(true) } }, [show])
   const pick = (t: typeof tab) => { setOpen(!(open && t === tab)); setTab(t) }   // the open tab's button closes the dock
   const issues = report?.issues.filter(i => i.code !== 'format-version') ?? []
   const errors = issues.filter(i => i.level === 'error').length
@@ -575,6 +580,8 @@ export function Bottom({ doc, report, setSel, engine, stale }: {
           </tr>))}</tbody>
       </table>
     )
+  } else if (tab === 'mfg') {
+    body = <Manufacturing report={report} focus={focus} setSel={setSel} clear={clearFocus} />
   } else if (tab === 'bom') {
     body = (
       <table>
@@ -607,6 +614,7 @@ export function Bottom({ doc, report, setSel, engine, stale }: {
         <button className={open && tab === 'labels' ? 'on' : ''} onClick={() => pick('labels')}><Icon name="pencil" size={15}/>Labels{report && <b>{report.labels.length}</b>}</button>
         <button className={open && tab === 'bom' ? 'on' : ''} onClick={() => pick('bom')}><Icon name="parts" size={15}/>BOM{report && <b>{report.bom.length}</b>}</button>
         <button className={open && tab === 'nets' ? 'on' : ''} onClick={() => pick('nets')}><Icon name="nets" size={15}/>Nets{report && <b>{report.nets.length}</b>}</button>
+        <button className={open && tab === 'mfg' ? 'on' : ''} onClick={() => pick('mfg')}><Icon name="table" size={15}/>Manufacturing{focus && <b>{focus.wires.length}</b>}</button>
         <span className={`engine ${engine.error ? 'failed' : engine.state}`} role="status">
           {engine.state === 'loading' ? 'Starting…' : engine.error || engine.state === 'failed' ? 'Engine unavailable' : stale ? 'Checking…' : errors ? 'Check errors' : 'Checked'}
         </span>

@@ -19,7 +19,7 @@ netlist. Why designs stay YAML rather than a native S-expression format:
 | KiCad | |
 | --- | --- |
 | **Readable** | From a board (`.kicad_pcb`) or a netlist (`.net`, KiCad's S-expression format) of KiCad 9 or 10: each part's reference, value, footprint, part number and maker, and each pin's net, function and type; pins marked not connected; mounting pads and holes |
-| **Editable** | Nothing in the board: a harness made between two boards is an ordinary design, and keeps what each board said about its connector as read. A revised board is compared with that record, and only the differences chosen are taken (Update from KiCad) |
+| **Editable** | Nothing in the board: a harness made between two boards is an ordinary design, and keeps what each board said about its connector as read. More boards can be added to it (Add to this harness). A revised board is compared with that record, and only the differences chosen are taken (Update from KiCad) |
 | **Writable** | Nothing: KiCad files are only read |
 | **Kept only in Kabelschau** | The boards a harness plugs into (`devices`), which harness connector mates which board connector and pin to pin (`bindings`): format 3, see [format-v2.md](format-v2.md#format-3-the-boards-a-harness-plugs-into) |
 | **Refused on reading** | A schematic (`.kicad_sch`: export its netlist, or open the board), KiCad's XML netlist and other netlist formats, anything that is not a complete S-expression |
@@ -257,6 +257,29 @@ in one step.
   you then open it again: the update only ever goes into the harness it was worked out from, and
   only as that harness was.
 
+### More boards: Add to this harness
+
+Open a board with **File > Open** while a harness is open, and the list of files offers **Add to
+this harness…**. Choose the board connector and its housing, which board it is on, the harness
+connector it is wired to, where its run starts (that connector, or a branch node) and the run's
+length; the wires are proposed by net name, as for a new harness, against what each harness pin
+carries (the net of the board pin it mates, or its wire's signal). A pin that has a wire already
+takes a second one, as a bus does.
+
+- **Which board it is on.** By default a new board: a board of a design the harness has already is
+  another physical board of it (`sensor-2` beside `sensor`, or the id you give), with its own
+  connector, wires and tests. Choosing a board in the harness adds another connector of that board;
+  a connector already in the harness is refused.
+- **Nothing else changes.** The new connector goes beside its run on the canvas; nothing else moves.
+  Adding is one step you can undo, and goes only into the harness it was worked out from.
+
+The **System** view (beside Harness in the top bar) shows the boards, the harness connectors that
+mate none, and a line for each two of them some net joins. Pick a network, a net, a connection, a
+board or a pin of a board (Ctrl-click adds) to see its wires; **Show in harness** lights exactly those
+wires, and **Terminations and tests** opens the Manufacturing tab with their ends and the continuity
+tests through them. Drag the boxes to lay the system out; where they are is saved with the design
+(`system_view`) and changes nothing else.
+
 From Python:
 
 ```python
@@ -267,6 +290,7 @@ both = kicad.combine([board, netlist])        # {boards, issues}: a board and it
 kicad.housings(part, styles)                  # [{style, model, maker, part, pincount, basis, score}]
 kicad.propose_wires(part_a, part_b)           # {pairs: [{a, b, net, basis}], unmatched: {a, b}}
 kicad.board_harness(spec, styles)             # {format: "kabelschau-3", document, issues}
+kicad.add_board(doc, spec, styles)            # {format, document, added, issues}: one more board connector, wired to `to`
 kicad.compare(doc, boards, links, styles)     # {devices, interfaces, changes, issues, ready, token}: what a revised board changes
 kicad.apply_update(doc, boards, links, decisions, styles, token)   # {format, document, applied, kept, issues}
 ```

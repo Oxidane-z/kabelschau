@@ -9,7 +9,7 @@ that the system, the harness and its manufacturing tables are views of one thing
     graph(design)          the same, of a Design already made
     path(graph, a, b)      the nodes and wires between two nodes of the graph, or why there are none
 
-The graph is ``{devices, connectors, nodes, edges, nets, links, networks, issues}``:
+The graph is ``{devices, connectors, nodes, edges, nets, tests, links, networks, issues}``:
 
 - ``devices``: the boards, ``{id, name, board, instances, interfaces: [{id, ref, connector, pins}],
   connectors}``. ``board`` names the board design by its files; devices that share it are physical
@@ -27,6 +27,7 @@ The graph is ``{devices, connectors, nodes, edges, nets, links, networks, issues
   joins node ``from`` to node ``to`` and runs through the segments in ``route``.
 - ``nets``: the groups of nodes the wires join, named as ``Design.nets()`` names them, with every node,
   pin, splice and wire in them, the devices they reach and the board pins they meet.
+- ``tests``: the test table (``Design.test_table()``), each check with the ``wires`` it goes through.
 - ``links``: what joins two places of the system, a place being a device or a harness connector that
   mates no board: ``{id, between: [place, place], interfaces, connectors, nets, wires}``, each place
   ``{"device": id}`` or ``{"connector": id}``. ``wires`` are those on the way from one to the other.
@@ -170,9 +171,27 @@ def graph(design: Design) -> dict:
                                     for k in members if nodes[k]["board_pin"] is not None]})
 
     out = {"devices": devices, "connectors": connectors, "nodes": list(nodes.values()), "edges": edges, "nets": nets,
-           "links": [], "networks": [], "issues": issues}
+           "tests": [], "links": [], "networks": [], "issues": issues}
+    out["tests"] = _tests(design, out)
     out["links"] = _links(out, place_of)
     out["networks"] = _networks(design, out, owner)
+    return out
+
+
+def _tests(design: Design, g: dict) -> list:
+    """The test table, each check with the wires it goes through: the wires a passing check proves.
+    An ``open`` check of a pin is about the wires on that pin, if any."""
+    adj, trees = _adjacency(g), {}
+    on = {n["id"]: n["wires"] for n in g["nodes"]}
+    out = []
+    for row in design.test_table():
+        if row["to"]:
+            if row["from"] not in trees:
+                trees[row["from"]] = _tree(adj, row["from"])
+            wires = _walk(trees[row["from"]], row["to"])[1]
+        else:
+            wires = list(on.get(row["from"], []))
+        out.append(dict(row, wires=wires))
     return out
 
 

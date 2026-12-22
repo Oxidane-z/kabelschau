@@ -366,6 +366,28 @@ touches, and takes only what is chosen. Matching nets by meaning, and Altium, ar
 Designs stay YAML: a native S-expression format was measured and is not worth a switch
 ([format-evaluation.md](format-evaluation.md)).
 
+#### One design for the system, the harness and its manufacturing
+
+A harness is no longer limited to the two boards it was made between. Boards read from KiCad can be
+added to the open harness (Add to this harness…): a third board, another physical board of a design
+it has already (two sensors from one file, each with its own connector, wires and tests), or another
+connector of a board in it. The engine (`kicad.add_board`) copies the design and adds the connector,
+its run, its wires and its binding; it is one step to undo.
+
+The engine derives one connectivity graph from the boards, bindings, board pins and their nets,
+harness connectors, wires and splices (`system.py`, `report.system`, see
+[format-v2.md](format-v2.md#the-system)). The System view draws it: a box for each board and each
+connector that mates none, a line for each two places a net joins. Picking a network, net,
+connection, board or board pin (Ctrl-click adds) lights exactly its wires in the Harness view, and
+the dock's Manufacturing tab lists their terminations and the continuity tests through them. The
+System view keeps one thing, where it draws the boxes (`system_view`); moving them changes no wire,
+length, BOM row or test. Checked on MOVE-IIIa: each of its 7 networks is found wire for wire, and
+the two board pins K28 plugs into light K28-1 and K28-2 and nothing else.
+
+Still to come: system-level checks on the graph (pin roles, voltage ranges, supply domains, drive
+types and differential pairs), a harness connector added between two existing ones (a branch run
+from a new branch node), and layout of the System view beyond columns by distance.
+
 ## v0.1.1
 
 - True length compares routed segment lengths at a common scale. The MOVE-IIIa

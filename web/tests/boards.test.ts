@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { type Doc, footprint, normalize } from '../src/doc'
+import { type Doc, center, footprint, normalize } from '../src/doc'
 import type { Board, BoardPinState } from '../src/BoardHarness'
 import { freeId, harnessPins, idOf, likelyPartner, placeAdded, proposeOnto, sameDesign } from '../src/boards'
 
@@ -47,7 +47,7 @@ describe('adding a board to a harness', () => {
     expect(likelyPartner(twoBoards(), sensor, sensorJ1)).toBe('fc-J1')
   })
 
-  it('puts the added connector beside its run, clear of the others, and moves nothing else', () => {
+  it('puts the added connector off to the side of the runs there, clear of the others, and moves nothing else', () => {
     const before = twoBoards()
     const raw = JSON.parse(JSON.stringify({ ...before, connectors: [...before.connectors, { id: 'sensor-2-J1', pincount: 4 }],
       topology: { ...before.topology, segments: [...before.topology.segments, { id: 'S2', between: ['fc-J1', 'sensor-2-J1'] }] } }))
@@ -55,9 +55,16 @@ describe('adding a board to a harness', () => {
     expect(after.connectors.slice(0, 2)).toEqual(before.connectors)
     const added = after.connectors[2]
     expect(added.pos).toBeDefined()
+    const box = footprint(after, added)
     for (const c of after.connectors.slice(0, 2)) {
-      const [a, b] = [footprint(after, c), footprint(after, added)]
-      expect(a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3]).toBe(false)
+      const a = footprint(after, c)
+      expect(a[0] < box[2] && box[0] < a[2] && a[1] < box[3] && box[1] < a[3]).toBe(false)
     }
+    const [p, q] = [center(before, 'fc-J1')!, center(before, 'sensor-J1')!]      // the run already there runs past it
+    expect(Array.from({ length: 50 }, (_, i) => i / 49).some(t => {
+      const x = p[0] + (q[0] - p[0]) * t, y = p[1] + (q[1] - p[1]) * t
+      return x > box[0] && x < box[2] && y > box[1] && y < box[3]
+    })).toBe(false)
+    expect(center(after, 'sensor-2-J1')![1]).toBeGreaterThan(p[1])               // square to it, below
   })
 })

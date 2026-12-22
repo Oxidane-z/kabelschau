@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { type Page, expect, test } from '@playwright/test'
 
@@ -19,6 +20,16 @@ const stored = (page: Page) => page.evaluate(() => {
 type Device = { id: string; name?: string; interfaces: { id: string }[] }
 const devices = async (page: Page) => ((await stored(page))?.devices ?? []).map((d: Device) => [d.id, d.interfaces.map(i => i.id)])
 const wires = async (page: Page) => ((await stored(page))?.wires ?? []).map((w: { id: string; from: string; to: string }) => `${w.id} ${w.from}>${w.to}`)
+
+const systemView = (page: Page) => page.getByRole('group', { name: 'View' }).getByRole('button', { name: 'System' })
+const harnessView = (page: Page) => page.getByRole('group', { name: 'View' }).getByRole('button', { name: 'Harness' })
+const side = (page: Page) => page.getByRole('complementary', { name: 'System' })
+const hot = (page: Page) => page.locator('g.wire.hot[data-wire]')
+const hotIds = async (page: Page) => (await hot(page).evaluateAll(gs => gs.map(g => g.getAttribute('data-wire')))).sort()
+const dock = (page: Page) => page.locator('section.bottom')
+const rows = (page: Page, table: string) => dock(page).getByRole('table', { name: table }).locator('tbody tr')
+const cells = async (page: Page, table: string) => (await rows(page, table).evaluateAll(trs => trs.map(tr =>
+  [...tr.querySelectorAll('td')].map(td => td.textContent?.trim() ?? '').join(' | '))))
 
 test.describe.configure({ timeout: 180_000 })
 
@@ -90,4 +101,165 @@ test('a connector already in the harness is not added twice, and Cancel adds not
   await d.getByRole('button', { name: 'Cancel' }).click()
   await expect(d).toHaveCount(0)
   expect(await devices(page)).toEqual([['fc', ['fc-J1']], ['sensor', ['sensor-J1']]])
+})
+
+test('a net picked in the System view: its wires lit in the harness, then their terminations and tests', async ({ page }) => {
+  await fcAndSensorA(page)
+  await addSensorB(page)
+  await systemView(page).click()
+  await expect(page.locator('g.sys-box[data-box]')).toHaveCount(3, ENGINE)
+  await expect(page.locator('g.sys-link[data-link]')).toHaveCount(2)         // FC to each sensor; the sensors join only through FC
+  await expect(page.locator('g.sys-box[data-box="device:sensor-b"]')).toContainText('sensor-b · board 2 of 2')
+
+  await side(page).getByRole('list', { name: 'Nets' }).getByRole('button', { name: /^I2C_SDA/ }).click()
+  await expect(side(page)).toContainText('net I2C_SDA')
+  await expect(side(page)).toContainText('2 wires: W2, W6')
+  await side(page).getByRole('button', { name: 'Show in harness' }).click()
+  await expect(harnessView(page)).toHaveAttribute('aria-pressed', 'true')
+  await expect.poll(() => hotIds(page)).toEqual(['W2', 'W6'])
+  await expect(page.locator('g.wires.dim').first()).toBeAttached()               // the other wires are dimmed
+  const note = page.getByRole('group', { name: 'Picked in the system' })
+  await expect(note).toContainText('net I2C_SDA: 2 wires')
+
+  await note.getByRole('button', { name: 'Terminations and tests' }).click()
+  await expect(dock(page)).toContainText('Terminations and continuity tests of net I2C_SDA: 2 wires.')
+  expect((await cells(page, 'Terminations')).map(r => r.split(' | ').slice(0, 3).join(' '))).toEqual(
+    ['W2 from fc-J1.2', 'W2 to sensor-J1.3', 'W6 from fc-J1.2', 'W6 to sensor-b-J1.3'])
+  expect(await cells(page, 'Continuity tests')).toEqual(
+    ['I2C_SDA | fc-J1.2 | sensor-J1.3 | continuity | W2', 'I2C_SDA | fc-J1.2 | sensor-b-J1.3 | continuity | W6'])
+
+  // one connection: Sensor B's four wires, and nothing of Sensor A's
+  await note.getByRole('button', { name: 'System' }).click()
+  await side(page).getByRole('list', { name: 'Connections' }).getByRole('button', { name: /^fc – sensor-b/ }).click()
+  await side(page).getByRole('button', { name: 'Show in harness' }).click()
+  await expect.poll(() => hotIds(page)).toEqual(['W5', 'W6', 'W7', 'W8'])
+  expect(await cells(page, 'Continuity tests')).toEqual([
+    '+3V3 | fc-J1.1 | sensor-b-J1.1 | continuity | W5', 'I2C_SDA | fc-J1.2 | sensor-b-J1.3 | continuity | W6',
+    'I2C_SCL | fc-J1.3 | sensor-b-J1.2 | continuity | W7', 'GND | fc-J1.4 | sensor-b-J1.4 | continuity | W8'])
+
+  await page.keyboard.press('Escape')                                          // nothing picked: every wire as it was
+  await expect(note).toHaveCount(0)
+  await expect(hot(page)).toHaveCount(0)
+  await expect(rows(page, 'Terminations')).toHaveCount(16)
+})
+
+/** What the engine makes of the design, as the dock shows it: the cut list, BOM, ends and tests. */
+async function derived(page: Page) {
+  const out: Record<string, string> = {}
+  for (const tab of ['Cut list', 'BOM', 'Manufacturing']) {
+    await dock(page).getByRole('button', { name: new RegExp(`^${tab}`) }).click()
+    await expect(dock(page).locator('.bottom-body table').first()).toBeVisible(ENGINE)
+    out[tab] = await dock(page).locator('.bottom-body').innerText()
+    await dock(page).getByRole('button', { name: new RegExp(`^${tab}`) }).click()              // closes the dock again
+  }
+  return out
+}
+const withoutView = (doc: Record<string, unknown>) => { const { system_view: _v, ...rest } = doc; return rest }
+
+test('a box moved in the System view is kept on save and reload, and nothing else changes', async ({ page }) => {
+  await fcAndSensorA(page)
+  await expect(page.getByText('Checked', { exact: true })).toBeVisible(ENGINE)
+  const before = await stored(page), tables = await derived(page)
+  expect(tables['Cut list']).toContain('250 mm')
+
+  await systemView(page).click()
+  const box = page.locator('g.sys-box[data-box="device:sensor"]')
+  await expect(box).toBeVisible(ENGINE)
+  const at = (await box.boundingBox())!
+  await page.mouse.move(at.x + 40, at.y + 15)
+  await page.mouse.down()
+  await page.mouse.move(at.x + 140, at.y + 75, { steps: 6 })
+  await page.mouse.move(at.x + 240, at.y + 135, { steps: 6 })
+  await page.mouse.up()
+  await expect.poll(async () => (await stored(page))?.system_view?.devices?.sensor).toEqual([340 + 200, 40 + 120])
+  const moved = await stored(page)
+  expect(moved.system_view.devices.fc).toEqual([40, 40])                       // every box is kept where it is drawn
+  expect(withoutView(moved)).toEqual(withoutView(before))                      // and nothing else of the design changed
+  await expect(box).toHaveAttribute('transform', 'translate(540 160)')
+
+  await harnessView(page).click()
+  expect(await derived(page)).toEqual(tables)                                  // wires, lengths, BOM, ends, tests
+
+  const download = page.waitForEvent('download')
+  await page.keyboard.press(`${process.platform === 'darwin' ? 'Meta' : 'Control'}+s`)
+  const text = readFileSync(await (await download).path(), 'utf-8')
+  expect(text).toContain('system_view:\n  devices:\n    fc: [40, 40]\n    sensor: [540, 160]\n')
+
+  await page.reload()                                                          // the draft kept in the browser
+  await systemView(page).click()
+  await expect(page.locator('g.sys-box[data-box="device:sensor"]')).toHaveAttribute('transform', 'translate(540 160)', ENGINE)
+  await harnessView(page).click()
+  expect(await derived(page)).toEqual(tables)
+
+  await page.locator('input[type=file]').setInputFiles({ name: 'saved.yaml', mimeType: 'text/yaml', buffer: Buffer.from(text) })
+  await expect(page.getByLabel('Design name')).toHaveValue('fc J1 to sensor J1 2', ENGINE)        // the file, opened beside it
+  await expect.poll(async () => (await stored(page))?.system_view).toEqual({ devices: { fc: [40, 40], sensor: [540, 160] } })
+  await systemView(page).click()
+  await expect(page.locator('g.sys-box[data-box="device:sensor"]')).toHaveAttribute('transform', 'translate(540 160)', ENGINE)
+})
+
+test('the move is one step to undo, and the boxes go back to where they were drawn', async ({ page }) => {
+  await fcAndSensorA(page)
+  await systemView(page).click()
+  const box = page.locator('g.sys-box[data-box="device:sensor"]')
+  await expect(box).toHaveAttribute('transform', 'translate(340 40)', ENGINE)
+  const at = (await box.boundingBox())!
+  await page.mouse.move(at.x + 40, at.y + 15)
+  await page.mouse.down()
+  await page.mouse.move(at.x + 90, at.y + 115, { steps: 8 })
+  await page.mouse.up()
+  await expect(box).toHaveAttribute('transform', 'translate(390 140)')
+  await undo(page)
+  await expect(box).toHaveAttribute('transform', 'translate(340 40)')
+  expect((await stored(page)).system_view).toBeUndefined()
+})
+
+// MOVE-IIIa, with the board K28 plugs into recorded as test_kicad_update.py records it: the nets on
+// its pins taken from the harness's own signals
+function moveWithABoard() {
+  const text = readFileSync(fileURLToPath(new URL('../../examples/move-iiia/harness.yaml', import.meta.url)), 'utf-8')
+  expect(text).toMatch(/^kabelschau: 2\r?$/m)
+  const pins = [['1', 'GND'], ['2', '5V'], ['3', 'SCK'], ['4', 'BCK'], ['5', 'DIN'], ['6', 'LRCK']]
+  const board = `\ndevices:\n  - id: PLSB\n    name: Payload SB\n    interfaces:\n      - id: PLSB-J4\n        ref: J4\n        pins:\n`
+    + pins.map(([p, n]) => `          - { pin: '${p}', net: ${n} }\n`).join('')
+    + `bindings:\n  - { interface: PLSB-J4, connector: PLSB-4, pins: { ${pins.map(([p]) => `'${p}': ${p}`).join(', ')} } }\n`
+  return { name: 'move-iiia-plsb.yaml', mimeType: 'text/yaml', buffer: Buffer.from(text.replace(/^kabelschau: 2\r?$/m, 'kabelschau: 3') + board) }
+}
+
+test('MOVE-IIIa: each of its seven networks found in the harness, wire for wire', async ({ page }) => {
+  await page.getByRole('button', { name: 'File' }).click()
+  await page.getByRole('menuitem', { name: /Load MOVE-IIIa/ }).click()
+  await expect(page.getByLabel('Design name')).toHaveValue('MOVE-IIIa', ENGINE)
+  await systemView(page).click()
+  const networks = side(page).getByRole('list', { name: 'Networks' }).getByRole('button')
+  await expect(networks).toHaveCount(7, ENGINE)
+  await expect(page.locator('g.sys-box[data-box]')).toHaveCount(99)
+  let total = 0
+  for (let i = 0; i < 7; i++) {
+    const label = await networks.nth(i).innerText()
+    const n = Number(/(\d+) wires?/.exec(label)![1])
+    total += n
+    await networks.nth(i).click()
+    await side(page).getByRole('button', { name: 'Show in harness' }).click()
+    await expect(hot(page)).toHaveCount(n)
+    await systemView(page).click()
+  }
+  expect(total).toBe(241)
+})
+
+test('the board pins K28 plugs into: their two wires, and nothing else of the 241', async ({ page }) => {
+  await page.locator('input[type=file]').setInputFiles(moveWithABoard())
+  await expect(page.getByLabel('Design name')).toHaveValue('MOVE-IIIa', ENGINE)
+  await systemView(page).click()
+  await page.locator('g.sys-box[data-box="device:PLSB"]').click(ENGINE)
+  const pins = side(page).getByRole('table', { name: 'Pins of PLSB-J4' }).locator('tbody tr')
+  await expect(pins).toHaveCount(6)
+  await pins.nth(0).click()                                                    // pin 1, GND
+  await pins.nth(1).click({ modifiers: ['Control'] })                          // and pin 2, 5V
+  await expect(side(page)).toContainText('2 wires: K28-1, K28-2')
+  await side(page).getByRole('button', { name: 'Show in harness' }).click()
+  await expect.poll(() => hotIds(page)).toEqual(['K28-1', 'K28-2'])
+  await page.getByRole('group', { name: 'Picked in the system' }).getByRole('button', { name: 'Terminations and tests' }).click()
+  expect((await cells(page, 'Terminations')).map(r => r.split(' | ')[0])).toEqual(['K28-1', 'K28-1', 'K28-2', 'K28-2'])
+  expect((await cells(page, 'Continuity tests')).every(r => /\| K28-[12]$/.test(r))).toBe(true)
 })

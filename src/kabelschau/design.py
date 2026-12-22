@@ -1388,4 +1388,10 @@ class Design:
             "test_table": self.test_table(),
             "ends": self.ends(),
             "labels": self.labels(),
+            "system": self.system(),
         }
+
+    def system(self) -> dict:
+        """The connectivity graph of boards, harness and wires as one (``system.py``)."""
+        from .system import graph
+        return graph(self)

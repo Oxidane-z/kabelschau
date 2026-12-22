@@ -47,7 +47,8 @@
                 "maker": "text"}],
     "parts": [{"item": "text", "part": "text", "maker": "text", "qty": "number", "unit": "text", "note": "text"}],
     "devices": [{"id": "text", "name": "text", "source": "source", "sources": ["source"], "interfaces": ["interface"]}],
-    "bindings": [{"interface": "text", "connector": "text", "pins": {"*": "any"}}]
+    "bindings": [{"interface": "text", "connector": "text", "pins": {"*": "any"}}],
+    "system_view": {"devices": {"*": "point"}, "connectors": {"*": "point"}}
   },
   "library": {"styles": ["style"]},
   "cables-v1": {

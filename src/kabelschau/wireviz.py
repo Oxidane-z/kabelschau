@@ -1027,7 +1027,8 @@ class _Writer:
         self._fields("meta", [d.meta], ref="meta")
         for key in doc:
             if key not in ("kabelschau", "kabelplot", "name", "assembly", "meta", "styles", "connectors", "topology",
-                           "splices", "cables", "wires", "parts", "labels", "allowance", "devices", "bindings"):
+                           "splices", "cables", "wires", "parts", "labels", "allowance", "devices", "bindings",
+                           "system_view"):       # where the system view draws things: layout, as positions are
                 self.warn("not-written", str(key), "Not written: '%s'." % key, [str(key)])
         if d.devices or d.bindings:
             self.warn("not-written", "devices", "Not written: the boards the harness connects, and which pin of theirs "

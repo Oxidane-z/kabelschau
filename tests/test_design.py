@@ -226,7 +226,7 @@ def test_report_is_json_serialisable():
     rep = json.loads(json.dumps(Design.load(DEMO).report()))
     assert rep["routes"]["W5"] == ["S3", "S4"] and rep["issues"] == []
     assert sorted(rep) == ["bom", "cables", "coverings", "cut_list", "cut_summary", "double_crimps", "ends",
-                           "issues", "labels", "nets", "routes", "segment_load", "segments", "test_table"]
+                           "issues", "labels", "nets", "routes", "segment_load", "segments", "system", "test_table"]
 
 
 def test_via_forces_a_route():

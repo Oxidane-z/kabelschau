@@ -286,31 +286,48 @@ devices:                                  # the boards, as they were read
         footprint: Connector_JST:JST_SH_SM04B-SRSS-TB_1x04-1MP_P1.00mm_Horizontal
         part: SM04B-SRSS-TB(LF)(SN)
         maker: JST
+        dnp: { kicad-pcb: false, kicad-netlist: false }   # fitted, as each file read says
         pins:                             # pin numbers are text
           - { pin: '1', net: +3V3, function: Pin_1, type: passive }
-          - { pin: '2', nc: true }        # marked not connected on the board
+          - { pin: '2', net: /I2C_SDA, type: output, was: { type: input } }   # until a person confirms it
+          - { pin: '4', nc: true }        # marked not connected on the board
           - { pin: '3', nets: [/A (fc.kicad_pcb), /B (fc.net)] }   # the board's files disagree
         mechanical: [MP, MP]              # mounting pads, not pins
 bindings:                                 # which harness connector mates which board connector
   - { interface: fc-J1, connector: fc-J1, pins: { '1': 1, '2': 2, '3': 3, '4': 4 } }   # board pin: harness pin
 ```
 
-An interface is a record of what the board said when it was read; nothing in Kabelschau changes it.
+An interface is a record of what the board said when it was read; only taking a revised board
+([Update from KiCad](compatibility.md#a-revised-board-update-from-kicad)) changes it.
 Its pin numbers are the board's pad numbers, as text: `01`, `1` and `A1` are three pins, never one,
 and each meets the harness cavity its binding maps it to, and nothing else.
+
+`dnp` says whether the board fits the connector, as each file read says, by the file's format:
+`true` where KiCad marks it Do not populate (on the board, the footprint's `dnp` attribute; in a
+netlist, the symbol's `dnp` field), `false` where a file that can say so does not mark it. A board
+written before KiCad 9's format (20241229), or a netlist from before Eeschema 9, cannot say, and
+gives nothing. Read together: all `true` is not fitted, all `false` is fitted, both is a conflict,
+and none, or no `dnp` at all (a design recorded before this was kept), is not known. Not known is
+never taken for fitted or not fitted, and nothing is inferred from a part's value or its fields.
+
+A pin's `was` holds its `function` or `type` before a revised board's was taken, where a wire meets
+it. It stays until the board's pin is as it was again, and the checks report the change until a
+person confirms that the harness still fits it ([What a board connector is now](#what-a-board-connector-is-now)).
 The board's connector is not a harness part and is not in the bill of materials: the harness
 connector bound to it is. A connector is bound to at most one interface, and an interface to at most
 one connector. Deleting a connector in the editor removes its binding, and the interface if nothing
 else is bound to it.
 
 Errors: `missing-id` and `duplicate-id` for devices and interfaces; `bad-interface` (a pin with no
-number, listed twice, or pins that are not a list); `bad-binding` (an interface or connector that
+number, listed twice, or pins that are not a list; a `dnp` that is not `true` or `false` for each
+file is only a warning, and is read as far as it can be); `bad-binding` (an interface or connector that
 does not exist, an interface or connector bound twice, a board pin not on the interface, a harness
 pin bound to two board pins); `pin-out-of-range` (a harness pin the connector does not have).
 Warnings, for each wire end on a bound connector: `unbound-pin` (its pin meets no board pin),
 `nc-pin` (it meets a pin the board marks not connected), `board-conflict` (it meets a pin the
-board's files disagree about); and `format-version` when a file has devices or bindings but does
-not say `kabelschau: 3`.
+board's files disagree about); `dnp-unwired`, for a bound connector the board does not fit, or whose
+files disagree on it, when no wire ends on it (with a wire, the checks below report it); and
+`format-version` when a file has devices or bindings but does not say `kabelschau: 3`.
 
 ### What a net is given as, and whether that agrees
 
@@ -349,10 +366,34 @@ word that makes it a signal about the rail: `EN`, `SENSE`, `FB`, `PG`, `REF`, `D
 voltage and they differ; `+3V3` with `VCC` is a `net-mismatch`. A name the table does not list is
 never taken for power, so a power net with an unusual name is reported as a mismatch at most.
 
+### What a board connector is now
+
+Three more checks look at each harness connector bound to a board connector, also worked out each
+time and never saved:
+
+- `dnp-wired` (error): wires end on a harness connector whose board connector the board does not
+  fit. It cannot be confirmed: the wires come off it, or the board fits it.
+- `dnp-conflict` (warning): the same, where the board's files disagree on whether it is fitted.
+- `pin-type-changed` (warning): a wire meets a board pin whose function or type a revised board
+  changed (its `was`), reported on the wire.
+- `mating-unverified` (warning): the harness connector is not known to mate the board connector:
+  no housing is chosen (a plain connector stands in), the housing has another number of pins, or its
+  `mates` is empty or names nothing the board's part number or footprint has
+  ([Which housing](compatibility.md#kicad)). Reported on the connector.
+
+Each finding lists the wires on the connector (or the pin), and its fingerprint covers exactly what it
+is about: for `dnp-wired` and `dnp-conflict`, the device, interface and connector, what each file says
+and the wires; for `pin-type-changed`, the pin, its function and type now and `was`, and the wires;
+for `mating-unverified`, the connector's housing (its model, maker, part number, `mates` and pin
+count, or the plain connector's), the board connector's part number, footprint and pins, and the
+binding. A different housing, part or footprint, or another binding, makes another finding, and a
+confirmation of the old one is void. A reference renamed, or a board file read again, is not.
+
 ### Confirmations
 
 A `net-mismatch` may be right: a sensor that names its pins from its own side, or a rail named two
-ways on two boards. A person who has checked it says so, and the design keeps it:
+ways on two boards; so may a pin's new type, a housing the library says nothing about, or a board's
+files that disagree on fitting. A person who has checked it says so, and the design keeps it:
 
 ```yaml
 confirmations:
@@ -363,8 +404,8 @@ A confirmation confirms exactly what was found: the finding with its `rule` and 
 holds only while the checks find exactly that again. Once the wiring, a board pin's net or type, a
 board's file or version, or a wire's signal changes, the finding has another fingerprint and the
 confirmation is void: `confirmation-void` (warning) says so, and the finding is reported again
-until it is confirmed again or fixed. A `power-conflict` cannot be confirmed: a confirmation of one
-is void, and the error stays. `by` and `why` are needed; a confirmation without them, a rule or a
+until it is confirmed again or fixed. A `power-conflict` or a `dnp-wired` cannot be confirmed: a
+confirmation of one is void, and the error stays. `by` and `why` are needed; a confirmation without them, a rule or a
 fingerprint is ignored (`bad-confirmation`, warning). Each finding is confirmed on its own: there
 is no confirming all of them at once. `wires` is for the reader, and for a split, which keeps a
 confirmation with the project of its wires (one naming no wire of any project stays in each).
@@ -377,8 +418,9 @@ and refuses `cannot-confirm`, `no-such-finding` and `bad-confirmation`.
 
 ### Ready to be made
 
-A design may be made when it has no error of its own (the checks above), no `power-conflict`, and
-no `net-mismatch` left unconfirmed. Until then, every manufacturing output refuses with the same
+A design may be made when it has no error of its own (the checks above), no `power-conflict` or
+`dnp-wired`, and no `net-mismatch`, `dnp-conflict`, `pin-type-changed` or `mating-unverified` left
+unconfirmed. Until then, every manufacturing output refuses with the same
 sentence, from the engine (`Design.release()`: `{formal, blocking, review, confirmed, void, summary,
 message}`), such as "Not for manufacture: fix the wiring of W1 and W4 (power-conflict, which cannot
 be confirmed); confirm or fix W2 (net-mismatch)." Refused, nothing is written:

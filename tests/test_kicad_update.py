@@ -211,8 +211,9 @@ def move_iiia_with_a_board():
     signals = {w["from"].split(".")[1]: w["signal"] for w in doc["wires"] if w["from"].startswith("PLSB-4.")}
     assert signals == {"1": "GND", "2": "5V", "3": "SCK", "4": "BCK", "5": "DIN", "6": "LRCK"}
     doc["kabelschau"] = 3
-    doc["devices"] = [{"id": "PLSB", "name": "Payload SB", "interfaces": [
-        {"id": "PLSB-J4", "ref": "J4", "uuid": "/0000-plsb-j4", "pins": [{"pin": p, "net": n} for p, n in signals.items()]}]}]
+    doc["devices"] = [{"id": "PLSB", "name": "Payload SB", "interfaces": [         # fitted, as a board read now records it
+        {"id": "PLSB-J4", "ref": "J4", "uuid": "/0000-plsb-j4", "dnp": {"kicad-pcb": False},
+         "pins": [{"pin": p, "net": n} for p, n in signals.items()]}]}]
     doc["bindings"] = [{"interface": "PLSB-J4", "connector": "PLSB-4", "pins": {p: int(p) for p in signals}}]
     new = {"name": "plsb", "title": "Payload SB", "source": {"file": "plsb.kicad_pcb", "format": "kicad-pcb"}, "parts": [
         {"ref": "J4", "value": "", "footprint": "", "part": "", "maker": "", "uuid": "/0000-plsb-j4", "connector": True,

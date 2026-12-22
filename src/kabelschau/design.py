@@ -406,6 +406,12 @@ class Design:
                         pins[key] = p
                 if raw is not None and not isinstance(raw, list):
                     self._issue("error", "bad-interface", iid, "the pins of interface %s must be a list" % iid)
+                dnp = it.get("dnp")
+                if dnp is not None and not isinstance(dnp, bool) and not (
+                        isinstance(dnp, dict) and all(isinstance(v, bool) for v in dnp.values())):
+                    self._issue("warning", "bad-interface", iid, "dnp of interface %s says, for each file read, whether the "
+                                "board leaves it out (true) or fits it (false), such as {kicad-pcb: false}; %r is read as "
+                                "%s" % (iid, dnp, rules.dnp_words(dnp)))
                 self.interfaces[iid] = dict(it, id=iid, _device=did, _pins=pins)
         bound_interfaces, bound_connectors = set(), set()        # two kinds of id, which may be spelled alike
         for i, b in enumerate(self._items(doc.get("bindings"), "bindings")):
@@ -448,7 +454,17 @@ class Design:
             self.bindings.append(dict(b, interface=iid, connector=cid, _pins=mapping, _harness=by_harness))
 
     def _check_boards(self) -> None:
-        """A wire on a harness pin that meets no board pin, or a pin the board marks not connected."""
+        """A wire on a harness pin that meets no board pin, or a pin the board marks not connected; and,
+        only as a note, a board connector the board does not fit that no wire meets (with a wire on it,
+        the rules report it: rules.board_connectors)."""
+        on = {ep.get("connector") for w in self.wires for ep in (w["_from"], w["_to"])}
+        for b in self.bindings:
+            itf = self.interfaces[b["interface"]]
+            state = rules.dnp_state(itf.get("dnp"))
+            if state in ("yes", "conflict") and b["connector"] not in on:
+                self._issue("warning", "dnp-unwired", b["connector"], "%s plugs into %s of %s, which is %s. No wire "
+                            "ends on it." % (b["connector"], itf.get("ref") or itf["id"], itf["_device"],
+                                             rules.dnp_words(itf.get("dnp"))))
         by_connector = {b["connector"]: b for b in self.bindings}
         for w in self.wires:
             for ep in (w["_from"], w["_to"]):

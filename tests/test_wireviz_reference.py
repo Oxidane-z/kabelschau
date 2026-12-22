@@ -28,8 +28,9 @@ SRC = os.environ.get("WIREVIZ_SRC")
 wireviz = pytest.importorskip("wireviz.wireviz", reason="needs wireviz==0.4.1") if SRC else None
 pytestmark = pytest.mark.skipif(not SRC, reason="set WIREVIZ_SRC to a WireViz 0.4.1 checkout")
 
-REFUSED = {"ex08.yml": "open-end",                                  # three wires with a loose end
-           "ex11.yml": "mate", "ex12.yml": "mate", "ex14.yml": "mate"}  # connectors mated without a wire
+# wires with a loose end: ex08 (three wires to nowhere), ex11 (a cable from nowhere to ferrules mated
+# with a screw terminal), ex12 (two cables to and from mated connectors, each with a loose end)
+REFUSED = {"ex08.yml": "open-end", "ex11.yml": "open-end", "ex12.yml": "open-end"}
 FILES = sorted(Path(SRC).glob("examples/*.yml")) + sorted(Path(SRC).glob("tutorial/*.yml")) if SRC else []
 
 
@@ -56,6 +57,30 @@ def shield_ends(doc: dict) -> set:
             for c in doc.get("cables") or [] for e in c.get("shield_ends") or [] if e.get("to")}
 
 
+def _way(shape: str) -> str:
+    return {(True, True): "both", (False, True): "forward", (True, False): "back",
+            (False, False): "none"}[(shape.startswith("<"), shape.endswith(">"))]
+
+
+def wireviz_mates(h) -> set:
+    """The mates WireViz reads: ``(from, pin, to, pin, direction)``, the pins None for connectors
+    mated as a whole."""
+    return {(m.from_name, str(m.from_pin) if hasattr(m, "from_pin") else None, m.to_name,
+             str(m.to_pin) if hasattr(m, "to_pin") else None, _way(m.shape)) for m in h.mates}
+
+
+def mates(doc: dict) -> set:
+    """The mates a design lists, in the same terms."""
+    out = set()
+    for m in doc.get("mates") or []:
+        way = m.get("direction") or "none"
+        if m.get("pins"):
+            out |= {(m["from"], str(a), m["to"], str(b), way) for a, b in m["pins"].items()}
+        else:
+            out.add((m["from"], None, m["to"], None, way))
+    return out
+
+
 def test_the_examples_are_all_there():
     assert len(FILES) == 24
 
@@ -73,7 +98,9 @@ def test_imports_what_wireviz_reads_or_says_why_not(path):
         (a, pa), (b, pb) = w["from"].rsplit(".", 1), w["to"].rsplit(".", 1)
         got.add((w["cable"], str(w.get("core", "s")), a, pa, b, pb))
     assert got == reference(path)
-    assert shield_ends(r["document"]) == one_ended(harness(path.read_text(encoding="utf-8"), path.parent))
+    h = harness(path.read_text(encoding="utf-8"), path.parent)
+    assert shield_ends(r["document"]) == one_ended(h)
+    assert mates(r["document"]) == wireviz_mates(h)
 
 
 EXAMPLES = sorted(Path(__file__).resolve().parents[1].glob("examples/*/harness.yaml"))
@@ -96,3 +123,4 @@ def test_wireviz_reads_what_is_written(path):
                  for c in h.cables.values() for k in c.connections if k.from_name and k.to_name)
     assert got == joined(doc)
     assert one_ended(h) == shield_ends(doc)
+    assert wireviz_mates(h) == mates(doc)

@@ -40,13 +40,14 @@ WIRE_LABEL_AT_MM = 20.0        # where a label on a wire end sits when the desig
 
 def format_version(doc: dict) -> int:
     """The lowest format that holds everything ``doc`` says: 4 when a cable lists the ends of its
-    shield or a connector model names its pins, else 3 when it records boards, else 2. An older
+    shield, a connector model names its pins or connectors are mated, else 3 when it records boards,
+    else 2. An older
     Kabelschau refuses a version it does not know, rather than reading the file without what it
     cannot hold."""
     doc = doc if isinstance(doc, dict) else {}
     listed = lambda key, field: any(isinstance(x, dict) and x.get(field) not in (None, [], "")   # noqa: E731
                                     for x in (doc.get(key) if isinstance(doc.get(key), list) else []))
-    if listed("cables", "shield_ends") or listed("styles", "pins"):
+    if listed("cables", "shield_ends") or listed("styles", "pins") or doc.get("mates"):
         return END_FORMAT_VERSION
     return BOARD_FORMAT_VERSION if doc.get("devices") or doc.get("bindings") else FORMAT_VERSION
 
@@ -220,6 +221,7 @@ class Design:
         self.erc: dict = {}            # each net's verdict of the electrical rules, and what they still need (rules.states)
         self._graph = None             # the connectivity graph the rules read (system.core), worked out once
         self.shield_ends: list = []    # an end of a cable's shield each, as its cable lists it (format 4)
+        self.mates: list = []          # connectors mated to each other, with no wire (format 4)
         self._adj: dict = {}           # node id -> [(neighbour id, segment)]
         self._routes: dict = {}        # wire id -> route (filled on demand)
         self._loops: set | None = None # ids of the segments on a loop of the topology (on demand)
@@ -275,7 +277,7 @@ class Design:
                         "expected 'kabelschau: %d' at the top of the file (found %r)" % (need, v))
         elif need == END_FORMAT_VERSION and v != END_FORMAT_VERSION:
             self._issue("warning", "format-version", "",
-                        "the ends of a cable's shield and the names of pins are format 4: write 'kabelschau: 4', "
+                        "the ends of a cable's shield, the names of pins and mates are format 4: write 'kabelschau: 4', "
                         "so that an older Kabelschau refuses the file instead of dropping them")
         elif need == BOARD_FORMAT_VERSION and v == FORMAT_VERSION:
             self._issue("warning", "format-version", "",
@@ -368,6 +370,7 @@ class Design:
 
         self._parse_wires(self._items(doc.get("wires"), "wires"))
         self._parse_shields()
+        self._parse_mates(self._items(doc.get("mates"), "mates"))
         self._parse_labels(self._items(doc.get("labels"), "labels"))
         self._parse_boards(doc)
         self._check_usage()
@@ -811,6 +814,60 @@ class Design:
                             "extra_mm must be a non-negative number (found %r)" % w.get("extra_mm"))
             self.wires.append(dict(w, id=wid, _from=a, _to=b, _via=via))
 
+    MATE_DIRECTIONS = ("forward", "back", "both", "none")
+
+    def _parse_mates(self, raw: list) -> None:
+        """Connectors mated to each other: plugged together, or a ferrule put in a screw terminal,
+        with no wire between them. ``pins`` maps a pin of ``from`` to the pin of ``to`` it meets,
+        each a pin of its own that conducts to the other; without ``pins`` the two are mated as a
+        whole and which pin meets which is not given, so nothing is joined. ``direction`` is which way
+        the mating is drawn, ``forward`` (from ``from`` to ``to``), ``back``, ``both`` or ``none``."""
+        mated: dict = {}                       # pin key -> the mate it is in, to find a pin mated twice
+        for i, m in enumerate(raw, 1):
+            a, b = str(m.get("from") or ""), str(m.get("to") or "")
+            where = a if a in self.connectors else "mates[%d]" % (i - 1)
+            bad = [x for x in (a, b) if x not in self.connectors]
+            if bad:
+                self._issue("error", "bad-mate", where, "a mate joins two connectors: %s %s" % (
+                    " and ".join(repr(x) for x in bad), "is not one" if len(bad) == 1 else "are not"))
+                continue
+            if a == b:
+                self._issue("error", "bad-mate", where, "%s is mated to itself" % a)
+                continue
+            direction = str(m.get("direction") or "none")
+            if direction not in self.MATE_DIRECTIONS:
+                self._issue("error", "bad-mate", where, "direction %r is none of %s" % (
+                    direction, ", ".join(self.MATE_DIRECTIONS)))
+                continue
+            pins = m.get("pins")
+            if pins is not None and not isinstance(pins, dict):
+                self._issue("error", "bad-mate", where, "pins of the mate %s-%s must map a pin of %s to a pin of %s "
+                            "(pins: {1: 1})" % (a, b, a, b))
+                continue
+            pairs, ok = [], True
+            for pa, pb in (pins or {}).items():
+                ends = [self._endpoint("%s.%s" % (cid, str(p).strip()), where) for cid, p in ((a, pa), (b, pb))]
+                if None in ends:
+                    ok = False
+                    continue
+                for ep in ends:
+                    if ep["key"] in mated:
+                        self._issue("error", "bad-mate", where, "%s is mated twice (%s)" % (ep["key"], mated[ep["key"]]))
+                        ok = False
+                    mated[ep["key"]] = "%s-%s" % (a, b)
+                pairs.append(tuple(ends))
+            if ok:
+                self.mates.append({"from": a, "to": b, "direction": direction, "kind": "pins" if pins else "connector",
+                                   "_pairs": pairs})
+
+    def mated(self) -> dict:
+        """``{pin key: the pin key it is mated to}``, both ways, for each pin mated pin to pin."""
+        out = {}
+        for m in self.mates:
+            for x, y in m["_pairs"]:
+                out[x["key"]], out[y["key"]] = y["key"], x["key"]
+        return out
+
     def _parse_shields(self) -> None:
         """The ends of a cable's shield, as the cable lists them in ``shield_ends``, each on its own:
         terminated on a pin or a splice (``to``, the termination), or insulated and left floating
@@ -939,6 +996,7 @@ class Design:
         for sid, n in per_splice.items():
             if n < 2:
                 self._issue("warning", "idle-splice", sid, "splice joins %d wire(s)" % n)
+        wired_connectors |= {c for m in self.mates for c in (m["from"], m["to"])}   # in use, though not by a wire
         for cid in self.connectors:
             if cid not in wired_connectors:
                 self._issue("warning", "unwired-connector", cid, "connector has no wires")
@@ -1414,7 +1472,9 @@ class Design:
         """Electrically joined groups: ``[{name, pins, splices, wires, signals, shields}]`` in file
         order. A net is named after its wires' ``signal`` when they agree on one, else ``net-N``.
         ``shields`` lists the cables whose shield is terminated in the net at one end (``shield_ends``):
-        the pin it is terminated on joins the shield, and nothing at the cable's other end."""
+        the pin it is terminated on joins the shield, and nothing at the cable's other end. Two pins
+        mated pin to pin (``mates``) are joined, with no wire between them; connectors mated as a
+        whole join nothing, as which pin meets which is not given."""
         parent: dict = {}
 
         def find(x):
@@ -1429,6 +1489,9 @@ class Design:
         for e in self.shield_ends:
             if e["_to"]:
                 parent[find(e["ref"])] = find(e["_to"]["key"])
+        for m in self.mates:
+            for x, y in m["_pairs"]:
+                parent[find(x["key"])] = find(y["key"])
         groups: dict = {}
         for w, side, ep in self._held():
             g = groups.setdefault(find(ep["key"]), {"pins": [], "splices": [], "wires": [], "signals": [], "shields": []})
@@ -1443,6 +1506,11 @@ class Design:
             bucket = g["splices"] if ep["splice"] else g["pins"]
             if ep["key"] not in bucket:
                 bucket.append(ep["key"])
+        for m in self.mates:                   # a mated pin with no wire of its own is in its mate's net
+            for ep in (e for pair in m["_pairs"] for e in pair):
+                g = groups.setdefault(find(ep["key"]), {"pins": [], "splices": [], "wires": [], "signals": [], "shields": []})
+                if ep["key"] not in g["pins"]:
+                    g["pins"].append(ep["key"])
         out, used = [], set()
         for n, g in enumerate(groups.values(), 1):
             # a net of a shield alone is named after it: W1.s
@@ -1495,11 +1563,16 @@ class Design:
 
     def populated(self) -> dict:
         """``{connector id: [pin, ...]}`` -- the pins of each connector that hold a wire, or a shield
-        terminated there, in the order the wires name them."""
+        terminated there, in the order the wires name them, then those mated pin to pin with a pin
+        of another connector (no plug goes in them, and no terminal: what meets them is the mate's)."""
         out = {cid: [] for cid in self.connectors}
         for _owner, _side, ep in self._held():
             if ep["connector"] and ep["pin"] not in out[ep["connector"]]:
                 out[ep["connector"]].append(ep["pin"])
+        for m in self.mates:
+            for ep in (e for pair in m["_pairs"] for e in pair):
+                if ep["pin"] not in out[ep["connector"]]:
+                    out[ep["connector"]].append(ep["pin"])
         return out
 
     def _in_assembly(self, node) -> bool:

@@ -7,7 +7,7 @@ import {
   type Align, type Doc, type Issue, type Label, type Report, type Rewiring, type Sel, type Wire,
   LABEL_KINDS, addLabel, labelWireEnds, patchLabel, removeLabel,
   WIRE_COLORS, joinLooseParts, drawnRatio, exitOf, rotate, addSplice, rewire, mappingOf, mappingsFor, pairMates, setFold, setPair, wiresBetween, patchCable, patchConnector, patchSegment, patchSplice, patchWire,
-  fitting, mateOf, pinConnector, pinCount, pinKey, pinsOf, remove, shieldEnds, wireCss,
+  fitting, mateOf, matedPins, matesOf, pinConnector, pinCount, pinKey, pinsOf, remove, shieldEnds, wireCss,
 } from './doc'
 import { confirmFinding, confirmable, withdraw } from './release'
 
@@ -346,6 +346,13 @@ export function Inspector({ doc, sel, multi, report, commit, setSel, say, onAlig
           </p>
         )}
         {!!model?.note && <details className="more"><summary>Model notes</summary><p className="muted">{String(model.note)}</p></details>}
+        {matesOf(doc, k.id).map(({ other, mate, pins }, i) => (
+          <p key={i} className="muted mate-of">Mated with {other}, with no wire: {pins.length
+            ? <>pin to pin, {pins.map(([a, b]) => `${a}–${b}`).join(', ')}.</>
+            : <>as a whole; which pin meets which is not given, so no pins are joined.</>}
+            {mate.direction && mate.direction !== 'none' ? <> Drawn {mate.direction === 'both' ? 'both ways' : mate.direction === 'forward' ? `from ${mate.from} to ${mate.to}` : `from ${mate.to} to ${mate.from}`}.</> : null}
+          </p>
+        ))}
         <BoardMate doc={doc} id={k.id} />
         {!k.style && (
           <Field label="Pins" type="number" value={pinCount(doc, k)}
@@ -435,6 +442,7 @@ export function Inspector({ doc, sel, multi, report, commit, setSel, say, onAlig
         <h3>Pin {sel.id}</h3>
         {wires.length + shields.length > 1 && <p className="muted">{wires.length + shields.length} conductors share this pin (a double crimp).</p>}
         {shields.map(s => <p key={s} className="muted shield-end">The shield of cable {s.slice(0, -2)} ends here ({s}), at this end only.</p>)}
+        {matedPins(doc).has(sel.id) && <p className="muted mate-of">Mated with {matedPins(doc).get(sel.id)}, with no wire between them.</p>}
         {wires.length + shields.length > 0 && <div className="row">{del(shields.length ? 'Remove all wires and shields from pin' : 'Remove all wires from pin')}</div>}
         <Wires wires={wires} title="Wires on this pin" sel={sel} {...c} />
       </aside>

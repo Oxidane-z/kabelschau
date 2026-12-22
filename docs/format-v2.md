@@ -573,8 +573,8 @@ the harness with the wires of its path lit.
 ## Format 4: what a format 3 reader would drop
 
 A design is written `kabelschau: 4` when it says something an older Kabelschau would read past
-without a word, losing what it means: today, the ends of a cable's shield and the names a style gives
-its pins. Everything else is as in format 3. A design without them is still written as format 2 or 3,
+without a word, losing what it means: today, the ends of a cable's shield, the names a style gives
+its pins, and connectors mated with no wire (`mates`). Everything else is as in format 3. A design without them is still written as format 2 or 3,
 so an older Kabelschau opens it; a format 4 file it refuses (an unknown version). Formats 2 and 3 stay
 readable, and a file opened in one of them is saved in it again unless something of format 4 is
 added. A file that has either under an older number opens with the warning `format-version`, and is
@@ -640,6 +640,30 @@ a dot or a space, a name that is a number other than its own cavity's (`pins: [T
 to two cavities, or more names than `pincount`. `ambiguous-pin` on a wire whose end names a pin its
 style gives to two cavities: the end names neither, and the error says which cavities it could be.
 An end that names no cavity is `bad-endpoint`, which lists the style's names.
+
+### Connectors mated with no wire
+
+A plug in its socket, or a ferrule put in a screw terminal, joins two connectors with no wire
+between them. Each such pair is a mate, after the wires:
+
+```yaml
+mates:
+  - { from: X2, to: X3, direction: both, pins: { 1: 1, 2: 2 } }   # pin to pin: X2.1 meets X3.1
+  - { from: F1, to: X4, direction: forward, pins: { 1: 2 } }      # a ferrule in terminal 2
+  - { from: X1, to: X2 }                                          # mated as a whole
+```
+
+Two pins mated pin to pin conduct: they are one net, so the test table checks through the mate. A
+pin mated with no wire of its own is in its mate's net, takes no cavity plug, and is not listed as
+`open`. A mate is no wire: it adds nothing to the cut list, the runs, the wire ends, the terminals or
+the double crimps. Connectors mated as a whole, with no `pins`, join nothing, as which pin meets which
+is not given; a mated connector is not `unwired-connector`. `direction` is which way the mate is drawn,
+as WireViz draws its arrows: `forward` (from `from` to `to`), `back`, `both`, or `none` (the default).
+
+Errors (`bad-mate`, on the `from` connector): a connector that is not one, a connector mated to
+itself, an unknown `direction`, `pins` that is not a mapping, or a pin mated twice. A pin that is not
+one of its connector's is `bad-endpoint` or `pin-out-of-range`, as for a wire. Splitting a design by
+networks keeps each mate with its connectors, and refuses one across two networks.
 
 ## Not in the format yet
 

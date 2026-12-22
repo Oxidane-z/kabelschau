@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import {
-  type Doc, REVERSED, STRAIGHT, cavitiesOf, cavityOf, formatOf, mapPins, mappingOf, normalize, pinKey, pinWorld, pinsOf,
-  remove, shieldEnds,
+  type Doc, REVERSED, STRAIGHT, cavitiesOf, cavityOf, formatOf, mapPins, matedPins, matesOf, mappingOf, normalize, pinKey,
+  pinWorld, pinsOf, remove, shieldEnds,
 } from '../src/doc'
 import { detectText } from '../src/fileFormat'
 import { commitDoc, projectOf, undoDoc } from '../src/project'
@@ -107,5 +107,50 @@ describe('pins named by their model (format 4)', () => {
     expect(mappingOf(lettered([['K.1', 'B.1'], ['K.R', 'B.2'], ['K.3', 'B.3']]), 'K', 'B')).toBe(STRAIGHT.key)
     // deleting a pin takes the wires on it however their ends are written
     expect(remove(lettered([['K.1', 'B.1'], ['K.T', 'B.2']]), { kind: 'pin', id: 'K.T' }).wires).toEqual([])
+  })
+})
+
+/** P (a plug) mated pin to pin with S (its socket), crossed; B mated with T as a whole. */
+const mated = (): Doc => normalize({
+  kabelschau: 4, name: 'mate',
+  connectors: ['A', 'P', 'S', 'B', 'T'].map((id, i) => ({ id, pincount: 2, pos: [i * 200, 0] })),
+  topology: { segments: [{ id: 'S1', between: ['A', 'P'] }, { id: 'S2', between: ['S', 'B'] }] },
+  wires: [{ id: 'W1', from: 'A.1', to: 'P.1' }, { id: 'W2', from: 'S.2', to: 'B.1' }],
+  mates: [{ from: 'P', to: 'S', direction: 'forward', pins: { 1: 2, 2: 1 } }, { from: 'B', to: 'T', direction: 'both' }],
+})
+
+describe('connectors mated with no wire (format 4)', () => {
+  it('are kept as mates, in the file, the draft and the archive, as format 4', () => {
+    const d = mated()
+    expect(d.mates).toEqual([{ from: 'P', to: 'S', direction: 'forward', pins: { 1: 2, 2: 1 } }, { from: 'B', to: 'T', direction: 'both' }])
+    expect(d.kabelschau).toBe(4)
+    const saved = toYaml(d)
+    expect(saved.indexOf('\nwires:')).toBeLessThan(saved.indexOf('\nmates:'))
+    expect(fromYaml(saved).mates).toEqual([{ from: 'P', to: 'S', direction: 'forward', pins: { 1: '2', 2: '1' } }, { from: 'B', to: 'T', direction: 'both' }])
+    expect(fromYaml(toYaml(fromYaml(saved)))).toEqual(fromYaml(saved))
+    expect(fromDraft(draftOf(d))).toEqual(d)
+    expect(fromYaml(archiveFiles([d])[0].text)).toEqual(fromYaml(saved))
+    expect(formatOf({ mates: [] })).toBe(2)
+  })
+
+  it('join pins pin to pin only, and say so on each connector', () => {
+    const d = mated()
+    expect([...matedPins(d)]).toEqual([['P.1', 'S.2'], ['S.2', 'P.1'], ['P.2', 'S.1'], ['S.1', 'P.2']])
+    expect(matesOf(d, 'S').map(m => [m.other, m.pins])).toEqual([['P', [['2', '1'], ['1', '2']]]])
+    expect(matesOf(d, 'T').map(m => [m.other, m.pins])).toEqual([['B', []]])
+    expect(pinsOf(d, d.connectors[2])).toEqual(['1', '2'])
+  })
+
+  it('go with the connectors and pins they join, and come back with undo', () => {
+    const d = mated()
+    const noS = remove(d, { kind: 'connector', id: 'S' })
+    expect(noS.mates).toEqual([{ from: 'B', to: 'T', direction: 'both' }])
+    const pin = remove(d, { kind: 'pin', id: 'S.2' })
+    expect(pin.mates?.[0].pins).toEqual({ 2: 1 })                // the other pair stays a mate pin to pin
+    const none = remove(remove(d, { kind: 'connector', id: 'T' }), { kind: 'connector', id: 'P' })
+    expect(none.mates).toBeUndefined()
+    expect(none.kabelschau).toBe(2)
+    const p = undoDoc(commitDoc(projectOf([['h', d]]), none))
+    expect(p.hists.h.doc.mates).toEqual(d.mates)
   })
 })

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { type Doc, type Style, normalize } from './doc'
+import { type Doc, type Style, fitting, normalize } from './doc'
 import { type EngineIssue, issueText } from './ImportReport'
 import { type Wires, harnessEnds, latestOnly, mergeProposal } from './requests'
 
@@ -15,7 +15,9 @@ import { type Wires, harnessEnds, latestOnly, mergeProposal } from './requests'
 export interface BoardPinState { pin: string; state: 'net' | 'unnamed' | 'nc' | 'none' | 'conflict'; net?: string; function?: string
   type?: string; /** the net reaches nothing else on the board */ alone?: boolean; conflict?: { net: string; source: string }[] }
 export interface BoardPart { ref: string; value: string; footprint: string; part: string; maker: string; uuid: string
-  connector: boolean; /** why it was taken for a connector */ why: string[]; pins: BoardPinState[]; mechanical: string[]; dnp: boolean }
+  connector: boolean; /** why it was taken for a connector */ why: string[]; pins: BoardPinState[]; mechanical: string[]
+  /** not fitted (true), fitted (false), or not known: the file cannot say, or the board and its netlist disagree */ dnp: boolean | null
+  /** what each file says: {"kicad-pcb": false} */ dnp_by?: Record<string, boolean> }
 export interface BoardSource { file: string; format: string; version: string; tool: string }
 export interface Board { name: string; title: string; source: BoardSource; sources?: BoardSource[]; parts: BoardPart[] }
 /** One KiCad file as read: the board, or why there is none. */
@@ -152,7 +154,8 @@ export function BoardHarness({ boards, library, task, resolve, create, close }: 
         <p className="muted">{p.why.length ? `Taken for a connector by its ${p.why.join(' and its ')}.` : 'Not recognised as a connector: chosen by hand.'}</p>
         <dl>
           <dt>Footprint</dt><dd>{p.footprint || '—'}</dd>
-          <dt>Part</dt><dd>{[p.maker, p.part].filter(Boolean).join(' ') || '—'}{p.dnp ? ' (not fitted)' : ''}</dd>
+          <dt>Part</dt><dd>{[p.maker, p.part].filter(Boolean).join(' ') || '—'}{p.dnp ? ' (not fitted)'
+            : fitting({ dnp: p.dnp_by }) === 'conflict' ? ' (the board and its netlist disagree on whether it is fitted)' : ''}</dd>
           {p.mechanical.length > 0 && <><dt>Not pins</dt><dd>{p.mechanical.join(', ')}</dd></>}
         </dl>
         <label>Housing on the harness <select value={e.housing} onChange={ev => setEnd(i, { housing: ev.target.value })}>

@@ -652,6 +652,191 @@ def board_harness(spec: dict, styles: list = ()) -> dict:
     return {"format": "kabelschau-3", "document": doc, "issues": issues}
 
 
+def _free(base: str, taken) -> str:
+    """``base``, or ``base-2``, ``base-3``… where it is taken."""
+    out, n = base, 1
+    while out in taken:
+        n += 1
+        out = "%s-%d" % (base, n)
+    return out
+
+
+def _next(prefix: str, taken) -> str:
+    """``W7`` where ``W6`` is the highest such id taken, so that a new item never takes a number used before."""
+    used = [int(t[len(prefix):]) for t in taken if t.startswith(prefix) and t[len(prefix):].isdigit()]
+    return "%s%d" % (prefix, max(used, default=0) + 1)
+
+
+def add_board(doc: dict, spec: dict, styles: list = ()) -> dict:
+    """``{format, document, added, issues}``: the design with one more board connector, wired to a
+    harness connector it has. A third board, a second board of a design it has already (another
+    physical board), or another connector of a board it has. ``doc`` itself is left as it was.
+
+    ``spec``: ``{boards, end, to, at?, length_mm?, pairs}``. ``end`` is like an end of
+    ``board_harness``: ``{board, ref, device?, name?, connector?, housing?}``. ``device`` names the
+    physical board: a device of the design says it is that board (which must have been read from the
+    same files, and not have this connector in the harness yet); a new id makes a new board of that
+    name; without one it is a new board named after the board's design (``sensor-2`` beside
+    ``sensor``). ``name`` is what a new board is called (its title otherwise). ``to`` is the harness
+    connector the new one is wired to, and ``at`` the node its run starts from (``to`` if not given),
+    a new segment of ``length_mm``. ``pairs``: ``[[harness pin of to, pin of the board connector], ...]``,
+    a wire each, from ``to`` to the new connector. Each pin once in a request; a harness pin that has a
+    wire already takes a second one, as a bus does.
+
+    ``added`` says what was made: ``{device, interface, connector, segment, wires}``."""
+    import copy
+    from .design import Design
+    issues: list = []
+    fail = lambda code, msg: {"format": None, "document": None, "added": None,           # noqa: E731
+                              "issues": issues + [_issue(code, msg, level="error")]}
+    if not isinstance(doc, dict) or not isinstance(spec, dict) or not isinstance(spec.get("end"), dict):
+        return fail("bad-spec", "Give the design and the board connector to add to it.")
+    design = Design(doc)
+    if design.errors:
+        return fail("design-errors", "The design has %d error(s); resolve them before adding a board to it."
+                    % len(design.errors))
+    end, table = spec["end"], spec.get("boards")
+    board = end.get("board")
+    if isinstance(board, int) and not isinstance(board, bool):
+        if not (isinstance(table, list) and 0 <= board < len(table) and isinstance(table[board], dict)):
+            return fail("bad-spec", "The board connector names board %d, which is not in the list of boards." % board)
+        board = table[board]
+    if not (isinstance(board, dict) and isinstance(board.get("parts"), list)):
+        return fail("bad-spec", "The board connector names no board.")
+    part = next((p for p in board["parts"] if p["ref"] == end.get("ref")), None)
+    if part is None:
+        return fail("bad-spec", "%r is not a part of the board." % end.get("ref"))
+    to = str(spec.get("to") or "")
+    if to not in design.connectors:
+        return fail("bad-spec", "%r is not a connector of the design: the new one is wired to one that is." % (to or None))
+    at = str(spec.get("at") or to)
+    if at not in design.nodes:
+        return fail("bad-spec", "%r is not a connector or a branch node of the design: the new run starts at one." % at)
+
+    devices = {str(d.get("id")): d for d in doc.get("devices") or [] if isinstance(d, dict)}
+    library = {s.get("id"): s for s in styles if isinstance(s, dict)} if isinstance(styles, (list, tuple)) else {}
+    housing = library.get(end.get("housing")) or next((s for s in doc.get("styles") or [] if isinstance(s, dict)
+                                                       and end.get("housing") not in (None, "") and s.get("id") == end.get("housing")), None)
+    if end.get("housing") not in (None, "") and housing is None:
+        return fail("bad-spec", "Housing %r is not in the library." % end["housing"])
+    wanted = _id(end["device"], "") if end.get("device") not in (None, "") else ""
+    if wanted in devices:
+        dev = devices[wanted]
+        if not _files(dev) & _files(board):
+            return fail("bad-spec", "Device %s was read from %s, not from %s: it is another board." % (
+                wanted, " + ".join(sorted(_files(dev))) or "no file", " + ".join(sorted(_files(board))) or "no file"))
+        same = [i for i in dev.get("interfaces") or [] if isinstance(i, dict) and (
+            (_path(i.get("uuid")) and _path(i.get("uuid")) == _path(part.get("uuid"))) or i.get("ref") == part["ref"])]
+        if same:
+            return fail("bad-spec", "%s of %s is in the harness already, as %s. Choose another connector, or a new board."
+                        % (part["ref"], wanted, same[0].get("id")))
+        did = wanted
+    else:
+        did = wanted or _free(_id(board.get("name"), "BOARD"), devices)
+    iid = _free(_id("%s-%s" % (did, part["ref"]), "IF"), {str(i) for i in design.interfaces})
+    taken = set(design.nodes) | set(design.splices)
+    cid = _free(_id(end.get("connector") or iid, "X"), taken)
+
+    # board pin -> harness pin, as board_harness numbers them
+    pins = [p["pin"] for p in part["pins"]]
+    if pins and all(p.isdigit() for p in pins):
+        bmap = {p: int(p) for p in pins}
+        count = max(bmap.values())
+    else:
+        bmap = {p: i for i, p in enumerate(sorted(pins, key=_natural), 1)}
+        count = len(pins)
+        issues.append(_issue("pin-order", "%s %s has pins that are not numbered (%s); they are given harness pins 1 to %d "
+                             "in that order. Check them against the housing." % (did, part["ref"], ", ".join(pins[:6])
+                             + ("…" if len(pins) > 6 else ""), count), cid, refs=[cid]))
+    if housing is not None and (housing.get("pincount") or 0) < count:
+        return fail("bad-spec", "Housing %s has %s pins; %s %s needs %d." % (housing.get("model") or housing.get("id"),
+                    housing.get("pincount"), did, part["ref"], count))
+
+    # what the harness pins of `to` meet: the board's net where it is bound, else the signal on it
+    binding = next((b for b in design.bindings if b["connector"] == to), None)
+    names: dict = {}
+    if binding is not None:
+        itf = design.interfaces[binding["interface"]]
+        for bp, hp in binding["_pins"].items():
+            rec = itf["_pins"][bp]
+            if _named(rec):
+                names[hp] = base_name(str(rec["net"]))
+    for w in design.wires:
+        for ep in (w["_from"], w["_to"]):
+            if ep["connector"] == to and str(ep["pin"]) not in names and w.get("signal") not in (None, ""):
+                names[str(ep["pin"])] = str(w["signal"])
+    count_to = design.pincount(to)
+    board_pins = {p["pin"]: p for p in part["pins"]}
+    used: list = [set(), set()]
+    wires = []
+    ids = {w["id"] for w in design.wires}
+    for k, pair in enumerate(spec.get("pairs") or [], 1):
+        if not (isinstance(pair, (list, tuple)) and len(pair) == 2):
+            return fail("bad-spec", "Pair %d is not two pins." % k)
+        hp, bp = str(pair[0]), str(pair[1])
+        if not hp or (count_to and hp.isdigit() and not 1 <= int(hp) <= count_to):
+            return fail("bad-spec", "%s has no pin %s." % (to, hp))
+        if bp not in board_pins:
+            return fail("bad-spec", "%s has no pin %s." % (part["ref"], bp))
+        for side, pin, of in ((0, hp, to), (1, bp, part["ref"])):
+            if pin in used[side]:
+                return fail("pin-twice", "Pin %s of %s is in two pairs; one wire per pin." % (pin, of))
+            used[side].add(pin)
+        wid = _next("W", ids)
+        ids.add(wid)
+        w = {"id": wid, "from": "%s.%s" % (to, hp), "to": "%s.%d" % (cid, bmap[bp])}
+        rec = board_pins[bp]
+        if rec["state"] == "net" and names.get(hp) and base_name(rec["net"]).upper() == names[hp].upper():
+            w["signal"] = names[hp]
+        if rec["state"] == "nc":
+            issues.append(_issue("nc-pin", "Pin %s of %s is marked not connected on the board, and wire %s ends on it."
+                                 % (bp, part["ref"], wid), wid, refs=[wid]))
+        wires.append(w)
+
+    out = copy.deepcopy(doc)
+    c = {"id": cid}
+    if housing is not None:
+        if all(s.get("id") != housing["id"] for s in out.setdefault("styles", []) if isinstance(s, dict)):
+            out["styles"].append({k: v for k, v in housing.items() if not str(k).startswith("_")})
+        c["style"] = housing["id"]
+    else:
+        c.update(model="%d-pin connector" % count, pincount=count)
+        issues.append(_issue("no-housing", "No housing chosen for %s %s: a plain %d-pin connector stands in for it."
+                             % (did, part["ref"], count), cid, refs=[cid]))
+    out.setdefault("connectors", []).append(c)
+    topo = out.setdefault("topology", {})
+    segs = topo.setdefault("segments", [])
+    sid = _next("S", {s["id"] for s in design.segments})
+    seg = {"id": sid, "between": [at, cid]}
+    length = spec.get("length_mm")
+    if isinstance(length, (int, float)) and not isinstance(length, bool) and length > 0:
+        seg["length_mm"] = length
+    else:
+        issues.append(_issue("no-length", "No length given for the run to %s: measure it and enter it." % cid, sid, refs=[sid]))
+    segs.append(seg)
+    out.setdefault("wires", []).extend(wires)
+    record = _snapshot(part, iid)
+    if did in devices:
+        dev = next(d for d in out["devices"] if isinstance(d, dict) and str(d.get("id")) == did)
+        dev.setdefault("interfaces", []).append(record)
+    else:
+        dev = {"id": did, "name": str(end.get("name") or board.get("title") or board.get("name") or did),
+               "source": dict(board.get("source") or {})}
+        if board.get("sources"):
+            dev["sources"] = [dict(s) for s in board["sources"]]
+        dev["interfaces"] = [record]
+        out.setdefault("devices", []).append(dev)
+    out.setdefault("bindings", []).append({"interface": iid, "connector": cid, "pins": dict(bmap)})
+    out["kabelschau"] = BOARD_FORMAT
+    before = {str(i) for i in design.errors}
+    after = [str(i) for i in Design(out).errors if str(i) not in before]
+    if after:
+        return fail("invalid-result", "Adding this board would leave the design failing its checks: %s. Please report "
+                    "this." % after[0])
+    return {"format": "kabelschau-3", "document": out, "issues": issues,
+            "added": {"device": did, "interface": iid, "connector": cid, "segment": sid, "wires": [w["id"] for w in wires]}}
+
+
 # --- a board changed since the design recorded it ------------------------------------------------
 #
 # The design keeps, for each board connector a harness plugs into, what the board said about it when

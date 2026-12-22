@@ -53,8 +53,9 @@ const connectorsOf = (b: Board) => {
 
 /** What each chosen file is, before anything is opened. Nothing changes until "Open" is pressed. A board
  *  from KiCad is not a design: it is where a harness plugs in, and a harness can be planned between boards. */
-export function ImportReport({ rows, open, plan, update, close }: { rows: ImportRow[]; open: (docs: Doc[]) => void; plan: (boards: Board[]) => void
-  /** offered when the open design records boards: compare these with them */ update?: (boards: Board[]) => void; close: () => void }) {
+export function ImportReport({ rows, open, plan, update, add, close }: { rows: ImportRow[]; open: (docs: Doc[]) => void; plan: (boards: Board[]) => void
+  /** offered when the open design records boards: compare these with them */ update?: (boards: Board[]) => void
+  /** offered when the open design has connectors: plug a connector of one of these into it */ add?: (boards: Board[]) => void; close: () => void }) {
   const ready = rows.flatMap(r => (r.doc ? [r.doc] : []))
   const boards = rows.flatMap(r => (r.board?.board ? [r.board.board] : []))
   return <div className="modal-back" onClick={close}>
@@ -84,6 +85,7 @@ export function ImportReport({ rows, open, plan, update, close }: { rows: Import
         <span className="actions">
           {boards.length > 0 && update && <button className={ready.length ? '' : 'primary'} autoFocus={!ready.length} onClick={() => update(boards)}>
             Update from KiCad…</button>}
+          {boards.length > 0 && add && <button onClick={() => add(boards)}>Add to this harness…</button>}
           {boards.length > 0 && <button className={ready.length || update ? '' : 'primary'} autoFocus={!ready.length && !update} onClick={() => plan(boards)}>
             Plan a harness between boards…</button>}
           {ready.length > 0 && <button className="primary" autoFocus onClick={() => open(ready)}>

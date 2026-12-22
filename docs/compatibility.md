@@ -265,6 +265,11 @@ in one step.
   connector, and no wire is already on a pin a wire moves to. It moves only the wire ends, and
   nothing else of any wire: ids, colours, gauges, signals, lengths, terminals and labels stay. The
   whole update is one step, which one undo takes back.
+- **Before anything is made.** While a wire joins a ground and a supply, the cut list, the bill of
+  materials and the other manufacturing tables are refused, and a drawing or a formboard is a draft
+  stamped NOT FOR MANUFACTURE ([format-v2.md](format-v2.md#ready-to-be-made)). Names that only
+  differ may be confirmed in Problems, one at a time, with who and why; the confirmation is void
+  once the board, the wiring or the names change.
 - **Changing your mind.** Choosing another board or connector compares again, and forgets every
   difference you chose to take or keep: those were choices about the other comparison. **Apply**
   waits for the new one. An update that is still being worked out when you close the dialog is
@@ -313,6 +318,8 @@ from kabelschau import rules
 rules.board_pin(design, "fc-J1.1")            # the board pin a harness pin meets, or None
 rules.net_role("+3V3", "passive")             # {role: "supply", volts: 3.3, why}
 rules.check(design)                           # what the electrical rules find, net by net (also Design(doc).risks)
+rules.confirm(doc, fingerprint, by, why, date)    # {document, issues}: a person's confirmation of one review finding
+Design(doc).release()                         # {formal, blocking, review, confirmed, void, summary, message}
 ```
 
 A board's part is `{ref, value, footprint, part, maker, uuid, connector, why, pins, mechanical, dnp}`,

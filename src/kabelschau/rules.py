@@ -13,6 +13,11 @@ Nothing here is stored. The findings are worked out from ``devices``, ``bindings
 each time a design is checked, so they follow every change to any of them. Each says where each
 name came from (``evidence``) and has a ``fingerprint`` of exactly what was found.
 
+What a design keeps is a person's confirmation of a review finding (``confirmations``: who, why,
+and the fingerprint of what they confirmed). It holds only while the checks find exactly that
+again; once the wiring, the boards or the names change, it is void and reported as such. A
+``block`` finding cannot be confirmed. :func:`release` says whether the design may be made.
+
 A name's role (:func:`net_role`) is read conservatively, from usual KiCad names and the pin's type;
 docs/format-v2.md lists the names.
 """
@@ -190,7 +195,7 @@ def check(design) -> list:
         message = "%s %s: %s. %s" % (who, head, _join(["%s (%s)" % (g["text"], "; ".join(g["from"]))
                                                        for g in groups.values()]),
                                      "Fix the wiring: this cannot be confirmed." if rule == POWER_CONFLICT
-                                     else "Check it, and fix the wiring if it is wrong.")
+                                     else "Confirm it if it is right, or fix the wiring.")
         subject = {"rule": rule, "wires": sorted(wires),
                    "ends": [dict(ev, ref=None, file=None, version=None, why=None,
                                  source=_source(design, ev["device"])) for ev in evidence if ev["basis"] == "board"],
@@ -208,3 +213,104 @@ def _source(design, device: str) -> list:
     dev = design.devices.get(device) or {}
     files = [dev.get("source")] + list(dev.get("sources") or [])
     return [{k: v for k, v in f.items() if k != "tool"} for f in files if isinstance(f, dict)]
+
+
+_NEEDED = ("rule", "fingerprint", "by", "why")
+
+
+def settle(design, raw) -> list:
+    """Match the design's ``confirmations`` (``raw``, as written) with what the rules found now. A
+    review finding with a confirmation of its rule and fingerprint gets ``confirmed: {by, why,
+    date}``. Returns each confirmation as ``{index, rule, wires, fingerprint, by, why, date, state,
+    reason}``: ``state`` ``confirmed``, ``void`` (it confirms nothing found now, and ``reason`` says
+    why) or ``bad`` (it lacks one of rule, fingerprint, by and why, and is ignored)."""
+    out = []
+    for i, c in enumerate(raw if isinstance(raw, list) else []):
+        if not isinstance(c, dict):
+            continue
+        wires = c.get("wires") if isinstance(c.get("wires"), list) else [c["wires"]] if c.get("wires") else []
+        it = {"index": i, "rule": str(c.get("rule") or ""), "wires": [str(w) for w in wires],
+              "fingerprint": str(c.get("fingerprint") or ""), "by": str(c.get("by") or "").strip(),
+              "why": str(c.get("why") or "").strip(), "date": str(c.get("date") or "")}
+        missing = [k for k in _NEEDED if not it[k]]
+        found = next((r for r in design.risks if r["rule"] == it["rule"] and r["fingerprint"] == it["fingerprint"]), None)
+        if missing:
+            it.update(state="bad", reason="it has no %s" % " and no ".join(missing))
+        elif RULES.get(it["rule"]) == BLOCK:
+            it.update(state="void", reason="a %s cannot be confirmed: fix the wiring" % it["rule"].replace("-", " "))
+        elif it["rule"] not in RULES:
+            it.update(state="void", reason="there is no rule %s" % it["rule"])
+        elif found is None:
+            it.update(state="void", reason="the checks no longer find what was confirmed (the wiring, the boards or "
+                                           "the names have changed since): check it again, then confirm it again or "
+                                           "remove this confirmation")
+        else:
+            it.update(state="confirmed", reason="")
+            found["confirmed"] = {k: it[k] for k in ("by", "why", "date")}
+        out.append(it)
+    return out
+
+
+def _where(items) -> str:
+    return _join([r["where"] for r in items])
+
+
+def release(design) -> dict:
+    """``{formal, faults, blocking, review, confirmed, void, summary, message}``: whether the design
+    may be made (``formal``: no error in the design itself, no ``block`` finding, and no ``review``
+    finding left unconfirmed), what stands in the way, the review findings confirmed and the
+    confirmations void. ``summary`` is short, for a stamp ("2 to fix, 1 to confirm"); ``message`` a
+    sentence for a person, "" when the design may be made."""
+    faults = len(design.faults)
+    blocking = [r for r in design.risks if r["severity"] == BLOCK]
+    review = [r for r in design.risks if r["severity"] == REVIEW and not r.get("confirmed")]
+    summary, todo = [], []
+    if faults:
+        summary.append("%d error%s" % (faults, "" if faults == 1 else "s"))
+        todo.append("fix the %d error%s in the design" % (faults, "" if faults == 1 else "s"))
+    if blocking:
+        summary.append("%d to fix" % len(blocking))
+        for rule in sorted({r["rule"] for r in blocking}):
+            todo.append("fix the wiring of %s (%s, which cannot be confirmed)"
+                        % (_where([r for r in blocking if r["rule"] == rule]), rule))
+    if review:
+        summary.append("%d to confirm" % len(review))
+        for rule in sorted({r["rule"] for r in review}):
+            todo.append("confirm or fix %s (%s)" % (_where([r for r in review if r["rule"] == rule]), rule))
+    keep = ("rule", "severity", "where", "wires", "message", "fingerprint")
+    return {"formal": not todo, "faults": faults,
+            "blocking": [{k: r[k] for k in keep} for r in blocking],
+            "review": [{k: r[k] for k in keep} for r in review],
+            "confirmed": [dict({k: r[k] for k in keep}, confirmed=r["confirmed"]) for r in design.risks if r.get("confirmed")],
+            "void": [{k: c[k] for k in ("index", "rule", "wires", "fingerprint", "by", "why", "date", "reason")}
+                     for c in design.confirmations if c["state"] == "void"],
+            "summary": ", ".join(summary),
+            "message": "Not for manufacture: %s." % "; ".join(todo) if todo else ""}
+
+
+def confirm(doc: dict, fingerprint: str, by: str, why: str, date: str = None) -> dict:
+    """``{document, issues}``: ``doc`` with a person's confirmation of the one review finding whose
+    fingerprint is given, as a new document (``doc`` is left as it was); one already there for it is
+    replaced. Refused, with no document: ``bad-confirmation`` without who (``by``) or why,
+    ``no-such-finding`` when the checks find nothing with that fingerprint now, ``cannot-confirm``
+    for a ``block`` finding, which only fixing the wiring clears."""
+    import copy
+    from .design import Design
+
+    def refuse(code, message):
+        return {"document": None, "issues": [{"level": "error", "code": code, "where": "", "message": message, "refs": []}]}
+    by, why = str(by or "").strip(), str(why or "").strip()
+    if not by or not why:
+        return refuse("bad-confirmation", "Say who confirms it, and why.")
+    found = next((r for r in Design(doc).risks if r["fingerprint"] == fingerprint), None)
+    if found is None:
+        return refuse("no-such-finding", "The checks find nothing with the fingerprint %s now: check the design again." % fingerprint)
+    if found["severity"] == BLOCK:
+        return refuse("cannot-confirm", found["message"])
+    out = copy.deepcopy(doc)
+    entry = {"rule": found["rule"], "wires": list(found["wires"]), "fingerprint": fingerprint, "by": by, "why": why}
+    if date:
+        entry["date"] = str(date)
+    kept = [c for c in out.get("confirmations") or [] if not (isinstance(c, dict) and c.get("fingerprint") == fingerprint)]
+    out["confirmations"] = kept + [entry]
+    return {"document": out, "issues": []}

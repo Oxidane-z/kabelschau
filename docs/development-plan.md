@@ -367,7 +367,12 @@ what it would join on the revised board, and the design's checks say, on every c
 of the harness joins a ground and a supply (`power-conflict`) or names that do not match
 (`net-mismatch`), from the boards recorded and the wires' signals
 ([format-v2.md](format-v2.md#what-a-net-is-given-as-and-whether-that-agrees)). These are worked out,
-never saved. Matching nets by meaning, and Altium, are still to come.
+never saved. A mismatch a person has checked is confirmed in the design, with who and why, and the
+confirmation is void once what it confirmed changes; a power conflict can only be fixed. Until a
+design may be made, the command line and the editor refuse its manufacturing outputs alike, and
+draw only drafts ([format-v2.md](format-v2.md#ready-to-be-made)). The same findings and
+confirmations are where later electrical rules (ERC) go. Matching nets by meaning, and Altium, are
+still to come.
 Designs stay YAML: a native S-expression format was measured and is not worth a switch
 ([format-evaluation.md](format-evaluation.md)).
 

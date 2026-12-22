@@ -3,6 +3,7 @@
 // is cut into sheets of paper that overlap and say how they join.
 import { type Doc, type Pos, type Report, housings, pinWorld, pinsOf, segFold, segPath, styleOf } from './doc'
 import { lengthPreview, measured } from './lengthPreview'
+import { draftWords } from './release'
 import { distances, tightest } from './routing'
 
 export type Paper = 'A4' | 'A3'
@@ -387,11 +388,11 @@ export function sheetName(col: number, row: number): string {
   return letters + (row + 1)
 }
 
-/** Across the whole board, where a design has errors. */
-function stamp(width: number, height: number, errors: number): string {
+/** Across the whole board, where a design may not be made: what stands in the way, in short. */
+function stamp(width: number, height: number, words: string): string {
   const out: string[] = []
   for (let y = 40; y < height; y += 90) for (let x = 60; x < width; x += 170) out.push(
-    `<text x="${x}" y="${y}" font-size="9" font-weight="700" fill="#c8102e" fill-opacity="0.22" text-anchor="middle" transform="rotate(-18 ${x} ${y})">NOT FOR MANUFACTURE · ${errors} error${errors > 1 ? 's' : ''}</text>`)
+    `<text x="${x}" y="${y}" font-size="9" font-weight="700" fill="#c8102e" fill-opacity="0.22" text-anchor="middle" transform="rotate(-18 ${x} ${y})">NOT FOR MANUFACTURE · ${words}</text>`)
   return `<g font-family="ui-monospace, Consolas, monospace">${out.join('')}</g>`
 }
 
@@ -449,9 +450,9 @@ export interface Formboard {
 export function formboard(doc: Doc, report: Report | null, paper: Paper, stem: string): Formboard | null {
   const made = board(doc, report)
   if (!made) return null
-  // a design with errors still gives a board, to look at, but one that says it is not to build from
-  const errors = (report?.issues ?? []).filter(i => i.level === 'error').length
-  const b: Board = errors ? { ...made, body: made.body + stamp(made.width, made.height, errors) } : made
+  // a design that may not be made still gives a board, to look at, but one that says it is not to build from
+  const words = draftWords(report)
+  const b: Board = words ? { ...made, body: made.body + stamp(made.width, made.height, words) } : made
   const t = tiling(b, paper)
   const title = [doc.name, doc.meta?.part_number, doc.meta?.revision ? 'rev ' + doc.meta.revision : ''].filter(Boolean).join('  ·  ')
   const whole = `<svg xmlns="http://www.w3.org/2000/svg" width="${n2(b.width)}mm" height="${n2(b.height + 14)}mm" viewBox="0 0 ${n2(b.width)} ${n2(b.height + 14)}" font-family="ui-monospace, Consolas, monospace">`

@@ -7,6 +7,8 @@ export interface Summary {
     known_mm: number; unknown: number; cuts: CutRow[] }[]
   /** What the projects changed against the design they were split from, when that is still here. */
   diff?: Diff
+  /** whether every project may be made (Design.release), and if not, what stands in the way */
+  formal?: boolean; message?: string
 }
 export interface Diff {
   before_mm: number; after_mm: number; wires_before: number; wires_after: number
@@ -32,6 +34,7 @@ export function Assembly({ report, open, close, download }: {
         <button autoFocus onClick={close}>Done</button></header>
       <div className="assembly-scroll">
         {!!report.missing.length && <p role="alert">Open the missing projects to complete this assembly — {report.missing.join(', ')}</p>}
+        {report.formal === false && <p role="alert">{report.message}</p>}
         <table>
           <thead><tr><th>System network</th><th>Connectors</th><th>Segments</th><th>Wires</th><th>Known cut (mm)</th><th>Unknown</th></tr></thead>
           <tbody>{rows.map(row => <tr key={row.network}>
@@ -62,7 +65,7 @@ export function Assembly({ report, open, close, download }: {
         </>}
       </div>
       <footer><span className="muted">Select a network to edit it. Unknown lengths are excluded from the total.</span>
-        <button className="primary" disabled={!!report.missing.length} onClick={download}>Combined CSV</button></footer>
+        <button className="primary" disabled={!!report.missing.length || report.formal === false} onClick={download}>Combined CSV</button></footer>
     </section>
   </div>
 }

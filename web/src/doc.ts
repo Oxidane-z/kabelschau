@@ -95,6 +95,8 @@ export interface Doc {
   bindings?: Binding[]
   /** Where the System view draws each board and loose connector: layout only, like `pos`. */
   system_view?: SystemView
+  /** A person's confirmations of review findings of the electrical rules: each holds only while the checks find exactly it. */
+  confirmations?: Confirmation[]
   /** Sections of a file this editor does not know (notes of its own, a revision log): written back
    *  after the known ones, and handed to the engine as the file has them. */
   extra?: Record<string, unknown>
@@ -105,6 +107,15 @@ export type Sel =
   | null
 
 // What the Python engine derives from a Doc (Design.report()).
+/** Who confirmed a review finding of the electrical rules, why, and exactly what (its rule and fingerprint). */
+export interface Confirmation { rule: string; wires: string[]; fingerprint: string; by: string; why: string; date?: string; [k: string]: unknown }
+/** A finding as the release lists it. */
+export interface Finding { rule: string; severity: 'block' | 'review'; where: string; wires: string[]; message: string; fingerprint: string
+  confirmed?: { by: string; why: string; date: string } }
+/** Whether the design may be made (Design.release): what stands in the way, what is confirmed, which confirmations are void. */
+export interface Release { formal: boolean; faults: number; blocking: Finding[]; review: Finding[]; confirmed: Finding[]
+  void: { index: number; rule: string; wires: string[]; fingerprint: string; by: string; why: string; date: string; reason: string }[]
+  /** short, for a stamp: "2 to fix, 1 to confirm" */ summary: string; /** a sentence, "" when it may be made */ message: string }
 export interface Issue { level: 'error' | 'warning'; code: string; where: string; message: string
   /** what an electrical rule found (src/kabelschau/rules.py): the rule, how it blocks, the wires and board pins of
    * the net, each name it is given and where that came from, and a fingerprint of exactly what was found */
@@ -122,6 +133,7 @@ export interface EndRow extends Gauge { wire: string; end: 'from' | 'to'; at: st
 export interface LabelRow { label: string; text: string; kind: string; where: string; at_mm: number | null; run_mm: number | null; part: string; maker: string }
 export interface Report {
   issues: Issue[]
+  release?: Release
   nets: Net[]
   routes: Record<string, string[] | null>
   segment_load: Record<string, string[]>
@@ -1159,6 +1171,8 @@ export function normalize(raw: unknown): Doc {
     ...(d.interfaces != null ? { interfaces: list(d.interfaces).map(i => ({ ...i, id: String(i.id ?? ''),
       ...(i.pins != null ? { pins: list(i.pins).map(p => ({ ...p, pin: String(p.pin ?? '') })) } : {}) })) } : {}) })) as Device[]
   const bindings = list(r.bindings).map(b => ({ ...b, interface: String(b.interface ?? ''), connector: String(b.connector ?? '') })) as Binding[]
+  const confirmations = list(r.confirmations).map(c => ({ ...c,
+    wires: (Array.isArray(c.wires) ? c.wires : c.wires != null ? [c.wires] : []).map(String) })) as Confirmation[]
   const doc: Doc = {
     kabelschau: formatOf({ devices, bindings }),
     name: String(r.name ?? 'Untitled harness'),
@@ -1193,6 +1207,7 @@ export function normalize(raw: unknown): Doc {
     ...(devices.length ? { devices } : {}),
     ...(bindings.length ? { bindings } : {}),
     ...(readView(r.system_view) ? { system_view: readView(r.system_view) } : {}),
+    ...(confirmations.length ? { confirmations } : {}),
     ...(Object.keys(extra).length ? { extra } : {}),
   }
   const placed = [...doc.connectors, ...doc.topology.nodes].every(x => Array.isArray(x.pos) && x.pos.length === 2)

@@ -47,6 +47,7 @@ def split_networks(doc: dict) -> list[dict]:
         raise ValueError("Assign each cable to a network before splitting.")
 
     assembly = {"id": uuid4().hex, "name": doc.get("name", "Assembly"), "networks": sorted(groups)}
+    all_wires = {w["id"] for w in design.wires}
     bound_anywhere = {str(b.get("interface")) for b in doc.get("bindings") or [] if isinstance(b, dict)}
     result = []
     for name in sorted(groups):
@@ -81,6 +82,14 @@ def split_networks(doc: dict) -> list[dict]:
                     "connectors": {str(c["id"]) for c in connectors}}
             part["system_view"] = {k: {i: p for i, p in view[k].items() if i in here[k]}
                                    for k in ("devices", "connectors") if isinstance(view.get(k), dict)}
+        if doc.get("confirmations"):
+            # a confirmation goes with the wires it confirmed; one naming no wire of any project stays in
+            # every project, where the checks say it no longer holds
+            here = {w["id"] for w in wires[name]}
+            part["confirmations"] = [c for c in doc["confirmations"]
+                                     if not isinstance(c, dict) or not _named(c) & all_wires or _named(c) & here]
+            if not part["confirmations"]:
+                del part["confirmations"]
         if "labels" in doc:
             # a label goes with the segment or wire it is on; numbered ones keep their number
             here = {str(s["id"]) for s in groups[name]} | {w["id"] for w in wires[name]}
@@ -95,8 +104,14 @@ def split_networks(doc: dict) -> list[dict]:
     return result
 
 
+def _named(confirmation: dict) -> set:
+    wires = confirmation.get("wires")
+    return {str(w) for w in (wires if isinstance(wires, list) else [wires] if wires else [])}
+
+
 def summarize(docs: list[dict]) -> dict:
-    """Recalculate the current projects. Local wire IDs are scoped by network."""
+    """Recalculate the current projects. Local wire IDs are scoped by network. ``formal`` says
+    whether every project may be made (Design.release), and ``message`` what stands in the way."""
     if not docs or any(not isinstance(d, dict) or not isinstance(d.get("assembly"), dict) for d in docs):
         raise ValueError("Select network projects from the same assembly.")
     meta = docs[0]["assembly"]
@@ -112,15 +127,20 @@ def summarize(docs: list[dict]) -> dict:
         if name in rows:
             raise ValueError("Duplicate network: %s. Keep only one copy in the assembly." % name)
         d = Design(doc)
-        if d.errors:
-            raise ValueError("%s: %s" % (name, d.errors[0]))
+        if d.faults:
+            raise ValueError("%s: %s" % (name, d.faults[0]))
         cuts = d.cut_list()
+        release = d.release()
         rows[name] = dict(network=name, name=d.name, connectors=len(d.connectors),
                           segments=len(d.segments), wires=len(cuts),
                           known_mm=round(sum(r["cut_mm"] or 0 for r in cuts), 4),
-                          unknown=sum(r["cut_mm"] is None for r in cuts), cuts=cuts)
-    return dict(name=meta["name"], networks=[rows[n] for n in sorted(rows)],
-                missing=sorted(expected - rows.keys()))
+                          unknown=sum(r["cut_mm"] is None for r in cuts), cuts=cuts,
+                          release={k: release[k] for k in ("formal", "summary", "message")})
+    networks = [rows[n] for n in sorted(rows)]
+    return dict(name=meta["name"], networks=networks, missing=sorted(expected - rows.keys()),
+                formal=all(r["release"]["formal"] for r in networks),
+                message=" ".join("%s: %s" % (r["network"], r["release"]["message"]) for r in networks
+                                 if not r["release"]["formal"]))
 
 
 # the cut list's columns a change is looked for in: a wire's ends, size and terminals among them

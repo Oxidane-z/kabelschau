@@ -43,7 +43,7 @@ class Issue:
     code: str       # stable machine-readable id, e.g. "no-route", "bad-endpoint"
     where: str      # the id of the offending item ("" when it has none)
     message: str
-    item: dict = field(default=None, compare=False, repr=False)    # a rule's finding (rules.py), else None
+    item: dict = field(default=None, compare=False, repr=False)    # what a rule found, or a void confirmation of it
 
     def __str__(self) -> str:
         return "%s: %s%s" % (self.level, ("[%s] " % self.where) if self.where else "", self.message)
@@ -96,7 +96,8 @@ _FINDING = ("rule", "severity", "wires", "refs", "endpoints", "evidence", "finge
 # the fields of each section (fields.json, which the editor reads too), to tell a misspelt one from
 # a note of the user's own
 _KEYS = {s: section_keys(s) for s in ("top", "meta", "allowance", "connectors", "nodes", "segments",
-                                      "splices", "wires", "cables", "labels", "parts", "devices", "bindings")}
+                                      "splices", "wires", "cables", "labels", "parts", "devices", "bindings",
+                                      "confirmations")}
 
 
 def wire_area_mm2(awg) -> float | None:
@@ -200,6 +201,7 @@ class Design:
         self.interfaces: dict = {}     # their connectors, by id: what the board said about each pin
         self.bindings: list = []       # which harness connector mates which board connector, pin by pin
         self.risks: list = []          # what the electrical rules found (rules.py), worked out on each check
+        self.confirmations: list = []  # a person's confirmations of those, each matched with what is found now
         self._adj: dict = {}           # node id -> [(neighbour id, segment)]
         self._routes: dict = {}        # wire id -> route (filled on demand)
         self._loops: set | None = None # ids of the segments on a loop of the topology (on demand)
@@ -351,8 +353,21 @@ class Design:
         self._check_boards()
         self._check_keys(doc, topo)
         self.risks = rules.check(self)
+        self.confirmations = rules.settle(self, doc.get("confirmations"))
         for it in self.risks:
-            self.issues.append(Issue(it["level"], it["code"], it["where"], it["message"], item=it))
+            if not it.get("confirmed"):             # a confirmed one is listed by release(), not as a problem
+                self.issues.append(Issue(it["level"], it["code"], it["where"], it["message"], item=it))
+        for c in self.confirmations:
+            where = c["wires"][0] if c["wires"] else "confirmations[%d]" % c["index"]
+            if c["state"] == "bad":
+                self._issue("warning", "bad-confirmation", where, "a confirmation needs a rule, a fingerprint, who "
+                            "confirmed it (by) and why; confirmations[%d] is ignored: %s" % (c["index"], c["reason"]))
+            elif c["state"] == "void":
+                self.issues.append(Issue("warning", "confirmation-void", where, "The confirmation of %s (%s) by %s no "
+                                         "longer holds: %s." % (rules._join(c["wires"]) or "nothing", c["rule"], c["by"],
+                                                                c["reason"]),
+                                         item={"rule": c["rule"], "wires": c["wires"], "refs": c["wires"],
+                                               "fingerprint": c["fingerprint"]}))
 
     def _parse_boards(self, doc: dict) -> None:
         """Devices: the boards the harness connects, each with the connectors read from it (its
@@ -556,7 +571,8 @@ class Design:
                              ("segments", topo.get("segments")), ("splices", doc.get("splices")),
                              ("wires", doc.get("wires")), ("cables", doc.get("cables")),
                              ("labels", doc.get("labels")), ("parts", doc.get("parts")),
-                             ("devices", doc.get("devices")), ("bindings", doc.get("bindings"))):
+                             ("devices", doc.get("devices")), ("bindings", doc.get("bindings")),
+                             ("confirmations", doc.get("confirmations"))):
             for i, it in enumerate(raw if isinstance(raw, list) else []):
                 if isinstance(it, dict):
                     look(str(it.get("id") or "%s[%d]" % (section, i)), it, _KEYS[section])
@@ -848,6 +864,10 @@ class Design:
         """The errors in the design itself: every error but what the electrical rules found, which
         is about what the harness joins, not about whether it can be read and worked out."""
         return [i for i in self.errors if i.item is None]
+
+    def release(self) -> dict:
+        """Whether the design may be made, and if not, what stands in the way (rules.release)."""
+        return rules.release(self)
 
     @property
     def warnings(self) -> list[Issue]:
@@ -1388,7 +1408,8 @@ class Design:
         """Everything derived, as plain JSON-serialisable data (what an editor needs to show)."""
         return {
             "issues": [dict({"level": i.level, "code": i.code, "where": i.where, "message": i.message},
-                            **({k: i.item[k] for k in _FINDING} if i.item else {})) for i in self.issues],
+                            **{k: v for k, v in (i.item or {}).items() if k in _FINDING}) for i in self.issues],
+            "release": self.release(),
             "nets": self.nets(),
             "routes": {w["id"]: (None if self.route(w) is None else [s["id"] for s in self.route(w)])
                        for w in self.wires},

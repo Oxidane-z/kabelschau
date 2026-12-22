@@ -349,6 +349,52 @@ word that makes it a signal about the rail: `EN`, `SENSE`, `FB`, `PG`, `REF`, `D
 voltage and they differ; `+3V3` with `VCC` is a `net-mismatch`. A name the table does not list is
 never taken for power, so a power net with an unusual name is reported as a mismatch at most.
 
+### Confirmations
+
+A `net-mismatch` may be right: a sensor that names its pins from its own side, or a rail named two
+ways on two boards. A person who has checked it says so, and the design keeps it:
+
+```yaml
+confirmations:
+  - {rule: net-mismatch, wires: [W2], fingerprint: 5e1f0c2a9b7d3e48, by: A. Tester, why: The sensor names its pins from its own side., date: '2026-12-22'}
+```
+
+A confirmation confirms exactly what was found: the finding with its `rule` and `fingerprint`. It
+holds only while the checks find exactly that again. Once the wiring, a board pin's net or type, a
+board's file or version, or a wire's signal changes, the finding has another fingerprint and the
+confirmation is void: `confirmation-void` (warning) says so, and the finding is reported again
+until it is confirmed again or fixed. A `power-conflict` cannot be confirmed: a confirmation of one
+is void, and the error stays. `by` and `why` are needed; a confirmation without them, a rule or a
+fingerprint is ignored (`bad-confirmation`, warning). Each finding is confirmed on its own: there
+is no confirming all of them at once. `wires` is for the reader, and for a split, which keeps a
+confirmation with the project of its wires (one naming no wire of any project stays in each).
+
+In the editor, Problems has **Confirm…** on each finding that may be confirmed: who, and why, both
+needed. What is confirmed is listed below the problems, with **Withdraw**; a void confirmation has
+**Remove**. Each is one step that can be undone. From Python,
+`kabelschau.rules.confirm(doc, fingerprint, by, why, date)` returns the design with the confirmation,
+and refuses `cannot-confirm`, `no-such-finding` and `bad-confirmation`.
+
+### Ready to be made
+
+A design may be made when it has no error of its own (the checks above), no `power-conflict`, and
+no `net-mismatch` left unconfirmed. Until then, every manufacturing output refuses with the same
+sentence, from the engine (`Design.release()`: `{formal, blocking, review, confirmed, void, summary,
+message}`), such as "Not for manufacture: fix the wiring of W1 and W4 (power-conflict, which cannot
+be confirmed); confirm or fix W2 (net-mismatch)." Refused, nothing is written:
+
+| Output | When the design may not be made |
+| --- | --- |
+| `cutlist`, `bom`, `testtable`, `ends`; Export > Cut list, Bill of materials, Wire ends, Labels to print, Continuity test table | refused (exit 1) |
+| `summary -o`; the assembly's Combined CSV | refused while any project may not be made |
+| `draw`; Export > Manufacturing drawing, Print | `draw` refuses unless given `--draft`; the editor saves a draft (`…-drawing-draft.svg`). A draft is stamped NOT FOR MANUFACTURE with what stands in the way (`2 TO FIX, 1 TO CONFIRM`), and its notes say what to do |
+| Export > Formboard | a draft (`…-formboard-A4-draft.zip`), every sheet stamped |
+| The design itself (Save, Save all, the YAML) | always saved, with its confirmations |
+| A WireViz copy | refused while the design has errors, a `power-conflict` among them |
+
+`kabelschau check` lists what is confirmed, by whom and why, and ends with the same sentence, or
+"Ready for manufacture as far as the checks can tell."
+
 A split into network projects keeps each binding with its connector and each device with the
 interfaces bound in that project; a device bound in none stays in every project. A WireViz copy
 leaves devices and bindings out, and says so (`not-written`).
@@ -433,5 +479,6 @@ A design with no problems should be one that can be cut and bought. So, besides 
   Fields unlike any known one are kept and ignored without a message, so a file may carry notes of
   its own; start them with `x-` to be safe from this check.
 
-A design with errors still gives a drawing and a formboard, to look at, but both are stamped
-NOT FOR MANUFACTURE.
+A design with errors still gives a drawing and a formboard, to look at, but both are drafts,
+stamped NOT FOR MANUFACTURE; from the command line, `draw --draft` (see
+[Ready to be made](#ready-to-be-made)).

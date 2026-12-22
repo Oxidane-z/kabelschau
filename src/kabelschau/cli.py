@@ -99,13 +99,31 @@ def _cmd_check(args) -> int:
     d = Design(_read(args.design, _V2))
     for issue in d.issues:
         print(issue)
+    release = d.release()
+    for r in release["confirmed"]:
+        c = r["confirmed"]
+        print("confirmed: [%s] %s, by %s%s: %s" % (r["where"], r["rule"], c["by"], " on %s" % c["date"] if c["date"] else "",
+                                                  c["why"]))
     nets = d.nets()
     print("%s: %d connectors, %d branch nodes, %d segments, %d wires, %d nets, %d splices, "
           "%d double-crimped pins"
           % (d.name, len(d.connectors), len(d.nodes) - len(d.connectors), len(d.segments),
              len(d.wires), len(nets), len(d.splices), len(d.double_crimps())))
     print("%d error(s), %d warning(s)" % (len(d.errors), len(d.warnings)))
+    print(release["message"] or "Ready for manufacture as far as the checks can tell.")
     return 1 if d.errors else 0
+
+
+def _released(d: Design, what: str) -> bool:
+    """Whether the design may be made (Design.release). If not, says what stands in the way and that
+    ``what`` was not written: a manufacturing output is written whole or not at all."""
+    release = d.release()
+    if release["formal"]:
+        return True
+    for issue in d.errors + [i for i in d.warnings if i.item and i.item.get("severity") == "review"]:
+        print(issue, file=sys.stderr)
+    print("error: %s No %s was written (see 'kabelschau check')." % (release["message"], what), file=sys.stderr)
+    return False
 
 
 _CUT_COLS = ("wire", "signal", "color", "awg", "mm2", "cable", "from", "to", "length_mm", "cut_mm", "route",
@@ -114,11 +132,7 @@ _CUT_COLS = ("wire", "signal", "color", "awg", "mm2", "cable", "from", "to", "le
 
 def _cmd_cutlist(args) -> int:
     d = Design(_read(args.design, _V2))
-    if d.errors:
-        for issue in d.errors:
-            print(issue, file=sys.stderr)
-        print("error: fix the %d error(s) above first (see 'kabelschau check')" % len(d.errors),
-              file=sys.stderr)
+    if not _released(d, "cut list"):
         return 1
     rows = [{k: ("" if r[k] is None else r[k]) for k in _CUT_COLS} for r in d.cut_list()]
     if args.out:
@@ -139,14 +153,10 @@ def _cmd_cutlist(args) -> int:
     return 0
 
 
-def _table(args, cols, rows_of, what) -> int:
-    """Print or save one of a design's derived tables as CSV."""
+def _table(args, cols, rows_of, what, title) -> int:
+    """Print or save one of a design's derived tables as CSV, if the design may be made."""
     d = Design(_read(args.design, _V2))
-    if d.errors:
-        for issue in d.errors:
-            print(issue, file=sys.stderr)
-        print("error: fix the %d error(s) above first (see 'kabelschau check')" % len(d.errors),
-              file=sys.stderr)
+    if not _released(d, title):
         return 1
     rows = [{k: ("" if r[k] is None else r[k]) for k in cols} for r in rows_of(d)]
     if args.out:
@@ -168,21 +178,24 @@ _END_COLS = ("wire", "end", "at", "signal", "color", "awg", "mm2", "terminal", "
 
 
 def _cmd_bom(args) -> int:
-    return _table(args, _BOM_COLS, lambda d: d.bom(), "BOM line(s)")
+    return _table(args, _BOM_COLS, lambda d: d.bom(), "BOM line(s)", "bill of materials")
 
 
 def _cmd_testtable(args) -> int:
-    return _table(args, _TEST_COLS, lambda d: d.test_table(), "check(s)")
+    return _table(args, _TEST_COLS, lambda d: d.test_table(), "check(s)", "test table")
 
 
 def _cmd_ends(args) -> int:
-    return _table(args, _END_COLS, lambda d: d.ends(), "wire end(s)")
+    return _table(args, _END_COLS, lambda d: d.ends(), "wire end(s)", "wire ends table")
 
 
 def _cmd_draw(args) -> int:
     import datetime
     from .drawing import draw
     d = Design(_read(args.design, _V2))
+    if not args.draft and not _released(d, "drawing"):
+        print("Write a draft with --draft: it is stamped NOT FOR MANUFACTURE.", file=sys.stderr)
+        return 1
     for issue in d.errors:
         print(issue, file=sys.stderr)
     date = "" if args.no_date else datetime.date.today().isoformat()
@@ -234,6 +247,9 @@ def _cmd_summary(args) -> int:
     print("%s: %d networks, %d wires, %g mm known, %d unknown"
           % (report["name"], len(networks), sum(r["wires"] for r in networks),
              sum(r["known_mm"] for r in networks), sum(r["unknown"] for r in networks)))
+    if args.out and not report["formal"]:
+        print("error: %s No combined cut list was written." % report["message"], file=sys.stderr)
+        return 1
     if args.out:
         with open(args.out, "w", encoding="utf-8", newline="") as out:
             writer = csv.DictWriter(out, fieldnames=("network",) + _CUT_COLS)
@@ -314,6 +330,8 @@ def main(argv: list[str] | None = None) -> int:
     g.add_argument("design", help="design YAML file")
     g.add_argument("-o", "--out", required=True, help="SVG file to write")
     g.add_argument("--no-date", action="store_true", help="leave today's date off the sheet")
+    g.add_argument("--draft", action="store_true", help="write it even if the design is not ready to be made, "
+                                                        "stamped NOT FOR MANUFACTURE")
     g.set_defaults(fn=_cmd_draw)
 
     v = sub.add_parser("convert", help="convert a point-to-point cable list to a format-2 design")

@@ -4,11 +4,12 @@ import { isoFor, partOf } from './shelf'
 import type { Focus } from './system'
 import { Manufacturing } from './SystemView'
 import {
-  type Align, type Doc, type Label, type Report, type Rewiring, type Sel, type Wire,
+  type Align, type Doc, type Issue, type Label, type Report, type Rewiring, type Sel, type Wire,
   LABEL_KINDS, addLabel, labelWireEnds, patchLabel, removeLabel,
   WIRE_COLORS, joinLooseParts, drawnRatio, exitOf, rotate, addSplice, rewire, mappingOf, mappingsFor, pairMates, setFold, setPair, wiresBetween, patchCable, patchConnector, patchSegment, patchSplice, patchWire,
   mateOf, pinConnector, pinCount, pinsOf, remove, wireCss,
 } from './doc'
+import { confirmFinding, confirmable, withdraw } from './release'
 
 /** The labels on a segment, or on the two ends of a wire: their text, place and kind. */
 function Labels({ doc, commit, report, spots }: { doc: Doc; commit: (d: Doc) => void; report: Report | null; spots: { where: string; add: string }[] }) {
@@ -512,18 +513,45 @@ function locate(doc: Doc, where: string): Sel {
   return null
 }
 
-export function Bottom({ doc, report, setSel, engine, stale, focus = null, show = 0, clearFocus }: {
+/** A person's confirmation of one review finding: who and why, both needed. One finding at a time. */
+function ConfirmForm({ issue, confirm, cancel }: { issue: Issue; confirm: (by: string, why: string) => void; cancel: () => void }) {
+  const [by, setBy] = useState(''), [why, setWhy] = useState('')
+  return <form className="confirm" aria-label={`Confirm ${issue.where}`} onClick={e => e.stopPropagation()}
+               onSubmit={e => { e.preventDefault(); if (by.trim() && why.trim()) confirm(by, why) }}>
+    <input aria-label="Who confirms it" placeholder="Who confirms it" value={by} onChange={e => setBy(e.target.value)} autoFocus />
+    <input aria-label="Why it is right" placeholder="Why it is right" value={why} onChange={e => setWhy(e.target.value)} />
+    <button type="submit" disabled={!by.trim() || !why.trim()}>Confirm</button>
+    <button type="button" onClick={cancel}>Cancel</button>
+  </form>
+}
+
+export function Bottom({ doc, report, setSel, engine, stale, commit, focus = null, show = 0, clearFocus }: {
   doc: Doc; report: Report | null; setSel: (s: Sel) => void
-  engine: { state: 'loading' | 'ready' | 'failed'; error: string }; stale: boolean
+  engine: { state: 'loading' | 'ready' | 'failed'; error: string }; stale: boolean; commit: (d: Doc) => void
   /** wires picked in the System view, whose rows Manufacturing shows; `show` changes to open it */
   focus?: Focus | null; show?: number; clearFocus?: () => void
 }) {
   const [tab, setTab] = useState<'issues' | 'cut' | 'ends' | 'labels' | 'bom' | 'nets' | 'mfg'>('issues')
   const [open, setOpen] = useState(false)
   useEffect(() => { if (show) { setTab('mfg'); setOpen(true) } }, [show])
+  const [confirming, setConfirming] = useState('')         // the fingerprint of the finding being confirmed
   const pick = (t: typeof tab) => { setOpen(!(open && t === tab)); setTab(t) }   // the open tab's button closes the dock
   const issues = report?.issues.filter(i => i.code !== 'format-version') ?? []
   const errors = issues.filter(i => i.level === 'error').length
+  const release = report?.release
+  const today = () => { const d = new Date(), two = (n: number) => String(n).padStart(2, '0')     // the person's own day
+    return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}` }
+  // a confirmation is made only from a report of the design as it is now, so it names what the checks find now
+  const action = (i: Issue) => {
+    if (stale) return null
+    if (confirmable(i)) return confirming === i.fingerprint
+      ? <ConfirmForm issue={i} cancel={() => setConfirming('')}
+                     confirm={(by, why) => { commit(confirmFinding(doc, i, by, why, today())); setConfirming('') }} />
+      : <button className="small" onClick={e => { e.stopPropagation(); setConfirming(i.fingerprint!) }}>Confirm…</button>
+    if (i.code === 'confirmation-void' && i.fingerprint)
+      return <button className="small" onClick={e => { e.stopPropagation(); commit(withdraw(doc, i.fingerprint!)) }}>Remove</button>
+    return null
+  }
 
   let body
   if (engine.state === 'failed' || engine.error) {
@@ -531,12 +559,21 @@ export function Bottom({ doc, report, setSel, engine, stale, focus = null, show 
   } else if (!report) {
     body = <p className="muted pad">Starting the checking engine (first load downloads about 10 MB)…</p>
   } else if (tab === 'issues') {
-    body = issues.length === 0
-      ? <p className="muted pad">No problems found.</p>
-      : <ul className="issues">{issues.map((i, n) => (
+    body = <>
+      {release && !release.formal && <p className="release pad" role="note">{release.message}</p>}
+      {issues.length === 0
+        ? <p className="muted pad">No problems found.</p>
+        : <ul className="issues">{issues.map((i, n) => (
           <li key={n} className={i.level} onClick={() => setSel(locate(doc, i.where))}>
-            <b>{i.level}</b>{i.where && <code>{i.where}</code>}{i.message}
-          </li>))}</ul>
+            <b>{i.level}</b>{i.where && <code>{i.where}</code>}<span>{i.message} {action(i)}</span>
+          </li>))}</ul>}
+      {release && release.confirmed.length > 0 && <ul className="issues confirmed" aria-label="Confirmed">{release.confirmed.map(f => (
+        <li key={f.fingerprint} onClick={() => setSel(locate(doc, f.where))}>
+          <b>confirmed</b><code>{f.where}</code>
+          <span>{f.message} Confirmed by {f.confirmed!.by}{f.confirmed!.date ? ` on ${f.confirmed!.date}` : ''}: {f.confirmed!.why}{' '}
+            {!stale && <button className="small" onClick={e => { e.stopPropagation(); commit(withdraw(doc, f.fingerprint)) }}>Withdraw</button>}</span>
+        </li>))}</ul>}
+    </>
   } else if (tab === 'cut') {
     body = (
       <table>

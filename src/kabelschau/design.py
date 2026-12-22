@@ -202,6 +202,7 @@ class Design:
         self.bindings: list = []       # which harness connector mates which board connector, pin by pin
         self.risks: list = []          # what the electrical rules found (rules.py), worked out on each check
         self.confirmations: list = []  # a person's confirmations of those, each matched with what is found now
+        self._graph = None             # the connectivity graph the rules read (system.core), worked out once
         self._adj: dict = {}           # node id -> [(neighbour id, segment)]
         self._routes: dict = {}        # wire id -> route (filled on demand)
         self._loops: set | None = None # ids of the segments on a loop of the topology (on demand)

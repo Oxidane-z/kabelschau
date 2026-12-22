@@ -245,12 +245,14 @@ def _cmd_summary(args) -> int:
     if args.against:
         from .assembly import compare
         diff = compare(_read(args.against, _V2), [_read(p, _V2) for p in files])
+        shown = lambda v: "none" if v in (None, "") else "%g" % v if isinstance(v, (int, float)) else str(v)  # noqa: E731
         for c in diff["changes"]:
             mm = lambda v: "?" if v is None else "%g" % v
             detail = ("%s -> %s mm" % (mm(c["before_mm"]), mm(c["after_mm"])) if c["change"] == "changed"
                       else "%s mm" % mm(c["after_mm"] if c["change"] == "added" else c["before_mm"]))
+            what = "; ".join("%s %s -> %s" % (v["field"], shown(v["before"]), shown(v["after"])) for v in c["values"])
             print("  %-8s %-24s %-6s %s%s" % (c["change"], c["network"][:24], c["wire"], detail,
-                                              "  (%s)" % ", ".join(c["fields"]) if c["fields"] else ""))
+                                              "  (%s)" % what if what else ""))
         print("against %s: %d change(s), %g mm -> %g mm"
               % (args.against, len(diff["changes"]), diff["before_mm"], diff["after_mm"]))
     return 0

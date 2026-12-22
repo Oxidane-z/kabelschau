@@ -11,8 +11,12 @@ export interface Summary {
 export interface Diff {
   before_mm: number; after_mm: number; wires_before: number; wires_after: number
   changes: { network: string; wire: string; change: 'added' | 'removed' | 'changed'; fields: string[]
+    /** what each of those fields was and is (src/kabelschau/assembly.py compare, as `kabelschau summary --against` prints it) */
+    values: { field: string; before: unknown; after: unknown }[]
     before_mm: number | null; after_mm: number | null; signal: string; from: string; to: string }[]
 }
+
+const shown = (v: unknown) => (v == null || v === '' ? 'none' : String(v))
 
 export function Assembly({ report, open, close, download }: {
   report: Summary; open: (network: string) => void; close: () => void; download: () => void
@@ -49,7 +53,7 @@ export function Assembly({ report, open, close, download }: {
                 <thead><tr><th>Network</th><th>Wire</th><th>Change</th><th>Was (mm)</th><th>Now (mm)</th><th>From → to</th></tr></thead>
                 <tbody>{diff.changes.map(c => <tr key={c.network + '/' + c.wire}>
                   <th>{c.network}</th><td>{c.wire}{c.signal ? ` · ${c.signal}` : ''}</td>
-                  <td>{c.change}{c.fields.length ? ` (${c.fields.join(', ')})` : ''}</td>
+                  <td>{c.change}{c.values.length ? `: ${c.values.map(v => `${v.field} ${shown(v.before)} → ${shown(v.after)}`).join('; ')}` : ''}</td>
                   <td>{c.change === 'added' ? '–' : len(c.before_mm)}</td><td>{c.change === 'removed' ? '–' : len(c.after_mm)}</td>
                   <td>{c.from} → {c.to}</td>
                 </tr>)}</tbody>

@@ -246,7 +246,12 @@ mixed assembly members are rejected. The original whole file is unchanged by chi
 
 `kabelschau summary networks --against whole.yaml` compares the projects with the design they were
 split from. Wires are matched by network and id, which a split keeps, and reported as added,
-removed or changed with the fields that differ. Networks with no project are left out.
+removed or changed with each field that differs and what it was and is: the ends, signal, colour,
+size (`awg`, `mm2`), cable, cut length, route and the terminal at each end (`from_terminal`,
+`to_terminal`, as the cut list has them, so a terminal replaced on a connector model counts at every
+end it is crimped on). Values are compared as what they mean: `mm2: 0.50` is 0.5. The editor's
+**Assembly summary** shows the same list, from the same comparison (`kabelschau.assembly.compare`).
+Networks with no project are left out.
 
 ## Format 3: the boards a harness plugs into
 

@@ -379,7 +379,13 @@ export function tiling(b: Board, paper: Paper): Tiling {
   return t
 }
 
-export const sheetName = (col: number, row: number) => String.fromCharCode(65 + col % 26) + (row + 1)
+/** A sheet's name: its column as a spreadsheet names one (A to Z, then AA, AB and on), and its row
+ *  from 1. The title, the neighbours' edges, the map of the sheets and the file names all use it. */
+export function sheetName(col: number, row: number): string {
+  let letters = ''
+  for (let n = col + 1; n > 0; n = Math.floor((n - 1) / 26)) letters = String.fromCharCode(65 + (n - 1) % 26) + letters
+  return letters + (row + 1)
+}
 
 /** Across the whole board, where a design has errors. */
 function stamp(width: number, height: number, errors: number): string {
@@ -402,10 +408,16 @@ export function sheet(b: Board, t: Tiling, col: number, row: number, title: stri
   // the corners of what this sheet shows, and where the next sheet's edge is laid
   const x1 = MARGIN + pw, y1 = MARGIN + ph
   for (const [x, y] of [[MARGIN, MARGIN], [x1, MARGIN], [MARGIN, y1], [x1, y1]] as Pos[]) out.push(cross([x, y], 3))
-  if (has(col + 1, row)) out.push(`<path d="M${MARGIN + sx},${MARGIN} V${y1}" stroke="#000" stroke-width="0.2" stroke-dasharray="1 2"/>`,
-    text(MARGIN + sx + 1, MARGIN + ph / 2, `edge of ${sheetName(col + 1, row)}`, 2.2, `transform="rotate(90 ${MARGIN + sx + 1} ${MARGIN + ph / 2})"`))
-  if (has(col, row + 1)) out.push(`<path d="M${MARGIN},${MARGIN + sy} H${x1}" stroke="#000" stroke-width="0.2" stroke-dasharray="1 2"/>`,
-    text(MARGIN + pw / 2, MARGIN + sy - 1, `edge of ${sheetName(col, row + 1)}`, 2.2))
+  /** a neighbour's edge on this sheet: a dashed line down at x, or across at y, and its name */
+  const down = (x: number, name: string) => [`<path d="M${x},${MARGIN} V${y1}" stroke="#000" stroke-width="0.2" stroke-dasharray="1 2"/>`,
+    text(x + 1, MARGIN + ph / 2, `edge of ${name}`, 2.2, `transform="rotate(90 ${x + 1} ${MARGIN + ph / 2})"`)]
+  const across = (y: number, name: string, below: boolean) => [`<path d="M${MARGIN},${y} H${x1}" stroke="#000" stroke-width="0.2" stroke-dasharray="1 2"/>`,
+    text(MARGIN + pw / 2, below ? y + 3 : y - 1, `edge of ${name}`, 2.2)]
+  if (has(col + 1, row)) out.push(...down(MARGIN + sx, sheetName(col + 1, row)))
+  if (has(col, row + 1)) out.push(...across(MARGIN + sy, sheetName(col, row + 1), false))
+  // and where the sheets to the left and above end, over this one
+  if (has(col - 1, row)) out.push(...down(MARGIN + OVERLAP, sheetName(col - 1, row)))
+  if (has(col, row - 1)) out.push(...across(MARGIN + OVERLAP, sheetName(col, row - 1), true))
   // what it is, in the top left
   const head = `${title}  ·  FORMBOARD 1:1  ·  sheet ${sheetName(col, row)}, one of ${t.used.length}  ·  print at 100 %, not fitted to the page`
   out.push(`<rect x="${MARGIN + 1}" y="${MARGIN + 1}" width="${Math.min(pw - 2, head.length * 1.55 + 4)}" height="5" fill="#fff"/>`, text(MARGIN + 3, MARGIN + 4.6, head, 2.5))

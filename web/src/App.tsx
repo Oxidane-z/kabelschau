@@ -18,7 +18,7 @@ import { Icon } from './Icons'
 import { PART_MIME, type Part, Parts } from './Parts'
 import { BUILTIN, fromBuiltin, loadLibrary, refreshBuiltins, saveLibrary, withStyle } from './shelf'
 import {
-  type Align, type Doc, type Pos, type Report, type Sel, type Style, PANEL_HEAD, PANEL_W, ROW, addConnector, addSegment, mapPins, mappingsFor, addNode, addSplice, align, bodySize, duplicate,
+  type Align, type Doc, type Pos, type Report, type Sel, type Style, PANEL_HEAD, PANEL_W, ROW, addConnector, addSegment, asFile, mapPins, mappingsFor, addNode, addSplice, align, bodySize, duplicate,
   emptyDoc, addLabel, exitOf, footprint, housings, segPath, moveBy, remove, removeMany, rotate, normalize, connectedGroups, pinConnector, packComponents,
 } from './doc'
 import { type Paper, formboard } from './formboard'
@@ -541,15 +541,15 @@ export function App() {
     setBusy(doc.assembly ? 'Checking all networks…' : 'Creating independent projects…')
     try {
       if (doc.assembly) {
-        const members = store.members.map(({ doc }) => ({ ...doc, styles: doc.styles.map(({ image, ...s }) => s) }))
+        const members = store.members.map(({ doc }) => ({ ...asFile(doc), styles: doc.styles.map(({ image, ...s }) => s) }))
         const report = await engine.task<Summary>('summary', members)
         // the design these were split from stays in the list as a snapshot: say what has changed since
         const original = store.all.find(d => !d.assembly && d.name === doc.assembly!.name && d.topology.segments.some(s => s.network))
         const diff = original && await engine.task<Diff>('compare', { members,
-          original: { ...original, styles: original.styles.map(({ image, ...s }) => s) } }).catch(() => undefined)
+          original: { ...asFile(original), styles: original.styles.map(({ image, ...s }) => s) } }).catch(() => undefined)
         setSummary({ ...report, diff })
       } else {
-        const children = await engine.task<Doc[]>('split', doc)
+        const children = await engine.task<Doc[]>('split', asFile(doc))
         store.addBatch(children.map(d => packComponents(normalize(d))))
         setList(true)
         say(`Created ${children.length} projects. The original remains a separate snapshot.`)

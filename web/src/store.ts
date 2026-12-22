@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import yaml from 'js-yaml'
-import { type Doc, type Report, formatOf, normalize } from './doc'
+import { type Doc, type Report, asFile, formatOf, normalize } from './doc'
 import { load } from './yamlRead'
 import type { WirevizExport } from './ImportReport'
 import { type Project, type Ticket, addDoc, checkpointDoc, commitAt as commitAtProject, commitDoc, duplicateDoc, edit, moveDoc,
@@ -18,12 +18,32 @@ for (const k of ['design.v2', 'library.v1', 'theme', 'pintables', 'parts']) {
 const LEGACY = 'kabelschau.design.v2'          // the one design the editor kept before it held several
 const PROJECT = 'kabelschau.project.v1'       // which harnesses there are, in order, and the one that is open
 const docKey = (id: string) => `kabelschau.harness.${id}`
+const DRAFT = '$draft'        // marks a draft kept as the design's file is
+
+const plain = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v)
+/** A harness as the browser keeps it: as its file has it (see `asFile`), so that reading it back
+ *  puts every section where it was, and marked as such. */
+export const draftOf = (doc: Doc): string => JSON.stringify({ [DRAFT]: 1, ...asFile(doc) })
+/** A harness from what the browser kept. A draft kept before drafts were files has the editor's own
+ *  shape, the sections it does not know under `extra`, and one level further down for every time it
+ *  was read back: they are put back at the top. (Limit: a file whose only such section was itself
+ *  called `extra` and held a mapping comes back with that mapping's keys at the top.) */
+export function fromDraft(text: string): Doc {
+  const raw = JSON.parse(text) as unknown
+  if (!plain(raw)) return normalize(raw)
+  const { [DRAFT]: mark, ...kept } = raw
+  if (mark != null || !plain(kept.extra)) return normalize(kept)
+  const { extra: own, ...known } = kept
+  let extra = own as Record<string, unknown>
+  while (Object.keys(extra).length === 1 && plain(extra.extra)) extra = extra.extra
+  return normalize({ ...extra, ...known })
+}
 
 function initial(): Project {
   const read = (key: string): Doc | null => {
     try {
       const saved = localStorage.getItem(key)
-      return saved ? normalize(JSON.parse(saved)) : null
+      return saved ? fromDraft(saved) : null
     } catch { return null }     // a corrupt autosave is not worth failing to start over
   }
   try {
@@ -61,7 +81,7 @@ export function useDocStore() {
 
   const [saveState, setSaveState] = useState<'saving' | 'saved' | 'failed'>('saving')
   const write = (id: string, doc: Doc): boolean => {
-    try { localStorage.setItem(docKey(id), JSON.stringify(doc)); return true } catch { return false }
+    try { localStorage.setItem(docKey(id), draftOf(doc)); return true } catch { return false }
   }
   useEffect(() => {
     setSaveState('saving')

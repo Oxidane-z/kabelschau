@@ -234,8 +234,9 @@ A 1:1 print of the layout that wires are laid on.
 
 As built (`web/src/formboard.ts`, from the true-length preview): Export > Formboard 1:1 gives a
 ZIP with one SVG per sheet that has something on it and the whole board as one SVG. Each sheet has
-corner marks, dashed lines where its neighbours' edges lie, its name ("A1 of 2 x 1"), a small map
-of all sheets and the 100 mm scale. The board is moved, and the paper turned, to split the fewest
+corner marks, dashed lines where its neighbours' edges lie (on all four sides, each named), its
+name ("sheet A1, one of 2"; columns past Z are AA, AB and on), a small map of all sheets and the
+100 mm scale. The board is moved, and the paper turned, to split the fewest
 connectors and then to use the fewest sheets. Differences from the plan above:
 
 - Bends: see below; first built with the editor's bends, since then at the least bend radius.

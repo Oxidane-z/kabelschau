@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { type Doc, type Report, emptyDoc } from '../src/doc'
 import { demoDoc } from '../src/demo'
-import { MARGIN, NAIL_PITCH, OVERLAP, TIE_PITCH, TOLERANCE, board, formboard, sheet, sheetName, tiling } from '../src/formboard'
+import { MARGIN, NAIL_PITCH, OVERLAP, TIE_PITCH, TOLERANCE, type Tiling, board, formboard, sheet, sheetName, tiling } from '../src/formboard'
 import { distances, tightest } from '../src/routing'
 import { lengthPreview } from '../src/lengthPreview'
+import { fromYaml } from '../src/store'
 
 /** What the engine would say about the demo, as far as the formboard uses it. */
 const report = (doc: Doc): Report => ({
@@ -171,5 +172,58 @@ describe('the formboard', () => {
   it('says when a bend is drawn tighter than the bundle allows', () => {
     const stiff = { ...rep, segments: Object.fromEntries(Object.entries(rep.segments).map(([id, v]) => [id, { ...v, min_bend_mm: 500 }])) } as Report
     expect(formboard(doc, stiff, 'A4', 'x')!.tight.length).toBeGreaterThan(0)
+  })
+})
+
+describe('a formboard of more than 26 columns', () => {
+  const doc = demoDoc(), b = board(doc, report(doc))!
+  // every sheet's name, as its title says it
+  const named = (svg: string) => /sheet (\w+), one of/.exec(svg)?.[1]
+
+  it('names the columns A to Z, then AA, AB and on, as a spreadsheet does', () => {
+    expect([0, 1, 25, 26, 27, 51, 52, 701, 702].map(i => sheetName(i, 0))).toEqual(['A1', 'B1', 'Z1', 'AA1', 'AB1', 'AZ1', 'BA1', 'ZZ1', 'AAA1'])
+    expect(sheetName(26, 1)).toBe('AA2')
+  })
+
+  it('27 columns by 2 rows: 54 sheets, each its own name, its neighbours named on it', () => {
+    const t: Tiling = { paper: 'A4', landscape: true, cols: 27, rows: 2, shift: [0, 0], split: [],
+      used: Array.from({ length: 54 }, (_, k) => [k % 27, Math.floor(k / 27)] as [number, number]) }
+    const sheets = new Map(t.used.map(([i, j]) => [sheetName(i, j), sheet(b, t, i, j, 'Wide')]))
+    expect(sheets.size).toBe(54)
+    for (const [name, svg] of sheets) expect(named(svg)).toBe(name)
+    expect(sheets.get('Z1')).toContain('sheet Z1, one of 54')
+    // Z1 has AA1 to its right and Z2 below; AA1 has Z1 to its left and AA2 below
+    expect(sheets.get('Z1')).toContain('>edge of AA1<')
+    expect(sheets.get('Z1')).toContain('>edge of Z2<')
+    expect(sheets.get('AA1')).toContain('>edge of Z1<')
+    expect(sheets.get('AA1')).toContain('>edge of AA2<')
+    expect(sheets.get('AA2')).toContain('>edge of AA1<')
+    expect(sheets.get('AA1')).not.toContain('>edge of A1<')
+    // the map of all the sheets on each names every one of them once
+    const map = [...sheets.get('AA1')!.matchAll(/text-anchor="middle" fill="#(?:fff|000)">(\w+)</g)].map(m => m[1])
+    expect(map).toEqual([...sheets.keys()])
+  })
+
+  it('a board 27 sheets long: no two files of the ZIP have one name', () => {
+    const long = fromYaml(`kabelschau: 2
+name: Long
+connectors:
+  - { id: J1, pincount: 1, pos: [0, 0], exit: right }
+  - { id: J2, pincount: 1, pos: [600, 0], exit: left }
+topology:
+  nodes: []
+  segments:
+    - { id: S1, between: [J1, J2], length_mm: 7100 }
+wires:
+  - { id: W1, from: J1.1, to: J2.1 }
+`)
+    const made = formboard(long, report(long), 'A4', 'long')!
+    expect(made.tiling.cols).toBeGreaterThan(26)
+    const names = made.files.map(f => f.name)
+    expect(new Set(names).size).toBe(names.length)
+    expect(names.length).toBe(made.tiling.used.length + 1)
+    const last = made.tiling.used.find(([i]) => i === made.tiling.cols - 1)!
+    expect(names).toContain(`long-formboard-A4-${sheetName(...last)}.svg`)
+    expect(names.some(n => /-A[A-Z]\d+\.svg$/.test(n))).toBe(true)
   })
 })

@@ -1123,6 +1123,12 @@ function removeOnly(doc: Doc, sel: NonNullable<Sel>): Doc {
   }
 }
 
+/** The design as its file has it: the sections this editor does not know back at the top, beside
+ *  the known ones, where the file had them. Kept as the browser's draft, and handed to the engine. */
+export function asFile({ extra, ...doc }: Doc): Record<string, unknown> {
+  return { ...extra, ...doc }
+}
+
 // ---- import: tolerate hand-written files -------------------------------------------------------
 const list = (v: unknown): Record<string, unknown>[] =>
   Array.isArray(v) ? v.filter(x => x && typeof x === 'object' && !Array.isArray(x)) as Record<string, unknown>[] : []

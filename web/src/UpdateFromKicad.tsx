@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { type Doc, type Style, normalize } from './doc'
+import { type Doc, type Style, asFile, normalize } from './doc'
 import { type EngineIssue, issueText } from './ImportReport'
 import type { Board } from './BoardHarness'
 import type { Ticket } from './project'
@@ -76,7 +76,7 @@ export function UpdateFromKicad({ boards, doc, library, task, ticket, apply, clo
 
   useEffect(() => {
     const current = compares.start()
-    task<Comparison>('kicad', { action: 'compare', doc, boards, links, styles: library })
+    task<Comparison>('kicad', { action: 'compare', doc: asFile(doc), boards, links, styles: library })
       .then(c => { if (current()) { setCompared({ cmp: c, links }); setError('') } }, e => current() && setError(String(e)))
   }, [links])
   const cmp = compared?.cmp ?? null
@@ -94,7 +94,7 @@ export function UpdateFromKicad({ boards, doc, library, task, ticket, apply, clo
     setBusy(true); setError('')
     try {
       const chosen = Object.fromEntries(cmp.changes.map(c => [c.id, choice(c)]))
-      const r = await task<Applied>('kicad', { action: 'apply', doc: from.doc, boards, links, decisions: chosen, token: cmp.token, styles: library })
+      const r = await task<Applied>('kicad', { action: 'apply', doc: asFile(from.doc), boards, links, decisions: chosen, token: cmp.token, styles: library })
       if (!current()) return                                    // closed, or applied again, since
       if (!r.document) setError(r.issues.filter(i => i.level === 'error').map(issueText).join(' ') || 'The design could not be updated.')
       else apply(from, normalize(r.document), `Updated from KiCad: ${count(r.applied.length, 'change')} taken`

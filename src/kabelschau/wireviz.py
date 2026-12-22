@@ -974,10 +974,22 @@ def _pin_key(pin: str):
     return int(pin) if pin.isdigit() else pin
 
 
+def _gauge_of(w: dict) -> str:
+    """A wire's size as a WireViz gauge (``24 AWG``, ``0.5 mm2``), or "" if it has none."""
+    if w.get("awg") is not None:
+        return "%s AWG" % _tidy(float(w["awg"]))
+    return "" if w.get("mm2") is None else "%s mm2" % _tidy(float(w["mm2"]))
+
+
+def _natural(s: str) -> list:
+    return [(0, int(t), "") if t.isdigit() else (1, 0, t) for t in re.findall(r"\d+|\D+", s)]
+
+
 class _Writer:
     def __init__(self):
         self.issues: list = []
         self._grouped: dict = {}
+        self.mixed: list = []
 
     def warn(self, code: str, where: str, message: str, refs=()) -> None:
         key = (code, where, message)
@@ -1001,7 +1013,7 @@ class _Writer:
                 self.warn("not-written", "%s.%s" % (section, k), "Not written: %s." % what,
                           [ref or str(it.get("id", section))])
 
-    def run(self, doc: dict):
+    def run(self, doc: dict, gauges=None, accept_loss=False):
         from .design import Design
         d = Design(doc)
         if d.errors:
@@ -1034,6 +1046,8 @@ class _Writer:
         names = list(d.connectors) + list(d.splices)
         taken = set(names)
         groups = self._groups(d, taken)
+        if not self._one_gauge(groups, gauges if isinstance(gauges, dict) else {}, accept_loss is True):
+            return None
 
         connectors = {}
         for cid in d.connectors:
@@ -1110,7 +1124,8 @@ class _Writer:
                 name = fresh(key[1])
                 if name != key[1]:
                     renamed.append(key[1])
-                groups[name] = {"bundle": key[1] not in d.cables, "spec": d.cables.get(key[1], {}), "wires": by_key[key]}
+                groups[name] = {"bundle": key[1] not in d.cables, "spec": d.cables.get(key[1], {}), "wires": by_key[key],
+                                "cable": key[1]}
             else:
                 route = [s for s in key[1] if s]
                 long = [s for s in route if next(x for x in d.segments if x["id"] == s).get("length_mm") != 0]
@@ -1127,6 +1142,37 @@ class _Writer:
                       "both from one list), or with a '.' or a space in its name (which WireViz reads as a template's "
                       "instance).", renamed)
         return groups
+
+    def _one_gauge(self, groups: dict, gauges: dict, accept_loss: bool) -> bool:
+        """A WireViz cable has one gauge. A cable whose wires differ in size is not written, unless one of
+        their sizes is chosen for it in ``gauges`` and ``accept_loss`` confirms that the others are lost.
+        Each such cable is listed in ``self.mixed``, sorted, so that the refusal does not depend on the
+        order of the wires or on Python's hashing."""
+        ok = True
+        for name, g in sorted(groups.items(), key=lambda x: _natural(x[1].get("cable") or x[0])):
+            by = {}
+            for w in g["wires"]:
+                if w.get("core") != "s":
+                    by.setdefault(_gauge_of(w), []).append(w["id"])
+            if len(by) < 2:
+                continue
+            cid = g["cable"]
+            sizes = [{"gauge": k, "wires": sorted(by[k], key=_natural)}
+                     for k in sorted(by, key=lambda k: (k.split(" ")[-1], float(k.split(" ")[0]) if k else 0.0))]
+            self.mixed.append({"cable": cid, "sizes": sizes})
+            pick = gauges.get(cid)
+            if pick and pick in by and accept_loss:
+                g["gauge"] = pick
+                continue
+            listed = ", ".join("%s (%s)" % (s["gauge"] or "no size", ", ".join(s["wires"])) for s in sizes)
+            why = ("A WireViz cable has one gauge, so the copy is not written: give its wires one size, or choose "
+                   "the one to write it with." if not pick else
+                   "%s, chosen for it, is not the size of any of its wires." % pick if pick not in by else
+                   "It is written with %s, as chosen, once the loss of the other sizes is accepted." % pick)
+            self.issues.append({"level": "error", "code": "mixed-gauge", "where": "cables.%s" % name, "refs": [cid],
+                                "message": "Cable %s has wires of different sizes: %s. %s" % (cid, listed, why)})
+            ok = False
+        return ok
 
     def _cable(self, d, name: str, g: dict):
         spec, wires = g["spec"], g["wires"]
@@ -1155,16 +1201,15 @@ class _Writer:
                 entry[key] = _text(spec[field]).strip()
 
         cores = [w for w in wires if w is not shield]
-        sizes = {("awg", w["awg"]) if w.get("awg") is not None else ("mm2", w["mm2"]) if w.get("mm2") is not None else None
-                 for w in cores}
-        if len(sizes) > 1:
-            self.warn("gauge", "cables.%s" % name, "The wires of a WireViz cable have one gauge; these differ, and "
-                      "the cable is written with the one most of them have.", [name])
-        given = [s for s in ((("awg", w["awg"]) if w.get("awg") is not None else ("mm2", w["mm2"]) if w.get("mm2") is not None
-                             else None) for w in cores) if s]
-        if given:
-            unit, value = max(set(given), key=given.count)
-            entry["gauge"] = "%s %s" % (_tidy(float(value)), "AWG" if unit == "awg" else "mm2")
+        sizes = {_gauge_of(w) for w in cores}           # one, unless a size was chosen for it (_one_gauge)
+        if g.get("gauge"):
+            entry["gauge"] = g["gauge"]
+            lost = ", ".join("%s (%s)" % (w["id"], _gauge_of(w) or "no size")
+                             for w in sorted(cores, key=lambda x: _natural(x["id"])) if _gauge_of(w) != g["gauge"])
+            self.warn("gauge", "cables.%s" % name, "Written with %s, as chosen: a WireViz cable has one gauge. Read "
+                      "back, %s is %s." % (g["gauge"], lost, g["gauge"]), [g["cable"]])
+        elif len(sizes) == 1 and "" not in sizes:
+            entry["gauge"] = sizes.pop()
         lengths = {d.wire_length(w) for w in wires}
         if None in lengths:
             self.warn("length", "cables.%s" % name, "Written without a length: a run on the way has no length.", [name])
@@ -1328,21 +1373,27 @@ class _Writer:
         return item
 
 
-def export_wireviz(doc: dict) -> dict:
+def export_wireviz(doc: dict, gauges: dict | None = None, accept_loss: bool = False) -> dict:
     """A format 2 design as a WireViz 0.4.1 file, written as a copy for WireViz.
 
-    Returns ``{format, version, data, text, complete, issues, summary}``: ``data`` is the file as
-    mappings and lists, ``text`` the file. ``complete`` is True when the file says everything the
+    Returns ``{format, version, data, text, complete, issues, summary, mixed}``: ``data`` is the file
+    as mappings and lists, ``text`` the file. ``complete`` is True when the file says everything the
     design says, apart from how the editor shows it (positions, pictures); otherwise each thing left
     out or changed is an issue of level "warning". A design with errors is not written: ``data`` and
     ``text`` are None and the issue is an "error". Values are quoted where YAML 1.1, which WireViz
-    reads, would take them for something else (``ON``, ``0123``, ``1.10``)."""
+    reads, would take them for something else (``ON``, ``0123``, ``1.10``).
+
+    A WireViz cable has one gauge. A cable whose wires differ in size is not written either (error
+    ``mixed-gauge``, naming each wire's size), unless ``gauges`` chooses one of those sizes for it,
+    by cable id (``{"C1": "24 AWG"}``), and ``accept_loss`` is True: it is then written with that
+    size, and a warning ``gauge`` names each wire that reads back with another. ``mixed`` lists every
+    such cable with its sizes, ``[{cable, sizes: [{gauge, wires}]}]`` ("" for wires with no size)."""
     w = _Writer()
     data = None
     try:
         if not isinstance(doc, dict):
             raise TypeError("a design is a mapping of sections, not %s" % type(doc).__name__)
-        data = w.run(doc)
+        data = w.run(doc, gauges, accept_loss)
     except Exception as e:                  # a design no rule above foresaw: report it, do not crash the editor
         w.issues.append({"level": "error", "code": "not-writable", "where": "", "refs": [],
                          "message": "The design could not be written (%s: %s)." % (type(e).__name__, e)})
@@ -1357,4 +1408,4 @@ def export_wireviz(doc: dict) -> dict:
     return {"format": "wireviz", "version": WIREVIZ_VERSION, "data": data, "text": text,
             "complete": data is not None and not w.issues, "issues": w.issues,
             "summary": getattr(w, "summary", {"connectors": 0, "cables": 0, "bundles": 0, "wires": 0})
-            if not errors else {"connectors": 0, "cables": 0, "bundles": 0, "wires": 0}}
+            if not errors else {"connectors": 0, "cables": 0, "bundles": 0, "wires": 0}, "mixed": w.mixed}

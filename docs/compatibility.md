@@ -137,7 +137,19 @@ result["data"]       # the same as mappings and lists
 result["complete"]   # True when nothing but positions and pictures is left out
 result["issues"]     # [{level, code, where, message, refs}]
 result["summary"]    # {connectors, cables, bundles, wires}
+result["mixed"]      # [{cable, sizes: [{gauge, wires}]}]: cables whose wires differ in size
+
+# a cable whose wires differ in size, written with one of their sizes, the loss accepted
+export_wireviz(design, gauges={"C1": "24 AWG"}, accept_loss=True)
 ```
+
+A WireViz cable has one gauge. A cable (or bundle) whose wires differ in size, such as one core of
+22 AWG and one of 24 AWG, is not written: the copy is refused with `mixed-gauge`, which names each
+size and its wires, in the same words whatever the order of the wires. To write it anyway, choose one
+of its sizes and accept that the other wires lose theirs: in the editor, the copy lists such cables
+with a size to choose for each and a box to tick; from Python, `gauges` and `accept_loss=True`. The
+copy then has a warning `gauge` naming each wire that reads back with the chosen size. A cable of one
+size is written with it and reads back with it.
 
 | Kabelschau | WireViz |
 | --- | --- |
@@ -156,10 +168,10 @@ Every value WireViz's YAML 1.1 would take for something else is quoted: a pin la
 cables: each WireViz cable is one run with one length), `not-written` (with the field: terminals,
 seals, mating parts, coverings, labels, allowance, a wire's extra length, revision, author, date,
 fields and sections of your own), `length` (a cable whose wires run different lengths, or 0 mm, which
-WireViz takes for no length), `gauge` (wires of one cable of different sizes), `colour`, `signal`,
+WireViz takes for no length), `gauge` (a cable written with the size chosen for it), `colour`, `signal`,
 `renamed` (a cable named like a connector, or with a `.` in its name), and `pin-name`, `cable-ends`
 and `loopback` for what WireViz reads but Kabelschau's reader refuses. A design with errors is not
-written (`design-errors`).
+written (`design-errors`), nor one with a cable of several sizes and no size chosen (`mixed-gauge`).
 
 `tests/test_wireviz_export.py` writes every example and reads it back with the same connections,
 colours, sizes and lengths; the reference test has WireViz 0.4.1 read the same files.

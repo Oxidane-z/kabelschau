@@ -43,9 +43,9 @@ def _kp_project(op, data):
     if op == "import-wireviz":
         from kabelschau.wireviz import import_wireviz
         return json.dumps(import_wireviz(payload["text"], payload["name"]))
-    if op == "export-wireviz":
+    if op == "export-wireviz":     # the design, and for cables of several sizes the one chosen to write each with
         from kabelschau.wireviz import export_wireviz
-        return json.dumps(export_wireviz(payload))
+        return json.dumps(export_wireviz(payload["doc"], payload.get("gauges"), payload.get("accept_loss") is True))
     if op == "kicad":
         return json.dumps(_kp_kicad(payload))
     if op == "split":

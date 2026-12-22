@@ -112,7 +112,7 @@ function Drawn({ doc, g, focus, setFocus, live, checkpoint, commit, harness, man
                     onClick={e => pick(`link:${l.id}`, e)}>
             <line className="hit" x1={p[0]} y1={p[1]} x2={q[0]} y2={q[1]} />
             <line x1={p[0]} y1={p[1]} x2={q[0]} y2={q[1]} />
-            <text x={mid[0]} y={mid[1] - 6} textAnchor="middle">{count(l.wires.length, 'wire')}</text>
+            <text x={mid[0]} y={mid[1] - 6} textAnchor="middle">{l.wires.length || !l.mates?.length ? count(l.wires.length, 'wire') : 'mated'}</text>
           </g>
         })}</g>
         {all.map(b => {

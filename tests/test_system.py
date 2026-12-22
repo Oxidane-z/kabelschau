@@ -35,16 +35,16 @@ def test_a_two_board_harness_as_one_graph():
     nodes = by_id(g["nodes"])
     assert nodes["fc-J1.2"] == {"id": "fc-J1.2", "kind": "pin", "connector": "fc-J1", "pin": "2", "device": "fc",
                                 "interface": "fc-J1", "board_net": "/I2C_SDA", "splice": None, "at": "fc-J1",
-                                "network": None, "net": "I2C_SDA", "wires": ["W2"],
+                                "network": None, "net": "I2C_SDA", "wires": ["W2"], "shields": [], "mates": [],
                                 "board_pin": {"pin": "2", "net": "/I2C_SDA", "function": "Pin_2", "type": "passive"}}
-    assert by_id(g["edges"])["W2"] == {"id": "W2", "from": "fc-J1.2", "to": "sensor-J1.3", "route": ["S1"], "length_mm": 250,
+    assert by_id(g["edges"])["W2"] == {"id": "W2", "kind": "wire", "from": "fc-J1.2", "to": "sensor-J1.3", "route": ["S1"], "length_mm": 250,
                                        "cable": None, "signal": "I2C_SDA", "network": None, "net": "I2C_SDA"}
     sda = by_id(g["nets"], "name")["I2C_SDA"]
     assert (sda["nodes"], sda["wires"], sda["devices"]) == (["fc-J1.2", "sensor-J1.3"], ["W2"], ["fc", "sensor"])
     assert [(p["device"], p["pin"], p["net"]) for p in sda["board_pins"]] == [("fc", "2", "/I2C_SDA"), ("sensor", "3", "I2C_SDA")]
     assert g["links"] == [{"id": "device:fc|device:sensor", "between": [{"device": "fc"}, {"device": "sensor"}],
                            "interfaces": ["fc-J1", "sensor-J1"], "connectors": ["fc-J1", "sensor-J1"],
-                           "nets": ["+3V3", "I2C_SDA", "I2C_SCL", "GND"], "wires": ["W1", "W2", "W3", "W4"]}]
+                           "nets": ["+3V3", "I2C_SDA", "I2C_SCL", "GND"], "wires": ["W1", "W2", "W3", "W4"], "mates": []}]
     assert g["tests"][:2] == [{"net": "+3V3", "from": "fc-J1.1", "to": "sensor-J1.1", "expect": "continuity", "wires": ["W1"]},
                               {"net": "I2C_SDA", "from": "fc-J1.2", "to": "sensor-J1.3", "expect": "continuity", "wires": ["W2"]}]
     assert g["networks"] == [] and g["issues"] == []
@@ -113,7 +113,7 @@ def test_the_wires_along_a_path_and_why_there_is_none():
     g = connectivity(three_boards_on_a_splice())
     assert path(g, "fc-J1.4", "sensor-b-J1.4") == {"from": "fc-J1.4", "to": "sensor-b-J1.4",
                                                    "nodes": ["fc-J1.4", "SP1", "sensor-b-J1.4"], "wires": ["W1", "W3"],
-                                                   "issues": []}
+                                                   "mates": [], "issues": []}
     assert path(g, "SP1", "SP1")["nodes"] == ["SP1"] and path(g, "SP1", "SP1")["wires"] == []
     lone = connectivity(harness(pairs=[["2", "3"], ["1", "1"]])["document"])
     none = path(lone, "fc-J1.2", "sensor-J1.1")

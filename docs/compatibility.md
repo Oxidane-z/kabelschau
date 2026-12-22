@@ -37,7 +37,7 @@ from kabelschau.wireviz import import_wireviz
 result = import_wireviz(text, name="harness")
 result["document"]   # a format 2 design (4 when it says what format 2 cannot), or None when refused
 result["issues"]     # [{level, code, where, message, refs}], the shape of Design.report()["issues"]
-result["sourceMap"]  # where each connector, cable, wire and shield end came from in the WireViz file
+result["sourceMap"]  # where each connector, cable, wire, shield end and mate came from in the WireViz file
 result["summary"]    # {connectors, cables, wires}
 ```
 
@@ -66,10 +66,11 @@ git clone --branch v0.4.1 --depth 1 https://github.com/wireviz/WireViz <dir>
 WIREVIZ_SRC=<dir> pytest tests/test_wireviz_reference.py
 ```
 
-20 of the 24 files import with exactly the connections WireViz reads: every wire with its cable,
+21 of the 24 files import with exactly the connections WireViz reads: every wire with its cable,
 core, and the connector and pin at each end (by the pin's name where the connector names its pins),
-and every shield connected at one end with that end. The other 4 are refused: one has wires connected
-at one end only, and three mate connectors without a wire.
+every shield connected at one end with that end, and every mate with its pins and direction. The
+other 3 are refused, as they have wires connected at one end only (`open-end`): ex08, and ex11 and
+ex12, whose mates are read but whose loose ends are not.
 
 ### How a WireViz harness becomes a design
 
@@ -89,6 +90,8 @@ at one end only, and three mate connectors without a wire.
 | A pin label on both ends of a wire (or on one) | The wire's `signal`, when the labels agree. Where they differ (`TX` to `RX`), no signal |
 | A shield connected at both ends | A wire `W1-s` of the cable, `core: s`, with no colour or gauge; warning `shield` |
 | A shield connected at one end | Kept as that end of the cable's shield, terminated on its pin: `shield_ends: [{to: A.3}]` (format 4). No wire is made for it, and nothing is assumed of the other end, which the file does not give |
+| A mating arrow, `-` (`-->`, `<--`, `<->`, `--`) | A mate pin to pin (format 4): `mates: [{from: X2, to: X3, direction: forward, pins: {1: 1, 2: 2}}]`, one per pair of connectors, each row's pins; `<` and `>` as its direction. No wire is made for it |
+| A mating arrow, `=` (`==>`, `<=>`, ...) | A mate of the two connectors as a whole, with no `pins`: which pin meets which is not given, so nothing is joined |
 | `additional_bom_items` and `additional_components` | `parts`, with quantities from `qty_multiplier` worked out once (warning `bom`) |
 | `metadata.title`, `metadata.pn`, `metadata.notes` | The design's name, `meta.part_number`, `meta.notes` |
 
@@ -96,7 +99,8 @@ at one end only, and three mate connectors without a wire.
 
 - `pin-name`: a pin name Kabelschau cannot keep: one with a dot or a space, or, among named pins, a
   number other than its own place (`pins: [B, 1]`), which would send a crimp to the wrong cavity.
-- `mate`: mating arrows (`-->`, `==>`, `<=>`). Connectors joined without a wire are not in the format.
+- `mate`: a mating arrow at the start or the end of a connection set, or in a column with cables,
+  and a pin mated twice (a pin meets one other).
 - `loops`: jumpers between pins of one connector.
 - `open-end`: a wire connected at one end only.
 - `split-wire`: one wire joined to two pins at the same end.
@@ -163,6 +167,7 @@ size is written with it and reads back with it.
 | Wires naming a cable not in `cables` | A bundle of that name |
 | Other wires | Bundles of the wires that take the same way and have the same size, named after their run where it is one |
 | A splice | A connector of style `simple` with one pin that the spliced wires join (warning `splice`) |
+| A mate | A connection set of the two connectors and an arrow: `[{X2: [1, 2]}, -->, {X3: [1, 2]}]` pin to pin, `[X1, ==>, X2]` as a whole; `<` and `>` as its direction |
 | `parts` | `additional_bom_items`; a note `for J1, J2` becomes `designators` |
 | The name, `meta.part_number`, `meta.notes` | `metadata.title`, `metadata.pn`, `metadata.notes` |
 

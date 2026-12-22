@@ -58,3 +58,21 @@ test('pins named by letters are drawn by their names, each wire on its cavity, a
   expect(text).toContain('pins: [T, R, S]')
   expect(text).toContain('from: Key.S, to: X.1')
 })
+
+test('connectors mated with no wire are drawn as mates, not wires, and saved as mates', async ({ page }) => {
+  await open(page, 'wireviz/mate.yml', 'mate')
+  await expect(page.locator('g[data-wire]')).toHaveCount(4)                   // W1 and W2 only
+  await expect(page.locator('path.mate[data-mate="P-S"]')).toHaveCount(2)    // pin to pin
+  await expect(page.locator('path.mate.whole[data-mate="B-T"]')).toHaveCount(1)
+  await expect(page.locator('g.pin-dot[data-pin="S.1"]')).not.toHaveClass(/\bfree\b/)
+  await expect(page.locator('g.pin-dot[data-pin="T.1"]')).toHaveClass(/\bfree\b/)   // mated as a whole: nothing joined
+  await page.locator('g.pin-dot[data-pin="P.1"]').click()
+  await expect(page.locator('.inspector .mate-of')).toHaveText('Mated with S.2, with no wire between them.')
+  const text = await save(page)
+  expect(text.startsWith('kabelschau: 4\n')).toBe(true)
+  expect(text).toContain("- {from: P, to: S, direction: forward, pins: {'1': '2', '2': '1'}}")
+  expect(text).toContain('- {from: B, to: T, direction: both}')
+  await page.reload()
+  await expect(page.locator('path.mate')).toHaveCount(3)
+  expect(await save(page)).toBe(text)
+})

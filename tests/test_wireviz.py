@@ -337,7 +337,9 @@ def test_pins_listed_out_of_order_keep_their_numbers():
      "connections: [[{A: B}, {W1: 1}, {B: 1}]]", "pin-name"),
     ("connectors: {A: {pins: [A.1, B]}, B: {pincount: 2}}\ncables: {W1: {wirecount: 1}}\n"
      "connections: [[{A: B}, {W1: 1}, {B: 1}]]", "pin-name"),
-    ("connectors: {A: {pincount: 2}, B: {pincount: 2}}\nconnections: [[A, -->, B]]", "mate"),
+    # mates are read (test_mates.py), but not an arrow at the end of a set, nor a pin mated twice
+    ("connectors: {A: {pincount: 2}, B: {pincount: 2}}\nconnections: [[A, -->]]", "mate"),
+    ("connectors: {A: {pincount: 2}, B: {pincount: 2}}\nconnections: [[{A: [1, 1]}, -->, {B: [1, 2]}]]", "mate"),
     ("connectors: {A: {pincount: 2, loops: [[1, 2]]}, B: {pincount: 2}}\ncables: {W1: {wirecount: 1}}\n"
      "connections: [[{A: 1}, {W1: 1}, {B: 1}]]", "loops"),
     ("connectors: {A: {pincount: 1}}\ncables: {W1: {wirecount: 1}}\nconnections: [[{A: 1}, {W1: 1}]]", "open-end"),

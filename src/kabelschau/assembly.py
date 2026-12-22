@@ -45,6 +45,9 @@ def split_networks(doc: dict) -> list[dict]:
         raise ValueError("Cannot split unresolved wires.")
     if any(str(c["id"]) not in cable_owner for c in doc.get("cables", [])):
         raise ValueError("Assign each cable to a network before splitting.")
+    for m in design.mates:
+        if owners[m["from"]] != owners[m["to"]]:
+            raise ValueError("Connectors %s and %s are mated across system networks." % (m["from"], m["to"]))
 
     assembly = {"id": uuid4().hex, "name": doc.get("name", "Assembly"), "networks": sorted(groups)}
     all_wires = {w["id"] for w in design.wires}
@@ -90,6 +93,11 @@ def split_networks(doc: dict) -> list[dict]:
                                      if not isinstance(c, dict) or not _named(c) & all_wires or _named(c) & here]
             if not part["confirmations"]:
                 del part["confirmations"]
+        if doc.get("mates"):
+            here = {str(c["id"]) for c in connectors}
+            part["mates"] = [m for m in doc["mates"] if str(m.get("from")) in here]
+            if not part["mates"]:
+                del part["mates"]
         if "labels" in doc:
             # a label goes with the segment or wire it is on; numbered ones keep their number
             here = {str(s["id"]) for s in groups[name]} | {w["id"] for w in wires[name]}

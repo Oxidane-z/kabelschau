@@ -1,6 +1,14 @@
-# Two connectors plugged into each other, with no wire between them (written for Kabelschau's tests).
+# A plug and its socket mated pin to pin, crossed, with no wire between them, and a terminal block
+# mated with B as a whole (written for Kabelschau's tests).
 connectors:
-  X1: {pincount: 2}
-  X2: {pincount: 2}
+  A: {pincount: 2}
+  P: {type: Plug, pincount: 2}
+  S: {type: Socket, pincount: 2}
+  B: {pincount: 2}
+  T: {type: Terminal block, pincount: 2}
+cables:
+  W1: {wirecount: 2, length: 0.5, colors: [RD, BK]}
+  W2: {wirecount: 2, length: 0.3, colors: [RD, BK]}
 connections:
-  - [X1, -->, X2]
+  - [{A: [1, 2]}, {W1: [1, 2]}, {P: [1, 2]}, -->, {S: [2, 1]}, {W2: [1, 2]}, {B: [1, 2]}]
+  - [B, <=>, T]

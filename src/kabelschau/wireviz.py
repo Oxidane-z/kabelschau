@@ -4,11 +4,11 @@
     result = import_wireviz(text, name="harness")
     result["document"]    # a format 2 design (4 when it says more), or None when it cannot be imported
     result["issues"]      # [{level, code, where, message, refs}], as Design.report() writes issues
-    result["sourceMap"]   # where each connector, cable and wire came from in the WireViz file
+    result["sourceMap"]   # where each connector, cable, wire, shield end and mate came from in the WireViz file
     result["summary"]     # {connectors, cables, wires}
 
 An issue of level "error" means the file uses something whose wiring this reader cannot keep
-(a mate arrow, a loop, a wire with a loose end, a cable to more than two connectors...): nothing is
+(a loop, a wire with a loose end, a cable to more than two connectors, a pin mated twice...): nothing is
 imported then, so that no drawing, cut list or BOM is made from a half-understood harness. A
 "warning" means something was left out that does not change what is joined to what (colours of
 the drawing, notes, images) or that changed form (a computed quantity now fixed).
@@ -131,6 +131,7 @@ class _Reader:
         self.cables: dict = {}              # designator -> {"tpl", "attrs", "colors", "wirecount", ...}
         self.cores: dict = {}               # (cable, core) -> {"from": [...], "to": [...], "sets": [...]}
         self.order: list = []               # creation order of instances: ("connector"|"cable", designator)
+        self.mates: list = []               # {"from", "to", "direction", "pins": [(pin, pin)] or None, "path"}
 
     # ---- issues ------------------------------------------------------------------------------
     def error(self, code: str, path: str, message: str, refs=()) -> None:
@@ -337,10 +338,20 @@ class _Reader:
             self.error("invalid-wireviz", path, "%s." % str(e)[:1].upper() + str(e)[1:] if str(e) else "Not readable.")
             return
 
-        if any(k == "arrow" for ks in kinds for k in ks):
-            arrows = sorted({d for col, ks in zip(columns, kinds) for (d, _), k in zip(col, ks) if k == "arrow"})
-            self.error("mate", path, "Mating arrows (%s) join connectors without a wire; that is not read yet." % ", ".join(arrows))
-            return
+        for j, ks in enumerate(kinds):
+            if "arrow" not in ks:
+                continue
+            if set(ks) != {"arrow"} or j in (0, len(columns) - 1):
+                self.error("mate", path, "A mating arrow joins the connectors on either side of it, in a column of "
+                           "arrows only; %s." % ("this column mixes arrows and cables" if set(ks) != {"arrow"}
+                                                else "an arrow cannot start or end a connection set"))
+                return
+            try:
+                for row, (arrow, _) in enumerate(columns[j]):
+                    self._mate(path, arrow, columns[j - 1][row], columns[j + 1][row], row)
+            except ValueError as e:
+                self.error("mate", path, str(e) + ".")
+                return
         for row in range(len(columns[0]) if columns else 0):
             for j, column in enumerate(columns):
                 designator, core = column[row]
@@ -352,6 +363,27 @@ class _Reader:
                     self._connect(i, designator, core, left, right)
                 except ValueError as e:
                     self.error("invalid-wireviz", path, str(e) + ".", [designator])
+
+    def _mate(self, path: str, arrow: str, left, right, row: int) -> None:
+        """A mating arrow: ``-`` mates the pins on either side, row by row; ``=`` mates the two
+        connectors as a whole (WireViz reads it in the first row only). ``<`` and ``>`` say which way
+        it is drawn."""
+        direction = {(True, True): "both", (False, True): "forward", (True, False): "back",
+                     (False, False): "none"}[(arrow.startswith("<"), arrow.endswith(">"))]
+        a, b = left[0], right[0]
+        if any(self.connectors[x].get("bad") for x in (a, b)):
+            return
+        if "-" in arrow:
+            pair = (self._pin(a, left[1]), self._pin(b, right[1]))
+        elif row:
+            return
+        else:
+            pair = None
+        for m in self.mates:
+            if (m["from"], m["to"], m["direction"]) == (a, b, direction) and m["path"] == path and pair and m["pins"] is not None:
+                m["pins"].append(pair)
+                return
+        self.mates.append({"from": a, "to": b, "direction": direction, "pins": [pair] if pair else None, "path": path})
 
     def _pin(self, connector: str, pin) -> int:
         c = self.connectors[connector]
@@ -797,9 +829,33 @@ class _Reader:
         if parts:
             doc["parts"] = parts
         doc["wires"] = wires
+        mates = self._mates(source)
+        if mates:
+            doc["mates"] = mates
         doc["kabelschau"] = format_version(doc)
         self.source = source
         return doc
+
+    def _mates(self, source: dict) -> list:
+        """The mates, each pin by its name or number; a pin mated twice is refused, as WireViz would
+        draw it but the pin cannot meet two."""
+        out, seen = [], {}
+        for m in self.mates:
+            entry = {"from": m["from"], "to": m["to"]}
+            if m["direction"] != "none":
+                entry["direction"] = m["direction"]
+            if m["pins"] is not None:
+                entry["pins"] = {}
+                for pa, pb in m["pins"]:
+                    for key in ("%s.%s" % (m["from"], pa), "%s.%s" % (m["to"], pb)):
+                        if key in seen:
+                            self.error("mate", m["path"], "%s is mated twice (%s); a pin meets one other." % (key, seen[key]),
+                                       [m["from"], m["to"]])
+                        seen[key] = "%s-%s" % (m["from"], m["to"])
+                    entry["pins"][_text(pa)] = _text(pb)
+            source.setdefault("mates", {})["%s-%s" % (m["from"], m["to"])] = {"path": m["path"]}
+            out.append(entry)
+        return out
 
     @staticmethod
     def _describe(c: dict, gauge: dict) -> str:
@@ -1052,7 +1108,7 @@ class _Writer:
         self._fields("meta", [d.meta], ref="meta")
         for key in doc:
             if key not in ("kabelschau", "kabelplot", "name", "assembly", "meta", "styles", "connectors", "topology",
-                           "splices", "cables", "wires", "parts", "labels", "allowance", "devices", "bindings",
+                           "splices", "cables", "wires", "parts", "labels", "allowance", "devices", "bindings", "mates",
                            "system_view"):       # where the system view draws things: layout, as positions are
                 self.warn("not-written", str(key), "Not written: '%s'." % key, [str(key)])
         if d.devices or d.bindings:
@@ -1097,6 +1153,7 @@ class _Writer:
             cables[name] = entry
             connections += sets
             wired += len(g["wires"])
+        connections += [self._mate(m) for m in d.mates]
         self._runs(d, groups)
 
         data = {}
@@ -1396,6 +1453,17 @@ class _Writer:
         if any(labels):
             entry["pinlabels"] = labels
         return entry
+
+    @staticmethod
+    def _mate(m: dict) -> list:
+        """A mate as a connection set: ``[{X2: [1, 2]}, -->, {X3: [1, 2]}]`` pin by pin, ``[X1, ==>, X2]``
+        for connectors mated as a whole; ``<`` and ``>`` as its direction."""
+        arrow = ("<" if m["direction"] in ("back", "both") else "") + ("--" if m["kind"] == "pins" else "==") \
+            + (">" if m["direction"] in ("forward", "both") else "")
+        if m["kind"] != "pins":
+            return [m["from"], arrow, m["to"]]
+        return [{m["from"]: [_pin_key(x["pin"]) for x, _ in m["_pairs"]]}, arrow,
+                {m["to"]: [_pin_key(y["pin"]) for _, y in m["_pairs"]]}]
 
     def _bom_item(self, p: dict) -> dict:
         item = {"description": _text(p.get("item")).strip() or _text(p.get("part")).strip()}

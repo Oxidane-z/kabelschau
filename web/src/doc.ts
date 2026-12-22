@@ -30,6 +30,11 @@ export interface Style { exit?: Exit;
   pins?: string[]
   [k: string]: unknown
 }
+/** Two connectors mated with no wire between them: plugged together, or a ferrule put in a screw
+ *  terminal. `pins` maps a pin of `from` to the pin of `to` it meets, which conduct; without it the
+ *  two are mated as a whole and which pin meets which is not given. `direction` is which way it is
+ *  drawn (WireViz's arrows); none if not given. */
+export interface Mate { from: string; to: string; direction?: 'forward' | 'back' | 'both' | 'none'; pins?: Record<string, string>; [k: string]: unknown }
 export type Exit = 'up' | 'right' | 'down' | 'left'
 export interface Connector { id: string; label?: string; style?: string; model?: string; pincount?: number; pos?: Pos; exit?: Exit; rot?: number
   /** what is declared about its pins, for a connector that mates no board (src/kabelschau/erc.py) */ electrical?: PinRow[]
@@ -147,8 +152,8 @@ export function declarePin(doc: Doc, at: PinPlace, patch: Partial<PinData>): Doc
 /** The format a design is written in, as src/kabelschau/design.py format_version: 4 when a cable
  *  lists the ends of its shield or a model names its pins, else 3 when it records boards; what an
  *  older Kabelschau would lose, so that it refuses the file instead. */
-export const formatOf = (doc: Partial<Pick<Doc, 'devices' | 'bindings' | 'cables' | 'styles'>>): 2 | 3 | 4 =>
-  doc.cables?.some(c => c.shield_ends?.length) || doc.styles?.some(s => s.pins?.length) ? 4
+export const formatOf = (doc: Partial<Pick<Doc, 'devices' | 'bindings' | 'cables' | 'styles' | 'mates'>>): 2 | 3 | 4 =>
+  doc.cables?.some(c => c.shield_ends?.length) || doc.styles?.some(s => s.pins?.length) || doc.mates?.length ? 4
     : doc.devices?.length || doc.bindings?.length ? 3 : 2
 /** The shields terminated on each pin or splice at one end only, as `W1.s`, by the pin (its cavity,
  *  see `pinKey`) or splice they are on. */
@@ -192,6 +197,8 @@ export interface Doc {
   system_view?: SystemView
   /** A person's confirmations of review findings of the electrical rules: each holds only while the checks find exactly it. */
   confirmations?: Confirmation[]
+  /** Connectors mated to each other with no wire between them (format 4). */
+  mates?: Mate[]
   /** Sections of a file this editor does not know (notes of its own, a revision log): written back
    *  after the known ones, and handed to the engine as the file has them. */
   extra?: Record<string, unknown>
@@ -743,8 +750,8 @@ export const pinName = (key: string) => key.slice(key.lastIndexOf('.') + 1)
 // Moving a connector leaves the immutable wire list alone. Avoid scanning every wire
 // again for each pin, housing measurement and lane comparison during a drag.
 const pinLists = new WeakMap<Wire[], Map<string, string[]>>()
-/** The pins to draw for a connector: 1..pincount, then any named pins its wires, or the ends of
- *  shields, use. */
+/** The pins to draw for a connector: 1..pincount, then any named pins its wires, the ends of
+ *  shields, or its mates use. */
 export function pinsOf(doc: Doc, c: Connector): string[] {
   let lists = pinLists.get(doc.wires)
   if (!lists) { lists = new Map(); pinLists.set(doc.wires, lists) }
@@ -758,8 +765,9 @@ export function pinsOf(doc: Doc, c: Connector): string[] {
     }
     lists.set(key, out)
   }
-  const shields = [...shieldEnds(doc).keys()].filter(k => pinConnector(k) === c.id && !out!.includes(pinName(k)))
-  return shields.length ? [...out, ...shields.map(pinName)] : out
+  const more = [...new Set([...shieldEnds(doc).keys(), ...doc.mates?.length ? matedPins(doc).keys() : []])]
+    .filter(k => pinConnector(k) === c.id && !out!.includes(pinName(k)))
+  return more.length ? [...out, ...more.map(pinName)] : out
 }
 
 /** Centre of a connector's body, or a branch node's position. */
@@ -1286,8 +1294,46 @@ function pruneShields(doc: Doc, pin?: string): Doc {
   return { ...next, kabelschau: formatOf(next) }
 }
 
+/** Without the mates of connectors that have gone, nor the pins of mates on `pin`; a mate pin to pin
+ *  with no pin left goes too, rather than become a mate as a whole, which says something else. */
+function pruneMates(doc: Doc, pin?: string): Doc {
+  if (!doc.mates?.length) return doc
+  const here = new Set(doc.connectors.map(c => c.id))
+  const mates = doc.mates.flatMap(m => {
+    if (!here.has(m.from) || !here.has(m.to)) return []
+    if (!m.pins || pin == null) return [m]
+    const pins = Object.fromEntries(Object.entries(m.pins).filter(([a, b]) =>
+      pinKey(doc, `${m.from}.${a}`) !== pin && pinKey(doc, `${m.to}.${b}`) !== pin))
+    const n = Object.keys(pins).length
+    return n === Object.keys(m.pins).length ? [m] : n ? [{ ...m, pins }] : []
+  })
+  if (mates.length === doc.mates.length && mates.every((m, i) => m === doc.mates![i])) return doc
+  const { mates: _m, ...rest } = doc
+  const next: Doc = { ...rest, ...(mates.length ? { mates } : {}) }
+  return { ...next, kabelschau: formatOf(next) }
+}
+
+/** The mates of a connector: each with the other connector, and the pairs of pins that meet, its own first. */
+export function matesOf(doc: Doc, id: string): { other: string; mate: Mate; pins: [string, string][] }[] {
+  return (doc.mates ?? []).flatMap(m => m.from === id || m.to === id ? [{
+    other: m.from === id ? m.to : m.from, mate: m,
+    pins: Object.entries(m.pins ?? {}).map(([a, b]) => (m.from === id ? [String(a), String(b)] : [String(b), String(a)]) as [string, string]),
+  }] : [])
+}
+
+/** Each pin mated pin to pin, by its key (`X2.1`), with the pin it meets. */
+export function matedPins(doc: Doc): Map<string, string> {
+  const out = new Map<string, string>()
+  for (const m of doc.mates ?? []) for (const [a, b] of Object.entries(m.pins ?? {})) {
+    const x = pinKey(doc, `${m.from}.${a}`), y = pinKey(doc, `${m.to}.${b}`)
+    out.set(x, y); out.set(y, x)
+  }
+  return out
+}
+
 export const remove = (doc: Doc, sel: NonNullable<Sel>): Doc =>
-  pruneShields(pruneBindings(pruneLabels(removeOnly(doc, sel))), sel.kind === 'pin' ? sel.id : undefined)
+  pruneMates(pruneShields(pruneBindings(pruneLabels(removeOnly(doc, sel))), sel.kind === 'pin' ? sel.id : undefined),
+             sel.kind === 'pin' ? sel.id : undefined)
 function removeOnly(doc: Doc, sel: NonNullable<Sel>): Doc {
   switch (sel.kind) {
     case 'wire': return { ...doc, wires: doc.wires.filter(w => w.id !== sel.id) }
@@ -1343,7 +1389,7 @@ export function normalize(raw: unknown): Doc {
   const confirmations = list(r.confirmations).map(c => ({ ...c,
     wires: (Array.isArray(c.wires) ? c.wires : c.wires != null ? [c.wires] : []).map(String) })) as Confirmation[]
   const doc: Doc = {
-    kabelschau: formatOf({ devices, bindings, cables: list(r.cables) as Cable[], styles: list(r.styles) as Style[] }),
+    kabelschau: formatOf({ devices, bindings, cables: list(r.cables) as Cable[], styles: list(r.styles) as Style[], mates: list(r.mates) as Mate[] }),
     name: String(r.name ?? 'Untitled harness'),
     ...(assembly ? { assembly } : {}),
     styles: list(r.styles) as Style[],
@@ -1377,6 +1423,7 @@ export function normalize(raw: unknown): Doc {
     ...(bindings.length ? { bindings } : {}),
     ...(readView(r.system_view) ? { system_view: readView(r.system_view) } : {}),
     ...(confirmations.length ? { confirmations } : {}),
+    ...(list(r.mates).length ? { mates: list(r.mates).map(m => ({ ...m, from: String(m.from ?? ''), to: String(m.to ?? '') })) as Mate[] } : {}),
     ...(Object.keys(extra).length ? { extra } : {}),
   }
   const placed = [...doc.connectors, ...doc.topology.nodes].every(x => Array.isArray(x.pos) && x.pos.length === 2)

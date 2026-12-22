@@ -191,7 +191,7 @@ it is cut, and a wire's own `extra_mm` adds to that wire only (a service loop, s
 | **Bill of materials** | `kabelschau bom`: connectors by model, terminals, seals and cavity plugs, loose wire by gauge and colour and cable by part number, or by type and spec (both as cut), coverings, splices and `parts`. The cores of a described cable are not counted again as loose wire. |
 | **Labels** | One row per label with its text filled in, its kind, where it is and its distance. In the editor: the Labels tab and Export > Labels to print (CSV). |
 | **Test table** | `kabelschau testtable`: per net, a continuity check from its first pin to each of its others; every numbered pin without a wire is listed as `open`. |
-| **System** | One connectivity graph of the boards and the harness (`system.py`; `report()["system"]`): each board pin a harness pin meets, with its net on the board; each harness pin and splice, with the net it is on; each wire, with its route; the nets with every pin and wire in them; what joins each two boards; and the network projects the segments are labelled with. The editor's System view draws it. See "The system" below. |
+| **System** | One connectivity graph of the boards and the harness (`system.py`; `report()["system"]`): each board pin a harness pin meets, with its net on the board; each harness pin and splice, with the net it is on; each wire, with its route; the nets with every pin and wire in them; each continuity test with the wires it goes through; what joins each two boards; and the network projects the segments are labelled with. The editor's System view draws it. See "The system" below. |
 | **Drawing** | `kabelschau draw` puts all of the above on one sheet, with the layout drawn square and dimensioned. Runs are drawn in proportion where the labels leave room, but the sheet is not to scale. A segment that closes a loop is drawn dashed. |
 
 ## Checks
@@ -335,6 +335,7 @@ edges:     [{ id: W2, from: fc-J1.2, to: sensor-J1.3, route: [S1], length_mm: 25
 nets:      [{ name: I2C_SDA, nodes: [fc-J1.2, sensor-J1.3], pins: [...], splices: [], wires: [W2],
               signals: [I2C_SDA], devices: [fc, sensor],
               board_pins: [{ node: fc-J1.2, device: fc, interface: fc-J1, pin: '2', net: /I2C_SDA }, ...] }, ...]
+tests:     [{ net: I2C_SDA, from: fc-J1.2, to: sensor-J1.3, expect: continuity, wires: [W2] }, ...]   # what each check proves
 links:     [{ id: 'device:fc|device:sensor', between: [{ device: fc }, { device: sensor }],
               interfaces: [fc-J1, sensor-J1], connectors: [fc-J1, sensor-J1],
               nets: [+3V3, I2C_SDA, I2C_SCL, GND], wires: [W1, W2, W3, W4] }]
@@ -348,8 +349,9 @@ of the same name on two boards are never joined by their name: only wires join t
 the same board files are physical boards of one design (`instances`), each with its own id, pins and
 wires. A link joins two places, a place being a board or a harness connector that mates none, where
 some net reaches both without passing a pin of a third; its `wires` are those on the way.
-`system.path(graph, a, b)` gives the nodes and wires from one node to another, or `no-path` /
-`unknown-node`.
+`tests` is the test table with the wires each continuity check goes through (for an `open` check, the
+wires on its pin). `system.path(graph, a, b)` gives the nodes and wires from one node to another, or
+`no-path` / `unknown-node`.
 
 `system_view` is where the editor's System view draws each board and each connector that mates no
 board, in its own units. It is layout, like a connector's `pos`: moving a box changes nothing else, and

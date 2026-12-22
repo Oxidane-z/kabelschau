@@ -45,6 +45,8 @@ def test_a_two_board_harness_as_one_graph():
     assert g["links"] == [{"id": "device:fc|device:sensor", "between": [{"device": "fc"}, {"device": "sensor"}],
                            "interfaces": ["fc-J1", "sensor-J1"], "connectors": ["fc-J1", "sensor-J1"],
                            "nets": ["+3V3", "I2C_SDA", "I2C_SCL", "GND"], "wires": ["W1", "W2", "W3", "W4"]}]
+    assert g["tests"][:2] == [{"net": "+3V3", "from": "fc-J1.1", "to": "sensor-J1.1", "expect": "continuity", "wires": ["W1"]},
+                              {"net": "I2C_SDA", "from": "fc-J1.2", "to": "sensor-J1.3", "expect": "continuity", "wires": ["W2"]}]
     assert g["networks"] == [] and g["issues"] == []
     assert Design(harness()["document"]).report()["system"] == g          # the same graph, in the report
     json.dumps(g)
@@ -89,6 +91,8 @@ def test_a_splice_joins_three_boards_each_to_each():
         "device:fc|device:sensor-a": ["W1", "W2"], "device:fc|device:sensor-b": ["W1", "W3"],
         "device:sensor-a|device:sensor-b": ["W2", "W3"]}
     assert [(e["id"], e["route"], e["length_mm"]) for e in g["edges"]] == [("W1", ["S1"], 100), ("W2", ["S2"], 50), ("W3", ["S3"], 70)]
+    assert [(t["from"], t["to"], t["wires"]) for t in g["tests"] if t["net"]] == [
+        ("fc-J1.4", "sensor-a-J1.4", ["W1", "W2"]), ("fc-J1.4", "sensor-b-J1.4", ["W1", "W3"])]   # what each check proves
 
 
 def test_a_bus_through_one_boards_pin_joins_the_others_to_it_not_to_each_other():
@@ -129,6 +133,10 @@ def test_every_net_of_the_test_table_is_a_net_of_the_graph():
                 assert row["from"] in nets[row["net"]]["nodes"]
                 assert not row["to"] or row["to"] in nets[row["net"]]["nodes"]
         assert sorted(w for n in g["nets"] for w in n["wires"]) == sorted(w["id"] for w in d.wires)
+        assert [{k: v for k, v in t.items() if k != "wires"} for t in g["tests"]] == d.test_table()
+        for t in g["tests"]:
+            if t["expect"] == "continuity":
+                assert t["wires"] and set(t["wires"]) <= set(nets[t["net"]]["wires"])
 
 
 def test_a_design_with_errors_gives_the_graph_of_what_is_left_and_says_so():

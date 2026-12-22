@@ -1,7 +1,7 @@
 // A board added to a harness that has some already (kicad.add_board in src/kabelschau/kicad.py): what
 // the dialog needs to know about the open design, and where the new connector goes on the canvas.
 // Nothing here talks to the engine.
-import { type Connector, type Doc, type Pos, center, footprint, mateOf, move, normalize, pinName, pinConnector, pinsOf } from './doc'
+import { type Connector, type Doc, type Pos, bodyOf, center, footprint, mateOf, move, normalize, pinName, pinConnector, pinsOf } from './doc'
 import type { Board, BoardPinState } from './BoardHarness'
 import type { Wires } from './requests'
 
@@ -69,10 +69,14 @@ export function likelyPartner(doc: Doc, board: Board, pins: BoardPinState[]): st
   return best
 }
 
-const overlaps = (a: number[], b: number[]) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3]
+const overlaps = (a: number[], b: number[], pad = 16) => a[0] - pad < b[2] && b[0] - pad < a[2] && a[1] - pad < b[3] && b[1] - pad < a[3]
+/** Whether the straight line from p to q passes through box b (sampled: boxes are large beside a step). */
+const crosses = (p: Pos, q: Pos, b: number[]) => Array.from({ length: 25 }, (_, i) => i / 24)
+  .some(t => { const x = p[0] + (q[0] - p[0]) * t, y = p[1] + (q[1] - p[1]) * t; return x > b[0] && x < b[2] && y > b[1] && y < b[3] })
 
 /** The design the engine made, with the connector it added put on the canvas beside where its run
- *  starts, clear of every other connector. Everything else keeps its place. */
+ *  starts: across from the runs already there, clear of every connector and run. Everything else
+ *  keeps its place. */
 export function placeAdded(raw: Record<string, unknown>, connector: string, near: string, before: Doc): Doc {
   const at = center(before, near) ?? [0, 0]
   const tryAt = (pos: Pos) => {
@@ -80,14 +84,19 @@ export function placeAdded(raw: Record<string, unknown>, connector: string, near
     return normalize(r)
   }
   const first = tryAt([at[0] + 240, at[1] - 40])
+  const mine = first.connectors.find(c => c.id === connector)!, { w, h } = bodyOf(first, mine)
   const others = first.connectors.filter(c => c.id !== connector).map(c => footprint(first, c))
-  for (let k = 0; k < 24; k++) {
-    const step = Math.ceil(k / 2) * (k % 2 ? 1 : -1)
-    for (const dx of [240, 480]) {
-      const pos: Pos = [at[0] + dx, at[1] - 40 + step * 140]
-      const moved = move(first, connector, pos), c = moved.connectors.find(x => x.id === connector)!
-      if (!others.some(o => overlaps(footprint(moved, c), o))) return tryAt(pos)
-    }
+  const runs = before.topology.segments.map(s => s.between.map(id => center(before, id))).filter((r): r is [Pos, Pos] => !!r[0] && !!r[1])
+  // the way the runs from `near` go, on average: the new one goes off square to it, or back from it
+  const out = before.topology.segments.filter(s => s.between.includes(near))
+    .map(s => center(before, s.between.find(x => x !== near) ?? near)).filter((p): p is Pos => !!p)
+  const base = out.length ? Math.atan2(out.reduce((t, p) => t + p[1] - at[1], 0), out.reduce((t, p) => t + p[0] - at[0], 0)) : 0
+  const turns = out.length ? [90, -90, 135, -135, 180, 45, -45, 0] : [0, 90, -90, 180]
+  for (const r of [300, 450, 600, 800]) for (const deg of turns) {
+    const a = base + deg * Math.PI / 180, c: Pos = [at[0] + r * Math.cos(a), at[1] + r * Math.sin(a)]
+    const pos: Pos = [Math.round(c[0] - w / 2), Math.round(c[1] - h / 2)]
+    const moved = move(first, connector, pos), box = footprint(moved, moved.connectors.find(x => x.id === connector)!)
+    if (!others.some(o => overlaps(box, o)) && !runs.some(([p, q]) => crosses(p, q, box))) return tryAt(pos)
   }
   return first
 }

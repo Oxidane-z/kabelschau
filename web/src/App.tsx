@@ -14,6 +14,8 @@ import { type EngineIssue, ImportReport, type ImportRow, type WirevizExport, typ
 import { type Board, BoardHarness, type BoardRead } from './BoardHarness'
 import { UpdateFromKicad } from './UpdateFromKicad'
 import { AddBoard } from './AddBoard'
+import { SystemView } from './SystemView'
+import type { Focus } from './system'
 import { applyRouteFixes, routeFixes } from './routeFixes'
 import { Icon } from './Icons'
 import { PART_MIME, type Part, Parts } from './Parts'
@@ -114,6 +116,10 @@ export function App() {
     setMultiState(ids)
   }
   const [tool, setTool] = useState<Tool>('select')
+  // the System view, or the harness; what is picked in the system, and a request to show its manufacturing rows
+  const [mode, setMode] = useState<'harness' | 'system'>('harness')
+  const [focus, setFocus] = useState<Focus | null>(null)
+  const [showRows, setShowRows] = useState(0)
   const [panKey, setPanKey] = useState(false)
   const [view, setView] = useState<View>({ tx: 380, ty: 120, k: 1 })
   const [library, setLibrary] = useState(false)
@@ -265,6 +271,16 @@ export function App() {
     if (!ids) return say('Select a connector or wire to focus its group.')
     fit(displayed, false, new Set(ids))
   }
+  /** Bring the wires picked in the system into view: their ends and the runs they take. */
+  const showFocus = () => {
+    if (!focus?.wires.length) return
+    const ids = new Set<string>(), seg = new Map(doc.topology.segments.map(s => [s.id, s]))
+    for (const w of doc.wires.filter(x => focus.wires.includes(x.id))) {
+      for (const end of [w.from, w.to]) { const at = pinConnector(end) ?? doc.splices.find(v => v.id === end)?.at; if (at) ids.add(at) }
+      for (const s of engine.report?.routes[w.id] ?? []) seg.get(s)?.between.forEach(n => ids.add(n))
+    }
+    requestAnimationFrame(() => fit(displayed, false, ids))
+  }
   const fitNow = useRef(fit)
   fitNow.current = fit
   useLayoutEffect(() => {
@@ -415,7 +431,7 @@ export function App() {
     previousView.current = null
     shown.current = store.current
     setTrueLength(false)
-    setSel(null); setMulti([]); fit(doc)
+    setSel(null); setMulti([]); setFocus(null); fit(doc)
   }, [store.current])
 
   useEffect(() => {
@@ -436,6 +452,8 @@ export function App() {
       const typing = ['INPUT', 'SELECT', 'TEXTAREA'].includes((e.target as HTMLElement).tagName)
       const mod = e.ctrlKey || e.metaKey, key = e.key.toLowerCase()
       if (typing && !(mod && ['s', 'o'].includes(key))) return
+      // the System view: the canvas's own keys do nothing there, so nothing unseen is moved or deleted
+      if (mode === 'system' && !(mod && ['z', 'y', 's', 'o'].includes(key)) && e.key !== '?') { if (e.key === 'Escape') setFocus(null); return }
       if (preview && key === 'escape') { setTrueLength(false); return }
       if (preview && e.key.startsWith('Arrow')) return
       if (mod && key === 'z') { e.preventDefault(); e.shiftKey ? store.redo() : store.undo() }
@@ -453,7 +471,7 @@ export function App() {
       else if (mod && key === '-') { e.preventDefault(); zoomTo(view.k / 1.25) }
       else if (mod) return
       else if ((e.key === 'Delete' || e.key === 'Backspace') && (sel || multi.length)) deleteSel()
-      else if (e.key === 'Escape') { if (menu) setMenu(null); else { setTool('select'); setSel(null) } }
+      else if (e.key === 'Escape') { if (menu) setMenu(null); else if (focus && !sel) setFocus(null); else { setTool('select'); setSel(null) } }
       else if (e.key.startsWith('Arrow') && group.length) {
         e.preventDefault()
         const step = e.shiftKey ? 10 : 1
@@ -643,7 +661,8 @@ export function App() {
 
   const blank = doc.connectors.length + doc.topology.nodes.length === 0
   const scaleMark = preview ? 10 ** Math.floor(Math.log10(140 / (preview.scale * view.k))) : 1
-  const hint = preview ? 'Preview only. Press Esc to return to the original layout.'
+  const hint = mode === 'system' ? 'Drag a box to lay out the system · pick a network, net or board to find its wires · Ctrl-click adds'
+    : preview ? 'Preview only. Press Esc to return to the original layout.'
     : multi.length > 1 ? `${multi.length} selected · drag to move together · arrows nudge · right-click to line up`
     : sel?.kind === 'connector' ? 'Drag ⊕ to run the harness from here · drag a pin onto another pin to wire · R turns it'
     : sel?.kind === 'node' ? 'Drag ⊕ to run another segment from this node'
@@ -666,6 +685,13 @@ export function App() {
         <span className="sep" />
         <button className="ghost icon-only" disabled={!store.canUndo} onClick={store.undo} title="Undo (Ctrl+Z)" aria-label="Undo"><Icon name="undo" /></button>
         <button className="ghost icon-only" disabled={!store.canRedo} onClick={store.redo} title="Redo (Ctrl+Shift+Z)" aria-label="Redo"><Icon name="redo" /></button>
+        <span className="sep" />
+        <span className="views" role="group" aria-label="View">
+          <button className={`ghost${mode === 'harness' ? ' on' : ''}`} aria-pressed={mode === 'harness'} onClick={() => setMode('harness')}
+                  title="The harness: its connectors, runs and wires">Harness</button>
+          <button className={`ghost${mode === 'system' ? ' on' : ''}`} aria-pressed={mode === 'system'} onClick={() => { setTrueLength(false); setSel(null); setMode('system') }}
+                  title="The system: the boards, and what joins them">System</button>
+        </span>
         <span className="grow" />
         <a className="issue-link" href={`https://github.com/Oxidane-z/kabelschau/issues/new?body=Kabelschau%20v${version}%0A%0A`}
            target="_blank" rel="noopener noreferrer" title={`Report an issue on GitHub (v${version})`} aria-label="Report an issue on GitHub">
@@ -729,7 +755,7 @@ export function App() {
       <div className="stage" ref={stage} onDrop={onDrop}
            onDragOver={e => { if (e.dataTransfer.types.includes(PART_MIME)) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy' } }}>
         <Canvas key={preview ? "preview" : "edit"} unscaled={preview?.approximate} doc={displayed} report={engine.report} loading={engine.state === 'loading'} sel={sel} setSel={setSel} multi={multi} setMulti={setMulti} tool={preview ? 'hand' : tool} panKey={panKey}
-                onMenu={onMenu} onOpen={open} showPins={showPins}
+                onMenu={onMenu} onOpen={open} showPins={showPins} focus={focus?.wires}
                 view={view} setView={setView} commit={store.commit} live={store.live}
                 checkpoint={store.checkpoint} say={say} />
         {preview && <div className="scale-note" role="status">
@@ -763,6 +789,14 @@ export function App() {
             </div>
             </div>
         )}
+        {mode === 'harness' && focus && !preview && <div className="scale-note focus-note" role="group" aria-label="Picked in the system">
+          <span>{focus.label}: {focus.wires.length} wire{focus.wires.length === 1 ? '' : 's'}</span>
+          <button className="ghost" onClick={() => setShowRows(n => n + 1)}>Terminations and tests</button>
+          <button className="ghost" onClick={() => { setSel(null); setMode('system') }}>System</button>
+          <button className="ghost icon-only" onClick={() => setFocus(null)} title="Clear (Esc)" aria-label="Clear"><Icon name="close" size={14} /></button>
+        </div>}
+        {mode === 'system' && <SystemView doc={doc} report={engine.report} focus={focus} setFocus={setFocus} live={store.live} checkpoint={store.checkpoint}
+          harness={() => { setSel(null); setMode('harness'); showFocus() }} manufacture={() => setShowRows(n => n + 1)} />}
         {toast && <div className="toast" role="status">{toast}</div>}
       </div>
 
@@ -774,7 +808,8 @@ export function App() {
                    onAlign={lineUp} onDuplicate={() => dup()} onDelete={deleteSel} />
       </div>}
 
-      <Bottom doc={doc} report={engine.report} setSel={setSel} engine={engine} stale={engine.stale} />
+      <Bottom doc={doc} report={engine.report} setSel={setSel} engine={engine} stale={engine.stale}
+              focus={focus} show={showRows} clearFocus={() => setFocus(null)} />
       <div className="status">
         {!blank && <span className="hintline">{hint}</span>}
         <div className="zoom" role="group" aria-label="Zoom">

@@ -233,8 +233,9 @@ export function useEngine(doc: Doc) {
   return { state, error, report, stale, draw, task, exportWireviz }
 }
 
-/** The document as the engine needs it: without the pictures, which it ignores and which are large. */
-const forEngine = ({ extra, ...doc }: Doc): string =>
+/** The document as the engine needs it: without the pictures, which it ignores and which are large,
+ *  and without where things are drawn, so that moving them asks nothing of it. */
+export const forEngine = ({ extra, system_view: _view, ...doc }: Doc): string =>
   JSON.stringify({
     ...extra,
     ...doc,
@@ -258,6 +259,8 @@ export function toYaml(doc: Doc): string {
           ...(doc.labels?.length ? [part('labels', 2)] : []),
           // one line per board pin and per binding
           ...(doc.devices?.length ? [part('devices', 6)] : []), ...(doc.bindings?.length ? [part('bindings', 2)] : []),
+          // one line per box of the System view
+          ...(doc.system_view ? [part('system_view', 3)] : []),
           ...(doc.extra && Object.keys(doc.extra).length
             ? [yaml.dump(doc.extra, { flowLevel: 3, lineWidth: 160, noRefs: true })] : [])].join('')
 }

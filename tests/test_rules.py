@@ -260,3 +260,44 @@ def test_follow_moves_wire_ends_written_01_as_it_moves_1():
     assert r["document"] is not None, r["issues"]
     assert risks(r["document"]) == []
     assert [Design(r["document"]).cavity(*w["from"].rsplit(".", 1)) for w in r["document"]["wires"]] == ["4", "2", "3", "1"]
+
+
+def named(doc) -> dict:
+    """The same harness on a housing that names its pins V, D, C, G (cavities 1 to 4): the wire ends
+    written by those names, the bindings still by number. The same cavities, so the same risks."""
+    doc = copy.deepcopy(doc)
+    doc["kabelschau"] = 4
+    doc["styles"] = [dict(doc["styles"][0], pins=["V", "D", "C", "G"])]
+    for w in doc["wires"]:
+        for end in ("from", "to"):
+            cid, p = w[end].rsplit(".", 1)
+            w[end] = "%s.%s" % (cid, "VDCG"[int(p) - 1])
+    return doc
+
+
+def test_a_pin_named_by_its_housing_meets_its_board_pin_as_its_number_does():
+    from kabelschau.rules import board_pin
+    doc = named(accepted())
+    d = Design(doc)
+    assert [i for i in d.issues if i.level == "error" and i.code not in RULES] == []
+    assert risks(doc) == risks(accepted()) == [("power-conflict", "error", "W1"), ("power-conflict", "error", "W4")]
+    got = [board_pin(d, at) for at in ("fc-J1.G", "fc-J1.4", "fc-J1.04")]
+    assert [(g["at"], g["pin"], g["record"]["net"]) for g in got] == [
+        ("fc-J1.G", "4", "+3V3"), ("fc-J1.4", "4", "+3V3"), ("fc-J1.04", "4", "+3V3")]
+    assert board_pin(d, "fc-J1.X") is None                          # a name the housing does not have
+    # the binding written by name is the same binding
+    by_name = copy.deepcopy(doc)
+    by_name["bindings"][0]["pins"] = {"1": "V", "2": "D", "3": "C", "4": "G"}
+    assert risks(by_name) == risks(doc)
+
+
+def test_follow_moves_wire_ends_written_by_name_and_keeps_writing_them_by_name():
+    from kabelschau.kicad import compare
+    doc = named(harness()["document"])
+    moved = next(c for c in compare(doc, [board("fc-rev-c.kicad_pcb")])["changes"] if c["id"] == "fc-J1:moved")
+    assert sorted(a["wire"] for a in moved["affected"]) == ["W1", "W4"]
+    assert [e["pin"] for a in moved["affected"] for e in a["ends"] if e["at"].startswith("fc-")] == ["1", "4"]
+    r = apply_update(doc, [board("fc-rev-c.kicad_pcb")], decisions={"fc-J1:moved": "follow"})
+    assert r["document"] is not None, r["issues"]
+    assert risks(r["document"]) == [] and r["document"]["kabelschau"] == 4
+    assert [w["from"] for w in r["document"]["wires"]] == ["fc-J1.G", "fc-J1.D", "fc-J1.C", "fc-J1.V"]

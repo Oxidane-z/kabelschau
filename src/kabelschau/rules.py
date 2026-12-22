@@ -125,8 +125,17 @@ def board_pin(design, at: str, nodes: dict = None):
     """The board pin a harness pin meets, along its connector's binding, or None: ``{at, device,
     interface, ref, pin, record, source, sources}``, ``record`` being the pin as the design recorded
     it (``net``, or ``nc``, or ``nets`` where the board's files disagree, and ``type``). Read off the
-    design's connectivity graph (``nodes``, its nodes by id, if they are at hand)."""
-    node = (nodes if nodes is not None else _graph(design)[1]).get(at) if isinstance(at, str) else None
+    design's connectivity graph (``nodes``, its nodes by id, if they are at hand). The harness pin is
+    its cavity (``Design.cavity``), as the graph's nodes are: ``J1.01``, ``J1.1`` and, where the housing
+    names pin 1 ``T``, ``J1.T`` all meet the same board pin."""
+    if not isinstance(at, str):
+        return None
+    nodes = nodes if nodes is not None else _graph(design)[1]
+    node = nodes.get(at)
+    if node is None and "." in at:
+        cid, pin = at.rsplit(".", 1)
+        if cid in design.connectors and design.cavity(cid, pin):
+            node = nodes.get("%s.%s" % (cid, design.cavity(cid, pin)))
     if node is None or node["board_pin"] is None:
         return None
     itf = design.interfaces[node["interface"]]

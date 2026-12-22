@@ -1531,7 +1531,7 @@ def _apply(doc: dict, cmp: dict, boards: list, decisions: dict, design=None) -> 
             itf["pins"] = [pins[k] for k in sorted(pins, key=_natural)]
             if ch["kind"] == "pin-new" and binding is not None and r["pin"].isdigit():
                 n, used = int(r["pin"]), {design.cavity(ch["connector"], v) for v in (binding.get("pins") or {}).values()}
-                if n <= (design.pincount(ch["connector"]) or 0) and str(n) not in used:
+                if n <= (design.pincount(ch["connector"]) or 0) and design.cavity(ch["connector"], n) not in used:
                     binding.setdefault("pins", {})[r["pin"]] = n
             if choice == FOLLOW:
                 bmap = {str(k): design.cavity(ch["connector"], v) for k, v in (binding.get("pins") or {}).items()}

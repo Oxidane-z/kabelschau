@@ -589,7 +589,10 @@ its pins, and connectors mated with no wire (`mates`). Everything else is as in 
 so an older Kabelschau opens it; a format 4 file it refuses (an unknown version). Formats 2 and 3 stay
 readable, and a file opened in one of them is saved in it again unless something of format 4 is
 added. A file that has either under an older number opens with the warning `format-version`, and is
-saved as 4.
+saved as 4. `confirmations`, `system_view` and a board connector's `dnp` do not make a design format
+4: a reader that drops them keeps every wire, pin and net. Without `confirmations` it reports each
+finding again, without `system_view` it lays the boxes out itself, and without `dnp` it takes each
+board connector as fitted, as it did before `dnp` was read.
 
 ### The ends of a cable's shield
 

@@ -34,7 +34,7 @@ export interface Style { exit?: Exit;
  *  terminal. `pins` maps a pin of `from` to the pin of `to` it meets, which conduct; without it the
  *  two are mated as a whole and which pin meets which is not given. `direction` is which way it is
  *  drawn (WireViz's arrows); none if not given. */
-export interface Mate { from: string; to: string; direction?: 'forward' | 'back' | 'both' | 'none'; pins?: Record<string, string>; [k: string]: unknown }
+export interface Mate { from: string; to: string; direction?: 'forward' | 'back' | 'both' | 'none'; pins?: Record<string, string | number>; [k: string]: unknown }
 export type Exit = 'up' | 'right' | 'down' | 'left'
 export interface Connector { id: string; label?: string; style?: string; model?: string; pincount?: number; pos?: Pos; exit?: Exit; rot?: number
   /** what is declared about its pins, for a connector that mates no board (src/kabelschau/erc.py) */ electrical?: PinRow[]

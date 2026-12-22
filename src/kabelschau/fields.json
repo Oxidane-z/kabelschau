@@ -54,7 +54,7 @@
     "parts": [{"item": "text", "part": "text", "maker": "text", "qty": "number", "unit": "text", "note": "text"}],
     "devices": [{"id": "text", "name": "text", "source": "source", "sources": ["source"], "interfaces": ["interface"]}],
     "bindings": [{"interface": "text", "connector": "text", "pins": {"*": "any"}}],
-    "mates": [{"from": "text", "to": "text", "direction": "text", "pins": {"*": "text"}}],
+    "mates": [{"from": "text", "to": "text", "direction": "text", "pins": {"*": "any"}}],
     "system_view": {"devices": {"*": "point"}, "connectors": {"*": "point"}},
     "confirmations": [{"rule": "text", "wires": ["text"], "fingerprint": "text", "by": "text", "why": "text", "date": "text"}]
   },

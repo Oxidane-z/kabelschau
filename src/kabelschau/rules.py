@@ -16,8 +16,10 @@ type changed on a revised board, and ``mating-unverified`` (review) where nothin
 harness connector's housing mates it.
 
 Nothing here is stored. The findings are worked out from ``devices``, ``bindings`` and ``wires``
-each time a design is checked, so they follow every change to any of them. Each says where each
-name came from (``evidence``) and has a ``fingerprint`` of exactly what was found.
+each time a design is checked, so they follow every change to any of them. They are read off the
+design's connectivity graph (system.py), the one the system view draws: which board pin each wire end
+meets, and which pins and splices make a net. Each says where each name came from (``evidence``) and
+has a ``fingerprint`` of exactly what was found.
 
 What a design keeps is a person's confirmation of a review finding (``confirmations``: who, why,
 and the fingerprint of what they confirmed). It holds only while the checks find exactly that
@@ -105,20 +107,25 @@ def net_role(name, pin_type="") -> dict:
     return {"role": role, "volts": volts, "why": why[role]}
 
 
-def board_pin(design, at: str):
+def _graph(design) -> tuple:
+    """The design's connectivity graph (system.core), and its nodes by id."""
+    from .system import core
+    g = core(design)
+    return g, {n["id"]: n for n in g["nodes"]}
+
+
+def board_pin(design, at: str, nodes: dict = None):
     """The board pin a harness pin meets, along its connector's binding, or None: ``{at, device,
     interface, ref, pin, record, source, sources}``, ``record`` being the pin as the design recorded
-    it (``net``, or ``nc``, or ``nets`` where the board's files disagree, and ``type``)."""
-    if not isinstance(at, str) or "." not in at:
+    it (``net``, or ``nc``, or ``nets`` where the board's files disagree, and ``type``). Read off the
+    design's connectivity graph (``nodes``, its nodes by id, if they are at hand)."""
+    node = (nodes if nodes is not None else _graph(design)[1]).get(at) if isinstance(at, str) else None
+    if node is None or node["board_pin"] is None:
         return None
-    cid, pin = at.rsplit(".", 1)
-    b = next((b for b in design.bindings if b["connector"] == cid), None)
-    bp = b["_harness"].get(pin) if b else None
-    if bp is None:
-        return None
-    itf = design.interfaces[b["interface"]]
-    dev = design.devices.get(itf["_device"]) or {}
-    return {"at": at, "device": itf["_device"], "interface": itf["id"], "ref": str(itf.get("ref") or itf["id"]),
+    itf = design.interfaces[node["interface"]]
+    dev = design.devices.get(node["device"]) or {}
+    bp = str(node["board_pin"].get("pin"))
+    return {"at": at, "device": node["device"], "interface": itf["id"], "ref": str(itf.get("ref") or itf["id"]),
             "pin": bp, "record": itf["_pins"][bp], "source": dict(dev.get("source") or {}),
             "sources": [dict(s) for s in dev.get("sources") or [] if isinstance(s, dict)]}
 
@@ -156,61 +163,69 @@ def _join(words: list) -> str:
 
 
 def check(design) -> list:
-    """The findings of every rule above, net by net in the order of ``design.nets()``. Each is
-    ``{rule, severity, level, code, where, message, wires, refs, endpoints, evidence, fingerprint}``:
-    ``where`` the net's first wire, ``endpoints`` the board pins it meets, ``evidence`` each name it
-    is given and where that came from."""
+    """The findings of every rule above, net by net in the order of ``design.nets()``, then those about
+    each bound board connector (:func:`board_connectors`). A finding about a net is ``{rule, severity,
+    level, code, where, message, wires, refs, endpoints, evidence, fingerprint, net}``: ``where`` the
+    net's first wire, ``endpoints`` the board pins it meets, ``evidence`` each name it is given and
+    where that came from."""
     if not design.bindings:
         return []
+    g, nodes = _graph(design)
+    signal = {e["id"]: e["signal"] for e in g["edges"]}
     out = []
-    by_id = {w["id"]: w for w in design.wires}
-    for net in design.nets():
-        ends, evidence, groups = [], [], {}
-        for at in net["pins"]:
-            found = board_pin(design, at)
-            if found is None:
-                continue
-            ev, key, text = _board_name(found)
-            wires = [w for w in net["wires"] if at in (by_id[w]["_from"]["key"], by_id[w]["_to"]["key"])]
-            ends.append({k: found[k] for k in ("at", "device", "interface", "ref", "pin")})
-            ends[-1]["wires"] = wires
-            evidence.append(ev)
-            groups.setdefault(key, {"text": text, "from": []})["from"].append(
-                "%s %s pin %s" % (found["device"], found["ref"], found["pin"]))
-        if not ends:
-            continue
-        for wid in net["wires"]:
-            sig = str(by_id[wid].get("signal") or "").strip()
-            if sig:
-                evidence.append(dict({"basis": "signal", "wire": wid, "name": _base(sig), "net": sig}, **net_role(sig)))
-                groups.setdefault(("name", _base(sig).upper().lstrip("+")), {"text": _base(sig), "from": []})[
-                    "from"].append("signal of %s" % wid)
-        if len(groups) < 2:
-            continue
-        roles = {e["role"] for e in evidence}
-        volts = {e["volts"] for e in evidence if e["role"] == "supply" and e["volts"] is not None}
-        if "ground" in roles and "supply" in roles:
-            rule, head = POWER_CONFLICT, "a ground and a supply"
-        elif len(volts) > 1:
-            rule, head = POWER_CONFLICT, "two different supplies"
-        else:
-            rule = NET_MISMATCH
-            head = "nets with different names" if all(k[0] == "name" for k in groups) else "nets that do not match"
-        wires = list(net["wires"])
-        who = "%s joins" % wires[0] if len(wires) == 1 else "The net of %s joins" % _join(wires)
-        message = "%s %s: %s. %s" % (who, head, _join(["%s (%s)" % (g["text"], "; ".join(g["from"]))
-                                                       for g in groups.values()]),
-                                     "Fix the wiring: this cannot be confirmed." if rule == POWER_CONFLICT
-                                     else "Confirm it if it is right, or fix the wiring.")
-        subject = {"rule": rule, "wires": sorted(wires),
-                   "ends": [dict(ev, ref=None, file=None, version=None, why=None,
-                                 source=_source(design, ev["device"])) for ev in evidence if ev["basis"] == "board"],
-                   "signals": [[e["wire"], e["net"]] for e in evidence if e["basis"] == "signal"]}
-        out.append({"rule": rule, "severity": RULES[rule], "level": "error" if RULES[rule] == BLOCK else "warning",
-                    "code": rule, "where": wires[0], "message": message, "wires": wires,
-                    "refs": wires + [e["at"] for e in ends], "endpoints": ends, "evidence": evidence,
-                    "fingerprint": _fingerprint(subject)})
+    for net in g["nets"]:
+        found = _names(design, net, nodes, signal)
+        if found is not None:
+            out.append(found)
     return out + board_connectors(design)
+
+
+def _names(design, net: dict, nodes: dict, signal: dict):
+    """The finding of the names a net is given (power-conflict or net-mismatch), or None."""
+    ends, evidence, groups = [], [], {}
+    for at in net["pins"]:
+        found = board_pin(design, at, nodes)
+        if found is None:
+            continue
+        ev, key, text = _board_name(found)
+        ends.append({k: found[k] for k in ("at", "device", "interface", "ref", "pin")})
+        ends[-1]["wires"] = list(nodes[at]["wires"])
+        evidence.append(ev)
+        groups.setdefault(key, {"text": text, "from": []})["from"].append(
+            "%s %s pin %s" % (found["device"], found["ref"], found["pin"]))
+    if not ends:
+        return None
+    for wid in net["wires"]:
+        sig = str(signal[wid] or "").strip()
+        if sig:
+            evidence.append(dict({"basis": "signal", "wire": wid, "name": _base(sig), "net": sig}, **net_role(sig)))
+            groups.setdefault(("name", _base(sig).upper().lstrip("+")), {"text": _base(sig), "from": []})[
+                "from"].append("signal of %s" % wid)
+    if len(groups) < 2:
+        return None
+    roles = {e["role"] for e in evidence}
+    volts = {e["volts"] for e in evidence if e["role"] == "supply" and e["volts"] is not None}
+    if "ground" in roles and "supply" in roles:
+        rule, head = POWER_CONFLICT, "a ground and a supply"
+    elif len(volts) > 1:
+        rule, head = POWER_CONFLICT, "two different supplies"
+    else:
+        rule = NET_MISMATCH
+        head = "nets with different names" if all(k[0] == "name" for k in groups) else "nets that do not match"
+    wires = list(net["wires"])
+    who = "%s joins" % wires[0] if len(wires) == 1 else "The net of %s joins" % _join(wires)
+    message = "%s %s: %s. %s" % (who, head, _join(["%s (%s)" % (g["text"], "; ".join(g["from"]))
+                                                   for g in groups.values()]),
+                                 "Fix the wiring: this cannot be confirmed." if rule == POWER_CONFLICT
+                                 else "Confirm it if it is right, or fix the wiring.")
+    subject = {"rule": rule, "wires": sorted(wires),
+               "ends": [dict(ev, ref=None, file=None, version=None, why=None,
+                             source=_source(design, ev["device"])) for ev in evidence if ev["basis"] == "board"],
+               "signals": [[e["wire"], e["net"]] for e in evidence if e["basis"] == "signal"]}
+    return {"rule": rule, "severity": RULES[rule], "level": "error" if RULES[rule] == BLOCK else "warning",
+            "code": rule, "where": wires[0], "message": message, "wires": wires,
+            "refs": wires + [e["at"] for e in ends], "endpoints": ends, "evidence": evidence,
+            "fingerprint": _fingerprint(subject), "net": net["name"]}
 
 
 def _source(design, device: str) -> list:

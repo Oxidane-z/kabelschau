@@ -7,6 +7,8 @@ that the system, the harness and its manufacturing tables are views of one thing
 
     connectivity(doc)      the graph of a design, as a dictionary
     graph(design)          the same, of a Design already made
+    core(design)           its devices, connectors, nodes, edges and nets alone, worked out once per
+                           check: the electrical rules (rules.py) read wire ends to board pins here
     path(graph, a, b)      the nodes and wires between two nodes of the graph, or why there are none
 
 The graph is ``{devices, connectors, nodes, edges, nets, tests, links, networks, issues}``:
@@ -33,8 +35,8 @@ The graph is ``{devices, connectors, nodes, edges, nets, tests, links, networks,
   ``{"device": id}`` or ``{"connector": id}``. ``wires`` are those on the way from one to the other.
 - ``networks``: the system networks the segments are labelled with (``network``), as a split makes
   projects of them: ``{name, segments, nodes, connectors, splices, wires, devices}``.
-- ``issues``: ``[{level, code, where, message, refs}]``. ``partial-graph`` when the design has errors:
-  what they touch is not in the graph.
+- ``issues``: ``[{level, code, where, message, refs}]``. ``partial-graph`` when the design has errors of
+  its own (not what the electrical rules found): what they touch is not in the graph.
 
 Nothing here reads a net's name as a promise about voltage or direction, and board nets of the same
 name on two boards are never joined: two pins are on one net only where wires and splices join them.
@@ -67,11 +69,31 @@ def connectivity(doc: dict) -> dict:
 def graph(design: Design) -> dict:
     """The connectivity graph of a Design (see the module's documentation for its shape)."""
     issues = []
-    if design.errors:
+    if design.faults:
         issues.append(_issue("partial-graph", "The design has %d error(s); the wires, connectors and bindings they "
-                             "touch are left out of the graph." % len(design.errors),
-                             refs=sorted({i.where for i in design.errors if i.where})))
+                             "touch are left out of the graph." % len(design.faults),
+                             refs=sorted({i.where for i in design.faults if i.where})))
+    c = core(design)
+    out = {"devices": c["devices"], "connectors": c["connectors"], "nodes": c["nodes"], "edges": c["edges"],
+           "nets": c["nets"], "tests": [], "links": [], "networks": [], "issues": issues}
+    out["tests"] = _tests(design, out)
+    out["links"] = _links(out, c["_place_of"])
+    out["networks"] = _networks(design, out, c["_owner"])
+    return out
 
+
+def core(design: Design) -> dict:
+    """``{devices, connectors, nodes, edges, nets}`` of the graph: what joins what, worked out once for
+    a design and kept with it. The electrical rules (rules.py) read the board pin of each wire end and
+    the nets from here as the design is checked, so the checks and the system view see one graph."""
+    found = getattr(design, "_graph", None)
+    if found is None:
+        found = _core(design)
+        design._graph = found
+    return found
+
+
+def _core(design: Design) -> dict:
     # the system network of each node of the topology, as a split assigns it: the first segment it ends
     owner: dict = {}
     for s in design.segments:
@@ -170,12 +192,8 @@ def graph(design: Design) -> dict:
                                      "pin": nodes[k]["board_pin"]["pin"], "net": nodes[k]["board_net"]}
                                     for k in members if nodes[k]["board_pin"] is not None]})
 
-    out = {"devices": devices, "connectors": connectors, "nodes": list(nodes.values()), "edges": edges, "nets": nets,
-           "tests": [], "links": [], "networks": [], "issues": issues}
-    out["tests"] = _tests(design, out)
-    out["links"] = _links(out, place_of)
-    out["networks"] = _networks(design, out, owner)
-    return out
+    return {"devices": devices, "connectors": connectors, "nodes": list(nodes.values()), "edges": edges, "nets": nets,
+            "_owner": owner, "_place_of": place_of}
 
 
 def _tests(design: Design, g: dict) -> list:

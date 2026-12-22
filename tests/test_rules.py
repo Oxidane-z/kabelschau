@@ -157,6 +157,20 @@ def test_board_pin_follows_the_binding():
     assert board_pin(d, "nope.1") is None and board_pin(d, "SP1") is None
 
 
+def test_the_rules_read_the_graph_the_system_view_draws():
+    from kabelschau import system
+    from kabelschau.rules import board_pin
+    d = Design(accepted())
+    g = system.graph(d)
+    assert system.core(d) is d._graph                               # worked out once for each check
+    nodes = {n["id"]: n for n in g["nodes"]}
+    for at in ("fc-J1.1", "fc-J1.4", "sensor-J1.1"):
+        assert board_pin(d, at)["record"] == nodes[at]["board_pin"]
+    assert [(r["rule"], r["net"]) for r in d.risks] == [("power-conflict", nodes["fc-J1.1"]["net"]),
+                                                       ("power-conflict", nodes["fc-J1.4"]["net"])]
+    assert g["issues"] == []            # what the rules found is about what is joined: the graph is whole
+
+
 @pytest.mark.parametrize("name, ptype, role, volts", [
     ("GND", "", "ground", None), ("/power/GND", "passive", "ground", None), ("AGND", "", "ground", None),
     ("GNDA", "power_in", "ground", None), ("VSS", "", "ground", None), ("0V", "", "ground", None),

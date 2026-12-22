@@ -56,9 +56,10 @@ def split_networks(doc: dict) -> list[dict]:
 
         connectors = members(doc["connectors"])
         styles = {c.get("style") for c in connectors}
+        # every section and field a project does not split goes to each as it was, in the topology too
         part = dict(doc, name=name, assembly=dict(assembly, network=name),
                     connectors=connectors, styles=[s for s in doc.get("styles", []) if s["id"] in styles],
-                    topology={"nodes": members(doc["topology"].get("nodes", [])), "segments": groups[name]},
+                    topology=dict(doc["topology"], nodes=members(doc["topology"].get("nodes", [])), segments=groups[name]),
                     splices=members(doc.get("splices", [])), wires=wires[name])
         if "cables" in doc:
             part["cables"] = [c for c in doc["cables"] if cable_owner[str(c["id"])] == name]

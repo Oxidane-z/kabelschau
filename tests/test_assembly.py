@@ -1,3 +1,4 @@
+import copy
 import csv
 from pathlib import Path
 
@@ -9,6 +10,7 @@ from kabelschau.cli import main
 from kabelschau.convert import v1_to_v2
 from kabelschau.design import Design
 from kabelschau.reader import load
+from kabelschau.writer import dump
 
 
 def test_move_projects_match_whole_cut_list(tmp_path):
@@ -164,3 +166,60 @@ def test_the_command_line_shows_what_the_editor_shows(tmp_path, capsys):
     assert [(x[0], x[2]) for x in lines] == [("changed", "W1"), ("changed", "W2")]
     assert "mm2 0.25 -> 0.5" in out and "to_terminal 503765-0098 -> 503765-0099" in out
     assert "against %s: 2 change(s)" % (tmp_path / "whole.yaml") in out
+
+
+def _two_networks_kept():
+    """tests/fixtures/editor/kept-sections.yaml as network N1, and a network N2 beside it through a
+    branch node and a splice: x- fields at the top, in meta and the topology, and on a style, a
+    connector, a node, a segment, a splice, a cable, a wire and a label, and sections of a team's own."""
+    whole = load((Path(__file__).resolve().parent / "fixtures/editor/kept-sections.yaml").read_text(encoding="utf-8"))
+    whole["topology"]["segments"][0]["network"] = "N1"
+    whole["styles"] = [{"id": "pair", "pincount": 2, "x-shelf": "B7"}]
+    whole["connectors"] += [{"id": "J3", "style": "pair", "x-tag": "green"}, {"id": "J4", "style": "pair"}]
+    whole["topology"]["nodes"] = [{"id": "B1", "x-clip": "C-12"}]
+    whole["topology"]["segments"] += [
+        {"id": "S2", "between": ["J3", "B1"], "length_mm": 80, "network": "N2", "x-route": {"tray": "T4"}},
+        {"id": "S3", "between": ["B1", "J4"], "length_mm": 60, "network": "N2"}]
+    whole["splices"] = [{"id": "SP1", "at": "B1", "x-sleeve": "heat shrink"}]
+    whole["cables"] += [{"id": "C2", "type": "1-core", "x-stock": {"bin": 15}}]
+    whole["wires"] += [{"id": "W3", "from": "J3.1", "to": "SP1", "awg": 24, "color": "BU", "cable": "C2", "x-test": {"ohm": 0.08}},
+                       {"id": "W4", "from": "SP1", "to": "J4.1", "awg": 24, "color": "BU"}]
+    whole["labels"] = [{"text": "N2 feed", "where": "S2", "at_mm": 20, "kind": "wrap", "x-printer": "TLS2200"}]
+    return whole
+
+
+def test_a_split_keeps_every_field_it_does_not_know_where_it_was():
+    whole = _two_networks_kept()
+    before = copy.deepcopy(whole)
+    parts = split_networks(whole)
+    assert whole == before
+    assert [p["assembly"]["network"] for p in parts] == ["N1", "N2"]
+    split = {"kabelschau", "name", "assembly", "styles", "connectors", "topology", "splices", "cables", "wires", "labels"}
+
+    def own(items, of):
+        # each one of the whole design's own, with every field it had there (a label is given its number)
+        return all(any(x.items() >= w.items() for w in of) for x in items)
+
+    for p in parts:
+        # the top level and meta as they were, the topology with all but its runs and nodes
+        assert {k: v for k, v in p.items() if k not in split} == {k: v for k, v in before.items() if k not in split}
+        assert {k: v for k, v in p["topology"].items() if k not in ("nodes", "segments")} == {"x-route-notes": "under the tray"}
+        for key in ("styles", "connectors", "splices", "cables", "wires", "labels"):
+            assert own(p.get(key, []), before[key]), key
+        for key in ("nodes", "segments"):
+            assert own(p["topology"][key], before["topology"][key]), key
+        # and saved as a file, read back the same
+        assert load(dump(p)) == p
+    n1, n2 = parts
+    assert n1["meta"]["x-sheet"] == n2["meta"]["x-sheet"] == {"size": "A3", "scale": "none"}
+    assert (n1["x-team"]["owner"], n1["connectors"][0]["x-mount"], n1["topology"]["segments"][0]["x-route"]) == (
+        "harness group", {"side": "top", "torque_nm": 0.25}, {"tray": "T3", "clips": [1, 2]})
+    assert (n1["cables"][0]["x-stock"], n1["wires"][0]["x-test"]) == ({"bin": 14, "reorder": False}, {"continuity": "pass", "ohm": 0.12})
+    assert (n2["styles"][0]["x-shelf"], n2["topology"]["nodes"][0]["x-clip"], n2["splices"][0]["x-sleeve"]) == ("B7", "C-12", "heat shrink")
+    assert (n2["labels"][0]["x-printer"], n2["wires"][0]["x-test"], n2["cables"][0]["x-stock"]) == ("TLS2200", {"ohm": 0.08}, {"bin": 15})
+    # nothing in two places, nothing left out
+    assert sorted(w["id"] for p in parts for w in p["wires"]) == ["W1", "W2", "W3", "W4"]
+    assert sorted(s["id"] for p in parts for s in p["topology"]["segments"]) == ["S1", "S2", "S3"]
+    # the summary and the comparison read them as they read any project: nothing changed
+    assert [r["wires"] for r in summarize(parts)["networks"]] == [2, 2]
+    assert compare(before, parts)["changes"] == []

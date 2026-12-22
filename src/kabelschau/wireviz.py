@@ -673,7 +673,8 @@ class _Reader:
             if refused:
                 continue
             if unused and made:
-                self.note("not-kept", "unused-core", path, "Wires connected at neither end are not kept.",
+                self.note("not-kept", "unused-core", path, "Wires connected at neither end are not kept; a cable "
+                          "keeps its number of cores.",
                           "%s:%s" % (designator, ",".join(str(u) for u in unused)))
             if not made:
                 self.note("not-kept", "unused-cable", path, "Cables with no wire connected at both ends are not kept.", designator)
@@ -730,6 +731,7 @@ class _Reader:
                 spec = {"id": designator, "type": _text(a.get("type")).strip() or self._describe(c, gauge)}
                 if c["shield"]:
                     spec["shield"] = True
+                spec["cores"] = c["wirecount"]       # what is bought, though a core is connected at neither end
                 spec.update({k: _text(a.get(w)).strip() for k, w in (("part", "mpn"), ("maker", "manufacturer"))
                              if _text(a.get(w)).strip()})
                 cables.append(spec)
@@ -883,6 +885,10 @@ class _Reader:
         return table[how]
 
 
+# errors of the design made from a file that do not change what is joined to what: it opens with them
+_OPENS_WITH = ("cable-spec-conflict",)
+
+
 def import_wireviz(text: str, name: str = "harness") -> dict:
     """A WireViz file's text as a format 2 design, with what was left out or refused."""
     r = _Reader(name)
@@ -897,7 +903,12 @@ def import_wireviz(text: str, name: str = "harness") -> dict:
         from .design import Design
         d = Design(doc)
         for issue in d.errors:
-            r.error("invalid-result", issue.where, "The design made from this file is not valid: %s" % issue.message, [issue.where])
+            if issue.code in _OPENS_WITH:
+                r.warn(issue.code, issue.where, "The design opens with an error to resolve before its bill of "
+                       "materials is used: %s." % issue.message, [issue.where])
+            else:
+                r.error("invalid-result", issue.where, "The design made from this file is not valid: %s" % issue.message,
+                        [issue.where])
     refused = any(i["level"] == "error" for i in r.issues)
     if refused:
         doc = None
@@ -915,7 +926,7 @@ _WRITTEN = {
     "connectors": {"id", "style", "model", "pincount"},
     "styles": {"id", "model", "maker", "part", "pincount", "signals"},
     "wires": {"id", "from", "to", "signal", "color", "awg", "mm2", "cable", "core", "label"},
-    "cables": {"id", "type", "shield", "part", "maker"},
+    "cables": {"id", "type", "shield", "cores", "part", "maker"},
     "splices": {"id", "at", "label"},
     "parts": {"item", "part", "maker", "qty", "unit", "note"},
     "meta": {"part_number", "notes"},
@@ -1134,7 +1145,8 @@ class _Writer:
                     n += 1
                 numbers[w["id"]] = n
                 used.add(n)
-        count = max(used) if used else 0
+        cores = spec.get("cores")
+        count = max(list(used) + ([cores] if _is_int(cores) else []) + [0])
         entry = {}
         if g["bundle"]:
             entry["category"] = "bundle"

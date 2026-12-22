@@ -54,6 +54,11 @@ def _num(v):
     return float(v) if v >= 0 else None
 
 
+def _count(v):
+    """A whole number from 1, or None."""
+    return v if isinstance(v, int) and not isinstance(v, bool) and v >= 1 else None
+
+
 def _fmt_len(v: float) -> float | int:
     return int(v) if float(v).is_integer() else round(v, 3)
 
@@ -114,6 +119,25 @@ def gauge_cells(w: dict) -> dict:
     a, m = _size(w.get("awg")), _size(w.get("mm2"))
     return {"awg": None if a is None else _fmt_len(a), "mm2": None if m is None else _fmt_len(m),
             "gauge": wire_gauge(w)}
+
+
+def size_text(size) -> str:
+    """A size as ``(unit, number)`` (see ``Design.cable_spec``) as text: ``24 AWG``, ``0.5 mm²`` or ``no size``."""
+    unit, v = size
+    return "%s AWG" % _fmt_len(v) if unit == "awg" else "%s mm²" % _fmt_len(v) if unit == "mm2" else "no size"
+
+
+def spec_text(spec: dict) -> str:
+    """A cable's spec (``Design.cable_spec``) as text: ``2 x 24 AWG, shielded``, or ``3 cores: 22 AWG,
+    24 AWG`` where its wires differ in size."""
+    n, sizes = spec["cores"], spec["sizes"]
+    if len(sizes) == 1 and sizes[0][0]:
+        head = "%d x %s" % (n, size_text(sizes[0]))
+    else:
+        head = "%d core%s" % (n, "" if n == 1 else "s") + (": " + ", ".join(map(size_text, sizes))
+                                                           if any(s[0] for s in sizes) else "")
+    return ", ".join([head] + [word for word, on in (("shielded", spec["shield"]), ("twisted", spec["twisted"]),
+                                                    ("pair", spec["pair"])) if on])
 
 
 def wire_area(w: dict) -> float | None:
@@ -459,6 +483,41 @@ class Design:
             if missing:
                 self._issue("warning", "incomplete-wire", w["id"],
                             "no %s: the wire cannot be cut or bought as it is" % " and no ".join(missing))
+        self._check_cables()
+
+    def _check_cables(self) -> None:
+        """A cable's count of cores against the wires in it, and one part number bought as one spec."""
+        for cid, spec in self.cables.items():
+            n = spec.get("cores")
+            if n is None:
+                continue
+            if _count(n) is None:
+                self._issue("error", "bad-core", cid, "cores is the number of cores of cable %s, a whole number "
+                            "from 1 (found %r)" % (cid, n))
+                continue
+            inside = [w for w in self.wires if str(w.get("cable")) == cid and w.get("core") != "s"]
+            over = [w for w in inside if isinstance(w.get("core"), int) and w["core"] > n]
+            for w in over:
+                self._issue("error", "bad-core", w["id"], "cable %s has %d cores; there is no core %s" % (cid, n, w["core"]))
+            if not over and len(inside) > n:
+                self._issue("error", "bad-core", cid, "cable %s has %d cores, and %d wires are in it" % (cid, n, len(inside)))
+        by_part: dict = {}
+        for cid, spec in self.cables.items():
+            part = str(spec.get("part") or "").strip()
+            if not part or not any(str(w.get("cable")) == cid for w in self.wires):
+                continue
+            key = (str(spec.get("maker") or "").strip(), part)
+            if key not in by_part:
+                by_part[key] = cid
+                continue
+            first = by_part[key]
+            a, b = self.cable_spec(first), self.cable_spec(cid)
+            # a count of cores not given is the wires in the cable: the part may have more
+            na, nb = (_count(self.cables[x].get("cores")) for x in (first, cid))
+            cores = a["cores"] != b["cores"] if na and nb else (na or b["cores"]) < b["cores"] or (nb or a["cores"]) < a["cores"]
+            if cores or any(a[k] != b[k] for k in ("sizes", "shield", "twisted", "pair")):
+                self._issue("error", "cable-spec-conflict", cid, "cable %s is bought as %s, as cable %s is, but is %s, "
+                            "not %s" % (cid, " ".join(x for x in key if x), first, spec_text(b), spec_text(a)))
 
     def _check_keys(self, doc: dict, topo: dict) -> None:
         """A field the format does not know is kept and ignored, so that a file may carry notes of
@@ -982,6 +1041,23 @@ class Design:
             })
         return rows
 
+    def cable_spec(self, cid: str) -> dict:
+        """What a cable is bought as: ``{type, cores, sizes, shield, twisted, pair}``. ``cores`` is the
+        cable's own count when it gives one, else the number of its wires but the shield (or its highest
+        core number, if more); ``sizes`` the sizes of those wires, each once and sorted, as ``(unit,
+        number)`` with unit "awg" or "mm2", and ``("", 0.0)`` for a wire with neither. Cables of equal
+        specs are the same thing to buy."""
+        spec = self.cables.get(cid) or {}
+        cores = [w for w in self.wires if str(w.get("cable")) == cid and w.get("core") != "s"]
+        numbers = [w["core"] for w in cores if isinstance(w.get("core"), int) and not isinstance(w["core"], bool)]
+        n = _count(spec.get("cores")) or max([len(cores)] + numbers)
+        sizes = set()
+        for w in cores:
+            a, m = _size(w.get("awg")), _size(w.get("mm2"))
+            sizes.add(("awg", float(a)) if a is not None else ("mm2", float(m)) if m is not None else ("", 0.0))
+        return {"type": str(spec.get("type") or "").strip(), "cores": n, "sizes": sorted(sizes),
+                "shield": bool(spec.get("shield")), "twisted": bool(spec.get("twisted")), "pair": bool(spec.get("pair"))}
+
     def segment_load(self) -> dict:
         """``{segment id: [wire id, ...]}`` -- which wires run through each segment."""
         load = {s["id"]: [] for s in self.segments}
@@ -1191,20 +1267,20 @@ class Design:
         splices or labels. Connector housings
         by model; a terminal (and seal) for every populated pin, chosen by the wire's gauge (see
         ``pin_terminals``), and a cavity plug for every empty one where the style names it; loose wire by gauge and
-        colour and cable by type, as cut; coverings; splices; and the design's own ``parts``. What runs
+        colour and cable by part number, or by type and spec without one (``cable_spec``, noted on the row), as
+        cut; coverings; splices; and the design's own ``parts``. What runs
         inside a pre-built cable assembly (its cores, its cables of pairs, the joints of its shield)
         comes with the assembly and is not counted."""
         rows: dict = {}
         bought = {w["id"] for w in self.wires if self._bought_made(w)}
 
-        def add(kind, item, qty, unit="pcs", maker="", part="", note="", ref=()):
-            key = (kind, str(item), str(maker), str(part), unit)
+        def add(kind, item, qty, unit="pcs", maker="", part="", note="", ref=(), spec=None):
+            key = (kind, str(item), str(maker), str(part), unit, spec)
             r = rows.setdefault(key, {"kind": kind, "item": str(item), "maker": str(maker),
                                       "part": str(part), "qty": 0.0, "unit": unit, "notes": [], "refs": []})
             r["qty"] += qty
             r["refs"] += [x for x in ([ref] if isinstance(ref, str) else ref) if x not in r["refs"]]
-            if note and note not in r["notes"]:
-                r["notes"].append(note)
+            r["notes"] += [n for n in ([note] if isinstance(note, str) else note) if n and n not in r["notes"]]
 
         populated = self.populated()
         for cid, c in self.connectors.items():
@@ -1229,8 +1305,16 @@ class Design:
             if set(row["wires"]) <= bought:
                 continue                    # part of a pre-built assembly
             name = str(spec.get("type") or "cable %s" % row["cable"])
+            # bought by its part number (one spec to a number, see _check_cables), else by its spec: cables of
+            # one type differing in size, cores, shield or twist are not added up
+            want = self.cable_spec(row["cable"])
+            text = spec_text(want)
+            key = None if str(spec.get("part") or "").strip() else (
+                want["cores"], tuple(want["sizes"]), want["shield"], want["twisted"], want["pair"])
             add("cable", name, row["cut_mm"] or 0.0, "mm", maker=spec.get("maker") or "", part=spec.get("part") or "",
-                note="" if row["cut_mm"] is not None else "+ %s of unknown length" % row["cable"], ref=row["cable"])
+                note=["" if text in name else text,
+                      "" if row["cut_mm"] is not None else "+ %s of unknown length" % row["cable"]],
+                ref=row["cable"], spec=key)
         for w in self.wires:
             if w["id"] in in_cable or w["id"] in bought:
                 continue

@@ -1322,20 +1322,30 @@ def _changes(did, itf, part, row, binding, on, tests, design, library, board) ->
     if group:
         rows = [pin_row(p) for p in group]
         options, why_not = [KEEP, ACCEPT], ""
+        # the end of a shield terminated on a pin is held there as a wire end is, and follows its pin
+        shields: dict = {}
+        for e in design.shield_ends:
+            if e["_to"] and e["_to"]["connector"] == conn:
+                shields.setdefault(str(e["_to"]["pin"]), []).append(e["ref"])
         if conn and all(p in bmap for p in group):
             for p, q in moves.items():
-                if q not in moves and on.get((conn, bmap[q])):
-                    why_not = "pin %s already has %s" % (q, ", ".join(on[(conn, bmap[q])]))
+                there = on.get((conn, bmap[q]), []) + shields.get(bmap[q], [])
+                if q not in moves and there:
+                    why_not = "pin %s already has %s" % (q, ", ".join(there))
             if not why_not:
                 options.append(FOLLOW)
         else:
             why_not = "not every pin is bound to the harness connector"
+
+        def what(p):
+            n, s = len(on.get((conn, bmap[p]), [])), shields.get(bmap[p], [])
+            held = (["the wire%s" % ("s" if n > 1 else "")] if n else []) + ["the shield %s" % x for x in s]
+            return " and ".join(held)
         moved = ["%s from pin %s to %s" % (old_pins[p]["net"], p, q) for p, q in sorted(moves.items(), key=lambda m: _natural(m[0]))]
         out.append(change("moved", "moved", "Nets moved between pins of %s: %s." % (new["ref"], ", ".join(moved)), rows,
                           options=options, moves=[{"from": p, "to": q, "net": old_pins[p]["net"]} for p, q in moves.items()],
-                          follow=("Re-pin %s: " % conn + ", ".join("the wire%s on pin %s to pin %s" % (
-                              "s" if len(on.get((conn, bmap[p]), [])) > 1 else "", bmap[p], bmap[q])
-                              for p, q in sorted(moves.items(), key=lambda m: _natural(m[0])) if on.get((conn, bmap[p])))
+                          follow=("Re-pin %s: " % conn + ", ".join("%s on pin %s to pin %s" % (what(p), bmap[p], bmap[q])
+                              for p, q in sorted(moves.items(), key=lambda m: _natural(m[0])) if what(p))
                               + ". Each wire then keeps its net.") if FOLLOW in options else "",
                           cannot_follow=why_not))
     for p in changed:

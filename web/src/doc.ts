@@ -845,6 +845,8 @@ export function mappingOf(doc: Doc, a: string, b: string): string | null {
 
 /** One end of a wire that rewiring moves to another pin of the same connector. */
 export interface Moved { wire: string; end: 'from' | 'to'; was: string; now: string }
+/** The end of a shield (`W1.s`) terminated on a pin a moved wire end leaves, moved with it. */
+export interface MovedShield { shield: string; was: string; now: string }
 /** What wiring `a` to `b` with a mapping does, worked out in full before it is made (see `rewire`). */
 export interface Rewiring {
   /** `add`: nothing ran between the two; `remap`: only ends at `b` move; `regenerate`: anything more */
@@ -852,6 +854,8 @@ export interface Rewiring {
   /** the design afterwards */
   doc: Doc
   moved: Moved[]
+  /** shield ends that go with the wire ends moved off their pin */
+  shields: MovedShield[]
   added: Wire[]
   removed: Wire[]
   /** a field of a kept wire that changes, other than the end that moves */
@@ -860,6 +864,31 @@ export interface Rewiring {
   gone: { splices: string[]; cables: string[]; labels: string[] }
   /** what is not certain, each as a sentence to read before applying */
   doubts: string[]
+}
+
+/** The ends of shields terminated on a pin of `b` that moved wire ends leave, moved with them: the
+ *  drain shares the wire's terminal. A pin is matched by its cavity (`pinKey`), so `B.T` and `B.1` are
+ *  one pin when the housing names pin 1 T. An end stays, with a doubt, when wires that do not move are
+ *  on its pin too or the wires leaving it go to different pins. */
+function moveShields(before: Doc, next: Doc, b: string, moved: Moved[], removed: Wire[]): { doc: Doc; shields: MovedShield[]; doubts: string[] } {
+  const none = { doc: next, shields: [] as MovedShield[], doubts: [] as string[] }
+  if (!moved.length || !next.cables?.some(c => c.shield_ends?.length)) return none
+  const goes = new Map<string, string[]>()          // the pin a moved end leaves -> where moved ends go
+  for (const m of moved) { const k = pinKey(before, m.was); goes.set(k, [...new Set([...goes.get(k) ?? [], m.now])]) }
+  const gone = new Set([...moved.map(m => m.wire), ...removed.map(w => w.id)])
+  const shields: MovedShield[] = [], doubts: string[] = []
+  const cables = next.cables.map(c => !c.shield_ends?.length ? c : { ...c, shield_ends: c.shield_ends.map(e => {
+    const k = e.to == null || e.to === '' ? '' : pinKey(before, String(e.to)), to = goes.get(k)
+    if (!to || pinConnector(k) !== b) return e
+    const stay = before.wires.filter(w => !gone.has(w.id) && (pinKey(before, w.from) === k || pinKey(before, w.to) === k)).map(w => w.id)
+    if (stay.length || to.length > 1) {
+      doubts.push(`${c.id}.s is terminated on ${k} and stays there: ${stay.length ? `${listed(stay)} stay${stay.length > 1 ? '' : 's'} on it too` : `its wires go to ${listed(to)}`}.`)
+      return e
+    }
+    shields.push({ shield: `${c.id}.s`, was: String(e.to), now: to[0] })
+    return { ...e, to: to[0] }
+  }) })
+  return shields.length ? { doc: { ...next, cables }, shields, doubts } : { ...none, doubts }
 }
 
 /** The end of a wire at connector `a`, and its other end. */
@@ -920,16 +949,17 @@ export function remapPins(doc: Doc, a: string, b: string, mode: Mapping): Rewiri
     moved.push({ wire: w.id, end, was: w[end], now })
     return { ...w, [end]: now }
   })
-  const next = moved.length ? { ...doc, wires } : doc
-  return { kind: 'remap', doc: next, moved, added: [], removed: [], changed: [], gone: { splices: [], cables: [], labels: [] },
-    doubts: shared(next, moved.map(m => m.now), ws) }
+  const s = moveShields(doc, moved.length ? { ...doc, wires } : doc, b, moved, [])
+  return { kind: 'remap', doc: s.doc, moved, shields: s.shields, added: [], removed: [], changed: [], gone: { splices: [], cables: [], labels: [] },
+    doubts: [...s.doubts, ...shared(s.doc, moved.map(m => m.now), ws, s.shields)] }
 }
 
-/** For each of `pins`, a sentence if wires other than `mine`, or a shield's end, are on it too. */
-function shared(doc: Doc, pins: string[], mine: Wire[]): string[] {
-  return [...new Set(pins)].filter(p => p.includes('.')).flatMap(p => {
+/** For each of `pins`, a sentence if wires other than `mine`, or a shield's end other than those that
+ *  moved with them, are on it too. */
+function shared(doc: Doc, pins: string[], mine: Wire[], shields: MovedShield[] = []): string[] {
+  return [...new Set(pins)].map(p => pinKey(doc, p)).filter(p => p.includes('.')).flatMap(p => {
     const others = [...doc.wires.filter(w => (pinKey(doc, w.from) === p || pinKey(doc, w.to) === p) && !mine.some(m => m.id === w.id)).map(w => w.id),
-                    ...shieldEnds(doc).get(p) ?? []]
+                    ...(shieldEnds(doc).get(p) ?? []).filter(x => !shields.some(s => s.shield === x))]
     return others.length ? [`${p} also has ${listed(others)}: the wires there would share a terminal.`] : []
   })
 }
@@ -944,7 +974,7 @@ function shared(doc: Doc, pins: string[], mine: Wire[]): string[] {
  *  joints if they still fit; only joints no other wire uses are taken away and made again. Shield
  *  splices of any other cable are never touched. */
 export function rewire(doc: Doc, a: string, b: string, mode: Mapping): Rewiring {
-  const nothing: Rewiring = { kind: 'add', doc, moved: [], added: [], removed: [], changed: [], gone: { splices: [], cables: [], labels: [] }, doubts: [] }
+  const nothing: Rewiring = { kind: 'add', doc, moved: [], shields: [], added: [], removed: [], changed: [], gone: { splices: [], cables: [], labels: [] }, doubts: [] }
   const pairs = pinPairs(doc, a, b, mode)
   if (!pairs.length) return nothing
   const only = remapPins(doc, a, b, mode)
@@ -1020,8 +1050,10 @@ export function rewire(doc: Doc, a: string, b: string, mode: Mapping): Rewiring 
     next = { ...next, kabelschau: formatOf(next) }        // the ends of its shield go with it
   }
   const made = next.wires.filter(w => added.includes(w.id))
-  doubts.push(...shared(next, [...moved.map(m => m.now), ...made.flatMap(w => [w.from, w.to])], [...kept.values(), ...made]))
-  return { kind: ws.length || removed.length ? 'regenerate' : 'add', doc: next, moved, added: made, removed, changed, gone, doubts }
+  const s = moveShields(doc, next, b, moved, removed)
+  next = s.doc
+  doubts.push(...s.doubts, ...shared(next, [...moved.map(m => m.now), ...made.flatMap(w => [w.from, w.to])], [...kept.values(), ...made], s.shields))
+  return { kind: ws.length || removed.length ? 'regenerate' : 'add', doc: next, moved, shields: s.shields, added: made, removed, changed, gone, doubts }
 }
 
 /** `rewire`, as the new document, the number of wires added and the number taken away. */

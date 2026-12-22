@@ -2,6 +2,7 @@
 and left floating, or not given. A shield terminated at one end only is not a wire: it joins the
 pin it is on and nothing at the cable's other end."""
 import textwrap
+from pathlib import Path
 
 import pytest
 import yaml
@@ -144,7 +145,7 @@ def test_the_wireviz_copy_writes_the_terminated_end_and_names_the_insulated_one(
 
 
 def test_a_shield_end_follows_its_pin_when_a_revised_board_moves_the_net():
-    from kabelschau.kicad import apply_update
+    from kabelschau.kicad import apply_update, compare
     from test_kicad import board, harness
     doc = harness()["document"]
     doc["kabelschau"] = 4
@@ -152,6 +153,8 @@ def test_a_shield_end_follows_its_pin_when_a_revised_board_moves_the_net():
     for w in doc["wires"]:
         w["cable"] = "C1"
     assert ("shield-off-end", "C1.s") not in codes(Design(doc))
+    moved, = [c for c in compare(doc, [board("fc-rev-c.kicad_pcb")])["changes"] if c["kind"] == "moved"]
+    assert "the wire and the shield C1.s on pin 4 to pin 1" in moved["follow"]          # said before it is done
     # fc-rev-c swaps +3V3 and GND on J1: following the nets moves the shield end with GND, to pin 1
     d = apply_update(doc, [board("fc-rev-c.kicad_pcb")], decisions={"fc-J1:moved": "follow"})["document"]
     assert d["cables"][0]["shield_ends"] == [{"to": "fc-J1.1"}] and d["kabelschau"] == 4
@@ -198,3 +201,16 @@ def test_a_shield_end_on_a_pin_not_to_be_connected_is_found_and_named():
     lone["wires"].append({"id": "W9", "from": "A.3", "to": "SP1", "awg": 24, "color": "BK"})
     assert [r["message"] for r in Design(lone).risks if r["rule"] == "nc-wired"] == [
         "A pin 3 is not to be connected (declared nc), but W9 is on it. Fix the wiring: this cannot be confirmed."]
+
+
+def test_the_editor_fixture_reads_as_written_and_follows_the_revised_board():
+    from kabelschau import reader
+    from kabelschau.kicad import apply_update
+    from test_kicad import board
+    text = (Path(__file__).parent / "fixtures" / "editor" / "shield-follow.yaml").read_text(encoding="utf-8")
+    doc = reader.load(text)
+    assert dump(doc) == text[text.index("kabelschau:"):]                         # web/e2e/format4.e2e.ts opens it
+    assert [i for i in Design(doc).issues if i.level == "error"] == []
+    d = apply_update(doc, [board("fc-rev-c.kicad_pcb")], decisions={"fc-J1:moved": "follow"})["document"]
+    assert d["cables"][0]["shield_ends"] == [{"to": "fc-J1.1"}] and [w["from"] for w in d["wires"]] == [
+        "fc-J1.4", "fc-J1.2", "fc-J1.3", "fc-J1.1"]

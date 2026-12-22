@@ -1,0 +1,20 @@
+# B to K, a plug whose model names its pins T, R, S, through shielded cable C1. The shield is
+# terminated at K on pin 1, written K.1 (that is T), in the terminal of W1. B.3 has no wire yet.
+# Used by web/e2e/format4.e2e.ts: rewiring B to K 1 to N makes the wiring again, and the shield end
+# goes with W1 to its new pin, listed in the preview before it is made.
+kabelschau: 4
+name: Rewire shield
+styles:
+  - { id: trs, model: 3.5 mm plug, pins: [T, R, S] }
+  - { id: h3, pincount: 3 }
+connectors:
+  - { id: B, style: h3, pos: [0, 0], exit: right }
+  - { id: K, style: trs, pos: [420, 0], exit: left }
+topology:
+  segments:
+    - { id: S1, between: [B, K], length_mm: 200 }
+cables:
+  - { id: C1, type: 2-core shielded, shield: true, shield_ends: [{ to: K.1 }] }
+wires:
+  - { id: W1, from: B.1, to: K.T, cable: C1, core: 1, color: RD }
+  - { id: W2, from: B.2, to: K.R, cable: C1, core: 2, color: BK }

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { type Doc, type Mapping, type Wire, REVERSED, STRAIGHT, addConnector, addSplice, addWire, emptyDoc, mapPins, mappingOf,
-         mappingsFor, patchSplice, remapPins, rewire } from '../src/doc'
+         mappingsFor, normalize, patchSplice, remapPins, rewire, shieldEnds } from '../src/doc'
 import { commitDoc, projectOf, undoDoc } from '../src/project'
 import { fromYaml } from '../src/store'
 
@@ -133,5 +133,56 @@ describe('making the wiring again', () => {
     const plan = rewire(d, 'J1', 'J2', STRAIGHT)
     expect([plan.kind, plan.added.length, plan.removed.length, plan.moved.length]).toEqual(['add', 2, 0, 0])
     expect(mapPins(d, 'J1', 'J2', STRAIGHT)[0]).toEqual(plan.doc)
+  })
+})
+
+/** B, three numbered pins, wired to K, a plug whose model names its pins T, R, S, through shielded
+ *  cable C1; its shield is terminated at K on pin 1, written `K.1` (that is T), beside wire W1. */
+const shieldAtK = (more: Partial<Doc> = {}): Doc => normalize({
+  kabelschau: 4, name: 'shield',
+  styles: [{ id: 'trs', model: '3.5 mm plug', pins: ['T', 'R', 'S'] }, { id: 'h3', pincount: 3 }],
+  connectors: [{ id: 'B', style: 'h3', pos: [0, 0] }, { id: 'K', style: 'trs', pos: [400, 0] }, { id: 'X', pincount: 1, pos: [400, 200] }],
+  topology: { segments: [{ id: 'S1', between: ['B', 'K'], length_mm: 200 }] },
+  cables: [{ id: 'C1', shield: true, shield_ends: [{ to: 'K.1' }] }],
+  wires: [{ id: 'W1', from: 'B.1', to: 'K.T', cable: 'C1' }, { id: 'W2', from: 'B.2', to: 'K.R', cable: 'C1' },
+          { id: 'W3', from: 'B.3', to: 'K.S', cable: 'C1' }],
+  ...more,
+})
+
+describe('a shield end terminated on a pin at B whose wire moves', () => {
+  it('a change of pins moves it with the wire, found by its cavity however it is written', () => {
+    const d = shieldAtK()
+    const plan = remapPins(d, 'B', 'K', REVERSED)!
+    expect(plan.kind).toBe('remap')
+    expect(plan.moved.find(m => m.wire === 'W1')).toEqual({ wire: 'W1', end: 'to', was: 'K.T', now: 'K.S' })
+    expect(plan.shields).toEqual([{ shield: 'C1.s', was: 'K.1', now: 'K.S' }])
+    expect(plan.doc.cables![0].shield_ends).toEqual([{ to: 'K.S' }])
+    expect([...shieldEnds(plan.doc)]).toEqual([['K.S', ['C1.s']]])
+    expect(plan.doubts).toEqual([])                        // it was beside W1 before and is beside it after
+    expect(plan.doc.kabelschau).toBe(4)
+    // control: the same change of pins on the cable alone leaves nothing behind on K.T
+    expect(shieldEnds(plan.doc).get('K.T')).toBeUndefined()
+    // and one undo takes the end back with the wires
+    const p = undoDoc(commitDoc(projectOf([['h', d]]), plan.doc))
+    expect(p.hists.h.doc.cables![0].shield_ends).toEqual([{ to: 'K.1' }])
+  })
+
+  it('wiring made again moves it with the wire that stays, and lists it', () => {
+    const d = shieldAtK({ wires: [{ id: 'W1', from: 'B.1', to: 'K.T', cable: 'C1' }, { id: 'W2', from: 'B.2', to: 'K.R', cable: 'C1' }] })
+    expect(remapPins(d, 'B', 'K', REVERSED)).toBeNull()   // B.3 has no wire: one is added
+    const plan = rewire(d, 'B', 'K', REVERSED)
+    expect(plan.kind).toBe('regenerate')
+    expect(plan.added.map(w => [w.from, w.to])).toEqual([['B.3', 'K.T']])
+    expect(plan.shields).toEqual([{ shield: 'C1.s', was: 'K.1', now: 'K.S' }])
+    expect(plan.doc.cables![0].shield_ends).toEqual([{ to: 'K.S' }])
+  })
+
+  it('stays, and says so, when a wire that does not move is on its pin too', () => {
+    const d = shieldAtK()
+    const held = { ...d, wires: [...d.wires, { id: 'W4', from: 'X.1', to: 'K.T' }] }
+    const plan = rewire(held, 'B', 'K', REVERSED)
+    expect(plan.shields).toEqual([])
+    expect(plan.doc.cables![0].shield_ends).toEqual([{ to: 'K.1' }])
+    expect(plan.doubts).toContain('C1.s is terminated on K.T and stays there: W4 stays on it too.')
   })
 })

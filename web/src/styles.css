@@ -520,6 +520,11 @@ details.more h4 { display: none; }
 .label-mark:hover .label-band, .label-mark.selected .label-band { stroke: var(--accent-soft); filter: drop-shadow(0 0 0.8px var(--accent)) drop-shadow(0 0 0.8px var(--accent)); }
 .label-mark .tag { fill: var(--ink); }
 .label-edit { border-top: 1px solid var(--line); padding-top: 8px; margin-top: 8px; }
+/* a rewiring shown before it is made */
+.rewire { border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; margin-top: 8px; font-size: 12px; }
+.rewire ul { margin: 2px 0 6px; padding-left: 18px; }
+.rewire p { margin: 0 0 6px; }
+.rewire .note { color: var(--hot); }
 
 /* one run lying over another: what is beneath is shaded, and the upper run has ground of its own */
 .bridges { pointer-events: none; }

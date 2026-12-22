@@ -1,0 +1,31 @@
+# A to B through a two-core 0.50 mm² cable whose wires carry everything a wire can say, and A to C
+# through a shielded cable whose shield is joined at A. The wires A to B are recorded from A to B.
+# Used by web/tests/rewire.test.ts and web/e2e/rewire.e2e.ts: rewiring A to B 1 to N must move only
+# the ends at B, and leave A to C, its joint and the bill of materials as they are.
+kabelschau: 2
+name: Rewire forward
+connectors:
+  - { id: A, pincount: 4, pos: [0, 0], exit: right }
+  - { id: B, pincount: 2, pos: [420, -140], exit: left }
+  - { id: C, pincount: 2, pos: [420, 160], exit: left }
+topology:
+  nodes: [{ id: N1, pos: [220, 20] }]
+  segments:
+    - { id: S1, between: [A, N1], length_mm: 100 }
+    - { id: S2, between: [N1, B], length_mm: 150 }
+    - { id: S3, between: [N1, C], length_mm: 120 }
+splices:
+  - { id: SP1, at: A, label: shield, shield: true }
+cables:
+  - { id: C1, type: "2-core 0.50 mm²", maker: Lapp, part: "0034302" }
+  - { id: C2, type: 1-core shielded, shield: true }
+wires:
+  - { id: W1, from: A.1, to: B.1, signal: PWR, color: RD, mm2: 0.5, cable: C1, core: 1, from_terminal: T-A1, to_terminal: T-B1, via: [S1, S2], extra_mm: 20 }
+  - { id: W2, from: A.2, to: B.2, signal: RTN, color: BK, mm2: 0.5, cable: C1, core: 2, from_terminal: T-A2, to_terminal: T-B2, via: [S1, S2], extra_mm: 20 }
+  - { id: W3, from: A.3, to: C.1, signal: SIG, color: WH, mm2: 0.25, cable: C2, core: 1 }
+  - { id: W4, from: A.4, to: SP1, signal: GND, color: GN, mm2: 0.25 }
+  - { id: W5, from: SP1, to: C.2, signal: GND, color: GN, mm2: 0.25, cable: C2, core: s }
+labels:
+  - { id: L1, text: "{wire} {here}", where: W1.from }
+  - { id: L2, text: "{wire} {here}", where: W2.to }
+  - { id: L3, text: "{segment}", where: S2, kind: sleeve }

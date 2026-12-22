@@ -334,3 +334,20 @@ def test_split_keeps_them_with_the_board():
     one = next(d for d in split_networks(doc) if d.get("devices"))
     assert itf(one)["dnp"] == {"kicad-pcb": True} and itf(one)["pins"][1]["was"] == {"type": "input"}
     assert found(one) == found(doc)
+
+
+def test_a_shield_ended_on_a_connector_not_fitted_blocks_as_a_wire_does():
+    """A cable's shield terminated on the harness connector of a board connector the board does not fit
+    (format 4, cables[].shield_ends): held there as a wire end is, so not made."""
+    taken = take_all(made(pairs=[]), fc(dnp=True))
+    taken["cables"] = [{"id": "C1", "shield": True, "shield_ends": [{"to": "fc-J1.2"}]}]
+    d = Design(taken)
+    assert found(taken) == [("dnp-wired", "block", "fc-J1", [])]
+    it = next(r for r in d.risks if r["rule"] == "dnp-wired")
+    assert it["refs"] == ["fc-J1", "C1.s"]
+    assert "and the shield C1.s ends on it. Take the shield off it" in it["message"]
+    assert not d.release()["formal"]
+    assert "dnp-unwired" not in [i.code for i in d.issues]                        # something is on it
+    # control: the shield ended on the sensor's connector, which is fitted
+    taken["cables"][0]["shield_ends"] = [{"to": "sensor-J1.2"}]
+    assert found(taken) == [] and [i.code for i in Design(taken).issues if "dnp" in i.code] == ["dnp-unwired"]

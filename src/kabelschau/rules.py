@@ -504,22 +504,28 @@ def board_connectors(design) -> list:
         itf = design.interfaces[b["interface"]]
         dev, cid, ref = itf["_device"], b["connector"], str(itf.get("ref") or itf["id"])
         on = _on(design, cid)
+        # a shield terminated on it is held there as a wire end is (format 4: cables[].shield_ends)
+        shields = sorted((e["ref"] for e in design.shield_ends if (e["_to"] or {}).get("connector") == cid))
         place = "%s of %s" % (ref, dev)
         state = dnp_state(itf.get("dnp"))
-        if on and state in ("yes", "conflict"):
-            ends = "%s %s on it" % (_join(on), "ends" if len(on) == 1 else "end")
+        if (on or shields) and state in ("yes", "conflict"):
+            held = on + ["the shield %s" % s for s in shields]
+            ends = "%s %s on it" % (_join(held), "ends" if len(held) == 1 else "end")
             if state == "yes":
-                rule, message = DNP_WIRED, ("%s plugs into %s, which the board does not fit (DNP: %s), and %s. Take the "
-                                            "wires off it, or fit it on the board: this cannot be confirmed."
-                                            % (cid, place, dnp_words(itf.get("dnp")), ends))
+                rule, message = DNP_WIRED, ("%s plugs into %s, which the board does not fit (DNP: %s), and %s. Take %s "
+                                            "off it, or fit it on the board: this cannot be confirmed."
+                                            % (cid, place, dnp_words(itf.get("dnp")), ends,
+                                               "the wires" if not shields else "the shield" if len(held) == 1 else "them"))
             else:
                 rule, message = DNP_CONFLICT, ("%s plugs into %s, and the board's files disagree on whether it is fitted "
                                                "(%s); %s. Confirm it is fitted, or fix the board's files."
                                                % (cid, place, _said(itf.get("dnp")), ends))
             ev = {"basis": "fitting", "device": dev, "interface": itf["id"], "ref": ref, "connector": cid,
                   "dnp": dict(itf["dnp"]) if isinstance(itf.get("dnp"), dict) else itf.get("dnp")}
-            out.append(_finding(rule, cid, message, on, [cid] + on, [ev],
-                                dict(ev, ref=None, wires=sorted(on), source=_source(design, dev))))
+            subject = dict(ev, ref=None, wires=sorted(on), source=_source(design, dev))
+            if shields:                     # only then, so that no confirmation made before shield ends is voided
+                subject["shields"] = shields
+            out.append(_finding(rule, cid, message, on, [cid] + on + shields, [ev], subject))
         for bp, cav in b["_pins"].items():
             rec, at = itf["_pins"][bp], "%s.%s" % (cid, cav)
             was = rec.get("was") if isinstance(rec.get("was"), dict) else {}

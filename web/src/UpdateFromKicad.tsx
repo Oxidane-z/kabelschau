@@ -15,9 +15,16 @@ import { type Links, type Relink, latestOnly, relink } from './requests'
 // connector clears the comparison shown and every decision made on it, and Apply waits for the new
 // comparison. Apply sends the comparison's token, which the engine checks against the comparison it
 // makes again, and the result goes to the harness it was made from only if that is still open as it was.
+//
+// Three kinds of difference are listed on their own, each with every wire it meets, and are kept by
+// default where a wire meets them: a board connector the board no longer fits (DNP), a wired pin's new
+// function or type, and a different part, which the harness connector may no longer mate. Taking them,
+// one by one or all at once, records them, and the engine's rules then keep them in Problems: the
+// harness is not made until the wires are off a connector the board does not fit, and each pin's change
+// or unproven mating is confirmed by a person.
 
 type Choice = 'keep' | 'accept' | 'follow'
-type Kind = 'ref' | 'part' | 'details' | 'moved' | 'net' | 'pin-gone' | 'pin-new' | 'gone'
+type Kind = 'ref' | 'dnp' | 'part' | 'details' | 'moved' | 'net' | 'pin-type' | 'pin-gone' | 'pin-new' | 'gone'
 interface DeviceMatch { device: string; name: string; board: number | null; basis: string; candidates: number[] }
 interface InterfaceMatch { interface: string; device: string; connector: string | null; was: string; ref: string | null; basis: string
   status: 'same' | 'changed' | 'gone' | 'choose' | ''; candidates: Candidate[] }
@@ -37,14 +44,18 @@ interface WireEnd { end: 'from' | 'to'; at: string; device?: string; ref?: strin
 interface Affected { wire: string; signal: string; ends: WireEnd[]; tests: TestRow[]; as_wired: Risk | null; followed?: Risk | null }
 interface Change { id: string; kind: Kind; device: string; interface: string; connector: string | null; message: string
   pins: { pin: string; was: string; now: string; harness?: string | null }[]; wires: string[]; tests: TestRow[]
-  options: Choice[]; default: Choice; follow?: string; cannot_follow?: string; affected?: Affected[] }
+  options: Choice[]; default: Choice; follow?: string; cannot_follow?: string; affected?: Affected[]
+  /** a different part: whether the harness connector's housing is known to mate it (rules.mating) */
+  mating?: { state: 'mates' | 'unverified'; why: string } | null }
 interface Comparison { boards: Board[]; devices: DeviceMatch[]; interfaces: InterfaceMatch[]; changes: Change[]; issues: EngineIssue[]; ready: boolean
   /** names what was compared: the design, the boards, the choices and every difference found */ token: string }
 interface Applied { format: string | null; document: unknown | null; applied: string[]; kept: string[]; issues: EngineIssue[] }
 type Task = <T>(op: 'kicad', data: unknown) => Promise<T>
 
-const KIND: Record<Kind, string> = { ref: 'Renamed', part: 'Different part', details: 'Details', moved: 'Nets moved', net: 'Net changed',
-  'pin-gone': 'Pin gone', 'pin-new': 'New pin', gone: 'Not on the board' }
+const KIND: Record<Kind, string> = { ref: 'Renamed', dnp: 'Fitted or not', part: 'Different part', details: 'Details', moved: 'Nets moved',
+  net: 'Net changed', 'pin-type': 'Pin function or type', 'pin-gone': 'Pin gone', 'pin-new': 'New pin', gone: 'Not on the board' }
+/** Kinds the rules keep in Problems once taken where a wire meets them: taking all cannot clear them. */
+const REVIEWED: Kind[] = ['dnp', 'pin-type', 'part']
 const count = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
 const sourcesOf = (b: Board) => (b.sources ?? [b.source]).map(s => s.file).join(' + ')
 const NONE = '-'
@@ -192,6 +203,9 @@ export function UpdateFromKicad({ boards, doc, library, task, ticket, apply, clo
           <p role="status">The boards match what the design recorded: nothing to update.</p>}
         {fresh && cmp!.changes.length > 0 && <p className="muted">A difference that a wire meets is kept as recorded unless you take it: a revised
           board is not what the harness is checked against until you say so. No wire is removed.</p>}
+        {fresh && cmp!.changes.some(c => REVIEWED.includes(c.kind) && c.wires.length > 0) && <p className="muted" role="note"
+          aria-label="Taken, these stay in Problems">Taken, a board connector that is not fitted, a pin&apos;s new function or type, and a part the
+          housing is not known to mate stay in Problems: the harness is not made until the wiring is fixed or a person confirms each one.</p>}
         {error && <p role="alert">{error}</p>}
       </div>
       <footer><span className="muted">{!fresh ? 'Nothing has been changed.'

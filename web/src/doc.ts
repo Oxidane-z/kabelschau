@@ -51,12 +51,23 @@ export interface Label { id: string; text: string; where: string; at_mm?: number
 export const LABEL_KINDS = ['flag', 'sleeve', 'wrap'] as const
 
 /** One pin of a board connector as the board was read (src/kabelschau/kicad.py): its net, or `nc`
- *  where the board marks it not connected, or `nets` where its sources disagree. Pin names are text. */
-export interface BoardPin { pin: string; net?: string; nc?: boolean; nets?: string[]; function?: string; type?: string; [k: string]: unknown }
+ *  where the board marks it not connected, or `nets` where its sources disagree. Pin names are text.
+ *  `was`: its function or type before a revised board's was taken, until a person confirms the change. */
+export interface BoardPin { pin: string; net?: string; nc?: boolean; nets?: string[]; function?: string; type?: string
+  was?: { function?: string; type?: string }; [k: string]: unknown }
 /** A connector on a board: what the board said about it when it was read. The board's own connector
- *  is not a harness part; the harness connector bound to it is. */
+ *  is not a harness part; the harness connector bound to it is. `dnp`: for each file read, whether
+ *  the board leaves it out (true) or fits it (false); not there where no file could say. */
 export interface Interface { id: string; ref?: string; uuid?: string; footprint?: string; part?: string; maker?: string; value?: string
+  dnp?: Record<string, boolean>
   pins?: BoardPin[]; /** pads that are not pins: mounting tabs and holes */ mechanical?: string[]; [k: string]: unknown }
+/** Whether the board fits a board connector, as the design records it (rules.dnp_state in src/kabelschau/rules.py). */
+export function fitting(iface: Pick<Interface, 'dnp'>): 'yes' | 'no' | 'conflict' | 'unknown' {
+  const dnp: unknown = iface.dnp
+  if (typeof dnp === 'boolean') return dnp ? 'yes' : 'no'
+  const said = new Set(dnp && typeof dnp === 'object' ? Object.values(dnp).filter(v => typeof v === 'boolean') : [])
+  return !said.size ? 'unknown' : said.size > 1 ? 'conflict' : said.has(true) ? 'yes' : 'no'
+}
 export interface Device { id: string; name?: string; source?: Record<string, unknown>; sources?: Record<string, unknown>[]; interfaces?: Interface[]; [k: string]: unknown }
 /** A harness connector that plugs into a board interface; `pins` maps board pin to harness pin. */
 export interface Binding { interface: string; connector: string; pins?: Record<string, number>; [k: string]: unknown }
@@ -121,8 +132,8 @@ export interface Issue { level: 'error' | 'warning'; code: string; where: string
    * the net, each name it is given and where that came from, and a fingerprint of exactly what was found */
   rule?: string; severity?: 'block' | 'review'; wires?: string[]; refs?: string[]; fingerprint?: string
   endpoints?: { at: string; device: string; interface: string; ref: string; pin: string; wires: string[] }[]
-  evidence?: { basis: 'board' | 'signal'; name: string; net: string; role: string; why: string; at?: string; wire?: string
-    device?: string; ref?: string; pin?: string; file?: string; version?: string }[] }
+  evidence?: { basis: 'board' | 'signal' | 'fitting' | 'pin' | 'mating'; name?: string; net?: string; role?: string; why?: string
+    at?: string; wire?: string; device?: string; ref?: string; pin?: string; file?: string; version?: string; [k: string]: unknown }[] }
 export interface Net { name: string; pins: string[]; splices: string[]; wires: string[]; signals: string[] }
 /** A wire's size: `awg` and `mm2` as numbers (null where not given), and `gauge` as text, such as AWG 24 or 0.5 mm². */
 export interface Gauge { awg: number | null; mm2: number | null; gauge: string }

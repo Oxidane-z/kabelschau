@@ -3,10 +3,10 @@ import { expect, test } from '@playwright/test'
 // The editor is a static site whose engine (Pyodide) it serves itself; once opened, it works offline.
 test.use({ serviceWorkers: 'allow' })
 
-test('the editor and its engine come from this site and work offline once opened', async ({ page, context }) => {
+test('the editor and its engine come from this site and work offline once opened', async ({ page, context, baseURL }) => {
   test.slow()
   const elsewhere: string[] = []
-  context.on('request', r => { if (!r.url().startsWith('http://localhost:5175/') && !r.url().startsWith('data:')) elsewhere.push(r.url()) })
+  context.on('request', r => { if (!r.url().startsWith(baseURL + '/') && !r.url().startsWith('data:')) elsewhere.push(r.url()) })
   await page.goto('/')
   await page.getByRole('button', { name: 'Load the demo' }).click()
   await expect(page.locator('.engine')).toHaveText('Checked', { timeout: 80_000 })

@@ -47,20 +47,24 @@ export function lengthPreview(source: Doc, load: Report['segment_load'] = {}, be
 
   // Re-measure after routing: exit bends and obstacles do not scale linearly.
   for (let pass = 0; pass < 14 && runs.some(misses); pass++) {
+    // A run that misses is stretched about its parent's end, its child and its fold together, so it
+    // spreads no further than its length asks. The fold is where it is now, not in the source: the
+    // parts have been moved and packed since, and stretching about the old place threw it far off.
     const shift = new Map<string, Pos>(), folds = new Map<string, Pos>()
+    const crease = new Map(doc.topology.segments.map(s => [s.id, s.fold]))
     for (const [child, edge] of parent) {
       const [a, b] = edge.between
       const base = shift.get(child === a ? b : a) ?? zero
-      const path = paths.get(edge.id)
+      const path = paths.get(edge.id), fold = crease.get(edge.id)
       let move = base
       if (path && misses(edge)) {
         const start = child === a ? path.b : path.a, end = child === a ? path.a : path.b
         const k = (target(edge) / Math.max(1, path.length) - 1) * (pass < 2 ? 1 : 0.5)
         move = add(base, delta(end, start, k))
-        if (edge.fold) folds.set(edge.id, add(base, delta(edge.fold, start, k)))
+        if (fold) folds.set(edge.id, add(base, delta(fold, start, k)))
       }
       shift.set(child, move)
-      if (edge.fold && !folds.has(edge.id)) folds.set(edge.id, base)
+      if (fold && !folds.has(edge.id)) folds.set(edge.id, base)
     }
     const translate = <T extends { id: string; pos?: Pos }>(item: T) =>
       ({ ...item, pos: add(item.pos ?? zero, shift.get(item.id) ?? zero) })

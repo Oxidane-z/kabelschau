@@ -185,6 +185,24 @@ def test_the_system_graph_holds_the_pin_of_a_shield_end_and_joins_it_to_nothing(
     assert [e["kind"] for e in g["edges"]] == ["wire", "wire"]                      # no edge for the shield
 
 
+def test_confirmations_the_system_view_and_dnp_do_not_make_a_design_format_4():
+    from kabelschau.writer import dump
+    from test_kicad import harness
+    doc = harness()["document"]
+    doc["kabelschau"] = 3
+    doc["system_view"] = {"devices": {"fc": [40, 40]}}
+    doc["confirmations"] = [{"rule": "net-mismatch", "wires": ["W2"], "fingerprint": "0123abcd0123abcd",
+                             "by": "A. Tester", "why": "names differ only", "date": "2026-12-22"}]
+    doc["devices"][0]["interfaces"][0]["dnp"] = {"kicad-pcb": True, "kicad-netlist": False}
+    assert format_version(doc) == 3
+    assert dump(doc).startswith("kabelschau: 3\n")
+    assert "format-version" not in [c for c, _ in codes(Design(doc))]
+    assert format_version({"kabelschau": 2, "system_view": {"connectors": {"X1": [0, 0]}}, "confirmations": []}) == 2
+    # control: one shield end, and it is 4
+    doc["cables"] = [{"id": "C1", "shield": True, "shield_ends": [{"to": "fc-J1.4"}]}]
+    assert format_version(doc) == 4
+
+
 def test_a_shield_end_on_a_pin_not_to_be_connected_is_found_and_named():
     doc = native(shield_ends=[{"to": "A.3"}])
     doc["connectors"][0]["electrical"] = [{"pin": 3, "role": "nc"}]

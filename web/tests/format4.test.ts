@@ -126,7 +126,7 @@ describe('connectors mated with no wire (format 4)', () => {
     expect(d.kabelschau).toBe(4)
     const saved = toYaml(d)
     expect(saved.indexOf('\nwires:')).toBeLessThan(saved.indexOf('\nmates:'))
-    expect(fromYaml(saved).mates).toEqual([{ from: 'P', to: 'S', direction: 'forward', pins: { 1: '2', 2: '1' } }, { from: 'B', to: 'T', direction: 'both' }])
+    expect(fromYaml(saved).mates).toEqual(d.mates)                 // a pin number stays a number, as in a binding
     expect(fromYaml(toYaml(fromYaml(saved)))).toEqual(fromYaml(saved))
     expect(fromDraft(draftOf(d))).toEqual(d)
     expect(fromYaml(archiveFiles([d])[0].text)).toEqual(fromYaml(saved))
@@ -152,5 +152,20 @@ describe('connectors mated with no wire (format 4)', () => {
     expect(none.kabelschau).toBe(2)
     const p = undoDoc(commitDoc(projectOf([['h', d]]), none))
     expect(p.hists.h.doc.mates).toEqual(d.mates)
+  })
+})
+
+describe('what does not make a design format 4', () => {
+  it('confirmations, the System view and a connector not fitted keep the format they are in', () => {
+    const d = fromYaml(text.replace('kabelschau: 4', 'kabelschau: 2').replace(', shield_ends: [{ to: A.3 }]', ''))
+    const boards = normalize({ ...d, kabelschau: 3,
+      devices: [{ id: 'fc', interfaces: [{ id: 'fc-J1', ref: 'J1', dnp: { 'kicad-pcb': true, 'kicad-netlist': false }, pins: [{ pin: '1', net: 'GND' }] }] }],
+      bindings: [{ interface: 'fc-J1', connector: 'A', pins: { 1: 1 } }],
+      system_view: { devices: { fc: [40, 40] } },
+      confirmations: [{ rule: 'net-mismatch', wires: ['W1-1'], fingerprint: '0123abcd0123abcd', by: 'A. Tester', why: 'names differ only', date: '2026-12-22' }] })
+    expect(formatOf(boards)).toBe(3)
+    expect(toYaml(boards).startsWith('kabelschau: 3\n')).toBe(true)
+    expect(formatOf({ ...d, system_view: { connectors: { A: [0, 0] } }, confirmations: [] } as Doc)).toBe(2)
+    expect(formatOf({ ...boards, cables: [{ id: 'W1', shield_ends: [{ to: 'A.3' }] }] })).toBe(4)   // control
   })
 })

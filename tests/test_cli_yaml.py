@@ -138,9 +138,12 @@ x_review:
 
 
 LATER_SECTIONS = """\
-kabelschau: 3
+kabelschau: 4
 wires:
   - {id: W1, from: J1.1, to: J2.1}
+mates:
+  - {from: J2, to: J3, direction: forward, pins: {'1': 2, '2': 1}}
+  - {from: J4, to: J5, direction: both}
 bindings:
   - {interface: fc/J1, connector: J1, pins: {'1': 1}}
 system_view:
@@ -155,14 +158,17 @@ confirmations:
 
 
 def test_the_system_view_and_confirmations_follow_the_bindings_as_in_the_editor():
-    """One line per box of the System view, one per confirmation, after the bindings; web/tests/layout.test.ts
-    holds the editor to the same text."""
+    """One line per box of the System view, one per confirmation, after the bindings; one per mate after
+    the wires and before the bindings; web/tests/layout.test.ts holds the editor to the same text."""
     doc = {"confirmations": [{"rule": "net-mismatch", "wires": ["W1"], "fingerprint": "0123abcd0123abcd",
                               "by": "A. Tester", "why": "names differ only", "date": "2026-12-22"}],
            "system_view": {"devices": {"fc": [40, 40], "sensor": [540, 160]}, "connectors": {"X9": [640, 40]}},
            "bindings": [{"interface": "fc/J1", "connector": "J1", "pins": {"1": 1}}],
-           "wires": [{"id": "W1", "from": "J1.1", "to": "J2.1"}], "kabelschau": 3}
+           "mates": [{"from": "J2", "to": "J3", "direction": "forward", "pins": {"1": 2, "2": 1}},
+                     {"from": "J4", "to": "J5", "direction": "both"}],
+           "wires": [{"id": "W1", "from": "J1.1", "to": "J2.1"}], "kabelschau": 4}
     assert dump(doc) == LATER_SECTIONS
+    assert dump(reader.load(LATER_SECTIONS)) == LATER_SECTIONS       # read and saved again: a pin number stays a number
 
 def test_text_that_looks_like_something_else_stays_text():
     doc = {"kabelschau": 2, "name": "ON",

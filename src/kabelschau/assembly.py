@@ -116,12 +116,27 @@ def summarize(docs: list[dict]) -> dict:
                 missing=sorted(expected - rows.keys()))
 
 
-_COMPARED = ("from", "to", "signal", "color", "awg", "cable", "cut_mm", "route")
+# the cut list's columns a change is looked for in: a wire's ends, size and terminals among them
+_COMPARED = ("from", "to", "signal", "color", "awg", "mm2", "cable", "cut_mm", "route", "from_terminal", "to_terminal")
+
+
+def _same(a, b) -> bool:
+    """Two values of a cut list column, compared as what they mean: numbers as numbers (0.50 is 0.5),
+    text without the spaces around it."""
+    if isinstance(a, (int, float)) and isinstance(b, (int, float)) and not isinstance(a, bool) and not isinstance(b, bool):
+        return round(float(a), 6) == round(float(b), 6)
+    norm = lambda v: v.strip() if isinstance(v, str) else v      # noqa: E731
+    return norm(a) == norm(b)
 
 
 def compare(original: dict, docs: list[dict]) -> dict:
     """What the network projects changed against the whole design they were split from. Wires are
-    matched by network and id, which a split keeps. Networks with no project open are left out."""
+    matched by network and id, which a split keeps. Networks with no project open are left out.
+
+    Each change names its wire and, for one that changed, ``fields`` (the cut list columns that
+    differ) and ``values``, ``[{field, before, after}]`` in the same order: the end, size, terminal
+    at each end, length or route it had and has. The editor and ``kabelschau summary --against``
+    both show this."""
     report = summarize(docs)
     before_design = Design(original)
     owner = {}
@@ -140,12 +155,12 @@ def compare(original: dict, docs: list[dict]) -> dict:
     changes = []
     for key in sorted(before.keys() | after.keys()):
         old, new = before.get(key), after.get(key)
-        fields = [] if old is None or new is None else [f for f in _COMPARED if old[f] != new[f]]
+        fields = [] if old is None or new is None else [f for f in _COMPARED if not _same(old[f], new[f])]
         if old is not None and new is not None and not fields:
             continue
         changes.append({"network": key[0], "wire": key[1],
                         "change": "added" if old is None else "removed" if new is None else "changed",
-                        "fields": fields,
+                        "fields": fields, "values": [{"field": f, "before": old[f], "after": new[f]} for f in fields],
                         "before_mm": None if old is None else old["cut_mm"],
                         "after_mm": None if new is None else new["cut_mm"],
                         "signal": (new or old)["signal"], "from": (new or old)["from"], "to": (new or old)["to"]})

@@ -132,7 +132,9 @@ kabelschau convert examples/move-iiia/cables.yaml --name MOVE-IIIa -o whole.yaml
 kabelschau summary networks -o combined.csv --against whole.yaml
 ```
 
-`--against` lists the wires the network projects have added, removed or changed since the split.
+`--against` lists the wires the network projects have added, removed or changed since the split, and
+for a changed one each field with what it was and is, such as `mm2 0.25 -> 0.5` or
+`to_terminal 503765-0098 -> 503765-0099`.
 **File > Save all harnesses (ZIP)** downloads every design in the editor at once, with the
 projects of an assembly in one folder that `kabelschau summary` reads once unpacked.
 

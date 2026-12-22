@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { type Doc, type Style, center } from './doc'
+import { type Doc, type Style, asFile, center } from './doc'
 import { type Board, type BoardPinState, type Housing, netText } from './BoardHarness'
 import { type EngineIssue, issueText } from './ImportReport'
 import type { Ticket } from './project'
@@ -99,9 +99,8 @@ export function AddBoard({ boards, doc, library, task, resolve, ticket, apply, c
       const styles = housing ? [await resolve(housing)].filter(Boolean) : []
       const end = { board: 0, ref: part.ref, ...(housing ? { housing } : {}),
                     device: existing ? existing.id : newId, ...(existing || !name.trim() ? {} : { name: name.trim() }) }
-      const { extra, ...known } = from.doc
       const spec = { boards: [b], end, to, at: at || to, length_mm: Number(length) > 0 ? Number(length) : undefined, pairs }
-      const r = await task<Added>('kicad', { action: 'add', doc: { ...extra, ...known }, spec, styles })
+      const r = await task<Added>('kicad', { action: 'add', doc: asFile(from.doc), spec, styles })
       if (!current()) return                                    // closed, or added again, since
       if (!r.document || !r.added) { setError(r.issues.filter(i => i.level === 'error').map(issueText).join(' ') || 'The board could not be added.'); return }
       const next = placeAdded(r.document, r.added.connector, at || to, from.doc)

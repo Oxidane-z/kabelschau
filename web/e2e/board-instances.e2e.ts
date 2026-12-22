@@ -76,7 +76,8 @@ test('one connector at both ends: two boards of one design, never one', async ({
 // used twice. A design that recorded J1 by its uuid alone cannot tell which it is now.
 const SYMBOL = 'f0c00000-0000-4000-8000-000000000001'
 function twinSheets() {
-  let text = readFileSync(fixture('fc.kicad_pcb'), 'utf-8')
+  // a Windows checkout may have the fixture with CRLF line ends
+  let text = readFileSync(fixture('fc.kicad_pcb'), 'utf-8').replace(/\r\n/g, '\n')
   for (const [n, sheet, name] of [['1', 'a0000000-0000-4000-8000-00000000000a', 'Port A'], ['2', 'b0000000-0000-4000-8000-00000000000b', 'Port B']]) {
     const before = `(path "/f0c00000-0000-4000-8000-00000000000${n}")\n\t\t(sheetname "/")`
     expect(text).toContain(before)

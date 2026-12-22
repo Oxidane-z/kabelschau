@@ -25,6 +25,7 @@ from __future__ import annotations
 import re
 
 from . import sexpr
+from .erc import ATTRIBUTES
 from .rules import dnp_state
 
 TESTED = {"20241229": "KiCad 9", "20260206": "KiCad 10"}       # .kicad_pcb versions read in tests
@@ -1380,6 +1381,23 @@ def _changes(did, itf, part, row, binding, on, tests, design, library, board) ->
     return out
 
 
+def carry(before: dict, pin: str, fresh: dict) -> dict:
+    """The record of ``pin`` as the board has it now (``fresh``), with what a person declared about the
+    pin (erc.ATTRIBUTES) kept from the record it replaces (``before``, the interface's pins by number):
+    from the same pin while its net is the same, else from the pins that were on its net before, when
+    they all said the same (a net that moved to another pin takes what was said about it along); else
+    nothing, and the rules say the pin is not declared."""
+    said = lambda p: {k: p[k] for k in ATTRIBUTES if k in p}           # noqa: E731
+    out, old, net = dict(fresh), before.get(pin), fresh.get("net")
+    if old is not None and old.get("net") == net and not old.get("nets") and not fresh.get("nets"):
+        out.update(said(old))
+    elif net:
+        was = [said(p) for p in before.values() if p.get("net") == net]
+        if was and all(w == was[0] for w in was):
+            out.update(was[0])
+    return out
+
+
 def apply_update(doc: dict, boards: list, links: dict = None, decisions: dict = None, styles: list = (),
                  token: str = None) -> dict:
     """``{format, document, applied, kept, issues}``: the design with the chosen changes of
@@ -1496,12 +1514,16 @@ def _apply(doc: dict, cmp: dict, boards: list, decisions: dict, design=None) -> 
             if was:
                 pin["was"] = was
         elif ch["kind"] in ("moved", "net", "pin-new"):
+            before = {k: dict(v) for k, v in pins.items()}              # as recorded, for what was declared
             for r in ch["pins"]:
                 if ch["kind"] == "pin-new" or r["pin"] not in pins:
-                    pins[r["pin"]] = dict(fresh[r["pin"]])
+                    pins[r["pin"]] = carry(before, r["pin"], fresh[r["pin"]])
                 else:                                       # the net only: a new function or type is a change of its own
                     for k in ("net", "nc", "nets"):
                         _put(pins[r["pin"]], k, fresh[r["pin"]].get(k))
+                    said = carry(before, r["pin"], fresh[r["pin"]])         # what a person declared goes with the net
+                    for k in ATTRIBUTES:
+                        _put(pins[r["pin"]], k, said.get(k))
             itf["pins"] = [pins[k] for k in sorted(pins, key=_natural)]
             if ch["kind"] == "pin-new" and binding is not None and r["pin"].isdigit():
                 n, used = int(r["pin"]), {design.cavity(ch["connector"], v) for v in (binding.get("pins") or {}).values()}

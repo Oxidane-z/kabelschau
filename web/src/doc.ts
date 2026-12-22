@@ -664,39 +664,166 @@ export function mappingOf(doc: Doc, a: string, b: string): string | null {
   return 'other'
 }
 
-/** Wire connector `a` to connector `b` pin by pin: straight (1-1, 2-2, ...) or reversed (1-N, 2-(N-1),
- *  ...), over as many pins as the smaller one has. This is how the two are wired afterwards: wires
- *  already running between them are replaced, each new wire keeping the signal, colour and gauge its
- *  pin of `a` had. Returns the new document, the wires added, and the wires taken away. */
-export function mapPins(doc: Doc, a: string, b: string, mode: Mapping): [Doc, number, number] {
+/** One end of a wire that rewiring moves to another pin of the same connector. */
+export interface Moved { wire: string; end: 'from' | 'to'; was: string; now: string }
+/** What wiring `a` to `b` with a mapping does, worked out in full before it is made (see `rewire`). */
+export interface Rewiring {
+  /** `add`: nothing ran between the two; `remap`: only ends at `b` move; `regenerate`: anything more */
+  kind: 'add' | 'remap' | 'regenerate'
+  /** the design afterwards */
+  doc: Doc
+  moved: Moved[]
+  added: Wire[]
+  removed: Wire[]
+  /** a field of a kept wire that changes, other than the end that moves */
+  changed: { wire: string; field: string; was: unknown; now: unknown }[]
+  /** what goes with the wires taken away */
+  gone: { splices: string[]; cables: string[]; labels: string[] }
+  /** what is not certain, each as a sentence to read before applying */
+  doubts: string[]
+}
+
+/** The end of a wire at connector `a`, and its other end. */
+const endAt = (w: Wire, a: string): 'from' | 'to' => (pinConnector(w.from) === a ? 'from' : 'to')
+const otherEnd = (e: 'from' | 'to'): 'from' | 'to' => (e === 'from' ? 'to' : 'from')
+const listed = (ids: string[]) => ids.length > 1 ? `${ids.slice(0, -1).join(', ')} and ${ids[ids.length - 1]}` : ids[0]
+
+/** The pins of `a` a mapping wires, each with its pin of `b`, in order. */
+function pinPairs(doc: Doc, a: string, b: string, mode: Mapping): [string, string][] {
   const ca = doc.connectors.find(c => c.id === a), cb = doc.connectors.find(c => c.id === b)
-  if (!ca || !cb || a === b) return [doc, 0, 0]
+  if (!ca || !cb || a === b) return []
   const n = Math.min(pinCount(doc, ca), pinCount(doc, cb))
-  // what goes: the wires between the two, and the shield joints a cable of pairs put at them
-  const joints = doc.splices.filter(s => s.shield && (s.at === a || s.at === b)).map(s => s.id)
-  const old = doc.wires.filter(w => wiresBetween(doc, a, b).includes(w) || joints.includes(w.from) || joints.includes(w.to))
-  const was = new Map(old.filter(w => pinConnector(w.from) === a || pinConnector(w.to) === a).map(w => [pinConnector(w.from) === a ? w.from : w.to, w]))
-  const wires = doc.wires.filter(w => !old.includes(w))
-  let next: Doc = { ...doc, wires, splices: doc.splices.filter(s => !joints.includes(s.id)),
-    cables: doc.cables?.filter(c => wires.some(w => w.cable === c.id) || !old.some(w => w.cable === c.id)) }
-  let added = 0
-  const join = (from: string, to: string, extra: Partial<Wire> = {}) => {
-    const [d, id] = addWire(next, from, to)
-    const { signal, color, awg } = was.get(from) ?? {}
-    const kept = Object.fromEntries(Object.entries({ signal, color, awg, ...extra }).filter(([, v]) => v != null))
-    next = { ...d, wires: d.wires.map(w => (w.id === id ? { ...w, ...kept } : w)) }
-    added++
-  }
-  if (mode.pairs) {
-    for (const pair of mode.pairs) {
-      const cable = nextId('C', (next.cables ?? []).map(c => c.id))
-      next = { ...next, cables: [...(next.cables ?? []), { id: cable, type: mode.cable ?? 'shielded pair', shield: true, pair: true }] }
-      for (const i of pair) { const far = mode.to(i, n); if (far) join(`${a}.${i}`, `${b}.${far}`, { cable }) }
-    }
-  } else {
-    for (let i = 1; i <= n; i++) { const far = mode.to(i, n); if (far) join(`${a}.${i}`, `${b}.${far}`) }
-  }
+  return (mode.pairs?.flat() ?? Array.from({ length: n }, (_, k) => k + 1))
+    .flatMap(i => { const far = mode.to(i, n); return far ? [[String(i), String(far)] as [string, string]] : [] })
+}
+
+/** The shield joints of a cable of shielded pairs between `a` and `b`, as `rewire` makes them: a
+ *  shield splice at each end, joined by a wire, each joined to shield pins of its connector. `own`
+ *  if no other wire touches either joint; `pins` are the shield pins at `a` and at `b`. */
+function shieldLinks(doc: Doc, a: string, b: string) {
+  const at = (c: string) => doc.splices.filter(s => s.shield && s.at === c).map(s => s.id)
+  const ja = at(a), jb = at(b)
+  return ja.flatMap(x => jb.flatMap(y => {
+    const link = doc.wires.filter(w => (w.from === x && w.to === y) || (w.from === y && w.to === x))
+    if (!link.length) return []
+    const touching = doc.wires.filter(w => [x, y].includes(w.from) || [x, y].includes(w.to))
+    const pinsOf = (j: string, c: string) => touching.filter(w => (w.from === j || w.to === j) && pinConnector(w.from === j ? w.to : w.from) === c)
+    const mine = [...link, ...pinsOf(x, a), ...pinsOf(y, b)]
+    const pins = (j: string, c: string) => pinsOf(j, c).map(w => pinName(w.from === j ? w.to : w.from)).sort()
+    return [{ a: x, b: y, own: touching.every(w => mine.includes(w)), others: touching.filter(w => !mine.includes(w)), pins: [pins(x, a), pins(y, b)] }]
+  }))
+}
+
+/** Change only which pins of `b` the wires from `a` arrive at, as a mapping says: each wire between
+ *  the two keeps its id and everything it carries (size, cable, core, route, extra length, terminals,
+ *  labels), and only its end at `b` moves, whichever way the wire was recorded. Null when that is not
+ *  all the mapping asks for: a pin it wires has no wire or more than one, a wire is on a pin it does
+ *  not wire, or a cable of pairs or its shield would have to be made again. */
+export function remapPins(doc: Doc, a: string, b: string, mode: Mapping): Rewiring | null {
+  const pairs = pinPairs(doc, a, b, mode), ws = wiresBetween(doc, a, b)
+  if (!ws.length || ws.length !== pairs.length) return null
+  const byPin = new Map(ws.map(w => [pinName(w[endAt(w, a)]), w]))
+  if (byPin.size !== ws.length || pairs.some(([p]) => !byPin.has(p))) return null
+  if (mode.pairs?.some(pair => {
+    const cables = new Set(pair.map(i => byPin.get(String(i))?.cable))
+    const [c] = cables
+    return cables.size !== 1 || !c || doc.wires.some(w => w.cable === c && !pair.some(i => byPin.get(String(i)) === w))
+  })) return null
   if (mode.shield?.length) {
+    const want = mode.shield.map(String).sort().join()
+    if (!shieldLinks(doc, a, b).some(l => l.own && l.pins.every(p => p.join() === want))) return null
+  }
+  const target = new Map(pairs), moved: Moved[] = []
+  const wires = doc.wires.map(w => {
+    if (!ws.includes(w)) return w
+    const end = otherEnd(endAt(w, a)), now = `${b}.${target.get(pinName(w[endAt(w, a)]))}`
+    if (w[end] === now) return w
+    moved.push({ wire: w.id, end, was: w[end], now })
+    return { ...w, [end]: now }
+  })
+  const next = moved.length ? { ...doc, wires } : doc
+  return { kind: 'remap', doc: next, moved, added: [], removed: [], changed: [], gone: { splices: [], cables: [], labels: [] },
+    doubts: shared(next, moved.map(m => m.now), ws) }
+}
+
+/** For each of `pins`, a sentence if wires other than `mine` are on it too. */
+function shared(doc: Doc, pins: string[], mine: Wire[]): string[] {
+  return [...new Set(pins)].filter(p => p.includes('.')).flatMap(p => {
+    const others = doc.wires.filter(w => (w.from === p || w.to === p) && !mine.some(m => m.id === w.id)).map(w => w.id)
+    return others.length ? [`${p} also has ${listed(others)}: the wires there would share a terminal.`] : []
+  })
+}
+
+/** Wire connector `a` to connector `b` pin by pin with a mapping: straight (1-1, 2-2, ...), reversed
+ *  (1-N, 2-(N-1), ...), over as many pins as the smaller one has, or a finished cable's own wiring.
+ *  This is how the two are wired afterwards. Where only pins of `b` change, that is all it does (see
+ *  `remapPins`). Otherwise the wiring is made again, and what it adds, takes away and changes is
+ *  listed: each pin of `a` keeps the wire it had to `b` (the first, if it had several) with its end
+ *  at `b` moved; a pin with none gets a new one; wires on pins the mapping does not wire go, with
+ *  their labels and any cable left without wires. A cable of shielded pairs keeps its own shield
+ *  joints if they still fit; only joints no other wire uses are taken away and made again. Shield
+ *  splices of any other cable are never touched. */
+export function rewire(doc: Doc, a: string, b: string, mode: Mapping): Rewiring {
+  const nothing: Rewiring = { kind: 'add', doc, moved: [], added: [], removed: [], changed: [], gone: { splices: [], cables: [], labels: [] }, doubts: [] }
+  const pairs = pinPairs(doc, a, b, mode)
+  if (!pairs.length) return nothing
+  const only = remapPins(doc, a, b, mode)
+  if (only) return only
+  const ws = wiresBetween(doc, a, b), target = new Map(pairs), doubts: string[] = []
+  const byPin = new Map<string, Wire[]>()
+  for (const w of ws) { const p = pinName(w[endAt(w, a)]); byPin.set(p, [...byPin.get(p) ?? [], w]) }
+  const kept = new Map<string, Wire>(), removed: Wire[] = []
+  for (const [pin, list] of byPin) {
+    if (!target.has(pin)) { removed.push(...list); continue }
+    kept.set(pin, list[0])
+    if (list.length > 1) {
+      removed.push(...list.slice(1))
+      doubts.push(`${a}.${pin} has ${list.length} wires to ${b}: ${list[0].id} stays and ${listed(list.slice(1).map(w => w.id))} ${list.length > 2 ? 'are' : 'is'} taken away.`)
+    }
+  }
+  // shield joints: kept if they still fit, made again if only this cable used them, else left alone
+  const links = mode.shield?.length ? shieldLinks(doc, a, b) : []
+  const want = mode.shield?.map(String).sort().join()
+  const fits = links.find(l => l.own && l.pins.every(p => p.join() === want))
+  const sharedLinks = fits ? [] : links.filter(l => !l.own)
+  const stale = fits || sharedLinks.length ? [] : links.filter(l => l.own)
+  const staleJoints = stale.flatMap(l => [l.a, l.b])
+  removed.push(...doc.wires.filter(w => staleJoints.includes(w.from) || staleJoints.includes(w.to)))
+  for (const l of sharedLinks) doubts.push(`The shield joints ${l.a} at ${a} and ${l.b} at ${b} are also used by ${listed(l.others.map(w => w.id))}: they are kept as they are.`)
+
+  const moved: Moved[] = [], changed: Rewiring['changed'] = [], added: string[] = []
+  let next: Doc = { ...doc, splices: doc.splices.filter(s => !staleJoints.includes(s.id)),
+    wires: doc.wires.filter(w => !removed.includes(w)).map(w => {
+      const pin = ws.includes(w) ? pinName(w[endAt(w, a)]) : null
+      if (pin == null || kept.get(pin) !== w) return w
+      const end = otherEnd(endAt(w, a)), now = `${b}.${target.get(pin)}`
+      if (w[end] === now) return w
+      moved.push({ wire: w.id, end, was: w[end], now })
+      return { ...w, [end]: now }
+    }) }
+  const gone = { splices: staleJoints, labels: (doc.labels ?? []).filter(l => removed.some(w => l.where === `${w.id}.from` || l.where === `${w.id}.to`)).map(l => l.id), cables: [] as string[] }
+  if (gone.labels.length) next = withLabels(next, (next.labels ?? []).filter(l => !gone.labels.includes(l.id)))
+  // new wires never take the id of one taken away, so that nothing still naming it finds them
+  const taken = new Set(doc.wires.map(w => w.id))
+  const join = (from: string, to: string, p: Partial<Wire> = {}): string => {
+    const [d, id] = addWire(next, from, to)
+    const fresh = taken.has(id) ? nextId('W', [...taken, ...d.wires.map(w => w.id)]) : id
+    next = { ...d, wires: d.wires.map(x => (x.id === id ? { ...x, ...p, id: fresh } : x)) }
+    added.push(fresh)
+    return fresh
+  }
+  const pinWire = new Map(pairs.map(([p, q]) => [p, kept.get(p)?.id ?? join(`${a}.${p}`, `${b}.${q}`)]))
+  // each pair of a cable of pairs is a cable of its own: kept if its wires already are one, else a new one
+  for (const pair of mode.pairs ?? []) {
+    const ids = pair.flatMap(i => pinWire.get(String(i)) ?? [])
+    const mine = next.wires.filter(w => ids.includes(w.id)), cables = new Set(mine.map(w => w.cable)), [c] = cables
+    if (cables.size === 1 && c && !next.wires.some(w => w.cable === c && !ids.includes(w.id))) continue
+    const cable = nextId('C', (next.cables ?? []).map(x => x.id))
+    next = { ...next, cables: [...(next.cables ?? []), { id: cable, type: mode.cable ?? 'shielded pair', shield: true, pair: true }],
+      wires: next.wires.map(w => (ids.includes(w.id) ? { ...w, cable } : w)) }
+    for (const w of mine) if (!added.includes(w.id)) changed.push({ wire: w.id, field: 'cable', was: w.cable, now: cable })
+  }
+  if (mode.shield?.length && !fits && !sharedLinks.length) {
     // the pairs' shields are one conductor from end to end: at each end every shield pin joins it
     const ends = [a, b].map(at => {
       const [d, id] = addSplice(next, at)
@@ -706,7 +833,20 @@ export function mapPins(doc: Doc, a: string, b: string, mode: Mapping): [Doc, nu
     })
     join(ends[0], ends[1], { signal: 'GND' })
   }
-  return [next, added, old.length]
+  if (doc.cables) {
+    // a cable whose wires have all gone, or gone into a cable of their own, goes too
+    gone.cables = doc.cables.filter(c => doc.wires.some(w => w.cable === c.id) && !next.wires.some(w => w.cable === c.id)).map(c => c.id)
+    next = { ...next, cables: (next.cables ?? []).filter(c => !gone.cables.includes(c.id)) }
+  }
+  const made = next.wires.filter(w => added.includes(w.id))
+  doubts.push(...shared(next, [...moved.map(m => m.now), ...made.flatMap(w => [w.from, w.to])], [...kept.values(), ...made]))
+  return { kind: ws.length || removed.length ? 'regenerate' : 'add', doc: next, moved, added: made, removed, changed, gone, doubts }
+}
+
+/** `rewire`, as the new document, the number of wires added and the number taken away. */
+export function mapPins(doc: Doc, a: string, b: string, mode: Mapping): [Doc, number, number] {
+  const r = rewire(doc, a, b, mode)
+  return [r.doc, r.added.length, r.removed.length]
 }
 
 /** The wires that go with this one as a differential pair (the other cores of its cable, if the cable is marked a pair). */

@@ -294,8 +294,10 @@ describe('wiring one connector to another', () => {
     let [d, added, removed] = mapPins(d0, a, b, STRAIGHT)
     expect([added, removed, mappingOf(d, a, b)]).toEqual([4, 0, 'straight'])
     d = { ...d, wires: d.wires.map(w => (w.from === `${a}.2` ? { ...w, signal: 'SDA', color: 'BU' } : w)) }
-    ;[d, added, removed] = mapPins(d, a, b, REVERSED)
-    expect([added, removed, d.wires.length, mappingOf(d, a, b)]).toEqual([4, 4, 4, 'reversed'])
+    const ids = d.wires.map(w => w.id)
+    ;[d, added, removed] = mapPins(d, a, b, REVERSED)                  // the same wires, their far ends moved
+    expect([added, removed, d.wires.length, mappingOf(d, a, b)]).toEqual([0, 0, 4, 'reversed'])
+    expect(d.wires.map(w => w.id)).toEqual(ids)
     expect(d.wires.find(w => w.from === `${a}.2`)).toMatchObject({ to: `${b}.3`, signal: 'SDA', color: 'BU' })
   })
   it("offers a finished cable's own wirings between its two ends", () => {

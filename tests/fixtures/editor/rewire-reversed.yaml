@@ -1,0 +1,29 @@
+# rewire-forward.yaml with the wires A to B recorded the other way, from B to A: the same harness.
+# Each end keeps its own terminal and label, so the terminal and label fields of W1 and W2 swap.
+kabelschau: 2
+name: Rewire reversed
+connectors:
+  - { id: A, pincount: 4, pos: [0, 0], exit: right }
+  - { id: B, pincount: 2, pos: [420, -140], exit: left }
+  - { id: C, pincount: 2, pos: [420, 160], exit: left }
+topology:
+  nodes: [{ id: N1, pos: [220, 20] }]
+  segments:
+    - { id: S1, between: [A, N1], length_mm: 100 }
+    - { id: S2, between: [N1, B], length_mm: 150 }
+    - { id: S3, between: [N1, C], length_mm: 120 }
+splices:
+  - { id: SP1, at: A, label: shield, shield: true }
+cables:
+  - { id: C1, type: "2-core 0.50 mm²", maker: Lapp, part: "0034302" }
+  - { id: C2, type: 1-core shielded, shield: true }
+wires:
+  - { id: W1, from: B.1, to: A.1, signal: PWR, color: RD, mm2: 0.5, cable: C1, core: 1, from_terminal: T-B1, to_terminal: T-A1, via: [S2, S1], extra_mm: 20 }
+  - { id: W2, from: B.2, to: A.2, signal: RTN, color: BK, mm2: 0.5, cable: C1, core: 2, from_terminal: T-B2, to_terminal: T-A2, via: [S2, S1], extra_mm: 20 }
+  - { id: W3, from: A.3, to: C.1, signal: SIG, color: WH, mm2: 0.25, cable: C2, core: 1 }
+  - { id: W4, from: A.4, to: SP1, signal: GND, color: GN, mm2: 0.25 }
+  - { id: W5, from: SP1, to: C.2, signal: GND, color: GN, mm2: 0.25, cable: C2, core: s }
+labels:
+  - { id: L1, text: "{wire} {here}", where: W1.to }
+  - { id: L2, text: "{wire} {here}", where: W2.from }
+  - { id: L3, text: "{segment}", where: S2, kind: sleeve }

@@ -94,8 +94,12 @@ part numbers and terminals (see [tools/connectors](tools/connectors/README.md)).
 own models, with a photo or render on which each pin is marked, keep them in a library that every
 design in the browser shares, and export the library to a file.
 
-**Wiring.** Drag pin to pin, or wire two connectors 1 to 1 or 1 to N in one step. Moving or
-rotating a connector changes the picture only: lengths are the ones you enter on the segments.
+**Wiring.** Drag pin to pin, or wire two connectors 1 to 1 or 1 to N in one step. Rewiring two
+connectors that are wired already shows what changes before it is made. Where only the pins at the
+far end change, each wire keeps its id, size, cable, core, route, terminals and labels; anything
+more (wires added or taken away, a cable of pairs made again) is listed wire by wire, and a shield
+joint another cable also uses is never taken away. Moving or rotating a connector changes the
+picture only: lengths are the ones you enter on the segments.
 
 **Folds.** A run can be folded over as a flat cable is. Drag a fold by its diamond, hold `Alt` to
 override the clearance to housings, double-click the diamond to place it again.

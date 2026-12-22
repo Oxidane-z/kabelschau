@@ -257,3 +257,23 @@ def test_issue_shape():
     for r in (written(design(labels=[{"id": "L1", "text": "x", "where": "S1"}])), export_wireviz({})):
         for i in r["issues"]:
             assert set(i) == {"level", "code", "where", "message", "refs"} and i["level"] in ("error", "warning")
+
+
+def test_strict_writes_a_copy_only_when_it_loses_nothing():
+    plain = design()
+    assert export_wireviz(plain, strict=True)["text"] == written(plain)["text"]
+    covered = design(topology={"segments": [{"id": "S1", "between": ["A", "B"], "length_mm": 500, "covering": "sleeve"}]})
+    loose, strict = written(covered), export_wireviz(covered, strict=True)
+    assert [i["code"] for i in loose["issues"]] == ["not-written"]
+    assert strict["text"] is None and strict["data"] is None and not strict["complete"]
+    error = strict["issues"][-1]
+    assert error["code"] == "not-equivalent" and "not-written (topology.segments.covering)" in error["message"]
+
+
+def test_a_cable_type_that_only_says_what_wireviz_says_is_not_written_twice():
+    cable = [{"id": "C1", "type": "Cable, 2 x 24 AWG"}]
+    wires = [dict(w, cable="C1") for w in design()["wires"]]
+    assert "type" not in written(design(cables=cable, wires=wires))["data"]["cables"]["C1"]
+    # control: any other type is written as it is
+    own = [{"id": "C1", "type": "LiYY 2 x 0.25"}]
+    assert written(design(cables=own, wires=wires))["data"]["cables"]["C1"]["type"] == "LiYY 2 x 0.25"

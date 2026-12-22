@@ -8,14 +8,19 @@ Runs only where both are at hand, so that no WireViz file (GPL) is kept in this 
 
 For every file, Kabelschau either imports exactly the connections WireViz reads (each wire: its
 cable and core, and the connector and pin at each end; each shield connected at one end only: its
-cable, and the connector and pin of that end) or refuses the file for a reason listed below.
+cable, and the connector and pin of that end; each mate, pin to pin or as a whole, and its
+direction) or refuses the file for a reason listed below.
 
 The other way, every design Kabelschau writes as WireViz (each of those it imports, and its own
-examples) is read by WireViz with exactly the design's connections.
+examples) is read by WireViz with exactly the design's connections and mates. And each file read and
+written again is read by WireViz with every record of the file (`records`) the same, but for what
+CHANGED lists, which the import names in a warning: so each of the 24 is either refused, written back
+the same, or opened with what it leaves out said (a preview of it, not a copy).
 """
 import contextlib
 import io
 import os
+from collections import Counter
 from pathlib import Path
 
 import pytest
@@ -79,6 +84,87 @@ def mates(doc: dict) -> set:
         else:
             out.add((m["from"], None, m["to"], None, way))
     return out
+
+
+_LENGTH_MM = {"m": 1000, "cm": 10, "mm": 1, "in": 25.4, "ft": 304.8}
+
+
+def records(h) -> dict:
+    """What a WireViz harness says that a copy of it must say again, record by record: each
+    connection (cable, core, and the connector and pin at each end or its one end), each mate, each
+    connector's pins and what it is (type and subtype, maker, part), each cable's wire count, bundle or
+    not, shield, gauge, length (in mm), colours and what it is, and the other materials of WireViz's
+    own bill of materials (additional components and items, with their quantities)."""
+    from wireviz.wv_bom import generate_bom
+    cables = h.cables.items()
+    return {
+        "connections": sorted((cid, str(k.via_port), str(k.from_name), str(k.from_pin), str(k.to_name), str(k.to_pin))
+                              for cid, c in cables for k in c.connections),
+        "mates": sorted(wireviz_mates(h), key=str),
+        "connectors": sorted((cid, c.pincount, tuple(str(p) for p in c.pins), ", ".join(x for x in (c.type, c.subtype) if x),
+                              str(c.manufacturer or ""), str(c.mpn or "")) for cid, c in h.connectors.items()),
+        "cables": sorted((cid, c.wirecount, c.category or "", bool(c.shield)) for cid, c in cables),
+        "gauge": sorted((cid, None if c.gauge in (None, "") else float(c.gauge), c.gauge_unit) for cid, c in cables),
+        "length": sorted((cid, round(float(c.length or 0) * _LENGTH_MM.get(c.length_unit or "m", 1000), 3)) for cid, c in cables),
+        "colors": sorted((cid, tuple(c.colors)) for cid, c in cables),
+        "cable-parts": sorted((cid, str(c.type or ""), str(c.manufacturer or ""), str(c.mpn or "")) for cid, c in cables),
+        "materials": sorted((e["description"], e.get("qty"), e.get("unit"), str(e.get("mpn") or ""), str(e.get("manufacturer") or ""))
+                            for e in generate_bom(h) if not e["description"].startswith(("Connector", "Cable", "Wire"))),
+    }
+
+
+# What a file read and written again does not say again, by record, with the code of the import
+# warning that names it. Every other file is read by WireViz from its copy with every record the same.
+CHANGED = {
+    "ex05.yml": {"cable-parts": "not-kept"},        # the type (I2C) of the wires of bundles W1 and W2
+    "ex09.yml": {"connectors": "pins"},             # X1 lists 13 of its 25 pins, out of order: written as 1 to 25
+    "tutorial08.yml": {"cable-parts": "not-kept"},  # the maker and part of each wire of bundle W2
+}
+
+
+def outcome(path: Path) -> tuple:
+    """``(refused | same | preview, the records that differ, the import's and the copy's issues)``."""
+    text = path.read_text(encoding="utf-8")
+    r = import_wireviz(text, path.stem)
+    if r["document"] is None:
+        return "refused", set(), r["issues"]
+    copy = export_wireviz(r["document"])
+    before, after = records(harness(text, path.parent)), records(harness(copy["text"], path.parent))
+    changed = {k for k in before if before[k] != after[k]}
+    return "preview" if changed else "same", changed, r["issues"] + copy["issues"]
+
+
+@pytest.mark.parametrize("path", FILES, ids=lambda p: p.name)
+def test_a_copy_says_again_what_the_file_says_or_the_import_names_what_it_leaves_out(path):
+    kind, changed, issues = outcome(path)
+    if path.name in REFUSED:
+        assert kind == "refused"
+        return
+    assert changed == set(CHANGED.get(path.name, {}))
+    assert set(CHANGED.get(path.name, {}).values()) <= {i["code"] for i in issues}
+
+
+def test_how_the_24_files_fare():
+    kinds = {p.name: outcome(p)[0] for p in FILES}
+    assert Counter(kinds.values()) == {"same": 18, "preview": 3, "refused": 3}
+    assert sorted(n for n, k in kinds.items() if k == "preview") == sorted(CHANGED)
+    assert sorted(n for n, k in kinds.items() if k == "refused") == sorted(REFUSED)
+    strict = [p.name for p in FILES if p.name not in REFUSED and export_wireviz(
+        import_wireviz(p.read_text(encoding="utf-8"), p.stem)["document"], strict=True)["text"] is None]
+    assert strict == ["ex13.yml", "ex14.yml"]          # a cable with no length; a signal not its pin's label
+
+
+@pytest.mark.parametrize("path", [p for p in FILES if p.name not in REFUSED], ids=lambda p: p.name)
+def test_strict_writes_only_a_copy_that_loses_nothing_and_names_what_it_would(path):
+    doc = import_wireviz(path.read_text(encoding="utf-8"), path.stem)["document"]
+    loose, strict = export_wireviz(doc), export_wireviz(doc, strict=True)
+    if loose["issues"]:
+        assert strict["text"] is None
+        error, = [i for i in strict["issues"] if i["level"] == "error"]
+        assert error["code"] == "not-equivalent"
+        assert all("%s (" % i["code"] in error["message"] for i in loose["issues"])
+    else:
+        assert strict["text"] == loose["text"]
 
 
 def test_the_examples_are_all_there():

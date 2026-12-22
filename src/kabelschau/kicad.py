@@ -1153,7 +1153,8 @@ def _affected(doc, design, out, boards, tests) -> None:
 
 def _changes(did, itf, part, row, binding, on, tests, design, library, board) -> list:
     iid, conn = row["interface"], row["connector"]
-    bmap = {str(k): str(v) for k, v in ((binding or {}).get("pins") or {}).items()}
+    # harness pins as cavities (Design.cavity), as the wire ends in `on` and the tests are
+    bmap = {str(k): design.cavity(conn, v) for k, v in ((binding or {}).get("pins") or {}).items()}
     name = itf.get("ref") or iid
 
     def touched(pins):
@@ -1372,19 +1373,19 @@ def _apply(doc: dict, cmp: dict, boards: list, decisions: dict, design=None) -> 
                 pins[r["pin"]] = dict(fresh[r["pin"]])
             itf["pins"] = [pins[k] for k in sorted(pins, key=_natural)]
             if ch["kind"] == "pin-new" and binding is not None and r["pin"].isdigit():
-                n, used = int(r["pin"]), {str(v) for v in (binding.get("pins") or {}).values()}
+                n, used = int(r["pin"]), {design.cavity(ch["connector"], v) for v in (binding.get("pins") or {}).values()}
                 if n <= (design.pincount(ch["connector"]) or 0) and str(n) not in used:
                     binding.setdefault("pins", {})[r["pin"]] = n
             if choice == FOLLOW:
-                bmap = {str(k): str(v) for k, v in (binding.get("pins") or {}).items()}
+                bmap = {str(k): design.cavity(ch["connector"], v) for k, v in (binding.get("pins") or {}).items()}
                 moves = {bmap[m["from"]]: bmap[m["to"]] for m in ch["moves"]}
                 for w in wires:
                     for end in ("from", "to"):
                         raw = w.get(end)
                         if isinstance(raw, str) and "." in raw and raw not in design.splices:
                             cid, pin = raw.rsplit(".", 1)
-                            if cid == ch["connector"] and pin in moves:
-                                w[end] = "%s.%s" % (cid, moves[pin])
+                            if cid == ch["connector"] and design.cavity(cid, pin) in moves:
+                                w[end] = "%s.%s" % (cid, moves[design.cavity(cid, pin)])
         elif ch["kind"] == "pin-gone":
             pin = ch["pins"][0]["pin"]
             itf["pins"] = [p for p in itf.get("pins") or [] if str(p.get("pin")) != pin]

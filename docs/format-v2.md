@@ -331,6 +331,10 @@ files disagree on it, when no wire ends on it (with a wire, the checks below rep
 
 ### What a net is given as, and whether that agrees
 
+Names are hints. A net each of whose pins has a declared role (see
+[Electrical rules](#electrical-rules-what-each-pin-is-declared-as)) is judged by what is declared, and
+nothing in this section is reported on it. On any other net:
+
 Each net of the harness (the pins and splices its wires join) that meets a board pin is given names:
 by the board, the net of each board pin it meets as the interface recorded it, and by the harness,
 the `signal` of each of its wires. A board pin is found from a wire end along the binding of its
@@ -418,9 +422,12 @@ and refuses `cannot-confirm`, `no-such-finding` and `bad-confirmation`.
 
 ### Ready to be made
 
-A design may be made when it has no error of its own (the checks above), no `power-conflict` or
-`dnp-wired`, and no `net-mismatch`, `dnp-conflict`, `pin-type-changed` or `mating-unverified` left
-unconfirmed. Until then, every manufacturing output refuses with the same
+A design may be made when it has no error of its own (the checks above), no finding of a rule that
+blocks (`power-conflict`, `dnp-wired`, and the electrical rules marked block below), and no finding of
+a rule for review (`net-mismatch`, `dnp-conflict`, `pin-type-changed`, `mating-unverified`,
+`domain-mismatch`, `declared-vs-board`) left unconfirmed. A net with not enough data does not stop it:
+it is not verified, and `kabelschau check` and Problems say so. Until then, every manufacturing output
+refuses with the same
 sentence, from the engine (`Design.release()`: `{formal, blocking, review, confirmed, void, summary,
 message}`), such as "Not for manufacture: fix the wiring of W1 and W4 (power-conflict, which cannot
 be confirmed); confirm or fix W2 (net-mismatch)." Refused, nothing is written:
@@ -434,8 +441,10 @@ be confirmed); confirm or fix W2 (net-mismatch)." Refused, nothing is written:
 | The design itself (Save, Save all, the YAML) | always saved, with its confirmations |
 | A WireViz copy | refused while the design has errors, a `power-conflict` among them |
 
-`kabelschau check` lists what is confirmed, by whom and why, and ends with the same sentence, or
-"Ready for manufacture as far as the checks can tell."
+`kabelschau check` prints each finding with its rule (`… (rule over-voltage)`), lists what is
+confirmed, by whom and why, each net with not enough data and what it needs, how many nets the
+electrical rules verified (`electrical rules: 4 net(s): 3 verified, 1 error`), and ends with the same
+sentence, or "Ready for manufacture as far as the checks can tell."
 
 A split into network projects keeps each binding with its connector and each device with the
 interfaces bound in that project; a device bound in none stays in every project. A WireViz copy
@@ -488,6 +497,77 @@ system_view:
   devices: { fc: [40, 120], sensor: [360, 40], sensor-2: [360, 220] }
   connectors: { X3: [200, 320] }
 ```
+
+### Electrical rules: what each pin is declared as
+
+What a pin is, the voltages it puts on its net or is rated for, its supply domain, how it drives, and
+the differential pair it is half of are declared by a person, each optional. They are kept with the pin
+they are about: a board pin keeps them beside what its board said, and a harness connector that mates
+no board keeps them in `electrical`, a row per pin:
+
+```yaml
+devices:
+  - id: fc
+    interfaces:
+      - id: fc-J1
+        ref: J1
+        pins:
+          - {pin: '1', net: +3V3, type: passive, role: supply-out, volts: [3.2, 3.4], domain: 3V3}
+          - {pin: '2', net: /I2C_SDA, type: passive, role: bidirectional, drive: open-drain, volts: [0, 3.6]}
+          - {pin: '5', net: /CAN_P, role: bidirectional, drive: push-pull, pair: CAN, polarity: P}
+connectors:
+  - id: X1
+    pincount: 2
+    electrical: [{pin: '1', role: supply-in, volts: [3, 5.5], domain: 3V3}, {pin: '2', role: ground}]
+```
+
+| Field | Holds |
+| --- | --- |
+| `role` | `supply-out` (gives a supply), `supply-in` (takes one), `ground`, `output`, `input`, `bidirectional`, `passive` (passes the net on), `nc` (not to be connected) |
+| `volts` | `[min, max]`, or one number for both. For a `supply-out`, an `output` and a push-pull `bidirectional` pin, what it puts on the net; for a `supply-in`, an `input` and a `bidirectional` pin, what it is rated for |
+| `domain` | the supply domain the pin belongs to, any text (`3V3`, `VBAT`) |
+| `drive` | `push-pull`, `open-drain` or `tri-state` |
+| `pair`, `polarity` | the differential pair (any text) and which half, `P` or `N`; each needs the other |
+
+They are the person's, not the board's: reading a board again keeps them on each pin whose net has not
+changed, also when its new function or type is taken (`was`), or, for a pin that moved, takes them from
+the pins that had its new net, when those agree; and a split keeps them with their pins. From KiCad only one thing counts as declared: a pin whose type has
+`no_connect` is `nc`. A value the rules do not know is left out of them and said (`bad-pin-data`,
+warning). `role` decides which rules a pin takes part in; without it, a pin is not enough data.
+
+The rules look at each net of the harness. Nets of the same name on two boards are never joined by
+name, only by wires. Each finding names its two pins (or one), each pin's evidence (what is declared,
+or `board` for a KiCad `no_connect`; its board net, type, file and version), its net, and the `path`
+between the two pins: every pin, splice and wire on the way (`system.path`), so that a finding on a net
+through a splice lists each wire it passes through. Its fingerprint covers the rule, the wires on the
+path and each pin's evidence with the board files it came from; a review finding is confirmed as above,
+and a change to any of it voids the confirmation.
+
+| Rule | Severity | Found when |
+| --- | --- | --- |
+| `nc-wired` | block | a wire is on a pin declared `nc` (or KiCad `no_connect`); it replaces the `nc-pin` warning for that pin |
+| `supply-to-ground` | block | a supply pin (out or in) and a ground are on one net |
+| `supply-conflict` | block | two `supply-out` pins whose voltages do not overlap, or whose domains differ |
+| `over-voltage` | block | a pin puts more on the net than another is rated for (`5 V on a pin rated at most 3.6 V`) |
+| `under-voltage` | block | a pin puts less on the net than another is rated for |
+| `drive-conflict` | block | a push-pull output with another pin that drives the net: an output or bidirectional pin, push-pull or open-drain, a supply or a ground. Open-drain pins on one net are a legal bus |
+| `pair-polarity` | block | the P of a pair is joined to an N (the pair is matched by the half's `pair`, not by the net's name) |
+| `domain-mismatch` | review | two pins of different supply domains, where no voltages are declared to decide it |
+| `declared-vs-board` | review | what is declared about a pin is not what its board says: a pin KiCad marks `no_connect` declared otherwise, a ground or supply declared on a net whose name says the other, a supply's voltages that leave out its net name's voltage |
+
+Each net is given a verdict, in `Design.report()["system"]["nets"][].erc`
+(`{state, rules, missing}`): `error` (a block finding), `review` (a review finding not confirmed),
+`confirmed`, `not-enough-data` (a rule could not be decided: `missing` lists each pin and what it
+needs, such as "a role" or "its voltages"), or `verified`, only when every rule could be decided and
+none found anything. A finding about a board connector (`dnp-wired`, `dnp-conflict`,
+`pin-type-changed`, `mating-unverified`) counts on each net whose wires it names. Unknown is never
+shown as verified. The name rules (`power-conflict`,
+`net-mismatch`) run only on a net with a pin that has no role.
+
+In the editor, the System view's pin table of a board (or of a connector on no board) shows each pin's
+declaration and its net's verdict; picking a pin opens its fields, and each change is checked again at
+once. Problems shows each finding with its rule id, the same as `kabelschau check`; clicking one shows
+the harness with the wires of its path lit.
 
 ## Not in the format yet
 

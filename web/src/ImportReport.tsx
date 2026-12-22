@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import type { Board, BoardRead } from './BoardHarness'
 import type { Doc } from './doc'
 import type { Detection } from './fileFormat'
@@ -17,6 +18,8 @@ export interface WirevizExport {
   format: 'wireviz'; version: string; data: unknown | null; text: string | null; complete: boolean
   issues: WirevizImport['issues']
   summary: { connectors: number; cables: number; bundles: number; wires: number }
+  /** cables whose wires differ in size, which a WireViz cable cannot: each size ("" for none) and its wires */
+  mixed: { cable: string; sizes: { gauge: string; wires: string[] }[] }[]
 }
 
 /** One chosen file: what its content was recognised as, and the design made of it if it can be opened,
@@ -89,22 +92,48 @@ export function ImportReport({ rows, open, plan, update, close }: { rows: Import
   </div>
 }
 
-/** A WireViz copy of the open design, before it is saved: what it holds, and what it leaves out. */
-export function WirevizCopy({ result, name, save, close }: { result: WirevizExport; name: string; save: () => void; close: () => void }) {
+/** A WireViz copy of the open design, before it is saved: what it holds, and what it leaves out. A cable
+ *  whose wires differ in size is not written until a size is chosen for it and the loss accepted. */
+export function WirevizCopy({ result, name, save, choose, close }: { result: WirevizExport; name: string; save: () => void
+  /** write the copy again, each mixed cable with the size chosen for it */ choose: (gauges: Record<string, string>) => void; close: () => void }) {
   const s = result.summary
+  const refused = result.issues.some(i => i.code === 'mixed-gauge')
+  const [picked, setPicked] = useState<Record<string, string>>({})
+  const [accepted, setAccepted] = useState(false)
+  const ready = accepted && result.mixed.every(m => picked[m.cable])
   return <div className="modal-back" onClick={close}>
     <section className="modal assembly import-report" role="dialog" aria-modal="true" aria-label="WireViz copy" onClick={e => e.stopPropagation()}>
       <header><div><span className="muted">WireViz {result.version}</span><h3>A WireViz copy of {name}</h3></div>
         <button onClick={close}>Cancel</button></header>
       <div className="assembly-scroll">
-        <p className="counts">{count(s.connectors, 'connector')}, {count(s.cables, 'cable')}, {count(s.bundles, 'bundle')} of loose wires, {count(s.wires, 'wire')}.</p>
-        {result.complete
-          ? <p className="muted">The copy says everything the design does, apart from where things sit and how they look.</p>
-          : <><p className="muted">The copy leaves out or changes:</p>
-            <ul className="notes">{result.issues.map((i, j) => <li key={j} className="muted">{issueText(i)}</li>)}</ul></>}
+        {refused ? <>
+          <p role="alert">A WireViz cable has one gauge. The wires of {result.mixed.length === 1 ? 'this cable differ' : 'these cables differ'} in size, so the copy is not written as it is.</p>
+          <table>
+            <thead><tr><th>Cable</th><th>Its wires</th><th>Write it with</th></tr></thead>
+            <tbody>{result.mixed.map(m => <tr key={m.cable}>
+              <th>{m.cable}</th>
+              <td>{m.sizes.map(x => `${x.gauge || 'no size'} (${x.wires.join(', ')})`).join(', ')}</td>
+              <td><select aria-label={`Size to write ${m.cable} with`} value={picked[m.cable] ?? ''}
+                          onChange={e => setPicked({ ...picked, [m.cable]: e.target.value })}>
+                <option value="" disabled>Choose a size</option>
+                {m.sizes.filter(x => x.gauge).map(x => <option key={x.gauge} value={x.gauge}>{x.gauge}</option>)}
+              </select></td>
+            </tr>)}</tbody>
+          </table>
+          <label className="check"><input type="checkbox" checked={accepted} onChange={e => setAccepted(e.target.checked)} /> Write
+            each with the size chosen. In the copy, its other wires lose their own size.</label>
+        </> : <>
+          <p className="counts">{count(s.connectors, 'connector')}, {count(s.cables, 'cable')}, {count(s.bundles, 'bundle')} of loose wires, {count(s.wires, 'wire')}.</p>
+          {result.complete
+            ? <p className="muted">The copy says everything the design does, apart from where things sit and how they look.</p>
+            : <><p className="muted">The copy leaves out or changes:</p>
+              <ul className="notes">{result.issues.map((i, j) => <li key={j} className="muted">{issueText(i)}</li>)}</ul></>}
+        </>}
       </div>
-      <footer><span className="muted">The design itself stays as it is; the copy is a new file.</span>
-        <button className="primary" autoFocus onClick={save}>Save the copy</button></footer>
+      <footer><span className="muted">{refused ? 'Or cancel, and give the wires of each cable one size.' : 'The design itself stays as it is; the copy is a new file.'}</span>
+        {refused
+          ? <button className="primary" disabled={!ready} onClick={() => choose(picked)}>Write the copy</button>
+          : <button className="primary" autoFocus onClick={save}>Save the copy</button>}</footer>
     </section>
   </div>
 }

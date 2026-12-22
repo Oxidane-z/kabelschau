@@ -594,14 +594,16 @@ export function App() {
   }
 
   // A copy of the design as a WireViz file: the engine writes it, and says what it leaves out first.
-  const exportWireviz = async () => {
+  const exportWireviz = async (gauges?: Record<string, string>) => {
     if (engine.state !== 'ready') return say(engine.state === 'failed' ? 'A WireViz copy needs the checking engine, which could not start.' : 'The engine is still starting; try again in a moment.')
     if (!engine.report || engine.stale) return say('Still checking the wiring. Try again when the check finishes.')
     if (engine.report.issues.some(i => i.level === 'error')) return say('Resolve the errors in Problems before saving a WireViz copy.')
     setBusy('Writing the WireViz copy…')
     try {
-      const result = await engine.exportWireviz(doc)
-      if (result.text == null) return say(result.issues[0]?.message ?? 'The design could not be written as WireViz.')
+      const result = await engine.exportWireviz(doc, gauges)
+      // a cable of several sizes: the copy asks which to write it with
+      if (result.text == null && !result.issues.some(i => i.code === 'mixed-gauge'))
+        return say(result.issues[0]?.message ?? 'The design could not be written as WireViz.')
       setWirevizCopy(result)
     } catch (err) {
       say(`Could not write the WireViz copy: ${message(err)}`)
@@ -822,7 +824,8 @@ export function App() {
         }} />}
       {planning && <BoardHarness boards={planning} library={housingLibrary} task={engine.task} resolve={fullStyle}
         close={() => setPlanning(null)} create={(d, issues) => { setPlanning(null); openDocs([d]); madeFromBoards(d, issues) }} />}
-      {wirevizCopy && <WirevizCopy result={wirevizCopy} name={doc.name} close={() => setWirevizCopy(null)}
+      {wirevizCopy && <WirevizCopy key={wirevizCopy.text ?? 'mixed'} result={wirevizCopy} name={doc.name} close={() => setWirevizCopy(null)}
+        choose={gauges => void exportWireviz(gauges)}
         save={() => { download(`${projectStem(doc)}.wireviz.yml`, wirevizCopy.text ?? '', 'text/yaml'); setWirevizCopy(null) }} />}
       {library && <Library doc={doc} commit={store.commit} onClose={() => setLibrary(false)} say={say} mine={mine} setMine={setMine} />}
     </div>

@@ -1,6 +1,8 @@
+import { readFile } from 'node:fs/promises'
 import { type Page, expect, test } from '@playwright/test'
 
-// One spec everywhere (PR 7F): what the network projects changed, as the command line lists it.
+// One spec everywhere (PR 7F): what the network projects changed, as the command line lists it; and a WireViz
+// copy of a cable whose wires differ in size, written only with a size chosen for it.
 const ENGINE = { timeout: 60_000 }           // Pyodide comes with the first check
 test.describe.configure({ timeout: 120_000 })
 
@@ -68,4 +70,51 @@ test('the assembly summary lists each wire whose size or terminal changed, with 
   await expect(rows.nth(1)).toContainText('W2')
   await expect(rows.nth(1)).toContainText('changed: to_terminal 503765-0098 → 503765-0099')
   await expect(summary.locator('table.diff')).not.toContainText('W3')
+})
+
+const mixed = `kabelschau: 2
+name: Mixed sizes
+connectors:
+- {id: A, pincount: 2}
+- {id: B, pincount: 2}
+topology:
+  segments:
+  - {id: S1, between: [A, B], length_mm: 300}
+cables:
+- {id: C1, type: Control}
+wires:
+- {id: W1, from: A.1, to: B.1, awg: 24, color: RD, cable: C1, core: 1}
+- {id: W2, from: A.2, to: B.2, awg: 22, color: BK, cable: C1, core: 2}
+`
+
+async function wirevizCopy(page: Page) {
+  await page.getByRole('button', { name: 'File' }).click()
+  await page.getByRole('menuitem', { name: 'Save a WireViz copy…' }).click()
+  return page.getByRole('dialog', { name: 'WireViz copy' })
+}
+
+test('a cable of two sizes is not written as WireViz until a size is chosen and the loss accepted', async ({ page }) => {
+  await page.goto('/')
+  await page.locator('input[type=file]').setInputFiles([file('mixed.yaml', mixed)])
+  await expect(page.getByLabel('Design name')).toHaveValue('Mixed sizes')
+  await expect(page.locator('.engine')).toHaveText('Checked', { timeout: 80_000 })
+
+  let copy = await wirevizCopy(page)
+  await expect(copy).toContainText('the copy is not written as it is', ENGINE)
+  await expect(copy.locator('tbody tr')).toHaveText(['C122 AWG (W2), 24 AWG (W1)Choose a size22 AWG24 AWG'])
+  const write = copy.getByRole('button', { name: 'Write the copy' })
+  await expect(write).toBeDisabled()
+  await copy.getByLabel('Size to write C1 with').selectOption('24 AWG')
+  await expect(write).toBeDisabled()                                  // not until the loss is accepted
+  await copy.getByRole('checkbox').check()
+  await write.click()
+  await expect(copy).toContainText('Written with 24 AWG, as chosen: a WireViz cable has one gauge. Read back, W2 (22 AWG) is 24 AWG.')
+  const [saved] = await Promise.all([page.waitForEvent('download'), copy.getByRole('button', { name: 'Save the copy' }).click()])
+  const text = (await readFile(await saved.path())).toString('utf-8')
+  expect(text).toContain('gauge: 24 AWG')
+  expect(text).not.toContain('22 AWG')
+
+  copy = await wirevizCopy(page)                                       // the choice was for that copy only
+  await expect(copy).toContainText('the copy is not written as it is', ENGINE)
+  await copy.getByRole('button', { name: 'Cancel' }).click()
 })

@@ -153,17 +153,86 @@ def test_named_pins_are_written_and_reported():
     assert r["data"]["connectors"]["A"]["pins"] == ["GND"] and "pin-name" in codes(r)
 
 
-def test_lengths_and_sizes_one_cable_cannot_hold():
+def test_lengths_one_cable_cannot_hold():
     doc = design(cables=[{"id": "C1"}],
                  topology={"nodes": [{"id": "N"}], "segments": [
                      {"id": "S1", "between": ["A", "N"], "length_mm": 300}, {"id": "S2", "between": ["N", "B"], "length_mm": 0},
                      {"id": "S3", "between": ["A", "B"]}]},
                  wires=[{"id": "W1", "from": "A.1", "to": "B.1", "awg": 24, "color": "RD", "cable": "C1", "via": ["S1"]},
-                        {"id": "W2", "from": "A.2", "to": "B.2", "awg": 22, "color": "BK", "cable": "C1", "via": ["S1"]},
+                        {"id": "W2", "from": "A.2", "to": "B.2", "awg": 24, "color": "BK", "cable": "C1", "via": ["S1"]},
                         {"id": "W3", "from": "A.3", "to": "B.3", "awg": 24, "color": "BU", "via": ["S3"]}])
     r = written(doc)
-    assert r["data"]["cables"]["C1"]["gauge"] in ("24 AWG", "22 AWG") and r["data"]["cables"]["C1"]["length"] == 0.3
-    assert {"gauge", "length"} <= codes(r) and "length" not in r["data"]["cables"]["S3"]
+    assert r["data"]["cables"]["C1"]["gauge"] == "24 AWG" and r["data"]["cables"]["C1"]["length"] == 0.3
+    assert "length" in codes(r) and "gauge" not in codes(r) and "length" not in r["data"]["cables"]["S3"]
+
+
+# one core each of 22 and 24 AWG in one cable
+MIXED = [{"id": "W1", "from": "A.1", "to": "B.1", "awg": 24, "color": "RD", "cable": "C1"},
+         {"id": "W2", "from": "A.2", "to": "B.2", "awg": 22, "color": "BK", "cable": "C1"}]
+
+
+def test_a_cable_of_two_sizes_is_not_written_and_each_wire_is_named():
+    r = export_wireviz(design(cables=[{"id": "C1", "type": "Control"}], wires=MIXED))
+    assert r["text"] is None and r["data"] is None and not r["complete"]
+    assert r["issues"] == [{"level": "error", "code": "mixed-gauge", "where": "cables.C1", "refs": ["C1"],
+                            "message": "Cable C1 has wires of different sizes: 22 AWG (W2), 24 AWG (W1). A WireViz cable "
+                                       "has one gauge, so the copy is not written: give its wires one size, or choose "
+                                       "the one to write it with."}]
+    assert r["mixed"] == [{"cable": "C1", "sizes": [{"gauge": "22 AWG", "wires": ["W2"]},
+                                                    {"gauge": "24 AWG", "wires": ["W1"]}]}]
+    assert export_wireviz(design(cables=[{"id": "C1"}], wires=MIXED[::-1]))["issues"] == r["issues"]
+    # a bundle (a cable not described) and a wire without a size are refused alike
+    loose = [dict(MIXED[0], cable="K9"), {k: v for k, v in MIXED[1].items() if k != "awg"} | {"cable": "K9"}]
+    r = export_wireviz(design(wires=loose))
+    assert [i["code"] for i in r["issues"]] == ["mixed-gauge"] and "no size (W2), 24 AWG (W1)" in r["issues"][0]["message"]
+    assert r["mixed"] == [{"cable": "K9", "sizes": [{"gauge": "", "wires": ["W2"]}, {"gauge": "24 AWG", "wires": ["W1"]}]}]
+
+
+def test_the_refusal_is_the_same_in_any_order_and_any_process():
+    import json
+    import os
+    import subprocess
+    import sys
+    code = ("import json, sys; from kabelschau.wireviz import export_wireviz; "
+            "r = export_wireviz(json.loads(sys.stdin.read())); "
+            "print(json.dumps([r['text'], r['issues'], r.get('mixed')], sort_keys=True))")
+    env = dict(os.environ, PYTHONPATH=str(ROOT / "src"))
+    seen = set()
+    for wires in (MIXED, MIXED[::-1]):
+        doc = json.dumps(design(cables=[{"id": "C1"}], wires=wires))
+        for seed in ("1", "2", "3"):
+            seen.add(subprocess.run([sys.executable, "-c", code], input=doc, env=dict(env, PYTHONHASHSEED=seed), cwd=ROOT,
+                                    capture_output=True, text=True, check=True).stdout)
+    assert len(seen) == 1
+    text, issues, _mixed = json.loads(seen.pop())
+    assert text is None and [i["code"] for i in issues] == ["mixed-gauge"]
+
+
+def test_one_size_is_written_only_when_chosen_and_the_loss_accepted():
+    doc = design(cables=[{"id": "C1"}], wires=MIXED)
+    for gauges, accept in (({"C1": "24 AWG"}, False), ({"C1": "26 AWG"}, True), ({}, True), ({"C2": "24 AWG"}, True)):
+        r = export_wireviz(doc, gauges=gauges, accept_loss=accept)
+        assert r["text"] is None and [i["code"] for i in r["issues"]] == ["mixed-gauge"], (gauges, accept)
+    assert "26 AWG, chosen for it, is not the size of any of its wires" in export_wireviz(
+        doc, gauges={"C1": "26 AWG"}, accept_loss=True)["issues"][0]["message"]
+    r = export_wireviz(doc, gauges={"C1": "24 AWG"}, accept_loss=True)
+    assert r["text"] is not None and r["data"]["cables"]["C1"]["gauge"] == "24 AWG" and not r["complete"]
+    assert [(i["level"], i["code"], i["message"]) for i in r["issues"] if i["code"] == "gauge"] == [
+        ("warning", "gauge", "Written with 24 AWG, as chosen: a WireViz cable has one gauge. Read back, W2 (22 AWG) "
+                             "is 24 AWG.")]
+    again = import_wireviz(r["text"], "x")["document"]
+    assert {w["id"]: w["awg"] for w in again["wires"]} == {"C1-1": 24, "C1-2": 24}
+
+
+def test_a_cable_of_one_size_keeps_it_there_and_back():
+    doc = design(cables=[{"id": "C1", "type": "Control", "cores": 2}],
+                 wires=[dict(w, awg=24, core=i) for i, w in enumerate(MIXED, 1)])
+    r = written(doc)
+    assert r["data"]["cables"]["C1"]["gauge"] == "24 AWG" and r["mixed"] == [] and "gauge" not in codes(r)
+    again = import_wireviz(r["text"], "x")["document"]
+    assert joins(again) == joins(doc)
+    assert again["cables"] == [{"id": "C1", "type": "Control", "cores": 2}]
+    assert Design(again).cable_spec("C1") == Design(doc).cable_spec("C1")
 
 
 def test_parts_and_their_designators():

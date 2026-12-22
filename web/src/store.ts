@@ -205,8 +205,10 @@ export function useEngine(doc: Doc) {
   const draw = (d: Doc) => request(forEngine(d))
   const task = async <T>(op: 'convert' | 'split' | 'summary' | 'compare' | 'import-wireviz' | 'kicad', data: unknown): Promise<T> =>
     JSON.parse(await request(JSON.stringify(data), op))
-  /** The design as a WireViz file (src/kabelschau/wireviz.py export_wireviz), with what it leaves out. */
-  const exportWireviz = async (d: Doc): Promise<WirevizExport> => JSON.parse(await request(forEngine(d), 'export-wireviz'))
+  /** The design as a WireViz file (src/kabelschau/wireviz.py export_wireviz), with what it leaves out. A cable
+   *  whose wires differ in size is written only with a size chosen for it in `gauges`, and the loss accepted. */
+  const exportWireviz = async (d: Doc, gauges?: Record<string, string>): Promise<WirevizExport> =>
+    JSON.parse(await request(`{"doc":${forEngine(d)}${gauges ? `,"gauges":${JSON.stringify(gauges)},"accept_loss":true` : ''}}`, 'export-wireviz'))
 
   return { state, error, report, stale, draw, task, exportWireviz }
 }

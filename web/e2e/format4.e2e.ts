@@ -76,3 +76,57 @@ test('connectors mated with no wire are drawn as mates, not wires, and saved as 
   await expect(page.locator('path.mate')).toHaveCount(3)
   expect(await save(page)).toBe(text)
 })
+
+test('rewiring made again moves a shield end with its wire, lists it first, and one undo takes it back', async ({ page }) => {
+  const draft = () => page.evaluate(() => {
+    const p = JSON.parse(localStorage.getItem('kabelschau.project.v1') ?? '{}') as { current?: string }
+    return JSON.parse(localStorage.getItem(`kabelschau.harness.${p.current}`) ?? 'null')
+  }) as Promise<{ name: string; cables: { shield_ends?: { to: string }[] }[] }>
+  await page.goto('/')
+  await page.locator('input[type=file]').setInputFiles(fixture('editor/rewire-shield.yaml'))
+  await expect(page.locator('.engine')).toHaveText('Checked', ENGINE)
+  await expect.poll(async () => (await draft())?.name).toBe('Rewire shield')
+
+  await page.locator('g.conn[data-node="B"] rect.conn-halo').click({ position: { x: 14, y: 3 } })
+  const inspector = page.locator('aside.inspector')
+  await inspector.locator('label.field', { hasText: /^To/ }).locator('select').selectOption('K')
+  await inspector.locator('label.field', { hasText: /^Mapping/ }).locator('select').selectOption('reversed')
+  await inspector.getByRole('button', { name: 'Rewire 1 to N' }).click()
+  const preview = page.getByRole('group', { name: 'Rewire B to K' })
+  await expect(preview).toContainText('The wiring between B and K is made again.')
+  await expect(preview.locator('li')).toContainText(['W1: K.T → K.S', 'shield C1.s: K.1 → K.S'])
+  await preview.getByRole('button', { name: 'Apply', exact: true }).click()
+  await expect.poll(async () => (await draft()).cables[0].shield_ends).toEqual([{ to: 'K.S' }])
+
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect.poll(async () => (await draft()).cables[0].shield_ends).toEqual([{ to: 'K.1' }])
+})
+
+test('following a revised board moves a shield end with its pin, says so first, and one undo takes it back', async ({ page }) => {
+  const stored = () => page.evaluate(() => {
+    const p = JSON.parse(localStorage.getItem('kabelschau.project.v1') ?? '{}') as { current?: string }
+    const h = JSON.parse(localStorage.getItem(`kabelschau.harness.${p.current}`) ?? 'null')
+    return h?.doc ?? h
+  }) as Promise<{ name: string; wires: { from: string }[]; cables: { shield_ends?: { to: string }[] }[] }>
+  const shieldAt = async () => (await stored()).cables[0].shield_ends
+  await page.goto('/')
+  await page.locator('input[type=file]').setInputFiles(fixture('editor/shield-follow.yaml'))
+  await expect(page.locator('.engine')).toHaveText('Checked', ENGINE)
+  await expect.poll(async () => (await stored())?.name).toBe('Shield on the ground pin')
+
+  await page.locator('input[type=file]').setInputFiles(fixture('kicad/fc-rev-c.kicad_pcb'))   // +3V3 and GND swapped on J1
+  await dialog(page).getByRole('button', { name: 'Update from KiCad…' }).click(ENGINE)
+  const d = page.getByRole('dialog', { name: 'Update from KiCad' })
+  await d.getByLabel('Nets moved, fc-J1').selectOption('follow', ENGINE)
+  await expect(d).toContainText('Re-pin fc-J1: the wire on pin 1 to pin 4, the wire and the shield C1.s on pin 4 to pin 1.')
+  await d.getByRole('button', { name: 'Apply 2 changes' }).click()
+  await expect(d).toHaveCount(0)
+  await expect.poll(async () => (await stored()).wires.map(w => w.from)).toEqual(['fc-J1.4', 'fc-J1.2', 'fc-J1.3', 'fc-J1.1'])
+  expect(await shieldAt()).toEqual([{ to: 'fc-J1.1' }])
+
+  await page.keyboard.press(`${mod}+z`)                                                     // one step: wires, shield and record
+  await expect.poll(shieldAt).toEqual([{ to: 'fc-J1.4' }])
+  expect((await stored()).wires.map(w => w.from)).toEqual(['fc-J1.1', 'fc-J1.2', 'fc-J1.3', 'fc-J1.4'])
+  await page.keyboard.press(`${mod}+Shift+z`)
+  await expect.poll(shieldAt).toEqual([{ to: 'fc-J1.1' }])
+})

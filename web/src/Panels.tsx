@@ -184,7 +184,7 @@ function MapTo({ doc, from, commit, say }: { doc: Doc; from: string; commit: (d:
 function RewirePreview({ plan, from, to, onApply, onCancel }: { plan: Rewiring; from: string; to: string; onApply: () => void; onCancel: () => void }) {
   const ends = (w: Wire) => `${w.id}: ${w.from} → ${w.to}${w.cable ? ` (cable ${w.cable})` : ''}`
   const lists: [string, string[]][] = [
-    ['Moved', plan.moved.map(m => `${m.wire}: ${m.was} → ${m.now}`)],
+    ['Moved', [...plan.moved.map(m => `${m.wire}: ${m.was} → ${m.now}`), ...plan.shields.map(s => `shield ${s.shield}: ${s.was} → ${s.now}`)]],
     ['Added', plan.added.map(ends)],
     ['Taken away', plan.removed.map(ends)],
     ['Changed', plan.changed.map(c => `${c.wire} ${c.field}: ${c.was ?? 'none'} → ${c.now ?? 'none'}`)],

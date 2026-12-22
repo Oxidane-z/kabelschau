@@ -1,0 +1,75 @@
+# The FC to sensor harness of tests/test_kicad.py in one 4-core shielded cable, C1, whose shield is
+# terminated at the FC end only, on fc-J1 pin 4 (GND) beside W4. fc-rev-c.kicad_pcb swaps +3V3 and GND
+# on that connector: following it moves W1 and W4 and the shield end with W4 to pin 1. Used by
+# web/e2e/format4.e2e.ts, and by tests/test_shield_ends.py, which checks it reads as written.
+kabelschau: 4
+name: Shield on the ground pin
+styles:
+  - {id: jst-sh-04, model: 'JST SH 1.0 mm, 4 circuits', pincount: 4, maker: JST, part: SHR-04V-S-B, family: JST SH 1.0, category: Wire-to-board, pitch_mm: 1, terminals: [{part: SSH-003T-P0.2-H, awg: [28, 32]}], mates: SM04B-SRSS-TB (side) / BM04B-SRSS-TB (top), note: 'Picture made from the maker''s 5-circuit model, with the middle repeated or cut by whole pitches. Without the ears: SHR-04V-S. AWG 32-28.', image: jst-sh-04.png, thumb: jst-sh-04-iso.png, image_size: [640, 474], exit: down, pin_at: {'1': [0.6948, 0.4998], '2': [0.5649, 0.4998], '3': [0.4351, 0.4998], '4': [0.3052, 0.4998]}}
+connectors:
+  - {id: fc-J1, style: jst-sh-04, pos: [0, 0], exit: right}
+  - {id: sensor-J1, style: jst-sh-04, pos: [300, 0], exit: left}
+topology:
+  segments:
+    - {id: S1, between: [fc-J1, sensor-J1], length_mm: 250}
+cables:
+  - {id: C1, type: 4-core shielded, shield: true, shield_ends: [{to: fc-J1.4}]}
+wires:
+  - {id: W1, from: fc-J1.1, to: sensor-J1.1, signal: +3V3, cable: C1, core: 1}
+  - {id: W2, from: fc-J1.2, to: sensor-J1.3, signal: I2C_SDA, cable: C1, core: 2}
+  - {id: W3, from: fc-J1.3, to: sensor-J1.2, signal: I2C_SCL, cable: C1, core: 3}
+  - {id: W4, from: fc-J1.4, to: sensor-J1.4, signal: GND, cable: C1, core: 4}
+devices:
+  - id: fc
+    name: Flight computer
+    source:
+      file: fc
+      format: kicad-pcb
+      version: '20241229'
+      tool: pcbnew 9.0
+    interfaces:
+      - id: fc-J1
+        ref: J1
+        uuid: /f0c00000-0000-4000-8000-000000000001
+        footprint: Connector_JST:JST_SH_SM04B-SRSS-TB_1x04-1MP_P1.00mm_Horizontal
+        part: SM04B-SRSS-TB(LF)(SN)
+        maker: JST
+        value: I2C
+        dnp:
+          kicad-pcb: false
+        pins:
+          - {pin: '1', net: +3V3, function: Pin_1, type: passive}
+          - {pin: '2', net: /I2C_SDA, function: Pin_2, type: passive}
+          - {pin: '3', net: /I2C_SCL, function: Pin_3, type: passive}
+          - {pin: '4', net: GND, function: Pin_4, type: passive}
+        mechanical:
+          - MP
+          - MP
+  - id: sensor
+    name: Sensor board
+    source:
+      file: sensor
+      format: kicad-pcb
+      version: '20260206'
+      tool: pcbnew 10.0
+    interfaces:
+      - id: sensor-J1
+        ref: J1
+        uuid: /5e450000-0000-4000-8000-000000000001
+        footprint: Connector_JST:JST_SH_BM04B-SRSS-TB_1x04-1MP_P1.00mm_Vertical
+        part: BM04B-SRSS-TB(LF)(SN)
+        maker: JST
+        value: I2C
+        dnp:
+          kicad-pcb: false
+        pins:
+          - {pin: '1', net: +3V3, function: Pin_1, type: passive}
+          - {pin: '2', net: I2C_SCL, function: Pin_2, type: passive}
+          - {pin: '3', net: I2C_SDA, function: Pin_3, type: passive}
+          - {pin: '4', net: GND, function: Pin_4, type: passive}
+        mechanical:
+          - MP
+          - MP
+bindings:
+  - {interface: fc-J1, connector: fc-J1, pins: {'1': 1, '2': 2, '3': 3, '4': 4}}
+  - {interface: sensor-J1, connector: sensor-J1, pins: {'1': 1, '2': 2, '3': 3, '4': 4}}

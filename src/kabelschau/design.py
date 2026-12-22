@@ -486,7 +486,7 @@ class Design:
         """A wire on a harness pin that meets no board pin, or a pin the board marks not connected; and,
         only as a note, a board connector the board does not fit that no wire meets (with a wire on it,
         the rules report it: rules.board_connectors)."""
-        on = {ep.get("connector") for w in self.wires for ep in (w["_from"], w["_to"])}
+        on = {ep.get("connector") for _owner, _side, ep in self._held() if ep}      # wire ends and shield ends
         for b in self.bindings:
             itf = self.interfaces[b["interface"]]
             state = rules.dnp_state(itf.get("dnp"))

@@ -142,7 +142,11 @@ then by fewest segments), unless it has `via`: a list of node or segment ids it 
 order. It then takes the shortest path from each to the next.
 
 **Wire ends** are `CONNECTOR.PIN` or a splice id. Pins are numbers or names (`J1.A1`). A numbered
-pin beyond the connector's `pincount` is an error.
+pin beyond the connector's `pincount` is an error. A number is a cavity however it is written:
+`J1.01`, `J1.001` and `J1.1` are cavity 1, so wires there count as sharing it (a double crimp, a
+crowded pin, one terminal), and the cut list, test table and bill of materials name it `J1.1`. A
+name is kept as written: `J1.A1` and `J1.A01` are two pins. Harness pins in a binding are read the
+same way.
 
 **One signal to several places** can be built two ways, and they are different things to make:
 
@@ -290,6 +294,8 @@ bindings:                                 # which harness connector mates which 
 ```
 
 An interface is a record of what the board said when it was read; nothing in Kabelschau changes it.
+Its pin numbers are the board's pad numbers, as text: `01`, `1` and `A1` are three pins, never one,
+and each meets the harness cavity its binding maps it to, and nothing else.
 The board's connector is not a harness part and is not in the bill of materials: the harness
 connector bound to it is. A connector is bound to at most one interface, and an interface to at most
 one connector. Deleting a connector in the editor removes its binding, and the interface if nothing

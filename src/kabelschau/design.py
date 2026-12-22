@@ -54,6 +54,9 @@ def _num(v):
     return float(v) if v >= 0 else None
 
 
+_NUMBER = re.compile(r"[0-9]+")         # a cavity number; str.isdigit() also takes ² and other digits int() refuses
+
+
 def _count(v):
     """A whole number from 1, or None."""
     return v if isinstance(v, int) and not isinstance(v, bool) and v >= 1 else None
@@ -406,12 +409,12 @@ class Design:
             count = self.pincount(cid)
             mapping, by_harness = {}, {}
             for bp, hp in (raw or {}).items():
-                bp, hps = str(bp), str(hp)
+                bp, hps = str(bp), self.cavity(cid, hp)        # the board pin as the board has it; the harness cavity
                 if bp not in itf["_pins"]:
                     self._issue("error", "bad-binding", iid, "board pin %s is not a pin of interface %s" % (bp, iid))
-                elif hp in (None, "") or isinstance(hp, bool) or isinstance(hp, float):
+                elif hp is None or hps == "" or isinstance(hp, bool) or isinstance(hp, float):
                     self._issue("error", "bad-binding", iid, "board pin %s is bound to %r, which is not a pin" % (bp, hp))
-                elif count and hps.isdigit() and not 1 <= int(hps) <= count:
+                elif count and _NUMBER.fullmatch(hps) and not 1 <= int(hps) <= count:
                     self._issue("error", "pin-out-of-range", iid, "%s has %d pins; pin %s does not exist" % (cid, count, hps))
                 elif hps in by_harness:
                     self._issue("error", "bad-binding", iid, "pin %s of %s is bound to board pins %s and %s"
@@ -696,11 +699,12 @@ class Design:
                         "%r is neither a splice nor a CONNECTOR.PIN reference%s" % (text, hint))
             return None
         cid, pin = text.rsplit(".", 1)
+        pin = self.cavity(cid, pin)
         if cid not in self.connectors or pin == "":
             self._issue("error", "bad-endpoint", wid, "%r does not name a pin of a known connector" % text)
             return None
         count = self.pincount(cid)
-        if count and pin.isdigit() and not 1 <= int(pin) <= count:
+        if count and _NUMBER.fullmatch(pin) and not 1 <= int(pin) <= count:
             self._issue("error", "pin-out-of-range", wid,
                         "%s has %d pins; pin %s does not exist" % (cid, count, pin))
             return None
@@ -833,6 +837,16 @@ class Design:
     @property
     def warnings(self) -> list[Issue]:
         return [i for i in self.issues if i.level == "warning"]
+
+    def cavity(self, connector_id: str, pin) -> str:
+        """The cavity of harness connector ``connector_id`` that ``pin`` names: a number however it is
+        written (``01``, ``001`` and ``1`` are cavity 1), else the name as written, without spaces around
+        it. Every harness pin is resolved here, at a wire end or in a binding, before pins are counted,
+        compared or checked against the pin count, so that a cavity cannot take wires under two names
+        unseen. Board pins are not: KiCad pad numbers ``01``, ``1`` and ``A1`` stay three pins, which
+        meet the harness only where a binding maps them."""
+        text = str(pin).strip()
+        return str(int(text)) if _NUMBER.fullmatch(text) else text
 
     def pincount(self, connector_id: str) -> int:
         """The connector's pin count (its own ``pincount``, else its style's), or 0 if unknown."""
@@ -1288,7 +1302,7 @@ class Design:
             model = str(style.get("model") or c.get("model") or "%d-pin connector" % self.pincount(cid))
             add("connector", model, 1, maker=style.get("maker") or "", part=style.get("part") or "",
                 note="pre-built cable assembly, counted per end" if style.get("prebuilt") else "", ref=cid)
-            empty = max(0, self.pincount(cid) - sum(1 for p in populated[cid] if p.isdigit()))
+            empty = max(0, self.pincount(cid) - sum(1 for p in populated[cid] if _NUMBER.fullmatch(p)))
             if style.get("plug") and empty and not style.get("prebuilt"):
                 add("cavity plug", style["plug"], empty, maker=style.get("maker") or "", ref=cid)
         for pin, t in self.pin_terminals().items():      # one terminal to a pin, however many wires

@@ -1,0 +1,51 @@
+# A design that records what PR 7D keeps of a board: whether each board connector is fitted, for each
+# file read (dnp), and what a wired pin was before a revised board's type was taken (was). fc-J1's
+# board and netlist disagree on fitting; sensor-J1 was recorded before fitting was kept, so it is not
+# known. Used by tests/test_kicad_review.py and web/tests/boardReview.test.ts: Python and the editor
+# must read it to the same values and write it back as it is here, below this comment.
+kabelschau: 3
+name: Board review
+styles: []
+connectors:
+  - {id: fc-J1, pincount: 4, pos: [0, 0], exit: right}
+  - {id: sensor-J1, pincount: 4, pos: [300, 0], exit: left}
+topology:
+  nodes: []
+  segments:
+    - {id: S1, between: [fc-J1, sensor-J1], length_mm: 250}
+splices: []
+wires:
+  - {id: W1, from: fc-J1.1, to: sensor-J1.1, signal: +3V3}
+  - {id: W2, from: fc-J1.2, to: sensor-J1.3, signal: I2C_SDA}
+devices:
+  - id: fc
+    name: Flight computer
+    source:
+      file: fc.kicad_pcb
+      format: kicad-pcb
+    sources:
+      - file: fc.kicad_pcb
+        format: kicad-pcb
+      - file: fc.net
+        format: kicad-netlist
+    interfaces:
+      - id: fc-J1
+        ref: J1
+        part: SM04B-SRSS-TB(LF)(SN)
+        dnp:
+          kicad-pcb: true
+          kicad-netlist: false
+        pins:
+          - {pin: '1', net: +3V3, type: passive}
+          - {pin: '2', net: /I2C_SDA, type: output, was: {type: input}}
+  - id: sensor
+    name: Sensor board
+    interfaces:
+      - id: sensor-J1
+        ref: J1
+        pins:
+          - {pin: '1', net: +3V3}
+          - {pin: '3', net: I2C_SDA}
+bindings:
+  - {interface: fc-J1, connector: fc-J1, pins: {'1': 1, '2': 2}}
+  - {interface: sensor-J1, connector: sensor-J1, pins: {'1': 1, '3': 3}}

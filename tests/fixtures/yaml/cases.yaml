@@ -37,3 +37,10 @@ cables:
   - { id: 07, type: 2 x 0.5, shield: on, twisted: off, pair: "yes" }
 parts:
   - { item: Tie, qty: 06, unit: pcs, x-note: 2026-01-01 }
+devices:
+  - id: 01
+    interfaces:
+      - id: 01-J1
+        ref: 007
+        dnp: { kicad-pcb: yes, kicad-netlist: "no", fc.kicad_pcb: Off }
+        pins: [{ pin: 01, net: ON, type: input, was: { type: 0123, function: NO } }]

@@ -238,16 +238,21 @@ in one step.
   | Difference | Its default | What taking it does |
   | --- | --- | --- |
   | Renamed (J1 is now J7) | taken | Changes the recorded reference. The harness keeps its ids, wires, lengths, colours and labels |
-  | Details (value, maker, KiCad path, pin functions) | taken | Changes the record; no wire meets these |
+  | Details (value, maker, KiCad path, the function and type of a pin no wire meets) | taken | Changes the record; no wire meets these |
+  | Fitted or not (the board marks J1 Do not populate, or no longer does) | kept where wires end on it; taken where none do, or where the board now fits it | Records what each file says. Taken where wires end on it, the checks refuse the manufacturing outputs until the wires are off it or the board fits it; where the board's files disagree, until a person confirms it is fitted |
   | Nets moved between pins (5V and GND swapped) | kept | Records the new nets, or, with **Re-pin the harness to follow**, also moves each wire to the pin its net is on now, where those pins are free |
-  | Net changed on a pin | kept | Records the new net |
+  | Net changed on a pin | kept | Records the new net. The pin's function and type stay as recorded |
+  | Pin function or type, on a pin a wire meets (an input now an output) | kept | Records the new one and what it `was`. One per pin. The checks then report it on the wire until a person confirms that the harness still fits it |
   | Pin gone | kept | Drops the pin from the record and the binding. Its wire stays, and the checks then say it meets no board pin |
   | New pin | kept | Adds it to the record, and to the binding where the housing has that pin free |
-  | Different part | kept | Records the new part and footprint. The dialog names the housings that mate it; changing the harness's housing is yours to do |
+  | Different part | kept | Records the new part and footprint. It lists every wire on the harness connector, says whether its housing is known to mate the new part, and names the housings that do; changing the harness's housing is yours to do. Taken, a housing not known to mate it is reported until a person confirms it does |
   | Not on the board | kept | Forgets what the harness connector plugs into. The connector and its wires stay |
 
   A difference that a wire meets is kept as recorded unless you take it. A revised board is not
-  what the harness is checked against until you say so. No wire is ever removed. When every
+  what the harness is checked against until you say so. No wire is ever removed. **Take all from
+  the boards** takes every difference, these too, but cannot make the harness one that may be made:
+  a connector not fitted, a pin's new function or type and a part not known to mate stay in
+  Problems, and the dialog says so before you apply. When every
   difference of a board is taken, the board's files become the record's source. A board the same as
   its record shows no difference.
 - **What it does to each wire.** Under a difference that wires meet, each of those wires is shown
@@ -265,11 +270,14 @@ in one step.
   connector, and no wire is already on a pin a wire moves to. It moves only the wire ends, and
   nothing else of any wire: ids, colours, gauges, signals, lengths, terminals and labels stay. The
   whole update is one step, which one undo takes back.
-- **Before anything is made.** While a wire joins a ground and a supply, the cut list, the bill of
-  materials and the other manufacturing tables are refused, and a drawing or a formboard is a draft
-  stamped NOT FOR MANUFACTURE ([format-v2.md](format-v2.md#ready-to-be-made)). Names that only
-  differ may be confirmed in Problems, one at a time, with who and why; the confirmation is void
-  once the board, the wiring or the names change.
+- **Before anything is made.** While a wire joins a ground and a supply, or wires end on a
+  connector the board does not fit, the cut list, the bill of materials and the other manufacturing
+  tables are refused, and a drawing or a formboard is a draft stamped NOT FOR MANUFACTURE
+  ([format-v2.md](format-v2.md#ready-to-be-made)). Names that only differ, a pin's new function or
+  type, a housing not known to mate its board connector, and a board whose files disagree on fitting
+  may be confirmed in Problems, one at a time, with who and why; the confirmation is void once the
+  board, the wiring, the names, the housing or the part change. The connector inspector shows whether
+  the board fits a board connector, as each file says, and what a pin was.
 - **Changing your mind.** Choosing another board or connector compares again, and forgets every
   difference you chose to take or keep: those were choices about the other comparison. **Apply**
   waits for the new one. An update that is still being worked out when you close the dialog is
@@ -292,6 +300,10 @@ takes a second one, as a bus does.
   a connector already in the harness is refused.
 - **Nothing else changes.** The new connector goes beside its run on the canvas; nothing else moves.
   Adding is one step you can undo, and goes only into the harness it was worked out from.
+- **What the checks then find.** A board connector the board does not fit, a housing not known to
+  mate it, or names that do not match are added all the same and reported in Problems, as for a
+  harness between two boards. A harness whose only problems are such findings can still have a
+  board added; one with an error of its own cannot.
 
 The **System** view (beside Harness in the top bar) shows the boards, the harness connectors that
 mate none, and a line for each two of them some net joins. Pick a network, a net, a connection, a
@@ -308,6 +320,7 @@ from kabelschau import kicad
 r = kicad.read_board(text, "fc.kicad_pcb")   # {format, board, issues, summary}
 both = kicad.combine([board, netlist])        # {boards, issues}: a board and its netlist as one
 kicad.housings(part, styles)                  # [{style, model, maker, part, pincount, basis, score}]
+kicad.mates(style, part)                      # (basis, score): why a housing mates a board part, or ("", 0)
 kicad.propose_wires(part_a, part_b)           # {pairs: [{a, b, net, basis}], unmatched: {a, b}}
 kicad.board_harness(spec, styles)             # {format: "kabelschau-3", document, issues}
 kicad.add_board(doc, spec, styles)            # {format, document, added, issues}: one more board connector, wired to `to`
@@ -317,14 +330,19 @@ kicad.apply_update(doc, boards, links, decisions, styles, token)   # {format, do
 from kabelschau import rules
 rules.board_pin(design, "fc-J1.1")            # the board pin a harness pin meets, or None
 rules.net_role("+3V3", "passive")             # {role: "supply", volts: 3.3, why}
-rules.check(design)                           # what the electrical rules find, net by net (also Design(doc).risks)
+rules.check(design)                           # what the electrical rules find, net by net and connector by connector (also Design(doc).risks)
+rules.dnp_state(interface["dnp"])             # "yes" (not fitted), "no", "conflict" or "unknown"
+rules.mating(design, connector, interface)    # {state: "mates" | "unverified", why}
 rules.confirm(doc, fingerprint, by, why, date)    # {document, issues}: a person's confirmation of one review finding
 Design(doc).release()                         # {formal, blocking, review, confirmed, void, summary, message}
 ```
 
-A board's part is `{ref, value, footprint, part, maker, uuid, connector, why, pins, mechanical, dnp}`,
-with `sheet` (the sheet's name, as KiCad gives it) for a part on a sheet below the root, and each pin
-`{pin, state, net, function, type}`. `uuid` is the part's KiCad path: on a board the footprint's
+A board's part is `{ref, value, footprint, part, maker, uuid, connector, why, pins, mechanical, dnp,
+dnp_by}`, where `dnp` is true (not fitted), false (fitted) or null (not known) and `dnp_by` what each
+file says, by its format (`{kicad-pcb: false}`): a board in KiCad 9's format or later says it with
+the footprint's `dnp` attribute, a netlist from Eeschema 9 or later with the symbol's `dnp` field, and
+an older file says nothing. A part on a sheet below the root also has `sheet` (the sheet's name, as
+KiCad gives it), and each pin is `{pin, state, net, function, type}`. `uuid` is the part's KiCad path: on a board the footprint's
 `path`, in a netlist the symbol's sheet path and uuid. Paths are compared whole, whatever their case
 or slashes. Pin numbers stay text (`A1`, `MP`). Pads with the
 same number are one pin. `state` says which of these the pin is:
@@ -346,7 +364,8 @@ whatever the case, spaces and punctuation; the maker likewise, from `Manufacture
 `combine` takes a board and a netlist as one board when at least half of the netlist's symbols are
 on the board, by their whole KiCad paths. Each footprint is paired with the symbol at its path, and
 only those left over by reference. Where they disagree, nothing is overwritten:
-`only-on-board`, `only-in-netlist` and `ref-mismatch` (a part renamed on one side) are warnings, and
+`only-on-board`, `only-in-netlist`, `ref-mismatch` (a part renamed on one side) and `dnp-conflict`
+(fitted in one, not in the other: `dnp` is null, `dnp_by` keeps both) are warnings, and
 a pin on different nets in each is a `conflict` that keeps both. Other issues: `parse-error`,
 `not-kicad`, `schematic` (errors), and `untested-version` for a board not written in KiCad 9's
 (20241229) or KiCad 10's (20260206) format, or a netlist not from Eeschema 9 or 10, which is read
@@ -369,15 +388,22 @@ devices, an index not in `boards`) and `pin-twice`.
   `{ref, same, path, sheet}`, where `same` says what it shares with the record (`KiCad uuid`,
   `KiCad path`, `reference`, `footprint`, `pins`).
 - Each change is `{id, kind, device, interface, connector, message, pins, wires, tests, options,
-  default, affected}`. `kind` is one of `ref`, `details`, `moved`, `net`, `pin-gone`, `pin-new`, `part` and
-  `gone`, and `options` is among `keep`, `accept` and `follow`.
+  default, affected}`. `kind` is one of `ref`, `dnp`, `details`, `moved`, `net`, `pin-type`, `pin-gone`,
+  `pin-new`, `part` and `gone`, and `options` is among `keep`, `accept` and `follow`. A `dnp` change
+  has `old` and `new` (`{format: dnp}`, as recorded and as the boards say) and meets every wire on
+  the harness connector; a `pin-type` change, one per wired pin, has `old` and `new` (`{function,
+  type}`, only what changed); a `part` change meets every wire on the harness connector, and has
+  `mating` (`rules.mating` with the new part: `{state, why}`) and `housings`. A `details` change
+  lists in `roles` the pins no wire meets whose function or type it records.
 - `affected` lists each wire in `wires`: `{wire, signal, ends, tests, as_wired, followed}`. Each end
   is `{end, at}`, the harness pin, with `{device, ref, pin, was, now}` where it meets a board pin
   (its net as recorded and as the boards compared say now) and `follow: {at, pin, net}` where
   following re-pins it. `tests` are the continuity tests naming its ends. `as_wired` is what the
   electrical rules find on its net with every change taken and the wires where they are, and
   `followed`, given where the change can be followed, with every change that can be followed
-  followed: `{rule, severity, message}`, or null where they find nothing.
+  followed: `{rule, severity, message}`, or null where they find nothing; of what they find, what
+  speaks to the change first (for a `dnp` change `dnp-wired` or `dnp-conflict`, for a `pin-type`
+  change `pin-type-changed`, for a `part` change `mating-unverified`).
 - `ready` is false while a connector waits to be chosen (`matched-twice` and `bad-link` are errors).
 - `token` names the comparison: the design, each board compared (its files, their versions and the
   tools that wrote them), the choices in `links`, and every difference found. It is the same in
@@ -386,7 +412,8 @@ devices, an index not in `boards`) and `pin-twice`.
 `apply_update` makes the changes named in `decisions` (`{change id: option}`; the others take their
 default) on a copy of the design. It refuses `not-ready` and `bad-decision`, and refuses
 `invalid-result` if the result would fail a check the design passed. What the electrical rules find
-(`power-conflict`, `net-mismatch`) is not refused: taking a board as it is now is the person's
+(`power-conflict`, `net-mismatch`, `dnp-wired`, `dnp-conflict`, `pin-type-changed`,
+`mating-unverified`) is not refused: taking a board as it is now is the person's
 choice, and the design's checks then report what it means for the wiring. `board_harness` likewise
 makes a harness that joins a ground and a supply if the pairs given say so, and its checks report it. Given the `token` of the
 comparison the decisions were made on, it compares again first, and if the token is not the same it

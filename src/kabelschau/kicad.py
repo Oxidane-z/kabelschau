@@ -14,8 +14,8 @@ other programs:
     apply_update(doc, ...)    the design with the differences chosen taken, as a new document
 
 Only what a harness needs is read from a board: each footprint's reference, footprint, value,
-part number and maker, and each pad's number, net, pin function and pin type. Copper, tracks
-and drawings are passed over. Pads with the same number are one pin; mechanical pads (no number,
+part number and maker, whether it is fitted (DNP), and each pad's number, net, pin function and
+pin type. Copper, tracks and drawings are passed over. Pads with the same number are one pin; mechanical pads (no number,
 NPTH, or an unconnected MP, MH or SH pad) are listed apart. A pin is on a named net, on a net
 KiCad named itself (``Net-(...)``, function unknown), marked not connected, or on no net at all.
 Nothing is inferred from a net's name: a match by name is a suggestion for the user to confirm.
@@ -25,6 +25,7 @@ from __future__ import annotations
 import re
 
 from . import sexpr
+from .rules import dnp_state
 
 TESTED = {"20241229": "KiCad 9", "20260206": "KiCad 10"}       # .kicad_pcb versions read in tests
 TESTED_TOOLS = ("Eeschema 9.", "Eeschema 10.")                  # netlists
@@ -81,9 +82,12 @@ def read_board(text: str, name: str = "board") -> dict:
 
     ``name`` is the file's name: the board is named after it without its extension, and the source
     keeps it whole. ``board`` is ``{name, title, source: {file, format, version, tool}, parts}``; each part is
-    ``{ref, value, footprint, part, maker, uuid, connector, why, pins, mechanical, dnp}`` and each
+    ``{ref, value, footprint, part, maker, uuid, connector, why, pins, mechanical, dnp, dnp_by}`` and each
     pin ``{pin, state, net?, function?, type?, alone?, conflict?}``, ``state`` being ``net``,
-    ``unnamed``, ``nc``, ``none`` or ``conflict``.
+    ``unnamed``, ``nc``, ``none`` or ``conflict``. ``dnp`` is true where the file marks the part not
+    fitted, false where it is fitted, and None where the file cannot say (a format older than those
+    tested, which may not have DNP, with nothing marked); ``dnp_by`` says it per file format,
+    ``{"kicad-pcb": false}``, and is empty where the file cannot say.
     """
     fmt = None
     try:
@@ -105,6 +109,19 @@ def read_board(text: str, name: str = "board") -> dict:
     board["name"] = re.sub(r"\.(?:kicad_pcb|net)\Z", "", name, flags=re.I) or name
     _mark_connectors(board["parts"])
     return {"format": fmt, "board": board, "issues": issues, "summary": _summary(board)}
+
+
+def _dnp(marked: bool, known: bool, fmt: str) -> dict:
+    """``{dnp, dnp_by}`` of a part: marked not fitted, else fitted where the file's format always marks
+    it (``known``), else not said."""
+    dnp = True if marked else False if known else None
+    return {"dnp": dnp, "dnp_by": {} if dnp is None else {fmt: dnp}}
+
+
+def _major(tool: str) -> int:
+    """The major version of the program that wrote a netlist (``Eeschema 9.0.6`` is 9), or 0."""
+    m = re.search(r"(\d+)\.", tool or "")
+    return int(m.group(1)) if m else 0
 
 
 def _pins(pads: dict, counts: dict, ref: str, issues: list) -> list:
@@ -191,7 +208,8 @@ def _pcb(tree: list, name: str):
             "part": _field(props, _PART_FIELDS), "maker": _field(props, _MAKER_FIELDS),
             "uuid": sexpr.value(fp, "path") or sexpr.value(fp, "uuid") or sexpr.value(fp, "tstamp"),
             "pins": _pins(pads, counts, ref, issues), "mechanical": mechanical,
-            "dnp": "dnp" in attrs, **_sheet(sexpr.value(fp, "sheetname") or props.get("Sheetname"))})
+            **_dnp("dnp" in attrs, version >= min(TESTED), "kicad-pcb"),
+            **_sheet(sexpr.value(fp, "sheetname") or props.get("Sheetname"))})
     title = sexpr.value(sexpr.child(tree, "title_block") or [], "title")
     board = {"name": name, "title": title, "parts": parts,
              "source": {"file": name, "format": "kicad-pcb", "version": version, "tool": tool}}
@@ -247,7 +265,8 @@ def _netlist(tree: list, name: str):
             "ref": ref, "value": sexpr.value(comp, "value"), "footprint": sexpr.value(comp, "footprint"),
             "part": _field(props, _PART_FIELDS), "maker": _field(props, _MAKER_FIELDS),
             "uuid": (sheet + stamps[-1]) if stamps else "",
-            "pins": _pins(pads, counts, ref, issues), "mechanical": [], "dnp": "dnp" in flags,
+            "pins": _pins(pads, counts, ref, issues), "mechanical": [],
+            **_dnp("dnp" in flags, _major(tool) >= 9, "kicad-netlist"),
             **_sheet(sexpr.value(sexpr.child(comp, "sheetpath") or [], "names"))})
     sheet = next(iter(sexpr.children(design, "sheet")), [])
     title = sexpr.value(sexpr.child(sheet, "title_block") or [], "title")
@@ -301,7 +320,9 @@ def _paths(board) -> set:
 def combine(boards: list) -> dict:
     """``{boards, issues}``. A board read from the PCB and one read from the netlist of the same
     design (most of their symbols the same) become one board with both sources. Where they disagree
-    about a pin, the pin says so and keeps both nets: neither is taken over the other."""
+    about a pin, the pin says so and keeps both nets: neither is taken over the other. A part keeps
+    what each says about its fitting (``dnp_by``); where they disagree (``dnp-conflict``) its ``dnp``
+    is None."""
     issues: list = []
     boards = [b for b in boards if isinstance(b, dict) and isinstance(b.get("parts"), list)]
     pcbs = [(i, b) for i, b in enumerate(boards) if b.get("source", {}).get("format") == "kicad-pcb"]
@@ -351,6 +372,12 @@ def _merge(pcb: dict, net: dict, issues: list) -> dict:
         merged = dict(p, part=p["part"] or q["part"], maker=p["maker"] or q["maker"])
         if not p.get("sheet") and q.get("sheet"):
             merged["sheet"] = q["sheet"]
+        said = dict(p.get("dnp_by") or {}, **(q.get("dnp_by") or {}))
+        merged.update(dnp={"yes": True, "no": False}.get(dnp_state(said)), dnp_by=said)
+        if dnp_state(said) == "conflict":
+            issues.append(_issue("dnp-conflict", "%s is %s on the board and %s in the netlist; neither is taken over the "
+                                 "other." % (p["ref"], "not fitted" if p["dnp"] else "fitted", "not fitted" if q["dnp"]
+                                             else "fitted"), p["ref"], refs=[p["ref"]]))
         if q["ref"] != p["ref"]:
             issues.append(_issue("ref-mismatch", "%s on the board is %s in the netlist: update the board from the "
                                  "schematic." % (p["ref"], q["ref"]), p["ref"], refs=[p["ref"], q["ref"]]))
@@ -410,28 +437,35 @@ def _series(mates) -> list:
     return out
 
 
+def mates(style: dict, part: dict) -> tuple:
+    """``(basis, score)``: why the housing ``style`` mates the board part ``part`` (``{part, footprint}``),
+    from what it lists as mating (``mates``): one of them is the board's part number (score 3) or is
+    named in its footprint (score 2). ``("", 0)`` when none is."""
+    board_part, footprint = _norm(part.get("part")), _norm(str(part.get("footprint") or "").split(":")[-1])
+    basis, score = "", 0.0
+    for written, series in _series((style or {}).get("mates")):
+        if board_part and board_part.startswith(series):
+            return "mates %s, and the board's part is %s" % (written, part["part"]), 3.0
+        if series in footprint and not basis:
+            basis, score = "mates %s, which the footprint %s names" % (written, str(part["footprint"]).split(":")[-1]), 2.0
+    return basis, score
+
+
 def housings(part: dict, styles: list, limit: int = 6) -> list:
     """Wire-side housings in ``styles`` that mate a board connector, best first, each with the
     reasons: ``{style, model, maker, part, pincount, basis, score}``. A housing is offered only
     when its pin count fits and a series it mates is the board's part number or is named in the
     board's footprint. The board connector itself is not a harness part and is not offered."""
     n = electrical_count(part)
-    board_part, footprint = _norm(part.get("part")), _norm(part.get("footprint", "").split(":")[-1])
     pitch = re.search(r"_P(\d+(?:\.\d+)?)mm", part.get("footprint") or "")
     out = []
     for s in styles if isinstance(styles, list) else []:
         if not isinstance(s, dict) or not s.get("mates") or s.get("pincount") != n:
             continue
-        basis, score = [], 0.0
-        for written, series in _series(s["mates"]):
-            if board_part and board_part.startswith(series):
-                basis, score = ["mates %s, and the board's part is %s" % (written, part["part"])], 3.0
-                break
-            if series in footprint and not basis:
-                basis, score = ["mates %s, which the footprint %s names" % (written, part["footprint"].split(":")[-1])], 2.0
-        if not basis:
+        why, score = mates(s, part)
+        if not why:
             continue
-        basis.append("%d pins" % n)
+        basis = [why, "%d pins" % n]
         if pitch and s.get("pitch_mm") and abs(float(pitch.group(1)) - float(s["pitch_mm"])) < 1e-6:
             basis.append("pitch %s mm" % pitch.group(1))
             score += 0.5
@@ -471,8 +505,18 @@ def _id(text: str, fallback: str) -> str:
     return out or fallback
 
 
-def _snapshot(part: dict, iid: str) -> dict:
-    """The interface as the design keeps it: what the board said about this connector when it was read."""
+def _said(part: dict, board=None) -> dict:
+    """What each file of the board says about the part's fitting, ``{file format: dnp}``: its ``dnp_by``,
+    or, for a part given without one, its ``dnp`` as said by the board's file."""
+    if isinstance(part.get("dnp_by"), dict):
+        return {str(k): v for k, v in part["dnp_by"].items() if isinstance(v, bool)}
+    fmt = str(((board or {}).get("source") or {}).get("format") or "board")
+    return {fmt: part["dnp"]} if isinstance(part.get("dnp"), bool) else {}
+
+
+def _snapshot(part: dict, iid: str, board=None) -> dict:
+    """The interface as the design keeps it: what the board said about this connector when it was read,
+    whether it is fitted (``dnp``, what each file said, where any could say) among it."""
     pins = []
     for p in part["pins"]:
         q = {"pin": p["pin"]}
@@ -490,6 +534,8 @@ def _snapshot(part: dict, iid: str) -> dict:
     for k in ("uuid", "footprint", "part", "maker", "value"):
         if part.get(k):
             out[k] = part[k]
+    if _said(part, board):
+        out["dnp"] = _said(part, board)
     out["pins"] = pins
     if part.get("mechanical"):
         out["mechanical"] = list(part["mechanical"])
@@ -639,7 +685,7 @@ def board_harness(spec: dict, styles: list = ()) -> dict:
             d["sources"] = [dict(s) for s in r["board"]["sources"]]
             d["interfaces"] = d.pop("interfaces")                       # keep interfaces last
         if all(x["id"] != r["interface"] for x in d["interfaces"]):
-            d["interfaces"].append(_snapshot(r["part"], r["interface"]))
+            d["interfaces"].append(_snapshot(r["part"], r["interface"], r["board"]))
     doc["devices"] = list(devices.values())
     doc["bindings"] = [{"interface": r["interface"], "connector": r["connector"],
                         "pins": {p: h for p, h in r["map"].items()}} for r in resolved]
@@ -692,9 +738,9 @@ def add_board(doc: dict, spec: dict, styles: list = ()) -> dict:
     if not isinstance(doc, dict) or not isinstance(spec, dict) or not isinstance(spec.get("end"), dict):
         return fail("bad-spec", "Give the design and the board connector to add to it.")
     design = Design(doc)
-    if design.errors:
+    if design.faults:               # errors in the design itself; what the rules find stays theirs to report
         return fail("design-errors", "The design has %d error(s); resolve them before adding a board to it."
-                    % len(design.errors))
+                    % len(design.faults))
     end, table = spec["end"], spec.get("boards")
     board = end.get("board")
     if isinstance(board, int) and not isinstance(board, bool):
@@ -815,7 +861,7 @@ def add_board(doc: dict, spec: dict, styles: list = ()) -> dict:
         issues.append(_issue("no-length", "No length given for the run to %s: measure it and enter it." % cid, sid, refs=[sid]))
     segs.append(seg)
     out.setdefault("wires", []).extend(wires)
-    record = _snapshot(part, iid)
+    record = _snapshot(part, iid, board)
     if did in devices:
         dev = next(d for d in out["devices"] if isinstance(d, dict) and str(d.get("id")) == did)
         dev.setdefault("interfaces", []).append(record)
@@ -828,8 +874,8 @@ def add_board(doc: dict, spec: dict, styles: list = ()) -> dict:
         out.setdefault("devices", []).append(dev)
     out.setdefault("bindings", []).append({"interface": iid, "connector": cid, "pins": dict(bmap)})
     out["kabelschau"] = BOARD_FORMAT
-    before = {str(i) for i in design.errors}
-    after = [str(i) for i in Design(out).errors if str(i) not in before]
+    before = {str(i) for i in design.faults}             # what the rules find is reported, not refused
+    after = [str(i) for i in Design(out).faults if str(i) not in before]
     if after:
         return fail("invalid-result", "Adding this board would leave the design failing its checks: %s. Please report "
                     "this." % after[0])
@@ -955,11 +1001,20 @@ def compare(doc: dict, boards: list, links: dict = None, styles: list = ()) -> d
     ``""`` saying the connector is not on the board.
 
     Each change is ``{id, kind, device, interface, connector, message, pins, wires, tests, options,
-    default}``: ``kind`` one of ``ref``, ``part``, ``details``, ``moved``, ``net``, ``pin-gone``,
-    ``pin-new`` and ``gone``; ``wires`` the harness wires on the pins it touches and ``tests`` the
-    continuity checks that name those pins; ``options`` among ``keep`` (the record stays as it is),
-    ``accept`` (the record takes the board's) and ``follow`` (the harness is re-pinned so that each
-    wire keeps its net, where nets only moved between pins).
+    default}``: ``kind`` one of ``ref``, ``dnp``, ``part``, ``details``, ``moved``, ``net``,
+    ``pin-type``, ``pin-gone``, ``pin-new`` and ``gone``; ``wires`` the harness wires on the pins it
+    touches and ``tests`` the continuity checks that name those pins; ``options`` among ``keep`` (the
+    record stays as it is), ``accept`` (the record takes the board's) and ``follow`` (the harness is
+    re-pinned so that each wire keeps its net, where nets only moved between pins).
+
+    Three kinds are kept apart from the details, which may be taken all at once: ``dnp``, whether the
+    board fits the connector (``old`` and ``new`` as recorded, ``{file format: dnp}``), meeting every
+    wire on its harness connector, kept by default unless the board now fits it or no wire meets it;
+    ``pin-type``, a wired pin's new function or type (``old``, ``new``), one change per pin, kept by
+    default; and ``part``, a new part number or footprint, meeting every wire on the harness connector,
+    with ``mating``, whether the housing is known to mate the new part (rules.mating), and ``housings``
+    that do. Taken, each is what the rules (rules.py) then check: a wired connector not fitted blocks,
+    a pin's change and a housing not known to mate wait for a person to confirm them.
     """
     from .design import Design
     links = links if isinstance(links, dict) else {}
@@ -1093,6 +1148,11 @@ def compare(doc: dict, boards: list, links: dict = None, styles: list = ()) -> d
     return out
 
 
+# the rules (rules.py) that speak to each kind of change, first among what a wire it meets faces
+_FOUND_BY = {"dnp": ("dnp-wired", "dnp-conflict"), "pin-type": ("pin-type-changed",), "part": ("mating-unverified",),
+             "moved": ("power-conflict", "net-mismatch"), "net": ("power-conflict", "net-mismatch")}
+
+
 def _affected(doc, design, out, boards, tests) -> None:
     """Each change's ``affected``: every wire on the pins it touches, followed along the bindings to
     both its ends. Per wire ``{wire, signal, ends, tests, as_wired, followed}``: each end's harness pin
@@ -1115,8 +1175,9 @@ def _affected(doc, design, out, boards, tests) -> None:
     followed = Design(_apply(doc, out, boards, dict(take, **{c["id"]: FOLLOW for c in out["changes"]
                                                              if FOLLOW in c["options"]}), design)) if can_follow else None
 
-    def risk(d, wid):
-        found = next((r for r in d.risks if wid in r["wires"]), None) if d is not None else None
+    def risk(d, wid, kind):
+        mine = [r for r in d.risks if wid in r["wires"]] if d is not None else []
+        found = next((r for r in mine if r["rule"] in _FOUND_BY.get(kind, ())), mine[0] if mine else None)
         return {k: found[k] for k in ("rule", "severity", "message")} if found else None
 
     moved_to = {}
@@ -1145,31 +1206,44 @@ def _affected(doc, design, out, boards, tests) -> None:
                         seen.add(id(r))
                         rows.append(r)
             a = {"wire": wid, "signal": str(w.get("signal") or ""), "ends": ends, "tests": rows,
-                 "as_wired": risk(taken, wid)}
+                 "as_wired": risk(taken, wid, c["kind"])}
             if FOLLOW in c["options"]:
-                a["followed"] = risk(followed, wid)
+                a["followed"] = risk(followed, wid, c["kind"])
             c["affected"].append(a)
 
 
+def _join(words) -> str:
+    words = list(words)
+    return words[0] if len(words) == 1 else "%s and %s" % (", ".join(words[:-1]), words[-1])
+
+
 def _changes(did, itf, part, row, binding, on, tests, design, library, board) -> list:
+    from .rules import dnp_words, mating
     iid, conn = row["interface"], row["connector"]
     # harness pins as cavities (Design.cavity), as the wire ends in `on` and the tests are
     bmap = {str(k): design.cavity(conn, v) for k, v in ((binding or {}).get("pins") or {}).items()}
     name = itf.get("ref") or iid
 
-    def touched(pins):
-        cav = [bmap[p] for p in pins if p in bmap]
-        wires = sorted({w for c in cav for w in on.get((conn, c), [])}, key=_natural)
+    def tested(cav):
         rows, seen = [], set()
         for c in cav:
             for r in tests.get("%s.%s" % (conn, c), []):
                 if id(r) not in seen:
                     seen.add(id(r))
                     rows.append(r)
-        return wires, rows
+        return rows
 
-    def change(kind, key, message, pins=(), options=(KEEP, ACCEPT), default=KEEP, **more):
-        wires, rows = touched([p["pin"] for p in pins])
+    def touched(pins):
+        cav = [bmap[p] for p in pins if p in bmap]
+        return sorted({w for c in cav for w in on.get((conn, c), [])}, key=_natural), tested(cav)
+
+    def everything():
+        """Every wire on the harness connector, and the tests that name any of its pins."""
+        cav = sorted({c for (k, c) in on if k == conn} | set(bmap.values()), key=_natural)
+        return sorted({w for c in cav for w in on.get((conn, c), [])}, key=_natural), tested(cav)
+
+    def change(kind, key, message, pins=(), options=(KEEP, ACCEPT), default=KEEP, meets=None, **more):
+        wires, rows = meets if meets is not None else touched([p["pin"] for p in pins])
         c = {"id": "%s:%s" % (iid, key), "kind": kind, "device": did, "interface": iid, "connector": conn,
              "message": message, "pins": list(pins), "wires": wires, "tests": rows, "options": list(options),
              "default": default}
@@ -1184,24 +1258,46 @@ def _changes(did, itf, part, row, binding, on, tests, design, library, board) ->
         c["wires"] = wires
         return [c]
 
-    new = _snapshot(part, iid)
+    new = _snapshot(part, iid, board)
     out = []
+    all_wires = everything() if conn else ([], [])
     if new["ref"] != itf.get("ref"):
         out.append(change("ref", "ref", "%s is now %s (%s). The harness keeps its wires, lengths, colours and labels."
                           % (name, new["ref"], row["basis"]), default=ACCEPT, old=itf.get("ref"), new=new["ref"]))
+
+    # fitted or not: a harness is not made for a board connector the board does not fit
+    was_fit, now_fit = dnp_state(itf.get("dnp")), dnp_state(new.get("dnp"))
+    if was_fit != now_fit:
+        wires = all_wires[0]
+        msg = "%s: %s; %s." % (new["ref"], dnp_words(new.get("dnp")), "the design did not record it" if was_fit == "unknown"
+                               else "was %s" % dnp_words(itf.get("dnp")))
+        if not wires:
+            msg += " No wire meets it."
+        elif now_fit in ("yes", "conflict"):
+            msg += " %s %s on %s, which plugs into it: taken, the harness is not made until %s." % (
+                _join(wires), "ends" if len(wires) == 1 else "end", conn,
+                "the wires are off it or the board fits it" if now_fit == "yes" else "a person confirms it is fitted")
+        out.append(change("dnp", "dnp", msg, meets=all_wires, old=itf.get("dnp"), new=new.get("dnp"),
+                          default=ACCEPT if now_fit == "no" or not wires else KEEP))
+
+    # another part: does the harness connector still mate it?
     if any(itf.get(k) != new.get(k) for k in ("footprint", "part")):
         old_text = itf.get("part") or (itf.get("footprint") or "").split(":")[-1] or "nothing recorded"
         new_text = new.get("part") or (new.get("footprint") or "").split(":")[-1] or "nothing"
         style = (design.connectors.get(conn) or {}).get("style") if conn else None
         current = library.get(style, {}).get("model") or style
-        mates = housings(part, list(library.values()), limit=3) if part["pins"] else []
+        mates_now = housings(part, list(library.values()), limit=3) if part["pins"] else []
         msg = "%s is a different part: %s, was %s." % (new["ref"], new_text, old_text)
+        verdict = None
         if conn:
-            msg += " Check that the harness connector %s%s still mates it." % (conn, " (%s)" % current if current else "")
-        if mates:
-            msg += " Housings that mate the new part: %s." % ", ".join("%s (%s)" % (h["model"], "; ".join(h["basis"])) for h in mates)
-        out.append(change("part", "part", msg, old={k: itf.get(k) for k in ("footprint", "part")},
-                          new={k: new.get(k) for k in ("footprint", "part")}, housings=mates))
+            verdict = mating(design, conn, new)
+            msg += (" The harness connector %s%s mates it: %s." if verdict["state"] == "mates" else
+                    " Check that the harness connector %s%s still mates it: %s.") % (
+                conn, " (%s)" % current if current else "", verdict["why"])
+        if mates_now:
+            msg += " Housings that mate the new part: %s." % ", ".join("%s (%s)" % (h["model"], "; ".join(h["basis"])) for h in mates_now)
+        out.append(change("part", "part", msg, meets=all_wires, old={k: itf.get(k) for k in ("footprint", "part")},
+                          new={k: new.get(k) for k in ("footprint", "part")}, housings=mates_now, mating=verdict))
 
     old_pins = {str(p.get("pin")): p for p in itf.get("pins") or [] if isinstance(p, dict)}
     new_pins = {p["pin"]: p for p in new["pins"]}
@@ -1244,6 +1340,21 @@ def _changes(did, itf, part, row, binding, on, tests, design, library, board) ->
         if p not in group:
             out.append(change("net", "pin:" + p, "Pin %s of %s: %s, was %s." % (p, new["ref"], _words(new_pins[p]),
                               _words(old_pins[p])), [pin_row(p)]))
+
+    # a pin's function or type: its own review where a wire meets it, a detail where none does
+    roles = []
+    for p in sorted(old_pins.keys() & new_pins.keys(), key=_natural):
+        diff = [k for k in ("function", "type") if (old_pins[p].get(k) or "") != (new_pins[p].get(k) or "")]
+        if not diff:
+            continue
+        wires, rows = touched([p])
+        said = "; ".join("%s %s, was %s" % (k, new_pins[p].get(k) or "none", old_pins[p].get(k) or "none") for k in diff)
+        if not wires:
+            roles.append((p, said))
+            continue
+        out.append(change("pin-type", "type:" + p, "Pin %s of %s: %s. %s %s it: check what the other end expects."
+                          % (p, new["ref"], said, _join(wires), "meets" if len(wires) == 1 else "meet"), [pin_row(p)],
+                          old={k: old_pins[p].get(k) or "" for k in diff}, new={k: new_pins[p].get(k) or "" for k in diff}))
     for p in sorted(old_pins.keys() - new_pins.keys(), key=_natural):
         r = pin_row(p)
         c = change("pin-gone", "gone:" + p, "Pin %s of %s (%s) is not on the board any more." % (p, new["ref"], r["was"]), [r])
@@ -1262,13 +1373,10 @@ def _changes(did, itf, part, row, binding, on, tests, design, library, board) ->
     if list(itf.get("mechanical") or []) != list(new.get("mechanical") or []):
         details.append("mounting pads %s, were %s" % (", ".join(new.get("mechanical") or []) or "none",
                                                       ", ".join(itf.get("mechanical") or []) or "none"))
-    for p in sorted(old_pins.keys() & new_pins.keys(), key=_natural):
-        for k in ("function", "type"):
-            if old_pins[p].get(k) != new_pins[p].get(k):
-                details.append("pin %s %s %s, was %s" % (p, k, new_pins[p].get(k) or "none", old_pins[p].get(k) or "none"))
+    details += ["pin %s %s" % (p, said) for p, said in roles]
     if details:
         out.append(change("details", "details", "%s: %s. Nothing that a wire meets." % (new["ref"], "; ".join(details)),
-                          default=ACCEPT))
+                          default=ACCEPT, roles=[p for p, _ in roles]))
     return out
 
 
@@ -1284,7 +1392,9 @@ def apply_update(doc: dict, boards: list, links: dict = None, decisions: dict = 
     ``decisions``: ``{change id: "keep" | "accept" | "follow"}``; a change not named takes its
     default, which is ``keep`` for anything a wire meets. Taking a change only ever changes what the
     design records about the board, apart from ``follow``, which moves wire ends between pins of the
-    harness connector so that each wire keeps its net. No wire is removed: a wire whose board pin is
+    harness connector so that each wire keeps its net. A net taken leaves the pin's function and type
+    as recorded; a ``pin-type`` taken records the new ones and what the pin ``was``, which the rules
+    then ask a person to confirm. No wire is removed: a wire whose board pin is
     gone stays, and the design's checks then say it meets no board pin. A device whose changes were
     all taken records the new board's files as its source."""
     from .design import Design
@@ -1320,6 +1430,14 @@ def apply_update(doc: dict, boards: list, links: dict = None, decisions: dict = 
             "issues": issues}
 
 
+def _put(record: dict, key: str, value) -> None:
+    """``record[key] = value``, or no ``key`` where there is no value."""
+    if value in (None, "", [], {}):
+        record.pop(key, None)
+    else:
+        record[key] = value
+
+
 def _apply(doc: dict, cmp: dict, boards: list, decisions: dict, design=None) -> dict:
     """``doc`` with the changes of the comparison ``cmp`` made as ``decisions`` choose (each one a
     choice among its options; a change not named takes its default), as a new document. ``design``:
@@ -1343,34 +1461,47 @@ def _apply(doc: dict, cmp: dict, boards: list, decisions: dict, design=None) -> 
         itf = next(i for i in dev["interfaces"] if str(i.get("id")) == ch["interface"])
         row = next(r for r in cmp["interfaces"] if r["interface"] == ch["interface"])
         part = next((p for p in board_of[ch["device"]]["parts"] if p["ref"] == row["ref"]), None)
-        new = _snapshot(part, ch["interface"]) if part is not None else None
+        new = _snapshot(part, ch["interface"], board_of[ch["device"]]) if part is not None else None
         binding = bindings.get(ch["interface"])
         if ch["kind"] == "gone":
             forgotten.append(ch["interface"])
             continue
+        fresh = {p["pin"]: p for p in new["pins"]}
+        pins = {str(p.get("pin")): p for p in itf.get("pins") or [] if isinstance(p, dict)}
         if ch["kind"] == "ref":
             itf["ref"] = new["ref"]
+        elif ch["kind"] == "dnp":
+            _put(itf, "dnp", new.get("dnp"))
+            for k in ("pins", "mechanical"):                                 # the pins after it, as a board is recorded
+                if k in itf:
+                    itf[k] = itf.pop(k)
         elif ch["kind"] in ("part", "details"):
-            keys = ("footprint", "part") if ch["kind"] == "part" else ("value", "maker", "uuid", "mechanical")
-            for k in keys:
-                if new.get(k):
-                    itf[k] = new[k]
-                else:
-                    itf.pop(k, None)
+            for k in ("footprint", "part") if ch["kind"] == "part" else ("value", "maker", "uuid", "mechanical"):
+                _put(itf, k, new.get(k))
             if ch["kind"] == "details":
-                fresh = {p["pin"]: p for p in new["pins"]}
-                for p in itf.get("pins") or []:
+                if dnp_state(itf.get("dnp")) == dnp_state(new.get("dnp")) and "dnp" in itf:
+                    itf["dnp"] = new.get("dnp") or itf["dnp"]                  # the files that say it, as now
+                for pin in ch.get("roles") or []:                              # only the pins no wire meets
                     for k in ("function", "type"):
-                        q = fresh.get(str(p.get("pin")))
-                        if q is not None and q.get(k):
-                            p[k] = q[k]
-                        elif q is not None:
-                            p.pop(k, None)
+                        _put(pins[pin], k, fresh[pin].get(k))
+        elif ch["kind"] == "pin-type":
+            # what the pin was when the harness was made for it, kept until a person confirms the change
+            pin = pins[ch["pins"][0]["pin"]]
+            was = dict(pin.pop("was")) if isinstance(pin.get("was"), dict) else {}
+            for k in ch["new"]:
+                was.setdefault(k, pin.get(k) or "")
+                _put(pin, k, fresh[ch["pins"][0]["pin"]].get(k))
+                if was[k] == (pin.get(k) or ""):                               # back as it was
+                    del was[k]
+            if was:
+                pin["was"] = was
         elif ch["kind"] in ("moved", "net", "pin-new"):
-            fresh = {p["pin"]: p for p in new["pins"]}
-            pins = {str(p.get("pin")): p for p in itf.get("pins") or []}
             for r in ch["pins"]:
-                pins[r["pin"]] = dict(fresh[r["pin"]])
+                if ch["kind"] == "pin-new" or r["pin"] not in pins:
+                    pins[r["pin"]] = dict(fresh[r["pin"]])
+                else:                                       # the net only: a new function or type is a change of its own
+                    for k in ("net", "nc", "nets"):
+                        _put(pins[r["pin"]], k, fresh[r["pin"]].get(k))
             itf["pins"] = [pins[k] for k in sorted(pins, key=_natural)]
             if ch["kind"] == "pin-new" and binding is not None and r["pin"].isdigit():
                 n, used = int(r["pin"]), {design.cavity(ch["connector"], v) for v in (binding.get("pins") or {}).values()}

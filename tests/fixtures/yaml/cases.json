@@ -167,5 +167,32 @@
    "unit": "pcs",
    "x-note": "2026-01-01"
   }
+ ],
+ "devices": [
+  {
+   "id": "01",
+   "interfaces": [
+    {
+     "id": "01-J1",
+     "ref": "007",
+     "dnp": {
+      "kicad-pcb": true,
+      "kicad-netlist": false,
+      "fc.kicad_pcb": false
+     },
+     "pins": [
+      {
+       "pin": "01",
+       "net": "ON",
+       "type": "input",
+       "was": {
+        "type": "0123",
+        "function": "NO"
+       }
+      }
+     ]
+    }
+   ]
+  }
  ]
 }

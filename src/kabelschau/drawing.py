@@ -194,6 +194,7 @@ def _face(d, cid, x, y, width):
     per = min(n, max(1, int((width - 96) // 13)))            # cavities to a line
     cell = min(18.0, (width - 96) / per)
     out = [_t(x, y + 12, "CAVITIES", 8, weight=600, fill=GREY), _t(x, y + 22, "pin 1 first", 7, fill=GREY)]
+    held = d.populated().get(cid, [])                 # a shield terminated there fills it too
     for i in range(n):
         key = "%s.%d" % (cid, i + 1)
         ws = [w for w in d.wires if key in (w["_from"]["key"], w["_to"]["key"])]
@@ -201,7 +202,7 @@ def _face(d, cid, x, y, width):
         css = _css(ws[0].get("color")) if ws else None
         out.append('<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" fill="%s" stroke="%s" stroke-width="%s"/>'
                    % (cx, cy, cell - 2, cell - 2, css or "#fff", INK, "1.8" if i == 0 else "0.8"))
-        if not ws:
+        if not ws and str(i + 1) not in held:
             out.append('<path d="M%.1f,%.1f l%.1f,%.1f m0,%.1f l%.1f,%.1f" stroke="%s" stroke-width="0.6"/>'
                        % (cx, cy, cell - 2, cell - 2, -(cell - 2), -(cell - 2), cell - 2, GREY))
         out.append(_t(cx + (cell - 2) / 2, cy + cell + 5, str(i + 1), 7, "middle", 700 if i == 0 else 400, family=MONO))
@@ -342,12 +343,15 @@ def draw(d, date: str = "") -> str:
         for pin in _pins(d, cid):
             key = "%s.%s" % (cid, pin)
             ws = [w for w in d.wires if key in (w["_from"]["key"], w["_to"]["key"])]
-            if not ws:
+            shields = [e["ref"] for e in d.shield_ends if e["to"] == key]     # terminated here, one end
+            if not ws and not shields:
                 rows.append([pin, "", "", "", "", ""])
             for i, w in enumerate(ws):
                 far = w["_to"]["key"] if w["_from"]["key"] == key else w["_from"]["key"]
                 rows.append([pin if i == 0 else "", str(w.get("signal") or ""), ("color", str(w.get("color") or "")),
                              _size(w), w["id"], far])
+            for i, ref in enumerate(shields):
+                rows.append([pin if not ws and i == 0 else "", "shield", "", "", ref, ""])
         style = d.styles.get(str(c.get("style"))) or {}
         k = heights.index(min(heights))
         title = cid + ("   " + str(c["label"]) if c.get("label") else "")
@@ -372,8 +376,9 @@ def draw(d, date: str = "") -> str:
 
     y = full("SPLICES", [("SPLICE", 80, "start"), ("AT", 70, "start"), ("JOINS", 520, "start")],
              [[sid, sp["at"], ",  ".join(
-                 "%s (%s)" % (w["id"], w["_to"]["key"] if w["_from"]["key"] == sid else w["_from"]["key"])
-                 for w in d.wires if sid in (w["_from"]["key"], w["_to"]["key"]))]
+                 ["%s (%s)" % (w["id"], w["_to"]["key"] if w["_from"]["key"] == sid else w["_from"]["key"])
+                  for w in d.wires if sid in (w["_from"]["key"], w["_to"]["key"])]
+                 + ["%s (shield)" % e["ref"] for e in d.shield_ends if e["to"] == sid])]
               for sid, sp in d.splices.items()], y)
     y = full("CUT LIST",
              [("WIRE", 54, "start"), ("SIGNAL", 110, "start"), ("COLOUR", 62, "start"), ("SIZE", 56, "end"),

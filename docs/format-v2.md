@@ -569,6 +569,50 @@ declaration and its net's verdict; picking a pin opens its fields, and each chan
 once. Problems shows each finding with its rule id, the same as `kabelschau check`; clicking one shows
 the harness with the wires of its path lit.
 
+## Format 4: what a format 3 reader would drop
+
+A design is written `kabelschau: 4` when it says something an older Kabelschau would read past
+without a word, losing what it means: today, the ends of a cable's shield. Everything else is as in
+format 3. A design without it is still written as format 2 or 3, so an older Kabelschau opens it; a
+format 4 file it refuses (an unknown version). Formats 2 and 3 stay readable, and a file opened in
+one of them is saved in it again unless something of format 4 is added. A file that lists the ends
+of a shield under an older number opens with the warning `format-version`, and is saved as 4.
+
+### The ends of a cable's shield
+
+A shield joined at both ends is a wire of its cable, `core: s`, from one end to the other (above).
+Any other end is listed on the cable, each on its own, in `shield_ends`:
+
+```yaml
+cables:
+  - id: W1
+    shield: true
+    shield_ends:
+      - { to: A.3 }                 # terminated on pin A.3 (or a splice id); the end is at A
+      - { to: A.3, terminal: T-1 }  # ... with the terminal crimped on it, if it is not chosen
+      - { at: B, insulated: true }  # insulated and left floating at B
+```
+
+An end the cable does not list is not given, and nothing is assumed of it: neither that it is
+insulated nor that it is joined to anything. `at` is the node that end of the cable is at; a
+terminated end is at its pin's connector or its splice's node unless it says otherwise.
+
+A terminated end holds its pin as a wire end does, and is a conductor of its own (`W1.s`), not a
+wire: no wire is cut for it, and it adds nothing to the cut list, the cable list or the runs. The pin
+counts as populated (no cavity plug; one terminal, chosen as for a wire, though a shield has no size
+to choose by: name it with `terminal`, or the check `terminal-needs-gauge` says so); it is a double
+crimp with any wire on the same pin; it has its own row in the wire ends (`wire: W1.s`, `end:
+shield`). In the nets, the pin joins the shield (`shields: [W1]`), and nothing at the cable's other
+end: the test table lists a pin with only the shield on it as `open`, and a cavity at the other end
+as `open` as before. The drawing lists the shield in the connector's pin table and fills its cavity.
+
+Errors (`bad-shield`): `shield_ends` that is not a list, on a cable not marked `shield: true`, or on a
+cable whose shield is already a wire; an end that is both terminated and insulated, has neither `to`
+nor `at`, or a value of `insulated` that is not true or false; two ends at one node, more than two
+ends, or two terminated ends (write the shield as a wire of the cable instead). A `to` that names no
+pin or splice is `bad-endpoint` or `pin-out-of-range`, as for a wire; an `at` that names no node is
+`unknown-node`. Warning `shield-off-end`: an end at a node where none of the cable's wires ends.
+
 ## Not in the format yet
 
 - Connector pictures at any angle other than quarter turns.

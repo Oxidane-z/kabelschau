@@ -874,13 +874,14 @@ def add_board(doc: dict, spec: dict, styles: list = ()) -> dict:
         dev["interfaces"] = [record]
         out.setdefault("devices", []).append(dev)
     out.setdefault("bindings", []).append({"interface": iid, "connector": cid, "pins": dict(bmap)})
-    out["kabelschau"] = BOARD_FORMAT
+    from .design import format_version
+    out["kabelschau"] = format_version(out)               # 3, or 4 if the design holds what format 4 adds
     before = {str(i) for i in design.faults}             # what the rules find is reported, not refused
     after = [str(i) for i in Design(out).faults if str(i) not in before]
     if after:
         return fail("invalid-result", "Adding this board would leave the design failing its checks: %s. Please report "
                     "this." % after[0])
-    return {"format": "kabelschau-3", "document": out, "issues": issues,
+    return {"format": "kabelschau-%d" % out["kabelschau"], "document": out, "issues": issues,
             "added": {"device": did, "interface": iid, "connector": cid, "segment": sid, "wires": [w["id"] for w in wires]}}
 
 
@@ -1467,6 +1468,9 @@ def _apply(doc: dict, cmp: dict, boards: list, decisions: dict, design=None) -> 
     devices = {str(d.get("id")): d for d in out.get("devices") or [] if isinstance(d, dict)}
     bindings = {str(b.get("interface")): b for b in out.get("bindings") or [] if isinstance(b, dict)}
     wires = [w for w in out.get("wires") or [] if isinstance(w, dict)]
+    # a shield terminated on a pin moves with its pin, as a wire end does (format 4)
+    wires += [e for c in out.get("cables") or [] if isinstance(c, dict) and isinstance(c.get("shield_ends"), list)
+              for e in c["shield_ends"] if isinstance(e, dict)]
     design = design if design is not None else Design(doc)
     board_of = {e["device"]: boards[e["board"]] for e in cmp["devices"] if e["board"] is not None}
     applied, forgotten = [], []
@@ -1565,5 +1569,6 @@ def _apply(doc: dict, cmp: dict, boards: list, decisions: dict, design=None) -> 
     if not out["devices"] and not out["bindings"]:
         out.pop("devices", None)
         out.pop("bindings", None)
-        out["kabelschau"] = 2
+    from .design import format_version
+    out["kabelschau"] = format_version(out)      # 4 if it holds what format 4 adds, else 3 with boards, else 2
     return out

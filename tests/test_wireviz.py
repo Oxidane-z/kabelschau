@@ -150,7 +150,7 @@ def test_yaml_1_1_reads_on_and_no_as_true_and_false_and_001_as_one_as_wireviz_do
     assert "yaml-1.1" in codes(r)
 
 
-def test_a_shield_joined_at_both_ends_is_a_wire_of_its_cable_and_at_one_end_is_not_kept():
+def test_a_shield_joined_at_both_ends_is_a_wire_of_its_cable_and_at_one_end_is_that_end_of_its_shield():
     r = ok("""
         connectors: {A: {pincount: 3}, B: {pincount: 3}}
         cables: {W1: {wirecount: 2, shield: true, colors: [RD, BK]}}
@@ -167,7 +167,8 @@ def test_a_shield_joined_at_both_ends_is_a_wire_of_its_cable_and_at_one_end_is_n
           - [{A: [1, 2]}, {W1: [1, 2]}, {B: [1, 2]}]
           - [{A: 3}, {W1: s}]
     """)
-    assert "W1-s" not in wires(one) and "shield-end" in codes(one)
+    assert "W1-s" not in wires(one) and "shield-end" not in codes(one)
+    assert one["document"]["cables"][0]["shield_ends"] == [{"to": "A.3"}]      # see test_shield_ends.py
 
 
 def test_templates_make_named_and_numbered_instances_of_one_style():

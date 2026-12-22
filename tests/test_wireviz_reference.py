@@ -7,8 +7,8 @@ Runs only where both are at hand, so that no WireViz file (GPL) is kept in this 
     WIREVIZ_SRC=<dir> pytest tests/test_wireviz_reference.py
 
 For every file, Kabelschau either imports exactly the connections WireViz reads (each wire: its
-cable and core, and the connector and pin at each end) or refuses the file for a reason listed
-below. A shield connected at one end only is not a wire and is left out of the comparison.
+cable and core, and the connector and pin at each end; each shield connected at one end only: its
+cable, and the connector and pin of that end) or refuses the file for a reason listed below.
 
 The other way, every design Kabelschau writes as WireViz (each of those it imports, and its own
 examples) is read by WireViz with exactly the design's connections.
@@ -44,6 +44,18 @@ def reference(path: Path) -> set:
             for cid, c in h.cables.items() for k in c.connections if k.from_name and k.to_name}
 
 
+def one_ended(h) -> set:
+    """The connections WireViz reads with one end only: ``(cable, core, connector, pin)``."""
+    return {(cid, str(k.via_port), k.from_name or k.to_name, int(k.from_pin if k.from_name else k.to_pin))
+            for cid, c in h.cables.items() for k in c.connections if not (k.from_name and k.to_name)}
+
+
+def shield_ends(doc: dict) -> set:
+    """The ends of shields a design lists as terminated, in the same terms."""
+    return {(c["id"], "s", e["to"].rsplit(".", 1)[0], int(e["to"].rsplit(".", 1)[1]))
+            for c in doc.get("cables") or [] for e in c.get("shield_ends") or [] if e.get("to")}
+
+
 def test_the_examples_are_all_there():
     assert len(FILES) == 24
 
@@ -61,6 +73,7 @@ def test_imports_what_wireviz_reads_or_says_why_not(path):
         (a, pa), (b, pb) = w["from"].rsplit(".", 1), w["to"].rsplit(".", 1)
         got.add((w["cable"], str(w.get("core", "s")), a, int(pa), b, int(pb)))
     assert got == reference(path)
+    assert shield_ends(r["document"]) == one_ended(harness(path.read_text(encoding="utf-8"), path.parent))
 
 
 EXAMPLES = sorted(Path(__file__).resolve().parents[1].glob("examples/*/harness.yaml"))
@@ -80,5 +93,6 @@ def test_wireviz_reads_what_is_written(path):
     r = export_wireviz(doc)
     h = harness(r["text"], path.parent)
     got = sorted(tuple(sorted(((k.from_name, int(k.from_pin)), (k.to_name, int(k.to_pin)))))
-                 for c in h.cables.values() for k in c.connections)
+                 for c in h.cables.values() for k in c.connections if k.from_name and k.to_name)
     assert got == joined(doc)
+    assert one_ended(h) == shield_ends(doc)

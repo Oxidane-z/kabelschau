@@ -1,0 +1,9 @@
+# A two-wire shielded cable whose shield is connected at A only (written for Kabelschau's tests).
+connectors:
+  A: {pincount: 3}
+  B: {pincount: 3}
+cables:
+  W1: {wirecount: 2, shield: true, length: 0.3}
+connections:
+  - [{A: [1, 2]}, {W1: [1, 2]}, {B: [1, 2]}]
+  - [{A: 3}, {W1: s}]

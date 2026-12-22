@@ -2,7 +2,7 @@
 
 ``detect(text)`` answers with plain data::
 
-    {"format": "kabelschau-3" | "kabelschau-2" | "kabelschau-1" | "wireviz" | "kicad-pcb"
+    {"format": "kabelschau-4" | "kabelschau-3" | "kabelschau-2" | "kabelschau-1" | "wireviz" | "kicad-pcb"
                | "kicad-netlist" | "kicad-sch" | None,
      "status": "supported" | "unsupported" | "refused",
      "label":  "a Kabelschau design (format 2)",
@@ -24,8 +24,11 @@ import re
 
 FORMAT_VERSION = 2              # as in design.py; repeated so this module imports nothing heavy
 BOARD_FORMAT_VERSION = 3        # format 2 with devices and bindings
+END_FORMAT_VERSION = 4          # format 3 with the ends of a cable's shield
+VERSIONS = {FORMAT_VERSION: "kabelschau-2", BOARD_FORMAT_VERSION: "kabelschau-3", END_FORMAT_VERSION: "kabelschau-4"}
 
 LABELS = {
+    "kabelschau-4": "a Kabelschau design (format 4)",
     "kabelschau-3": "a Kabelschau design with boards (format 3)",
     "kabelschau-2": "a Kabelschau design (format 2)",
     "kabelschau-1": "a Kabelschau cable list (format 1)",
@@ -35,15 +38,15 @@ LABELS = {
     "kicad-sch": "a KiCad schematic",
     None: "an unrecognized file",
 }
-SUPPORTED = ("kabelschau-3", "kabelschau-2", "kabelschau-1", "wireviz", "kicad-pcb", "kicad-netlist")
-_NAMES = {"kabelschau-3": "Kabelschau format 3", "kabelschau-2": "Kabelschau format 2",
+SUPPORTED = ("kabelschau-4", "kabelschau-3", "kabelschau-2", "kabelschau-1", "wireviz", "kicad-pcb", "kicad-netlist")
+_NAMES = {"kabelschau-4": "Kabelschau format 4", "kabelschau-3": "Kabelschau format 3", "kabelschau-2": "Kabelschau format 2",
           "kabelschau-1": "Kabelschau format 1", "wireviz": "WireViz"}
 _UNSUPPORTED = {"kicad-sch": "Recognized as a KiCad schematic. Kabelschau reads a board's netlist: export it from KiCad (File > Export > Netlist, KiCad format), or open the board (.kicad_pcb)."}
 _ROOTS = {"kicad_pcb": "kicad-pcb", "kicad_sch": "kicad-sch"}
 _TOKEN = re.compile(r'"(?:[^"\\]|\\[\s\S])*"|[()]|[^\s()"]+|"')
 
 
-_NATIVE = ("kabelschau-2", "kabelschau-3")
+_NATIVE = ("kabelschau-2", "kabelschau-3", "kabelschau-4")
 
 
 def _issue(code: str, message: str, where: str = "", level: str = "error") -> dict:
@@ -81,6 +84,12 @@ def detect(text: str) -> dict:
     if found["status"] == "supported" and found["format"] not in _NATIVE:
         found["data"] = reader.typed(raw, "cables-v1" if found["format"] == "kabelschau-1" else "any")
     return found
+
+
+def _spoken(numbers) -> str:
+    """2, 3 and 4."""
+    words = [str(n) for n in numbers]
+    return " and ".join(words) if len(words) < 3 else "%s and %s" % (", ".join(words[:-1]), words[-1])
 
 
 def _yaml_reason(e) -> str:
@@ -156,16 +165,15 @@ def detect_data(data) -> dict:
     key = "kabelschau" if "kabelschau" in data else "kabelplot" if "kabelplot" in data else None
     if key is not None:
         v = data[key]
-        version = next((n for n in (FORMAT_VERSION, BOARD_FORMAT_VERSION)
-                        if v == n and not isinstance(v, bool) or v == str(n)), None)
+        version = next((n for n in VERSIONS if v == n and not isinstance(v, bool) or v == str(n)), None)
         if version is None:
-            return _result(None, [_issue("unknown-version", "'%s: %s' is not a version this Kabelschau reads (it reads %d "
-                                         "and %d)." % (key, json.dumps(v, default=str, ensure_ascii=False).strip('"'),
-                                                       FORMAT_VERSION, BOARD_FORMAT_VERSION), key)])
+            return _result(None, [_issue("unknown-version", "'%s: %s' is not a version this Kabelschau reads (it reads %s)."
+                                         % (key, json.dumps(v, default=str, ensure_ascii=False).strip('"'),
+                                            _spoken(sorted(VERSIONS))), key)])
 
     matches = []                                     # (format, the sections that say so)
     if key is not None:
-        matches.append(("kabelschau-3" if version == BOARD_FORMAT_VERSION else "kabelschau-2", [key]))
+        matches.append((VERSIONS[version], [key]))
     elif isinstance(data.get("topology"), dict):
         matches.append(("kabelschau-2", ["topology"]))
     elif isinstance(data.get("connectors"), list) and isinstance(data.get("wires"), list):

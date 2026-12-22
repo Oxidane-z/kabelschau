@@ -68,8 +68,9 @@ Read this before you send anything to a manufacturer.
   change. The project is young and has one maintainer.
 - **Wire, coverings and splices have no part numbers.** The BOM says "AWG 28 RD", not an insulation
   type or a maker's part. Add what your shop needs as extra `parts`, or finish the BOM by hand.
-- **Shield termination is not modelled.** A cable can be marked shielded; where its shield ends is
-  not described.
+- **Shield termination is described only as where each end goes.** A shield end is terminated on a
+  pin or a splice, or insulated, or not given ([format 4](docs/format-v2.md#the-ends-of-a-cables-shield));
+  how it is made (pigtail, ferrule, braid folded back) is not described.
 - **The drawing is one long sheet**, not paged A3 or A4 with a border and a revision table.
 - **No true connector views.** Housings on the formboard are outlines of nominal size, and the
   drawing's row of cavities says which wire goes where, not what the housing looks like. Find pin 1

@@ -1,0 +1,17 @@
+# Format 4: a format 3 design that says what an older Kabelschau would drop. Here the shield of
+# W1 is terminated on A.3 at one end; nothing is said of its other end.
+kabelschau: 4
+name: shield ends
+styles:
+  - { id: Plug, model: Plug, pincount: 3 }
+connectors:
+  - { id: A, style: Plug }
+  - { id: B, style: Plug }
+topology:
+  segments:
+    - { id: S1, between: [A, B], length_mm: 300 }
+cables:
+  - { id: W1, type: 2-core shielded, shield: true, shield_ends: [{ to: A.3 }] }
+wires:
+  - { id: W1-1, from: A.1, to: B.1, cable: W1, core: 1, awg: 24, color: RD }
+  - { id: W1-2, from: A.2, to: B.2, cable: W1, core: 2, awg: 24, color: BK }

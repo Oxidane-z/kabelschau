@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from 'react'
 import {
   type Curve, type Doc, type Pos, type Report, type Sel, type Wire,
   PANEL_HEAD, PANEL_W, ROW, THROAT, bezier, bodyOf, center, exitDir, exitOf, imageBox, housings, pairMates, panelBox, panelPos, pinRadius, pinSpacing,
-  pinLocal, pinWorld, pinsOf, pinConnector, segPath, styleOf, throat, turns, wireCss,
+  pinLocal, pinWorld, pinsOf, pinConnector, segPath, shieldEnds, styleOf, throat, turns, wireCss,
   addNode, addSegment, addWire, joinLooseParts, move, moveBy, segFold, setFold, freeFold, FOLD_R, labelTarget, patchLabel,
 } from './doc'
 import { LANE, crossings, distances, joinRuns, offsetPath, sleeveHits, stretch, upperParts } from './routing'
@@ -93,6 +93,8 @@ export function Canvas({ unscaled, doc, report, loading, sel, setSel, multi, set
     for (const w of doc.wires) for (const end of [w.from, w.to]) m.set(end, [...(m.get(end) ?? []), w])
     return m
   }, [doc.wires])
+  /** The shields terminated on each pin at one end only: no wire is drawn for them. */
+  const shieldsAt = shieldEnds(doc)
 
   // Everything electrically or physically tied to the selection lights up.
   const hot = useMemo(() => {
@@ -817,9 +819,9 @@ export function Canvas({ unscaled, doc, report, loading, sel, setSel, multi, set
           const pins = pinsOf(doc, c), r = ways.radius.get(c.id) ?? 6.6
           return pins.map((pin, i) => {
             const key = `${c.id}.${pin}`
-            const ws = wiresAt.get(key) ?? []
+            const ws = wiresAt.get(key) ?? [], shields = shieldsAt.get(key) ?? []
             const [lx, ly] = pinLocal(doc, c, pin, i, pins.length)
-            const cls = `pin-dot${is('pin', key) ? ' selected' : ''}${hot.pins.has(key) ? ' hot' : ''}${ws.length ? '' : ' free'}${tgt(key)}`
+            const cls = `pin-dot${is('pin', key) ? ' selected' : ''}${hot.pins.has(key) ? ' hot' : ''}${ws.length ? '' : shields.length ? ' shield' : ' free'}${tgt(key)}`
             return (
               <g key={key} data-pin={key} className={cls}>
                 <circle cx={x + lx} cy={y + ly} r={r + 2.4} className="pin-hit" />
@@ -859,11 +861,12 @@ export function Canvas({ unscaled, doc, report, loading, sel, setSel, multi, set
               {grid[0].slice(1).map((_, j) => <path key={j} d={`M${px + (j + 1) * col},${py + PANEL_HEAD} v${ph - PANEL_HEAD - 6}`} className="panel-rule" />)}
               {pins.map(pin => {
                 const key = `${c.id}.${pin}`
-                const ws = wiresAt.get(key) ?? []
+                const ws = wiresAt.get(key) ?? [], shields = shieldsAt.get(key) ?? []
                 const [cx, ry] = cell.get(pin)!
-                const peers = ws.map(w => (w.from === key ? w.to : w.from)).join(' ')
+                // a shield on the pin is named, as W1.s: it ends here, and goes nowhere else
+                const peers = [...ws.map(w => (w.from === key ? w.to : w.from)), ...shields].join(' ')
                 const signal = ws.find(w => w.signal)?.signal ?? ''
-                const cls = `pin${is('pin', key) ? ' selected' : ''}${hot.pins.has(key) ? ' hot' : ''}${ws.length ? '' : ' free'}${tgt(key)}`
+                const cls = `pin${is('pin', key) ? ' selected' : ''}${hot.pins.has(key) ? ' hot' : ''}${ws.length || shields.length ? '' : ' free'}${tgt(key)}`
                 return (
                   <g key={key} data-pin={key} className={cls}>
                     <rect x={cx + 3} y={ry} width={col - 6} height={ROW} rx={5} className="pin-bg" />

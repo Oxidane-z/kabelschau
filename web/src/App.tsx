@@ -13,6 +13,7 @@ import { type Detection, detectText } from './fileFormat'
 import { type EngineIssue, ImportReport, type ImportRow, type WirevizExport, type WirevizImport, WirevizCopy, issueText } from './ImportReport'
 import { type Board, BoardHarness, type BoardRead } from './BoardHarness'
 import { UpdateFromKicad } from './UpdateFromKicad'
+import { AddBoard } from './AddBoard'
 import { applyRouteFixes, routeFixes } from './routeFixes'
 import { Icon } from './Icons'
 import { PART_MIME, type Part, Parts } from './Parts'
@@ -92,6 +93,7 @@ export function App() {
   const [imported, setImported] = useState<ImportRow[] | null>(null)   // chosen files, shown before any is opened
   const [planning, setPlanning] = useState<Board[] | null>(null)       // boards to plan a harness between
   const [updating, setUpdating] = useState<Board[] | null>(null)       // revised boards to compare with the design
+  const [adding, setAdding] = useState<Board[] | null>(null)           // boards to add a connector of to the design
   const fixes = useMemo(() => (engine.stale ? [] : routeFixes(doc, engine.report)), [doc, engine.report, engine.stale])
   const [busy, setBusy] = useState('')
   // a WireViz copy of the design, written and waiting to be saved
@@ -425,6 +427,7 @@ export function App() {
       if (imported) { if (e.key === 'Escape') setImported(null); return }
       if (planning) { if (e.key === 'Escape') setPlanning(null); return }
       if (updating) { if (e.key === 'Escape') setUpdating(null); return }
+      if (adding) { if (e.key === 'Escape') setAdding(null); return }
       if (wirevizCopy) { if (e.key === 'Escape') setWirevizCopy(null); return }
       if (library || help) {
         if (e.key === 'Escape') { setLibrary(false); setHelp(false) }
@@ -816,7 +819,13 @@ export function App() {
       }} />}
       {imported && <ImportReport rows={imported} close={() => setImported(null)}
         open={docs => { setImported(null); openDocs(docs) }} plan={boards => { setImported(null); setPlanning(boards) }}
-        update={doc.devices?.length ? boards => { setImported(null); setUpdating(boards) } : undefined} />}
+        update={doc.devices?.length ? boards => { setImported(null); setUpdating(boards) } : undefined}
+        add={doc.connectors.length ? boards => { setImported(null); setAdding(boards) } : undefined} />}
+      {adding && <AddBoard boards={adding} doc={doc} library={housingLibrary} task={engine.task} resolve={fullStyle} ticket={store.ticket}
+        close={() => setAdding(null)} apply={(from, next, note) => {
+          setAdding(null)
+          say(store.commitAt(from, next) ? note : 'Not added: the harness changed while the board was being added. Add it again.')
+        }} />}
       {updating && <UpdateFromKicad boards={updating} doc={doc} library={housingLibrary} task={engine.task} ticket={store.ticket}
         close={() => setUpdating(null)} apply={(from, next, note) => {
           setUpdating(null)

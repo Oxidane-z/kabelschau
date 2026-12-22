@@ -58,7 +58,7 @@ def _kp_project(op, data):
 def _kp_kicad(p):
     # boards from KiCad (src/kabelschau/kicad.py): read one file; put the files of one board together and
     # say, for each part, how many pins it has and which housings mate it; propose wires; make the harness;
-    # compare revised boards with a design and make the changes chosen
+    # add a board to a harness; compare revised boards with a design and make the changes chosen
     from kabelschau import kicad
     act = p["action"]
     if act == "read":
@@ -72,6 +72,8 @@ def _kp_kicad(p):
         return kicad.propose_wires(p["a"], p["b"])
     if act == "harness":
         return kicad.board_harness(p["spec"], p["styles"])
+    if act == "add":
+        return kicad.add_board(p["doc"], p["spec"], p["styles"])
     if act in ("compare", "apply"):     # revised boards against what a design recorded; links are to the boards as put together
         got = kicad.combine(p["boards"])
         if act == "apply":

@@ -137,6 +137,33 @@ x_review:
 """
 
 
+LATER_SECTIONS = """\
+kabelschau: 3
+wires:
+  - {id: W1, from: J1.1, to: J2.1}
+bindings:
+  - {interface: fc/J1, connector: J1, pins: {'1': 1}}
+system_view:
+  devices:
+    fc: [40, 40]
+    sensor: [540, 160]
+  connectors:
+    X9: [640, 40]
+confirmations:
+  - {rule: net-mismatch, wires: [W1], fingerprint: 0123abcd0123abcd, by: A. Tester, why: names differ only, date: '2026-12-22'}
+"""
+
+
+def test_the_system_view_and_confirmations_follow_the_bindings_as_in_the_editor():
+    """One line per box of the System view, one per confirmation, after the bindings; web/tests/layout.test.ts
+    holds the editor to the same text."""
+    doc = {"confirmations": [{"rule": "net-mismatch", "wires": ["W1"], "fingerprint": "0123abcd0123abcd",
+                              "by": "A. Tester", "why": "names differ only", "date": "2026-12-22"}],
+           "system_view": {"devices": {"fc": [40, 40], "sensor": [540, 160]}, "connectors": {"X9": [640, 40]}},
+           "bindings": [{"interface": "fc/J1", "connector": "J1", "pins": {"1": 1}}],
+           "wires": [{"id": "W1", "from": "J1.1", "to": "J2.1"}], "kabelschau": 3}
+    assert dump(doc) == LATER_SECTIONS
+
 def test_text_that_looks_like_something_else_stays_text():
     doc = {"kabelschau": 2, "name": "ON",
            "connectors": [{"id": "NO", "part": "001", "pincount": 2, "family": "1.10", "maker": "yes", "label": ""}],

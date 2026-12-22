@@ -859,7 +859,9 @@ export function App() {
       {adding && <AddBoard boards={adding} doc={doc} library={housingLibrary} task={engine.task} resolve={fullStyle} ticket={store.ticket}
         close={() => setAdding(null)} apply={(from, next, note) => {
           setAdding(null)
-          say(store.commitAt(from, next) ? note : 'Not added: the harness changed while the board was being added. Add it again.')
+          const added = store.commitAt(from, next)
+          say(added ? note : 'Not added: the harness changed while the board was being added. Add it again.')
+          if (added) requestAnimationFrame(() => fit(next, false))      // the new connector in view, with the rest
         }} />}
       {updating && <UpdateFromKicad boards={updating} doc={doc} library={housingLibrary} task={engine.task} ticket={store.ticket}
         close={() => setUpdating(null)} apply={(from, next, note) => {

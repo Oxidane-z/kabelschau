@@ -24,10 +24,20 @@ def test_every_format_reads_each_sample_back_as_it_was(rows):
 
 def test_one_item_a_line_keeps_a_change_to_one_line(rows):
     for r in rows:
-        if r["format"] in ("S-expression prototype", "YAML, as the editor writes it"):
-            assert (r["recolour"], r["add_wire"]) == (2, 1), r
-        else:                                                    # an item over several lines
+        if r["format"] == "JSON":                                # an item over several lines
             assert r["add_wire"] >= 4, r
+        else:
+            assert (r["recolour"], r["add_wire"]) == (2, 1), r
+
+
+def test_the_command_line_writes_the_editors_layout(rows):
+    by = {(r["sample"], r["format"]): r for r in rows}
+    editor = [k for k in by if k[1] == "YAML, as the editor writes it"]
+    if not editor:
+        pytest.skip("Node or the editor's packages (web/node_modules) are not installed")
+    for sample, _ in editor:
+        cli, ed = by[sample, "YAML, as the command line writes it"], by[sample, "YAML, as the editor writes it"]
+        assert [cli[k] for k in ("lines", "recolour", "add_wire")] == [ed[k] for k in ("lines", "recolour", "add_wire")], sample
 
 
 def test_the_prototype_keeps_text_numbers_and_yes_no_apart():

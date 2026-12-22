@@ -464,11 +464,12 @@ connectors: [{ id: fc-J1, device: fc, interface: fc-J1, network: null }, ...]
 nodes:                       # each harness pin that has a wire or meets a board pin, and each splice
   - { id: fc-J1.2, kind: pin, connector: fc-J1, pin: '2', device: fc, interface: fc-J1,
       board_pin: { pin: '2', net: /I2C_SDA, function: Pin_2, type: passive },   # as recorded, every key
-      board_net: /I2C_SDA, splice: null, at: fc-J1, network: null, net: I2C_SDA, wires: [W2] }
-edges:     [{ id: W2, from: fc-J1.2, to: sensor-J1.3, route: [S1], length_mm: 250, cable: null,
+      board_net: /I2C_SDA, splice: null, at: fc-J1, network: null, net: I2C_SDA, wires: [W2],
+      shields: [], mates: [] }
+edges:     [{ id: W2, kind: wire, from: fc-J1.2, to: sensor-J1.3, route: [S1], length_mm: 250, cable: null,
               signal: I2C_SDA, network: null, net: I2C_SDA }, ...]
 nets:      [{ name: I2C_SDA, nodes: [fc-J1.2, sensor-J1.3], pins: [...], splices: [], wires: [W2],
-              signals: [I2C_SDA], devices: [fc, sensor],
+              mates: [], shields: [], signals: [I2C_SDA], devices: [fc, sensor],
               board_pins: [{ node: fc-J1.2, device: fc, interface: fc-J1, pin: '2', net: /I2C_SDA }, ...] }, ...]
 tests:     [{ net: I2C_SDA, from: fc-J1.2, to: sensor-J1.3, expect: continuity, wires: [W2] }, ...]   # what each check proves
 links:     [{ id: 'device:fc|device:sensor', between: [{ device: fc }, { device: sensor }],
@@ -479,8 +480,15 @@ networks:  [{ name: CDH, segments: [...], nodes: [...], connectors: [...], splic
 issues:    []                                         # partial-graph when the design has errors
 ```
 
-A net is a group of harness pins and splices joined by wires, named as in the test table. Board nets
-of the same name on two boards are never joined by their name: only wires join them. Devices read from
+A net is a group of harness pins and splices joined by wires and mates, named as in the test table.
+Format 4 adds to the graph and changes nothing in it. Two pins mated pin to pin (`mates`) are joined
+by an edge of `kind: mate`, not `wire`: its id is `X2.1=X3.1`, it has no route, length, cable or
+signal, and says which mate it is (`mate: X2-X3`, `direction`). A net through a mate is one net, which
+lists its `mates` beside its `wires`; a node lists the mates at it. Connectors mated as a whole join
+no pins and make no edge. A shield terminated on a pin at one end (`shield_ends`) makes that pin a
+node holding it (`shields: [W1.s]`), in the shield's net, with no edge: it joins nothing else. A
+link and `path` list the `mates` on the way apart from the `wires`; a test lists only the wires. Board nets
+of the same name on two boards are never joined by their name: only wires and mates join them. Devices read from
 the same board files are physical boards of one design (`instances`), each with its own id, pins and
 wires. A link joins two places, a place being a board or a harness connector that mates none, where
 some net reaches both without passing a pin of a third; its `wires` are those on the way.
@@ -540,7 +548,10 @@ The rules look at each net of the harness. Nets of the same name on two boards a
 name, only by wires. Each finding names its two pins (or one), each pin's evidence (what is declared,
 or `board` for a KiCad `no_connect`; its board net, type, file and version), its net, and the `path`
 between the two pins: every pin, splice and wire on the way (`system.path`), so that a finding on a net
-through a splice lists each wire it passes through. Its fingerprint covers the rule, the wires on the
+through a splice lists each wire it passes through. A net through a mate (format 4) is one net, so
+what a pin is declared as meets the pins across the mate as across a wire, and the `path` lists the
+`mates` on the way (`P.1=S.2`) beside the wires. A shield terminated on a pin is held there as a wire
+end is: on a pin declared `nc` it is `nc-wired`. Its fingerprint covers the rule, the wires on the
 path and each pin's evidence with the board files it came from; a review finding is confirmed as above,
 and a change to any of it voids the confirmation.
 

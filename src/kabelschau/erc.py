@@ -157,8 +157,9 @@ def applies(design) -> bool:
 
 def ends(design, g: dict) -> dict:
     """Every pin node of the graph as the rules read it, by its id: ``{at, device, interface, ref, pin,
-    text, role, role_from, volts, domain, drive, pair, polarity, record, net, type, wires}``. ``role_from``
-    is ``declared`` or, for a pin KiCad marks no_connect, ``board``; ``role`` is None when neither says."""
+    text, role, role_from, volts, domain, drive, pair, polarity, record, net, type, wires, shields}``.
+    ``role_from`` is ``declared`` or, for a pin KiCad marks no_connect, ``board``; ``role`` is None when
+    neither says. ``shields`` are the shields terminated on the pin at one end only (``W1.s``)."""
     loose = loose_pins(design)
     out = {}
     for n in g["nodes"]:
@@ -176,7 +177,8 @@ def ends(design, g: dict) -> dict:
              "role": attrs.get("role"), "role_from": "declared" if attrs.get("role") else None,
              "volts": attrs.get("volts"), "domain": attrs.get("domain"), "drive": attrs.get("drive"),
              "pair": attrs.get("pair"), "polarity": attrs.get("polarity"), "record": rec, "net": n["board_net"],
-             "type": str((rec or {}).get("type") or "") if n["board_pin"] is not None else "", "wires": list(n["wires"])}
+             "type": str((rec or {}).get("type") or "") if n["board_pin"] is not None else "", "wires": list(n["wires"]),
+             "shields": list(n.get("shields") or [])}
         if e["role"] is None and n["board_pin"] is not None and _kicad_nc(rec):
             e.update(role="nc", role_from="board")
         out[n["id"]] = e
@@ -334,6 +336,7 @@ def _words(wires: list) -> str:
 
 
 def _message(rule: str, a: dict, b, why: str, wires: list) -> str:
+    from .rules import _join
     via = _words(wires)
     fix = " Fix the wiring: this cannot be confirmed." if RULES[rule] == BLOCK else \
         " Confirm it if it is right, or fix the wiring." if rule != "declared-vs-board" else \
@@ -376,7 +379,8 @@ def check(design, g: dict, net: dict, mine: list) -> list:
     """The findings of the rules above on one net of the graph ``g``, in the shape rules.check gives
     every finding: ``{rule, severity, level, code, where, message, wires, refs, endpoints, evidence,
     fingerprint, net, path}``. ``path`` is ``{from, to, nodes, wires}``: the pins (and splices) and the
-    wires between the two pins, which are the finding's ``wires``."""
+    wires between the two pins, which are the finding's ``wires``; and ``mates``, the pins mated with no
+    wire on the way (``P.1=S.2``), where there are any. A mate carries a pin's net on as a wire does."""
     from .rules import _fingerprint, _source
     from .system import path
     out = []
@@ -388,16 +392,23 @@ def check(design, g: dict, net: dict, mine: list) -> list:
             way = {"from": a["at"], "to": a["at"], "nodes": [a["at"]], "wires": list(a["wires"])}
             wires = way["wires"]
         pins = [a] if b is None else [a, b]
+        mates = list(way.get("mates") or [])
+        # what the message names as joining the two pins, or as on the one: wires, mates, shield ends
+        held = wires + ["mate %s" % m for m in mates] if b is not None else \
+            wires + ["shield %s" % s for s in a.get("shields") or []]
         subject = {"rule": rule, "wires": sorted(wires),
                    "ends": [dict(_evidence(design, e), ref=None, file=None, version=None,
                                  source=_source(design, e["device"]) if e["device"] else None) for e in pins]}
+        if mates:
+            subject["mates"] = sorted(mates)
         out.append({"rule": rule, "severity": RULES[rule], "level": "error" if RULES[rule] == BLOCK else "warning",
-                    "code": rule, "where": wires[0] if wires else a["at"], "message": _message(rule, a, b, why, wires),
+                    "code": rule, "where": wires[0] if wires else a["at"], "message": _message(rule, a, b, why, held),
                     "wires": wires, "refs": wires + [e["at"] for e in pins],
                     "endpoints": [dict({k: e[k] for k in ("at", "device", "interface", "ref", "pin")}, wires=e["wires"])
                                   for e in pins],
                     "evidence": [_evidence(design, e) for e in pins], "fingerprint": _fingerprint(subject),
-                    "net": net["name"], "path": {k: way[k] for k in ("from", "to", "nodes", "wires")}})
+                    "net": net["name"], "path": dict({k: way[k] for k in ("from", "to", "nodes", "wires")},
+                                                     **({"mates": mates} if mates else {}))})
     return out
 
 

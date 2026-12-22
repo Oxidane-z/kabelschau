@@ -114,3 +114,62 @@ def test_wireviz_mates_are_read_and_written_back_as_arrows():
     assert out["data"]["connections"][-2:] == [[{"P": [1, 2]}, "-->", {"S": [2, 1]}], ["B", "<==>", "T"]]
     assert not [i for i in out["issues"] if i["code"] == "not-written"]
     assert import_wireviz(out["text"], "mate")["document"]["mates"] == doc["mates"]
+
+
+def test_the_system_graph_joins_mated_pins_by_an_edge_of_their_own_kind():
+    from kabelschau.system import connectivity, path
+    g = connectivity(plugged(CROSSED, {"from": "B", "to": "T"}))
+    mates = [e for e in g["edges"] if e["kind"] == "mate"]
+    assert [(e["id"], e["from"], e["to"], e["mate"], e["direction"], e["route"], e["length_mm"]) for e in mates] == [
+        ("P.1=S.2", "P.1", "S.2", "P-S", "forward", None, None), ("P.2=S.1", "P.2", "S.1", "P-S", "forward", None, None)]
+    assert [e["id"] for e in g["edges"] if e["kind"] == "wire"] == ["W1", "W2", "W3", "W4"]
+    one = next(n for n in g["nets"] if "A.1" in n["nodes"])
+    assert (one["nodes"], one["wires"], one["mates"]) == (["A.1", "P.1", "S.2", "B.1"], ["W1", "W3"], ["P.1=S.2"])
+    assert len(g["nets"]) == 2                                                       # one net through the mate
+    nodes = {n["id"]: n for n in g["nodes"]}
+    assert nodes["P.1"]["mates"] == nodes["S.2"]["mates"] == ["P.1=S.2"] and nodes["P.1"]["wires"] == ["W1"]
+    assert not [k for k in nodes if k.startswith("T.")]                              # mated as a whole: no pins joined
+    p = path(g, "A.1", "B.1")
+    assert (p["nodes"], p["wires"], p["mates"]) == (["A.1", "P.1", "S.2", "B.1"], ["W1", "W3"], ["P.1=S.2"])
+    test = next(t for t in g["tests"] if (t["from"], t["to"]) == ("A.1", "B.1"))
+    assert test["wires"] == ["W1", "W3"]                                             # the wires it proves, not the mate
+    link = next(l for l in g["links"] if l["id"] == "connector:P|connector:S")
+    assert (link["wires"], link["mates"]) == ([], ["P.1=S.2", "P.2=S.1"])
+    # control: without the mate the two halves are four nets, and nothing joins P to S
+    alone = connectivity(plugged())
+    assert len(alone["nets"]) == 4 and not [e for e in alone["edges"] if e["kind"] == "mate"]
+    assert path(alone, "A.1", "B.1")["issues"][0]["code"] == "no-path"
+
+
+def test_the_electrical_rules_check_a_net_through_a_mate_as_one_net():
+    from kabelschau.system import connectivity
+    drive = {"pin": 1, "role": "output", "drive": "push-pull", "volts": [0, 5]}
+    rated = {"pin": 1, "role": "input", "volts": [-0.3, 3.6]}
+
+    def declared(doc):
+        for c in doc["connectors"]:
+            c["electrical"] = {"A": [drive], "B": [rated]}.get(c["id"], [])
+            if not c["electrical"]:
+                del c["electrical"]
+        return doc
+
+    d = Design(declared(plugged(CROSSED)))
+    over = [r for r in d.risks if r["rule"] == "over-voltage"]
+    assert [(r["where"], [e["at"] for e in r["endpoints"]]) for r in over] == [("W1", ["A.1", "B.1"])]
+    assert over[0]["path"] == {"from": "A.1", "to": "B.1", "nodes": ["A.1", "P.1", "S.2", "B.1"], "wires": ["W1", "W3"],
+                               "mates": ["P.1=S.2"]}
+    assert over[0]["wires"] == ["W1", "W3"]
+    net = next(n for n in connectivity(declared(plugged(CROSSED)))["nets"] if "A.1" in n["nodes"])
+    assert net["erc"]["state"] == "error" and net["mates"] == ["P.1=S.2"]
+    # control: unplugged, the 5 V output and the 3.6 V input are on two nets, and nothing is found
+    assert not [r for r in Design(declared(plugged())).risks if r["rule"] == "over-voltage"]
+
+
+def test_a_pin_not_to_be_connected_mated_with_no_wire_is_found_through_the_mate():
+    doc = plugged(CROSSED)
+    doc["wires"] = doc["wires"][:1]                                                  # W1, A.1 to P.1, alone
+    doc["connectors"][2]["electrical"] = [{"pin": 2, "role": "nc"}]                  # S.2, mated with P.1
+    found = [r for r in Design(doc).risks if r["rule"] == "nc-wired"]
+    assert [(r["where"], r["wires"], r["path"].get("mates")) for r in found] == [
+        ("W1", ["W1"], ["P.1=S.2"]), ("S.2", [], ["P.1=S.2"])]
+    assert found[1]["message"].startswith("mate P.1=S.2 joins S pin 2, which is not to be connected (declared nc), to P pin 1")

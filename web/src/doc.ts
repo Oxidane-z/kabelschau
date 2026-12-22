@@ -229,7 +229,7 @@ export interface Issue { level: 'error' | 'warning'; code: string; where: string
     role?: string | null; why?: string; at?: string; wire?: string; device?: string | null; ref?: string; pin?: string; file?: string
     version?: string; type?: string; [k: string]: unknown }[]
   /** the net it is on, and for a finding about two pins, the pins, splices and wires between them */
-  net?: string; path?: { from: string; to: string; nodes: string[]; wires: string[] } }
+  net?: string; path?: { from: string; to: string; nodes: string[]; wires: string[]; /** pins mated with no wire on the way */ mates?: string[] } }
 export interface Net { name: string; pins: string[]; splices: string[]; wires: string[]; signals: string[]
   /** the cables whose shield is terminated in this net at one end only */ shields?: string[] }
 /** A wire's size: `awg` and `mm2` as numbers (null where not given), and `gauge` as text, such as AWG 24 or 0.5 mm². */

@@ -169,3 +169,32 @@ def test_a_split_gives_each_network_the_format_of_what_it_holds():
     parts = {p["name"]: p for p in split_networks(doc)}
     assert parts["N1"]["kabelschau"] == 4 and parts["N1"]["cables"][0]["shield_ends"] == [{"to": "A.3", "terminal": "T-1"}]
     assert parts["N2"]["kabelschau"] == 2 and parts["N2"]["cables"] == []
+
+
+def test_the_system_graph_holds_the_pin_of_a_shield_end_and_joins_it_to_nothing():
+    from kabelschau.system import connectivity
+    g = connectivity(native(shield_ends=[{"to": "A.3"}]))
+    nodes = {n["id"]: n for n in g["nodes"]}
+    assert nodes["A.3"]["shields"] == ["W1.s"] and nodes["A.3"]["wires"] == [] and nodes["A.3"]["net"] == "W1.s"
+    assert "B.3" not in nodes and nodes["A.1"]["shields"] == []
+    net, = [n for n in g["nets"] if n["name"] == "W1.s"]
+    assert (net["nodes"], net["wires"], net["shields"]) == (["A.3"], [], ["W1"])
+    assert [e["kind"] for e in g["edges"]] == ["wire", "wire"]                      # no edge for the shield
+
+
+def test_a_shield_end_on_a_pin_not_to_be_connected_is_found_and_named():
+    doc = native(shield_ends=[{"to": "A.3"}])
+    doc["connectors"][0]["electrical"] = [{"pin": 3, "role": "nc"}]
+    found = [r for r in Design(doc).risks if r["rule"] == "nc-wired"]
+    assert [(r["where"], r["wires"], r["message"]) for r in found] == [
+        ("A.3", [], "A pin 3 is not to be connected (declared nc), but shield W1.s is on it. Fix the wiring: this "
+                    "cannot be confirmed.")]
+    # control: the same pin with no shield end is in no net, and nothing is found
+    assert not [r for r in Design(native()).risks if r["rule"] == "nc-wired"]
+    # a wire from a pin not to be connected to a splice alone is found, and named, too
+    lone = native()
+    lone["connectors"][0]["electrical"] = [{"pin": 3, "role": "nc"}]
+    lone["splices"] = [{"id": "SP1", "at": "A"}]
+    lone["wires"].append({"id": "W9", "from": "A.3", "to": "SP1", "awg": 24, "color": "BK"})
+    assert [r["message"] for r in Design(lone).risks if r["rule"] == "nc-wired"] == [
+        "A pin 3 is not to be connected (declared nc), but W9 is on it. Fix the wiring: this cannot be confirmed."]

@@ -8,11 +8,14 @@ export interface SystemDevice { id: string; name: string; board: string; instanc
 export interface SystemConnector { id: string; device: string | null; interface: string | null; network: string | null }
 export interface SystemNode { id: string; kind: 'pin' | 'splice'; connector: string | null; pin: string | null; device: string | null
   interface: string | null; board_pin: Record<string, unknown> | null; board_net: string | null; splice: string | null; at: string
-  network: string | null; net: string | null; wires: string[] }
-export interface SystemEdge { id: string; from: string; to: string; route: string[] | null; length_mm: number | null; cable: string | null
-  signal: string | null; network: string | null; net: string | null }
-export interface SystemNet { name: string; nodes: string[]; pins: string[]; splices: string[]; wires: string[]; signals: string[]
-  devices: string[]; board_pins: { node: string; device: string; interface: string; pin: string; net: string | null }[]
+  network: string | null; net: string | null; wires: string[]
+  /** the shields terminated on it at one end only (W1.s), and the mates at it (edges of kind mate) */
+  shields: string[]; mates: string[] }
+/** A wire, or (kind `mate`) two pins mated pin to pin with no wire: no route, length, cable or signal. */
+export interface SystemEdge { id: string; kind: 'wire' | 'mate'; from: string; to: string; route: string[] | null; length_mm: number | null; cable: string | null
+  signal: string | null; network: string | null; net: string | null; mate?: string; direction?: string }
+export interface SystemNet { name: string; nodes: string[]; pins: string[]; splices: string[]; wires: string[]; mates: string[]; shields: string[]
+  signals: string[]; devices: string[]; board_pins: { node: string; device: string; interface: string; pin: string; net: string | null }[]
   /** the electrical rules' verdict on the net (rules.states), for a design with boards or declared pins */ erc?: NetCheck }
 /** `verified` only when every rule could be decided and none found anything; `missing` says what is
  *  still to be declared where a rule could not be decided. */
@@ -22,7 +25,7 @@ export const CHECK_WORDS: Record<NetCheck['state'], string> = { verified: 'verif
   'not-enough-data': 'not enough data', review: 'to review', error: 'to fix' }
 export interface SystemTest { net: string; from: string; to: string; expect: string; wires: string[] }
 export type Place = { device: string } | { connector: string }
-export interface SystemLink { id: string; between: [Place, Place]; interfaces: string[]; connectors: string[]; nets: string[]; wires: string[] }
+export interface SystemLink { id: string; between: [Place, Place]; interfaces: string[]; connectors: string[]; nets: string[]; wires: string[]; mates: string[] }
 export interface SystemNetwork { name: string; segments: string[]; nodes: string[]; connectors: string[]; splices: string[]; wires: string[]; devices: string[] }
 export interface SystemGraph { devices: SystemDevice[]; connectors: SystemConnector[]; nodes: SystemNode[]; edges: SystemEdge[]; nets: SystemNet[]
   tests: SystemTest[]; links: SystemLink[]; networks: SystemNetwork[]; issues: { level: string; code: string; where: string; message: string; refs: string[] }[] }

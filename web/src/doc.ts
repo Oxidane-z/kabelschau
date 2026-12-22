@@ -29,7 +29,9 @@ export interface Style { exit?: Exit;
   [k: string]: unknown
 }
 export type Exit = 'up' | 'right' | 'down' | 'left'
-export interface Connector { id: string; label?: string; style?: string; model?: string; pincount?: number; pos?: Pos; exit?: Exit; rot?: number; [k: string]: unknown }
+export interface Connector { id: string; label?: string; style?: string; model?: string; pincount?: number; pos?: Pos; exit?: Exit; rot?: number
+  /** what is declared about its pins, for a connector that mates no board (src/kabelschau/erc.py) */ electrical?: PinRow[]
+  [k: string]: unknown }
 export interface TNode { id: string; pos?: Pos; [k: string]: unknown }
 export interface Segment { id: string; between: [string, string]; length_mm?: number | null; covering?: string;
   /** Where the run is folded over, as a flat cable is: it turns a right angle there and its wires come out in the opposite order. */
@@ -50,10 +52,21 @@ export interface Cable { id: string; type?: string; shield?: boolean; twisted?: 
 export interface Label { id: string; text: string; where: string; at_mm?: number; kind?: 'flag' | 'sleeve' | 'wrap'; part?: string; maker?: string; [k: string]: unknown }
 export const LABEL_KINDS = ['flag', 'sleeve', 'wrap'] as const
 
+/** What a person declares about a pin for the electrical rules (src/kabelschau/erc.py), each optional:
+ *  what it is, the voltages it puts on its net or is rated for, its supply domain, how it drives, and
+ *  the differential pair it is half of. */
+export const PIN_ROLES = ['supply-out', 'supply-in', 'ground', 'output', 'input', 'bidirectional', 'passive', 'nc'] as const
+export const PIN_DRIVES = ['push-pull', 'open-drain', 'tri-state'] as const
+export const PIN_DATA = ['role', 'volts', 'domain', 'drive', 'pair', 'polarity'] as const
+export interface PinData { role?: typeof PIN_ROLES[number]; /** [min, max], or one number for both */ volts?: number | [number, number]
+  domain?: string; drive?: typeof PIN_DRIVES[number]; pair?: string; polarity?: 'P' | 'N' }
+/** A pin of a connector that mates no board, and what is declared about it. */
+export interface PinRow extends PinData { pin: string; [k: string]: unknown }
 /** One pin of a board connector as the board was read (src/kabelschau/kicad.py): its net, or `nc`
  *  where the board marks it not connected, or `nets` where its sources disagree. Pin names are text.
- *  `was`: its function or type before a revised board's was taken, until a person confirms the change. */
-export interface BoardPin { pin: string; net?: string; nc?: boolean; nets?: string[]; function?: string; type?: string
+ *  `was`: its function or type before a revised board's was taken, until a person confirms the change.
+ *  What a person declares about it (PinData) is kept with it. */
+export interface BoardPin extends PinData { pin: string; net?: string; nc?: boolean; nets?: string[]; function?: string; type?: string
   was?: { function?: string; type?: string }; [k: string]: unknown }
 /** A connector on a board: what the board said about it when it was read. The board's own connector
  *  is not a harness part; the harness connector bound to it is. `dnp`: for each file read, whether
@@ -80,6 +93,49 @@ export function mateOf(doc: Doc, connector: string): { binding: Binding; device:
   }
   return undefined
 }
+/** Where a pin's declared data is kept: a board pin (its interface and board pin), or a pin of a
+ *  connector that mates no board (the connector and its harness pin). */
+export type PinPlace = { interface: string; pin: string } | { connector: string; pin: string }
+const samePin = (a: unknown, b: string) => String(a) === b || (/^\d+$/.test(String(a)) && /^\d+$/.test(b) && Number(a) === Number(b))
+const declaredOf = (rec: Record<string, unknown> | undefined): PinData =>
+  Object.fromEntries(PIN_DATA.filter(k => rec?.[k] != null && rec[k] !== '').map(k => [k, rec![k]])) as PinData
+
+/** What is declared about a pin, as the design keeps it. */
+export function pinData(doc: Doc, at: PinPlace): PinData {
+  if ('interface' in at) {
+    for (const d of doc.devices ?? []) for (const i of d.interfaces ?? []) if (i.id === at.interface) return declaredOf(i.pins?.find(p => p.pin === at.pin))
+    return {}
+  }
+  return declaredOf(doc.connectors.find(c => c.id === at.connector)?.electrical?.find(r => samePin(r.pin, at.pin)))
+}
+
+/** `rec` with what is declared in `patch` changed (undefined or '' takes a value away), the declared
+ *  values after the others in their documented order, so that a file says them the same way each time. */
+function declared<T extends Record<string, unknown>>(rec: T, patch: Partial<PinData>): T {
+  const next: Record<string, unknown> = { ...rec, ...patch }
+  const rest = Object.fromEntries(Object.entries(next).filter(([k]) => !(PIN_DATA as readonly string[]).includes(k)))
+  const said = PIN_DATA.filter(k => next[k] != null && next[k] !== '').map(k => [k, next[k]])
+  return { ...rest, ...Object.fromEntries(said) } as T
+}
+
+/** The design with what is declared about one pin changed. A connector's row for a pin goes when
+ *  nothing is declared in it, and `electrical` when no row is left. */
+export function declarePin(doc: Doc, at: PinPlace, patch: Partial<PinData>): Doc {
+  if ('interface' in at) {
+    return { ...doc, devices: (doc.devices ?? []).map(d => !d.interfaces?.some(i => i.id === at.interface) ? d : {
+      ...d, interfaces: d.interfaces.map(i => i.id !== at.interface ? i : { ...i, pins: (i.pins ?? []).map(p => p.pin === at.pin ? declared(p, patch) : p) }) }) }
+  }
+  return { ...doc, connectors: doc.connectors.map(c => {
+    if (c.id !== at.connector) return c
+    const rows = c.electrical ?? []
+    const row = declared(rows.find(r => samePin(r.pin, at.pin)) ?? { pin: at.pin }, patch)
+    const kept = rows.some(r => samePin(r.pin, at.pin)) ? rows.map(r => (samePin(r.pin, at.pin) ? row : r)) : [...rows, row]
+    const electrical = kept.filter(r => Object.keys(r).some(k => k !== 'pin'))
+    const { electrical: _e, ...rest } = c
+    return electrical.length ? { ...rest, electrical } : rest
+  }) }
+}
+
 /** The format a design is written in: 3 when it records boards, which an older Kabelschau would lose. */
 export const formatOf = (doc: Pick<Doc, 'devices' | 'bindings'>): 2 | 3 => (doc.devices?.length || doc.bindings?.length ? 3 : 2)
 
@@ -131,9 +187,14 @@ export interface Issue { level: 'error' | 'warning'; code: string; where: string
   /** what an electrical rule found (src/kabelschau/rules.py): the rule, how it blocks, the wires and board pins of
    * the net, each name it is given and where that came from, and a fingerprint of exactly what was found */
   rule?: string; severity?: 'block' | 'review'; wires?: string[]; refs?: string[]; fingerprint?: string
-  endpoints?: { at: string; device: string; interface: string; ref: string; pin: string; wires: string[] }[]
-  evidence?: { basis: 'board' | 'signal' | 'fitting' | 'pin' | 'mating'; name?: string; net?: string; role?: string; why?: string
-    at?: string; wire?: string; device?: string; ref?: string; pin?: string; file?: string; version?: string; [k: string]: unknown }[] }
+  endpoints?: { at: string; device: string | null; interface: string | null; ref: string; pin: string; wires: string[] }[]
+  /** what each pin or board connector is given as, and by whom: the board (its net, its pin type, whether it
+   *  is fitted, what it mates), a wire's signal, or a person's declaration */
+  evidence?: { basis: 'board' | 'signal' | 'fitting' | 'pin' | 'mating' | 'declared' | 'none'; name?: string; net?: string
+    role?: string | null; why?: string; at?: string; wire?: string; device?: string | null; ref?: string; pin?: string; file?: string
+    version?: string; type?: string; [k: string]: unknown }[]
+  /** the net it is on, and for a finding about two pins, the pins, splices and wires between them */
+  net?: string; path?: { from: string; to: string; nodes: string[]; wires: string[] } }
 export interface Net { name: string; pins: string[]; splices: string[]; wires: string[]; signals: string[] }
 /** A wire's size: `awg` and `mm2` as numbers (null where not given), and `gauge` as text, such as AWG 24 or 0.5 mm². */
 export interface Gauge { awg: number | null; mm2: number | null; gauge: string }

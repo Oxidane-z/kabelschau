@@ -525,11 +525,13 @@ function ConfirmForm({ issue, confirm, cancel }: { issue: Issue; confirm: (by: s
   </form>
 }
 
-export function Bottom({ doc, report, setSel, engine, stale, commit, focus = null, show = 0, clearFocus }: {
+export function Bottom({ doc, report, setSel, engine, stale, commit, focus = null, show = 0, clearFocus, light }: {
   doc: Doc; report: Report | null; setSel: (s: Sel) => void
   engine: { state: 'loading' | 'ready' | 'failed'; error: string }; stale: boolean; commit: (d: Doc) => void
   /** wires picked in the System view, whose rows Manufacturing shows; `show` changes to open it */
   focus?: Focus | null; show?: number; clearFocus?: () => void
+  /** light these wires in the harness, as the System view's Show in harness does: the path of a finding */
+  light?: (label: string, key: string, wires: string[]) => void
 }) {
   const [tab, setTab] = useState<'issues' | 'cut' | 'ends' | 'labels' | 'bom' | 'nets' | 'mfg'>('issues')
   const [open, setOpen] = useState(false)
@@ -539,6 +541,7 @@ export function Bottom({ doc, report, setSel, engine, stale, commit, focus = nul
   const issues = report?.issues.filter(i => i.code !== 'format-version') ?? []
   const errors = issues.filter(i => i.level === 'error').length
   const release = report?.release
+  const unknown = report?.system?.nets.filter(n => n.erc?.state === 'not-enough-data') ?? []
   const today = () => { const d = new Date(), two = (n: number) => String(n).padStart(2, '0')     // the person's own day
     return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}` }
   // a confirmation is made only from a report of the design as it is now, so it names what the checks find now
@@ -564,9 +567,17 @@ export function Bottom({ doc, report, setSel, engine, stale, commit, focus = nul
       {issues.length === 0
         ? <p className="muted pad">No problems found.</p>
         : <ul className="issues">{issues.map((i, n) => (
-          <li key={n} className={i.level} onClick={() => setSel(locate(doc, i.where))}>
-            <b>{i.level}</b>{i.where && <code>{i.where}</code>}<span>{i.message} {action(i)}</span>
+          <li key={n} className={i.level} onClick={() => {
+            // a finding of a rule: every wire on its path, lit in the harness; anything else: what it is about
+            if (i.rule && i.wires?.length && light) light(`${i.rule} on ${i.wires.join(', ')}`, `finding:${i.fingerprint}`, i.wires)
+            else setSel(locate(doc, i.where))
+          }}>
+            <b>{i.level}</b>{i.where && <code>{i.where}</code>}{i.rule && i.severity && <code className="rule" title="The rule that found it">{i.rule}</code>}
+            <span>{i.message} {action(i)}</span>
           </li>))}</ul>}
+      {unknown.length > 0 && <p className="muted pad erc-note">Not enough electrical data on {unknown.length === 1 ? 'net' : `${unknown.length} nets`}{' '}
+        {unknown.slice(0, 8).map(n => n.name).join(', ')}{unknown.length > 8 ? '…' : ''}: {unknown.length === 1 ? 'it is' : 'they are'} not verified.
+        Declare their pins in the System view (pick a board, then a pin).</p>}
       {release && release.confirmed.length > 0 && <ul className="issues confirmed" aria-label="Confirmed">{release.confirmed.map(f => (
         <li key={f.fingerprint} onClick={() => setSel(locate(doc, f.where))}>
           <b>confirmed</b><code>{f.where}</code>

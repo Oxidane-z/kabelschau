@@ -10,7 +10,7 @@ netlist. Why designs stay YAML rather than a native S-expression format:
 
 | WireViz | |
 | --- | --- |
-| **Readable** | Connectors, cables and bundles, wires with their cores, colours, gauges and labels, pin labels, shields joined at both ends, fan-out, lengths, BOM items, title, part number and notes |
+| **Readable** | Connectors, cables and bundles, wires with their cores, colours, gauges and labels, pin labels, shields joined at both ends or at one (format 4), fan-out, lengths, BOM items, title, part number and notes |
 | **Editable** | Everything read becomes an ordinary design: edit it like any other |
 | **Writable** | All of the above, from any design (File > Save a WireViz copy). What a WireViz file cannot say is listed first; see below |
 | **Kept only in Kabelschau** | Branch points and shared runs, splices (written as one-pin connectors), terminals, seals and mating parts, coverings, printed labels, allowance, a wire's extra length, positions and pictures |
@@ -35,9 +35,9 @@ for it. From Python:
 from kabelschau.wireviz import import_wireviz
 
 result = import_wireviz(text, name="harness")
-result["document"]   # a format 2 design, or None when the file is refused
+result["document"]   # a format 2 design (4 when it says what format 2 cannot), or None when refused
 result["issues"]     # [{level, code, where, message, refs}], the shape of Design.report()["issues"]
-result["sourceMap"]  # where each connector, cable and wire came from in the WireViz file
+result["sourceMap"]  # where each connector, cable, wire and shield end came from in the WireViz file
 result["summary"]    # {connectors, cables, wires}
 ```
 
@@ -67,8 +67,8 @@ WIREVIZ_SRC=<dir> pytest tests/test_wireviz_reference.py
 ```
 
 19 of the 24 files import with exactly the connections WireViz reads: every wire with its cable,
-core, and the connector and pin at each end. The other 5 are refused: two name pins by letters, and
-three mate connectors without a wire.
+core, and the connector and pin at each end, and every shield connected at one end with that end.
+The other 5 are refused: two name pins by letters, and three mate connectors without a wire.
 
 ### How a WireViz harness becomes a design
 
@@ -86,7 +86,7 @@ three mate connectors without a wire.
 | `wirelabels` | The wire's `label` |
 | A pin label on both ends of a wire (or on one) | The wire's `signal`, when the labels agree. Where they differ (`TX` to `RX`), no signal |
 | A shield connected at both ends | A wire `W1-s` of the cable, `core: s`, with no colour or gauge; warning `shield` |
-| A shield connected at one end | Not kept; the cable stays shielded; warning `shield-end` |
+| A shield connected at one end | Kept as that end of the cable's shield, terminated on its pin: `shield_ends: [{to: A.3}]` (format 4). No wire is made for it, and nothing is assumed of the other end, which the file does not give |
 | `additional_bom_items` and `additional_components` | `parts`, with quantities from `qty_multiplier` worked out once (warning `bom`) |
 | `metadata.title`, `metadata.pn`, `metadata.notes` | The design's name, `meta.part_number`, `meta.notes` |
 
@@ -157,6 +157,7 @@ size is written with it and reads back with it.
 | The style's `signals`, and each wire's `signal` | `pinlabels`: a pin's label is its model's signal, else the signal of the wires at it; read back, a wire whose two pins agree gets the signal again |
 | A cable in `cables` | A cable of its id: `type`, `manufacturer`, `mpn`, `shield`, `cores` as its `wirecount` (or its highest core, if more); its wires' gauge (`24 AWG`, `0.5 mm2`), colours (`GN/YE` becomes `GNYE`, `#ff8000` stays), labels and the length of their run in metres |
 | A wire's `core` | The wire number in the cable; `core: s` is the shield, `s` in the connection |
+| An end of a shield, terminated (`shield_ends: [{to: A.3}]`) | A connection set of the connector's pin and the cable's `s`, with no other side: `[{A: [3]}, {W1: [s]}]`. An insulated end, and a terminal named on an end, are not written (`not-written`): WireViz has no way to say them |
 | Wires naming a cable not in `cables` | A bundle of that name |
 | Other wires | Bundles of the wires that take the same way and have the same size, named after their run where it is one |
 | A splice | A connector of style `simple` with one pin that the spliced wires join (warning `splice`) |

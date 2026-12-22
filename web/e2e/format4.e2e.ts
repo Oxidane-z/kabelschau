@@ -1,0 +1,48 @@
+import { readFile } from 'node:fs/promises'
+import { fileURLToPath } from 'node:url'
+import { type Page, expect, test } from '@playwright/test'
+
+// What format 4 holds, opened from WireViz-style files written for these checks: the canvas and the
+// inspector show it, nothing is drawn that the file does not say, and it is kept through a reload.
+const fixture = (path: string) => fileURLToPath(new URL(`../../tests/fixtures/${path}`, import.meta.url))
+const dialog = (page: Page) => page.getByRole('dialog', { name: 'Files to open' })
+const mod = process.platform === 'darwin' ? 'Meta' : 'Control'
+const ENGINE = { timeout: 60_000 }           // Pyodide, and PyYAML the first time, come from the CDN
+
+test.describe.configure({ timeout: 120_000 })
+
+async function open(page: Page, path: string, name: string) {
+  await page.goto('/')
+  await page.locator('input[type=file]').setInputFiles(fixture(path))
+  await expect(dialog(page)).toContainText('Ready to open', ENGINE)
+  await dialog(page).getByRole('button', { name: 'Open 1 design' }).click()
+  await expect(page.getByLabel('Design name')).toHaveValue(name)
+}
+
+async function save(page: Page): Promise<string> {
+  await page.locator('.stage').click({ position: { x: 20, y: 20 } })
+  const [file] = await Promise.all([page.waitForEvent('download'), page.keyboard.press(`${mod}+s`)])
+  return readFile(await file.path(), 'utf8')
+}
+
+test('a shield connected at one end is that end of the shield, on its pin, and no wire', async ({ page }) => {
+  await open(page, 'wireviz/shield-one-end.yml', 'shield-one-end')
+  await expect(page.locator('g[data-wire]')).toHaveCount(2)                      // W1-1 and W1-2, nothing for the shield
+  await expect(page.locator('g.pin-dot[data-pin="A.3"]')).toHaveClass(/\bshield\b/)
+  await expect(page.locator('g.pin-dot[data-pin="B.3"]')).toHaveClass(/\bfree\b/)
+
+  await page.getByRole('button', { name: 'Pin tables' }).click()
+  await expect(page.locator('g.pin[data-pin="A.3"] .pin-peer')).toHaveText('W1.s')
+  await expect(page.locator('g.pin[data-pin="B.3"]')).toHaveClass(/\bfree\b/)
+  await page.locator('g.pin[data-pin="A.3"]').click()
+  await expect(page.locator('.inspector')).toContainText('The shield of cable W1 ends here (W1.s), at this end only.')
+
+  const text = await save(page)
+  expect(text.startsWith('kabelschau: 4\n')).toBe(true)
+  expect(text).toContain('shield_ends: [{to: A.3}]')
+
+  await page.reload()
+  await expect(page.getByLabel('Design name')).toHaveValue('shield-one-end')
+  await expect(page.locator('g.pin-dot[data-pin="A.3"]')).toHaveClass(/\bshield\b/)
+  expect(await save(page)).toBe(text)
+})

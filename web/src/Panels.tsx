@@ -7,7 +7,7 @@ import {
   type Align, type Doc, type Issue, type Label, type Report, type Rewiring, type Sel, type Wire,
   LABEL_KINDS, addLabel, labelWireEnds, patchLabel, removeLabel,
   WIRE_COLORS, joinLooseParts, drawnRatio, exitOf, rotate, addSplice, rewire, mappingOf, mappingsFor, pairMates, setFold, setPair, wiresBetween, patchCable, patchConnector, patchSegment, patchSplice, patchWire,
-  fitting, mateOf, pinConnector, pinCount, pinsOf, remove, wireCss,
+  fitting, mateOf, pinConnector, pinCount, pinsOf, remove, shieldEnds, wireCss,
 } from './doc'
 import { confirmFinding, confirmable, withdraw } from './release'
 
@@ -218,9 +218,9 @@ function PinGrid({ doc, id, commit, setSel, sel }: Common & { id: string; sel: S
       {pinsOf(doc, k).map(pin => {
         const key = `${id}.${pin}`
         const ws = doc.wires.filter(w => w.from === key || w.to === key)
-        const peers = ws.map(w => (w.from === key ? w.to : w.from)).join(', ')
+        const peers = [...ws.map(w => (w.from === key ? w.to : w.from)), ...shieldEnds(doc).get(key) ?? []].join(', ')
         return (
-          <div key={key} className={`pinrow${sel?.kind === 'pin' && sel.id === key ? ' active' : ''}${ws.length ? '' : ' free'}`}>
+          <div key={key} className={`pinrow${sel?.kind === 'pin' && sel.id === key ? ' active' : ''}${peers ? '' : ' free'}`}>
             <button className="pinno" tabIndex={-1} onClick={() => setSel({ kind: 'pin', id: key })} title={`Select pin ${pin}`}>{pin}</button>
             <button className="dot" tabIndex={-1} disabled={!ws.length} style={{ background: ws.length ? wireCss(ws[0].color) : undefined }}
                     title={ws.length ? 'Wire colour' : 'No wire on this pin yet'} aria-label={`Colour of pin ${pin}`}
@@ -428,12 +428,13 @@ export function Inspector({ doc, sel, multi, report, commit, setSel, say, onAlig
   }
 
   if (sel.kind === 'pin') {
-    const wires = doc.wires.filter(w => w.from === sel.id || w.to === sel.id)
+    const wires = doc.wires.filter(w => w.from === sel.id || w.to === sel.id), shields = shieldEnds(doc).get(sel.id) ?? []
     return (
       <aside className="inspector">
         <h3>Pin {sel.id}</h3>
-        {wires.length > 1 && <p className="muted">{wires.length} wires share this pin (a double crimp).</p>}
-        {wires.length > 0 && <div className="row">{del('Remove all wires from pin')}</div>}
+        {wires.length + shields.length > 1 && <p className="muted">{wires.length + shields.length} conductors share this pin (a double crimp).</p>}
+        {shields.map(s => <p key={s} className="muted shield-end">The shield of cable {s.slice(0, -2)} ends here ({s}), at this end only.</p>)}
+        {wires.length + shields.length > 0 && <div className="row">{del(shields.length ? 'Remove all wires and shields from pin' : 'Remove all wires from pin')}</div>}
         <Wires wires={wires} title="Wires on this pin" sel={sel} {...c} />
       </aside>
     )
@@ -494,6 +495,12 @@ export function Inspector({ doc, sel, multi, report, commit, setSel, say, onAlig
             <label className="check"><input type="checkbox" checked={!!cable?.shield} onChange={e => commit(patchCable(doc, w.cable!, { shield: e.target.checked }))} /> Shielded</label>
             <label className="check"><input type="checkbox" checked={!!cable?.twisted} onChange={e => commit(patchCable(doc, w.cable!, { twisted: e.target.checked }))} /> Twisted</label>
             <label className="check"><input type="checkbox" checked={!!cable?.pair} onChange={e => commit(patchCable(doc, w.cable!, { pair: e.target.checked || undefined }))} /> Differential pair</label>
+            {cable?.shield && (
+              <p className="muted shield-ends">Shield: {cable.shield_ends?.length
+                ? cable.shield_ends.map(e => e.insulated ? `insulated at ${e.at}` : `terminated on ${e.to}${e.terminal ? ` (${e.terminal})` : ''}`).join('; ')
+                  + (cable.shield_ends.length < 2 && !doc.wires.some(x => x.cable === w.cable && String(x.core) === 's') ? '; the other end is not given.' : '.')
+                : doc.wires.some(x => x.cable === w.cable && String(x.core) === 's') ? 'a wire of the cable (core s).' : 'its ends are not given.'}</p>
+            )}
             <p className="muted">Every wire with the same cable name is a core of one cable: {doc.wires.filter(x => x.cable === w.cable).map(x => x.id).join(', ')}.</p>
           </>
         )
@@ -502,8 +509,15 @@ export function Inspector({ doc, sel, multi, report, commit, setSel, say, onAlig
   )
 }
 
-/** Map an issue's `where` (an id as the engine reports it) back to something selectable. */
+/** Map an issue's `where` (an id as the engine reports it) back to something selectable. A cable's
+ *  shield (`W1.s`) is found on the pin or splice it is terminated on, else on a wire of its cable. */
 function locate(doc: Doc, where: string): Sel {
+  if (where.endsWith('.s') && doc.cables?.some(c => `${c.id}.s` === where)) {
+    const on = [...shieldEnds(doc)].find(([, refs]) => refs.includes(where))?.[0]
+    if (on) return on.includes('.') ? { kind: 'pin', id: on } : { kind: 'splice', id: on }
+    const w = doc.wires.find(x => `${x.cable}.s` === where)
+    return w ? { kind: 'wire', id: w.id } : null
+  }
   if (doc.connectors.some(x => x.id === where)) return { kind: 'connector', id: where }
   if (doc.topology.nodes.some(x => x.id === where)) return { kind: 'node', id: where }
   if (doc.topology.segments.some(x => x.id === where)) return { kind: 'segment', id: where }
@@ -607,7 +621,7 @@ export function Bottom({ doc, report, setSel, engine, stale, commit, focus = nul
       <table>
         <thead><tr><th>Wire</th><th>End</th><th>At</th><th>Size</th><th>Colour</th><th>Terminal</th><th>Seal</th><th>Strip</th><th>Same terminal as</th></tr></thead>
         <tbody>{report.ends.map(r => (
-          <tr key={r.wire + r.end} onClick={() => setSel({ kind: 'wire', id: r.wire })}>
+          <tr key={r.wire + r.end} onClick={() => setSel(r.end === 'shield' ? (r.at.includes('.') ? { kind: 'pin', id: r.at } : { kind: 'splice', id: r.at }) : { kind: 'wire', id: r.wire })}>
             <td>{r.wire}</td><td>{r.end}</td><td>{r.at}</td><td>{r.gauge}</td>
             <td><span className="chip-lg" style={{ background: wireCss(r.color) }} /> {r.color}</td>
             <td className={!r.terminal && r.at.includes('.') ? 'warn' : ''}>{r.terminal || (r.at.includes('.') ? 'none' : 'splice')}</td>
@@ -645,7 +659,8 @@ export function Bottom({ doc, report, setSel, engine, stale, commit, focus = nul
         <thead><tr><th>Net</th><th>Pins</th><th>Splices</th><th>Wires</th></tr></thead>
         <tbody>{report.nets.map(n => (
           <tr key={n.name} onClick={() => setSel(n.pins[0] ? { kind: 'pin', id: n.pins[0] } : null)}>
-            <td>{n.name}</td><td>{n.pins.join(', ')}</td><td>{n.splices.join(', ')}</td><td>{n.wires.length}</td>
+            <td>{n.name}</td><td>{n.pins.join(', ')}</td><td>{n.splices.join(', ')}</td>
+            <td>{n.wires.length}{n.shields?.length ? ` + shield of ${n.shields.join(', ')}` : ''}</td>
           </tr>))}</tbody>
       </table>
     )

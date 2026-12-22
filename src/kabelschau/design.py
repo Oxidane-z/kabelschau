@@ -33,8 +33,20 @@ from .reader import section_keys
 
 FORMAT_VERSION = 2
 BOARD_FORMAT_VERSION = 3        # format 2 with devices (boards) and the bindings of their connectors
+END_FORMAT_VERSION = 4          # format 3 with the ends of a cable's shield
 LABEL_KINDS = ("flag", "sleeve", "wrap")
 WIRE_LABEL_AT_MM = 20.0        # where a label on a wire end sits when the design does not say
+
+
+def format_version(doc: dict) -> int:
+    """The lowest format that holds everything ``doc`` says: 4 when a cable lists the ends of its
+    shield, else 3 when it records boards, else 2. An older Kabelschau refuses a version it does
+    not know, rather than reading the file without what it cannot hold."""
+    doc = doc if isinstance(doc, dict) else {}
+    cables = doc.get("cables") if isinstance(doc.get("cables"), list) else []
+    if any(isinstance(c, dict) and c.get("shield_ends") not in (None, [], "") for c in cables):
+        return END_FORMAT_VERSION
+    return BOARD_FORMAT_VERSION if doc.get("devices") or doc.get("bindings") else FORMAT_VERSION
 
 
 @dataclass(frozen=True)
@@ -205,6 +217,7 @@ class Design:
         self.confirmations: list = []  # a person's confirmations of those, each matched with what is found now
         self.erc: dict = {}            # each net's verdict of the electrical rules, and what they still need (rules.states)
         self._graph = None             # the connectivity graph the rules read (system.core), worked out once
+        self.shield_ends: list = []    # an end of a cable's shield each, as its cable lists it (format 4)
         self._adj: dict = {}           # node id -> [(neighbour id, segment)]
         self._routes: dict = {}        # wire id -> route (filled on demand)
         self._loops: set | None = None # ids of the segments on a loop of the topology (on demand)
@@ -254,12 +267,15 @@ class Design:
 
     def _parse(self, doc: dict) -> None:
         v = doc.get("kabelschau", doc.get("kabelplot"))   # "kabelplot" was the project's first name
-        boards = bool(doc.get("devices") or doc.get("bindings"))
-        if v not in (FORMAT_VERSION, BOARD_FORMAT_VERSION) or isinstance(v, bool):
+        need = format_version(doc)
+        if v not in (FORMAT_VERSION, BOARD_FORMAT_VERSION, END_FORMAT_VERSION) or isinstance(v, bool):
             self._issue("warning", "format-version", "",
-                        "expected 'kabelschau: %d' at the top of the file (found %r)"
-                        % (BOARD_FORMAT_VERSION if boards else FORMAT_VERSION, v))
-        elif boards and v != BOARD_FORMAT_VERSION:
+                        "expected 'kabelschau: %d' at the top of the file (found %r)" % (need, v))
+        elif need == END_FORMAT_VERSION and v != END_FORMAT_VERSION:
+            self._issue("warning", "format-version", "",
+                        "the ends of a cable's shield are format 4: write 'kabelschau: 4', so that an older "
+                        "Kabelschau refuses the file instead of dropping them")
+        elif need == BOARD_FORMAT_VERSION and v == FORMAT_VERSION:
             self._issue("warning", "format-version", "",
                         "devices and bindings are format 3: write 'kabelschau: 3', so that an older Kabelschau "
                         "refuses the file instead of dropping them")
@@ -348,6 +364,7 @@ class Design:
             self.parts.append(dict(it, qty=qty))
 
         self._parse_wires(self._items(doc.get("wires"), "wires"))
+        self._parse_shields()
         self._parse_labels(self._items(doc.get("labels"), "labels"))
         self._parse_boards(doc)
         self._check_usage()
@@ -472,23 +489,22 @@ class Design:
                             "ends on it." % (b["connector"], itf.get("ref") or itf["id"], itf["_device"],
                                              rules.dnp_words(itf.get("dnp"))))
         by_connector = {b["connector"]: b for b in self.bindings}
-        for w in self.wires:
-            for ep in (w["_from"], w["_to"]):
-                b = by_connector.get(ep.get("connector"))
-                if b is None:
-                    continue
-                itf = self.interfaces[b["interface"]]
-                bp = b["_harness"].get(str(ep["pin"]))
-                if bp is None:
-                    self._issue("warning", "unbound-pin", w["id"], "wire %s ends on %s, which meets no pin of board "
-                                "connector %s" % (w["id"], ep["key"], itf.get("ref") or itf["id"]))
-                elif itf["_pins"][bp].get("nc") and not erc.declares_nc(itf["_pins"][bp]):    # else erc.py blocks it
-                    self._issue("warning", "nc-pin", w["id"], "wire %s ends on %s, which meets pin %s of %s, marked not "
-                                "connected on the board" % (w["id"], ep["key"], bp, itf.get("ref") or itf["id"]))
-                elif itf["_pins"][bp].get("nets"):
-                    self._issue("warning", "board-conflict", w["id"], "wire %s ends on %s, which meets pin %s of %s, "
-                                "where the board and its netlist disagree (%s)" % (w["id"], ep["key"], bp,
-                                itf.get("ref") or itf["id"], ", ".join(map(str, itf["_pins"][bp]["nets"]))))
+        for w, _side, ep in self._held():
+            b = by_connector.get(ep.get("connector"))
+            if b is None:
+                continue
+            itf = self.interfaces[b["interface"]]
+            bp = b["_harness"].get(str(ep["pin"]))
+            if bp is None:
+                self._issue("warning", "unbound-pin", w["id"], "wire %s ends on %s, which meets no pin of board "
+                            "connector %s" % (w["id"], ep["key"], itf.get("ref") or itf["id"]))
+            elif itf["_pins"][bp].get("nc") and not erc.declares_nc(itf["_pins"][bp]):    # else erc.py blocks it
+                self._issue("warning", "nc-pin", w["id"], "wire %s ends on %s, which meets pin %s of %s, marked not "
+                            "connected on the board" % (w["id"], ep["key"], bp, itf.get("ref") or itf["id"]))
+            elif itf["_pins"][bp].get("nets"):
+                self._issue("warning", "board-conflict", w["id"], "wire %s ends on %s, which meets pin %s of %s, "
+                            "where the board and its netlist disagree (%s)" % (w["id"], ep["key"], bp,
+                            itf.get("ref") or itf["id"], ", ".join(map(str, itf["_pins"][bp]["nets"]))))
 
     def _check_wires(self) -> None:
         """What a wire needs before it can be cut and bought: a gauge that is a number, and a colour
@@ -785,17 +801,100 @@ class Design:
                             "extra_mm must be a non-negative number (found %r)" % w.get("extra_mm"))
             self.wires.append(dict(w, id=wid, _from=a, _to=b, _via=via))
 
+    def _parse_shields(self) -> None:
+        """The ends of a cable's shield, as the cable lists them in ``shield_ends``, each on its own:
+        terminated on a pin or a splice (``to``, the termination), or insulated and left floating
+        (``insulated: true``). A terminated end may name the ``terminal`` crimped on it. An end the
+        cable does not list is not given, and nothing is assumed of it. ``at`` is the node that end
+        of the cable is at; a terminated end is at its pin's connector or its splice's node unless it
+        says otherwise. A shield joined at both ends is a wire of its cable, ``core: s``, which runs
+        from end to end; ``shield_ends`` is for the rest."""
+        as_wire = {str(w["cable"]): w["id"] for w in self.wires if w.get("core") == "s" and w.get("cable") not in (None, "")}
+        for cid, spec in self.cables.items():
+            raw = spec.get("shield_ends")
+            if raw in (None, []):
+                continue
+            ref = "%s.s" % cid
+            if not isinstance(raw, list):
+                self._issue("error", "bad-shield", cid, "the shield_ends of cable %s must be a list" % cid)
+                continue
+            if not spec.get("shield"):
+                self._issue("error", "bad-shield", cid, "cable %s lists the ends of its shield, but is not marked "
+                            "shield: true" % cid)
+                continue
+            if cid in as_wire:
+                self._issue("error", "bad-shield", cid, "the shield of cable %s is wire %s, which joins it at both "
+                            "ends: it has no other ends to list" % (cid, as_wire[cid]))
+                continue
+            ends = []
+            for e in raw:
+                if not isinstance(e, dict):
+                    self._issue("error", "bad-shield", ref, "each end of the shield of cable %s is a mapping, such as "
+                                "{to: J1.3} or {at: J2, insulated: true}" % cid)
+                    continue
+                to, at, insulated = e.get("to"), e.get("at"), e.get("insulated")
+                if insulated not in (None, True, False):
+                    self._issue("error", "bad-shield", ref, "insulated is true or false (found %r)" % (insulated,))
+                    continue
+                if to not in (None, "") and insulated is True:
+                    self._issue("error", "bad-shield", ref, "an end of the shield of cable %s is terminated (to) or "
+                                "insulated, not both" % cid)
+                    continue
+                ep = self._endpoint(to, ref) if to not in (None, "") else None
+                if to not in (None, "") and ep is None:
+                    continue
+                node = str(at) if at not in (None, "") else ep["node"] if ep else None
+                if node is None:
+                    self._issue("error", "bad-shield", ref, "an end of the shield of cable %s needs 'to', what it is "
+                                "terminated on, or 'at', the node that end is at" % cid)
+                    continue
+                if node not in self.nodes:
+                    self._issue("error", "unknown-node", ref, "an end of the shield of cable %s is at %s, which is not "
+                                "a connector or node" % (cid, node))
+                    continue
+                if any(x["at"] == node for x in ends):
+                    self._issue("error", "bad-shield", ref, "the shield of cable %s has two ends at %s" % (cid, node))
+                    continue
+                ends.append({"cable": cid, "ref": ref, "at": node, "to": ep["key"] if ep else None,
+                             "insulated": insulated is True, "terminal": str(e.get("terminal") or ""), "_to": ep})
+            if len(ends) > 2:
+                self._issue("error", "bad-shield", ref, "a cable has two ends, and the shield of cable %s lists %d"
+                            % (cid, len(ends)))
+                continue
+            if len(ends) == 2 and all(x["_to"] for x in ends):
+                self._issue("error", "bad-shield", ref, "the shield of cable %s is terminated at both ends: write it as "
+                            "a wire of the cable, core s, which joins %s to %s" % (cid, ends[0]["to"], ends[1]["to"]))
+                continue
+            here = {ep["node"] for w in self.wires if str(w.get("cable")) == cid for ep in (w["_from"], w["_to"])}
+            for x in ends:
+                if here and x["at"] not in here:
+                    self._issue("warning", "shield-off-end", ref, "the shield of cable %s ends at %s, where none of the "
+                                "cable's wires ends" % (cid, x["at"]))
+            self.shield_ends += ends
+
+    def _held(self):
+        """Every conductor end held in a pin or a splice: ``(owner, side, endpoint)`` for each end of a
+        wire, and for each end of a shield terminated there. ``owner`` is the wire, or for a shield a
+        mapping with the shield's ``id`` (``W1.s``) and ``cable``; ``side`` is "from", "to" or
+        "shield"."""
+        for w in self.wires:
+            yield w, "from", w["_from"]
+            yield w, "to", w["_to"]
+        for e in self.shield_ends:
+            if e["_to"]:
+                yield {"id": e["ref"], "cable": e["cable"], "core": "s", "shield_terminal": e["terminal"]}, "shield", e["_to"]
+
     def _check_usage(self) -> None:
         per_pin: dict = {}
         per_splice = {s: 0 for s in self.splices}
         wired_connectors: set = set()
+        for _owner, _side, ep in self._held():
+            if ep["splice"]:
+                per_splice[ep["splice"]] += 1
+            else:
+                per_pin[ep["key"]] = per_pin.get(ep["key"], 0) + 1
+                wired_connectors.add(ep["connector"])
         for w in self.wires:
-            for ep in (w["_from"], w["_to"]):
-                if ep["splice"]:
-                    per_splice[ep["splice"]] += 1
-                else:
-                    per_pin[ep["key"]] = per_pin.get(ep["key"], 0) + 1
-                    wired_connectors.add(ep["connector"])
             path = self.route(w)
             if path is None:
                 self._issue("error", "no-route", w["id"],
@@ -1138,12 +1237,12 @@ class Design:
         return load
 
     def double_crimps(self) -> dict:
-        """``{"CONNECTOR.PIN": [wire id, ...]}`` for every pin holding more than one wire."""
+        """``{"CONNECTOR.PIN": [wire id, ...]}`` for every pin holding more than one wire (a shield
+        terminated there counts, as ``W1.s``)."""
         per: dict = {}
-        for w in self.wires:
-            for ep in (w["_from"], w["_to"]):
-                if not ep["splice"]:
-                    per.setdefault(ep["key"], []).append(w["id"])
+        for owner, _side, ep in self._held():
+            if not ep["splice"]:
+                per.setdefault(ep["key"], []).append(owner["id"])
         return {k: v for k, v in per.items() if len(v) > 1}
 
     def pin_terminals(self) -> dict:
@@ -1153,12 +1252,13 @@ class Design:
         wire names one itself (``from_terminal`` / ``to_terminal``). ``part`` is "" where the style
         offers none or none fits; ``problem`` says why: "gauge" (no terminal takes this size),
         "unknown" (several to choose from and no awg), "area" (the wires together are too much for
-        the terminal). Pins of pre-built cable assemblies are left out."""
+        the terminal). Pins of pre-built cable assemblies are left out. A shield terminated on a pin
+        is crimped there as a wire is, as ``W1.s``, with no size of its own: its ``terminal``, if it
+        names one, is the one it takes."""
         per: dict = {}
-        for w in self.wires:
-            for side, ep in (("from", w["_from"]), ("to", w["_to"])):
-                if ep["connector"]:
-                    per.setdefault(ep["key"], []).append((w, side))
+        for w, side, ep in self._held():
+            if ep["connector"]:
+                per.setdefault(ep["key"], []).append((w, side))
         out = {}
         for key, ends in per.items():
             style = self.styles.get(str(self.connectors[key.rsplit(".", 1)[0]].get("style"))) or {}
@@ -1201,20 +1301,21 @@ class Design:
     def ends(self) -> list:
         """One row per wire end, what to do to it: ``[{wire, end, at, signal, color, awg, terminal,
         seal, strip_mm, shared}]``. ``at`` is the pin or the splice; ``shared`` lists the other
-        wires crimped into the same terminal. ``strip_mm`` is None where it is not given."""
+        wires crimped into the same terminal. ``strip_mm`` is None where it is not given. A shield
+        terminated on a pin or a splice has a row of its own: ``wire`` is ``W1.s`` and ``end`` is
+        "shield"."""
         pins = self.pin_terminals()
         rows = []
-        for w in self.wires:
-            for side, ep in (("from", w["_from"]), ("to", w["_to"])):
-                t = pins.get(ep["key"]) or {}
-                rows.append({
-                    "wire": w["id"], "end": side, "at": ep["key"],
-                    "signal": str(w.get("signal") or ""), "color": str(w.get("color") or ""),
-                    **gauge_cells(w),
-                    "terminal": t.get("part", ""), "seal": t.get("seal", ""),
-                    "strip_mm": None if t.get("strip_mm") is None else _fmt_len(t["strip_mm"]),
-                    "shared": ", ".join(i for i in t.get("wires", []) if i != w["id"]),
-                })
+        for w, side, ep in self._held():
+            t = pins.get(ep["key"]) or {}
+            rows.append({
+                "wire": w["id"], "end": side, "at": ep["key"],
+                "signal": str(w.get("signal") or ""), "color": str(w.get("color") or ""),
+                **gauge_cells(w),
+                "terminal": t.get("part", ""), "seal": t.get("seal", ""),
+                "strip_mm": None if t.get("strip_mm") is None else _fmt_len(t["strip_mm"]),
+                "shared": ", ".join(i for i in t.get("wires", []) if i != w["id"]),
+            })
         return rows
 
     def labels(self) -> list:
@@ -1238,8 +1339,10 @@ class Design:
         return rows
 
     def nets(self) -> list:
-        """Electrically joined groups: ``[{name, pins, splices, wires, signals}]`` in file order.
-        A net is named after its wires' ``signal`` when they agree on one, else ``net-N``."""
+        """Electrically joined groups: ``[{name, pins, splices, wires, signals, shields}]`` in file
+        order. A net is named after its wires' ``signal`` when they agree on one, else ``net-N``.
+        ``shields`` lists the cables whose shield is terminated in the net at one end (``shield_ends``):
+        the pin it is terminated on joins the shield, and nothing at the cable's other end."""
         parent: dict = {}
 
         def find(x):
@@ -1251,21 +1354,28 @@ class Design:
 
         for w in self.wires:
             parent[find(w["_from"]["key"])] = find(w["_to"]["key"])
+        for e in self.shield_ends:
+            if e["_to"]:
+                parent[find(e["ref"])] = find(e["_to"]["key"])
         groups: dict = {}
-        for w in self.wires:
-            g = groups.setdefault(find(w["_from"]["key"]),
-                                  {"pins": [], "splices": [], "wires": [], "signals": []})
-            g["wires"].append(w["id"])
-            sig = str(w.get("signal") or "").strip()
-            if sig and sig not in g["signals"]:
-                g["signals"].append(sig)
-            for ep in (w["_from"], w["_to"]):
-                bucket = g["splices"] if ep["splice"] else g["pins"]
-                if ep["key"] not in bucket:
-                    bucket.append(ep["key"])
+        for w, side, ep in self._held():
+            g = groups.setdefault(find(ep["key"]), {"pins": [], "splices": [], "wires": [], "signals": [], "shields": []})
+            if side == "shield":
+                if w["cable"] not in g["shields"]:
+                    g["shields"].append(w["cable"])
+            elif side == "from":
+                g["wires"].append(w["id"])
+                sig = str(w.get("signal") or "").strip()
+                if sig and sig not in g["signals"]:
+                    g["signals"].append(sig)
+            bucket = g["splices"] if ep["splice"] else g["pins"]
+            if ep["key"] not in bucket:
+                bucket.append(ep["key"])
         out, used = [], set()
         for n, g in enumerate(groups.values(), 1):
-            name = g["signals"][0] if g["signals"] else "net-%d" % n
+            # a net of a shield alone is named after it: W1.s
+            name = g["signals"][0] if g["signals"] else "%s.s" % g["shields"][0] if g["shields"] and not g["wires"] \
+                else "net-%d" % n
             base, i = name, 1
             while name in used:                # two separate nets may carry the same signal name
                 i += 1
@@ -1312,13 +1422,12 @@ class Design:
         return [dict(a, total_mm=_fmt_len(a["total_mm"])) for _k, a in sorted(acc.items())]
 
     def populated(self) -> dict:
-        """``{connector id: [pin, ...]}`` -- the pins of each connector that hold a wire, in the
-        order the wires name them."""
+        """``{connector id: [pin, ...]}`` -- the pins of each connector that hold a wire, or a shield
+        terminated there, in the order the wires name them."""
         out = {cid: [] for cid in self.connectors}
-        for w in self.wires:
-            for ep in (w["_from"], w["_to"]):
-                if ep["connector"] and ep["pin"] not in out[ep["connector"]]:
-                    out[ep["connector"]].append(ep["pin"])
+        for _owner, _side, ep in self._held():
+            if ep["connector"] and ep["pin"] not in out[ep["connector"]]:
+                out[ep["connector"]].append(ep["pin"])
         return out
 
     def _in_assembly(self, node) -> bool:
@@ -1411,7 +1520,8 @@ class Design:
     def test_table(self) -> list:
         """What to check with a continuity tester: ``[{net, from, to, expect}]``. Each net is one
         chain of ``continuity`` checks from its first pin to each of its others; every numbered pin
-        with no wire is listed as ``open``."""
+        with no wire is listed as ``open``. A shield terminated at one end only is ``open`` from the
+        pin it is on: nothing at the cable's other end is joined to it."""
         rows = []
         for net in self.nets():
             pins = net["pins"]

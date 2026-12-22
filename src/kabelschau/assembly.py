@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from uuid import uuid4
 
-from .design import Design
+from .design import Design, format_version
 
 
 def split_networks(doc: dict) -> list[dict]:
@@ -72,7 +72,6 @@ def split_networks(doc: dict) -> list[dict]:
             part["devices"] = [d for d in doc.get("devices") or []
                                if {str(i.get("id")) for i in d.get("interfaces") or []} & bound
                                or not {str(i.get("id")) for i in d.get("interfaces") or []} & bound_anywhere]
-            part["kabelschau"] = 3 if part["devices"] or part["bindings"] else 2
             for key in ("devices", "bindings"):
                 if not part[key]:
                     del part[key]
@@ -98,6 +97,7 @@ def split_networks(doc: dict) -> list[dict]:
                               for i, raw in enumerate(doc["labels"], 1)
                               if str(raw.get("where") or "") in here
                               or str(raw.get("where") or "").rsplit(".", 1)[0] in here]
+        part["kabelschau"] = format_version(part)        # what this part holds, not what the whole did
         check = Design(part)
         if check.faults:
             raise ValueError(str(check.faults[0]))

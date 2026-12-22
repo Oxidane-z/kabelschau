@@ -43,7 +43,13 @@ export interface Wire { id: string; from: string; to: string; signal?: string; c
 /** A multi-core cable that wires can belong to (by its id, in their `cable`). */
 export interface Cable { id: string; type?: string; shield?: boolean; twisted?: boolean; /** its two cores are a differential pair */ pair?: boolean
   /** what to order: the maker and its part number */ maker?: string; part?: string
-  /** how many cores it is bought with, used or not */ cores?: number; [k: string]: unknown }
+  /** how many cores it is bought with, used or not */ cores?: number
+  /** each end of its shield that is not a wire of the cable (format 4) */ shield_ends?: ShieldEnd[]; [k: string]: unknown }
+/** One end of a cable's shield: terminated on a pin or a splice (`to`, with the `terminal` crimped on
+ *  it if one is named), or insulated and left floating (`insulated`). `at` is the node that end of the
+ *  cable is at; a terminated end is at its pin's connector unless it says otherwise. An end a cable
+ *  does not list is not given. A shield joined at both ends is a wire of the cable, `core: s`. */
+export interface ShieldEnd { to?: string; at?: string; insulated?: boolean; terminal?: string; [k: string]: unknown }
 
 /** A printed label on a segment (`where: S3`) or on one end of a wire (`where: W7.from`). `at_mm` is how
  *  far along it sits: from the segment's first end, or from that end of the wire. In `text`,
@@ -136,11 +142,28 @@ export function declarePin(doc: Doc, at: PinPlace, patch: Partial<PinData>): Doc
   }) }
 }
 
-/** The format a design is written in: 3 when it records boards, which an older Kabelschau would lose. */
-export const formatOf = (doc: Pick<Doc, 'devices' | 'bindings'>): 2 | 3 => (doc.devices?.length || doc.bindings?.length ? 3 : 2)
+/** The format a design is written in, as src/kabelschau/design.py format_version: 4 when a cable
+ *  lists the ends of its shield, else 3 when it records boards; what an older Kabelschau would lose,
+ *  so that it refuses the file instead. */
+export const formatOf = (doc: Pick<Doc, 'devices' | 'bindings' | 'cables'>): 2 | 3 | 4 =>
+  doc.cables?.some(c => c.shield_ends?.length) ? 4 : doc.devices?.length || doc.bindings?.length ? 3 : 2
+/** The shields terminated on each pin or splice at one end only, as `W1.s`, by the pin or splice
+ *  they are on (as written: see `shield_ends`). */
+const shieldLists = new WeakMap<Cable[], Map<string, string[]>>()
+export function shieldEnds(doc: Pick<Doc, 'cables'>): Map<string, string[]> {
+  const cables = doc.cables ?? NO_CABLES
+  let m = shieldLists.get(cables)
+  if (m) return m
+  m = new Map()
+  for (const c of cables) for (const e of c.shield_ends ?? [])
+    if (e.to != null && e.to !== '') m.set(String(e.to), [...(m.get(String(e.to)) ?? []), `${c.id}.s`])
+  shieldLists.set(cables, m)
+  return m
+}
+const NO_CABLES: Cable[] = []
 
 export interface Doc {
-  kabelschau: 2 | 3
+  kabelschau: 2 | 3 | 4
   name: string
   assembly?: { id: string; name: string; network: string; networks: string[] }
   styles: Style[]
@@ -195,12 +218,13 @@ export interface Issue { level: 'error' | 'warning'; code: string; where: string
     version?: string; type?: string; [k: string]: unknown }[]
   /** the net it is on, and for a finding about two pins, the pins, splices and wires between them */
   net?: string; path?: { from: string; to: string; nodes: string[]; wires: string[] } }
-export interface Net { name: string; pins: string[]; splices: string[]; wires: string[]; signals: string[] }
+export interface Net { name: string; pins: string[]; splices: string[]; wires: string[]; signals: string[]
+  /** the cables whose shield is terminated in this net at one end only */ shields?: string[] }
 /** A wire's size: `awg` and `mm2` as numbers (null where not given), and `gauge` as text, such as AWG 24 or 0.5 mm². */
 export interface Gauge { awg: number | null; mm2: number | null; gauge: string }
 export interface CutRow extends Gauge { wire: string; signal: string; color: string; cable: string; from: string; to: string; length_mm: number | null; cut_mm: number | null; route: string; from_terminal: string; to_terminal: string }
 /** What to do to one end of a wire. `at` is its pin or splice; `shared` the other wires in the same terminal. */
-export interface EndRow extends Gauge { wire: string; end: 'from' | 'to'; at: string; signal: string; color: string; terminal: string; seal: string; strip_mm: number | null; shared: string }
+export interface EndRow extends Gauge { wire: string; /** a shield terminated at one end only has its own row, `W1.s` */ end: 'from' | 'to' | 'shield'; at: string; signal: string; color: string; terminal: string; seal: string; strip_mm: number | null; shared: string }
 /** A label as printed: its text filled in, and where it sits along its segment or wire. */
 export interface LabelRow { label: string; text: string; kind: string; where: string; at_mm: number | null; run_mm: number | null; part: string; maker: string }
 export interface Report {
@@ -671,19 +695,22 @@ export const pinName = (key: string) => key.slice(key.lastIndexOf('.') + 1)
 // Moving a connector leaves the immutable wire list alone. Avoid scanning every wire
 // again for each pin, housing measurement and lane comparison during a drag.
 const pinLists = new WeakMap<Wire[], Map<string, string[]>>()
-/** The pins to draw for a connector: 1..pincount, then any named pins its wires use. */
+/** The pins to draw for a connector: 1..pincount, then any named pins its wires, or the ends of
+ *  shields, use. */
 export function pinsOf(doc: Doc, c: Connector): string[] {
   let lists = pinLists.get(doc.wires)
   if (!lists) { lists = new Map(); pinLists.set(doc.wires, lists) }
   const n = pinCount(doc, c), key = n + ':' + c.id
-  const cached = lists.get(key)
-  if (cached) return cached
-  const out = Array.from({ length: n }, (_, i) => String(i + 1))
-  for (const w of doc.wires) for (const end of [w.from, w.to]) {
-    if (pinConnector(end) === c.id && !out.includes(pinName(end))) out.push(pinName(end))
+  let out = lists.get(key)
+  if (!out) {
+    out = Array.from({ length: n }, (_, i) => String(i + 1))
+    for (const w of doc.wires) for (const end of [w.from, w.to]) {
+      if (pinConnector(end) === c.id && !out.includes(pinName(end))) out.push(pinName(end))
+    }
+    lists.set(key, out)
   }
-  lists.set(key, out)
-  return out
+  const shields = [...shieldEnds(doc).keys()].filter(k => pinConnector(k) === c.id && !out!.includes(pinName(k)))
+  return shields.length ? [...out, ...shields.map(pinName)] : out
 }
 
 /** Centre of a connector's body, or a branch node's position. */
@@ -841,10 +868,11 @@ export function remapPins(doc: Doc, a: string, b: string, mode: Mapping): Rewiri
     doubts: shared(next, moved.map(m => m.now), ws) }
 }
 
-/** For each of `pins`, a sentence if wires other than `mine` are on it too. */
+/** For each of `pins`, a sentence if wires other than `mine`, or a shield's end, are on it too. */
 function shared(doc: Doc, pins: string[], mine: Wire[]): string[] {
   return [...new Set(pins)].filter(p => p.includes('.')).flatMap(p => {
-    const others = doc.wires.filter(w => (w.from === p || w.to === p) && !mine.some(m => m.id === w.id)).map(w => w.id)
+    const others = [...doc.wires.filter(w => (w.from === p || w.to === p) && !mine.some(m => m.id === w.id)).map(w => w.id),
+                    ...shieldEnds(doc).get(p) ?? []]
     return others.length ? [`${p} also has ${listed(others)}: the wires there would share a terminal.`] : []
   })
 }
@@ -932,6 +960,7 @@ export function rewire(doc: Doc, a: string, b: string, mode: Mapping): Rewiring 
     // a cable whose wires have all gone, or gone into a cable of their own, goes too
     gone.cables = doc.cables.filter(c => doc.wires.some(w => w.cable === c.id) && !next.wires.some(w => w.cable === c.id)).map(c => c.id)
     next = { ...next, cables: (next.cables ?? []).filter(c => !gone.cables.includes(c.id)) }
+    next = { ...next, kabelschau: formatOf(next) }        // the ends of its shield go with it
   }
   const made = next.wires.filter(w => added.includes(w.id))
   doubts.push(...shared(next, [...moved.map(m => m.now), ...made.flatMap(w => [w.from, w.to])], [...kept.values(), ...made]))
@@ -1190,7 +1219,24 @@ function pruneBindings(doc: Doc): Doc {
   return { ...next, kabelschau: formatOf(next) }
 }
 
-export const remove = (doc: Doc, sel: NonNullable<Sel>): Doc => pruneBindings(pruneLabels(removeOnly(doc, sel)))
+/** Without the ends of shields on pins, splices or nodes that have gone, nor those on `pin`. */
+function pruneShields(doc: Doc, pin?: string): Doc {
+  if (!doc.cables?.some(c => c.shield_ends?.length)) return doc
+  const places = new Set([...doc.connectors, ...doc.topology.nodes, ...doc.splices].map(x => x.id))
+  const there = (v: unknown) => v == null || v === '' || places.has(pinConnector(String(v)) ?? String(v))
+  const keep = (e: ShieldEnd) => String(e.to ?? '') !== pin && there(e.to) && (e.at == null || e.at === '' || places.has(String(e.at)))
+  if (doc.cables.every(c => (c.shield_ends ?? []).every(keep))) return doc
+  const cables = doc.cables.map(c => {
+    if ((c.shield_ends ?? []).every(keep)) return c
+    const { shield_ends: ends, ...rest } = c, left = ends!.filter(keep)
+    return left.length ? { ...rest, shield_ends: left } : rest
+  })
+  const next = { ...doc, cables }
+  return { ...next, kabelschau: formatOf(next) }
+}
+
+export const remove = (doc: Doc, sel: NonNullable<Sel>): Doc =>
+  pruneShields(pruneBindings(pruneLabels(removeOnly(doc, sel))), sel.kind === 'pin' ? sel.id : undefined)
 function removeOnly(doc: Doc, sel: NonNullable<Sel>): Doc {
   switch (sel.kind) {
     case 'wire': return { ...doc, wires: doc.wires.filter(w => w.id !== sel.id) }
@@ -1246,7 +1292,7 @@ export function normalize(raw: unknown): Doc {
   const confirmations = list(r.confirmations).map(c => ({ ...c,
     wires: (Array.isArray(c.wires) ? c.wires : c.wires != null ? [c.wires] : []).map(String) })) as Confirmation[]
   const doc: Doc = {
-    kabelschau: formatOf({ devices, bindings }),
+    kabelschau: formatOf({ devices, bindings, cables: list(r.cables) as Cable[] }),
     name: String(r.name ?? 'Untitled harness'),
     ...(assembly ? { assembly } : {}),
     styles: list(r.styles) as Style[],

@@ -394,9 +394,24 @@ System view keeps one thing, where it draws the boxes (`system_view`); moving th
 length, BOM row or test. Checked on MOVE-IIIa: each of its 7 networks is found wire for wire, and
 the two board pins K28 plugs into light K28-1 and K28-2 and nothing else.
 
-Still to come: system-level checks on the graph (pin roles, voltage ranges, supply domains, drive
-types and differential pairs), a harness connector added between two existing ones (a branch run
-from a new branch node), and layout of the System view beyond columns by distance.
+System-level electrical rules run on the same graph (`erc.py`, see
+[format-v2.md](format-v2.md#electrical-rules-what-each-pin-is-declared-as)). A person declares what a
+pin is, each optional: its role, voltages, supply domain, drive and differential pair, on the board pin
+or, for a connector on no board, in its `electrical`. The rules find a supply joined to a ground, a
+5 V output on an input rated 3.6 V, a wire on a pin not to be connected, two push-pull outputs on a net
+(an open-drain bus is fine), a pair's P joined to its N, supplies of other domains or voltages, and a
+declaration its board's net name contradicts. Each finding names both pins and every wire on the path
+between them, through splices, and goes through the findings, confirmations and release gate above,
+with the same rule ids in the editor and `kabelschau check`. Net names are only hints: the name rules
+run where a pin has no role, and same-named nets on two boards are never joined. A net is verified
+only when every rule could be decided; otherwise it has not enough data, and says what it needs. In
+the editor, a board's pin table in the System view shows each pin's declaration and its net's verdict,
+picking a pin opens its fields, and clicking a finding in Problems lights its path in the harness.
+
+Still to come: a harness connector added between two existing ones (a branch run from a new branch
+node), layout of the System view beyond columns by distance, and for the electrical rules: pull-ups
+and the level of an open-drain bus, logic thresholds (an output's high level against an input's), and
+roles read from a board's schematic rather than declared.
 
 ## v0.1.1
 

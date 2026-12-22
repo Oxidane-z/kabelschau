@@ -74,6 +74,13 @@ def split_networks(doc: dict) -> list[dict]:
             for key in ("devices", "bindings"):
                 if not part[key]:
                     del part[key]
+        if isinstance(doc.get("system_view"), dict):
+            # where the system view puts each board and loose connector: only those in this project
+            view = doc["system_view"]
+            here = {"devices": {str(d.get("id")) for d in part.get("devices") or []},
+                    "connectors": {str(c["id"]) for c in connectors}}
+            part["system_view"] = {k: {i: p for i, p in view[k].items() if i in here[k]}
+                                   for k in ("devices", "connectors") if isinstance(view.get(k), dict)}
         if "labels" in doc:
             # a label goes with the segment or wire it is on; numbered ones keep their number
             here = {str(s["id"]) for s in groups[name]} | {w["id"] for w in wires[name]}

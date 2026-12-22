@@ -117,7 +117,8 @@ file. Every run is as long as its segment says, bent no tighter than its bundle 
 dimension, pairs of nail marks, tie marks on bare runs and its covering from start to stop. Each
 connector has its wires fanned out and a table of what goes in every cavity. Lengths run from the
 centre of a branch point to the datum line of a housing, the face its wires enter by. Sheets
-overlap by 10 mm and carry marks to join them by.
+overlap by 10 mm and carry marks to join them by, and the names of the sheets beside them. Columns
+are named A to Z, then AA, AB and on, so no two files in the ZIP have one name.
 
 ### Several networks as separate projects
 

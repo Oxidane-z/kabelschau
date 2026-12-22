@@ -53,7 +53,8 @@ merges another mapping in. A wire end that is not text (data handed in as JSON) 
 
 **Your own fields and sections.** Fields the format does not know are kept on every item, and
 sections it does not know (a revision log, notes) are kept too: the editor writes them back after
-the known sections. Start them with `x-` to be safe from the `unknown-key` check.
+the known sections, at the top where the file had them, and keeps them so in the copy the browser
+holds between visits. Start them with `x-` to be safe from the `unknown-key` check.
 
 **Positions.** The editor stores where each connector and node sits on its canvas as `pos: [x, y]`.
 It is layout only; nothing is computed from it, and a file without positions is laid out on opening.

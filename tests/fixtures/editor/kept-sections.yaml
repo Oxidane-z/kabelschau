@@ -1,0 +1,31 @@
+# Sections and fields this editor does not know, at the top and nested: a revision log, notes of a
+# team's own, and x- fields on parts of the design. Used by web/tests/persist.test.ts and
+# web/e2e/persist.e2e.ts: each must come back where it was, as it was, however often the draft kept
+# in the browser is reopened, and be saved the same as a file saved at once.
+kabelschau: 2
+name: Kept sections
+revision_log:
+  - { rev: A, date: 2026-12-01, by: zz, changes: [first issue] }
+  - { rev: B, date: 2026-12-15, by: qa, changes: [K2 lengthened, "J2 pinout: see ECO-7"], approved: true }
+x-team:
+  owner: harness group
+  review: { checked: true, count: 3, ratio: 0.5, empty: null, tags: [power, "007"], nested: { deeper: { deepest: yes } } }
+extra: a section that happens to be called extra
+meta:
+  part_number: KS-KEPT-1
+  revision: B
+  x-sheet: { size: A3, scale: none }
+connectors:
+  - { id: J1, pincount: 2, pos: [0, 0], exit: right, x-tag: blue, x-mount: { side: top, torque_nm: 0.25 } }
+  - { id: J2, pincount: 2, pos: [400, 0], exit: left }
+topology:
+  nodes: []
+  segments:
+    - { id: S1, between: [J1, J2], length_mm: 120, x-route: { tray: T3, clips: [1, 2] } }
+  x-route-notes: under the tray
+splices: []
+cables:
+  - { id: C1, type: 2-core, x-stock: { bin: 14, reorder: false } }
+wires:
+  - { id: W1, from: J1.1, to: J2.1, color: RD, awg: 24, cable: C1, x-test: { continuity: pass, ohm: 0.12 } }
+  - { id: W2, from: J1.2, to: J2.2, color: BK, awg: 24, cable: C1 }

@@ -38,7 +38,7 @@
     },
     "splices": [{"id": "text", "at": "text", "label": "text"}],
     "cables": [{"id": "text", "type": "text", "shield": "flag", "twisted": "flag", "pair": "flag", "part": "text",
-                "maker": "text"}],
+                "maker": "text", "cores": "number"}],
     "wires": [{"id": "text", "from": "text", "to": "text", "signal": "text", "color": "text", "awg": "number",
                "mm2": "number", "cable": "text", "core": "any", "via": ["text"], "extra_mm": "number",
                "from_terminal": "text", "to_terminal": "text", "label": "text", "stripe": "text", "twist": "any",

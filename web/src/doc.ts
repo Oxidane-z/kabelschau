@@ -39,7 +39,8 @@ export interface Wire { id: string; from: string; to: string; signal?: string; c
   /** which core of its cable this wire is, counted from 1 */ core?: number; via?: string[]; extra_mm?: number; [k: string]: unknown }
 /** A multi-core cable that wires can belong to (by its id, in their `cable`). */
 export interface Cable { id: string; type?: string; shield?: boolean; twisted?: boolean; /** its two cores are a differential pair */ pair?: boolean
-  /** what to order: the maker and its part number */ maker?: string; part?: string; [k: string]: unknown }
+  /** what to order: the maker and its part number */ maker?: string; part?: string
+  /** how many cores it is bought with, used or not */ cores?: number; [k: string]: unknown }
 
 /** A printed label on a segment (`where: S3`) or on one end of a wire (`where: W7.from`). `at_mm` is how
  *  far along it sits: from the segment's first end, or from that end of the wire. In `text`,

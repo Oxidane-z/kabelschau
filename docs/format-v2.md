@@ -93,7 +93,8 @@ A bundle's diameter is estimated from each wire's AWG, or from its cross-section
 
 **Cores.** A wire of a cable may say which core of it it is, `core: 3`, counted from 1, or `core: s`
 for the cable's shield (drain), as WireViz writes them. Two wires of one cable cannot be the same
-core. A cable in `cables` may carry `maker` beside `part`.
+core. A cable in `cables` may carry `maker` beside `part`, and `cores`, the number of cores it is
+bought with, used or not (from 1; a core numbered above it, or more wires than cores, is an error).
 
 **Labels.** Top-level `labels` lists what is printed and stuck on the harness:
 
@@ -156,6 +157,12 @@ More than two wires on one pin is a warning.
 cores of a cable should all take the same route. A core may traverse the same chain of segments
 in reverse without triggering a split warning.
 
+The bill of materials adds up cable by what is bought: its type, and its spec, which is the number
+of cores (`cores`, else the wires in it), the sizes of its cores with their unit, shield, twist and
+pair. Two `Control` cables of 2 x 24 AWG and 2 x 28 AWG are two lines, each with its spec as a note,
+never one line of their summed length. Cables with a `part` number are bought by it: every cable with
+the same `maker` and `part` must have the same spec, else `cable-spec-conflict` (error).
+
 **Coverings.** A segment may name what goes over the bundle there: `covering: braid`. The lengths
 are totalled per covering.
 
@@ -176,7 +183,7 @@ it is cut, and a wire's own `extra_mm` adds to that wire only (a service loop, s
 | **Wire ends** | `kabelschau ends`: one row per wire end with its pin or splice, terminal, seal, strip length and the other wires crimped into the same terminal. |
 | **Bundle diameter** | Per segment, estimated from the wires' AWG (typical insulated diameters, packed), and the minimum bend radius that follows from it: 6 diameters. A rule of thumb, not a measurement. |
 | **Coverings, cables** | The length of each covering, and of each cable (its longest core), to order. |
-| **Bill of materials** | `kabelschau bom`: connectors by model, terminals, seals and cavity plugs, loose wire by gauge and colour and cable by type (both as cut), coverings, splices and `parts`. The cores of a described cable are not counted again as loose wire. |
+| **Bill of materials** | `kabelschau bom`: connectors by model, terminals, seals and cavity plugs, loose wire by gauge and colour and cable by part number, or by type and spec (both as cut), coverings, splices and `parts`. The cores of a described cable are not counted again as loose wire. |
 | **Labels** | One row per label with its text filled in, its kind, where it is and its distance. In the editor: the Labels tab and Export > Labels to print (CSV). |
 | **Test table** | `kabelschau testtable`: per net, a continuity check from its first pin to each of its others; every numbered pin without a wire is listed as `open`. |
 | **Drawing** | `kabelschau draw` puts all of the above on one sheet, with the layout drawn square and dimensioned. Runs are drawn in proportion where the labels leave room, but the sheet is not to scale. A segment that closes a loop is drawn dashed. |
@@ -314,8 +321,11 @@ A design with no problems should be one that can be cut and bought. So, besides 
 - `bad-mm2` (error): a wire's `mm2` is not a number above 0. `bad-gauge` (error): a wire has both
   `awg` and `mm2`.
 - `bad-core` (error): `core` is neither a whole number from 1 nor `s`, or two wires of one cable are
-  the same core; a warning when the wire is in no cable, or is core `s` of a cable not marked
+  the same core, or a cable's `cores` is not a whole number from 1, or is fewer than its wires or
+  its highest core; a warning when the wire is in no cable, or is core `s` of a cable not marked
   `shield: true`.
+- `cable-spec-conflict` (error): two cables with the same `maker` and `part` differ in cores, sizes,
+  shield, twist or pair. A cable without `cores` may have more cores than the wires in it.
 - `incomplete-wire` (warning): a wire has no `awg` or `mm2`, or no `color`. Wires of a pre-built cable
   assembly are left alone.
 - `unknown-color` (warning): `color` is neither a hex colour nor known codes (`RD`, or `RD/WH`

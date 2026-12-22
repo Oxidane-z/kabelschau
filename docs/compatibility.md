@@ -77,7 +77,7 @@ three mate connectors without a wire.
 | A connector (a template) | A style with the template's name: `type, subtype` as its model, `manufacturer` and `mpn` as its maker and part, its pin count, and `pinlabels` as the style's pin names (`signals`) |
 | A connector used in a connection, also `T.NAME` and auto-numbered `T.` | A connector of that style. A template used several times gives several connectors with one style |
 | A connector that is defined but in no connection | Not imported (WireViz does not draw it either); warning `unused-definition` |
-| A cable | A run (segment) named after it, with the cable's length in mm (from m, cm, mm, in or ft). A length of 0 or none is unknown. Plus a `cables` entry with its type, shield, maker and part; a bundle has no entry |
+| A cable | A run (segment) named after it, with the cable's length in mm (from m, cm, mm, in or ft). A length of 0 or none is unknown. Plus a `cables` entry with what it is bought as: its type, shield, maker, part and `cores` (its `wirecount`, though a wire is connected at neither end); a bundle has no entry |
 | A cable that fans out to several connectors at one end | A branch node where it splits, and runs of 0 mm from there to each connector, so every wire keeps the cable's length as in WireViz. Warning `fan-out`: give those runs their real lengths |
 | A wire of a cable | A wire `W1-3` (cable W1, core 3) from pin to pin, with `cable`, `core`, `via` (the cable's runs), its colour (`GNYE` becomes `GN/YE`), and the cable's gauge |
 | Gauge in AWG | `awg` |
@@ -115,7 +115,9 @@ three mate connectors without a wire.
 `appearance`: colours, images, and what WireViz shows or hides, of connectors, cables and the
 drawing (`options`, `tweak`). `not-kept`: notes, a connector's or cable's own part number (`pn`) and
 supplier, the part numbers of a bundle's wires, gauges and lengths in units not listed above, and
-unused wires and cables. `pins`: pins listed out of order keep their numbers, and the ones left out
+unused wires (the cable keeps their count in `cores`) and cables. `cable-spec-conflict`: two cables
+with one `manufacturer` and `mpn` but different gauges, wire counts or shields; the design opens with
+this error, to resolve before its bill of materials is used. `pins`: pins listed out of order keep their numbers, and the ones left out
 show as unused. `unknown-section`: a top-level key that is not a WireViz section.
 
 Nothing in the file is fetched, opened or run: an image path stays a path that is not read.
@@ -141,7 +143,7 @@ result["summary"]    # {connectors, cables, bundles, wires}
 | --- | --- |
 | A connector | A connector of its id: its model as `type`, the style's maker and part as `manufacturer` and `mpn`, its pin count |
 | The style's `signals`, and each wire's `signal` | `pinlabels`: a pin's label is its model's signal, else the signal of the wires at it; read back, a wire whose two pins agree gets the signal again |
-| A cable in `cables` | A cable of its id: `type`, `manufacturer`, `mpn`, `shield`; its wires' gauge (`24 AWG`, `0.5 mm2`), colours (`GN/YE` becomes `GNYE`, `#ff8000` stays), labels and the length of their run in metres |
+| A cable in `cables` | A cable of its id: `type`, `manufacturer`, `mpn`, `shield`, `cores` as its `wirecount` (or its highest core, if more); its wires' gauge (`24 AWG`, `0.5 mm2`), colours (`GN/YE` becomes `GNYE`, `#ff8000` stays), labels and the length of their run in metres |
 | A wire's `core` | The wire number in the cable; `core: s` is the shield, `s` in the connection |
 | Wires naming a cable not in `cables` | A bundle of that name |
 | Other wires | Bundles of the wires that take the same way and have the same size, named after their run where it is one |

@@ -567,6 +567,9 @@ class _Reader:
                       "(supplier, spn) are not kept; its maker and part (manufacturer, mpn) are.", designator)
         if c["bundle"] and any(a.get(k) not in (None, "") for k in ("manufacturer", "mpn")):
             self.note("not-kept", "cables.bundle-parts", path, "The part numbers of a bundle's wires are not kept.", designator)
+        if c["bundle"] and _text(a.get("type")).strip():
+            self.note("not-kept", "cables.bundle-type", path + ".type", "The type of a bundle's wires is not kept: a "
+                      "bundle is loose wires, not a cable with a type.", designator)
         if a.get("ignore_in_bom"):
             self.note("bom", "cables.ignore_in_bom", path + ".ignore_in_bom",
                       "ignore_in_bom is not kept: Kabelschau counts these wires in its bill of materials.", designator)
@@ -1326,6 +1329,12 @@ class _Writer:
                 entry["wirelabels"] = labels
         if spec.get("shield") or shield is not None:
             entry["shield"] = True
+        # a type that only says what WireViz says of the cable itself, as the import names a cable
+        # with none (_Reader._describe), is not written: WireViz would show it twice
+        size = _text(entry.get("gauge"))
+        if entry.get("type") == ("Cable, %d x %s%s" % (count, size, ", shielded" if entry.get("shield") else "") if size
+                                 else "Cable, %d wires%s" % (count, ", shielded" if entry.get("shield") else "")):
+            del entry["type"]
 
         # each wire from one end of the cable to the other: put every connector at one end
         ends = lambda w: (w["_from"]["key"].rsplit(".", 1)[0] if w["_from"]["connector"] else w["_from"]["key"],   # noqa: E731
@@ -1483,7 +1492,7 @@ class _Writer:
         return item
 
 
-def export_wireviz(doc: dict, gauges: dict | None = None, accept_loss: bool = False) -> dict:
+def export_wireviz(doc: dict, gauges: dict | None = None, accept_loss: bool = False, strict: bool = False) -> dict:
     """A format 2 design as a WireViz 0.4.1 file, written as a copy for WireViz.
 
     Returns ``{format, version, data, text, complete, issues, summary, mixed}``: ``data`` is the file
@@ -1497,7 +1506,11 @@ def export_wireviz(doc: dict, gauges: dict | None = None, accept_loss: bool = Fa
     ``mixed-gauge``, naming each wire's size), unless ``gauges`` chooses one of those sizes for it,
     by cable id (``{"C1": "24 AWG"}``), and ``accept_loss`` is True: it is then written with that
     size, and a warning ``gauge`` names each wire that reads back with another. ``mixed`` lists every
-    such cable with its sizes, ``[{cable, sizes: [{gauge, wires}]}]`` ("" for wires with no size)."""
+    such cable with its sizes, ``[{cable, sizes: [{gauge, wires}]}]`` ("" for wires with no size).
+
+    With ``strict``, a copy that would not say everything the design says is not written: the error
+    ``not-equivalent`` names each thing it would leave out or change (the warnings above, kept with
+    it), so that only a copy WireViz reads as the same harness is written."""
     w = _Writer()
     data = None
     try:
@@ -1507,6 +1520,12 @@ def export_wireviz(doc: dict, gauges: dict | None = None, accept_loss: bool = Fa
     except Exception as e:                  # a design no rule above foresaw: report it, do not crash the editor
         w.issues.append({"level": "error", "code": "not-writable", "where": "", "refs": [],
                          "message": "The design could not be written (%s: %s)." % (type(e).__name__, e)})
+        data = None
+    lost = [i for i in w.issues if i["level"] == "warning"]
+    if strict and data is not None and lost:
+        w.issues.append({"level": "error", "code": "not-equivalent", "where": "", "refs": [i["where"] for i in lost],
+                         "message": "The copy would not say all the design says, so it is not written: %s."
+                         % "; ".join("%s (%s)" % (i["code"], i["where"] or "design") for i in lost)})
         data = None
     text = None
     if data is not None:

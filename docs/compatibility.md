@@ -72,6 +72,23 @@ every shield connected at one end with that end, and every mate with its pins an
 other 3 are refused, as they have wires connected at one end only (`open-end`): ex08, and ex11 and
 ex12, whose mates are read but whose loose ends are not.
 
+Both ways, the reference test compares the records WireViz reads from a file with those it reads
+from the copy Kabelschau writes of it: each connection (cable, core, the connector and pin at each
+end, or at its one end), each mate, each connector's pins and what it is, each cable's wire count,
+shield, gauge, length, colours and what it is, and the other materials of WireViz's bill of
+materials with their quantities.
+
+| The 24 files | How many | Which |
+| --- | --- | --- |
+| Imported | 21 | all but the 3 below |
+| Written back the same: WireViz reads every record of the copy as of the file | 18 | demo01, demo02, ex01 to ex07 but ex05, ex10, ex13, ex14, tutorial01 to tutorial07 |
+| Imported with something left out, which the import names: a preview, not a copy | 3 | ex05: the type (I2C) of the wires of two bundles (`not-kept`). ex09: X1 lists 13 of its 25 pins, out of order; the copy lists all 25 in order (`pins`). tutorial08: the maker and part of each wire of a bundle (`not-kept`) |
+| Refused | 3 | ex08, ex11, ex12: wires connected at one end only (`open-end`) |
+
+Of the 21, ex13 and ex14 are written back the same in every record WireViz reads, but their copies
+come with a warning (ex13: three cables with no length, `length`; ex14: a wire whose signal is not
+its pin's label, `signal`), so `strict=True` refuses them; the other 19 it writes.
+
 ### How a WireViz harness becomes a design
 
 | WireViz | Kabelschau |
@@ -120,7 +137,7 @@ ex12, whose mates are read but whose loose ends are not.
 
 `appearance`: colours, images, and what WireViz shows or hides, of connectors, cables and the
 drawing (`options`, `tweak`). `not-kept`: notes, a connector's or cable's own part number (`pn`) and
-supplier, the part numbers of a bundle's wires, gauges and lengths in units not listed above, and
+supplier, the part numbers and the type of a bundle's wires, gauges and lengths in units not listed above, and
 unused wires (the cable keeps their count in `cores`) and cables. `cable-spec-conflict`: two cables
 with one `manufacturer` and `mpn` but different gauges, wire counts or shields; the design opens with
 this error, to resolve before its bill of materials is used. `pins`: pins listed out of order keep their numbers, and the ones left out
@@ -147,7 +164,14 @@ result["mixed"]      # [{cable, sizes: [{gauge, wires}]}]: cables whose wires di
 
 # a cable whose wires differ in size, written with one of their sizes, the loss accepted
 export_wireviz(design, gauges={"C1": "24 AWG"}, accept_loss=True)
+
+# only a copy that says all the design says; otherwise no text, and the error not-equivalent
+# names each thing the copy would leave out or change
+export_wireviz(design, strict=True)
 ```
+
+A cable `type` that says only what WireViz shows of the cable itself (`Cable, 2 x 24 AWG`, as the
+import names a cable that has no type) is not written, so that WireViz does not show it twice.
 
 A WireViz cable has one gauge. A cable (or bundle) whose wires differ in size, such as one core of
 22 AWG and one of 24 AWG, is not written: the copy is refused with `mixed-gauge`, which names each

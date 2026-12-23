@@ -9,7 +9,9 @@ export type Pos = [number, number]
 
 /** A connector model. `image` is a data URL of a photo or render; `pin_at` says where each pin is on
  *  it, as fractions of the image's width and height, so a pin can be pointed at on the real part. */
-export interface Terminal { part: string; /** one AWG size, or the range [from, to] */ awg?: number | [number, number]; strip_mm?: number; seal?: string; maker?: string }
+export interface Terminal { part: string; /** one AWG size, or the range [from, to] */ awg?: number | [number, number]
+  /** the diameters over the insulation it takes, [from, to] in mm; [0, to] where only the largest is known */ od_mm?: [number, number]
+  strip_mm?: number; seal?: string; maker?: string }
 export interface Style { exit?: Exit;
   id: string; model?: string; pincount?: number
   image?: string; image_size?: [number, number]; pin_at?: Record<string, [number, number]>

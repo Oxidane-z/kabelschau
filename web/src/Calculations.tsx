@@ -21,14 +21,14 @@ function FigureFields({ name, it, keys, hint, set }: { name: string; it: Figures
 /** What a wire's datasheet says, for the calculations. A core of a cable has only its resistance. */
 export function WireFigures({ doc, w, commit, say }: { doc: Doc; w: Wire; commit: (d: Change) => void; say: (m: string) => void }) {
   const cable = coreOf(doc, w), [shared, n] = shareFigures(doc, w.id), size = sizeOf(w)
-  // a core's own mass, diameter or bend, from a file, is shown so that it can be read and taken away
-  const keys = cable ? FIGURES.filter(k => k === 'ohm_per_m' || w[k] != null) : FIGURES
+  // a core's own mass or bend, from a file, is shown so that it can be read and taken away
+  const keys = cable ? FIGURES.filter(k => k === 'ohm_per_m' || (k === 'od_mm' && w.core !== 's') || w[k] != null) : FIGURES
   return <>
     <h4>For calculations</h4>
     <FigureFields name={`wire ${w.id}`} it={w} keys={keys} hint={cable?.ohm_per_m != null && String(w.core) !== 's' ? `${cable.ohm_per_m}, of the cable` : undefined}
                   set={p => commit(d => patchWire(d, w.id, p))} />
-    <p className="muted">{cable ? `Its mass, diameter and least bend radius are those of cable ${cable.id}, below.`
-      : 'From the datasheet. Left empty, a diameter or bend radius is estimated and says so; a resistance or a mass is unknown.'}</p>
+    <p className="muted">{cable ? `Its mass and least bend radius are those of cable ${cable.id}, below. The diameter is that of this core, over its own insulation: whether a terminal takes it is judged by it.`
+      : 'From the datasheet. Whether a terminal takes the wire is judged by its diameter. Left empty, a diameter or bend radius is estimated for the bundle and says so; a resistance or a mass is unknown.'}</p>
     {n > 0 && <div className="row"><button onClick={() => { commit(shared); say(`Gave ${n} more ${size || 'unsized'} wire${n > 1 ? 's' : ''} these figures, where they had none.`) }}>
       Give the other {size || 'unsized'} wires these ({n})</button></div>}
   </>

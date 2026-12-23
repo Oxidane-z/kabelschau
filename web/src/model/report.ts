@@ -26,7 +26,7 @@ export interface Issue { level: 'error' | 'warning'; code: string; where: string
   endpoints?: { at: string; device: string | null; interface: string | null; ref: string; pin: string; wires: string[] }[]
   /** what each pin or board connector is given as, and by whom: the board (its net, its pin type, whether it
    *  is fitted, what it mates), a wire's signal, or a person's declaration */
-  evidence?: { basis: 'board' | 'signal' | 'fitting' | 'pin' | 'mating' | 'declared' | 'bend' | 'none'; name?: string; net?: string
+  evidence?: { basis: 'board' | 'signal' | 'fitting' | 'pin' | 'mating' | 'declared' | 'bend' | 'terminal' | 'none'; name?: string; net?: string
     role?: string | null; why?: string; at?: string; wire?: string; device?: string | null; ref?: string; pin?: string; file?: string
     version?: string; type?: string; [k: string]: unknown }[]
   /** the net it is on (and every net on its way, where a board carries it on), and for a finding about two

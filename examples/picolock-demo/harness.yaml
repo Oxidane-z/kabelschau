@@ -19,10 +19,10 @@ meta: { part_number: KS-DEMO-01, revision: A, notes: ["Solder and sleeve the thr
 
 allowance: { per_end_mm: 5, percent: 2 }
 
-# The crimp terminal a Pico-Lock 1.00 housing takes: AWG 28 to 30 per Molex's part sheet, stripped
-# 0.9 to 1.3 mm per its tooling specification.
+# The crimp terminal a Pico-Lock 1.00 housing takes: AWG 28 to 30 with insulation of 0.5 to 0.7 mm per
+# Molex's part sheet, stripped 0.9 to 1.3 mm per its tooling specification.
 x-crimp: &crimp
-  - { part: 503765-0098, awg: [28, 30], strip_mm: 1.1 }
+  - { part: 503765-0098, awg: [28, 30], od_mm: [0.5, 0.7], strip_mm: 1.1 }
 
 styles:
   - { id: pico2, model: "Pico-Lock 1.00 mm, 2 circuits", pincount: 2, maker: Molex, part: 503764-0201, terminals: *crimp }

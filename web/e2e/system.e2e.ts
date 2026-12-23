@@ -132,6 +132,8 @@ test('a net picked in the System view: its wires lit in the harness, then their 
 
   // one connection: Sensor B's four wires, and nothing of Sensor A's
   await note.getByRole('button', { name: 'System' }).click()
+  await side(page).getByRole('button', { name: /^Connections/ }).click()       // one list at a time
+  await expect(side(page).getByRole('list')).toHaveCount(1)
   await side(page).getByRole('list', { name: 'Connections' }).getByRole('button', { name: /^fc – sensor-b/ }).click()
   await side(page).getByRole('button', { name: 'Show in harness' }).click()
   await expect.poll(() => hotIds(page)).toEqual(['W5', 'W6', 'W7', 'W8'])
@@ -272,7 +274,9 @@ test('the board pins K28 plugs into: their two wires, and nothing else of the 24
   await page.locator('g.sys-box[data-box="device:PLSB"]').click()
   const pins = side(page).getByRole('table', { name: 'Pins of PLSB-J4' }).locator('tbody tr')
   await expect(pins).toHaveCount(6)
-  await pins.nth(0).click()                                                    // pin 1, GND
+  await pins.nth(0).click()                                                    // pin 1, GND: shown instead of its board
+  await expect(pins).toHaveCount(0)
+  await side(page).getByRole('button', { name: 'Back to PLSB' }).click()
   await pins.nth(1).click({ modifiers: ['Control'] })                          // and pin 2, 5V
   await expect(side(page)).toContainText('2 wires: K28-1, K28-2')
   await side(page).getByRole('button', { name: 'Show in harness' }).click()

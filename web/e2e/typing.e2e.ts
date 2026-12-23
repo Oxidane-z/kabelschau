@@ -136,6 +136,12 @@ test.describe('in the System view', () => {
   const pin = async (page: Page, n: number) => (await draft(page))?.devices.flatMap(d => d.interfaces).find(i => i.id === 'fc-J1')?.pins.find(p => p.pin === String(n))
   const form = (page: Page, n: number) => page.getByRole('form', { name: `Electrical data of fc J1 pin ${n}` })
   const row = (page: Page, n: number) => side(page).getByRole('table', { name: 'Pins of fc-J1' }).locator(`tbody tr[data-node="fc-J1.${n}"]`)
+  /** Another pin of the board: back from the one that is shown, if one is, and on to it. */
+  const show = async (page: Page, n: number) => {
+    const back = side(page).getByRole('button', { name: 'Back to fc' })
+    if (await back.count()) await back.click()
+    await row(page, n).click()
+  }
   test.beforeEach(async ({ page }) => {
     await page.getByRole('group', { name: 'View' }).getByRole('button', { name: 'System' }).click()
     await page.locator('g.sys-box[data-box="device:fc"]').click(ENGINE)
@@ -149,7 +155,7 @@ test.describe('in the System view', () => {
     await page.locator('g.sys-box[data-box="device:fc"]').click()
     await row(page, 1).click()
     await form(page, 1).getByLabel('Domain').fill('AUX')
-    await row(page, 3).click()
+    await show(page, 3)
     await expect(form(page, 3)).toBeVisible()
     await expect.poll(async () => (await pin(page, 1))?.domain).toBe('AUX')
     expect((await pin(page, 3))?.domain).toBeUndefined()
@@ -157,17 +163,17 @@ test.describe('in the System view', () => {
 
   test('a range is typed one side at a time: a half is kept and said to be incomplete, and is no step', async ({ page }) => {
     const volts = async () => (await pin(page, 4))?.volts
-    await row(page, 4).click()                                            // a ground, with no volts declared
+    await show(page, 4)                                                   // a ground, with no volts declared
     const [lo, hi] = [form(page, 4).getByLabel('Lowest volts'), form(page, 4).getByLabel('Highest volts')]
     await expect(lo).toHaveValue('')
     const before = await steps(page)
-    if (before) { await redo(page).click(); await page.locator('g.sys-box[data-box="device:fc"]').click(ENGINE); await row(page, 4).click() }
+    if (before) { await redo(page).click(); await page.locator('g.sys-box[data-box="device:fc"]').click(ENGINE); await show(page, 4) }
     await lo.fill('-0.1')
     await hi.click()                                                      // on to the other side
     await expect(lo).toHaveValue('-0.1')
     await expect(form(page, 4).getByRole('alert')).toContainText('The range is incomplete: give its highest volts too.')
-    await row(page, 3).click()                                            // away, and back
-    await row(page, 4).click()
+    await show(page, 3)                                                   // away, and back
+    await show(page, 4)
     await expect(lo).toHaveValue('-0.1')
     expect(await volts()).toBeUndefined()
     await hi.fill('abc')

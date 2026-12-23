@@ -1,0 +1,102 @@
+/* The System view (SystemView.tsx): the diagram, and one panel beside it. Colours come from the app's
+   variables only, so the light and the dark look both follow. Its dock (Problems) opens over it, as over
+   the canvas. */
+
+.system-view { position: absolute; inset: 0; z-index: 3; background: var(--bg); container: system / inline-size; }
+.sys-body { display: flex; flex: 1; min-width: 0; height: 100%; }
+.app:has(.bottom.open) .sys-body { padding-bottom: calc(min(295px, 44vh) - var(--dock)); }
+
+/* One panel at a time: what the harness has beside its canvas makes room, and its buttons with it. The
+   list of harnesses stays, to change to another. */
+.app.with-inspector:has(.system-view) { --inspector: 0px; }
+.app.with-parts:has(.system-view):not(:has(.harnesses)) { --parts: 0px; }
+.app:has(.system-view) :is(.right, .parts:not(.harnesses), .rail button[aria-label="Parts"], .top button[aria-label="Inspector"]) { display: none; }
+
+/* ---- the diagram ---- */
+.sys-sheet { position: relative; flex: 1; min-width: 0; min-height: 0; overflow: hidden; }
+.sys-sheet .status { left: 12px; right: 12px; bottom: 12px; }
+.system-svg { display: block; width: 100%; height: 100%; user-select: none; touch-action: none; cursor: grab; }
+.sys-net rect { fill: var(--card); stroke: var(--line); stroke-width: 1.5; }
+.sys-net.open > rect { fill: color-mix(in srgb, var(--card) 45%, transparent); }
+.sys-net.selected rect { stroke: var(--accent); stroke-width: 2.5; }
+.sys-net.hot:not(.open) rect { fill: var(--hot-soft); stroke: var(--hot); }
+.sys-net .sys-net-name, .sys-net .sys-net-fold { cursor: pointer; outline: none; }
+.sys-net rect.hit, .sys-net.hot:not(.open) rect.hit { fill: transparent; stroke: none; }
+.sys-net g:focus-visible > rect { stroke: var(--accent); stroke-width: 2.5; }
+.sys-net-fold path { fill: none; stroke: var(--muted); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.sys-box rect { fill: var(--card); stroke: var(--line); stroke-width: 1.5; }
+.sys-box { cursor: grab; outline: none; }
+.sys-box.device rect { stroke: var(--ink); }
+.sys-box:focus-visible rect { stroke: var(--accent); stroke-width: 2.5; }
+.sys-box.selected rect { stroke: var(--accent); stroke-width: 2.5; }
+.sys-box.hot rect { fill: var(--hot-soft); stroke: var(--hot); }
+.sys-title { font-weight: 600; font-size: 13px; fill: var(--ink); pointer-events: none; }
+.sys-sub, .sys-row { font: 11px var(--mono); fill: var(--muted); pointer-events: none; }
+.sys-link path { fill: none; stroke: var(--faint); stroke-width: 2; stroke-linejoin: round; }
+.sys-link path.hit { stroke: transparent; stroke-width: 14; cursor: pointer; }
+.sys-link.hot path:not(.hit) { stroke: var(--hot); stroke-width: 3.5; }
+.sys-link.selected path:not(.hit) { stroke: var(--accent); }
+.sys-link text { font: 11px var(--mono); fill: var(--muted); paint-order: stroke; stroke: var(--bg); stroke-width: 3px; pointer-events: none; }
+
+/* ---- the panel: a page that scrolls, and what is picked below it ---- */
+.sys-panel { flex: none; width: 330px; min-height: 0; display: flex; flex-direction: column; border-left: 1px solid var(--line); background: var(--card); font-size: 12.5px; }
+.sys-page { flex: 1; min-width: 0; min-height: 0; overflow: auto; padding: 10px 14px 16px; }
+.sys-page > p { margin: 0 0 6px; }
+.sys-page h3 { margin: 6px 0 4px; font-size: 14px; overflow-wrap: anywhere; }
+.sys-page .doubt { color: var(--hot); }
+.sys-tabs { display: flex; gap: 2px; margin: 10px 0 8px; padding: 2px; border-radius: 9px; background: var(--soft); }
+.sys-tabs button { flex: 1 1 auto; padding: 4px 6px; border: 0; border-radius: 7px; background: none; color: var(--muted); font-size: 12px; white-space: nowrap; }
+.sys-tabs button.on { background: var(--card); color: var(--ink); font-weight: 600; box-shadow: 0 1px 2px rgba(var(--tint), .14); }
+.sys-tabs b { font: 11px var(--mono); color: var(--muted); }
+.sys-panel .sys-filter { width: 100%; margin: 0 0 6px; padding: 5px 8px; border: 1px solid var(--line); border-radius: 7px; background: var(--card); }
+.sys-panel .sys-items { list-style: none; margin: 0; padding: 0; }
+.sys-panel .sys-items button { width: 100%; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 10px; padding: 5px 6px; border: 0; border-radius: 6px; background: none; text-align: left; }
+.sys-panel .sys-items button:hover { background: var(--soft); }
+.sys-panel .sys-items button.on { background: var(--hot-soft); color: var(--ink); }
+.sys-panel .sys-items span { min-width: 0; font-family: var(--mono); font-size: 12px; overflow-wrap: anywhere; }
+.sys-panel .sys-items small { margin-left: auto; white-space: normal; color: var(--muted); font-size: 11px; text-align: right; }
+
+.sys-head { display: flex; align-items: center; gap: 2px; margin: -2px -6px 4px -8px; }
+.sys-head .sys-up { margin-right: auto; padding: 4px 8px 4px 4px; gap: 2px; color: var(--accent); }
+.sys-head .icon-only { padding: 5px; }
+.sys-head [aria-disabled="true"] { opacity: .4; cursor: default; }
+.sys-back .icon { transform: rotate(90deg); }
+.sys-on .icon { transform: rotate(-90deg); }
+
+.sys-panel .sys-pins { width: 100%; margin-top: 10px; border-collapse: collapse; table-layout: fixed; font-size: 12px; }
+.sys-panel .sys-pins th { padding: 3px 4px; white-space: normal; border-bottom: 1px solid var(--line); color: var(--muted); font-size: 11px; font-weight: 500; text-align: left; vertical-align: bottom; }
+.sys-panel .sys-pins td { padding: 4px; border-bottom: 1px solid var(--soft); vertical-align: top; white-space: normal; overflow-wrap: anywhere; }
+.sys-panel .sys-pins :is(th, td):first-child { width: 50px; }
+.sys-panel .sys-pins :is(th, td):nth-child(3) { width: 58px; }
+.sys-panel .sys-pins :is(th, td):nth-child(4) { width: 74px; }
+.sys-panel .sys-pins small { display: block; color: var(--muted); font-size: 11px; }
+.sys-panel .sys-pins tbody tr { cursor: pointer; }
+.sys-panel .sys-pins tbody tr:hover td { background: var(--soft); }
+.sys-panel .sys-pins tr.on td { background: var(--hot-soft); }
+.sys-panel .sys-pins button.link { font-family: var(--mono); text-align: left; }
+
+.sys-pin { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+.sys-pin p { margin: 0; font-size: 12px; }
+.sys-pin label, .sys-pin .line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.sys-pin input:not([type="checkbox"]), .sys-pin select { min-width: 0; padding: 4px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); font-size: 12px; }
+.sys-pin label > span { width: 52px; color: var(--muted); }
+.sys-pin select { max-width: 100%; }
+
+.sys-picked { flex: none; min-width: 0; padding: 8px 14px 10px; border-top: 1px solid var(--line); background: var(--hot-soft); }
+.sys-picked > div:first-child { display: flex; align-items: flex-start; gap: 6px; }
+.sys-picked p { flex: 1; min-width: 0; max-height: 5.8em; margin: 0; overflow: auto; overflow-wrap: anywhere; }
+.sys-picked .icon-only { margin: -2px -6px 0 0; padding: 4px; }
+.sys-picked .row { margin: 8px 0 0; }
+.sys-picked .row button { padding: 5px 9px; font-size: 12px; }
+
+/* Beside the panel the diagram has at least half the window where the view is 976 px wide or more (a window
+   of 1024 px, or 1292 px with the list of harnesses open). With less the panel goes below it. */
+@container system (max-width: 975px) {
+  .sys-body { flex-direction: column; }
+  .sys-panel { width: auto; height: 42%; flex-direction: row; border-left: 0; border-top: 1px solid var(--line); }
+  .sys-picked { width: 290px; overflow: auto; border-top: 0; border-left: 1px solid var(--line); }
+}
+@container system (max-width: 620px) {
+  .sys-panel { height: 50%; flex-direction: column; }
+  .sys-picked { width: auto; border-left: 0; border-top: 1px solid var(--line); }
+}

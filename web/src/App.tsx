@@ -997,7 +997,7 @@ export function App() {
           <button className="ghost icon-only" onClick={() => setFocus(null)} title="Clear (Esc)" aria-label="Clear"><Icon name="close" size={14} /></button>
         </div>}
         {mode === 'system' && <SystemView key={store.current} id={store.current} keys={systemKeys} doc={doc} report={engine.report} engine={engine} focus={focus} setFocus={setFocus} live={store.live} checkpoint={store.checkpoint}
-          commit={store.commit} harness={() => { setSel(null); setMode('harness'); showFocus() }} manufacture={() => setShowRows(n => n + 1)} />}
+          commit={store.commit} addBoard={viewing ? undefined : () => file.current?.click()} harness={() => { setSel(null); setMode('harness'); showFocus() }} manufacture={() => setShowRows(n => n + 1)} />}
         <Kept store={store} />
         {toast && <div className="toast" role="status">{toast}</div>}
       </div>
@@ -1012,7 +1012,7 @@ export function App() {
         </fieldset>
       </div>}
 
-      <Bottom doc={doc} report={engine.report} setSel={setSel} engine={engine} stale={engine.stale} commit={store.commit}
+      <Bottom doc={doc} report={engine.report} setSel={s => { setSel(s); if (s && mode === 'system') setMode('harness') }} engine={engine} stale={engine.stale} commit={store.commit}
               focus={focus} show={showRows} clearFocus={() => setFocus(null)}
               light={(label, key, wires, mates = []) => { setSel(null); setFocus({ label, keys: [key], wires, ...(mates.length ? { mates } : {}) }); setMode('harness'); showFocus(wires, mates) }} />
       {mode !== 'system' && <div className="status">

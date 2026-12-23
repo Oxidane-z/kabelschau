@@ -159,6 +159,8 @@ def test_the_electrical_rules_check_a_net_through_a_mate_as_one_net():
     assert over[0]["path"] == {"from": "A.1", "to": "B.1", "nodes": ["A.1", "P.1", "S.2", "B.1"], "wires": ["W1", "W3"],
                                "mates": ["P.1=S.2"]}
     assert over[0]["wires"] == ["W1", "W3"]
+    shown = next(i for i in d.report()["issues"] if i["code"] == "over-voltage")       # what the editor lights
+    assert (shown["net"], shown["path"]) == (over[0]["net"], over[0]["path"])
     net = next(n for n in connectivity(declared(plugged(CROSSED)))["nets"] if "A.1" in n["nodes"])
     assert net["erc"]["state"] == "error" and net["mates"] == ["P.1=S.2"]
     # control: unplugged, the 5 V output and the 3.6 V input are on two nets, and nothing is found

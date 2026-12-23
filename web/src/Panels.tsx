@@ -554,7 +554,7 @@ export function Bottom({ doc, report, setSel, engine, stale, commit, focus = nul
   /** wires picked in the System view, whose rows Manufacturing shows; `show` changes to open it */
   focus?: Focus | null; show?: number; clearFocus?: () => void
   /** light these wires in the harness, as the System view's Show in harness does: the path of a finding */
-  light?: (label: string, key: string, wires: string[]) => void
+  light?: (label: string, key: string, wires: string[], mates?: string[]) => void
 }) {
   const [tab, setTab] = useState<'issues' | 'cut' | 'ends' | 'labels' | 'bom' | 'nets' | 'mfg'>('issues')
   const [open, setOpen] = useState(false)
@@ -591,8 +591,10 @@ export function Bottom({ doc, report, setSel, engine, stale, commit, focus = nul
         ? <p className="muted pad">No problems found.</p>
         : <ul className="issues">{issues.map((i, n) => (
           <li key={n} className={i.level} onClick={() => {
-            // a finding of a rule: every wire on its path, lit in the harness; anything else: what it is about
-            if (i.rule && i.wires?.length && light) light(`${i.rule} on ${i.wires.join(', ')}`, `finding:${i.fingerprint}`, i.wires)
+            // a finding of a rule: every wire and mate on its path, lit in the harness; anything else: what it is about
+            // (one about the names on a net has no path: the whole net, its mates too)
+            const wires = i.wires ?? [], mates = i.path ? i.path.mates ?? [] : report?.system?.nets.find(n => n.name === i.net)?.mates ?? []
+            if (i.rule && wires.length + mates.length && light) light(`${i.rule} on ${(wires.length ? wires : mates).join(', ')}`, `finding:${i.fingerprint}`, wires, mates)
             else setSel(locate(doc, i.where))
           }}>
             <b>{i.level}</b>{i.where && <code>{i.where}</code>}{i.rule && i.severity && <code className="rule" title="The rule that found it">{i.rule}</code>}

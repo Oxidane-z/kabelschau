@@ -107,7 +107,7 @@ def _known_color(color) -> bool:
 
 
 # what an issue found by an electrical rule carries in a report, besides its level, code, where and message
-_FINDING = ("rule", "severity", "wires", "refs", "endpoints", "evidence", "fingerprint")
+_FINDING = ("rule", "severity", "wires", "refs", "endpoints", "evidence", "fingerprint", "net", "path")
 
 # the fields of each section (fields.json, which the editor reads too), to tell a misspelt one from
 # a note of the user's own

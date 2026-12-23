@@ -34,9 +34,14 @@ export interface SystemGraph { devices: SystemDevice[]; connectors: SystemConnec
 export interface SystemView { devices?: Record<string, Pos>; connectors?: Record<string, Pos> }
 
 /** What the person picked in the system, to find in the harness and its manufacturing rows: one or
- *  more items (`keys`), and every wire in them. */
-export interface Focus { label: string; keys: string[]; wires: string[] }
-export interface Pick { key: string; label: string; wires: string[] }
+ *  more items (`keys`), and every wire in them, and every two pins mated with no wire (`P.1=S.2`). */
+export interface Focus { label: string; keys: string[]; wires: string[]; mates?: string[] }
+export interface Pick { key: string; label: string; wires: string[]; mates?: string[] }
+/** What is in the focus (or a connection), in a few words: "2 wires", "2 wires and 1 mate". */
+export function focusCount(f: { wires: string[]; mates?: string[] }): string {
+  const n = (k: number, one: string) => `${k} ${one}${k === 1 ? '' : 's'}`
+  return !f.mates?.length ? n(f.wires.length, 'wire') : [...f.wires.length ? [n(f.wires.length, 'wire')] : [], n(f.mates.length, 'mate')].join(' and ')
+}
 
 /** The focus with `item` alone, or (adding) with it added or, if it is there, taken out. */
 export function pickInto(focus: Focus | null, item: Pick, adding: boolean, all: Pick[], order: string[]): Focus | null {
@@ -45,8 +50,8 @@ export function pickInto(focus: Focus | null, item: Pick, adding: boolean, all: 
   if (!keys.length) return null
   const items = keys.map(k => (k === item.key ? item : all.find(x => x.key === k))).filter((x): x is Pick => !!x)
   const set = new Set(items.flatMap(x => x.wires))
-  const rank = new Map(order.map((w, i) => [w, i]))
-  return { keys, label: items.map(x => x.label).join(', '), wires: [...set].sort((a, b) => (rank.get(a) ?? 0) - (rank.get(b) ?? 0)) }
+  const rank = new Map(order.map((w, i) => [w, i])), mates = [...new Set(items.flatMap(x => x.mates ?? []))]
+  return { ...(mates.length ? { mates } : {}), keys, label: items.map(x => x.label).join(', '), wires: [...set].sort((a, b) => (rank.get(a) ?? 0) - (rank.get(b) ?? 0)) }
 }
 
 /** The manufacturing rows of the wires in focus: each end's termination, and each continuity test

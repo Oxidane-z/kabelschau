@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react'
 import { type Doc, type PinData, type PinPlace, type Pos, type Report, type Sel, PIN_DRIVES, PIN_ROLES, declarePin, pinData, wireCss } from './doc'
-import { type Box, type Focus, type Pick, type SystemGraph, type SystemLink, type SystemNode, CHECK_WORDS, boxes, manufacturing, pickInto,
+import { type Box, type Focus, type Pick, type SystemGraph, type SystemLink, type SystemNode, CHECK_WORDS, boxes, focusCount, manufacturing, pickInto,
          placeBox, placeKey } from './system'
 
 // The System view: the boards and the harness connectors that mate none, as boxes, and a line for
@@ -42,21 +42,22 @@ function Drawn({ doc, g, focus, setFocus, live, checkpoint, commit, harness, man
 
   // everything that can be picked, by key
   const items: Pick[] = useMemo(() => {
-    const wiresAt = (pred: (n: SystemGraph['nodes'][number]) => boolean) => [...new Set(g.nodes.filter(pred).flatMap(n => n.wires))]
+    const at = (pred: (n: SystemGraph['nodes'][number]) => boolean) => { const on = g.nodes.filter(pred)
+      return { wires: [...new Set(on.flatMap(n => n.wires))], mates: [...new Set(on.flatMap(n => n.mates ?? []))] } }
     return [
-      ...g.networks.map(n => ({ key: `network:${n.name}`, label: `network ${n.name}`, wires: n.wires })),
-      ...g.nets.map(n => ({ key: `net:${n.name}`, label: `net ${n.name}`, wires: n.wires })),
-      ...g.links.map(l => ({ key: `link:${l.id}`, label: ends(l).join(' – '), wires: l.wires })),
-      ...g.devices.map(d => ({ key: `device:${d.id}`, label: `board ${d.id}`, wires: wiresAt(n => n.device === d.id) })),
-      ...g.connectors.filter(c => !c.device).map(c => ({ key: `connector:${c.id}`, label: c.id, wires: wiresAt(n => n.connector === c.id) })),
-      ...g.nodes.filter(n => n.kind === 'pin').map(n => ({ key: `pin:${n.id}`, label: n.device ? `${n.device} pin ${n.board_pin?.pin ?? n.pin}` : n.id, wires: n.wires })),
+      ...g.networks.map(n => ({ key: `network:${n.name}`, label: `network ${n.name}`, wires: n.wires, mates: g.edges.filter(e => e.kind === 'mate' && e.network === n.name).map(e => e.id) })),
+      ...g.nets.map(n => ({ key: `net:${n.name}`, label: `net ${n.name}`, wires: n.wires, mates: n.mates })),
+      ...g.links.map(l => ({ key: `link:${l.id}`, label: ends(l).join(' – '), wires: l.wires, mates: l.mates })),
+      ...g.devices.map(d => ({ key: `device:${d.id}`, label: `board ${d.id}`, ...at(n => n.device === d.id) })),
+      ...g.connectors.filter(c => !c.device).map(c => ({ key: `connector:${c.id}`, label: c.id, ...at(n => n.connector === c.id) })),
+      ...g.nodes.filter(n => n.kind === 'pin').map(n => ({ key: `pin:${n.id}`, label: n.device ? `${n.device} pin ${n.board_pin?.pin ?? n.pin}` : n.id, wires: n.wires, mates: n.mates })),
     ]
   }, [g])
   const itemOf = (key: string) => items.find(x => x.key === key)!
   const pick = (key: string, e: { ctrlKey: boolean; metaKey: boolean; shiftKey: boolean }) =>
     setFocus(pickInto(focus, itemOf(key), e.ctrlKey || e.metaKey || e.shiftKey, items, order))
   const on = (key: string) => !!focus?.keys.includes(key)
-  const lit = useMemo(() => new Set(focus?.wires ?? []), [focus])
+  const lit = useMemo(() => new Set([...focus?.wires ?? [], ...focus?.mates ?? []]), [focus])       // a wire's id and a mate's are never alike
 
   const down = (e: React.PointerEvent, b: Box) => {
     if (e.button !== 0) return
@@ -97,7 +98,7 @@ function Drawn({ doc, g, focus, setFocus, live, checkpoint, commit, harness, man
     : `${n.connector} pin ${n.pin}`)
   const editor = (inside: (n: SystemNode) => boolean) => edited && inside(edited) &&
     <PinEditor key={edited.id} doc={doc} node={edited} name={pinName(edited)} check={check(edited)} commit={commit} />
-  const boxHot = (b: Box) => g.nodes.some(n => (b.kind === 'device' ? n.device === b.id : n.connector === b.id) && n.wires.some(w => lit.has(w)))
+  const boxHot = (b: Box) => g.nodes.some(n => (b.kind === 'device' ? n.device === b.id : n.connector === b.id) && [...n.wires, ...n.mates ?? []].some(w => lit.has(w)))
 
   return <div className="system-view">
     <div className="system-sheet" onPointerMove={moveTo} onPointerUp={up} onClick={e => { if (e.target === e.currentTarget) setPicked(null) }}>
@@ -107,7 +108,7 @@ function Drawn({ doc, g, focus, setFocus, live, checkpoint, commit, harness, man
           const [a, b] = l.between.map(p => byKey.get(placeKey(p)))
           if (!a || !b) return null
           const [p, q] = [centre(a), centre(b)], mid: Pos = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]
-          const hot = l.wires.some(w => lit.has(w))
+          const hot = [...l.wires, ...l.mates ?? []].some(w => lit.has(w))
           return <g key={l.id} className={`sys-link${hot ? ' hot' : ''}${on(`link:${l.id}`) ? ' selected' : ''}`} data-link={l.id}
                     onClick={e => pick(`link:${l.id}`, e)}>
             <line className="hit" x1={p[0]} y1={p[1]} x2={q[0]} y2={q[1]} />
@@ -136,9 +137,9 @@ function Drawn({ doc, g, focus, setFocus, live, checkpoint, commit, harness, man
     </div>
     <aside className="system-list" aria-label="System">
       {focus ? <div className="sys-focus">
-        <p><strong>{focus.label}</strong><br /><span className="muted">{count(focus.wires.length, 'wire')}{focus.wires.length ? `: ${focus.wires.slice(0, 12).join(', ')}${focus.wires.length > 12 ? '…' : ''}` : ''}</span></p>
+        <p><strong>{focus.label}</strong><br /><span className="muted">{focusCount(focus)}{lit.size ? `: ${[...lit].slice(0, 12).join(', ')}${lit.size > 12 ? '…' : ''}` : ''}</span></p>
         <div className="row">
-          <button className="primary" disabled={!focus.wires.length} onClick={harness}>Show in harness</button>
+          <button className="primary" disabled={!lit.size} onClick={harness}>Show in harness</button>
           <button onClick={manufacture}>Terminations and tests</button>
           <button className="ghost" onClick={() => setFocus(null)}>Clear</button>
         </div>
@@ -176,7 +177,7 @@ function Drawn({ doc, g, focus, setFocus, live, checkpoint, commit, harness, man
         <h4>Connections</h4>
         <ul className="sys-items" aria-label="Connections">{g.links.map(l => <li key={l.id}>
           <button className={on(`link:${l.id}`) ? 'on' : ''} onClick={e => pick(`link:${l.id}`, e)}>
-            <span>{ends(l).join(' – ')}</span><small>{count(l.wires.length, 'wire')}</small></button></li>)}</ul>
+            <span>{ends(l).join(' – ')}</span><small>{focusCount(l)}</small></button></li>)}</ul>
       </section>}
       <section>
         <h4>Nets</h4>

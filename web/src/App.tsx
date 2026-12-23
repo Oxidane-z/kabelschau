@@ -15,7 +15,7 @@ import { type Board, BoardHarness, type BoardRead } from './BoardHarness'
 import { UpdateFromKicad } from './UpdateFromKicad'
 import { AddBoard } from './AddBoard'
 import { SystemView } from './SystemView'
-import type { Focus } from './system'
+import { type Focus, focusCount } from './system'
 import { applyRouteFixes, routeFixes } from './routeFixes'
 import { Icon } from './Icons'
 import { PART_MIME, type Part, Parts } from './Parts'
@@ -272,14 +272,15 @@ export function App() {
     if (!ids) return say('Select a connector or wire to focus its group.')
     fit(displayed, false, new Set(ids))
   }
-  /** Bring the wires picked in the system into view: their ends and the runs they take. */
-  const showFocus = (wires = focus?.wires) => {
-    if (!wires?.length) return
+  /** Bring the wires and mates picked in the system into view: their ends and the runs they take. */
+  const showFocus = (wires = focus?.wires ?? [], mates = focus?.mates ?? []) => {
+    if (!wires.length && !mates.length) return
     const ids = new Set<string>(), seg = new Map(doc.topology.segments.map(s => [s.id, s]))
     for (const w of doc.wires.filter(x => wires.includes(x.id))) {
       for (const end of [w.from, w.to]) { const at = pinConnector(end) ?? doc.splices.find(v => v.id === end)?.at; if (at) ids.add(at) }
       for (const s of engine.report?.routes[w.id] ?? []) seg.get(s)?.between.forEach(n => ids.add(n))
     }
+    for (const m of mates) for (const end of m.split('=')) ids.add(pinConnector(end) ?? end)
     requestAnimationFrame(() => fit(displayed, false, ids))
   }
   const fitNow = useRef(fit)
@@ -763,7 +764,7 @@ export function App() {
       <div className="stage" ref={stage} onDrop={onDrop}
            onDragOver={e => { if (e.dataTransfer.types.includes(PART_MIME)) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy' } }}>
         <Canvas key={preview ? "preview" : "edit"} unscaled={preview?.approximate} doc={displayed} report={engine.report} loading={engine.state === 'loading'} sel={sel} setSel={setSel} multi={multi} setMulti={setMulti} tool={preview ? 'hand' : tool} panKey={panKey}
-                onMenu={onMenu} onOpen={open} showPins={showPins} focus={focus?.wires}
+                onMenu={onMenu} onOpen={open} showPins={showPins} focus={focus?.wires} mates={focus?.mates}
                 view={view} setView={setView} commit={store.commit} live={store.live}
                 checkpoint={store.checkpoint} say={say} />
         {preview && <div className="scale-note" role="status">
@@ -798,7 +799,7 @@ export function App() {
             </div>
         )}
         {mode === 'harness' && focus && !preview && <div className="scale-note focus-note" role="group" aria-label="Picked in the system">
-          <span>{focus.label}: {focus.wires.length} wire{focus.wires.length === 1 ? '' : 's'}</span>
+          <span>{focus.label}: {focusCount(focus)}</span>
           <button className="ghost" onClick={() => setShowRows(n => n + 1)}>Terminations and tests</button>
           <button className="ghost" onClick={() => { setSel(null); setMode('system') }}>System</button>
           <button className="ghost icon-only" onClick={() => setFocus(null)} title="Clear (Esc)" aria-label="Clear"><Icon name="close" size={14} /></button>
@@ -818,7 +819,7 @@ export function App() {
 
       <Bottom doc={doc} report={engine.report} setSel={setSel} engine={engine} stale={engine.stale} commit={store.commit}
               focus={focus} show={showRows} clearFocus={() => setFocus(null)}
-              light={(label, key, wires) => { setSel(null); setFocus({ label, keys: [key], wires }); setMode('harness'); showFocus(wires) }} />
+              light={(label, key, wires, mates = []) => { setSel(null); setFocus({ label, keys: [key], wires, ...(mates.length ? { mates } : {}) }); setMode('harness'); showFocus(wires, mates) }} />
       <div className="status">
         {!blank && <span className="hintline">{hint}</span>}
         <div className="zoom" role="group" aria-label="Zoom">

@@ -67,7 +67,15 @@ its own `exit` (the side of the picture the cable leaves), and a connector using
 **What to order.** A style may carry `maker` and `part` (the manufacturer's part number), `terminal`,
 `seal`, `plug` and `mates`, and `prebuilt: true` if it only comes as a finished cable assembly. The
 bill of materials counts one terminal and one seal for every pin that holds a wire and one
-`plug` for every numbered pin that holds none. A cable described in `cables` may carry a `part` too.
+`plug` for every numbered pin that holds none. A `seal` is counted whether or not a terminal is given.
+A cable described in `cables` may carry a `part` too.
+
+**Finished assemblies.** Two connectors of a `prebuilt` style, or of two with the same `maker` and
+`part`, are the ends of one bought assembly when wires join them; where there are more of them, those
+with the most wires between them are paired first (`ambiguous-assembly`, a warning, where the count
+does not tell). The wires between its two ends (straight, or
+through splices at them) come with it: they are not bought or cut, and need no size or colour. A
+wire from one assembly to another is made here like any other.
 
 **Terminals by gauge.** Where a housing takes different crimp terminals for different wire, list them:
 
@@ -140,7 +148,9 @@ Segment and wire ids are optional (`S1`, `S2`, … and `W1`, `W2`, … by positi
 describe. A node is usually a branch point but may sit mid-run, for example to place a splice or
 split a segment into two lengths. A wire takes the **shortest** path between its ends (by length,
 then by fewest segments), unless it has `via`: a list of node or segment ids it must pass, in
-order. It then takes the shortest path from each to the next.
+order. It then takes the shortest way that uses each in turn. A segment in `via` is run along once:
+the wire does not turn back over the one it was just asked to use unless there is no other way on, as
+for a stub. At a node in `via` it may turn round.
 
 **Wire ends** are `CONNECTOR.PIN` or a splice id. Pins are numbers or names (`J1.A1`). A numbered
 pin beyond the connector's `pincount` is an error. A number is a cavity however it is written:
@@ -158,8 +168,10 @@ pins in a binding are read the same way.
 
 More than two wires on one pin is a warning.
 
-**Cables.** Wires with the same `cable` are the cores of one multi-core cable. An optional top-level
-`cables` list describes them: `{id: C1, type: "2-core 26 AWG", shield: true, twisted: true}`. The
+**Cables.** Wires with the same `cable` are the cores of one multi-core cable, which the top-level
+`cables` list describes: `{id: C1, type: "2-core 26 AWG", shield: true, twisted: true}`. A `cable`
+may instead name a segment: these are loose wires, grouped by the run they were listed with, as a
+converted cable list has them. Any other name is an error (`unknown-cable`). The
 cores of a cable should all take the same route. A core may traverse the same chain of segments
 in reverse without triggering a split warning.
 
@@ -185,8 +197,9 @@ it is cut, and a wire's own `extra_mm` adds to that wire only (a service loop, s
 | **Length** | The sum of `length_mm` along the route. Unknown if any segment on it has no length. |
 | **Nets** | The groups of pins joined by wires and splices, named after the wires' `signal`. |
 | **Segment load** | Which wires run through each segment. |
-| **Cut list** | One row per wire: ends, colour, gauge, routed length, cut length, route, and the terminal at each end. |
-| **Wire ends** | `kabelschau ends`: one row per wire end with its pin or splice, terminal, seal, strip length and the other wires crimped into the same terminal. |
+| **Cut list** | One row per wire: ends, colour, gauge, routed length, cut length, route, and the terminal at each end. The drawing and the CSV leave out the wires inside a finished assembly (`report()["prebuilt_wires"]`), which are not cut. |
+| **Wire to cut** | The loose wire by gauge and colour, as the bill of materials buys it: no core of a cable in `cables`, which is cut with its cable (the drawing's CABLES table), and no wire inside a finished assembly. |
+| **Wire ends** | `kabelschau ends`: one row per end of a wire made here with its pin or splice, terminal, seal, strip length and the other wires crimped into the same terminal. |
 | **Bundle diameter** | Per segment, estimated from the wires' AWG (typical insulated diameters, packed), and the minimum bend radius that follows from it: 6 diameters. A rule of thumb, not a measurement. |
 | **Coverings, cables** | The length of each covering, and of each cable (its longest core), to order. |
 | **Bill of materials** | `kabelschau bom`: connectors by model, terminals, seals and cavity plugs, loose wire by gauge and colour and cable by part number, or by type and spec (both as cut), coverings, splices and `parts`. The cores of a described cable are not counted again as loose wire. |
@@ -199,14 +212,19 @@ it is cut, and a wire's own `extra_mm` adds to that wire only (a service loop, s
 
 Errors (the affected wire or segment is dropped from the results): duplicate or malformed ids,
 unknown style, segment end or splice location; a wire end that is not a pin or splice; a
-pin out of range; a wire with no route between its ends; a `via` that names nothing; an allowance
-that is not a number; a malformed terminal (`bad-terminal`); a label that names no segment or wire end, has no text, an
+pin out of range; a wire with no route between its ends; a `via` that names nothing; a `cable` that
+names neither a cable nor a run (`unknown-cable`); a `pincount` that is not a whole number from 1 (to
+10000), such as `4p` (`bad-pincount`); a wire made here whose cut length is 0 mm (`zero-cut`: give a jumper
+between two pins of one connector its `extra_mm`); an allowance that is not a number; a malformed terminal (`bad-terminal`); a label that names no segment or wire end, has no text, an
 unknown kind or an unknown word in braces (`bad-label`); a wire of a gauge none of its
-connector's listed terminals takes (`no-terminal-for-gauge`).
+connector's listed terminals takes (`no-terminal-for-gauge`). Where a reference names nothing but is
+nearly a name the design has, the message says which.
 
-Warnings: a segment without a length (see [Ready to build](#ready-to-build)); more than two wires on a pin; a splice joining fewer than two
-wires; a connector with no wires; a segment no wire runs through; one net carrying signal names that
-differ (`signal-conflict`, see [What a net is given as](#what-a-net-is-given-as-and-whether-that-agrees)); a segment shorter than its bundle's minimum bend radius; a cable whose cores take different
+Warnings: a segment without a length (see [Ready to build](#ready-to-build)); a segment of 0 mm, or a wire of
+0 mm that is cut to the allowance alone (`zero-length`); more than two wires on a pin; a splice joining
+fewer than two wires; a connector with no wires; a segment no wire runs through; one net carrying signal
+names that differ (`signal-conflict`, see [What a net is given as](#what-a-net-is-given-as-and-whether-that-agrees));
+a segment shorter than its bundle's minimum bend radius; a cable whose cores take different
 routes; wires whose `cable` names a run joining their two ends but which are routed another way
 (`cable-off-run`, see below); a wire without `awg` on a connector with several terminals to choose
 from (`terminal-needs-gauge`); wires that together are more copper than their shared terminal's
@@ -220,7 +238,9 @@ where runs form a loop, or two runs join the same ends; give the wire a `via`.
 `kabelschau convert cables.yaml -o design.yaml` creates one segment per cable. Each conductor
 has both `cable: K1` and `via: [K1]` for a source cable named K1. This keeps its length even
 when another cable connects the same pair of connectors or a shorter path crosses other runs.
-Removing `via` restores shortest-path routing. The design is written as the editor saves it, one
+Removing `via` restores shortest-path routing. A shielded cable is also described in `cables`, with its
+`type`, `shield` and `twisted`, and is then bought and cut as a cable; the wires of any other stay
+loose wire. A wire's own `awg` or `gauge` is used before its cable's. The design is written as the editor saves it, one
 item a line, so a diff of a converted file reads like one of a file saved in the editor.
 
 For files converted before this change, `kabelschau check` warns `cable-off-run` for each affected
@@ -243,12 +263,14 @@ different networks blocks a split until the conflicting endpoint names are resol
 
 `convert --split-dir` writes independent v2 designs alongside the requested whole file.
 Each child carries `assembly` metadata with a shared `id`, assembly `name`, original `network`
-and expected `networks`. Keep that metadata when saving edits. Repeated splits receive separate
+and expected `networks`. Keep that metadata when saving edits. Segments without an `id` are given the one
+they have by position in the whole design, so that `via` and labels name the same segment. Repeated splits receive separate
 assembly IDs. The editor detaches duplicates so they cannot silently increase the totals.
 
 Summaries use only the child designs. They recalculate routes and allowances within each
 network, then concatenate the cut lists with a leading `network` column. Unknown cut lengths
-stay blank and are counted separately. Missing projects prevent full export. Duplicate or
+stay blank and are counted separately; wires inside a finished assembly are in neither the CSV nor
+the totals. Missing projects prevent full export. Duplicate or
 mixed assembly members are rejected. The original whole file is unchanged by child edits.
 
 `kabelschau summary networks --against whole.yaml` compares the projects with the design they were
@@ -730,7 +752,6 @@ A design with no problems should be one that can be cut and bought. So, besides 
   `shield: true`.
 - `cable-spec-conflict` (error): two cables with the same `maker` and `part` differ in cores, sizes,
   shield, twist or pair. A cable without `cores` may have more cores than the wires in it.
-- `bad-pincount` (error): a `pincount` is not a whole number of pins, 1 to 10000.
 - `no-length` (warning, for review): a segment that wires pass through has no `length_mm`. One finding for
   the segment, with its wires; not where every wire is of a pre-built assembly whose cable has a part number.
 - `incomplete-wire` (warning, for review): wires have no `awg` or `mm2`, or no `color`. One finding, on the

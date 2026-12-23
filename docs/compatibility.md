@@ -188,7 +188,7 @@ size is written with it and reads back with it.
 | A cable in `cables` | A cable of its id: `type`, `manufacturer`, `mpn`, `shield`, `cores` as its `wirecount` (or its highest core, if more); its wires' gauge (`24 AWG`, `0.5 mm2`), colours (`GN/YE` becomes `GNYE`, `#ff8000` stays), labels and the length of their run in metres |
 | A wire's `core` | The wire number in the cable; `core: s` is the shield, `s` in the connection |
 | An end of a shield, terminated (`shield_ends: [{to: A.3}]`) | A connection set of the connector's pin and the cable's `s`, with no other side: `[{A: [3]}, {W1: [s]}]`. An insulated end, and a terminal named on an end, are not written (`not-written`): WireViz has no way to say them |
-| Wires naming a cable not in `cables` | A bundle of that name |
+| Wires whose `cable` names a run | A bundle of that name |
 | Other wires | Bundles of the wires that take the same way and have the same size, named after their run where it is one |
 | A splice | A connector of style `simple` with one pin that the spliced wires join (warning `splice`) |
 | A mate | A connection set of the two connectors and an arrow: `[{X2: [1, 2]}, -->, {X3: [1, 2]}]` pin to pin, `[X1, ==>, X2]` as a whole; `<` and `>` as its direction |

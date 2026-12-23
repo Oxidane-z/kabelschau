@@ -621,13 +621,13 @@ export function Bottom({ doc, report, setSel, engine, stale, commit, focus = nul
             <td><span className="chip-lg" style={{ background: wireCss(r.color) }} /> {r.color}</td>
             <td>{r.gauge}</td><td>{r.from}</td><td>{r.to}</td>
             <td className={r.length_mm == null ? 'warn' : ''}>{r.length_mm == null ? 'unknown' : r.length_mm + ' mm'}</td>
-            <td>{r.cut_mm == null ? '' : r.cut_mm + ' mm'}</td>
+            <td>{report.prebuilt_wires?.includes(r.wire) ? 'in a finished cable' : r.cut_mm == null ? '' : r.cut_mm + ' mm'}</td>
             <td>{r.route}</td>
           </tr>))}</tbody>
       </table>
     )
   } else if (tab === 'ends') {
-    body = !report.ends.some(r => r.terminal || r.strip_mm != null)
+    body = !report.ends.some(r => r.terminal || r.seal || r.strip_mm != null)
       ? <p className="muted pad">No terminals yet. Open Manage… in the parts panel and list the crimp terminals each connector model takes, with the wire gauges they are for. Every wire end then shows its terminal and strip length here.</p>
       : (
       <table>

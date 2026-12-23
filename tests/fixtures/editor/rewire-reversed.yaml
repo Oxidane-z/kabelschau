@@ -21,7 +21,7 @@ wires:
   - { id: W1, from: B.1, to: A.1, signal: PWR, color: RD, mm2: 0.5, cable: C1, core: 1, from_terminal: T-B1, to_terminal: T-A1, via: [S2, S1], extra_mm: 20 }
   - { id: W2, from: B.2, to: A.2, signal: RTN, color: BK, mm2: 0.5, cable: C1, core: 2, from_terminal: T-B2, to_terminal: T-A2, via: [S2, S1], extra_mm: 20 }
   - { id: W3, from: A.3, to: C.1, signal: SIG, color: WH, mm2: 0.25, cable: C2, core: 1 }
-  - { id: W4, from: A.4, to: SP1, signal: GND, color: GN, mm2: 0.25 }
+  - { id: W4, from: A.4, to: SP1, signal: GND, color: GN, mm2: 0.25, extra_mm: 15 }
   - { id: W5, from: SP1, to: C.2, signal: GND, color: GN, mm2: 0.25, cable: C2, core: s }
 labels:
   - { id: L1, text: "{wire} {here}", where: W1.to }

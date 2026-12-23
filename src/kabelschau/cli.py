@@ -147,7 +147,8 @@ def _cmd_cutlist(args) -> int:
     d = Design(_read(args.design, _V2))
     if not _released(d, "cut list"):
         return 1
-    rows = [{k: ("" if r[k] is None else r[k]) for k in _CUT_COLS} for r in d.cut_list()]
+    inside = set(d.prebuilt_wires())            # these come with a finished cable assembly: not cut
+    rows = [{k: ("" if r[k] is None else r[k]) for k in _CUT_COLS} for r in d.cut_list() if r["wire"] not in inside]
     if args.out:
         with open(args.out, "w", encoding="utf-8", newline="") as f:
             w = csv.DictWriter(f, fieldnames=_CUT_COLS)
@@ -268,7 +269,7 @@ def _cmd_summary(args) -> int:
             writer = csv.DictWriter(out, fieldnames=("network",) + _CUT_COLS)
             writer.writeheader()
             for row in networks:
-                for cut in row["cuts"]:
+                for cut in (c for c in row["cuts"] if c["wire"] not in row["prebuilt_wires"]):
                     writer.writerow({"network": row["network"],
                                      **{k: "" if cut[k] is None else cut[k] for k in _CUT_COLS}})
     if args.against:

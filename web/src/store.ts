@@ -222,7 +222,8 @@ const SECTIONS: [keyof Doc, number, 'always'?][] = [['name', -1, 'always'], ['me
 /** YAML in the documented layout. */
 export function toYaml(doc: Doc): string {
   const file = asFile(doc)
-  const parts = SECTIONS.filter(([key, , always]) => always || !(file[key] == null || (typeof file[key] === 'object' && !Object.keys(file[key]!).length)))
+  const kept = (key: string) => doc.unread?.some(u => u.at === key && u.index == null)      // `bindings: {}` too, as it was
+  const parts = SECTIONS.filter(([key, , always]) => always || kept(key) || !(file[key] == null || (typeof file[key] === 'object' && !Object.keys(file[key]!).length)))
   const other = Object.keys(doc.extra ?? {}).length ? dump(doc.extra, 3) : ''
   return [dump({ kabelschau: file.kabelschau }, -1), ...parts.map(([key, level]) => dump({ [key]: file[key] }, level)), other].join('')
 }

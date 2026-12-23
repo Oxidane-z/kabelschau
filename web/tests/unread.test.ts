@@ -49,6 +49,25 @@ describe('a malformed file', () => {
     expect(toYaml(p.hists.h.doc)).toBe(toYaml(d))
   })
 
+  it('text where a list belongs is set aside, whichever list it is', () => {
+    for (const field of ['pins', 'signals', 'colors', 'terminals', 'pairs', 'wirings']) for (const value of ['', 'x']) {
+      const d = normalize({ kabelschau: 4, name: 'n', styles: [{ id: 's', [field]: value }], connectors: [{ id: 'A', style: 's' }] })
+      expect(setAside(d).map(x => x.where), field).toEqual([`s: ${field}`])
+      expect((load(toYaml(d)) as { styles: Record<string, unknown>[] }).styles[0][field]).toBe(value)
+    }
+  })
+
+  it('an id that is no text, an empty section of the wrong kind and a gap in via stay what they are', () => {
+    const file = { kabelschau: 3, name: 'n', styles: [], meta: [], connectors: [{ id: 'A', pincount: 2 }, { id: ['A'], pincount: 2 }], topology: { segments: [] },
+      splices: [], allowance: [], wires: [{ id: 'W1', from: 'A.1', to: 'A.2', via: [null] }, { id: ['W1'], from: 'A.1', to: 'A.2' }], bindings: {},
+      devices: [{ id: 'd', interfaces: [{ id: 'i', pins: [{ pin: [null] }] }] }] }
+    const d = normalize(file)
+    expect(setAside(d).map(x => x.where)).toEqual(['meta', 'allowance', 'connectors[1]', 'wires[1]', 'bindings', 'W1: via', 'd: interfaces'])
+    const saved = load(toYaml(d)) as Record<string, unknown>
+    for (const key of ['meta', 'allowance', 'wires', 'bindings', 'devices']) expect(saved[key], key).toEqual(file[key as keyof typeof file])
+    expect((saved.connectors as unknown[])[1]).toEqual({ id: ['A'], pincount: 2 })
+  })
+
   it('a sound file has nothing set aside, and one value where a list may stand is sound', () => {
     const d: Doc = normalize({ kabelschau: 2, name: 'ok', styles: [{ id: 's', pins: ['T', null], terminals: [{ part: 'T', awg: [28, 32] }] }],
       connectors: [{ id: 'A', style: 's', electrical: [{ pin: '1', volts: 5 }] }, { id: 'B', pincount: 2 }], meta: { notes: 'one' },

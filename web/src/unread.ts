@@ -15,6 +15,10 @@ export const UNREAD = '$unread'
 const DEFS = FIELDS.defs as Record<string, Kind>
 const DESIGN = FIELDS.design as unknown as Record<string, Kind>
 const SCALARS = ['text', 'number', 'flag', 'any']
+/** The lists that may also be given as the one value in them. */
+const LONE = ['via', 'notes', 'volts', 'wires']
+/** And the single values that may be given as a span: `awg: [28, 32]`. */
+const SPAN = ['awg', 'mm2']
 /** The fields without which there is nothing to draw or to name. */
 const NEEDS: Record<string, string[]> = {
   styles: ['id'], connectors: ['id'], 'topology.nodes': ['id'], 'topology.segments': ['between'], splices: ['id', 'at'], cables: ['id'],
@@ -27,23 +31,23 @@ const blank = (v: unknown) => v == null || v === ''
 const empty = (v: unknown) => v == null || (typeof v === 'object' && !Object.keys(v).length)
 
 /** Whether a value has the shape its field is to have (src/kabelschau/fields.json). What it says is for the checks. */
-function fits(v: unknown, kind: Kind): boolean {
+function fits(v: unknown, kind: Kind, field = ''): boolean {
   if (v == null || kind === 'any') return true
   if (kind === 'point') return Array.isArray(v) && v.length === 2 && v.every(n => typeof n === 'number' && Number.isFinite(n))
   if (typeof kind === 'string' && !SCALARS.includes(kind)) return fits(v, DEFS[kind]) && (NEEDS[kind] ?? []).every(k => !blank((v as Fields)[k]))
-  if (typeof kind === 'string') return typeof v !== 'object' || (Array.isArray(v) && v.every(x => typeof x !== 'object' || !x))   // [28, 32]
+  if (typeof kind === 'string') return typeof v !== 'object' || (SPAN.includes(field) && Array.isArray(v) && v.every(x => typeof x !== 'object' || !x))
   if (Array.isArray(kind)) {
     const single = typeof kind[0] === 'string' && (SCALARS.includes(kind[0]) || kind[0] === 'point')
-    return Array.isArray(v) ? v.every(x => fits(x, kind[0]) && (single || Array.isArray(kind[0]) || plain(x)))
-      : single && typeof v !== 'object'                                                             // one value is a list of one
+    return Array.isArray(v) ? v.every(x => (x != null || field !== 'via') && fits(x, kind[0]) && (single || Array.isArray(kind[0]) || plain(x)))
+      : LONE.includes(field) && typeof v !== 'object'
   }
-  return plain(v) && Object.entries(v).every(([k, x]) => fits(x, kind[k] ?? kind['*'] ?? 'any'))
+  return plain(v) && Object.entries(v).every(([k, x]) => fits(x, kind[k] ?? kind['*'] ?? 'any', k))
 }
 
 /** An item with the fields that do not fit set aside, or null if one of them is needed. */
 function item(v: unknown, kind: { [k: string]: Kind }, needs: string[]): Fields | null {
-  if (!plain(v)) return null
-  const bad = Object.keys(v).filter(k => !fits(v[k], kind[k] ?? 'any'))
+  if (!plain(v) || (v.id && typeof v.id === 'object')) return null
+  const bad = Object.keys(v).filter(k => !fits(v[k], kind[k] ?? 'any', k))
   const usable = (k: string, x: unknown) => !blank(x) && !bad.includes(k)
     && (k === 'between' ? Array.isArray(x) && x.length === 2 && !x.some(blank) : typeof x !== 'object' && ((k !== 'from' && k !== 'to') || typeof x === 'string'))
   if (!needs.every(k => usable(k, v[k]))) return null

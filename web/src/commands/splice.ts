@@ -110,7 +110,7 @@ const solder: Command<{ connectors: string[]; accept_loss?: boolean }, { convert
     const r = await engine!.task<Soldered>('soldered', { action: 'convert', doc: asFile(doc), connectors: chosen, at: middles(doc, chosen), accept_loss: a.accept_loss === true })
     const says = r.issues.map(i => i.message), wrong = r.issues.find(i => i.level === 'error')
     if (r.document) {
-      return done(doc, { ...normalize(r.document), ...(doc.last && { last: doc.last }) }, { value: { converted: r.converted }, select: null,
+      return done(doc, normalize(r.document), { value: { converted: r.converted }, select: null,
         notes: [`${chosen.length === 1 ? `${chosen[0]} is a soldered wire end now` : `${count(chosen.length, 'connector')} are soldered wire ends now`}, and no longer in the bill of materials.`, ...says] })
     }
     return wrong ? refuse(wrong.code, says.join(' '), wrong.where) : refuse('would-lose', `${says.join(' ')} Call it with accept_loss: true to do it.`, 'accept_loss')

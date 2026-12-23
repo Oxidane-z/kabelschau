@@ -18,6 +18,7 @@ describe('the title block', () => {
     const r = await did(doc, 'design.set', { part_number: 'H-1', revision: 'A', notes: ['Crimp first', 'Test all'] })
     expect(r.doc.meta).toEqual({ part_number: 'H-1', revision: 'A', notes: ['Crimp first', 'Test all'] })
     expect((await did(r.doc, 'design.set', { revision: '', notes: null })).doc.meta).toEqual({ part_number: 'H-1' })
+    expect((await did(r.doc, 'design.set', { notes: [] })).doc.meta).toEqual({ part_number: 'H-1', revision: 'A' })
     const a = await did(doc, 'design.allowance', { per_end_mm: 10, percent: 2 })
     expect(a.doc.allowance).toEqual({ per_end_mm: 10, percent: 2 })
     expect((await did(a.doc, 'design.allowance', { percent: null })).doc.allowance).toEqual({ per_end_mm: 10 })

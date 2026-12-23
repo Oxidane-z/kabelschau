@@ -29,7 +29,7 @@ const meta: Edit<Meta> = {
       notes: { type: ['array', 'null'], items: { type: 'string' }, description: 'the notes printed on the drawing, a text each, in place of those there are' },
     },
   },
-  run: ({ doc }, given) => done(doc, setMeta(doc, values(given))),
+  run: ({ doc }, given) => done(doc, setMeta(doc, values({ ...given, ...(given.notes && !given.notes.length && { notes: null }) }))),
 }
 
 const allowance: Edit<{ per_end_mm?: number | null; percent?: number | null }> = {

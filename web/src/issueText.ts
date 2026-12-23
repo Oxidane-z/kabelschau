@@ -265,7 +265,7 @@ const REFUSED = {
   'is-wire': 'The shield is a wire here',
   'loose': 'This is a loose end already',
   'needs-person': 'Only a person can sign this',
-  'needs-route': 'Which wires these are depends on the lengths',
+  'needs-route': 'Which wires these are has to be worked out first',
   'no-engine': 'The checks are not running',
   'no-field': 'There is no field for this in the inspector',
   'no-match': 'Nothing else fits',
@@ -301,6 +301,7 @@ const REFUSED = {
   'unfit-gauge': 'No terminal for this gauge',
   'unknown-command': 'There is no such command',
   'unknown-mapping': 'The pins cannot be joined in this way',
+  'which-one': 'There are several like that',
   'would-lose': 'Something would be lost by this',
 } as const
 

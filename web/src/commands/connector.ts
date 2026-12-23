@@ -9,6 +9,7 @@ import { already, count, done, has, missing, some } from './done'
 import { deletes } from './items'
 import { notFound, refuse } from './refuse'
 import type { Edit } from './types'
+import { noRun } from './wire'
 
 const MOST_PINS = 200
 const EXIT = 'the side its wires leave from on the canvas'
@@ -106,7 +107,7 @@ const connect: Edit<{ from: string; to: string; mapping?: string; dry_run?: bool
   id: 'connector.connect', title: 'Wire to another connector', kind: 'edit',
   args: {
     type: 'object', required: ['from', 'to'], additionalProperties: false,
-    description: 'Wires two connectors pin by pin, by a mapping, over the pins the smaller one has. Where they are wired otherwise, it is wired anew: a wire that only moves to another pin of `to` keeps its id and all it has. value says what is added, moved, removed and changed. Two connectors with no segment yet get one between them.',
+    description: 'Wires two connectors pin by pin, by a mapping, over the pins the smaller one has. Where they are wired otherwise, it is wired anew: a wire that only moves to another pin of `to` keeps its id and all it has. value says what is added, moved, removed and changed. A segment is made between them only if neither has one yet (value.segment). If either has one, none is made, even where nothing leads from one to the other: a note then says which wires have no way, and segment.add makes them one.',
     properties: {
       from: id('the first connector, as J1'), to: id('the second, as J2; only wire ends at this one are moved'),
       mapping: id('straight (1 to 1, 2 to 2), reversed (1 to N, 2 to N-1), or for the two ends of a finished cable the name of one of the ways its maker wires it. If not given: as they are wired now, else the first on offer'),
@@ -128,7 +129,8 @@ const connect: Edit<{ from: string; to: string; mapping?: string; dry_run?: bool
     if (a.dry_run) return { ok: true, value }
     if ((lost || r.doubts.length) && !a.accept_loss)
       return refuse('would-lose', `${lost ? `This takes away ${lost}. ` : ''}${r.doubts.length ? `${r.doubts.join(' ')} ` : ''}Look at it with dry_run, and call it with accept_loss: true to do it.`, 'accept_loss')
-    return done(doc, r.doc, { value, notes: [rewiredText(r, a.from, a.to, mode.name), value.segment && `Added segment ${value.segment} between them: set its length.`] })
+    return done(doc, r.doc, { value, notes: [rewiredText(r, a.from, a.to, mode.name), value.segment && `Added segment ${value.segment} between them: set its length.`,
+      noRun(r.doc, value.added, a.from, a.to)] })
   },
 }
 

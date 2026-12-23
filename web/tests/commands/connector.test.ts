@@ -104,6 +104,12 @@ describe('connector.connect', () => {
     expect(r.value).toMatchObject({ mapping: '1 to 1', segment: 'S1', added: ['W1', 'W2', 'W3', 'W4'] })
     expect(r.notes[1]).toBe('Added segment S1 between them: set its length.')
   })
+  it('adds none where one of the two has a run already, and says that the wires have no way', async () => {
+    const more = { ...bare, connectors: [...bare.connectors, { id: 'J4', pincount: 2, pos: [0, 700], exit: 'right' }] } as Doc
+    const r = await did(more, 'connector.connect', { from: 'J4', to: 'J3' })
+    expect([r.value.segment, r.doc.topology]).toEqual([undefined, more.topology])
+    expect(r.notes).toEqual(['Added 2 wires to J3.', 'No segments lead from J4 to J3 yet, so W1 and W2 have no way to go: add a segment.'])
+  })
   it('moves only the ends at the second connector where that is all, and each wire keeps what it has', async () => {
     const straight = patchWire(mapPins(bare, 'J1', 'J3', mappingsFor(bare, 'J1', 'J3')[0])[0], 'W1', { awg: 20, part: 'P' })
     expect(await did(straight, 'connector.connect', { from: 'J1', to: 'J3' })).toMatchObject({ same: true, value: { kind: 'none', added: [] }, notes: ['J1 and J3 are wired 1 to 1 already.'] })

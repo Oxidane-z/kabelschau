@@ -43,7 +43,7 @@
     "topology": {
       "nodes": [{"id": "text", "pos": "point", "kind": "text"}],
       "segments": [{"id": "text", "between": ["text"], "length_mm": "number", "covering": "text", "bend_radius_mm": "number", "fold": "any",
-                    "fold_hint": "text", "network": "text"}]
+                    "fold_hint": "text", "network": "text", "status": "text"}]
     },
     "splices": [{"id": "text", "at": "text", "label": "text"}],
     "loose_ends": [{"id": "text", "at": "text", "finish": "text", "strip_mm": "number", "goes_to": "text"}],

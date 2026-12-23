@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { Board, BoardRead } from './BoardHarness'
-import type { Doc } from './doc'
+import { type Doc, normalize } from './doc'
 import type { Detection } from './fileFormat'
 
 /** A finding of the engine's readers: what it is about, in `where` and `refs`. */
@@ -13,6 +13,9 @@ export interface WirevizImport {
   summary: { connectors: number; cables: number; wires: number }
 }
 
+/** What the engine's import of an Altium wiring diagram returns (src/kabelschau/altium_wiring.py). */
+export type WiringImport = Omit<WirevizImport, 'format'> & { format: 'altium-wiring' }
+
 /** What the engine's WireViz export returns: the file, and what it leaves out or changes. */
 export interface WirevizExport {
   format: 'wireviz'; version: string; data: unknown | null; text: string | null; complete: boolean
@@ -24,7 +27,12 @@ export interface WirevizExport {
 
 /** One chosen file: what its content was recognised as, and the design made of it if it can be opened,
  *  or the board read from it. */
-export interface ImportRow { name: string; detection: Detection; doc?: Doc; error?: string; wireviz?: WirevizImport; board?: BoardRead }
+export interface ImportRow { name: string; detection: Detection; doc?: Doc; error?: string; imported?: WirevizImport | WiringImport; board?: BoardRead }
+
+/** The row of an Altium document, from what the engine says of its bytes: a wiring diagram is a design, a board is a board. */
+export const altiumRow = (name: string, { detection, ...read }: (BoardRead | WiringImport) & { detection: Detection }): ImportRow =>
+  detection.status !== 'supported' ? { name, detection } : 'board' in read ? { name, detection, board: read }
+    : { name, detection, imported: read, ...(read.document ? { doc: normalize(read.document) } : {}) }
 
 const kind = (label: string) => { const s = label.replace(/^an? /, ''); return s[0].toUpperCase() + s.slice(1) }
 const count = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
@@ -40,7 +48,7 @@ export const issueText = (i: EngineIssue) => {
 /** What a row says under its result: why it cannot be opened, or what opening it leaves out. */
 function notes(r: ImportRow): string[] {
   if (r.error) return [r.error]
-  if (r.wireviz) return (r.doc ? r.wireviz.issues : r.wireviz.issues.filter(i => i.level === 'error')).map(issueText)
+  if (r.imported) return (r.doc ? r.imported.issues : r.imported.issues.filter(i => i.level === 'error')).map(issueText)
   if (r.board) return r.board.issues.map(issueText)
   return r.detection.issues.filter(x => !r.doc || x.level === 'warning').map(x => x.message)
 }
@@ -66,7 +74,7 @@ export function ImportReport({ rows, open, plan, update, add, close }: { rows: I
         <table>
           <thead><tr><th>File</th><th>Read as</th><th>Result</th></tr></thead>
           <tbody>{rows.map((r, i) => {
-            const s = r.wireviz?.summary
+            const s = r.imported?.summary
             const b = r.board?.board
             return <tr key={i} className={r.doc || b ? 'ok' : 'refused'}>
               <th>{r.name}</th>
@@ -75,7 +83,8 @@ export function ImportReport({ rows, open, plan, update, add, close }: { rows: I
                 : <strong>{r.detection.status === 'unsupported' ? 'Not supported yet' : 'Cannot be opened'}</strong>}
                 {b && <div className="counts">{b.title ? `${b.title}: ` : ''}{connectorsOf(b)}, {count(b.parts.length, 'part')}</div>}
                 {r.doc && s && <div className="counts">{count(s.connectors, 'connector')}, {count(s.cables, 'cable')}, {count(s.wires, 'wire')}</div>}
-                {r.doc && r.wireviz?.issues.length ? <div className="muted">Opening it leaves out or changes:</div> : null}
+                {r.doc && r.imported?.issues.length ? <div className="muted">{r.imported.format === 'altium-wiring'
+                  ? 'To check or fill in once it is open, and what is left out:' : 'Opening it leaves out or changes:'}</div> : null}
                 <ul className="notes">{notes(r).map((p, j) => <li key={j} className="muted">{p}</li>)}</ul></td>
             </tr>
           })}</tbody>

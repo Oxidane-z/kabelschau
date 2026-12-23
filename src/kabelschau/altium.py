@@ -477,8 +477,9 @@ def read_board(data: bytes, name: str = "board") -> dict:
         store = Storage(bytes(data))
         kind = _kind(store)
         if kind != "altium-pcb":
-            found = detect(data)
-            return fail(kind, found["issues"][0]["code"], found["issues"][0]["message"])
+            found = detect(data)["issues"] or [_issue("unsupported-format", "It is an Altium harness wiring diagram, not a board: "
+                                                      "altium_wiring.import_wiring reads it.")]
+            return fail(kind, found[0]["code"], found[0]["message"])
         board, issues = _board(store, name)
     except Damaged as e:
         return fail(None, "damaged-file", "The board cannot be read: %s. Save it again in Altium, or fetch it again." % e)

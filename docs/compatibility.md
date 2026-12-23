@@ -5,8 +5,8 @@ and its twin in the editor; a file that is not text is an Altium document, if it
 engine says which: `detect_bytes`). It opens its own designs (format 2) and cable lists (format 1,
 converted on opening). It imports WireViz harnesses, and writes a copy of a design as one. It
 reads the connectors of KiCad boards and netlists and of Altium boards, to plan a harness between two
-boards and to update a harness when a board is revised, and recognises a KiCad or an Altium
-schematic, saying what to open instead. Why designs stay YAML rather than a native S-expression format:
+boards and to update a harness when a board is revised, imports an Altium harness wiring diagram, and
+recognises a KiCad or an Altium schematic, saying what to open instead. Why designs stay YAML rather than a native S-expression format:
 [format-evaluation.md](format-evaluation.md).
 
 | WireViz | |
@@ -15,7 +15,7 @@ schematic, saying what to open instead. Why designs stay YAML rather than a nati
 | **Editable** | Everything read becomes an ordinary design: edit it like any other |
 | **Writable** | All of the above, from any design (File > Save a WireViz copy). What a WireViz file cannot say is listed first; see below |
 | **Kept only in Kabelschau** | Branch points and shared runs, splices (written as one-pin connectors), terminals, seals and mating parts, coverings, printed labels, allowance, a wire's extra length, positions and pictures |
-| **Refused on reading** | Named pins, mating arrows, loops, open ends, split wires, cables back to their own connector, cables with more than two ends |
+| **Refused on reading** | Loops, split wires, a mating arrow at the start or end of a connection, a pin name with a dot or a space, cables back to their own connector, cables with more than two ends |
 
 | KiCad | |
 | --- | --- |
@@ -27,11 +27,11 @@ schematic, saying what to open instead. Why designs stay YAML rather than a nati
 
 | Altium | |
 | --- | --- |
-| **Readable** | From a board (`.PcbDoc`): each part's reference as written on the board, comment, footprint, part number and maker, its place in the schematic, and each pin's net; tabs, shells and holes, apart from the pins |
-| **Editable** | As for KiCad: a harness made from it is an ordinary design, and a revised board is compared with the record |
+| **Readable** | From a board (`.PcbDoc`): each part's reference as written on the board, comment, footprint, part number and maker, its place in the schematic, and each pin's net; tabs, shells and holes, apart from the pins. From a harness wiring diagram (`.WirDoc`): connectors, pins, wires, cables, splices, and where they are drawn ([below](#a-harness-wiring-diagram)) |
+| **Editable** | As for KiCad: a harness made from it is an ordinary design, and a revised board is compared with the record. A wiring diagram becomes an ordinary design |
 | **Writable** | Nothing: Altium files are only read |
 | **Not in the file** | Whether a part is fitted (variants are kept in the project), what a pin does, and whether a pin is meant to be unconnected |
-| **Refused on reading** | A schematic (`.SchDoc`: open the board), a harness wiring diagram (`.WirDoc`), libraries, a board saved as text, and a board that is cut short or damaged |
+| **Refused on reading** | A schematic (`.SchDoc`: open the board), libraries, a board saved as text, and a board that is cut short or damaged |
 
 ## WireViz
 
@@ -534,3 +534,80 @@ own boards (`tests/altium_board.py`), and no board made in Altium is in this rep
 compared by hand with real boards of several designs: with a second reading of the same files written
 apart from it, and, where a design has one schematic sheet, with the wiring drawn on it. It has not been
 compared with a netlist exported by Altium, and nothing in CI checks it against Altium.
+
+### A harness wiring diagram
+
+**File > Open** on a `.WirDoc` lists what the diagram holds, what is in doubt and what is left out. **Open**
+then makes an ordinary design of it, laid out as the diagram is. From Python:
+
+```python
+from kabelschau.altium_wiring import import_wiring
+r = import_wiring(open("loom.WirDoc", "rb").read(), name="loom")
+r["document"], r["issues"], r["summary"]      # a design, or None; what to know of it; how many of what
+```
+
+| In the diagram | In the design |
+| --- | --- |
+| Connector | A connector. Its comment is the model, or its library name where it has none; its part number and manufacturer are taken from its parameters, and its description is the model's note. One drawn in several parts is one connector |
+| Pin | A cavity: a number is the cavity of that number, any other designator is the name of one (format 4). A pin's name, where it is not its designator, is its signal |
+| Wire | A wire with its designator, its colour and its gauge. Between each two places there is one run, for all the wires between them |
+| Cable | A cable with its type (comment), part number and manufacturer. One drawn at several places is one cable |
+| Splice | A splice at a branch point |
+| Shield, twist | Around all the wires of a cable, the cable's own. A shield around all the wires of a run of loose wires is the run's covering. Other wires twisted together keep `twist`, which nothing shows. Any other shield is listed and not kept |
+| No-connect | At the end of a wire, an open end (`loose_ends`) with no finish given. On a pin, listed: the pin is one with no wire |
+| Connections the project asks for | Listed where no wire makes them |
+| Title, revision, author, date, text | The design's name, `meta`, and its notes |
+
+- **It opens to be completed.** A diagram has no lengths, so no run has one. A gauge is taken only with
+  its unit (`22 AWG`, `0.5 mm2`): Altium writes 0 where none is given, and a bare number is listed and left out. A colour is
+  the wire's parameter, never the colour of the line, which can differ. The checks (`no-length`, `incomplete-wire`)
+  hold formal output back until these are filled in or confirmed.
+- **An end in doubt is not joined.** The file says three times what a wire's end is on: by its unique id, by
+  the place it is drawn at, and in the list of what it is on. Where they do not agree, or the thing is
+  of a kind the reader does not know, the wire keeps an open end there with `finish: unresolved`. That is the error
+  `bad-loose-end`, which cannot be confirmed: drag the end to its pin, or choose how it is finished.
+- **Nothing is left out silently.** Records of an unknown kind are counted with their number and their text,
+  and so are unknown fields of a wire, splice, no-connect, cable, shield or twist (`unknown-record`, `unknown-field`).
+  Parameters that are not kept are named.
+- Any component is read as a connector: a fuse or a lamp placed on a diagram is one too. A name with a dot or a space is
+  changed (`renamed`), and two things with one designator are kept apart (`duplicate-ref`). A drawing of more than one
+  sheet is several files, each a design of its own.
+
+**What this was checked against.** The layout of the file was worked out from two diagrams saved by Altium
+Designer, of minor versions 6 and 11 of the format; any other is read with `untested-version`. In both, all
+the ends of all 40 wires (one cable, one splice, one shield and one twist among them) agree in the three places,
+and every no-connect is on a wire's end or on exactly one pin. Neither has text, a covering, a tap, a wire break, a
+shield joined to a pin, crimps or other parts of a cavity, a connector in several parts, a wire of two colours
+or a connector turned over. How a file has these is not known: the reader is written to list what it does not know and to
+leave such an end in doubt, but this is tried on made-up records only. Altium itself was not used: no design was compared with Altium's own wiring
+list, and Altium has not opened the diagrams the tests make (`tests/altium_diagram.py`). No diagram made in Altium is
+in this repository.
+
+## Pin tables (CSV)
+
+**File > Import a pin table** reads a CSV file with a row for each pin into the open harness: the pin, and
+any of its signal, colour, size and where the wire goes. A row says more of the wire its pins have, or
+adds one. The dialog shows what each row would do before anything changes, and the import is one undo step.
+
+- **The file.** Comma, semicolon or tab, found out or chosen; a first line `sep=;`; UTF-8 with or
+  without a byte order mark, UTF-16 as Excel's "Unicode text", else Windows-1252, which it says. Quoted
+  cells may hold the delimiter, quotes and line breaks. A workbook (`.xlsx`) is not a table: save it as CSV.
+- **The columns** are recognised by English and German headings (`Pin`, `Net`, `Farbe`, `Querschnitt`,
+  `Ziel`) in the first ten lines, and can be corrected. A column that is not recognised is not read.
+- **The pins** are of the connector chosen, or of the one a row names, by its id or label. Where a wire goes
+  is a pin (`J2.1`, also `J2:1` or `J2-1`, or a connector and a pin in two columns), a splice or a loose end.
+- **A size** has its unit in the cell or the heading, `AWG 26` or `0,5 mm²`; for one without, the person
+  says which. A size in one unit takes the place of one in the other.
+- **An empty cell**, or one with only a dash, changes nothing.
+
+A row is not taken, and is listed with its reason, if it names a pin, connector, colour or size that is
+none or could be two (`bl` is blue or black); if its pin has a wire to somewhere else that the table does
+not list; if several wires join its two pins; if it is another row's wire over again; or if it has more
+cells than the heading, as with a decimal comma that is not in quotes. No connector is made. Where a wire
+goes to a place no run reaches yet, a run without a length is added, and said.
+
+A cell is text: a formula is kept as it is written and nothing in it is run or fetched.
+
+From Python, `kabelschau.pintable.pin_table(doc, data, choices)` returns the table as read, what each row
+is and the `edits`, as plain data. It changes nothing; the edit itself is `takePinTable(doc, edits)` in
+`web/src/pinTable.ts`, which needs no interface.

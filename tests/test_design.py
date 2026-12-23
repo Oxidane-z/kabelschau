@@ -225,7 +225,7 @@ def test_report_is_json_serialisable():
     import json
     rep = json.loads(json.dumps(Design.load(DEMO).report()))
     assert rep["routes"]["W5"] == ["S3", "S4"] and rep["issues"] == []
-    assert sorted(rep) == ["bom", "cables", "calculations", "coverings", "cut_cables", "cut_list", "cut_summary", "double_crimps", "ends",
+    assert sorted(rep) == ["bom", "build", "cables", "calculations", "coverings", "cut_cables", "cut_list", "cut_summary", "double_crimps", "ends",
                            "isolation", "issues", "labels", "missing_for_quote", "nets", "plugs", "prebuilt_wires", "release", "routes", "segment_load", "segments", "system", "test_table"]
     assert rep["release"]["formal"] is True
 

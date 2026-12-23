@@ -365,6 +365,18 @@ def test_a_design_that_may_not_be_made_says_so_on_every_sheet(paper):
         assert [e.text for e in s.root.iter(SVG + "text") if e.get("data-stamp") is not None] == ["NOT FOR MANUFACTURE"]
 
 
+def test_how_far_building_is_changes_nothing_on_the_drawing():
+    """A status says what has been done (progress.py), not what is to be made."""
+    from kabelschau.reader import load
+    with open(DEMO, encoding="utf-8") as f:
+        doc = load(f.read())
+    was = sheets(Design(doc), "2026-12-23")
+    for s in doc["topology"]["segments"]:
+        s["status"] = "crimped-1side"
+    assert [r["status"] for r in Design(doc).report()["build"]["segments"]] == ["crimped-1side"] * 5
+    assert sheets(Design(doc), "2026-12-23") == was
+
+
 def test_the_drawing_is_one_svg_too_with_every_sheet_of_it():
     d = small()
     one, got = draw(d, "2026-12-23", "A4"), sheets(d, "2026-12-23", "A4")

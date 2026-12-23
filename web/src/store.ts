@@ -197,7 +197,7 @@ export function useEngine(doc: Doc) {
   const sheets = (d: Doc, options: DrawingOptions = {}) => drawn<DrawingSheet[]>('sheets', d, options)
   const draw = (d: Doc, options: DrawingOptions = {}) => drawn<string>('draw', d, options)
   const task = async <T>(op: 'convert' | 'split' | 'summary' | 'compare' | 'import-wireviz' | 'kicad'
-    | 'report' | 'review' | 'new-revision' | 'difference', data: unknown, /** a file that is not text, as it is */ file?: Uint8Array): Promise<T> =>
+    | 'report' | 'review' | 'new-revision' | 'difference' | 'pin-table', data: unknown, /** a file that is not text, as it is */ file?: Uint8Array): Promise<T> =>
     JSON.parse(await request(JSON.stringify(data), op, file))
   /** The design as a WireViz file (src/kabelschau/wireviz.py export_wireviz), with what it leaves out. A cable
    *  whose wires differ in size is written only with a size chosen for it in `gauges`, and the loss accepted. */

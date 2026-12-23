@@ -23,7 +23,7 @@ const SPAN = ['awg', 'mm2']
 const JUST_TRUE = ['pull_up']
 /** The fields without which there is nothing to draw or to name. */
 const NEEDS: Record<string, string[]> = {
-  styles: ['id'], connectors: ['id'], 'topology.nodes': ['id'], 'topology.segments': ['between'], splices: ['id', 'at'], loose_ends: ['id', 'at'], cables: ['id'],
+  styles: ['id'], connectors: ['id'], 'topology.nodes': ['id'], 'topology.segments': ['between'], splices: ['id', 'at'], loose_ends: ['id', 'at'], cables: ['id'], finished_cables: ['id', 'ends'],
   wires: ['from', 'to'], labels: ['where'], devices: ['id'], bindings: ['interface', 'connector'], mates: ['from', 'to'],
   interface: ['id'], board_pin: ['pin'], electrical_pin: ['pin'],
 }
@@ -51,7 +51,7 @@ function item(v: unknown, kind: { [k: string]: Kind }, needs: string[]): Fields 
   if (!plain(v) || (v.id && typeof v.id === 'object')) return null
   const bad = Object.keys(v).filter(k => !fits(v[k], kind[k] ?? 'any', k))
   const usable = (k: string, x: unknown) => !blank(x) && !bad.includes(k)
-    && (k === 'between' ? Array.isArray(x) && x.length === 2 && !x.some(blank) : typeof x !== 'object' && ((k !== 'from' && k !== 'to') || typeof x === 'string'))
+    && (k === 'between' ? Array.isArray(x) && x.length === 2 && !x.some(blank) : k === 'ends' ? Array.isArray(x) && !x.some(blank) : typeof x !== 'object' && ((k !== 'from' && k !== 'to') || typeof x === 'string'))
   if (!needs.every(k => usable(k, v[k]))) return null
   if (!bad.length) return v
   return { ...Object.fromEntries(Object.entries(v).filter(([k]) => !bad.includes(k))), [UNREAD]: Object.fromEntries(bad.map(k => [k, v[k]])) }

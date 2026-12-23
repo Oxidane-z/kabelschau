@@ -61,6 +61,11 @@ def _kp_project(op, data, file=None):
         return json.dumps(export_wireviz(payload["doc"], payload.get("gauges"), payload.get("accept_loss") is True))
     if op == "kicad":
         return json.dumps(_kp_kicad(payload, file))
+    if op == "soldered":           # one-pin connectors that may be soldered wire ends, and those chosen made so
+        from kabelschau import soldered
+        if payload["action"] == "list":
+            return json.dumps(soldered.candidates(payload["doc"]))
+        return json.dumps(soldered.convert(payload["doc"], payload["connectors"], payload.get("at"), payload.get("accept_loss") is True))
     if op == "split":
         return json.dumps(split_networks(payload))
     if op == "changes":            # what a design changes against an earlier one, by wire, pin and check

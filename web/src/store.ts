@@ -191,7 +191,7 @@ export function useEngine(doc: Doc) {
     worker.current.postMessage({ seq: id, doc, op, draw: op ? undefined : date, file })
   })
   const draw = (d: Doc, date?: string) => request(forEngine(d), undefined, date)
-  const task = async <T>(op: 'convert' | 'split' | 'summary' | 'compare' | 'import-wireviz' | 'kicad'
+  const task = async <T>(op: 'convert' | 'split' | 'summary' | 'compare' | 'import-wireviz' | 'kicad' | 'soldered'
     | 'report' | 'review' | 'new-revision' | 'difference', data: unknown, /** a file that is not text, as it is */ file?: Uint8Array): Promise<T> =>
     JSON.parse(await request(JSON.stringify(data), op, undefined, file))
   /** The design as a WireViz file (src/kabelschau/wireviz.py export_wireviz), with what it leaves out. A cable
@@ -223,7 +223,7 @@ export const forEngine = ({ extra, system_view: _view, last: _last, unread, ...d
 /** The sections in the documented order, each with the depth from which it is written inline: one compact
  *  line per item, per board pin (devices) and per box of the System view. Those marked are always written. */
 const SECTIONS: [keyof Doc, number, 'always'?][] = [['name', -1, 'always'], ['meta', 2], ['assembly', 2], ['styles', 2, 'always'],
-  ['connectors', 2, 'always'], ['topology', 3, 'always'], ['splices', 2, 'always'], ['loose_ends', 2], ['cables', 2], ['allowance', 2], ['parts', 2],
+  ['connectors', 2, 'always'], ['topology', 3, 'always'], ['splices', 2, 'always'], ['loose_ends', 2], ['cables', 2], ['finished_cables', 2], ['allowance', 2], ['parts', 2],
   ['wires', 2, 'always'], ['mates', 2], ['labels', 2], ['loads', 2], ['devices', 6], ['bindings', 2], ['system_view', 3], ['confirmations', 2],
   ['review', 3], ['parent', 2]]
 

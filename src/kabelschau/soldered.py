@@ -75,12 +75,13 @@ def candidates(doc: dict) -> list:
     return sorted(out, key=lambda r: (bool(r["blocked"]), not r["says_solder"]))
 
 
-def convert(doc: dict, connectors: list, at: dict = None) -> dict:
+def convert(doc: dict, connectors: list, at: dict = None, accept_loss: bool = False) -> dict:
     """The design with these one-pin connectors written as soldered ends: ``{document, converted, issues}``.
     ``at`` may give the point each is drawn at, ``{connector: [x, y]}``: a connector is placed by its
     corner and a node by its centre, which only the editor knows. ``converted`` is ``[{connector,
     loose_ends}]``. All of them or none: with an error in ``issues``, ``document`` is None. A warning names
-    each confirmation that no longer holds, as what it was about ends otherwise now."""
+    each confirmation that no longer holds, as what it was about ends otherwise now; ``document`` is then
+    None too, unless ``accept_loss`` says that they may lapse."""
     from .design import Design
     offered, issues = {r["connector"]: r for r in candidates(doc)}, []
     chosen = [str(c) for c in dict.fromkeys(connectors or [])]
@@ -125,4 +126,6 @@ def convert(doc: dict, connectors: list, at: dict = None) -> dict:
             issues.append({"level": "warning", "code": "confirmation-void", "where": a["wires"][0] if a["wires"] else "",
                            "message": "The confirmation of %s (%s) by %s no longer holds: a wire it is about ends on a soldered "
                                       "end now." % (", ".join(a["wires"]) or "a finding", a["rule"], a["by"])})
+    if issues and accept_loss is not True:
+        return {"document": None, "converted": [], "issues": issues}
     return {"document": out, "converted": converted, "issues": issues}

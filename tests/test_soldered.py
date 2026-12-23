@@ -99,8 +99,10 @@ def test_a_confirmation_about_the_pin_is_said_to_lapse():
     del doc["wires"][0]["color"]
     found = next(i.item for i in Design(doc).issues if i.code == "incomplete-wire")
     doc = confirm(doc, found["fingerprint"], "A. Tester", "any colour will do")["document"]
-    got = convert(doc, ["CELL"])
-    assert [(i["level"], i["code"], i["where"]) for i in got["issues"]] == [("warning", "confirmation-void", "W1")]
+    asked = convert(doc, ["CELL"])
+    assert asked["document"] is None and [(i["level"], i["code"], i["where"]) for i in asked["issues"]] == [("warning", "confirmation-void", "W1")]
+    got = convert(doc, ["CELL"], accept_loss=True)
+    assert got["issues"] == asked["issues"] and got["converted"]
     assert not Design(got["document"]).release()["formal"] and Design(doc).release()["formal"]
 
 

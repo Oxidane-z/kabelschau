@@ -5,7 +5,7 @@ import { type DrawingOptions, type DrawingSheet, type PastRelease, isDraft, shee
 import { type Paper, board, sheet, tiling } from './formboard'
 import { pdf } from './pdf'
 import type { ReleaseMark } from './releases'
-import { fromYaml, projectStem, toYaml } from './store'
+import { fromYaml, projectStem, toYaml } from './files'
 import { DRAFT_COLUMN, TABLES, type Table, csv, grid } from './tables'
 import { xlsx } from './xlsx'
 import { unzip, zip } from './zip'

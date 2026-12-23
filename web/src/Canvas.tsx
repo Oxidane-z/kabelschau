@@ -9,6 +9,7 @@ import { LANE, crossings, distances, joinRuns, offsetPath, sleeveHits, stretch, 
 import { type Lanes, laneOrder } from './lanes'
 import { useSame } from './keep'
 import { endSel, joinEnd, looseEnd, loosePos, looseWire, looseWords, placeOf } from './loose'
+import { isoFor } from './shelf'
 
 export interface View { tx: number; ty: number; k: number }
 export type Tool = 'select' | 'hand'
@@ -711,6 +712,20 @@ export function Canvas({ unscaled, doc, report, loading, sel, setSel, multi, set
         <filter id="lift" x="-20%" y="-20%" width="140%" height="150%">
           <feDropShadow dx="0" dy="3" stdDeviation="5" floodColor="#1d232a" floodOpacity="0.14" />
         </filter>
+        {/* A connector's picture without its ground, so no frame shows round the connector. A blend mode cannot
+            do this: the canvas's colour lies behind the SVG, where a blend does not reach. A drawing is black
+            lines on white: what is dark becomes the line, strong enough to last when it is drawn small. */}
+        {([['light', '.13', '.18', '.22'], ['dark', '.86', '.89', '.92']] as const).map(([look, r, g, b]) => (
+          <filter key={look} id={`drawing-${look}`} x="0" y="0" width="1" height="1" colorInterpolationFilters="sRGB">
+            <feColorMatrix values={`0 0 0 0 ${r}  0 0 0 0 ${g}  0 0 0 0 ${b}  -1.06 -3.58 -0.36 5 0`} />
+          </filter>))}
+        {/* A photo keeps its colours; what is nearly white is clear, as its ground is not quite even. Against the
+            dark canvas the shadow it casts would glow, so there more goes of what is grey, and gold stays. */}
+        {([['light', '-1.28 -4.29 -0.43 5.52'], ['dark', '1.72 -4.29 -3.43 4.5']] as const).map(([look, cut]) => (
+          <filter key={look} id={`photo-${look}`} x="0" y="0" width="1" height="1" colorInterpolationFilters="sRGB">
+            <feColorMatrix values={`1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  ${cut} 0`} />
+            <feComposite operator="in" in2="SourceGraphic" />
+          </filter>))}
       </defs>
       <rect width="100%" height="100%" fill="url(#grid)" />
       <g transform={`translate(${view.tx},${view.ty}) scale(${view.k})`}>
@@ -749,7 +764,7 @@ export function Canvas({ unscaled, doc, report, loading, sel, setSel, multi, set
                     // the picture keeps its own shape and is turned about the middle of the body
                     const q = turns(doc, c), iw = q % 2 ? h : w, ih = q % 2 ? w : h, cx = x + w / 2, cy = y + h / 2
                     return <image href={style!.image} x={cx - iw / 2} y={cy - ih / 2} width={iw} height={ih}
-                                  transform={`rotate(${q * 90} ${cx} ${cy})`} className={style?.pitch_mm ? 'conn-img cad' : 'conn-img'} />
+                                  transform={`rotate(${q * 90} ${cx} ${cy})`} className={style?.pitch_mm || isoFor(style) ? 'conn-img drawn' : 'conn-img'} />
                   })()
                 : <rect x={x} y={y} width={w} height={h} rx={6} className="conn-housing" />}
               <text x={side ? x - 12 : x + w / 2} y={side ? y + h / 2 + 4 : y - 12}

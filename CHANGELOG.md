@@ -105,6 +105,8 @@ What changed for someone who uses the editor or the Python package. The number a
   past column Z have names of their own. [#10]
 - Of two versions of the editor published within minutes, the browser could keep a mix that stayed blank without a
   network.
+- A connector on the canvas is only the connector: the white or black box round its picture is gone, in the light and the
+  dark look, and its lines stay clear when it is drawn small.
 
 ### For Python programs
 

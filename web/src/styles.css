@@ -63,9 +63,9 @@ button.link { border: 0; padding: 2px 0; color: var(--accent); display: block; b
 .conn-halo { fill: transparent; stroke: transparent; stroke-width: 1.5; }
 .conn:hover .conn-halo { fill: rgba(var(--tint), .04); }
 .conn.selected .conn-halo { fill: rgba(12, 156, 142, .07); stroke: var(--accent); stroke-dasharray: 4 3; }
-/* a photo's white background drops out against the canvas */
-.conn-img { mix-blend-mode: multiply; }
-.conn-img.cad { filter: invert(1) brightness(2) invert(1); }
+/* only the connector of its picture, not the ground round it (the filters are in Canvas.tsx) */
+.conn-img { filter: url(#photo-light); }
+.conn-img.drawn { filter: url(#drawing-light); }
 .conn-housing { fill: var(--housing); stroke: var(--housing-edge); stroke-width: 1.2; }
 .conn-tag { font-size: 13px; fill: var(--muted); paint-order: stroke; stroke: var(--bg); stroke-width: 3px; }
 .conn-tag .id, .panel-title .id { font: 700 12px var(--mono); fill: var(--ink); }
@@ -237,9 +237,8 @@ td.warn { color: var(--hot); }
   --inv: #15171a; --tint: 255, 255, 255; --case: #aeb6bf; --housing: #3a424b; --housing-edge: #5b6570; --dot: #2b2f35; --faint: #5d646c; --paper: #eceae5;
   color-scheme: dark;
 }
-/* A picture's white background drops out against the dark canvas too: turned inside out (keeping
-   its hues) so the background is black, then only what is lighter than the canvas shows. */
-:root[data-theme=dark] .conn-img { filter: invert(1) hue-rotate(180deg) brightness(1.65); mix-blend-mode: screen; }
+:root[data-theme=dark] .conn-img { filter: url(#photo-dark); }
+:root[data-theme=dark] .conn-img.drawn { filter: url(#drawing-dark); }
 :root[data-theme=dark] .seg-sleeve { stroke: rgba(255, 255, 255, .10); }
 :root[data-theme=dark] .seg:hover .seg-sleeve { stroke: rgba(255, 255, 255, .17); }
 input, select { background: var(--card); }

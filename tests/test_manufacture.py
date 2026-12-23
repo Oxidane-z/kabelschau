@@ -399,6 +399,27 @@ def test_a_length_or_a_cut_of_0_mm_is_reported():
     assert codes(Design(pre), "zero-cut", "zero-length") == []
 
 
+def test_a_cable_list_keeps_its_shields_and_a_wire_its_own_gauge():
+    def cable(**over):
+        return dict({"id": "K1", "type": "LiYCY", "from": {"system": "A", "cref": "J1"}, "to": {"system": "B", "cref": "J2"}, "length_mm": 200, "awg": 28,
+                     "wires": [{"from_pin": 1, "to_pin": 1, "color": "RD", "awg": 22}, {"from_pin": 2, "to_pin": 2, "color": "BK"}]}, **over)
+    doc = v1_to_v2({"cables": [cable(shield=True, twisted=True), cable(id="K2", **{"from": {"system": "A", "cref": "J3"}})]})
+    assert [w["awg"] for w in doc["wires"]] == [22, 28, 22, 28]
+    assert doc["cables"] == [{"id": "K1", "type": "LiYCY", "shield": True, "twisted": True}]       # K2 stays a run of loose wires
+    d = Design(doc)
+    assert d.errors == []
+    assert [(r["kind"], r["item"], r["qty"], r["note"]) for r in d.bom() if r["unit"] == "mm"] == [
+        ("cable", "LiYCY", 200, "2 cores: 22 AWG, 28 AWG, shielded, twisted"), ("wire", "AWG 22 RD", 200, ""), ("wire", "AWG 28 BK", 200, "")]
+    assert "cables" not in v1_to_v2({"cables": [cable()]})
+    # the gauge as the cable list may also have it
+    sizes = lambda **c: [{k: w[k] for k in ("awg", "mm2") if k in w} for w in v1_to_v2({"cables": [cable(**c)]})["wires"]]    # noqa: E731
+    pins = {"from_pin": 1, "to_pin": 1}
+    assert sizes(awg=None, gauge="AWG 26", wires=[dict(pins, gauge="22 AWG"), {}]) == [{"awg": 22}, {"awg": 26}]
+    assert sizes(awg=None, wires=[dict(pins, gauge="0.5 mm2"), {}]) == [{"mm2": 0.5}, {}]
+    assert sizes(wires=[dict(pins, gauge="thick")]) == [{"awg": "thick"}]                          # and the checks say so
+    assert codes(Design(v1_to_v2({"cables": [cable(wires=[dict(pins, gauge="thick")])]})), "bad-awg") == [("error", "bad-awg", "W1")]
+
+
 def test_the_totals_of_an_assembly_of_projects_leave_out_what_is_not_cut():
     doc = load(MOVE.read_text(encoding="utf-8"))
     parts = split_networks(doc)

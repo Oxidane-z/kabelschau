@@ -19,6 +19,22 @@ def _safe_id(s: str) -> str:
     return re.sub(r"[.\s]+", "_", str(s)) or "X"
 
 
+def _size(*values) -> dict:
+    """``{awg: 28}`` or ``{mm2: 0.5}`` from the first of ``values`` given: a number, or text such as
+    ``28 AWG``. Any other text stays as it is in ``awg``, where the checks report it."""
+    v = next((v for v in values if v not in (None, "")), None)
+    if not isinstance(v, str):
+        return {} if v is None else {"awg": v}
+    n = re.fullmatch(r"\s*(?:awg)?\s*([0-9.]+)\s*(awg|mm2|mm²)?\s*", v, re.I)
+    try:
+        number = float(n.group(1)) if n else None
+    except ValueError:
+        number = None
+    if number is None:
+        return {"awg": v}
+    return {"mm2" if (n.group(2) or "").lower().startswith("mm") else "awg": int(number) if number.is_integer() else number}
+
+
 def v1_to_v2(doc: dict, styles: list | None = None, name: str = "harness") -> dict:
     """``doc`` is a parsed v1 file (``cables``, optional ``connectors`` and ``styles``); ``styles``
     is an optional separate style library (a list of style dicts) merged over the file's own."""
@@ -48,7 +64,7 @@ def v1_to_v2(doc: dict, styles: list | None = None, name: str = "harness") -> di
             out["pincount"] = c["pincount"]
         connectors.append(out)
 
-    segments, wires = [], []
+    segments, wires, shielded = [], [], []
     for link in pinout["links"]:
         cable = link["cable"]
         cable_id = str(cable.get("id", "?"))
@@ -73,16 +89,19 @@ def v1_to_v2(doc: dict, styles: list | None = None, name: str = "harness") -> di
             elif direction in ("down", "below", "bottom"):
                 seg["fold_hint"] = "down"
         segments.append(seg)
+        if cable.get("shield"):
+            # a shield is a cable's: with one it is bought as a cable, not as the loose wires of a run
+            shielded.append({"id": cable_id, **({"type": str(cable["type"])} if cable.get("type") else {}), "shield": True,
+                             **({"twisted": True} if cable.get("twisted") else {})})
         signal = (cable.get("signal") or "").strip()
-        for w in link["wires"]:
+        for w, raw in zip(link["wires"], cable.get("wires") or [{}]):
             wire = {"from": "%s.%s" % (cid[link["from_cref"]], w["from_pin"]),
                     "to": "%s.%s" % (cid[link["to_cref"]], w["to_pin"])}
             if w["label"] or signal:
                 wire["signal"] = w["label"] or signal
             if w["color"]:
                 wire["color"] = w["color"]
-            if cable.get("awg") is not None:
-                wire["awg"] = cable["awg"]
+            wire.update(_size(raw.get("awg"), raw.get("gauge"), cable.get("awg"), cable.get("gauge")))
             wire["cable"] = cable_id
             # A v1 conductor belongs to this physical run, even if a shorter route exists.
             wire["via"] = [cable_id]
@@ -95,5 +114,6 @@ def v1_to_v2(doc: dict, styles: list | None = None, name: str = "harness") -> di
         "connectors": connectors,
         "topology": {"nodes": [], "segments": segments},
         "splices": [],
+        **({"cables": shielded} if shielded else {}),
         "wires": wires,
     }

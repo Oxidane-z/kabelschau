@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { type Candidate, type Soldered, middles } from './bought'
 import { type Doc, asFile, normalize } from './doc'
 import type { Ticket } from './project'
+import { Dialog } from './session/Dialog'
 
 /** The connectors with one pin, for a person to say which are wires soldered to something: those are made
  *  loose ends that say so, and are no longer bought. None is ticked beforehand, as nothing in the file
@@ -34,8 +35,7 @@ export function SolderedEnds({ doc, task, ticket, apply, close }: {
     } catch (e) { if (open.current) setError(e instanceof Error ? e.message : String(e)) }
     finally { if (open.current) setBusy(false) }
   }
-  return <div className="modal-back" onClick={close}>
-    <section className="modal assembly import-report" role="dialog" aria-modal="true" aria-label="Soldered wire ends" onClick={e => e.stopPropagation()}>
+  return <Dialog name="Soldered wire ends" className="assembly import-report" close={close}>
       <header><div><span className="muted">Connectors with one pin</span><h3>Which are soldered wire ends?</h3></div>
         <button onClick={close}>Keep them all</button></header>
       <div className="assembly-scroll">
@@ -56,6 +56,5 @@ export function SolderedEnds({ doc, task, ticket, apply, close }: {
       <footer><span className="muted">One step: undo brings the connectors back.</span>
         <button className="primary" disabled={!chosen.length || busy} onClick={() => void convert()}>
           {lapse.length ? 'Make them soldered ends all the same' : `Make ${chosen.length || ''} soldered wire end${chosen.length === 1 ? '' : 's'}`.replace('  ', ' ')}</button></footer>
-    </section>
-  </div>
+  </Dialog>
 }

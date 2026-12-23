@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { Doc, Release } from './doc'
 import type { Difference, ReleaseInfo, State } from './releases'
 import { reviewable } from './releases'
+import { Dialog } from './session/Dialog'
 
 const STATES: [State, string][] = [['draft', 'Something is in the way of making it'], ['checked', 'The checks find nothing in the way'],
   ['reviewed', 'A person has reviewed exactly this'], ['released', 'Frozen, with its package']]
@@ -38,8 +39,7 @@ export function ReviewRelease(p: Props) {
   const [checked, setChecked] = useState<Record<string, string>>({})
   const file = useRef<HTMLInputElement>(null)
   const at = STATES.findIndex(([s]) => s === state)
-  return <div className="modal-back" onClick={p.close}>
-    <section className="modal assembly releases" role="dialog" aria-modal="true" aria-label="Review and release" onClick={e => e.stopPropagation()}>
+  return <Dialog name="Review and release" className="assembly releases" close={p.close}>
       <header><div><span className="muted">Review and release</span>
         <h3>{doc.name}{release?.revision ? `, revision ${release.revision}` : ''}</h3></div>
         <button autoFocus onClick={p.close}>Done</button></header>
@@ -93,8 +93,7 @@ export function ReviewRelease(p: Props) {
         <button onClick={() => file.current?.click()}>Add a released package…</button>
         <input ref={file} type="file" accept=".zip" hidden aria-label="Released package"
                onChange={e => { const f = e.target.files?.[0]; if (f) p.onAdd(f); e.target.value = '' }} /></footer>
-    </section>
-  </div>
+  </Dialog>
 }
 
 const said = (values: Difference['wires'][number]['values']) => values.map(v => `${v.field} ${shown(v.before)} → ${shown(v.after)}`).join('; ')

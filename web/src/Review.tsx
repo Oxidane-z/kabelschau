@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { RouteFix } from './routeFixes'
+import { Dialog } from './session/Dialog'
 
 const mm = (v: number | null) => (v == null ? 'unknown' : `${v} mm`)
 
@@ -8,8 +9,7 @@ export function Review({ fixes, apply, close }: { fixes: RouteFix[]; apply: (cho
   const [off, setOff] = useState<ReadonlySet<string>>(new Set())
   const chosen = fixes.filter(f => !off.has(f.run))
   const toggle = (run: string) => { const next = new Set(off); if (!next.delete(run)) next.add(run); setOff(next) }
-  return <div className="modal-back" onClick={close}>
-    <section className="modal assembly" role="dialog" aria-modal="true" aria-label="Review cable routes" onClick={e => e.stopPropagation()}>
+  return <Dialog name="Review cable routes" className="assembly" close={close}>
       <header><div><span className="muted">Converted cable list</span><h3>Review cable routes</h3></div>
         <button onClick={close}>Keep as they are</button></header>
       <div className="assembly-scroll">
@@ -26,6 +26,5 @@ export function Review({ fixes, apply, close }: { fixes: RouteFix[]; apply: (cho
       <footer><span className="muted">One step: undo brings the current routes back.</span>
         <button className="primary" autoFocus disabled={!chosen.length} onClick={() => apply(chosen)}>
           Use own run for {chosen.length} cable{chosen.length === 1 ? '' : 's'}</button></footer>
-    </section>
-  </div>
+  </Dialog>
 }

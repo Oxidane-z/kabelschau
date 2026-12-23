@@ -5,6 +5,7 @@ import { type EngineIssue, issueText } from './ImportReport'
 import type { Ticket } from './project'
 import { NO_LOOK, type Proposal, type Wires, gaugesFor, insulationFor, latestOnly, looksOf, pairsOf, stillMissing, withOwn, withRules } from './requests'
 import { baseName, freeId, harnessPins, idOf, likelyPartner, partOf, placeAdded, proposeOnto, sameDesign } from './boards'
+import { Dialog } from './session/Dialog'
 import './boardDialogs.css'
 
 // One more board connector in the open harness (kicad.add_board in src/kabelschau/kicad.py): a third
@@ -140,8 +141,7 @@ export function AddBoard({ boards, doc, library, task, resolve, ticket, apply, c
   const choices = b ? connectorsOf(b, all) : []
   const chosen = info?.housings.find(h => h.style === housing)
   const otherModels = info ? library.filter(s => Number(s.pincount) === info.count && !info.housings.some(h => h.style === s.id)) : []
-  return <div className="modal-back" onClick={close}>
-    <section className="modal assembly board-harness add-board" role="dialog" aria-modal="true" aria-label="Add a board" onClick={ev => ev.stopPropagation()}>
+  return <Dialog name="Add a board" className="assembly board-harness add-board" close={close}>
       <header><div><span className="muted">{doc.name}</span><h3>Add a board to this harness</h3></div>
         <button onClick={close}>Cancel</button></header>
       <div className="assembly-scroll">
@@ -220,6 +220,5 @@ export function AddBoard({ boards, doc, library, task, resolve, ticket, apply, c
       <footer><div>{error && <p role="alert">{error}</p>}<Before missing={missing} unfit={unfit} />
           <span className="muted">{count(pairs.length, 'wire')}. Adding the board is one step you can undo.</span></div>
         <button className="primary" aria-describedby="bh-before" disabled={busy || unfit.length > 0 || !part || !to || !!already || !center(doc, at || to)} onClick={() => void add()}>Add board</button></footer>
-    </section>
-  </div>
+  </Dialog>
 }

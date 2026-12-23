@@ -4,6 +4,7 @@ import { type EngineIssue, issueText } from './ImportReport'
 import type { Board } from './BoardHarness'
 import type { Ticket } from './project'
 import { type Links, type Relink, latestOnly, relink } from './requests'
+import { Dialog } from './session/Dialog'
 
 // Revised boards against what the design recorded about them (kicad.compare in src/kabelschau/kicad.py).
 // Every difference is listed with the harness wires and continuity tests it touches. Nothing changes
@@ -178,8 +179,7 @@ export function UpdateFromBoards({ boards, doc, library, task, ticket, apply, cl
   }
 
   const shown = cmp && fresh ? cmp.issues.filter(x => x.code !== 'no-boards') : []
-  return <div className="modal-back" onClick={close}>
-    <section className="modal assembly board-update" role="dialog" aria-modal="true" aria-label="Update from boards" onClick={ev => ev.stopPropagation()}>
+  return <Dialog name="Update from boards" className="assembly board-update" close={close}>
       <header><div><span className="muted">{doc.name}</span><h3>Update from boards</h3></div>
         <button onClick={close}>Cancel</button></header>
       <div className="assembly-scroll">
@@ -219,6 +219,5 @@ export function UpdateFromBoards({ boards, doc, library, task, ticket, apply, cl
             <button className="primary" disabled={busy || !cmp.ready || !taking.length} onClick={() => void run()}>
               Apply {count(taking.length, 'change')}</button></>
             : <button className="primary" autoFocus onClick={close}>Close</button>}</span></footer>
-    </section>
-  </div>
+  </Dialog>
 }

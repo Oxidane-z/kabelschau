@@ -1,5 +1,6 @@
 import { type BuildCount, countsText } from './build'
 import type { CutRow } from './doc'
+import { Dialog } from './session/Dialog'
 
 export interface Summary {
   name: string
@@ -30,8 +31,7 @@ export function Assembly({ report, open, close, download }: {
   const built = rows.some(r => r.build && Object.keys(r.build.counts).length > 0)
   const mm = (value: number) => value.toLocaleString('en-US', { maximumFractionDigits: 4 })
   const len = (v: number | null) => (v == null ? '?' : mm(v))
-  return <div className="modal-back" onClick={close}>
-    <section className="modal assembly" role="dialog" aria-modal="true" aria-label="Assembly summary" onClick={e => e.stopPropagation()}>
+  return <Dialog name="Assembly summary" className="assembly" close={close}>
       <header><div><span className="muted">Assembly summary</span><h3>{report.name}</h3></div>
         <button autoFocus onClick={close}>Done</button></header>
       <div className="assembly-scroll">
@@ -70,6 +70,5 @@ export function Assembly({ report, open, close, download }: {
       </div>
       <footer><span className="muted">Select a network to edit it. Unknown lengths are excluded from the total.</span>
         <button className="primary" disabled={!!report.missing.length || report.formal === false} onClick={download}>Combined CSV</button></footer>
-    </section>
-  </div>
+  </Dialog>
 }

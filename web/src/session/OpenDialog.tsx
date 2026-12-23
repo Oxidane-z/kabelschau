@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { type ReactNode, useLayoutEffect } from 'react'
 import { AddBoard } from '../AddBoard'
 import { Assembly } from '../Assembly'
 import { BoardHarness } from '../BoardHarness'
@@ -14,7 +14,9 @@ import { type RouteFix, applyRouteFixes } from '../routeFixes'
 import { SolderedEnds } from '../SolderedEnds'
 import { download, projectStem, type useDocStore } from '../store'
 import { UpdateFromBoards } from '../UpdateFromBoards'
+import { Busy, useGivenBack } from './Dialog'
 import type { Dialogs } from './dialogs'
+import { give } from './focus'
 import { HelpCard } from './HelpCard'
 import type { Shelf } from './library'
 import { message } from './notices'
@@ -29,8 +31,16 @@ interface Props {
   /** a board's connector is there now: show it with the rest */ added: () => void
 }
 
-/** The one place that draws the open dialog. Each closes by `state.close`, whatever it was opened by. */
-export function OpenDialog({ state: { dialog, open, close: shut }, busy, say, store, engine, library, fixes, opening, saving, releasing, viewing, added }: Props): ReactNode {
+/** The one place that draws what is open over the page, and that it is busy. What had the keyboard gets it back after. */
+export function OpenDialog(props: Props) {
+  const { busy, state: { dialog } } = props, help = dialog.kind === 'help'
+  useGivenBack(!!busy || dialog.kind !== 'none')
+  useLayoutEffect(() => { if (help) give(document.querySelector('.helpcard button')) }, [help])      // it stands beside the canvas, which can be used meanwhile
+  return <>{busy && <Busy what={busy} />}{opened(props)}</>
+}
+
+/** The open dialog. Each closes by `state.close`, whatever it was opened by. */
+function opened({ state: { dialog, open, close: shut }, busy, say, store, engine, library, fixes, opening, saving, releasing, viewing, added }: Props): ReactNode {
   const { doc } = store, close = () => shut()
   /** What a dialog worked out goes in as one step, if the design is as it was when it started. */
   const put = (otherwise: string, after?: () => void) => (from: ReturnType<typeof store.ticket>, next: typeof doc, note: string) => {

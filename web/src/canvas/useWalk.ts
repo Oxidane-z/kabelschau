@@ -5,6 +5,7 @@ import { toInspector } from '../session/focus'
 import { placeOn } from '../session/view'
 import { type Shown, type Spot, type Thing, among, changeSaid, inSight, keyHint, keyOn, nameOf, settled, spotOf, walk } from './Keyboard'
 import type { CanvasProps, Target } from './types'
+import type { Sel } from '../doc'
 
 type Uses = Pick<CanvasProps, 'doc' | 'report' | 'sel' | 'multi' | 'unscaled' | 'view' | 'onMenu' | 'run' | 'show'> & { svg: RefObject<SVGSVGElement | null> }
 interface Now {
@@ -30,10 +31,11 @@ export function useWalk({ svg, doc, report, sel, multi, unscaled, view, onMenu, 
   /** What the arrow keys move, in words: '' for nothing, as in True length. */
   const moves = unscaled ? '' : group.length > 1 ? `${group.length} items` : group[0] ?? ''
 
-  /** Where one is: on what is selected, if that is something else than where one was. */
+  const seen = useRef<Sel>(null)                             // what was selected while the keyboard was here last
+  /** Where one is: where one was, or on what was selected since by something else than the keys here. */
   const here = (): Spot | null => {
-    const { at, nth } = kept.current
-    return settled(doc, sel && !(at && isSel(at.thing)) ? spotOf(doc, sel) ?? at : at, nth)
+    const { at, nth, on } = kept.current, since = !on && sel && !(at && isSel(at.thing)) && !(seen.current && isSel(seen.current))
+    return settled(doc, since ? spotOf(doc, sel) ?? at : at, nth)
   }
   const go = (at: Spot | null, more: Partial<Now> = {}) => put({ at, nth: at ? among(doc, at).nth : 0, on: true, picked: !!at && isSel(at.thing), ...more })
 
@@ -94,12 +96,13 @@ export function useWalk({ svg, doc, report, sel, multi, unscaled, view, onMenu, 
   }
 
   // one goes with what is selected by something else than the keys here: a copy that was made, a problem gone to
-  useLayoutEffect(() => { if (kept.current.on && sel && !isSel(kept.current.at?.thing ?? sel)) go(here()) }, [sel])
+  useLayoutEffect(() => { if (kept.current.on && sel && !isSel(kept.current.at?.thing ?? sel)) go(spotOf(doc, sel)) }, [sel])
   // what changed under the keyboard is said, once. The line is written here and not drawn, so nothing is drawn for it
   const last = useRef<Shown>({ doc, sel, multi })
   useLayoutEffect(() => {
     const was = last.current, said = now.on && !quiet.current ? changeSaid(was, { doc, sel, multi }) : ''
     last.current = { doc, sel, multi }
+    if (now.on) seen.current = sel
     quiet.current = false
     if (live.current && (said || !now.on)) live.current.textContent = said
   }, [doc, sel, multi, now.on])
@@ -115,5 +118,5 @@ export function useWalk({ svg, doc, report, sel, multi, unscaled, view, onMenu, 
 
   const at = now.on ? settled(doc, now.at, now.nth) : null
   const label = useMemo(() => (at ? nameOf(doc, report, at.thing) + (now.picked ? ', selected' : '') : ''), [at?.thing.kind, at?.thing.id, now, doc, report])
-  return { at, walking: now.on, label, hint: keyHint(moves), live, on: { onKeyDown, onFocus, onBlur: stop, onPointerDownCapture: () => { opened.current = null; stop() }, onContextMenuCapture } }
+  return { at, walking: now.on, label, hint: keyHint(moves), live, on: { onKeyDown, onFocus, onBlur: stop, onPointerDownCapture: () => { opened.current = seen.current = null; stop() }, onContextMenuCapture } }
 }

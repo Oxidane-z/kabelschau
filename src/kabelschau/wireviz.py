@@ -812,7 +812,8 @@ class _Reader:
                         w["color"] = colour
                     w.update(gauge)
                 route = [x for x in (out.get(ca), trunk, out.get(cb)) if x]
-                w.update({"cable": designator, "via": route, "core": core})
+                # a bundle is no cable to buy: its wires are grouped by the name of their run
+                w.update({"cable": trunk if c["bundle"] else designator, "via": route, "core": core})
                 if core != "s":
                     if core <= len(c["wirelabels"]) and _text(c["wirelabels"][core - 1]):
                         w["label"] = _text(c["wirelabels"][core - 1])
@@ -987,7 +988,10 @@ def import_wireviz(text: str, name: str = "harness") -> dict:
         from .design import Design
         d = Design(doc)
         for issue in d.errors:
-            if issue.code in _OPENS_WITH:
+            if issue.item is not None:                  # a rule found it: the file is read right, what it joins is wrong
+                r.warn(issue.code, issue.where, "The design opens with an error to resolve before it is made: %s" % issue.message,
+                       [issue.where])
+            elif issue.code in _OPENS_WITH:
                 r.warn(issue.code, issue.where, "The design opens with an error to resolve before its bill of "
                        "materials is used: %s." % issue.message, [issue.where])
             else:

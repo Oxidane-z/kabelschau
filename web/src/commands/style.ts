@@ -81,7 +81,7 @@ const set: Edit<{ id: string } & Given> = {
 }
 
 const names: Edit<{ id: string; pins: string[] | null }> = {
-  id: 'style.pin_names', title: 'Name the pins of a model', kind: 'edit',
+  id: 'style.pin-names', title: 'Name the pins of a model', kind: 'edit',
   args: { type: 'object', required: ['id', 'pins'], additionalProperties: false, description: 'Names the pins of a model as its housing does, such as T, R, S. What is on a pin stays on its cavity: J1.1 and J1.T are then the same pin.',
     properties: { id: MODEL, pins: { type: ['array', 'null'], items: { type: 'string' }, description: 'the names, pin 1 first; an empty one goes by its number. null for all by number' } } },
   run: ({ doc }, a) => {
@@ -135,7 +135,7 @@ const take: Edit<{ catalogue?: string; style?: Style; keep_names?: boolean; acce
 }
 
 const figures: Edit<Record<string, never>, { styles: string[] }> = {
-  id: 'style.catalogue_figures', title: "Take the catalogue's figures", kind: 'edit',
+  id: 'style.catalogue-figures', title: "Take the catalogue's figures", kind: 'edit',
   args: { type: 'object', additionalProperties: false, properties: {},
     description: 'Takes the wire sizes, insulation diameters and strip lengths of the terminals of every model from the catalogue, where it has the model and says otherwise. Which terminals are listed stays. value.styles are the models changed.' },
   run: ({ doc }) => {
@@ -145,4 +145,4 @@ const figures: Edit<Record<string, never>, { styles: string[] }> = {
   },
 }
 
-export const style = { 'style.add': add, 'style.set': set, 'style.pin_names': names, 'style.delete': del, 'style.take': take, 'style.catalogue_figures': figures }
+export const style = { 'style.add': add, 'style.set': set, 'style.pin-names': names, 'style.delete': del, 'style.take': take, 'style.catalogue-figures': figures }

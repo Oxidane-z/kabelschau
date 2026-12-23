@@ -52,9 +52,9 @@ describe('what an edit makes', () => {
     ['segment.set', { id: 'S1', covering: 'braid', bend_radius_mm: 5, status: 'crimped' }], ['segment.fold', { id: 'S1' }], ['splice.add', { at: 'J2', label: 'x' }], ['splice.delete', { id: 'SP1' }],
     ['loose.add', { from: 'J3.2', at: { x: 1, y: 2 } }], ['loose.set', { id: 'LE1', finish: 'tinned', strip_mm: 3 }], ['loose.join', { id: 'LE1', to: 'J2.3' }], ['loose.delete', { id: 'LE1' }],
     ['wire.add', { from: 'J1.2', to: 'J3.2', mm2: 0.5 }], ['wire.detach', { id: 'W1', end: 'to' }], ['wire.pair', { id: 'W1', with: 'W2' }], ['wire.delete', { id: 'W1' }], ['wires.set', { where: { all: true }, mm2: 0.5, color: 'BK' }],
-    ['label.add', { where: 'S1' }], ['label.wire_ends', {}], ['mate.set', { from: 'J1', to: 'J3' }], ['pin.declare', { pin: 'J1.1', role: 'supply-out', volts: 5, pull_up: { volts: 5 } }],
-    ['style.add', { terminals: [{ part: 'T', awg: [22, 26], od_mm: [0, 1] }] }], ['style.pin_names', { id: 'cs1', pins: ['A', 'B', 'C', 'D'] }], ['style.take', { catalogue: '503764-0201' }],
-    ['wire.figures', { id: 'W1', od_mm: 1.2, ohm_per_m: 0.05 }], ['load.add', { supply: ['J1.1', 'J2.1'], return: ['J2.2', 'J1.2'], amps: 1 }], ['part.give', { kind: 'covering', ids: ['S1'], part: 'X' }], ['finished_cable.add', { ends: ['J1', 'J2'], part: 'F', length_mm: 300 }],
+    ['label.add', { where: 'S1' }], ['label.wire-ends', {}], ['mate.set', { from: 'J1', to: 'J3' }], ['pin.declare', { pin: 'J1.1', role: 'supply-out', volts: 5, pull_up: { volts: 5 } }],
+    ['style.add', { terminals: [{ part: 'T', awg: [22, 26], od_mm: [0, 1] }] }], ['style.pin-names', { id: 'cs1', pins: ['A', 'B', 'C', 'D'] }], ['style.take', { catalogue: '503764-0201' }],
+    ['wire.figures', { id: 'W1', od_mm: 1.2, ohm_per_m: 0.05 }], ['load.add', { supply: ['J1.1', 'J2.1'], return: ['J2.2', 'J1.2'], amps: 1 }], ['part.give', { kind: 'covering', ids: ['S1'], part: 'X' }], ['finished.add', { ends: ['J1', 'J2'], part: 'F', length_mm: 300 }],
   ])('%s leaves no error that was not there', async (id, args) => {
     const r = await did(doc, id, args)
     expect(r.same).toBe(false)

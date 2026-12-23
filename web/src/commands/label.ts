@@ -34,7 +34,7 @@ const set: Edit<{ id: string; text?: string } & Said> = {
   run: ({ doc }, { id: label, ...given }) => missing(doc, 'label', label) ?? done(doc, patchLabel(doc, label, kept(given))),
 }
 const all: Edit<{ wires?: string[] }, { labels: string[] }> = {
-  id: 'label.wire_ends', title: 'Label the wire ends', kind: 'edit',
+  id: 'label.wire-ends', title: 'Label the wire ends', kind: 'edit',
   args: { type: 'object', additionalProperties: false, description: 'Adds a label to each end of the wires that has none yet, with the wire and the pin it goes to. value.labels are those added.', properties: { wires: ids('the wires, as W1; all of the design if not given') } },
   run: ({ doc }, a) => {
     const none = missing(doc, 'wire', ...a.wires ?? [])
@@ -51,4 +51,4 @@ const del: Edit<{ id: string }> = {
   run: ({ doc }, a) => missing(doc, 'label', a.id) ?? done(doc, removeLabel(doc, a.id)),
 }
 
-export const label = { 'label.add': add, 'label.set': set, 'label.wire_ends': all, 'label.delete': del }
+export const label = { 'label.add': add, 'label.set': set, 'label.wire-ends': all, 'label.delete': del }

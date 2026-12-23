@@ -43,7 +43,7 @@ const shield: Edit<{ id: string; on: boolean; accept_loss?: boolean }> = {
 }
 
 const end: Edit<{ id: string; at: string; on?: string; insulated?: true; not_given?: true; terminal?: string | null }, { wire: string }> = {
-  id: 'cable.shield_end', title: 'Say what a shield does at one end', kind: 'edit',
+  id: 'cable.shield-end', title: 'Say what a shield does at one end', kind: 'edit',
   args: {
     type: 'object', required: ['id', 'at'], minProperties: 3, additionalProperties: false,
     description: 'Says what the shield of a cable does where the cable ends: on a pin or splice, insulated and left floating, or not given. A shield that is on a pin at both ends is a wire of the cable (core s): with the second end that wire is made, and value.wire is its id.',
@@ -86,4 +86,4 @@ const end: Edit<{ id: string; at: string; on?: string; insulated?: true; not_giv
   },
 }
 
-export const cable = { 'cable.set': set, 'cable.shield': shield, 'cable.shield_end': end }
+export const cable = { 'cable.set': set, 'cable.shield': shield, 'cable.shield-end': end }

@@ -97,7 +97,7 @@ const list: Command<Record<string, never>, { connectors: Candidate[] }> = {
   run: async ({ doc, engine }) => ({ ok: true, value: { connectors: await engine!.task<Candidate[]>('soldered', { action: 'list', doc: asFile(doc) }) } }),
 }
 const solder: Command<{ connectors: string[]; accept_loss?: boolean }, { converted: Soldered['converted'] }> = {
-  id: 'loose.from_connectors', title: 'Make connectors soldered wire ends', kind: 'engine',
+  id: 'loose.from-connectors', title: 'Make connectors soldered wire ends', kind: 'engine',
   args: {
     type: 'object', required: ['connectors'], additionalProperties: false,
     description: 'Makes connectors with one pin into what they stand for: each becomes a node of the same id, and each wire on it a loose end that is soldered there. They are no longer bought. Runs, routes and lengths stay. value.converted has the loose ends of each.',
@@ -121,5 +121,5 @@ export const splice = {
   'splice.add': add, 'splice.set': set, 'splice.delete': deletes('splice', 'splice.delete', 'Delete splice', 'the splice, as SP1', 'Deletes a splice with the wires on it.'),
   'loose.add': leave, 'loose.set': finish, 'loose.join': join,
   'loose.delete': deletes('loose', 'loose.delete', 'Delete with its wire', 'the loose end, as LE1', 'Deletes a loose end with the wire that ends there, which would otherwise end nowhere.'),
-  'loose.candidates': list, 'loose.from_connectors': solder,
+  'loose.candidates': list, 'loose.from-connectors': solder,
 }

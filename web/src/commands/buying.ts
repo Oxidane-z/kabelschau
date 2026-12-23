@@ -24,19 +24,19 @@ const ENDS = ids('two or more places: connectors on it (J1), or nodes where it e
 interface Said { maker?: string | null; part?: string | null; length_mm?: number | null }
 const SAID = { maker: text('who makes it'), part: text('its part number'), length_mm: number('the length it is ordered in, in mm', { exclusiveMinimum: 0 }) }
 const add: Edit<{ ends: string[] } & Said, { finished_cable: string }> = {
-  id: 'finished_cable.add', title: 'Say that a cable is bought finished', kind: 'edit',
+  id: 'finished.add', title: 'Say that a cable is bought finished', kind: 'edit',
   args: { type: 'object', required: ['ends'], additionalProperties: false, description: 'Says that connectors and what is between them come as one cable, bought ready-made: they are one thing to order, and nothing of it is cut or crimped here. value.finished_cable is its id.', properties: { ends: ENDS, ...SAID } },
   run: ({ doc }, { ends, ...given }) => { const r = addFinished(doc, { ends, ...values(given) }); return answer(doc, r, r.ok ? { finished_cable: r.id! } : undefined) },
 }
 const set: Edit<{ id: string; ends?: string[] } & Said> = {
-  id: 'finished_cable.set', title: 'Change a finished cable', kind: 'edit',
+  id: 'finished.set', title: 'Change a finished cable', kind: 'edit',
   args: { type: 'object', required: ['id'], minProperties: 2, additionalProperties: false, description: 'Changes what is given of one finished cable and leaves the rest. null takes a value away.', properties: { id: id('the finished cable, as FC1'), ends: ENDS, ...SAID } },
   run: ({ doc }, { id: cable, ...given }) => answer(doc, setFinished(doc, cable, values(given))),
 }
 const del: Edit<{ id: string }> = {
-  id: 'finished_cable.delete', title: 'Made here, not bought finished', kind: 'edit', destructive: true,
+  id: 'finished.delete', title: 'Made here, not bought finished', kind: 'edit', destructive: true,
   args: { type: 'object', required: ['id'], additionalProperties: false, description: 'Says that a cable is made here after all. Its connectors and wires stay, and each is bought and cut on its own. Its maker, part number and length go.', properties: { id: id('the finished cable, as FC1') } },
   run: ({ doc }, a) => answer(doc, removeFinished(doc, a.id)),
 }
 
-export const buying = { 'part.give': give, 'finished_cable.add': add, 'finished_cable.set': set, 'finished_cable.delete': del }
+export const buying = { 'part.give': give, 'finished.add': add, 'finished.set': set, 'finished.delete': del }

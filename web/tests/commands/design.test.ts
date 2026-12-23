@@ -36,35 +36,35 @@ describe('wires beside their run', () => {
   const beside = harness({ topology: { nodes: [], segments: [{ id: 'S1', between: ['J1', 'J2'], length_mm: 100 }, { id: 'S2', between: ['J1', 'J2'], length_mm: 300 }, { id: 'S3', between: ['J2', 'J3'], length_mm: 50 }] },
     splices: [], loose_ends: [], labels: [], wires: [{ id: 'W1', from: 'J1.1', to: 'J2.1', cable: 'S2' }, { id: 'W2', from: 'J1.2', to: 'J2.2', cable: 'S1' }] })
   it('are listed, and sent along it', async () => {
-    const list = await did(beside, 'design.route_fixes', {}, { engine })
+    const list = await did(beside, 'design.route-fixes', {}, { engine })
     expect(list.same).toBe(true)
     expect(list.value).toEqual({ fixes: [{ run: 'S2', wires: ['W1'], current: ['S1'], currentMm: 100, runMm: 300 }] })
-    const r = await did(beside, 'design.fix_routes', { runs: ['S2'] }, { engine })
+    const r = await did(beside, 'design.fix-routes', { runs: ['S2'] }, { engine })
     expect([r.value, wireOf(r.doc, 'W1').via, wireOf(r.doc, 'W2').via, r.notes]).toEqual([{ wires: ['W1'] }, ['S2'], undefined, ['Sent 1 wire along S2.']])
     expect(real.report(r.doc).routes.W1).toEqual(['S2'])
-    expect((await did(r.doc, 'design.route_fixes', {}, { engine })).value).toEqual({ fixes: [] })
+    expect((await did(r.doc, 'design.route-fixes', {}, { engine })).value).toEqual({ fixes: [] })
   })
-  refuses('design.fix_routes', beside, [['a run that has none beside it', { runs: ['S1'] }, 'not-found', 'S1']], () => ({ engine }))
-  refuses('design.fix_routes', doc, [['a design where none is', {}, 'no-match']], () => ({ engine }))
-  refuses('design.fix_routes', beside, [['without the engine', {}, 'no-engine']])
-  refuses('design.route_fixes', beside, [['without the engine', {}, 'no-engine']])
+  refuses('design.fix-routes', beside, [['a run that has none beside it', { runs: ['S1'] }, 'not-found', 'S1']], () => ({ engine }))
+  refuses('design.fix-routes', doc, [['a design where none is', {}, 'no-match']], () => ({ engine }))
+  refuses('design.fix-routes', beside, [['without the engine', {}, 'no-engine']])
+  refuses('design.route-fixes', beside, [['without the engine', {}, 'no-engine']])
 })
 
 describe('what was kept and not used', () => {
   const kept = freeze(normalize({ kabelschau: 4, name: 'x', styles: [], connectors: [{ id: 'J1', pincount: 2 }], topology: { nodes: [], segments: [] }, splices: [], loose_ends: [{ id: 'LE1' }], wires: [], loads: ['J1.1', { amps: 2 }] }))
   it('is removed one by one', async () => {
     expect(setAside(kept).map(x => x.where)).toEqual(['loose_ends[0]', 'loads[0]'])
-    expect(setAside((await did(kept, 'design.remove_unread', { where: 'loads[0]' })).doc).map(x => x.where)).toEqual(['loose_ends[0]'])
+    expect(setAside((await did(kept, 'design.remove-unread', { where: 'loads[0]' })).doc).map(x => x.where)).toEqual(['loose_ends[0]'])
   })
   const twice = freeze(normalize({ kabelschau: 2, name: 'x', styles: [], connectors: [{ id: 'J1', pincount: 2, pos: 'left' }, { id: 'J1', pincount: 2, pos: 'right' }], topology: { nodes: [], segments: [] }, splices: [], wires: [] }))
   it('is told apart by what stands there', async () => {
     const [a, b] = setAside(twice)
     expect(a.where).toBe(b.where)
-    expect(setAside((await did(twice, 'design.remove_unread', { where: a.where, says: b.says })).doc).map(x => x.says)).toEqual([a.says])
+    expect(setAside((await did(twice, 'design.remove-unread', { where: a.where, says: b.says })).doc).map(x => x.says)).toEqual([a.says])
   })
-  refuses('design.remove_unread', kept, [['a place where nothing is kept', { where: 'wires[0]' }, 'not-found', 'wires[0]']])
-  refuses('design.remove_unread', doc, [['a design that has none', { where: 'wires[0]' }, 'not-found', 'wires[0]']])
-  refuses('design.remove_unread', twice, [['to choose between two', { where: setAside(twice)[0].where }, 'ambiguous', setAside(twice)[0].where]])
+  refuses('design.remove-unread', kept, [['a place where nothing is kept', { where: 'wires[0]' }, 'not-found', 'wires[0]']])
+  refuses('design.remove-unread', doc, [['a design that has none', { where: 'wires[0]' }, 'not-found', 'wires[0]']])
+  refuses('design.remove-unread', twice, [['to choose between two', { where: setAside(twice)[0].where }, 'ambiguous', setAside(twice)[0].where]])
 })
 
 const PNG = 'data:image/png;base64,AAAA'
@@ -89,11 +89,11 @@ describe('a model', () => {
   })
   it('names its pins, and what is on them stays on its cavity', async () => {
     const used = harness({ connectors: [{ id: 'J1', style: 'cs1' }, ...doc.connectors.slice(1)] })
-    const r = await did(used, 'style.pin_names', { id: 'cs1', pins: ['T', ' R ', 'S', 'N'] })
+    const r = await did(used, 'style.pin-names', { id: 'cs1', pins: ['T', ' R ', 'S', 'N'] })
     const lettered = { ...r.doc, wires: r.doc.wires.map(w => ({ ...w, from: pinKey(r.doc, w.from) })) }
     expect(lettered.wires.map(w => w.from)).toEqual(['J1.T', 'J1.R', 'J1.S', 'J1.N', 'SP1'])
     expect(model(r.doc, 'cs1').pins).toEqual(['T', 'R', 'S', 'N'])
-    const back = await did(lettered, 'style.pin_names', { id: 'cs1', pins: null })
+    const back = await did(lettered, 'style.pin-names', { id: 'cs1', pins: null })
     expect(back.doc.wires).toEqual(used.wires)
     expect(model(back.doc, 'cs1')).not.toHaveProperty('pins')
     // a mark by the name of the pin
@@ -108,7 +108,7 @@ describe('a model', () => {
     ['a picture by its address', { id: 'cs1', picture: { data: 'https://example.com/x.png', width: 1, height: 1 } }, 'bad-arguments', 'picture.data'], ['a picture that is too big', { id: 'cs1', picture: { data: PNG, width: 641, height: 1 } }, 'bad-arguments', 'picture'],
     ['a mark on a pin it does not have', { id: 'cs1', picture: { data: PNG, width: 1, height: 1 }, pin_marks: { 5: { x: 0, y: 0 } } }, 'not-found', 'pin_marks.5'], ['a mark beside the picture', { id: 'cs1', picture: { data: PNG, width: 1, height: 1 }, pin_marks: { 1: { x: 1.1, y: 0 } } }, 'bad-arguments', 'pin_marks.1'],
   ])
-  refuses('style.pin_names', doc, [['one that is not there', { id: 'cs9', pins: null }, 'not-found', 'cs9'], ['one name for two pins', { id: 'cs1', pins: ['A', 'A', 'B', 'C'] }, 'bad-pins', 'pins']])
+  refuses('style.pin-names', doc, [['one that is not there', { id: 'cs9', pins: null }, 'not-found', 'cs9'], ['one name for two pins', { id: 'cs1', pins: ['A', 'A', 'B', 'C'] }, 'bad-pins', 'pins']])
   refuses('style.delete', harness({ connectors: [{ id: 'J1', style: 'cs1' }, ...doc.connectors.slice(1)] }), [['one that is in use', { id: 'cs1' }, 'in-use', 'cs1'], ['one that is not there', { id: 'cs9' }, 'not-found', 'cs9']])
 })
 
@@ -135,12 +135,12 @@ describe('the library', () => {
   })
   it('gives its figures for the terminals', async () => {
     const lacking = { ...doc, styles: [{ id: 'x', maker: pico.maker, part: pico.part, pincount: 2, terminals: [{ part: pico.terminals![0].part }] }, ...doc.styles] }
-    const r = await did(lacking, 'style.catalogue_figures', {})
+    const r = await did(lacking, 'style.catalogue-figures', {})
     expect(r.value).toEqual({ styles: ['x'] })
     expect(model(r.doc, 'x').terminals).toEqual(pico.terminals)
-    expect(await did(r.doc, 'style.catalogue_figures', {})).toMatchObject({ same: true, value: { styles: [] } })
+    expect(await did(r.doc, 'style.catalogue-figures', {})).toMatchObject({ same: true, value: { styles: [] } })
   })
-  refuses('style.catalogue_figures', doc, [['what it does not know', { id: 'cs1' }, 'bad-arguments', 'id']])
+  refuses('style.catalogue-figures', doc, [['what it does not know', { id: 'cs1' }, 'bad-arguments', 'id']])
   refuses('style.take', doc, [
     ['a part number it does not have', { catalogue: '503764' }, 'not-found', '503764'], ['a blank one', { catalogue: ' ' }, 'not-found'], ['neither', {}, 'bad-arguments', 'catalogue'], ['both', { catalogue: 'x', style: { id: 'x' } }, 'bad-arguments', 'style'],
     ['to replace a copy that differs unasked', { style: { id: 'cs1', pincount: 9 } }, 'would-lose', 'accept_loss']])
@@ -161,7 +161,7 @@ describe('what the calculations start from', () => {
   })
   it('is shared with the wires of its size that have none', async () => {
     const some = harness({ wires: [{ id: 'W1', from: 'J1.1', to: 'J2.1', awg: 22, od_mm: 1.6 }, { id: 'W2', from: 'J1.2', to: 'J2.2', awg: 22 }, { id: 'W3', from: 'J1.3', to: 'J2.3', awg: 22, od_mm: 1.3 }, { id: 'W4', from: 'J1.4', to: 'J2.4', awg: 24 }], labels: [], loose_ends: [] })
-    const r = await did(some, 'wire.share_figures', { id: 'W1' })
+    const r = await did(some, 'wire.share-figures', { id: 'W1' })
     expect([r.value, r.doc.wires.map(w => w.od_mm), r.notes]).toEqual([{ wires: ['W2'] }, [1.6, 1.6, 1.3, undefined], ['Gave 1 more AWG 22 wire these figures, where they had none.']])
   })
   it('is a current through four pins', async () => {
@@ -174,7 +174,7 @@ describe('what the calculations start from', () => {
   refuses('wire.figures', cored, [['a wire that is not there', { id: 'W9', od_mm: 1 }, 'not-found', 'W9'], ['a figure of 0', { id: 'W3', od_mm: 0 }, 'bad-arguments', 'od_mm'], ['of a core what is that of its cable', { id: 'W1', g_per_m: 4 }, 'is-core', 'g_per_m']])
   refuses('wire.figures', { ...cored, wires: cored.wires.map(w => (w.id === 'W1' ? { ...w, core: 's' } : w)) }, [['the diameter of a shield', { id: 'W1', od_mm: 1 }, 'is-core', 'od_mm']])
   refuses('cable.figures', cored, [['one no wire is in', { id: 'C9', od_mm: 1 }, 'not-found', 'C9']])
-  refuses('wire.share_figures', cored, [['a wire that is not there', { id: 'W9' }, 'not-found', 'W9'], ['a core', { id: 'W1' }, 'is-core', 'W1'], ['one that has nothing the others lack', { id: 'W3' }, 'no-match', 'W3']])
+  refuses('wire.share-figures', cored, [['a wire that is not there', { id: 'W9' }, 'not-found', 'W9'], ['a core', { id: 'W1' }, 'is-core', 'W1'], ['one that has nothing the others lack', { id: 'W3' }, 'no-match', 'W3']])
   const loaded: Doc = { ...doc, loads: [{ id: 'LD1', supply: ['J1.1', 'J2.1'], return: ['J2.2', 'J1.2'] }] }
   refuses('load.add', doc, [['three places', { supply: ['J1.1', 'J2.1', 'J3.1'], return: ['J2.2', 'J1.2'] }, 'bad-arguments', 'supply'], ['a pin that is not there', { supply: ['J1.9', 'J2.1'], return: ['J2.2', 'J1.2'] }, 'not-found', 'J1.9'],
     ['a pin without a wire', { supply: ['J1.1', 'J2.4'], return: ['J2.2', 'J1.2'] }, 'not-wired', 'supply'], ['a splice', { supply: ['J1.1', 'J2.1'], return: ['SP1', 'J1.2'] }, 'not-wired', 'return'], ['a leg back to where it starts', { supply: ['J1.1', 'J1.01'], return: ['J2.2', 'J1.2'] }, 'same-place', 'supply'],
@@ -190,19 +190,19 @@ describe('what is bought', () => {
     expect(wireOf((await did(r.doc, 'part.give', { kind: 'wire', ids: ['W1'], maker: null })).doc, 'W1')).toEqual({ ...wireOf(doc, 'W1'), part: 'P-1' })
   })
   it('is a finished cable, with its ends', async () => {
-    const r = await did(doc, 'finished_cable.add', { ends: ['J1', 'J2'], part: 'FC-9', length_mm: 300 })
+    const r = await did(doc, 'finished.add', { ends: ['J1', 'J2'], part: 'FC-9', length_mm: 300 })
     expect([r.value, r.doc.finished_cables]).toEqual([{ finished_cable: 'FC1' }, [{ id: 'FC1', ends: ['J1', 'J2'], part: 'FC-9', length_mm: 300 }]])
-    const set = await did(r.doc, 'finished_cable.set', { id: 'FC1', ends: ['J1', 'B1'], length_mm: null })
+    const set = await did(r.doc, 'finished.set', { id: 'FC1', ends: ['J1', 'B1'], length_mm: null })
     expect(set.doc.finished_cables).toEqual([{ id: 'FC1', ends: ['J1', 'B1'], part: 'FC-9' }])
-    const none = await did(set.doc, 'finished_cable.delete', { id: 'FC1' })
+    const none = await did(set.doc, 'finished.delete', { id: 'FC1' })
     expect(none.doc).toEqual({ ...(removeFinished(set.doc, 'FC1') as { doc: Doc }).doc, last: { FC: 1 } })      // its number is not given again
-    expect((await did(none.doc, 'finished_cable.add', { ends: ['J1', 'J2'] })).value).toEqual({ finished_cable: 'FC2' })
+    expect((await did(none.doc, 'finished.add', { ends: ['J1', 'J2'] })).value).toEqual({ finished_cable: 'FC2' })
   })
   const bought = (addFinished(doc, { ends: ['J1', 'J2'] }) as { doc: Doc }).doc
   refuses('part.give', doc, [['one that is not there', { kind: 'wire', ids: ['W9'], part: 'P' }, 'not-found'], ['neither maker nor number', { kind: 'wire', ids: ['W1'] }, 'bad-arguments'], ['a kind there is not', { kind: 'housing', ids: ['J1'], part: 'P' }, 'bad-arguments', 'kind']])
-  refuses('finished_cable.add', bought, [['an end that is not there', { ends: ['J1', 'J9'] }, 'unknown-node'], ['one end', { ends: ['J3'] }, 'bad-finished-cable'], ['a connector that is on another', { ends: ['J2', 'J3'] }, 'bad-finished-cable'], ['no length', { ends: ['J3', 'B1'], length_mm: 0 }, 'bad-arguments', 'length_mm']])
-  refuses('finished_cable.set', bought, [['one that is not there', { id: 'FC9', part: 'x' }, 'not-found'], ['one end', { id: 'FC1', ends: ['J1'] }, 'bad-finished-cable']])
-  refuses('finished_cable.delete', bought, [['one that is not there', { id: 'FC9' }, 'not-found']])
+  refuses('finished.add', bought, [['an end that is not there', { ends: ['J1', 'J9'] }, 'unknown-node'], ['one end', { ends: ['J3'] }, 'bad-finished-cable'], ['a connector that is on another', { ends: ['J2', 'J3'] }, 'bad-finished-cable'], ['no length', { ends: ['J3', 'B1'], length_mm: 0 }, 'bad-arguments', 'length_mm']])
+  refuses('finished.set', bought, [['one that is not there', { id: 'FC9', part: 'x' }, 'not-found'], ['one end', { id: 'FC1', ends: ['J1'] }, 'bad-finished-cable']])
+  refuses('finished.delete', bought, [['one that is not there', { id: 'FC9' }, 'not-found']])
 })
 
 // Control for the whole set: help.ts freezes what a command is given, so an edit in place cannot pass unseen.

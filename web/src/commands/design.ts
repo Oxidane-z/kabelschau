@@ -43,14 +43,14 @@ const allowance: Edit<{ per_end_mm?: number | null; percent?: number | null }> =
 
 const fixesOf = async ({ doc, engine }: Context): Promise<RouteFix[]> => routeFixes(doc, await engine!.task<Report>('report', asFile(doc)))
 const routes: Command<Record<string, never>, { fixes: RouteFix[] }> = {
-  id: 'design.route_fixes', title: 'Find wires beside their run', kind: 'engine',
+  id: 'design.route-fixes', title: 'Find wires beside their run', kind: 'engine',
   args: { type: 'object', additionalProperties: false, properties: {},
     description: 'Lists the runs whose wires take another way: wires named after a run (their cable is its id) that are routed by a shorter one beside it. For each: run, wires, current (the segments they take now), currentMm and runMm. Changes nothing.' },
   run: async ctx => ({ ok: true, value: { fixes: await fixesOf(ctx) } }),
 }
 const fix: Command<{ runs?: string[] }, { wires: string[] }> = {
-  id: 'design.fix_routes', title: 'Send wires along their run', kind: 'engine',
-  args: { type: 'object', additionalProperties: false, description: 'Sends the wires that design.route_fixes lists along their own run, by their via. value.wires are those changed.',
+  id: 'design.fix-routes', title: 'Send wires along their run', kind: 'engine',
+  args: { type: 'object', additionalProperties: false, description: 'Sends the wires that design.route-fixes lists along their own run, by their via. value.wires are those changed.',
     properties: { runs: ids('the runs to do it for, as S1; all that are listed if not given') } },
   run: async (ctx, { runs }) => {
     const all = await fixesOf(ctx), known = all.map(f => f.run), other = runs?.find(r => !known.includes(r))
@@ -62,7 +62,7 @@ const fix: Command<{ runs?: string[] }, { wires: string[] }> = {
 }
 
 const drop: Edit<{ where: string; says?: string }> = {
-  id: 'design.remove_unread', title: 'Remove what was kept and not used', kind: 'edit', destructive: true,
+  id: 'design.remove-unread', title: 'Remove what was kept and not used', kind: 'edit', destructive: true,
   args: {
     type: 'object', required: ['where'], additionalProperties: false,
     description: 'Removes one thing the file has that the editor cannot use, and has kept to write it back as it was: a wire with no far end, a field of the wrong kind. It is then gone from the file too.',
@@ -76,4 +76,4 @@ const drop: Edit<{ where: string; says?: string }> = {
   },
 }
 
-export const design = { 'design.rename': rename, 'design.set': meta, 'design.allowance': allowance, 'design.route_fixes': routes, 'design.fix_routes': fix, 'design.remove_unread': drop }
+export const design = { 'design.rename': rename, 'design.set': meta, 'design.allowance': allowance, 'design.route-fixes': routes, 'design.fix-routes': fix, 'design.remove-unread': drop }

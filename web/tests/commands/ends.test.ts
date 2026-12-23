@@ -62,7 +62,7 @@ describe('connectors that are soldered ends', () => {
   const one = harness({ connectors: [...doc.connectors, { id: 'CELL', pincount: 1, label: 'cell 1 +', pos: [900, 0] }], wires: [...doc.wires, { id: 'W9', from: 'J1.1', to: 'CELL.1' }] })
   it('are listed, and made so', async () => {
     expect((await did(one, 'loose.candidates', {}, { engine })).value.connectors).toMatchObject([{ connector: 'CELL', wires: ['W9'], blocked: '' }])
-    const r = await did({ ...one, last: { W: 40 } }, 'loose.from_connectors', { connectors: ['CELL'] }, { engine })
+    const r = await did({ ...one, last: { W: 40 } }, 'loose.from-connectors', { connectors: ['CELL'] }, { engine })
     expect(r.value).toEqual({ converted: [{ connector: 'CELL', loose_ends: ['CELL-1'] }] })
     expect(r.doc.connectors.map(c => c.id)).toEqual(['J1', 'J2', 'J3'])
     expect(r.doc.loose_ends).toContainEqual({ id: 'CELL-1', at: 'CELL', finish: 'soldered', goes_to: 'cell 1 +' })
@@ -70,8 +70,8 @@ describe('connectors that are soldered ends', () => {
   })
   refuses('loose.candidates', one, [['without the engine', {}, 'no-engine']])
   const doubtful = { task: async () => ({ document: null, converted: [], issues: [{ level: 'warning', code: 'confirmation-void', where: 'W9', message: 'The confirmation of W9 no longer holds.' }] }) as never }
-  refuses('loose.from_connectors', one, [['one that has more pins', { connectors: ['J1'] }, 'not-soldered', 'J1'], ['one that is not there', { connectors: ['J9'] }, 'not-found', 'J9']], () => ({ engine }))
-  refuses('loose.from_connectors', one, [['to let a confirmation lapse unasked', { connectors: ['CELL'] }, 'would-lose', 'accept_loss']], () => ({ engine: doubtful }))
+  refuses('loose.from-connectors', one, [['one that has more pins', { connectors: ['J1'] }, 'not-soldered', 'J1'], ['one that is not there', { connectors: ['J9'] }, 'not-found', 'J9']], () => ({ engine }))
+  refuses('loose.from-connectors', one, [['to let a confirmation lapse unasked', { connectors: ['CELL'] }, 'would-lose', 'accept_loss']], () => ({ engine: doubtful }))
 })
 
 describe('a cable', () => {
@@ -86,17 +86,17 @@ describe('a cable', () => {
   })
   it('has a shield that is on a pin, insulated or not given at each end', async () => {
     expect((await did(cabled, 'cable.shield', { id: 'C1', on: true })).doc.cables).toEqual([{ id: 'C1', shield: true }])
-    const on = await did(shielded, 'cable.shield_end', { id: 'C1', at: 'J1', on: 'J1.04', terminal: 'T-1' })
+    const on = await did(shielded, 'cable.shield-end', { id: 'C1', at: 'J1', on: 'J1.04', terminal: 'T-1' })
     expect(on.doc).toEqual(setShieldEnd(shielded, 'C1', 'J1', { on: 'J1.4', terminal: 'T-1' }))
-    expect((await did(on.doc, 'cable.shield_end', { id: 'C1', at: 'J1', on: 'J1.3' })).doc.cables![0].shield_ends).toEqual([{ to: 'J1.3', terminal: 'T-1' }])      // the terminal stays with the end
-    expect((await did(on.doc, 'cable.shield_end', { id: 'C1', at: 'J1', terminal: null })).doc.cables![0].shield_ends).toEqual([{ to: 'J1.4' }])
-    const cut = await did(on.doc, 'cable.shield_end', { id: 'C1', at: 'J2', insulated: true })
+    expect((await did(on.doc, 'cable.shield-end', { id: 'C1', at: 'J1', on: 'J1.3' })).doc.cables![0].shield_ends).toEqual([{ to: 'J1.3', terminal: 'T-1' }])      // the terminal stays with the end
+    expect((await did(on.doc, 'cable.shield-end', { id: 'C1', at: 'J1', terminal: null })).doc.cables![0].shield_ends).toEqual([{ to: 'J1.4' }])
+    const cut = await did(on.doc, 'cable.shield-end', { id: 'C1', at: 'J2', insulated: true })
     expect(cut.doc.cables![0].shield_ends).toEqual([{ to: 'J1.4', terminal: 'T-1' }, { at: 'J2', insulated: true }])
-    expect((await did(cut.doc, 'cable.shield_end', { id: 'C1', at: 'J1', not_given: true })).doc.cables![0].shield_ends).toEqual([{ at: 'J2', insulated: true }])
+    expect((await did(cut.doc, 'cable.shield-end', { id: 'C1', at: 'J1', not_given: true })).doc.cables![0].shield_ends).toEqual([{ at: 'J2', insulated: true }])
   })
   const oneEnd = setShieldEnd(shielded, 'C1', 'J1', { on: 'J1.4' })
   it('has a wire for a shield that is on a pin at both ends', async () => {
-    const r = await did(oneEnd, 'cable.shield_end', { id: 'C1', at: 'J2', on: 'J2.4', terminal: 'T-2' })
+    const r = await did(oneEnd, 'cable.shield-end', { id: 'C1', at: 'J2', on: 'J2.4', terminal: 'T-2' })
     expect(r.value).toEqual({ wire: 'W6' })
     expect(r.doc).toEqual(patchWire(joinShield(oneEnd, 'C1', 'J2', 'J2.4')![0], 'W6', { to_terminal: 'T-2' }))
     expect(wireOf(r.doc, 'W6')).toMatchObject({ from: 'J1.4', to: 'J2.4', cable: 'C1', core: 's' })
@@ -108,9 +108,9 @@ describe('a cable', () => {
   const bought: Doc = { ...shielded, styles: [...doc.styles, { id: 'fc', prebuilt: true, pincount: 2 }], connectors: [...doc.connectors, { id: 'J4', style: 'fc' }], splices: [...doc.splices, { id: 'SP2', at: 'J2' }], loose_ends: [{ id: 'LE1', at: 'B1' }] }
   refuses('cable.set', doc, [['one no wire is in', { id: 'C9', type: 'x' }, 'not-found', 'C9']])
   refuses('cable.shield', oneEnd, [['one no wire is in', { id: 'C9', on: true }, 'not-found', 'C9'], ['to lose its ends unasked', { id: 'C1', on: false }, 'would-lose', 'accept_loss']])
-  refuses('cable.shield_end', cabled, [['a cable that has none', { id: 'C1', at: 'J1', on: 'J1.4' }, 'no-shield', 'C1']])
-  refuses('cable.shield_end', joined, [['one that is a wire', { id: 'C1', at: 'J1', insulated: true }, 'is-wire', 'W6']])
-  refuses('cable.shield_end', bought, [
+  refuses('cable.shield-end', cabled, [['a cable that has none', { id: 'C1', at: 'J1', on: 'J1.4' }, 'no-shield', 'C1']])
+  refuses('cable.shield-end', joined, [['one that is a wire', { id: 'C1', at: 'J1', insulated: true }, 'is-wire', 'W6']])
+  refuses('cable.shield-end', bought, [
     ['a cable that is not there', { id: 'C9', at: 'J1', on: 'J1.4' }, 'not-found', 'C9'], ['an end it does not have', { id: 'C1', at: 'J3', on: 'J3.1' }, 'not-found', 'J3'], ['two things at once', { id: 'C1', at: 'J1', on: 'J1.4', insulated: true }, 'bad-arguments', 'on'],
     ['a terminal where it is insulated', { id: 'C1', at: 'J1', insulated: true, terminal: 'T' }, 'no-pin', 'terminal'], ['a terminal where it is on nothing', { id: 'C1', at: 'J1', terminal: 'T' }, 'no-pin', 'terminal'],
     ['a pin that is not there', { id: 'C1', at: 'J1', on: 'J1.9' }, 'not-found', 'J1.9'], ['a loose end', { id: 'C1', at: 'J1', on: 'LE1' }, 'no-pin', 'LE1'], ['a splice elsewhere', { id: 'C1', at: 'J1', on: 'SP2' }, 'not-beside', 'SP2'],
@@ -127,17 +127,17 @@ describe('a label', () => {
     expect((await did(doc, 'label.delete', { id: 'L1' })).doc.labels!.map(l => l.id)).toEqual(['L2'])
   })
   it('is put on each wire end that has none', async () => {
-    const r = await did(doc, 'label.wire_ends', { wires: ['W1', 'W2'] })
+    const r = await did(doc, 'label.wire-ends', { wires: ['W1', 'W2'] })
     expect(r.value).toEqual({ labels: ['L3', 'L4', 'L5'] })
     expect(r.doc.labels!.slice(2).map(l => l.where)).toEqual(['W1.to', 'W2.from', 'W2.to'])
-    expect((await did(doc, 'label.wire_ends', {})).value.labels).toHaveLength(9)
-    expect(await did(r.doc, 'label.wire_ends', { wires: ['W1'] })).toMatchObject({ same: true, value: { labels: [] } })
+    expect((await did(doc, 'label.wire-ends', {})).value.labels).toHaveLength(9)
+    expect(await did(r.doc, 'label.wire-ends', { wires: ['W1'] })).toMatchObject({ same: true, value: { labels: [] } })
   })
   refuses('label.add', doc, [['a place that is not there', { where: 'W1' }, 'not-found', 'W1'], ['an empty text', { where: 'S1', text: '' }, 'bad-arguments', 'text'], ['a place before the start', { where: 'S1', at_mm: -1 }, 'bad-arguments', 'at_mm']])
   refuses('label.set', doc, [['one that is not there', { id: 'L9', text: 'x' }, 'not-found', 'L9'], ['an empty text', { id: 'L1', text: '' }, 'bad-arguments', 'text']])
   refuses('label.delete', doc, [['one that is not there', { id: 'L9' }, 'not-found', 'L9']])
-  refuses('label.wire_ends', doc, [['a wire that is not there', { wires: ['W9'] }, 'not-found', 'W9']])
-  refuses('label.wire_ends', { ...doc, wires: [] }, [['a design without wires', {}, 'no-match']])
+  refuses('label.wire-ends', doc, [['a wire that is not there', { wires: ['W9'] }, 'not-found', 'W9']])
+  refuses('label.wire-ends', { ...doc, wires: [] }, [['a design without wires', {}, 'no-match']])
 })
 
 describe('a mate', () => {

@@ -33,7 +33,7 @@ const cable: Edit<{ id: string } & Given> = {
   run: ({ doc }, { id: c, ...given }) => has(doc, 'cable', c) || doc.wires.some(w => w.cable === c) ? done(doc, patchCable(doc, c, values(given))) : notFound('cable', c),
 }
 const share: Edit<{ id: string }, { wires: string[] }> = {
-  id: 'wire.share_figures', title: 'Give the other wires of this size its figures', kind: 'edit',
+  id: 'wire.share-figures', title: 'Give the other wires of this size its figures', kind: 'edit',
   args: { type: 'object', required: ['id'], additionalProperties: false, description: 'Copies the figures of a wire to every other single wire of the same size, where it has none. value.wires are those that got some.', properties: { id: id('the wire they are taken from, as W1') } },
   run: ({ doc }, a) => {
     const from = doc.wires.find(w => w.id === a.id), core = from && coreOf(doc, from)
@@ -89,4 +89,4 @@ const del: Edit<{ id: string }> = {
   run: ({ doc }, a) => missing(doc, 'load', a.id) ?? done(doc, removeLoad(doc, a.id)),
 }
 
-export const calculation = { 'wire.figures': wire, 'cable.figures': cable, 'wire.share_figures': share, 'load.add': addOne, 'load.set': set, 'load.delete': del }
+export const calculation = { 'wire.figures': wire, 'cable.figures': cable, 'wire.share-figures': share, 'load.add': addOne, 'load.set': set, 'load.delete': del }

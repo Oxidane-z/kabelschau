@@ -229,7 +229,7 @@ describe('the side panel on the page', () => {
     const shown = (system: SystemGraph) => {
       const at = root.ownerDocument.createElement('div'), none = () => {}
       act(() => createRoot(at).render(createElement(SystemView, { id: 'other', keys: { current: null }, doc: normalize({ kabelschau: 3, name: 'x' }), report: { system } as never, engine: {} as never,
-        focus: null, setFocus: none, live: none, checkpoint: none, run: none as never, harness: none, manufacture: none, addBoard: () => { asked++ } })))
+        focus: null, setFocus: none, run: none as never, harness: none, manufacture: none, addBoard: () => { asked++ } })))
       return at.querySelectorAll('button').find((b: FakeElement) => b.textContent === 'Add a board…')
     }
     act(() => { fire(shown(bare({ A: '', B: '' })), 'click') })

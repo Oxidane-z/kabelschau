@@ -90,7 +90,7 @@ const example: Command<{ example: Example }, Opened> = {
   id: 'project.example', title: 'Load an example', kind: 'file',
   args: args('Opens one of the designs that come with the editor, to look at or to try things on. It takes the place of the open harness if that is empty, and otherwise becomes a new one beside it.',
     { example: { type: 'string', enum: [...EXAMPLES], description: 'demo: a sensor node with 7 connectors, branches, a splice, a shielded pair and a fold; move-iiia: the whole harness of a student satellite, 99 connectors and 54 cables in 7 networks' } }, ['example']),
-  run: async (ctx, { example }) => put(ctx, await exampleDoc(example), {}),
+  run: (ctx, { example }) => { const d = exampleDoc(example); return d instanceof Promise ? d.then(d => put(ctx, d, {})) : put(ctx, d, {}) },
 }
 
 const select: Command<{ id: string }, Opened> = {

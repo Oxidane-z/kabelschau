@@ -42,4 +42,6 @@ def test_a_design_saved_by_0_2_0_opens_with_the_same_cut_list_and_bill_of_materi
         return "" if v is None else " > ".join(v) if isinstance(v, list) else "%g" % v if isinstance(v, float) else str(v)
     assert [{k: text(row[k]) for k in _rows("cutlist.csv")[0]} for row in d.cut_list()] == _rows("cutlist.csv")
     bought = {(r["kind"], r["item"], text(r.get("part")), text(r["qty"]), r["unit"]) for r in d.bom()}
-    assert {(r["kind"], r["item"], r["part"], r["qty"], r["unit"]) for r in _rows("bom.csv")} == bought
+    # 0.2.0 wrote the part number of a terminal, a seal or a plug as its item only
+    part = lambda r: r["part"] or (r["item"] if r["kind"] in ("terminal", "seal", "cavity plug") else "")      # noqa: E731
+    assert {(r["kind"], r["item"], part(r), r["qty"], r["unit"]) for r in _rows("bom.csv")} == bought

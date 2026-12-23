@@ -8,6 +8,7 @@ against it: it is said to be unknown.
 """
 from __future__ import annotations
 
+from .findings import finding, TERMINAL_CHOICE, TERMINAL_CONFLICT, TERMINAL_MISFIT, TERMINAL_UNLISTED
 from .graph import core
 from .names import join
 from .problems import Issue, need
@@ -162,7 +163,7 @@ def _alike(design, pin: str, figure: float) -> str:
 
 def _undecided(wires: dict, pin: str, t: dict) -> list:
     """What a pin needs whose terminal cannot be chosen: the size of each wire in it. A shield has none to give
-    (rules.unfinished does not ask for it either): of shields alone, the terminal is to be named."""
+    (checks.unfinished does not ask for it either): of shields alone, the terminal is to be named."""
     sized = [_size_of(wires[i]) for i in t["wires"] if i in wires and wires[i].get("core") != "s"]
     return sized or [_names_it(wires, pin, t["wires"][0])]
 
@@ -204,21 +205,20 @@ def check(design) -> None:
 
 
 def findings(design) -> list:
-    """What rules.py finds of the terminals, each for a person to settle or to confirm with a reason: one finding for
+    """What the rules find of the terminals, each for a person to settle or to confirm with a reason: one finding for
     all pins of a connector model, in each system network, with the same doubt.
 
     * ``terminal-conflict``: the wires in one pin name different terminals.
     * ``terminal-not-listed``: a wire names one its housing does not list.
     * ``terminal-misfit``: a wire names one that does not take its gauge, or its insulation.
     * ``terminal-choice``: several in the list take the wire, and nothing says which."""
-    from . import rules
     network, groups = {c["id"]: c["network"] or "" for c in core(design)["connectors"]}, {}
     for pin, t in design.pin_terminals().items():
         cid = pin.rsplit(".", 1)[0]
-        for rule, what in ((rules.TERMINAL_CONFLICT, pin if len(set(t["named"].values())) > 1 else None),
-                           (rules.TERMINAL_UNLISTED, t["part"] if "list" in t["refuses"] else None),
-                           (rules.TERMINAL_MISFIT, (t["part"], tuple(t["refuses"])) if t["refuses"] and "list" not in t["refuses"] else None),
-                           (rules.TERMINAL_CHOICE, (tuple(t["choice"]), bool(t["no_od"])) if t["choice"] else None)):
+        for rule, what in ((TERMINAL_CONFLICT, pin if len(set(t["named"].values())) > 1 else None),
+                           (TERMINAL_UNLISTED, t["part"] if "list" in t["refuses"] else None),
+                           (TERMINAL_MISFIT, (t["part"], tuple(t["refuses"])) if t["refuses"] and "list" not in t["refuses"] else None),
+                           (TERMINAL_CHOICE, (tuple(t["choice"]), bool(t["no_od"])) if t["choice"] else None)):
             if what:
                 groups.setdefault((rule, network[cid], str(design.connectors[cid].get("style")), what), []).append((pin, t))
     out, real = [], {w["id"]: w for w in design.wires}
@@ -228,20 +228,20 @@ def findings(design) -> list:
         sizes = [s for _, r in at for s in r["sizes"]]
         there = join(pins, 8)
         # a terminal named that does not fit is to be named anew, by the wires that name it
-        needs = [_names_it(real, p, i) for p, r in at for i, name in r["named"].items() if name == part.strip() or rule == rules.TERMINAL_CONFLICT]
+        needs = [_names_it(real, p, i) for p, r in at for i, name in r["named"].items() if name == part.strip() or rule == TERMINAL_CONFLICT]
         subject = {"housing": housing, "terminal": part, "takes": t["takes"], "pins": sorted([p, sorted(r["sizes"], key=str)] for p, r in at)}
-        if rule == rules.TERMINAL_CONFLICT:
+        if rule == TERMINAL_CONFLICT:
             subject["named"] = sorted(t["named"].items())
             by_part: dict = {}
             for wire, name in t["named"].items():
                 by_part.setdefault(name, []).append(wire)
             message = "A pin takes one terminal, and the wires in %s name different ones: %s. The lists have %s. Name the same for each, or " \
                 "confirm that it is that one." % (pin, join(["%s (%s)" % (name, ", ".join(ws)) for name, ws in by_part.items()]), part)
-        elif rule == rules.TERMINAL_UNLISTED:
+        elif rule == TERMINAL_UNLISTED:
             subject["listed"] = sorted(t["offered"])
             message = "%s, named for %s, is not a terminal that %s lists (%s)%s Correct it, add it to the connector model, or confirm why it " \
                 "is right." % (part, there, housing, ", ".join(dict.fromkeys(t["offered"])), meant(part, t["offered"]) or ".")
-        elif rule == rules.TERMINAL_MISFIT:
+        elif rule == TERMINAL_MISFIT:
             subject["refuses"] = t["refuses"]
             said = []
             if "gauge" in t["refuses"]:
@@ -263,7 +263,7 @@ def findings(design) -> list:
                                  "Give the insulation diameter (od_mm) of %s, or name the terminal" % join(lacking, 8)
                                  if helps else "Name the terminal", part)
         wires = [w for w in dict.fromkeys(w for _, r in at for w in r["wires"]) if w in real]
-        found = rules._finding(rule, pin, message, wires, pins + wires, [{"basis": "terminal", "pins": pins, "terminal": part, "housing": housing}],
+        found = finding(rule, pin, message, wires, pins + wires, [{"basis": "terminal", "pins": pins, "terminal": part, "housing": housing}],
                                subject)
         out.append(dict(found, needs=needs))
     return out

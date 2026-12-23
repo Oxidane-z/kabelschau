@@ -30,7 +30,7 @@ class Issue:
 
     @property
     def blocks(self) -> bool:
-        """Whether it keeps the design from being made, as rules.release says it: an error in the design itself, or
+        """Whether it keeps the design from being made, as findings.release says it: an error in the design itself, or
         a finding. A finding that a person confirmed is no problem any more, so each one listed is still open."""
         return self.level == "error" if self.item is None else bool(self.item.get("severity"))
 
@@ -98,7 +98,7 @@ def _domain_mismatch(design, r, said):
 
 
 def _unmated(design, r, said):
-    """By the reasons rules.mating goes through: the housing, what the housing mates, or the part on the board. A
+    """By the reasons mating.mating goes through: the housing, what the housing mates, or the part on the board. A
     housing that is known not to mate is to be another one."""
     ev = said[0]
     housing, have = ev["housing"], design.pincount(ev["connector"])

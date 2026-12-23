@@ -3,7 +3,7 @@
 A design goes from draft to checked, reviewed and released (:func:`standing`, part of
 ``Design.release()``):
 
-* ``draft``     something stands in the way of making it (rules.release).
+* ``draft``     something stands in the way of making it (findings.release).
 * ``checked``   nothing does: this design, by these rules. It is worked out on each check and kept
                 nowhere, so it is over by itself with the next change.
 * ``reviewed``  and a person has reviewed exactly this (``review`` in the design: who, when, why, the
@@ -184,7 +184,7 @@ def origin(raw):
 
 
 def standing(design, release: dict) -> dict:
-    """``release`` (rules.release) with where the design stands on the way to a release: ``state``
+    """``release`` (findings.release) with where the design stands on the way to a release: ``state``
     (``draft``, ``checked`` or ``reviewed``), the ``next`` one and what it ``needs`` (sentences, none when
     nothing is in the way), the ``fingerprint`` and ``rules`` a review of it now would be of, ``reviewed``
     (its review, see :func:`settle`), its ``revision`` and its ``parent``."""

@@ -1,11 +1,11 @@
 """What a harness maker needs for a quote and the design does not say: lengths, gauges, part numbers,
-quantities, tolerance. Read off what the checks (rules.py) and the bill of materials find, so there is one
+quantities, tolerance. Read off what the checks and the bill of materials find, so there is one
 judgement of each. It is a list to work through and stops nothing: whether the design may be made is
 ``Design.release()`` alone. On the last sheet of the drawing, and ``report()["missing_for_quote"]``.
 """
 from __future__ import annotations
 
-from .rules import INCOMPLETE_FINISHED, INCOMPLETE_WIRE, NO_LENGTH, TERMINAL_CHOICE
+from .findings import INCOMPLETE_FINISHED, INCOMPLETE_WIRE, NO_LENGTH, TERMINAL_CHOICE
 
 
 def missing(design, made: dict | None = None) -> list:

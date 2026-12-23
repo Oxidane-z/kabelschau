@@ -7,7 +7,7 @@ that the system, the harness and its manufacturing tables are views of one thing
 
     graph(design)          the graph of a Design, as a dictionary (system.connectivity: of one that is a dictionary itself)
     core(design)           its devices, connectors, nodes, edges and nets alone, worked out once per
-                           check: the electrical rules (rules.py, erc.py) read wire ends to board pins here
+                           check: the electrical rules (checks.py, erc.py) read wire ends to board pins here
     path(graph, a, b)      the nodes and wires between two nodes of the graph, or why there are none
 
 ``design`` is read here and never made: the rules a Design is checked by as it is made need its graph, so nothing here
@@ -47,7 +47,7 @@ The graph is ``{devices, connectors, nodes, edges, copper, nets, tests, links, n
 - ``nets``: the groups of nodes the wires and mates join, named as ``Design.nets()`` names them (a net
   through a mate is one net, which the rules check as one), with every node, pin, splice, loose end, wire
   and mate in them, the shields terminated in them, the devices they reach and the board pins they meet. ``erc``, for a
-  design with boards or declared pins, is the electrical rules' verdict on the net (``rules.states``):
+  design with boards or declared pins, is the electrical rules' verdict on the net (``checks.states``):
   ``{state, rules, missing, unchecked, through}``.
 - ``tests``: the test table (``Design.test_table()``), each check with the ``wires`` it goes through
   (a check through a mate goes through it too; ``path`` names it).
@@ -101,7 +101,7 @@ def graph(design) -> dict:
 
 def core(design) -> dict:
     """``{devices, connectors, nodes, edges, copper, nets}`` of the graph: what joins what, worked out once for
-    a design and kept with it. The electrical rules (rules.py) read the board pin of each wire end and
+    a design and kept with it. The electrical rules (checks.py) read the board pin of each wire end and
     the nets from here as the design is checked, so the checks and the system view see one graph."""
     found = getattr(design, "_graph", None)
     if found is None:

@@ -1,5 +1,5 @@
 """What a net's name says, and whether two names may be of one net. With the words and the fingerprint
-every finding is made with, so that rules.py, erc.py and what follows them share one small module that
+every finding is made with, so that checks.py, erc.py and what follows them share one small module that
 imports none of them.
 
     net_role(name, pin_type)   ``ground``, ``supply`` (and its voltage), ``other`` or ``unknown``

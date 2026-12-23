@@ -25,7 +25,7 @@ harness connector that mates no board, on a pin of the connector (``connectors[]
 
 What KiCad says is kept as it said it and named as such in every finding. Only one thing from it counts
 as a declaration: a pin whose type has ``no_connect`` (the schematic marks it not to be connected).
-Its net names and other pin types are hints, which rules.py reads.
+Its net names and other pin types are hints, which checks.py reads.
 
 The rules look at each net of the harness, the pins its wires and splices join, and at the nets a
 board carries on: two pins of one board on one net of it are joined by its copper (graph.py,
@@ -627,7 +627,7 @@ def _evidence(design, e: dict) -> dict:
 
 def check(design, g: dict, net: dict, mine: list) -> list:
     """The findings of the rules above on one net of the graph ``g`` (``mine``, its pins), in the shape
-    rules.check gives every finding: ``{rule, severity, level, code, where, message, wires, refs,
+    checks.check gives every finding: ``{rule, severity, level, code, where, message, wires, refs,
     endpoints, evidence, fingerprint, net, path}``. ``path`` is ``{from, to, nodes, wires}``: the pins
     (and splices) and the wires between the two pins, which are the finding's ``wires``; ``mates``, the
     pins mated with no wire on the way (``P.1=S.2``), where there are any; and ``boards``, each board the

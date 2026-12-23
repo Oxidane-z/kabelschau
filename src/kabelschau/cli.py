@@ -113,7 +113,7 @@ def _cmd_check(args) -> int:
         print("confirmed: [%s] %s, by %s%s: %s" % (r["where"], r["rule"], c["by"], " on %s" % c["date"] if c["date"] else "",
                                                   c["why"]))
     nets = d.nets()
-    if d.erc:                       # the electrical rules (rules.states): what they could not decide, and a count
+    if d.erc:                       # the electrical rules (checks.states): what they could not decide, and a count
         first = {n["name"]: (n["wires"] + n["pins"] + n["splices"])[0] for n in nets}      # a net may have no wire
         for name, s in d.erc.items():
             if s["state"] == "not-enough-data":

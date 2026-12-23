@@ -21,17 +21,18 @@ the derived results they touch, ``warnings`` do not). See ``docs/format-v2.md`` 
 """
 from __future__ import annotations
 
+import difflib
+import heapq
 import json
 import re
-
-import heapq
 from pathlib import Path
 
-from . import bought, calc, erc, loose, names, problems, progress, quote, revision, rules, terminals
+from . import bought, calc, checks, erc, findings, loose, names, problems, progress, quote, revision, terminals
+from .boards import dnp_state, dnp_words
 from .formats import BOARD_FORMAT_VERSION, END_FORMAT_VERSION, FINISHED_FORMAT_VERSION, FORMAT_VERSION, format_version
 from .graph import graph
 from .problems import Issue, need
-from .reader import section_keys
+from .reader import load, section_keys
 from .values import _count, _fmt_len, _known_color, _num, _NUMBER, _pin_count, _size, COLOR_CODES, gauge_cells, meant, spec_text
 
 LABEL_KINDS = ("flag", "sleeve", "wrap")
@@ -71,9 +72,9 @@ class Design:
         self.devices: dict = {}        # boards the harness connects, by id (format 3)
         self.interfaces: dict = {}     # their connectors, by id: what the board said about each pin
         self.bindings: list = []       # which harness connector mates which board connector, pin by pin
-        self.risks: list = []          # what the electrical rules found (rules.py), worked out on each check
+        self.risks: list = []          # what the electrical rules found (findings.py), worked out on each check
         self.confirmations: list = []  # a person's confirmations of those, each matched with what is found now
-        self.erc: dict = {}            # each net's verdict of the electrical rules, and what they still need (rules.states)
+        self.erc: dict = {}            # each net's verdict of the electrical rules, and what they still need (checks.states)
         self._graph = None             # the connectivity graph the rules read (graph.core), worked out once
         self.shield_ends: list = []    # an end of a cable's shield each, as its cable lists it (format 4)
         self.mates: list = []          # connectors mated to each other, with no wire (format 4)
@@ -93,7 +94,6 @@ class Design:
     # ---- loading -------------------------------------------------------------------------------
     @classmethod
     def load(cls, path: str | Path) -> "Design":
-        from .reader import load
         return cls(load(Path(path).read_text(encoding="utf-8")))
 
     def _issue(self, level: str, code: str, where, message: str, needs=(), also="") -> None:
@@ -261,9 +261,9 @@ class Design:
         for level, code, where, message in calc.problems(self):
             self._issue(level, code, where, message)
         self._check_keys(doc, topo)
-        self.risks = rules.check(self) + calc.bend_findings(self) + bought.findings(self) + terminals.findings(self)
-        self.confirmations = rules.settle(self, doc.get("confirmations"))
-        self.erc = rules.states(self)
+        self.risks = checks.check(self) + calc.bend_findings(self) + bought.findings(self) + terminals.findings(self)
+        self.confirmations = findings.settle(self, doc.get("confirmations"))
+        self.erc = checks.states(self)
         for it in self.risks:
             if not it.get("confirmed"):             # a confirmed one is listed by release(), not as a problem
                 self.issues.append(Issue(it["level"], it["code"], it["where"], it["message"], item=it))
@@ -272,7 +272,7 @@ class Design:
             if c["state"] == "bad":
                 self._issue("warning", "bad-confirmation", where, "a confirmation needs a rule, a fingerprint, who "
                             "confirmed it (by) and why; confirmations[%d] is ignored: %s" % (c["index"], c["reason"]),
-                            [need("confirmation", "confirmations[%d]" % c["index"], k) for k in rules._NEEDED if not c[k]])
+                            [need("confirmation", "confirmations[%d]" % c["index"], k) for k in findings._NEEDED if not c[k]])
             elif c["state"] == "void":
                 self.issues.append(Issue("warning", "confirmation-void", where, "The confirmation of %s (%s) by %s no "
                                          "longer holds: %s." % (names.join(c["wires"], 8) or "a finding about no wire", c["rule"],
@@ -355,7 +355,7 @@ class Design:
                         isinstance(dnp, dict) and all(isinstance(v, bool) for v in dnp.values())):
                     self._issue("warning", "bad-interface", iid, "dnp of interface %s says, for each file read, whether the "
                                 "board leaves it out (true) or fits it (false), such as {kicad-pcb: false}; %r is read as "
-                                "%s" % (iid, dnp, rules.dnp_words(dnp)))
+                                "%s" % (iid, dnp, dnp_words(dnp)))
                 self.interfaces[iid] = dict(it, id=iid, _device=did, _pins=pins)
         bound_interfaces, bound_connectors = set(), set()        # two kinds of id, which may be spelled alike
         for i, b in enumerate(self._items(doc.get("bindings"), "bindings")):
@@ -401,16 +401,16 @@ class Design:
     def _check_boards(self) -> None:
         """A wire on a pin the board marks not connected, or that its files disagree on; and, only as a
         note, a board connector the board does not fit that nothing meets (with a wire on it, the rules
-        report it, as they do a wire on a pin that meets no board pin: rules.board_connectors)."""
+        report it, as they do a wire on a pin that meets no board pin: mating.board_connectors)."""
         on = {ep.get("connector") for _owner, _side, ep in self._held() if ep}      # wire ends and shield ends
         on |= {c for m in self.mates for c in (m["from"], m["to"])}
         for b in self.bindings:
             itf = self.interfaces[b["interface"]]
-            state = rules.dnp_state(itf.get("dnp"))
+            state = dnp_state(itf.get("dnp"))
             if state in ("yes", "conflict") and b["connector"] not in on:
                 self._issue("warning", "dnp-unwired", b["connector"], "%s plugs into %s of %s, which is %s. No wire "
                             "ends on it." % (b["connector"], itf.get("ref") or itf["id"], itf["_device"],
-                                             rules.dnp_words(itf.get("dnp"))))
+                                             dnp_words(itf.get("dnp"))))
         by_connector = {b["connector"]: b for b in self.bindings}
         for w, _side, ep in self._held():
             b = by_connector.get(ep.get("connector"))
@@ -463,7 +463,7 @@ class Design:
                 self._issue("warning", "unknown-color", w["id"],
                             "colour %r is not a known code (%s) or a hex colour such as #ff8000"
                             % (color, " ".join(sorted(COLOR_CODES))))
-        needed = rules.lengths_needed(self)           # these the rules hold for review; what they lack too (rules.unfinished)
+        needed = checks.lengths_needed(self)           # these the rules hold for review; what they lack too (checks.unfinished)
         for sid in self.unmeasured:
             if sid not in needed:
                 self._issue("warning", "no-length", sid, "segment has no length_mm; no wire that needs it runs through it",
@@ -521,7 +521,6 @@ class Design:
         """A field the format does not know is kept and ignored, so that a file may carry notes of
         its own. One that is nearly the name of a known field is most likely that field misspelt,
         and is reported."""
-        import difflib
 
         def look(where, item, known):
             for key in item:
@@ -966,9 +965,9 @@ class Design:
         return [i for i in self.errors if i.item is None]
 
     def release(self) -> dict:
-        """Whether the design may be made, and if not, what stands in the way (rules.release); and where it
+        """Whether the design may be made, and if not, what stands in the way (findings.release); and where it
         stands on the way to a release: its state, and what the next one needs (revision.standing)."""
-        return revision.standing(self, rules.release(self))
+        return revision.standing(self, findings.release(self))
 
     @property
     def warnings(self) -> list[Issue]:

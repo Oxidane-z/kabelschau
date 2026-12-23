@@ -31,12 +31,14 @@ import re
 
 from . import altium, sexpr
 from .boards import _field, _MAKER_FIELDS, _natural, _PART_FIELDS, _pins, _REF_CONNECTOR, _summary, dnp_state, dnp_words, electrical_count, mates
+from .checks import board_pin
 from .design import Design
 from .erc import ATTRIBUTES
+from .findings import MAKING
 from .formats import format_version
-from .names import base as base_name, fitting, net_role
+from .mating import mating
+from .names import base as base_name, fitting, join as _join, net_role
 from .problems import issue as _issue
-from .rules import MAKING, board_pin, mating
 from .values import _known_color, _num
 
 TESTED = {"20241229": "KiCad 9", "20260206": "KiCad 10"}       # .kicad_pcb versions read in tests
@@ -1010,8 +1012,8 @@ def compare(doc: dict, boards: list, links: dict = None, styles: list = ()) -> d
     wire on its harness connector, kept by default unless the board now fits it or no wire meets it;
     ``pin-type``, a wired pin's new function or type (``old``, ``new``), one change per pin, kept by
     default; and ``part``, a new part number or footprint, meeting every wire on the harness connector,
-    with ``mating``, whether the housing is known to mate the new part (rules.mating), and ``housings``
-    that do. Taken, each is what the rules (rules.py) then check: a wired connector not fitted blocks,
+    with ``mating``, whether the housing is known to mate the new part (mating.py), and ``housings``
+    that do. Taken, each is what the rules then check: a wired connector not fitted blocks,
     a pin's change and a housing not known to mate wait for a person to confirm them.
     """
     links = links if isinstance(links, dict) else {}
@@ -1165,7 +1167,7 @@ def compare(doc: dict, boards: list, links: dict = None, styles: list = ()) -> d
     return out
 
 
-# the rules (rules.py) that speak to each kind of change, first among what a wire it meets faces
+# the rules that speak to each kind of change, first among what a wire it meets faces
 _FOUND_BY = {"dnp": ("dnp-wired", "dnp-conflict"), "pin-type": ("pin-type-changed",), "part": ("mating-unverified",),
              "moved": ("power-conflict", "net-mismatch"), "net": ("power-conflict", "net-mismatch")}
 
@@ -1176,7 +1178,7 @@ def _affected(doc, design, out, boards, tests) -> None:
     (``at``) and, where it meets a board pin, that pin and its net as recorded (``was``) and as the
     boards compared say it is now (``now``), with ``follow``, where following the boards re-pins it,
     the harness pin it would move to; the continuity tests that name its ends; and what the electrical
-    rules (rules.py) would find on its net with every change taken and the wires where they are
+    rules would find on its net with every change taken and the wires where they are
     (``as_wired``, what keeping the record leaves the harness facing on the revised boards, and what
     taking it records), and with every change that can be followed followed (``followed``, given only
     where this change can be). None where they would find nothing."""
@@ -1225,11 +1227,6 @@ def _affected(doc, design, out, boards, tests) -> None:
             if FOLLOW in c["options"]:
                 a["followed"] = risk(followed, wid, c["kind"])
             c["affected"].append(a)
-
-
-def _join(words) -> str:
-    words = list(words)
-    return words[0] if len(words) == 1 else "%s and %s" % (", ".join(words[:-1]), words[-1])
 
 
 def _changes(did, itf, part, row, binding, on, tests, design, library, board) -> list:

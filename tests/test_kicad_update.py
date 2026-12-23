@@ -331,6 +331,19 @@ def test_follow_or_moving_the_two_wires_by_hand_clears_the_risks_and_nothing_els
     assert after.labels() == before.labels()
 
 
+def test_a_load_follows_its_net_with_the_wires():
+    """A load (calc.py) is fed on a net: where the wires follow the net to another pin, so does it."""
+    doc = coloured()
+    doc["loads"] = [{"id": "LD1", "supply": ["fc-J1.1", "sensor-J1.1"], "return": ["sensor-J1.4", "fc-J1.4"], "amps": 0.5}]
+    way = lambda d: [w["wire"] for w in Design(d).report()["calculations"]["loads"][0]["wires"]]    # noqa: E731
+    assert way(doc) == ["W1", "W4"]
+    followed = apply_update(doc, [board("fc-rev-c.kicad_pcb")], decisions={"fc-J1:moved": "follow"})["document"]
+    assert followed["loads"] == [dict(doc["loads"][0], supply=["fc-J1.4", "sensor-J1.1"], **{"return": ["sensor-J1.4", "fc-J1.1"]})]
+    assert way(followed) == ["W1", "W4"]
+    kept = apply_update(doc, [board("fc-rev-c.kicad_pcb")], decisions={"fc-J1:moved": "accept"})["document"]
+    assert kept["loads"] == doc["loads"]                                      # the wires stay, and so does the load
+
+
 def test_a_net_that_could_go_to_two_pins_is_not_followed():
     doc = harness()["document"]
     fc = board("fc.kicad_pcb")

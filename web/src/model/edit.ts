@@ -29,6 +29,9 @@ export function setStyle(d: Doc, id: string, p: Partial<Style>): Doc {
   return { ...d, styles: d.styles.map(s => s.id !== id ? s
     : Object.fromEntries(Object.entries({ ...s, ...more, ...p, ...('terminals' in p ? { terminals: more.terminals } : {}) }).filter(([, v]) => v !== undefined)) as Style) }
 }
+/** The terminals a model takes. One written with one `terminal` for every gauge has that alone. */
+export const terminalsOf = (s: Style): Terminal[] => s.terminals?.map(t => ({ ...t, part: String(t.part ?? '') }))
+  ?? (s.terminal ? [{ part: String(s.terminal), ...(s.strip_mm != null && { strip_mm: s.strip_mm }), ...(s.seal != null && { seal: s.seal }) }] : [])
 /** A terminal with its ranges in order: the thicker wire first, as one size where both ends are the same,
  *  and the thinner insulation first. */
 export const inOrder = ({ awg, od_mm: od, ...t }: Terminal): Terminal => ({ ...t,

@@ -20,7 +20,7 @@ interface Housing { style: string; model: string; maker: string; part: string; b
 interface Plan { boards: Board[]; issues: EngineIssue[]; parts: { count: number; housings: Housing[] }[][] }
 type Given = Content & { board?: object }
 interface End { board: number; ref: string; housing?: string }
-interface Wanted { from: string; to: string; color?: string; awg?: number }
+interface Wanted { from: string; to: string; color?: string; awg?: number; net?: string; other?: string; basis?: string }
 
 const object = (description: string, properties: Record<string, Schema>, required: string[]): Schema => ({ type: 'object', additionalProperties: false, description, properties, required })
 
@@ -36,7 +36,8 @@ const COLOURS: Schema = { type: 'boolean', description: 'true to give each wire 
 const RULES: Schema = { type: 'boolean', description: 'false to propose wires only between nets of one name, and not between nets of different names that belong together by a rule, as TX to RX. Only counts where wires are not given; true if not given' }
 const wires = (from: string, to: string): Schema => ({ type: 'array', minItems: 1, description: `the wires to make, each from ${from} to ${to}. If not given, those that board.propose proposes. A pin of ${to} takes one wire`,
   items: object('one wire', { from: { type: 'string', description: `the pin of ${from}` }, to: { type: 'string', description: `the pin of ${to}` },
-    color: { type: 'string', description: 'its colour, as its code: BK, RD, BU, YE, GN, WH…' }, awg: { type: 'integer', minimum: 0, description: 'its AWG size' } }, ['from', 'to']) })
+    color: { type: 'string', description: 'its colour, as its code: BK, RD, BU, YE, GN, WH…' }, awg: { type: 'integer', minimum: 0, description: 'its AWG size' },
+    ...Object.fromEntries(['net', 'other', 'basis'].map(k => [k, { type: 'string', description: 'as board.propose answers it. It may be left in, and is not read' }])) }, ['from', 'to']) })
 
 /** The models a housing is looked for in: the design's keeper's own first, then the built-in ones, without pictures. */
 const library = (ctx: Context): Style[] => {

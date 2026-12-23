@@ -4,6 +4,7 @@ import type { BomRow, Doc, Report, Segment, Wire } from './doc'
 import { Field } from './Field'
 import { sets } from './needs'
 import type { Change } from './project'
+import type { Run } from './session/run'
 
 // What is bought and by which number: the fields of the inspector, and the bill of materials. What they
 // do to a design is in bought.ts.
@@ -76,7 +77,7 @@ export function FinishedCables({ id, doc, report, ...p }: Props & { id: string }
 const keyOf = (r: BomRow) => [r.kind, r.item, r.maker, r.part, ...r.refs].join('|')
 
 /** The bill of materials. A row without a part number can be given one, for all that is in it. */
-export function BomTable({ doc, report, commit, stale }: { doc: Doc; report: Report; commit: (d: Change) => void; stale: boolean }) {
+export function BomTable({ doc, report, run, stale }: { doc: Doc; report: Report; run: Run; stale: boolean }) {
   const [giving, setGiving] = useState('')
   const open = report.bom.filter(r => r.missing.length).length
   return <>
@@ -87,7 +88,7 @@ export function BomTable({ doc, report, commit, stale }: { doc: Doc; report: Rep
         const key = keyOf(r), on = numbered(doc, r), lacks = lacking(r)
         return <tr key={key}>
           <td>{r.finished ? 'finished cable' : r.kind}</td><td>{r.item}</td>
-          {giving === key && on ? <td colSpan={2}><GivePart row={r} of={on} doc={doc} commit={commit} close={() => setGiving('')} /></td>
+          {giving === key && on ? <td colSpan={2}><GivePart row={r} of={on} run={run} close={() => setGiving('')} /></td>
             : <><td>{r.maker}</td><td>{r.part}{!r.part && on && <button className="small" disabled={stale} aria-label={`Give ${r.item} a part number`} onClick={() => setGiving(key)}>Give…</button>}</td></>}
           <td>{r.qty} {r.unit}</td>
           <td>{lacks && <b className="doubt">{lacks}</b>}{lacks && r.note && '; '}{r.note}</td>
@@ -97,17 +98,15 @@ export function BomTable({ doc, report, commit, stale }: { doc: Doc; report: Rep
   </>
 }
 
-function GivePart({ row, of, doc, commit, close }: { row: BomRow; of: NonNullable<ReturnType<typeof numbered>>; doc: Doc; commit: (d: Change) => void; close: () => void }) {
-  const [maker, setMaker] = useState(row.maker), [part, setPartNo] = useState(''), [why, setWhy] = useState('')
+function GivePart({ row, of, run, close }: { row: BomRow; of: NonNullable<ReturnType<typeof numbered>>; run: Run; close: () => void }) {
+  const [maker, setMaker] = useState(row.maker), [part, setPartNo] = useState('')
   return <form className="confirm" aria-label={`Part number of ${row.item}`} onSubmit={e => {
     e.preventDefault()
-    const r = setPart(doc, { ...of, maker, part })
-    if (r.ok) { commit(r.doc); close() } else setWhy(r.message)
+    if (run('part.give', { ...of, maker, part }).ok) close()
   }}>
     <input aria-label="Maker" placeholder="Maker" value={maker} onChange={e => setMaker(e.target.value)} autoFocus />
     <input aria-label="Part number" placeholder="Part number" value={part} onChange={e => setPartNo(e.target.value)} />
     <button type="submit" disabled={!part.trim()}>Give{of.ids.length > 1 ? ` to all ${of.ids.length}` : ''}</button>
     <button type="button" onClick={close}>Cancel</button>
-    {why && <span className="doubt">{why}</span>}
   </form>
 }

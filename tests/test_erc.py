@@ -225,6 +225,48 @@ def test_what_is_declared_is_checked_again_on_every_change_and_unknown_is_never_
     assert found(doc) == [("over-voltage", "W1")] and states(doc)["+3V3"] == "error"
 
 
+def test_two_supplies_of_one_voltage_are_not_verified_until_their_domains_are_said():
+    """Two regulators of 3.3 V on one net fight as two of any voltage do: their voltages alone do not say it is one."""
+    doc = harness()["document"]
+    one, two = pin(doc, "fc-J1", "1"), pin(doc, "sensor-J1", "1")
+
+    def needs():
+        return [(m["at"], m["needs"]) for m in Design(doc).erc["+3V3"]["missing"]]
+    one.update(role="supply-out")
+    two.update(role="supply-out")
+    both = [("fc-J1.1", "its domain"), ("sensor-J1.1", "its domain")]
+    assert (states(doc)["+3V3"], needs()) == ("not-enough-data", both)
+    one["volts"] = two["volts"] = 3.3
+    assert (states(doc)["+3V3"], needs(), found(doc)) == ("not-enough-data", both, [])
+    one["domain"] = "3V3"
+    assert needs() == both[1:]
+    two["domain"] = "3V3"                                             # one supply, by two ways: as before
+    assert (states(doc)["+3V3"], needs(), found(doc)) == ("verified", [], [])
+    two["domain"] = "3V3_SENSOR"
+    assert found(doc) == [("supply-conflict", "W1")]
+    del one["domain"], two["domain"]
+    two["volts"] = [4.9, 5.1]                                        # what the voltages decide needs no domain
+    two["net"] = "+5V"
+    assert found(doc) == [("supply-conflict", "W1")] and needs() == []
+
+
+def test_two_pins_of_one_supply_of_a_board_need_no_domain():
+    doc = harness()["document"]
+    pin(doc, "fc-J1", "4")["net"] = "+3V3"                            # the board gives its supply on two pins
+    for number in "14":
+        pin(doc, "fc-J1", number).update(role="supply-out", volts=3.3)
+    pin(doc, "sensor-J1", "1").update(role="supply-in", volts=[3.0, 3.6])
+    pin(doc, "sensor-J1", "4").update(net="+3V3", role="supply-in", volts=[3.0, 3.6])
+    doc["topology"]["nodes"] = [{"id": "N"}]
+    doc["topology"]["segments"] = [{"id": "S1", "between": ["fc-J1", "N"], "length_mm": 100},
+                                   {"id": "S2", "between": ["N", "sensor-J1"], "length_mm": 150}]
+    doc["splices"] = [{"id": "SP1", "at": "N"}]
+    doc["wires"] = [{"id": "W%d" % i, "from": a, "to": b} for i, (a, b) in enumerate(
+        (("fc-J1.1", "SP1"), ("fc-J1.4", "SP1"), ("SP1", "sensor-J1.1"), ("SP1", "sensor-J1.4")), 1)]
+    d = Design(complete(doc))
+    assert [(s["state"], s["missing"]) for s in d.erc.values()] == [("verified", [])]
+
+
 def test_domains_decide_where_no_voltages_are_declared_and_a_person_may_confirm_two_names():
     doc = declared()
     for p in (pin(doc, "fc-J1", "1"), pin(doc, "sensor-J1", "1")):

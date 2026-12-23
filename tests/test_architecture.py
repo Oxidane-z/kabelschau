@@ -28,7 +28,7 @@ LINES = 600
 LONG = {
     "altium_wiring": 730,
     "design": 1690,
-    "erc": 738,
+    "erc": 737,
     "kicad": 1595,
     "render": 1249,
     "wireviz": 1598,

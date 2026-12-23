@@ -1,6 +1,6 @@
 import { directPins, mateProblems, setMate, withPins } from '../mates'
 import { declarePin } from '../model/edit'
-import { cavityOf, pinConnector, pinName } from '../model/geometry'
+import { cavityOf, pinConnector, pinKey, pinName } from '../model/geometry'
 import { type Doc, type PinData, type PinPlace, PIN_DRIVES, PIN_ROLES, mateOf } from '../model/types'
 import { id, number, oneOf, text, values } from './args'
 import { already, done, endOf, missing } from './done'
@@ -62,17 +62,17 @@ const wrongVolts = (v: Volts | undefined, where: string): Refusal | null => !Arr
   : v.length > 2 ? refuse('bad-arguments', `${where} is one number, or the lowest and the highest.`, where)
   : v[0] > v[1] ? refuse('bad-range', `The lowest volts, ${v[0]}, are above the highest, ${v[1]}.`, where) : null
 
-/** Where what is said of a pin is kept: with the pin of the board it meets, or else with the connector. */
-function placeOfPin(doc: Doc, key: string): PinPlace {
-  const cid = pinConnector(key)!, c = doc.connectors.find(k => k.id === cid)!, met = mateOf(doc, cid)
-  const board = met && Object.entries(met.binding.pins ?? {}).find(([bp, hp]) => cavityOf(doc, c, String(hp)) === cavityOf(doc, c, pinName(key)) && met.iface.pins?.some(p => String(p.pin) === bp))
-  return board ? { interface: met.iface.id, pin: board[0] } : { connector: cid, pin: pinName(key) }
+/** The pin of a board that a pin meets. What is said of it is kept there, or else with the connector. */
+function onBoard(doc: Doc, key: string): PinPlace | undefined {
+  const cid = pinConnector(key), c = doc.connectors.find(k => k.id === cid), met = c && mateOf(doc, c.id)
+  const board = c && met && Object.entries(met.binding.pins ?? {}).find(([bp, hp]) => cavityOf(doc, c, String(hp)) === cavityOf(doc, c, pinName(key)) && met.iface.pins?.some(p => String(p.pin) === bp))
+  return board && met ? { interface: met.iface.id, pin: board[0] } : undefined
 }
 const declare: Edit<{ pin: string } & Declared, PinPlace> = {
   id: 'pin.declare', title: 'Declare what a pin carries', kind: 'edit',
   args: {
     type: 'object', required: ['pin'], minProperties: 2, additionalProperties: false,
-    description: 'Says what a pin is, for the electrical rules, and leaves the rest; null takes a value away. It is a statement about the part or the board, from its datasheet or schematic: what is not known is left out, and shown as missing. value says where it is kept: with the pin of the board this one plugs into, or with the connector.',
+    description: 'Says what a pin is, for the electrical rules, and leaves the rest; null takes a value away. It is a statement about the part or the board, from its datasheet or schematic: what is not known is left out, never guessed. What the rules still need is then in report.get with sections ["system"]: nets[].erc.missing lists each pin and what it needs. value says where it is kept: with the pin of the board this one plugs into, or with the connector.',
     properties: {
       pin: id('the pin, as J1.3'), role: oneOf([...PIN_ROLES, null], 'what it is, as seen from the board or part: supply-out feeds the harness, supply-in is fed by it'),
       volts: volts('the voltage it puts on its net, or is rated for: a number, or [lowest, highest]'), domain: text('the supply it belongs to, as 3V3_MCU: pins of one domain are powered together'),
@@ -83,12 +83,13 @@ const declare: Edit<{ pin: string } & Declared, PinPlace> = {
     },
   },
   run: ({ doc }, { pin, ...given }) => {
-    const to = endOf(doc, pin), up = given.pull_up
+    // one that only its board names is a pin too: of a connector whose number of pins is not given
+    const board = onBoard(doc, pinKey(doc, pin)), to = board ? { ok: true as const, end: pinKey(doc, pin) } : endOf(doc, pin), up = given.pull_up
     if (!to.ok) return to
     if (!pinConnector(to.end)) return refuse('no-pin', `${pin} is no pin. A pin is written with its connector, as J1.3.`, pin)
     const wrong = wrongVolts(given.volts, 'volts') ?? (up && typeof up === 'object' ? wrongVolts(up.volts, 'pull_up.volts') : null)
     if (wrong) return wrong
-    const said = values(given), at = placeOfPin(doc, to.end)
+    const said = values(given), at = board ?? { connector: pinConnector(to.end)!, pin: pinName(to.end) }
     if (typeof said.volts === 'number') said.volts = [said.volts, said.volts]            // as the editor writes it, whichever way it was given
     if (up !== undefined) {
       const known = up && typeof up === 'object' ? Object.fromEntries(Object.entries(values(up)).filter(([, v]) => v !== undefined)) : {}

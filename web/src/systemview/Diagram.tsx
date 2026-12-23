@@ -1,10 +1,11 @@
 import { type RefObject, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { View } from '../Canvas'
 import type { Doc, Pos } from '../doc'
+import { useRows } from '../dock/rows'
 import { Icon } from '../Icons'
 import { type Ask, type Run, give, wouldBe } from '../session/run'
 import { type Box, type Focus, type Group, type Line, type SystemGraph, fitted, layout, lineText, lines, placesOf } from '../system'
-import { count } from './panel'
+import { count, ends } from './panel'
 
 // The drawing of the System view: a box for each board and each connector that mates none, the networks as
 // frames or closed to one box, and the lines between them. It can be zoomed and moved, and its boxes dragged.
@@ -27,7 +28,7 @@ export function Diagram({ id, keys, doc: made, g, closed, shows, focus, box, pic
   const [ask, setAsk] = useState<Ask | null>(null), doc = useMemo(() => wouldBe(made, ask), [made, ask])
   const shown = useMemo(() => layout(doc, g, closed), [doc, g, closed])
   const all = shown.boxes, links = useMemo(() => lines(g, shown), [g, shown])
-  const byKey = useMemo(() => new Map(all.map(b => [b.key, b])), [all])
+  const line = useRows(links.length), byKey = useMemo(() => new Map(all.map(b => [b.key, b])), [all])
   const [view, setView] = useState<View>(views.get(id) ?? { tx: 0, ty: 0, k: 1 })
   const [size, setSize] = useState<Pos | null>(null), svg = useRef<SVGSVGElement>(null)
   /** what is dragged: a box, or with none the view */
@@ -117,10 +118,13 @@ export function Diagram({ id, keys, doc: made, g, closed, shows, focus, box, pic
       </g>
     </g>
   }
-  const link = (l: Line) => {
-    const d = `M${l.path.map(p => p.join(' ')).join(' L')}`
-    return <g key={l.id} className={`sys-link${isLit(l) ? ' hot' : ''}${l.links.every(x => on(`link:${x.id}`)) ? ' selected' : ''}`} data-link={l.id}
-              onClick={e => pick(l.links.map(x => `link:${x.id}`), adds(e))}>
+  // Tab comes to one line, and the arrow keys go on from there: there can be hundreds
+  const link = (l: Line, i: number) => {
+    const d = `M${l.path.map(p => p.join(' ')).join(' L')}`, selected = l.links.every(x => on(`link:${x.id}`))
+    const go = (e: Mouse) => pick(l.links.map(x => `link:${x.id}`), adds(e)), row = line(i, go)
+    return <g key={l.id} className={`sys-link${isLit(l) ? ' hot' : ''}${selected ? ' selected' : ''}`} data-link={l.id} {...row}
+              onKeyDown={e => { if (e.key === ' ') { e.preventDefault(); go(e) } else row.onKeyDown(e) }}
+              role="button" aria-pressed={selected} aria-label={`Connection ${l.links.map(x => ends(x).join(' – ')).join(', ')}: ${lineText(l)}`}>
       <path className="hit" d={d} />
       <path d={d} />
       <text x={l.label[0]} y={l.label[1]} textAnchor="middle">{lineText(l)}</text>

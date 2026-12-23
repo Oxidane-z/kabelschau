@@ -203,3 +203,4 @@ What changed for someone who uses the editor or the Python package. The number a
 [#15]: https://github.com/Oxidane-z/kabelschau/pull/15
 [#16]: https://github.com/Oxidane-z/kabelschau/pull/16
 [#19]: https://github.com/Oxidane-z/kabelschau/pull/19
+[#20]: https://github.com/Oxidane-z/kabelschau/pull/20

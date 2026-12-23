@@ -1,7 +1,6 @@
 import { type RefObject, useEffect, useMemo, useRef, useState } from 'react'
 import type { Doc, Report } from './doc'
 import { type EngineShown, EngineTrouble } from './EngineTrouble'
-import type { Change } from './project'
 import type { Run } from './session/run'
 import { type Focus, type SystemGraph, closedNow, pickInto } from './system'
 import { Diagram } from './systemview/Diagram'
@@ -24,7 +23,7 @@ import './systemview/systemview.css'
 interface Props {
   /** which open design it is */ id: string; /** takes the keys that zoom, and says whether one did */ keys: RefObject<((key: string) => boolean) | null>
   doc: Doc; focus: Focus | null; setFocus: (f: Focus | null) => void
-  run: Run; commit: (d: Change) => void
+  run: Run
   /** go to the Harness view with the focus */ harness: () => void; /** open the focus's manufacturing rows */ manufacture: () => void
   /** choose the file of a board to add; offered where the design has none */ addBoard?: () => void
 }
@@ -42,7 +41,7 @@ export function SystemView({ report, engine, ...rest }: Props & { report: Report
 interface Left { choice: Record<string, boolean>; list?: List; shows: string | null }
 const left = new Map<string, Left>()
 
-function Drawn({ id, keys, doc, g, focus, setFocus, run, commit, harness, manufacture, addBoard }: Props & { g: SystemGraph }) {
+function Drawn({ id, keys, doc, g, focus, setFocus, run, harness, manufacture, addBoard }: Props & { g: SystemGraph }) {
   const was = left.get(id)
   const [choice, setChoice] = useState(was?.choice ?? {}), closed = useMemo(() => closedNow(doc, g, choice), [doc, g, choice])
   const shows = useRef(was ? was.shows : '')
@@ -65,6 +64,6 @@ function Drawn({ id, keys, doc, g, focus, setFocus, run, commit, harness, manufa
              pick={(keys, adding) => { pick(keys, adding); setPage(pageOf(g, keys[0])); const of = listOf(keys[0]); if (of) setList(of) }} pickEmpty={() => setPage({})} />
     <SidePanel doc={doc} g={g} focus={focus} page={page} setPage={setPage} list={list} setList={setList} pick={(key, adding) => pick([key], adding)} clear={() => setFocus(null)}
                closed={closed} foldAll={open => { shows.current = ''; setChoice(Object.fromEntries(g.networks.map(n => [n.name, open]))) }}
-               commit={commit} harness={harness} manufacture={manufacture} addBoard={addBoard} />
+               run={run} harness={harness} manufacture={manufacture} addBoard={addBoard} />
   </div></div>
 }

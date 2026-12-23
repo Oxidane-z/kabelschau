@@ -260,6 +260,9 @@ Makes a harness between two board connectors and opens it: in place of the open 
   - `to` (text, needed): the pin of ends[1]
   - `color` (text): its colour, as its code: BK, RD, BU, YE, GN, WH…
   - `awg` (whole number, 0 or more): its AWG size
+  - `net` (text): as board.propose answers it. It may be left in, and is not read
+  - `other` (text): as board.propose answers it. It may be left in, and is not read
+  - `basis` (text): as board.propose answers it. It may be left in, and is not read
 - `rules` (true or false): false to propose wires only between nets of one name, and not between nets of different names that belong together by a rule, as TX to RX. Only counts where wires are not given; true if not given
 - `awg` (whole number, 0 or more): the AWG size of every wire that has none of its own
 - `od_mm` (number, more than 0): the diameter over the insulation of every wire, in mm, measured or from its data sheet. A terminal takes only some: board.propose answers which in "insulation_mm", and the engine refuses another. If it is not given, whether the terminals take the wires stays open
@@ -292,6 +295,9 @@ Adds one more board connector to the open harness, on a run of its own, and wire
   - `to` (text, needed): the pin of the board connector
   - `color` (text): its colour, as its code: BK, RD, BU, YE, GN, WH…
   - `awg` (whole number, 0 or more): its AWG size
+  - `net` (text): as board.propose answers it. It may be left in, and is not read
+  - `other` (text): as board.propose answers it. It may be left in, and is not read
+  - `basis` (text): as board.propose answers it. It may be left in, and is not read
 - `rules` (true or false): false to propose wires only between nets of one name, and not between nets of different names that belong together by a rule, as TX to RX. Only counts where wires are not given; true if not given
 - `awg` (whole number, 0 or more): the AWG size of every wire that has none of its own
 - `od_mm` (number, more than 0): the diameter over the insulation of every wire, in mm, measured or from its data sheet. A terminal takes only some: board.propose answers which in "insulation_mm", and the engine refuses another. If it is not given, whether the terminals take the wires stays open
@@ -502,7 +508,7 @@ The design: kind `read`.
 
 Answers the open design as data, in the form of its file: name, meta (part number, revision), styles (connector models), connectors, topology (nodes are branch points; segments are runs, with length_mm), splices, wires (from and to are a pin, as "X1.3", or a splice), cables, devices (boards) and bindings (which board connector each harness connector mates), labels, parts. A section it has nothing in may be left out. What a length, a net or a check comes to is in report.get.
 
-- `sections` (list of text): only these sections, as ["wires", "connectors"]; all if not given
+- `sections` (list of text): only these sections, as ["wires", "connectors"]; all if not given. One that is not in the design is named in "notes"
 - `pictures` (true or false): true for the pictures of the connector models too, as data URLs. They are large
 
 ## File
@@ -660,7 +666,7 @@ Says that a cable is made here after all. Its connectors and wires stay, and eac
 
 Problems: kind `engine`.
 
-Has the open design checked and lists what is wrong or missing. "state" is how far it is: draft, checked, reviewed or released; "needs" says what the next step takes, and "may_be_made" whether manufacturing files are formal. An issue has a level, a code, where it is and a message. One with person_can_confirm waits for a person: a program can change the design so that it goes, but cannot confirm it. "confirmed" are the findings a person confirmed. The counts are of all issues, whatever is asked for.
+Has the open design checked and lists what is wrong or missing. "state" is how far it is: draft, checked, reviewed or released; "needs" says what the next step takes, and "may_be_made" whether manufacturing files are formal. An issue has a level, a code, where it is and a message. One with person_can_confirm waits for a person: a program can change the design so that it goes, but cannot confirm it. "confirmed" are the findings a person confirmed. "nets_not_judged" is how many nets the electrical rules can say nothing of, because what their pins are is not declared: that is no issue and holds nothing up, but such a net was not checked. pin.declare says what a pin is, and report.get has in its section system what each net needs. The counts are of all issues and nets, whatever is asked for.
 
 - `level` (`"error"`, `"warning"`): only these
 - `code` (text): only those with this code
@@ -1080,7 +1086,7 @@ It takes no arguments.
 
 The report: kind `engine`.
 
-Has the open design checked and worked out, and answers that: issues, release (whether it may be made), nets, cut_list (the length of each wire), bom (what to buy), test_table (continuity), ends (what to crimp), segments (bundle diameters), calculations (voltage drop, mass) and more. It is large: ask for the sections needed. For the issues alone, issues.list says more.
+Has the open design checked and worked out, and answers that: issues, release (whether it may be made), nets, cut_list (the length of each wire), bom (what to buy), test_table (continuity), ends (what to crimp), segments (bundle diameters), calculations (voltage drop, mass), system (the boards and what joins them; in each of its nets "erc" says what the electrical rules make of it, and what they still need) and more. It answers cut_list and bom for a draft too, of which file.write-table gives no file. It is large: ask for the sections needed. For the issues alone, issues.list says more.
 
 - `sections` (list of `"issues"`, `"release"`, `"nets"`, `"routes"`, `"segment_load"`, `"double_crimps"`, `"cut_list"`, `"prebuilt_wires"`, `"cut_cables"`, `"cut_summary"`, `"segments"`, `"coverings"`, `"cables"`, `"bom"`, `"test_table"`, `"isolation"`, `"ends"`, `"plugs"`, `"labels"`, `"system"`, `"calculations"`, `"missing_for_quote"`, `"build"`): only these sections; all if not given
 

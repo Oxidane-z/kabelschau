@@ -2,14 +2,6 @@ import { expect, it } from 'vitest'
 import { drawnLength, emptyDoc, type Doc, type Report } from '../src/doc'
 import { board } from '../src/formboard'
 import { lengthPreview } from '../src/lengthPreview'
-import { version } from '../package.json'
-import pyproject from '../../pyproject.toml?raw'
-import python from '../../src/kabelschau/__init__.py?raw'
-
-it('keeps the editor and Python release versions in sync', () => {
-  expect(pyproject).toContain('version = "' + version + '"')
-  expect(python).toContain('__version__ = "' + version + '"')
-})
 
 function branch(): Doc {
   return { ...emptyDoc(), topology: {

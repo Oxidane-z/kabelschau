@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { type Page, expect, test } from '@playwright/test'
+import { complete } from './complete'
 
 // A revised board whose +3V3 and GND swapped pins (fc-rev-c: J1 renamed J7, pins 1 and 4 swapped),
 // taken into a harness made from fc and sensor: the two wires that then join a ground and a supply
@@ -46,8 +47,9 @@ async function harness(page: Page, straight = false) {
   }
   await plan(page).getByRole('button', { name: 'Create harness' }).click()
   await expect(page.getByLabel('Design name')).toHaveValue('fc J1 to sensor J1')
+  await complete(page, 4)
   await page.getByRole('button', { name: /^Problems/ }).click()
-  await expect(problems(page).first()).toBeVisible(ENGINE)
+  await expect(straight ? problems(page).first() : page.getByText('No problems found.')).toBeVisible(ENGINE)
   await expect(problems(page).filter({ hasText: 'joins a ground and a supply' })).toHaveCount(0)
 }
 
@@ -93,7 +95,7 @@ test('a board taken as it is now: both wires that join a ground and a supply are
   expect(board.name).toBe('fc_J1_to_sensor_J1-formboard-A4-draft.zip')
   expect(board.text).toContain('NOT FOR MANUFACTURE · 2 to fix<')
   const [source] = await Promise.all([page.waitForEvent('download'), page.keyboard.press(`${mod}+s`)])   // the design itself, always
-  expect(readFileSync(await source.path(), 'utf-8')).toContain("- {id: W1, from: fc-J1.1, to: sensor-J1.1, signal: +3V3}")
+  expect(readFileSync(await source.path(), 'utf-8')).toContain("- {id: W1, from: fc-J1.1, to: sensor-J1.1, signal: +3V3, awg: 28, color: RD}")
 
   await page.keyboard.press(`${mod}+z`)                     // the update, taken back in one step
   await expect(power).toHaveCount(0, ENGINE)
@@ -112,8 +114,7 @@ test('following the board is one step that clears them: one undo puts every wire
   const before = await stored(page)
   await revise(page, 'follow')
   await expect.poll(() => starts(page)).toEqual(['fc-J1.4', 'fc-J1.2', 'fc-J1.3', 'fc-J1.1'])
-  await expect(problems(page).first()).toBeVisible(ENGINE)
-  await expect(problems(page).filter({ hasText: 'joins a ground and a supply' })).toHaveCount(0)
+  await expect(page.getByText('No problems found.')).toBeVisible(ENGINE)
   const after = await stored(page)
   expect(after.devices[0].interfaces[0].ref).toBe('J7')
   expect(after.devices[0].source.file).toBe('fc-rev-c.kicad_pcb')

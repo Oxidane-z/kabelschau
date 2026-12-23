@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { type Page, expect, test } from '@playwright/test'
+import { complete } from './complete'
 
 // A revised board that a harness made for it no longer fits as it did: J1 marked not fitted (DNP), or
 // a wired pin of J1 that was an input made an output. Each is a change of its own in the update
@@ -57,8 +58,9 @@ async function harness(page: Page, first: ReturnType<typeof fc>) {
   await plan(page).getByLabel('Length in mm').fill('250', ENGINE)
   await plan(page).getByRole('button', { name: 'Create harness' }).click()
   await expect(page.getByLabel('Design name')).toHaveValue('fc J1 to sensor J1')
+  await complete(page, 4)
   await page.getByRole('button', { name: /^Problems/ }).click()
-  await expect(problems(page).first()).toBeVisible(ENGINE)
+  await expect(page.getByText('No problems found.')).toBeVisible(ENGINE)
   await expect(page.getByRole('note')).toHaveCount(0)                        // it may be made, as it is
 }
 

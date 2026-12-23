@@ -1,23 +1,17 @@
 import { useState } from 'react'
 import { type Build, choices, countsText, filtered, networkOf, setStatus, statusOf } from './build'
-import type { Doc, Segment, Sel } from './doc'
+import type { Doc, Sel } from './doc'
 import { useRows } from './dock/rows'
 import type { Change } from './project'
 
 // How far building is, run by run: shown, set for one or for all that are ticked, and counted for each
 // network by the engine. It is what has been done: it changes neither the checks nor a review.
 
-function StatusPick({ doc, value, label, set }: { doc: Doc; value: string; label: string; set: (v: string) => void }) {
+export function StatusPick({ doc, value, label, set }: { doc: Doc; value: string; label: string; set: (v: string) => void }) {
   return <select aria-label={label} value={value} onChange={e => set(e.target.value)}>
     <option value="">not given</option>
     {choices(doc).map(x => <option key={x} value={x}>{x}</option>)}
   </select>
-}
-
-/** The status of one segment, in the inspector. */
-export function BuildField({ doc, s, commit }: { doc: Doc; s: Segment; commit: (d: Change) => void }) {
-  return <label className="field"><span>Build status</span>
-    <StatusPick doc={doc} label={`Build status of ${s.id}`} value={statusOf(s)} set={v => commit(d => setStatus(d, { segments: [s.id], status: v }))} /></label>
 }
 
 export function BuildTab({ doc, build, commit, setSel }: { doc: Doc; build?: Build; commit: (d: Change) => void; setSel: (s: Sel) => void }) {

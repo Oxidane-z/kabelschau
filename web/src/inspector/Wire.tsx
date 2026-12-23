@@ -1,5 +1,5 @@
-import { CablePart, WirePart } from '../Buying'
-import { CableFigures, WireFigures } from '../Calculations'
+import { CablePart, WirePart } from './Buying'
+import { CableFigures, WireFigures } from './Figures'
 import { Field } from '../Field'
 import { detachEnd, looseEnd, looseWords } from '../loose'
 import { patchCable } from '../model/edit'

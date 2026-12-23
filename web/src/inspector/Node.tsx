@@ -1,4 +1,4 @@
-import { FinishedCables } from '../Buying'
+import { FinishedCables } from './Buying'
 import { looseWords } from '../loose'
 import { DeleteButton, SpliceButton } from './Buttons'
 import type { Common, Shown } from './common'

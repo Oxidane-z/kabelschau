@@ -1,4 +1,4 @@
-import { FinishedCables } from '../Buying'
+import { FinishedCables } from './Buying'
 import { Field } from '../Field'
 import { Mates } from '../MateEditor'
 import { patchConnector } from '../model/edit'

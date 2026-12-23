@@ -1,7 +1,7 @@
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { WireFigures } from '../src/Calculations'
+import { WireFigures } from '../src/inspector/Figures'
 import { patchStyle, patchWire } from '../src/doc'
 import { Library, diameters } from '../src/Library'
 import { BUILTIN, catalogueTerminals, withCatalogueTerminals } from '../src/shelf'

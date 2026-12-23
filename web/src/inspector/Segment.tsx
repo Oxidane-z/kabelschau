@@ -1,5 +1,5 @@
-import { BuildField } from '../BuildStatus'
-import { CoveringPart } from '../Buying'
+import { BuildField } from './Build'
+import { CoveringPart } from './Buying'
 import { Field } from '../Field'
 import { setFold } from '../model/edit'
 import { drawnRatio } from '../model/geometry'

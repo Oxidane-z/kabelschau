@@ -12,7 +12,7 @@ const SIZES: Record<Paper, [number, number]> = { A4: [210, 297], A3: [297, 420] 
 export const MARGIN = 10, OVERLAP = 10
 /** Above and below the part of the board a sheet shows: what the sheet is, and the scale with the map of
  *  the sheets. Beside the board and not on it, where they would cover a table or a run. */
-const HEAD = 12, FOOT = 13
+const HEAD = 9, FOOT = 12
 /** How much of the board a sheet shows, across and down. */
 export const shown = (paper: Paper, landscape: boolean): Pos => {
   const [w, h] = landscape ? [SIZES[paper][1], SIZES[paper][0]] : SIZES[paper]
@@ -32,7 +32,7 @@ const CHAR = 1.27, ROW = 3          // a letter and a row of a connector's table
 const DEPTH = 8                     // how deep a connector's outline is drawn: nominal, not the housing's size
 
 /** Where a table is tried, from where it would best be: nearest first, in smaller steps close by. */
-const MOVES: Pos[] = [[90, 6, 3], [420, 15, 6]].flatMap(([far, sx, sy]) => {
+const [NEAR, FAR] = [[40, 6, 3], [600, 15, 6]].map(([far, sx, sy]) => {
   const steps = (by: number) => Array.from({ length: 2 * Math.floor(far / by) + 1 }, (_, i) => (i - Math.floor(far / by)) * by)
   return steps(sx).flatMap(dx => steps(sy).map(dy => [dx, dy] as Pos)).sort((a, b) => Math.abs(a[0]) + Math.abs(a[1]) - Math.abs(b[0]) - Math.abs(b[1]))
 })
@@ -282,6 +282,8 @@ export function board(source: Doc, report: Report | null): Board | null {
   }
   // connectors: an outline behind the datum, the wires fanned out to their pins, and what goes in
   // every cavity
+  const inside = [...runs.flatMap(r => r.pts), ...[...plugs.values()].map(p => p.at)]
+  const across = [Math.min(...inside.map(p => p[0])), Math.max(...inside.map(p => p[0]))], down = [Math.min(...inside.map(p => p[1])), Math.max(...inside.map(p => p[1]))]
   for (const { c, pins, at, dir, n, wide, pinAt, fan } of plugs.values()) {
     const corner = (across: number, along: number): Pos => [at[0] + n[0] * across + dir[0] * along, at[1] + n[1] * across + dir[1] * along]
     const shape = [corner(-wide / 2, 0), corner(wide / 2, 0), corner(wide / 2, DEPTH), corner(-wide / 2, DEPTH)]
@@ -320,7 +322,10 @@ export function board(source: Doc, report: Report | null): Board | null {
     const wantX = flat ? (dir[0] > 0 ? t[0] : t[0] - tw) : t[0] - tw / 2, wantY = !flat && dir[1] < 0 ? t[1] - 4 - th : t[1] + 3
     const free = (x: number, y: number) => !taken.some(b => x < b[2] + 2 && x + tw > b[0] - 2 && y < b[3] + 2 && y + th > b[1] - 2)
       && !runs.some(r => r.pts.some(q => q[0] > x - 4 && q[0] < x + tw + 4 && q[1] > y - 4 && q[1] < y + th + 4))
-    const [dx, dy] = MOVES.find(([dx, dy]) => free(wantX + dx, wantY + dy)) ?? MOVES[0], tx = wantX + dx, ty = wantY + dy
+    // far from it, first where the board is anyway: a table beyond the last run is paper for nothing else
+    const within = (x: number, y: number) => x >= across[0] && x + tw <= across[1] && y >= down[0] && y + th <= down[1]
+    const [dx, dy] = NEAR.find(([dx, dy]) => free(wantX + dx, wantY + dy)) ?? FAR.find(([dx, dy]) => within(wantX + dx, wantY + dy) && free(wantX + dx, wantY + dy))
+      ?? FAR.find(([dx, dy]) => free(wantX + dx, wantY + dy)) ?? [0, 0], tx = wantX + dx, ty = wantY + dy
     // a table that had to move says whose it is
     if (dx || dy) out.push(text(tx, ty - 0.8, c.id, 2.3, 'font-weight="700"'))
     taken.push([tx, ty, tx + tw, ty + th])
@@ -464,11 +469,11 @@ export function sheet(b: Board, t: Tiling, col: number, row: number, title: stri
   const bx = col * sx - t.shift[0], by = row * sy - t.shift[1], fit = (s: string, size: number) => Math.min(size, (pw - 4) / (s.length * 0.56))
   const lines = [title, `FORMBOARD 1:1  ·  sheet ${sheetName(col, row)}, one of ${t.used.length}  ·  print at 100 %, not fitted to the page`,
     `shows x ${n2(Math.round(bx))} to ${n2(Math.round(bx + pw))}, y ${n2(Math.round(by))} to ${n2(Math.round(by + ph))} mm of the board  ·  trim to the corner marks and lay the next sheet's on the dashed line`]
-  out.push(text(MARGIN + 3, MARGIN + 2.5, lines[0], n2(fit(lines[0], 2.8)), 'font-weight="700"'), text(MARGIN + 3, MARGIN + 6, lines[1], n2(fit(lines[1], 2.5))),
-    text(MARGIN + 3, MARGIN + 9, lines[2], n2(fit(lines[2], 2)), 'fill="#444"'))
-  out.push(checkScale(MARGIN + 6, y1 + 11))
+  out.push(text(MARGIN + 3, MARGIN + 2.1, lines[0], n2(fit(lines[0], 2.8)), 'font-weight="700"'), text(MARGIN + 3, MARGIN + 5, lines[1], n2(fit(lines[1], 2.5))),
+    text(MARGIN + 3, MARGIN + 7.5, lines[2], n2(fit(lines[2], 2)), 'fill="#444"'))
+  out.push(checkScale(MARGIN + 6, y1 + 10))
   // the sheets as they lie together, this one filled; one left out because it would be blank is dotted
-  const chh = Math.min(5, 11 / t.rows), cw = Math.min(pw > ph ? 7 : 3.6, (pw - 118) / t.cols), gx = x1 - t.cols * cw - 4, gy = y1 + 1.5, letters = Math.min(1.9, cw / 1.8, chh * 0.7)
+  const chh = Math.min(5, 10 / t.rows), cw = Math.min(pw > ph ? 7 : 3.6, (pw - 118) / t.cols), gx = x1 - t.cols * cw - 4, gy = y1 + 1.5, letters = Math.min(1.9, cw / 1.8, chh * 0.7)
   for (let j = 0; j < t.rows; j++) for (let i = 0; i < t.cols; i++) {
     out.push(`<rect x="${n2(gx + i * cw)}" y="${n2(gy + j * chh)}" width="${n2(cw)}" height="${n2(chh)}" fill="${i === col && j === row ? '#000' : '#fff'}" stroke="#000" stroke-width="0.2"${has(i, j) ? '' : ' stroke-dasharray="0.6 0.8"'}/>`)
     out.push(text(gx + i * cw + cw / 2, gy + j * chh + chh / 2 + letters * 0.4, sheetName(i, j), n2(letters), `text-anchor="middle" fill="${i === col && j === row ? '#fff' : '#000'}"`))

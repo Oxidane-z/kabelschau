@@ -216,5 +216,6 @@ def test_the_editors_engine_loads_every_module_the_engine_imports():
     assert "system" in loaded
     for name in loaded:
         text = (ROOT / "src" / "kabelschau" / (name + ".py")).read_text(encoding="utf-8")
-        for dep in re.findall(r"^\s*from \.(\w+) import", text, re.M) + re.findall(r"^\s*from \. import (\w+)", text, re.M):
+        named = [x.strip() for line in re.findall(r"^\s*from \. import ([\w, ]+)", text, re.M) for x in line.split(",")]
+        for dep in re.findall(r"^\s*from \.(\w+) import", text, re.M) + [x for x in named if (ROOT / "src" / "kabelschau" / (x + ".py")).exists()]:
             assert dep in loaded, "%s imports %s, which the worker does not load" % (name, dep)

@@ -36,6 +36,8 @@ What changed for someone who uses the editor or the Python package. The number a
   pick a connector on each, take a recommended housing and check the wires it proposes. [#5], [#14]
 - **The dialogs that wire boards ask for the gauge and colours of the wires**, for all at once or one by one, offer only
   gauges the housings have terminals for, and say what will still be missing before you go on. [#18]
+- The two dialogs also ask for the wires' insulation diameter, and say which diameters the terminals at both ends
+  take. One that no terminal takes is refused with the reason. [#18]
 - **Wires between nets whose names differ** are proposed too, by fixed rules: a serial TX with an RX, `+3V3` with
   `VDD_3V3`, two grounds, `I2C1_SDA` with `SDA`. Each says which rule it is from, and one switch takes them all out. What
   fits in more than one way is listed and left to you. [#15]

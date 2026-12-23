@@ -2,8 +2,9 @@ import { type Page, expect } from '@playwright/test'
 
 const COLOURS = ['RD', 'BU', 'YE', 'BK']
 
-/** Give each wire of a harness its gauge and colour, as a person does: two boards do not say them, and without them
- *  it is not ready to be made. */
+/** Give each wire of a harness its gauge and colour, and all of them the diameter over their insulation, as a person
+ *  does: two boards do not say them. Without a gauge and a colour it is not ready to be made; without the diameter it is
+ *  not known whether the terminals take the wires, and Problems says so. */
 export async function complete(page: Page, wires: number) {
   await page.getByRole('button', { name: /^Cut list/ }).click()
   const rows = page.locator('.bottom-body tbody tr')
@@ -17,9 +18,13 @@ export async function complete(page: Page, wires: number) {
     await fields.getByTitle(new RegExp(`^${COLOURS[n % 4]} `)).click()
     await expect(rows.nth(n)).toContainText(`${COLOURS[n % 4]}AWG 28`, { timeout: 60_000 })
   }
+  const diameter = page.getByRole('group', { name: `Figures of wire W${wires}` }).getByLabel('Outer ⌀ (mm)')
+  await diameter.fill('0.6')
+  await diameter.press('Enter')
+  await page.getByRole('button', { name: `Give the other AWG 28 wires these (${wires - 1})` }).click()
   await expect.poll(() => page.evaluate(() => {                         // and the draft has them, for a test that compares it
     const current = JSON.parse(localStorage.getItem('kabelschau.project.v1') ?? '{}').current
     const h = JSON.parse(localStorage.getItem(`kabelschau.harness.${current}`) ?? 'null')
-    return ((h?.doc ?? h)?.wires ?? []).filter((w: { awg?: number; color?: string }) => w.awg && w.color).length
+    return ((h?.doc ?? h)?.wires ?? []).filter((w: { awg?: number; color?: string; od_mm?: number }) => w.awg && w.color && w.od_mm).length
   })).toBe(wires)
 }

@@ -3,7 +3,7 @@ import { type Doc, type Style, asFile, center, wireCss } from './doc'
 import { BY_NAME, Before, type Board, type BoardPinState, type Housing, NotProposed, RulesSwitch, WireCells, WireFields, netText, pinoutColour, unfitGauges } from './BoardHarness'
 import { type EngineIssue, issueText } from './ImportReport'
 import type { Ticket } from './project'
-import { NO_LOOK, type Proposal, type Wires, gaugesFor, latestOnly, looksOf, pairsOf, stillMissing, withOwn, withRules } from './requests'
+import { NO_LOOK, type Proposal, type Wires, gaugesFor, insulationFor, latestOnly, looksOf, pairsOf, stillMissing, withOwn, withRules } from './requests'
 import { baseName, freeId, harnessPins, idOf, likelyPartner, partOf, placeAdded, proposeOnto, sameDesign } from './boards'
 import './boardDialogs.css'
 
@@ -112,7 +112,8 @@ export function AddBoard({ boards, doc, library, task, resolve, ticket, apply, c
   const colourOn = (wires: string[]) => doc.wires.find(w => wires.includes(w.id) && w.color && wireCss(w.color) !== wireCss())?.color
   const looks = looksOf(look, pins.map(p => ({ pin: p.pin, net: p.name,
     color: colourOn(p.wires) ?? pinoutColour(models[0], p.pin) ?? pinoutColour(models[1], wires[p.pin]?.to) })), pairs.map(([pin]) => pin))
-  const missing = part && to ? stillMissing(Number(length) > 0, Object.values(looks), housing ? [] : [part.ref]) : []
+  const insulation = insulationFor(models, Object.values(looks))
+  const missing = part && to ? stillMissing(Number(length) > 0, Object.values(looks), housing ? [] : [part.ref], insulation.asked && !look.od) : []
   const unfit = unfitGauges(looks, offered.sizes)
   const existing = device !== NEW ? (doc.devices ?? []).find(d => d.id === device) : undefined
   const already = existing && part && (existing.interfaces ?? []).some(i => i.ref === part.ref)
@@ -126,7 +127,7 @@ export function AddBoard({ boards, doc, library, task, resolve, ticket, apply, c
       const styles = housing ? [await resolve(housing)].filter(Boolean) : []
       const end = { board: 0, ref: part.ref, ...(housing ? { housing } : {}),
                     device: existing ? existing.id : newId, ...(existing || !name.trim() ? {} : { name: name.trim() }) }
-      const spec = { boards: [b], end, to, at: at || to, length_mm: Number(length) > 0 ? Number(length) : undefined, pairs: pairsOf(pairs, looks), last: from.doc.last }
+      const spec = { boards: [b], end, to, at: at || to, length_mm: Number(length) > 0 ? Number(length) : undefined, pairs: pairsOf(pairs, looks, look.od), last: from.doc.last }
       const r = await task<Added>('kicad', { action: 'add', doc: asFile(from.doc), spec, styles })
       if (!current()) return                                    // closed, or added again, since
       if (!r.document || !r.added) { setError(r.issues.filter(i => i.level === 'error').map(issueText).join(' ') || 'The board could not be added.'); return }
@@ -185,7 +186,7 @@ export function AddBoard({ boards, doc, library, task, resolve, ticket, apply, c
           {part && to && <>
             <h4>Length and wire</h4>
             <WireFields length={length} setLength={setLength} measure="Measure the new run: it is never taken from the board files."
-                        look={look} setLook={setLook} offered={offered} wires={pairs.length} colours={`A wire on a pin that has one already takes its colour. ${BY_NAME}`} />
+                        look={look} setLook={setLook} offered={offered} insulation={insulation} wires={pairs.length} colours={`A wire on a pin that has one already takes its colour. ${BY_NAME}`} />
             <h4>Wires</h4>
             <div className="bh-tools"><span className="muted">Propose:</span>
               <button onClick={() => setEvery(proposeOnto(pins, part.pins))}>Same net names</button>
@@ -215,9 +216,8 @@ export function AddBoard({ boards, doc, library, task, resolve, ticket, apply, c
           </>}
         </>}
         {plan && !b && <p>No board to add.</p>}
-        {error && <p role="alert">{error}</p>}
       </div>
-      <footer><div><Before missing={missing} unfit={unfit} />
+      <footer><div>{error && <p role="alert">{error}</p>}<Before missing={missing} unfit={unfit} />
           <span className="muted">{count(pairs.length, 'wire')}. Adding the board is one step you can undo.</span></div>
         <button className="primary" aria-describedby="bh-before" disabled={busy || unfit.length > 0 || !part || !to || !!already || !center(doc, at || to)} onClick={() => void add()}>Add board</button></footer>
     </section>

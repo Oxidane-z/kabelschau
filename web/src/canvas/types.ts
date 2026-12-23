@@ -1,6 +1,7 @@
 import type { Doc, Pos, Report, Sel } from '../doc'
+import type { View } from '../model/types'
 
-export interface View { tx: number; ty: number; k: number }
+export type { View }
 export type Tool = 'select' | 'hand'
 /** What was under the pointer when a menu was asked for. */
 export type Target = { kind: 'pin' | 'splice' | 'loose' | 'node' | 'seg' | 'wire' | 'handle'; id: string } | null

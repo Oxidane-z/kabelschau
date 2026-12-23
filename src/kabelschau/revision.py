@@ -27,7 +27,7 @@ DRAWN = {"styles": ("image", "image_size", "thumb", "pin_at", "exit"), "connecto
          "nodes": ("pos",), "segments": ("fold", "fold_hint")}
 # The number of the format, the layout of the System view, and what people recorded about the design.
 RECORDS = ("kabelschau", "kabelplot", "system_view", "confirmations", "review", "parent")
-_COUNTED = {"segments": "S%d", "wires": "W%d", "labels": "L%d"}      # ids by position, as the checks give them
+_COUNTED = {"segments": "S%d", "wires": "W%d", "labels": "L%d", "loads": "LD%d"}      # ids by position, as the checks give them
 
 HOLDS, VOID, BAD = "holds", "void", "bad"
 

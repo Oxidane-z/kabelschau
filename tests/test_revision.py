@@ -164,6 +164,16 @@ def test_a_file_read_back_is_what_was_reviewed():
     assert standing(json.loads(json.dumps(again)))["state"] == "reviewed"
 
 
+def test_ids_left_out_are_those_the_editor_gives():
+    """The editor writes an id where a file has none (by position, web/src/doc.ts normalize): the same design."""
+    doc = edited(cable(), lambda d: d.update(loads=[{"supply": ["A.1", "B.1"], "return": ["B.2", "A.2"], "amps": 0.1}]))
+    given = edited(doc, lambda d: (d["loads"][0].update(id="LD1"), d["labels"][0].update(id="L1")))
+    bare = edited(doc, lambda d: [x.pop("id") for x in d["wires"] + d["topology"]["segments"]])
+    assert Design(given).fingerprint == Design(doc).fingerprint == Design(bare).fingerprint
+    other = edited(given, lambda d: d["loads"][0].update(id="LD2"))
+    assert Design(other).fingerprint != Design(given).fingerprint
+
+
 def test_the_exceptions_confirmed_are_part_of_the_review():
     done = reviewed(confirmed(crossed_a(), "W2", "W3"))
     seen = done["review"]["exceptions"]
@@ -231,7 +241,7 @@ def test_every_rule_is_in_the_rule_set(engine):
     """Whatever judges, a change to it is another rule set: every module with an issue or a rule in it."""
     from kabelschau.revision import rule_set
     was = rule_set(engine)
-    for name in ("design.py", "rules.py", "erc.py", "system.py", "kicad.py", "reader.py", "revision.py"):
+    for name in ("design.py", "rules.py", "erc.py", "calc.py", "system.py", "kicad.py", "reader.py", "revision.py"):
         with (engine / name).open("a", encoding="utf-8") as f:
             f.write("\nADDED = 1\n")
         now = rule_set(engine)
@@ -390,6 +400,15 @@ def test_two_designs_that_are_not_the_same_have_a_row_that_says_so(what):
     a = cable()
     d = difference(a, edited(a, VOIDS[what]))
     assert not d["same"] and (d["wires"] or d["items"])
+
+
+def test_a_load_lists_its_wires_and_asks_for_no_test():
+    from kabelschau.changes import difference
+    a = edited(cable(), lambda d: d.update(loads=[{"id": "LD1", "supply": ["A.1", "B.1"], "return": ["B.2", "A.2"], "amps": 0.1}]))
+    d = difference(a, edited(a, lambda d: d["loads"][0].update(amps=0.2)))
+    assert d["items"] == [{"section": "loads", "id": "LD1", "change": "changed", "wires": ["W1", "W2"],
+                           "values": [{"field": "amps", "before": 0.1, "after": 0.2}]}]
+    assert (d["wires"], d["tests"], d["same"]) == ([], [], False)
 
 
 def test_a_wire_added_and_a_wire_removed():

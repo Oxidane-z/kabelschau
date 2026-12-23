@@ -10,6 +10,7 @@ that a difference is never without a row that says it.
 from __future__ import annotations
 
 from .assembly import _COMPARED, changed_rows
+from .calc import loads
 from .design import Design
 from .revision import made
 from .rules import _on, board_pin
@@ -92,6 +93,8 @@ def _touched(design, section: str, key: str) -> list:
     if section == "labels":
         return [w["id"] for w in design.wires for l in design.label_defs
                 if l["id"] == key and str(l.get("where")).rsplit(".", 1)[0] == w["id"]]
+    if section == "loads":
+        return sorted({x["wire"] for r in loads(design) if r["id"] == key for x in r["wires"]})
     return []
 
 
@@ -164,7 +167,8 @@ def difference(parent: dict, doc: dict) -> dict:
     items = _items(old, new, made(parent), made(doc))
     if not wires and not items and old.fingerprint != new.fingerprint:
         items.append({"section": "wires", "id": "", "change": "reordered", "values": [], "wires": []})
-    touched = {w["wire"] for w in wires} | {w for i in items for w in i["wires"]}
+    # a wire labelled or loaded otherwise is still the wire that was tested
+    touched = {w["wire"] for w in wires} | {w for i in items if i["section"] not in ("labels", "loads") for w in i["wires"]}
     issues = [{"level": "warning", "code": "partial-difference", "where": "", "refs": sorted({i.where for i in d.faults if i.where}),
                "message": "Revision %s has %d error%s: what %s is not compared." % (
                    d.meta.get("revision") or "(none)", len(d.faults), "" if len(d.faults) == 1 else "s",

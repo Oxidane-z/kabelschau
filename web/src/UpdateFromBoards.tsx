@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
-import { type Doc, type Style, asFile, normalize } from './doc'
+import { type Doc, type Style, asFile } from './doc'
 import { type Board, issueText } from './model/answers'
 import type { EngineIssue } from './model/operations.generated'
-import type { Ticket } from './project'
 import { type Links, type Relink, latestOnly, relink } from './requests'
 import { Dialog } from './session/Dialog'
+import { type Asking, useAsk } from './session/useAsk'
 
 // Revised boards against what the design recorded about them (kicad.compare in src/kabelschau/kicad.py).
 // Every difference is listed with the harness wires and continuity tests it touches. Nothing changes
@@ -14,8 +14,8 @@ import { Dialog } from './session/Dialog'
 //
 // A reply counts only for the latest request, while the dialog is open: a change of board or
 // connector clears the comparison shown and every decision made on it, and Apply waits for the new
-// comparison. Apply sends the comparison's token, which the engine checks against the comparison it
-// makes again, and the result goes to the harness it was made from only if that is still open as it was.
+// comparison. Apply is the command board.update. It sends the comparison's token, which the engine checks
+// against the comparison it makes again, and changes the harness only if that is still open as it was.
 //
 // Three kinds of difference are listed on their own, each with every wire it meets, and are kept by
 // default where a wire meets them: a board connector the board no longer fits (DNP), a wired pin's new
@@ -50,7 +50,6 @@ interface Change { id: string; kind: Kind; device: string; interface: string; co
   mating?: { state: 'mates' | 'unverified'; why: string } | null }
 interface Comparison { boards: Board[]; devices: DeviceMatch[]; interfaces: InterfaceMatch[]; changes: Change[]; issues: EngineIssue[]; ready: boolean
   /** names what was compared: the design, the boards, the choices and every difference found */ token: string }
-interface Applied { format: string | null; document: unknown | null; applied: string[]; kept: string[]; issues: EngineIssue[] }
 type Task = <T>(op: 'kicad', data: unknown) => Promise<T>
 
 const KIND: Record<Kind, string> = { ref: 'Renamed', dnp: 'Fitted or not', part: 'Different part', details: 'Details', moved: 'Nets moved',
@@ -91,20 +90,16 @@ function outcome(a: Affected, o: Choice): { text: string; level: string } {
   return { text: (o === 'keep' ? 'On the revised board: ' : '') + risk.message, level: risk.severity }
 }
 
-export function UpdateFromBoards({ boards, doc, library, task, ticket, apply, close }: {
+export function UpdateFromBoards({ boards, doc, library, task, ...asking }: Asking & {
   boards: Board[]; doc: Doc; /** models to recommend a housing from, without pictures */ library: Style[]; task: Task
-  /** the open harness, as the update is worked out from it */ ticket: () => Ticket
-  apply: (from: Ticket, doc: Doc, note: string) => void; close: () => void
 }) {
+  const { close } = asking, { ask, busy, error, setError } = useAsk(asking)
   // the comparison shown, and the links it was made with: it is current only while those are the links chosen
   const [compared, setCompared] = useState<{ cmp: Comparison; links: Links } | null>(null)
   const [links, setLinks] = useState<Links>({ devices: {}, interfaces: {} })
   const [decisions, setDecisions] = useState<Record<string, Choice>>({})
-  const [error, setError] = useState('')
-  const [busy, setBusy] = useState(false)
   const [compares] = useState(latestOnly)
-  const [applies] = useState(latestOnly)
-  useEffect(() => () => { compares.stop(); applies.stop() }, [])
+  useEffect(() => () => compares.stop(), [])
 
   useEffect(() => {
     const current = compares.start()
@@ -120,18 +115,10 @@ export function UpdateFromBoards({ boards, doc, library, task, ticket, apply, cl
   const taking = cmp ? cmp.changes.filter(c => choice(c) !== 'keep') : []
   const setAll = (o: Choice) => cmp && setDecisions(Object.fromEntries(cmp.changes.map(c => [c.id, c.options.includes(o) ? o : c.default])))
 
-  const run = async () => {
+  const apply = () => {
     if (!cmp || !fresh) return
-    const from = ticket(), current = applies.start()
-    setBusy(true); setError('')
-    try {
-      const chosen = Object.fromEntries(cmp.changes.map(c => [c.id, choice(c)]))
-      const r = await task<Applied>('kicad', { action: 'apply', doc: asFile(from.doc), boards, links, decisions: chosen, token: cmp.token, styles: library })
-      if (!current()) return                                    // closed, or applied again, since
-      if (!r.document) setError(r.issues.filter(i => i.level === 'error').map(issueText).join(' ') || 'The design could not be updated.')
-      else apply(from, normalize(r.document), `Updated from the boards: ${count(r.applied.length, 'change')} taken`
-        + (r.kept.length ? `, ${r.kept.length} kept as recorded.` : '.'))
-    } catch (e) { if (current()) setError(String(e)) } finally { if (current()) setBusy(false) }
+    void ask('board.update', { boards: boards.map(board => ({ board })), links, token: cmp.token, decisions: Object.fromEntries(cmp.changes.map(c => [c.id, choice(c)])) },
+      ({ value }) => `Updated from the boards: ${count(value!.applied.length, 'change')} taken${value!.kept.length ? `, ${value!.kept.length} kept as recorded` : ''}.`)
   }
 
   const changeRow = (c: Change) => <tr key={c.id}>
@@ -216,7 +203,7 @@ export function UpdateFromBoards({ boards, doc, library, task, ticket, apply, cl
             : cmp && cmp.changes.length > 0 ? <>
             <button onClick={() => setAll('keep')}>Keep all</button>
             <button onClick={() => setAll('accept')}>Take all from the boards</button>
-            <button className="primary" disabled={busy || !cmp.ready || !taking.length} onClick={() => void run()}>
+            <button className="primary" disabled={busy || !cmp.ready || !taking.length} onClick={apply}>
               Apply {count(taking.length, 'change')}</button></>
             : <button className="primary" autoFocus onClick={close}>Close</button>}</span></footer>
   </Dialog>

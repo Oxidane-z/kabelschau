@@ -45,14 +45,7 @@ export function OpenDialog(props: Props) {
 /** The open dialog. Each closes by `state.close`, whatever it was opened by. */
 function opened({ state: { dialog, open, close: shut }, busy, say, run, store, engine, library, fixes, opening, saving, releasing, viewing, added }: Props, found: () => void): ReactNode {
   const { doc } = store, close = () => shut()
-  /** What a dialog worked out goes in as one step, if the design is as it was when it started. */
-  const put = (otherwise: string, after?: () => void) => (from: ReturnType<typeof store.ticket>, next: typeof doc, note: string) => {
-    close()
-    const done = store.commitAt(from, next)
-    say(done ? note : otherwise)
-    if (done) after?.()
-  }
-  const asks = { doc, task: engine.task, ticket: store.ticket, close }
+  const asks = { doc, task: engine.task, run, say, close }
   switch (dialog.kind) {
     case 'none': return null
     case 'help': return <HelpCard close={close} />
@@ -72,19 +65,16 @@ function opened({ state: { dialog, open, close: shut }, busy, say, run, store, e
     case 'route-fixes': return <Review fixes={fixes} close={close} apply={async chosen => {
       close()
       const n = chosen.length
-      if ((await run('design.fix-routes', { runs: chosen.map(f => f.run) })).ok) say(`${n} cable${n > 1 ? 's' : ''} now follow${n > 1 ? '' : 's'} their own run. Check the cut list.`)
+      if ((await run('design.fix-routes', { runs: chosen.map(f => f.run) })).ok) say(`${n} cable${n > 1 ? 's' : ''} ${n > 1 ? 'now follow their' : 'now follows its'} own run. Check the cut list.`)
     }} />
-    case 'soldered-ends': return <SolderedEnds {...asks} apply={put('Not changed: the harness changed while this was being worked out. Open it again.')} />
+    case 'soldered-ends': return <SolderedEnds {...asks} />
     case 'import-report': return <ImportReport rows={dialog.rows} close={close}
       open={docs => { close(); opening.openDocs(docs) }} plan={boards => open({ kind: 'plan-boards', boards })}
       update={doc.devices?.length && !viewing ? boards => open({ kind: 'update-boards', boards }) : undefined}
       add={doc.connectors.length && !viewing ? boards => open({ kind: 'add-board', boards }) : undefined} />
-    case 'add-board': return <AddBoard {...asks} boards={dialog.boards} library={library.housings} resolve={library.full}
-      apply={put('Not added: the harness changed while the board was being added. Add it again.', added)} />
-    case 'pin-table': return <ImportPinTable {...asks} connector={dialog.connector}
-      apply={put('Not imported: the harness changed while the table was being read. Import it again.')} />
-    case 'update-boards': return <UpdateFromBoards {...asks} boards={dialog.boards} library={library.housings}
-      apply={put('Not updated: the harness changed while the update was being worked out. Open the board again to compare.')} />
+    case 'add-board': return <AddBoard {...asks} boards={dialog.boards} library={library.housings} added={added} />
+    case 'pin-table': return <ImportPinTable {...asks} connector={dialog.connector} />
+    case 'update-boards': return <UpdateFromBoards {...asks} boards={dialog.boards} library={library.housings} />
     case 'plan-boards': return <BoardHarness boards={dialog.boards} library={library.housings} task={engine.task} resolve={library.full} close={close}
       create={(d, issues) => {
         close()

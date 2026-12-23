@@ -5,7 +5,8 @@ import { fileURLToPath } from 'node:url'
 import { beforeAll, describe, expect, it } from 'vitest'
 import type { Board } from '../src/model/answers'
 import { type Doc, type Report, type Style, WIRE_COLORS, normalize } from '../src/doc'
-import { projectOf, ticketOf } from '../src/project'
+import { type Project, commitAt, holds, projectOf, ticketOf } from '../src/project'
+import { runner } from '../src/session/run'
 import { COLOURS, NO_LOOK, type Look, gaugesFor, insulationFor, looksOf, pairsOf, stillMissing, wireColours, withOwn } from '../src/requests'
 import { type FakeElement, fire, openPage, type } from './dom'
 import { type TestEngine, startEngine } from './engine'
@@ -128,7 +129,7 @@ describe('the dialogs', () => {
   let engine: TestEngine, root: FakeElement, act: (step: () => void) => void
   let boards: Board[], sent: { action: string; spec?: { pairs: unknown[]; length_mm?: number } }[] = []
   let harness: (use?: Board[]) => Promise<{ made: () => Doc | undefined; close: () => void }>
-  let add: (doc: Doc) => Promise<{ made: () => Doc | undefined; close: () => void }>
+  let add: (doc: Doc) => Promise<{ made: () => Doc | undefined; close: () => void; said: string[] }>
 
   const task = async <T,>(_: 'kicad', data: unknown): Promise<T> => {
     const d = data as { action: string }
@@ -168,8 +169,13 @@ describe('the dialogs', () => {
       return { made: () => made, close: () => act(() => r.unmount()) }
     }
     harness = (use = boards) => mount(done => createElement(BoardHarness, { boards: use, library, task, resolve, create: done, close: () => {} }), 'Gauge of the wire on end 1 pin 1')
-    add = doc => mount(done => createElement(AddBoard, { boards: [boards[1]], doc, library, task, resolve, ticket: () => ticketOf(projectOf([['a', doc]], 'a')), apply: (_, d) => done(d), close: () => {} }),
-      'Gauge of the wire on fc-J1 pin 1')
+    add = async doc => {
+      let p: Project = projectOf([['a', doc]], 'a')
+      const said: string[] = [], now = () => p.hists.a.doc
+      const run = runner({ now, ticket: () => ticketOf(p), commit: () => {}, commitAt: (t, d) => { const same = holds(p, t); p = commitAt(p, t, d); return same } }, { say: s => said.push(s), select: () => {} }, { engine: { task: task as never } })
+      const d = await mount(() => createElement(AddBoard, { boards: [boards[1]], doc, library, task, run, say: s => said.push(s), added: () => {}, close: () => {} }), 'Gauge of the wire on fc-J1 pin 1')
+      return { ...d, said, made: () => (now() === doc ? undefined : now()) }
+    }
   }, 120_000)
 
   it('with nothing given: asks for all of it, sends what it always sent, and the checks find it missing', async () => {
@@ -282,6 +288,16 @@ describe('the dialogs', () => {
     expect(d.made()!.wires.slice(0, 3)).toEqual(doc.wires)
     expect(d.made()!.wires.slice(3).map(w => [w.from, w.awg, w.od_mm, w.color])).toEqual([['fc-J1.1', 28, 0.6, 'OG'], ['fc-J1.2', 28, 0.6, 'BU'], ['fc-J1.3', 28, 0.6, 'YE'], ['fc-J1.4', 28, 0.6, 'BK']])
     expect(asked(d.made()!)).toEqual([])
+    expect(d.said).toEqual([`Added sensor-2-J1 on sensor-2, 4 wires.`])
+    d.close()
+  })
+  it('a board added with no wire: that waits until there is one', async () => {
+    const d = await add(normalize(engine.ask<{ document: Doc }>('kicad', { action: 'harness', styles: [model('jst-sh-04')], spec: { boards, ends: [0, 1].map(board => ({ board, ref: 'J1', housing: 'jst-sh-04' })), pairs: [['1', '1']] } }).document))
+    expect(button('Add board').hasAttribute('disabled')).toBe(false)
+    act(() => { fire(button('None'), 'click') })
+    expect(button('Add board').hasAttribute('disabled')).toBe(true)
+    act(() => { fire(button('Pin to pin'), 'click') })
+    expect(button('Add board').hasAttribute('disabled')).toBe(false)
     d.close()
   })
 })

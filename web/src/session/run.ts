@@ -5,8 +5,9 @@ import type { Context, Edit, Result } from '../commands/types'
 import type { Doc, Sel } from '../model/types'
 import type { useDocStore } from '../store'
 
-type Args<K extends keyof Commands> = Parameters<Commands[K]['run']>[1]
-type Answer<K extends keyof Commands> = Commands[K] extends Edit<any, any> ? ReturnType<Commands[K]['run']> : Promise<Awaited<ReturnType<Commands[K]['run']>>>
+export type Id = keyof Commands
+export type Args<K extends keyof Commands> = Parameters<Commands[K]['run']>[1]
+export type Answer<K extends keyof Commands> = Commands[K] extends Edit<any, any> ? ReturnType<Commands[K]['run']> : Promise<Awaited<ReturnType<Commands[K]['run']>>>
 /** How the one who calls takes the answer. */
 export interface How {
   /** says a refusal and the notes itself, as a dialog does within itself */ quiet?: true

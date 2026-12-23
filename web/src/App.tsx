@@ -48,7 +48,7 @@ import { Welcome } from './Welcome'
 
 export function App() {
   // ---- the design, and what checks it ----
-  const own = useDocStore(), notices = useNotices(), { say, busy, attempt } = notices
+  const own = useDocStore(), notices = useNotices(), { say, busy } = notices
   const [viewing, setViewing] = useState<Viewing | null>(null)
   const readOnly = () => say(`Revision ${viewing?.info.revision} is released and cannot be changed. Make a new revision of it.`)
   const store = viewing ? released(own, viewing, readOnly, () => setViewing(null)) : own

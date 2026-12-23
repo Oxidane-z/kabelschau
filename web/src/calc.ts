@@ -1,5 +1,5 @@
 import type { Doc } from './doc'
-import { nextId } from './ids'
+import { legOf, nextId } from './ids'
 
 // What a person gives for the harness calculations, and what the engine (src/kabelschau/calc.py) makes
 // of it. Nothing is worked out here: the editor only keeps the inputs and shows the results.
@@ -45,9 +45,6 @@ export const patchLoad = (doc: Doc, id: string, p: Partial<Load>): Doc => withLo
   return Object.fromEntries(Object.entries({ ...l, ...p }).filter(([, v]) => v !== undefined && v !== '')) as Load
 }))
 export const removeLoad = (doc: Doc, id: string): Doc => withLoads(doc, (doc.loads ?? []).filter(l => l.id !== id))
-
-/** The two pins of a leg, or none where a file has something else there. */
-export const legOf = (l: Load, leg: 'supply' | 'return'): string[] => Array.isArray(l[leg]) ? l[leg].map(String) : []
 
 /** Without the loads at any of these ends. */
 export function dropLoads(doc: Doc, ends: string[]): Doc {

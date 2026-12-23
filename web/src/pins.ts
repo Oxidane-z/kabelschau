@@ -1,7 +1,7 @@
 // The names a model gives its cavities (`styles[].pins`, format 4), and what changing them takes:
 // everything in the design that names a pin stays on the cavity it named before.
-import { legOf } from './calc'
 import { type Connector, type Doc, type Style, cavitiesOf, formatOf, pinConnector, pinName } from './doc'
+import { legOf } from './ids'
 
 const NUMBER = /^[0-9]+$/
 /** A model's pin names as its file has them, "" where one is missing. */

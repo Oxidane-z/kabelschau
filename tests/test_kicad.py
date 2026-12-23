@@ -343,10 +343,17 @@ def ungiven(doc) -> list:
     return [i.code for i in Design(doc).issues if i.code in UNGIVEN]
 
 
-def test_a_gauge_colours_and_a_length_leave_nothing_to_ask_for():
+def test_a_gauge_an_insulation_diameter_colours_and_a_length_leave_nothing_to_ask_for():
+    r = asked(250, [{"awg": 28, "od_mm": 0.6, "color": c} for c in ("RD", "BU", "YE", "BK")])
+    assert r["issues"] == [] and Design(r["document"]).issues == []
+    assert r["document"]["wires"][1] == {"id": "W2", "from": "fc-J1.2", "to": "sensor-J1.3", "signal": "I2C_SDA", "color": "BU", "awg": 28, "od_mm": 0.6}
+
+
+def test_a_gauge_and_colours_alone_leave_the_insulation_to_ask_for():
+    """Control: the gauge alone does not say whether the wire fits its terminal."""
     r = asked(250, [{"awg": 28, "color": c} for c in ("RD", "BU", "YE", "BK")])
     assert r["issues"] == [] and ungiven(r["document"]) == []
-    assert [i.code for i in Design(r["document"]).issues] == ["terminal-diameter-unknown"]      # the insulation is not asked for yet
+    assert [i.code for i in Design(r["document"]).issues] == ["terminal-diameter-unknown"]
     assert r["document"]["wires"][1] == {"id": "W2", "from": "fc-J1.2", "to": "sensor-J1.3", "signal": "I2C_SDA", "color": "BU", "awg": 28}
     each = asked(250, [{"awg": 28, "color": "RD"}, {"mm2": 0.05, "color": "#ff8000"}, {"awg": 30, "color": "YE"}, {"awg": 28, "color": "BK/WH"}])
     assert [(w.get("awg"), w.get("mm2"), w["color"]) for w in each["document"]["wires"]] == [
@@ -364,7 +371,17 @@ def test_with_nothing_given_the_harness_is_what_it_was():
     assert sorted(ungiven(r["document"])) == ["incomplete-wire", "no-length"] + ["terminal-needs-gauge"] * 8
     assert [(f["rule"], f["fingerprint"]) for f in Design(r["document"]).risks] == [
         ("no-length", "d0ccaeb038bf836c"), ("incomplete-wire", "8577c55623ceca06")]
-    assert asked(looks=[{}, {"awg": None, "color": None}, {"mm2": None}, {"awg": "", "color": ""}]) == r
+    assert asked(looks=[{}, {"awg": None, "color": None, "od_mm": None}, {"mm2": None}, {"awg": "", "color": "", "od_mm": ""}]) == r
+
+
+def test_a_diameter_is_kept_and_stands_for_nothing_else():
+    """It settles no gauge, and where two terminals take the wire it does not choose between them: the checks ask."""
+    doc = asked(250, [{"od_mm": 0.6}])["document"]
+    assert doc["wires"][0] == {"id": "W1", "from": "fc-J1.1", "to": "sensor-J1.1", "signal": "+3V3", "od_mm": 0.6} and "od_mm" not in doc["wires"][1]
+    assert ungiven(doc).count("terminal-needs-gauge") == 8
+    two = board_harness({"boards": [board("fc.kicad_pcb"), board("sensor.kicad_pcb")], "length_mm": 250, "pairs": [["1", "1", {"awg": 28, "od_mm": 0.8, "color": "RD"}]],
+                         "ends": [{"board": n, "ref": "J1", "housing": "picoblade-04"} for n in (0, 1)]}, LIBRARY)
+    assert two["issues"] == [] and "terminal-choice" in [f["rule"] for f in Design(two["document"]).risks]
 
 
 def test_what_is_given_for_some_wires_only_is_asked_for_the_rest():
@@ -377,7 +394,10 @@ BAD_LOOKS = [({"awg": "28"}, "bad-awg"), ({"awg": 99}, "bad-awg"), ({"awg": -1},
              ({"awg": float("nan")}, "bad-awg"), ({"mm2": 0}, "bad-mm2"), ({"mm2": 900}, "bad-mm2"), ({"mm2": [0.5]}, "bad-mm2"),
              ({"awg": 28, "mm2": 0.08}, "bad-gauge"), ({"color": "mauve"}, "unknown-color"), ({"color": 7}, "unknown-color"),
              ({"color": "#12"}, "unknown-color"), ({"gauge": 28}, "bad-spec"), (28, "bad-spec"),
-             ({"awg": 20}, "no-terminal-for-gauge")]
+             ({"od_mm": 0}, "bad-od"), ({"od_mm": -0.6}, "bad-od"), ({"od_mm": "0.6"}, "bad-od"), ({"od_mm": True}, "bad-od"),
+             ({"od_mm": [0.4, 0.8]}, "bad-od"), ({"od_mm": float("inf")}, "bad-od"), ({"od_mm": float("nan")}, "bad-od"),
+             ({"awg": 20}, "no-terminal-for-gauge"), ({"awg": 20, "od_mm": 0.6}, "no-terminal-for-gauge"),
+             ({"awg": 28, "od_mm": 1.5}, "no-terminal-for-diameter"), ({"awg": 28, "od_mm": 0.3}, "no-terminal-for-diameter")]
 
 
 @pytest.mark.parametrize("look, code", BAD_LOOKS)
@@ -385,6 +405,20 @@ def test_a_gauge_or_colour_that_is_none_is_refused(look, code):
     r = asked(250, [None, look])
     assert r["document"] is None and [(i["level"], i["code"]) for i in r["issues"]] == [("error", code)]
     assert "report this" not in r["issues"][0]["message"]
+
+
+def test_a_diameter_is_judged_as_the_design_judges_it():
+    doc = asked(250)["document"]
+    for od in (0.6, 1, 0.0001, 400, 0, -1, True, "0.6", "x", [1], {}, float("inf"), float("nan"), 10 ** 400):
+        doc["wires"][0]["od_mm"] = od
+        wrong = "bad-figure" in [i.code for i in Design(doc).issues]
+        assert ("bad-od" in [i["code"] for i in asked(250, [{"od_mm": od}])["issues"]]) == wrong, od
+
+
+def test_a_diameter_that_no_terminal_takes_says_what_to_change():
+    said = asked(250, [{"awg": 28, "od_mm": 1.5}])["issues"][0]["message"]
+    assert said == ("At fc-J1.1, none of the connector's terminals takes insulation of 1.5 mm (SSH-003T-P0.2-H: 0.4 to 0.8 mm). "
+                    "Choose another wire or another housing, or leave the diameter open.")
 
 
 def test_a_board_twice_and_two_boards_with_one_reference():

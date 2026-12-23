@@ -1,7 +1,8 @@
 // Where the canvas is looked at from: the arithmetic of it, without a page.
 import { describe, expect, it } from 'vitest'
 import { type Doc, footprint, normalize } from '../../src/doc'
-import { type Box, LEAST_TRUE, READABLE, type View, boxesOf, bring, fit, freeSpot, groupOf, placeOn, roomOf, wayOf, zoomed } from '../../src/session/view'
+import type { View } from '../../src/model/types'
+import { type Box, LEAST_TRUE, READABLE, boxesOf, bring, fit, freeSpot, groupOf, placeOn, roomOf, wayOf, zoomed } from '../../src/session/view'
 import { load } from '../../src/yamlRead'
 import { fixture } from './page'
 

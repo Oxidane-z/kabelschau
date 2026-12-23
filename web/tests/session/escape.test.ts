@@ -33,12 +33,13 @@ const boards = async (then: string) => { p.choose(board); await p.until(() => in
 /** What is open and what is picked, the one that Escape should come to first first. */
 const now = () => {
   const has = (sel: string) => !!p.root.querySelector(sel), measured = p.button('True length')?.getAttribute('aria-pressed') === 'true'
+  const picked = p.root.querySelectorAll('g.conn.selected').map(c => c.getAttribute('data-node')!)
   return [
     ...p.root.querySelectorAll('.modal-back [role="dialog"]').map(d => d.getAttribute('aria-label')),
     ...(has('.helpcard') ? ['help'] : []), ...(has('.system-view') ? ['System view'] : []), ...(has('.sys-picked') ? ['picked'] : []),
     ...(measured ? ['true length'] : []), ...(has('.popup.context') ? ['menu'] : []), ...(has('header.top .popup') ? ['File'] : []),
     ...(has('.focus-note') ? ['lit'] : []), ...(!measured && has('.canvas.tool-hand') ? ['hand'] : []),
-    ...p.root.querySelectorAll('g.conn.selected').map(c => c.getAttribute('data-node')),
+    ...(picked.length > 1 ? ['several'] : picked),
   ]
 }
 const NOTHING: string[] = []
@@ -138,6 +139,7 @@ describe('Escape one after another', () => {
     ['a menu on the canvas, then the selection', () => { select(); p.act(() => { fire(p.root.querySelector('g.conn[data-node="J8"]'), 'contextmenu') }) }, [['menu', 'J8'], ['J8'], []]],
     ['a menu on the canvas, then what is lit', () => { lit(); p.act(() => { fire(p.root.querySelector('svg.canvas'), 'contextmenu') }) }, [['menu', 'lit'], ['lit'], []]],
     ['the selection, then what is lit', () => { lit(); select() }, [['lit', 'J8'], ['lit'], []]],
+    ['what is lit, then several that are selected', () => { lit(); p.key('a', { ctrlKey: true }) }, [['lit', 'several'], ['several'], []]],
     ['the hand and the selection together', () => { select(); p.key('h') }, [['hand', 'J8'], []]],
     ['True length, then the selection', () => { select(); press('True length') }, [['true length', 'J8'], ['J8'], []]],
     ['the help card over True length', () => { press('True length'); p.key('?') }, [['help', 'true length'], ['true length'], []]],

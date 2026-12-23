@@ -7,6 +7,7 @@ export type Reveal = (target: RevealTarget, how?: RevealHow) => void
 
 /** What the App does for it. */
 export interface Stage {
+  /** from the System view to the harness, where the thing is drawn */ harness: () => void
   select: (s: Sel) => void
   light: (wires: string[], mates: string[]) => void
   /** open the inspector, if it is closed */ inspect: () => void
@@ -14,9 +15,10 @@ export interface Stage {
 }
 
 export const revealOn = (stage: Stage): Reveal => (target, { inspect = true, zoom = 'if-hidden' } = {}) => {
-  if (target && 'wires' in target) stage.light(target.wires, target.mates ?? [])
+  if (!target) return stage.select(null)
+  stage.harness()
+  if ('wires' in target) stage.light(target.wires, target.mates ?? [])
   else stage.select(target)
-  if (!target) return
   if (inspect) stage.inspect()
   if (zoom !== 'none') stage.show(target, zoom)
 }

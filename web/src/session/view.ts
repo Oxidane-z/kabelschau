@@ -2,14 +2,13 @@ import { looseEnd, placeOf } from '../loose'
 import { connectedGroups } from '../model/layout'
 import { center, exitOf, footprint, housings, pinConnector, pinWorld, segPath, throat } from '../model/geometry'
 import type { Report } from '../model/report'
-import type { Doc, Pos, Sel } from '../model/types'
+import type { Doc, Pos, Sel, View } from '../model/types'
 import type { RevealTarget } from '../commands/types'
 
 // Where the canvas is looked at from, worked out and nothing else: no page and no state (useView.ts has those).
-// A box is left, top, right, bottom; of the drawing in its own units, of the page in pixels from the stage's corner.
+// A point p of the drawing is at p * k + (tx, ty) on the stage. A box is left, top, right, bottom: of the
+// drawing in its own units, of the page in pixels from the stage's corner.
 
-/** A point p of the drawing is at p * k + (tx, ty) on the stage. */
-export interface View { tx: number; ty: number; k: number }
 export type Box = readonly [left: number, top: number, right: number, bottom: number]
 type Loads = Report['segment_load']
 

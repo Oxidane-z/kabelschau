@@ -315,6 +315,17 @@ def test_a_harness_too_large_for_a_sheet_goes_on_from_the_node_where_it_was_cut(
     assert not any("goes on" in t["s"] for s in printed(sheets(star(3))) for t in s.texts)
 
 
+def test_the_text_of_a_run_is_broken_where_its_row_was_measured(monkeypatch):
+    """Worked out again where the run is drawn, the room for it may differ in its last digit, and the text take a line more."""
+    from kabelschau.runs import Runs
+    asked, under = {}, Runs._under
+    monkeypatch.setattr(Runs, "_under", lambda self, seg, room: (asked.setdefault(seg["id"], set()).add(room), under(self, seg, room))[1])
+    for make in DESIGNS.values():
+        asked.clear()
+        sheets(make(), "", "A4")
+        assert [(i, a, b) for i, rooms in asked.items() for a in rooms for b in rooms if 0 < b - a < 1e-6] == []
+
+
 def test_a_loop_is_closed_by_name_and_every_run_is_drawn():
     for paper in PAPERS:
         s = printed(sheets(ring(), "", paper))[0]

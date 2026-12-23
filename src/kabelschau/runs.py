@@ -229,17 +229,17 @@ class Runs:
         finds = self.find.get(seg["id"], [])
         return 1.8 + max(3.2 * len(lines), 2 * max(map(balloon_r, finds)) + 0.8 if finds else 0) + 3.4 * len(tags)
 
-    def _run(self, seg, first, x0, x1, a, b, y, drop=None) -> str:
-        """A run from ``x0`` to ``x1`` along ``y``, its text between ``a`` and ``b``. ``first``: it is drawn from its
+    def _run(self, seg, first, x0, x1, a, room, y, drop=None) -> str:
+        """A run from ``x0`` to ``x1`` along ``y``, its text in the ``room`` from ``a`` on, as its row was measured with. ``first``: it is drawn from its
         first end. ``drop``: how high up the node is that it drops from."""
         shut = seg["id"] in self.shut
         thick = min(2.2, 0.5 + 0.22 * len(self.load[seg["id"]]) ** 0.5)
         way = "M%.2f,%.2f H%.2f" % (x0, y, x1) if drop is None else "M%.2f,%.2f V%.2f H%.2f" % (x0, drop, y, x1)
-        mid = (a + b) / 2
+        mid = a + room / 2
         out = ['<g data-run="%s">' % quoted(seg["id"]), path(way, thick, more=' stroke-dasharray="2.4 1.6"' if shut else ' stroke-linecap="round"'),
                path("M%.2f,%.2f V%.2f M%.2f,%.2f V%.2f M%.2f,%.2f H%.2f" % (x0, y - 1.8, y - 4.4, x1, y - 1.8, y - 4.4, x0, y - 3.6, x1), 0.18, GREY),
                text(mid, y - 4.6, fmt(seg["length_mm"]), 3.2, "middle", True)]
-        lines, tags = self._under(seg, b - a)
+        lines, tags = self._under(seg, room)
         finds, tx, low = self.find.get(seg["id"], []), a + 1.5, y + 1.8
         for n in finds:
             r = balloon_r(n)
@@ -299,9 +299,9 @@ class Runs:
                 self.sheets.here(("cut",) + marks[n])
             for r in rows:
                 base = y + r["y"]
-                for seg, first, x0, x1, a, b, drop in r["runs"]:
+                for seg, first, x0, x1, a, gap, drop in r["runs"]:
                     self.sheets.here(("segment", seg["id"]))
-                    back.append(self._run(seg, first, x + x0, x + x1, x + a, x + b, base, None if drop is None else y + drop))
+                    back.append(self._run(seg, first, x + x0, x + x1, x + a, gap, base, None if drop is None else y + drop))
                 for nx, cell in r["nodes"]:
                     if isinstance(cell, Node) and not cell.again:
                         self.sheets.here(("node", cell.nid))
@@ -335,15 +335,15 @@ class Runs:
                 at = n if not ways else ways[-1][0]
                 far = LoopEnd(self, seg["between"][1]) if m is None else cell(m)
                 a = end if here is not None else x                    # where the text of the run starts
-                b = a + max(self._need(seg), self.length[seg["id"]] * scale)
-                mx = b + far.left
+                gap = max(self._need(seg), self.length[seg["id"]] * scale)
+                mx = a + gap + far.left
                 if mx + far.right > room + 1e-6:
                     cut = (at, go)
                     break
                 x0 = x + here.out if here is not None else x
-                row["runs"].append((seg, str(seg["between"][0]) == str(at), x0, mx - far.out, a, b, drop if here is None else None))
+                row["runs"].append((seg, str(seg["between"][0]) == str(at), x0, mx - far.out, a, gap, drop if here is None else None))
                 row["nodes"].append((mx, far))
-                up, down = max(up, far.up, 7.2), max(down, far.down, self._low(seg, b - a))
+                up, down = max(up, far.up, 7.2), max(down, far.down, self._low(seg, gap))
                 end, x, here = mx + far.right, mx, far
                 if m is None:
                     break

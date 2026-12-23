@@ -54,8 +54,8 @@ from __future__ import annotations
 import re
 
 from . import erc
-from .names import alike, base as _base, direction, fingerprint as _fingerprint, join as _join, key as _key, known, net_role, \
-    places as _places, source as _source
+from .names import alike, base as _base, direction, fingerprint as _fingerprint, join as _join, key as _key, known, made_up, \
+    net_role, places as _places, source as _source
 
 POWER_CONFLICT, NET_MISMATCH, SIGNAL_CONFLICT = "power-conflict", "net-mismatch", "signal-conflict"
 NO_LENGTH, INCOMPLETE_WIRE = "no-length", "incomplete-wire"
@@ -117,10 +117,10 @@ def _board_name(found: dict) -> tuple:
         ev.update(name="", net="", nets=nets, role="unknown", volts=None, why="the board's files disagree")
         return ev, ("nets", found["at"]), "a pin the board's files disagree on (%s)" % ", ".join(nets)
     net = str(rec.get("net") or "")
-    ev.update(name=_base(net), net=net, **net_role(net, rec.get("type")))
+    ev.update(name=_base(net), net=net, **net_role(net, rec.get("type"), rec.get("auto")))
     if not net:
         return ev, ("none", found["at"]), "a pin on no net"
-    if net.startswith(("Net-(", "unconnected-(")):
+    if made_up(net, rec.get("auto")):
         return ev, ("auto", found["device"], net), net                      # the same only on the same board
     return ev, ("name", _key(net)), _base(net)
 
@@ -244,10 +244,10 @@ def _only_meets(design, connector: str) -> str:
     if b is None:
         return ""
     pins = design.interfaces[b["interface"]]["_pins"]
-    left = [str(rec.get("net") or "") for bp, rec in pins.items() if bp not in b["_pins"]]
-    said = {(r["role"], r["volts"]) for r in map(net_role, left)}
+    left = [rec for bp, rec in pins.items() if bp not in b["_pins"]]
+    said = {(r["role"], r["volts"]) for r in (net_role(rec.get("net"), auto=rec.get("auto")) for rec in left)}
     sure = len(said) == 1 and next(iter(said))[0] in ("ground", "supply") and 0 < design.pincount(connector) <= len(pins)
-    return left[0] if sure else ""
+    return str(left[0]["net"]) if sure else ""
 
 
 def _span(volts):

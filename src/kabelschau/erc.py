@@ -505,7 +505,7 @@ def _evaluate(mine: list) -> tuple:
         if _kicad_nc(e["record"]) and e["role"] != "nc":
             add("declared-vs-board", e, why="KiCad marks it no_connect (%s)" % e["type"])
             continue
-        name = net_role(e["net"], "")
+        name = net_role(e["net"], "", (e["record"] or {}).get("auto"))
         if name["role"] == "ground" and e["role"] != "ground":
             add("declared-vs-board", e, why="the board names its net %s" % e["net"])
         elif name["role"] == "supply" and e["role"] not in _SUPPLIES + ("nc",):

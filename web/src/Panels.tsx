@@ -752,6 +752,6 @@ function BoardMate({ doc, id }: { doc: Doc; id: string }) {
     <p className={fitting(iface) === 'yes' || fitting(iface) === 'conflict' ? 'doubt' : 'muted'}>{fitted}.</p>
     <table><thead><tr><th>Pin</th><th>Board pin</th><th>Net on the board</th></tr></thead>
       <tbody>{rows.map(([board, pin]) => <tr key={board}><td>{pin}</td><td>{board}</td><td>{said(board)}</td></tr>)}</tbody></table>
-    <p className="muted">As recorded when the harness was made. Board revised? Open it with File &gt; Open and choose Update from KiCad.</p>
+    <p className="muted">As recorded when the harness was made. Board revised? Open it with File &gt; Open and choose Update from boards.</p>
   </details>
 }

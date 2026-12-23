@@ -71,8 +71,8 @@ test('a revised board: what changed, only what is chosen applied, and one undo',
   await expect(page.getByLabel('Design name')).toHaveValue('fc J1 to sensor J1')
 
   await choose(page, 'fc-rev-c.kicad_pcb')                    // J1 renamed J7, its +3V3 and GND swapped
-  await files(page).getByRole('button', { name: 'Update from KiCad…' }).click(ENGINE)
-  const d = page.getByRole('dialog', { name: 'Update from KiCad' })
+  await files(page).getByRole('button', { name: 'Update from boards…' }).click(ENGINE)
+  const d = page.getByRole('dialog', { name: 'Update from boards' })
   await expect(d).toContainText('J1 is now J7 (the same KiCad path)', ENGINE)
   await expect(d).toContainText('+3V3 from pin 1 to 4, GND from pin 4 to 1')
   await expect(d.getByRole('table', { name: 'Wires on fc-J1, nets moved' }).locator('tbody th')).toHaveText(['W1 +3V3', 'W4 GND'])
@@ -83,7 +83,7 @@ test('a revised board: what changed, only what is chosen applied, and one undo',
   await expect(d).toContainText('Re-pin fc-J1: the wire on pin 1 to pin 4, the wire on pin 4 to pin 1.')
   await d.getByRole('button', { name: 'Apply 2 changes' }).click()
   await expect(d).toHaveCount(0)
-  await expect(page.getByText('Updated from KiCad: 2 changes taken.')).toBeVisible()
+  await expect(page.getByText('Updated from the boards: 2 changes taken.')).toBeVisible()
   const wires = async () => ((await stored(page))?.wires ?? []).map((w: { from: string }) => w.from)
   await expect.poll(wires).toEqual(['fc-J1.4', 'fc-J1.2', 'fc-J1.3', 'fc-J1.1'])
   expect((await stored(page)).devices[0].interfaces[0].ref).toBe('J7')
@@ -93,7 +93,7 @@ test('a revised board: what changed, only what is chosen applied, and one undo',
   expect((await stored(page)).devices[0].interfaces[0].ref).toBe('J1')
 
   await choose(page, 'fc.kicad_pcb')                            // the board as recorded: nothing to do
-  await files(page).getByRole('button', { name: 'Update from KiCad…' }).click(ENGINE)
+  await files(page).getByRole('button', { name: 'Update from boards…' }).click(ENGINE)
   await expect(d).toContainText('The boards match what the design recorded: nothing to update.', ENGINE)
   await d.getByRole('button', { name: 'Close' }).last().click()
   await expect(d).toHaveCount(0)

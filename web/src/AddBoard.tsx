@@ -4,7 +4,7 @@ import { type Board, type BoardPinState, type Housing, netText } from './BoardHa
 import { type EngineIssue, issueText } from './ImportReport'
 import type { Ticket } from './project'
 import { type Wires, latestOnly } from './requests'
-import { freeId, harnessPins, idOf, likelyPartner, placeAdded, proposeOnto, sameDesign } from './boards'
+import { baseName, freeId, harnessPins, idOf, likelyPartner, placeAdded, proposeOnto, sameDesign } from './boards'
 
 // One more board connector in the open harness (kicad.add_board in src/kabelschau/kicad.py): a third
 // board, another board of a design the harness has already, or another connector of a board in it.
@@ -22,7 +22,6 @@ type Task = <T>(op: 'kicad', data: unknown) => Promise<T>
 const NEW = ''
 const count = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
 const sourcesOf = (b: Board) => (b.sources ?? [b.source]).map(s => s.file).join(' + ')
-const baseName = (net = '') => net.slice(net.lastIndexOf('/') + 1)
 const connectorsOf = (b: Board, all: boolean) => b.parts.map((p, i) => ({ p, i })).filter(({ p }) => p.pins.length && (all || p.connector))
 /** Why a wire may be wrong: the board marks the pin not connected, or the names differ. */
 function doubt(name: string, q: BoardPinState | undefined): string {

@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { type Doc, type Style, fitting, normalize } from './doc'
 import { type EngineIssue, issueText } from './ImportReport'
+import { baseName } from './boards'
 import { type Wires, harnessEnds, latestOnly, mergeProposal } from './requests'
 
-// A harness between two boards read from KiCad (src/kabelschau/kicad.py). The engine reads the boards,
+// A harness between two boards read from KiCad or Altium (src/kabelschau/kicad.py, altium.py). The engine reads the boards,
 // says which housings mate each connector and why, and proposes wires by net name; the person chooses
 // the connectors, the housings, every wire and the length. Nothing here guesses a voltage, a direction
 // or a connection between boards: a net name only ever proposes a wire.
@@ -20,7 +21,7 @@ export interface BoardPart { ref: string; value: string; footprint: string; part
   /** what each file says: {"kicad-pcb": false} */ dnp_by?: Record<string, boolean> }
 export interface BoardSource { file: string; format: string; version: string; tool: string }
 export interface Board { name: string; title: string; source: BoardSource; sources?: BoardSource[]; parts: BoardPart[] }
-/** One KiCad file as read: the board, or why there is none. */
+/** One board file as read: the board, or why there is none. */
 export interface BoardRead { format: string | null; board: Board | null; issues: EngineIssue[]; summary?: { parts: number; connectors: number; nets: number } }
 export interface Housing { style: string; model: string; maker: string; part: string; pincount: number; basis: string[]; score: number }
 interface Plan { boards: Board[]; issues: EngineIssue[]; parts: { count: number; housings: Housing[] }[][] }
@@ -29,13 +30,12 @@ interface Made { format: string | null; document: unknown | null; issues: Engine
 type Task = <T>(op: 'kicad', data: unknown) => Promise<T>
 interface End { board: number; part: number; housing: string; all: boolean }
 
-const baseName = (net = '') => net.slice(net.lastIndexOf('/') + 1)
 /** What the board says about a pin, in words. */
 export function netText(p: BoardPinState | undefined): string {
   if (!p) return ''
   switch (p.state) {
     case 'net': return p.net ?? ''
-    case 'unnamed': return `${p.net} (named by KiCad)`
+    case 'unnamed': return `${p.net} (named by ${p.net?.startsWith('Net-(') ? 'KiCad' : 'Altium'})`
     case 'nc': return 'not connected'
     case 'none': return 'no net'
     case 'conflict': return `the files disagree: ${(p.conflict ?? []).map(c => `${c.net} in ${c.source}`).join(', ')}`

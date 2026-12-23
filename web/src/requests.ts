@@ -10,7 +10,7 @@ export function latestOnly() {
 }
 
 /** Which board each recorded device is compared with, and which connector each recorded one is
- *  now (Update from KiCad). */
+ *  now (Update from boards). */
 export interface Links { devices: Record<string, number | null>; interfaces: Record<string, string> }
 export type Relink = { device: string; board: number | null } | { interface: string; ref: string }
 

@@ -32,7 +32,7 @@ const MAX_REFS = 8
 
 /** An issue as a line: its message, and the items it is about. */
 export const issueText = (i: EngineIssue) => {
-  const refs = i.refs.length > 1 || (i.refs.length === 1 && !i.message.includes(i.refs[0]))
+  const refs = i.refs.some(r => !i.message.includes(r))
     ? ` (${i.refs.slice(0, MAX_REFS).join(', ')}${i.refs.length > MAX_REFS ? ` and ${i.refs.length - MAX_REFS} more` : ''})` : ''
   return i.message + refs
 }
@@ -52,7 +52,7 @@ const connectorsOf = (b: Board) => {
 }
 
 /** What each chosen file is, before anything is opened. Nothing changes until "Open" is pressed. A board
- *  from KiCad is not a design: it is where a harness plugs in, and a harness can be planned between boards. */
+ *  is not a design: it is where a harness plugs in, and a harness can be planned between boards. */
 export function ImportReport({ rows, open, plan, update, add, close }: { rows: ImportRow[]; open: (docs: Doc[]) => void; plan: (boards: Board[]) => void
   /** offered when the open design records boards: compare these with them */ update?: (boards: Board[]) => void
   /** offered when the open design has connectors: plug a connector of one of these into it */ add?: (boards: Board[]) => void; close: () => void }) {
@@ -84,7 +84,7 @@ export function ImportReport({ rows, open, plan, update, add, close }: { rows: I
       <footer><span className="muted">Nothing has been opened or changed yet. The files themselves are only read.</span>
         <span className="actions">
           {boards.length > 0 && update && <button className={ready.length ? '' : 'primary'} autoFocus={!ready.length} onClick={() => update(boards)}>
-            Update from KiCad…</button>}
+            Update from boards…</button>}
           {boards.length > 0 && add && <button onClick={() => add(boards)}>Add to this harness…</button>}
           {boards.length > 0 && <button className={ready.length || update ? '' : 'primary'} autoFocus={!ready.length && !update} onClick={() => plan(boards)}>
             Plan a harness between boards…</button>}

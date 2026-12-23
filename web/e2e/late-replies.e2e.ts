@@ -9,7 +9,7 @@ import { type Page, expect, test } from '@playwright/test'
 const fixture = (name: string) => fileURLToPath(new URL(`../../tests/fixtures/kicad/${name}`, import.meta.url))
 const files = (page: Page) => page.getByRole('dialog', { name: 'Files to open' })
 const plan = (page: Page) => page.getByRole('dialog', { name: 'Harness between boards' })
-const update = (page: Page) => page.getByRole('dialog', { name: 'Update from KiCad' })
+const update = (page: Page) => page.getByRole('dialog', { name: 'Update from boards' })
 const choose = (page: Page, ...names: string[]) => page.locator('input[type=file]').setInputFiles(names.map(fixture))
 const ENGINE = { timeout: 60_000 }
 const A = 'fc J1 to sensor J1', B = 'Pico-Lock demo'
@@ -96,7 +96,7 @@ async function twoHarnesses(page: Page) {
 /** The revised flight computer opened, and its moved nets chosen to be followed. */
 async function revisedBoard(page: Page) {
   await choose(page, 'fc-rev-c.kicad_pcb')
-  await files(page).getByRole('button', { name: 'Update from KiCad…' }).click(ENGINE)
+  await files(page).getByRole('button', { name: 'Update from boards…' }).click(ENGINE)
   await expect(update(page)).toContainText('J1 is now J7 (the same KiCad path)', ENGINE)
   await update(page).getByLabel('Nets moved, fc-J1').selectOption('follow')
 }
@@ -123,7 +123,7 @@ test('Apply, Escape, another harness, then the reply: neither harness changes, b
   await release(page)
   await expect(page.getByLabel('Design name')).toHaveValue(B)
   await expect(page.getByRole('button', { name: 'Undo' })).toBeEnabled({ enabled: undoB })
-  await expect(page.getByText(/Updated from KiCad/)).toHaveCount(0)
+  await expect(page.getByText(/Updated from the boards/)).toHaveCount(0)
   expect(wiresOf((await saved(page))[B])).toEqual(wiresOf(before[B]))
 
   await page.reload()
@@ -173,7 +173,7 @@ test('Apply answered twice: one step, which one undo takes back and one redo bri
   await applyHeld(page)
   await release(page, { twice: true })
   await expect(update(page)).toHaveCount(0)
-  await expect(page.getByText('Updated from KiCad: 2 changes taken.')).toBeVisible()
+  await expect(page.getByText('Updated from the boards: 2 changes taken.')).toBeVisible()
   await expect.poll(async () => wiresOf((await saved(page))[A])).toEqual(FOLLOWED)
 
   await page.keyboard.press(`${mod}+z`)

@@ -94,8 +94,8 @@ test('a connector recorded by its uuid alone, on a board that has it on two shee
   await expect(page.getByLabel('Design name')).toHaveValue('fc J1 to sensor J1')
 
   await page.locator('input[type=file]').setInputFiles([twinSheets()])
-  await files(page).getByRole('button', { name: 'Update from KiCad…' }).click(ENGINE)
-  const d = page.getByRole('dialog', { name: 'Update from KiCad' })
+  await files(page).getByRole('button', { name: 'Update from boards…' }).click(ENGINE)
+  const d = page.getByRole('dialog', { name: 'Update from boards' })
   await expect(d).toContainText('2 connectors have its KiCad uuid, on different sheets', ENGINE)
   const now = d.getByLabel('Connector J1 is now')
   await expect(now).toHaveValue('')                                             // not taken for the person

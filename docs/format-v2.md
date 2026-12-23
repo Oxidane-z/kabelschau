@@ -374,7 +374,9 @@ bindings:                                 # which harness connector mates which 
 ```
 
 An interface is a record of what the board said when it was read; only taking a revised board
-([Update from KiCad](compatibility.md#a-revised-board-update-from-kicad)) changes it.
+([Update from boards](compatibility.md#a-revised-board-update-from-boards)) changes it.
+A pin's `auto: true` says that the board's program named its net, where the name does not show it (Altium's
+`NetC4_1`; KiCad's `Net-(…)` does): such a net proposes no wire and has no role.
 Its pin numbers are the board's pad numbers, as text: `01`, `1` and `A1` are three pins, never one,
 and each meets the harness cavity its binding maps it to, and nothing else.
 
@@ -457,7 +459,7 @@ A name's role is read from the name and the board pin's type, and only from usua
 | ground | `GND` with any letters round it (`AGND`, `PGND`, `GNDA`, `SIG_GND`), `VSS`, `RTN`, `RETURN`, `GROUND`, `0V`; whatever supply it is named after (`5V_GND`, `GND_5V`, `VBAT_RTN`), and the negative side of one (`BAT-`, `VBAT-`) |
 | supply | a voltage, `+3V3`, `3.3V`, `+5V`, `-12V`, `1V8`, `+5VA`; or a rail, `VCC`, `VDD` (and `VCCA`, `VCCIO`, `VDDA`, `VDDIO` …), `VEE`, `VPP`, `VBAT`, `VBUS`, `VSYS`, `VIN`, `VMOT`, `PWR`, `POWER`, `BAT+`, `+BATT`, `V+`; with other words round it (`EPS_5V`, `3V3_SENS`, `USB_5V`, `EPS_PWR`) |
 | other | any other name |
-| unknown | no net, a name KiCad made from a pin (`Net-(…)`, `unconnected-(…)`), a ground or supply name on a pin whose type is a signal (`input`, `output`, `bidirectional`, `tri_state`, `open_collector`, `open_emitter`), any other name on a `power_in` or `power_out` pin, a `no_connect` pin |
+| unknown | no net, a name the board's program made from a pin (`Net-(…)`, `unconnected-(…)`, or one recorded with `auto`), a ground or supply name on a pin whose type is a signal (`input`, `output`, `bidirectional`, `tri_state`, `open_collector`, `open_emitter`), any other name on a `power_in` or `power_out` pin, a `no_connect` pin |
 
 A word that makes a name a signal about the rail, or at its level, makes it other: `EN`, `SENSE`, `GOOD`,
 `PG`, `FB`, `REF`, `DET`, `RST`, `ADC`, `SDA` and the like (`5V_EN`, `PWR_GOOD`, `VIN_SENSE`, `LOW_BAT`,

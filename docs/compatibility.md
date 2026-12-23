@@ -1,11 +1,12 @@
 # Files from other tools
 
 Kabelschau decides what a file is from its content, not its name (`kabelschau.file_format.detect`
-and its twin in the editor). It opens its own designs (format 2) and cable lists (format 1,
+and its twin in the editor; a file that is not text is an Altium document, if it is one, and the
+engine says which: `detect_bytes`). It opens its own designs (format 2) and cable lists (format 1,
 converted on opening). It imports WireViz harnesses, and writes a copy of a design as one. It
-reads the connectors of KiCad boards and netlists, to plan a harness between two boards and to
-update a harness when a board is revised, and recognises a KiCad schematic, saying to export its
-netlist. Why designs stay YAML rather than a native S-expression format:
+reads the connectors of KiCad boards and netlists and of Altium boards, to plan a harness between two
+boards and to update a harness when a board is revised, and recognises a KiCad or an Altium
+schematic, saying what to open instead. Why designs stay YAML rather than a native S-expression format:
 [format-evaluation.md](format-evaluation.md).
 
 | WireViz | |
@@ -19,10 +20,18 @@ netlist. Why designs stay YAML rather than a native S-expression format:
 | KiCad | |
 | --- | --- |
 | **Readable** | From a board (`.kicad_pcb`) or a netlist (`.net`, KiCad's S-expression format) of KiCad 9 or 10: each part's reference, value, footprint, part number and maker, and each pin's net, function and type; pins marked not connected; mounting pads and holes |
-| **Editable** | Nothing in the board: a harness made between two boards is an ordinary design, and keeps what each board said about its connector as read. More boards can be added to it (Add to this harness). A revised board is compared with that record, and only the differences chosen are taken (Update from KiCad) |
+| **Editable** | Nothing in the board: a harness made between two boards is an ordinary design, and keeps what each board said about its connector as read. More boards can be added to it (Add to this harness). A revised board is compared with that record, and only the differences chosen are taken (Update from boards) |
 | **Writable** | Nothing: KiCad files are only read |
 | **Kept only in Kabelschau** | The boards a harness plugs into (`devices`), which harness connector mates which board connector and pin to pin (`bindings`): format 3, see [format-v2.md](format-v2.md#format-3-the-boards-a-harness-plugs-into) |
 | **Refused on reading** | A schematic (`.kicad_sch`: export its netlist, or open the board), KiCad's XML netlist and other netlist formats, anything that is not a complete S-expression |
+
+| Altium | |
+| --- | --- |
+| **Readable** | From a board (`.PcbDoc`): each part's reference as written on the board, comment, footprint, part number and maker, its place in the schematic, and each pin's net; tabs, shells and holes, apart from the pins |
+| **Editable** | As for KiCad: a harness made from it is an ordinary design, and a revised board is compared with the record |
+| **Writable** | Nothing: Altium files are only read |
+| **Not in the file** | Whether a part is fitted (variants are kept in the project), what a pin does, and whether a pin is meant to be unconnected |
+| **Refused on reading** | A schematic (`.SchDoc`: open the board), a harness wiring diagram (`.WirDoc`), libraries, a board saved as text, and a board that is cut short or damaged |
 
 ## WireViz
 
@@ -243,24 +252,28 @@ shows each board with its connectors, and **Plan a harness between boards…** o
 the signal where both ends agree), and the boards in it as format 3. The connector inspector then
 shows, for each harness pin, the board pin it mates and the net on it.
 
-### A revised board: Update from KiCad
+### A revised board: Update from boards
 
 Open the revised board, or the board and its netlist, with **File > Open**. While the open design
-records boards, the list of files offers **Update from KiCad…**. The dialog compares each board
+records boards, the list of files offers **Update from boards…**. The dialog compares each board
 with what the design recorded about it, and changes nothing until **Apply**, which can be undone
 in one step.
 
 - **Which board is which.** Each board the design records is compared with the chosen board that
-  has the same file name. Failing that, the board with most of its recorded connectors' KiCad
+  has the same file name. Failing that, the board with most of its recorded connectors'
   paths, and failing that, the board with the same title. You can choose another board, or
-  "Not compared". Two boards of one design, or two boards that both have a J1, are compared
+  "Not compared". A board made from a copy of another keeps its paths, so a board found by them under
+  another file name is said to be either a revision or such a copy (`other-file`), and one that is the
+  file of another device in the design is only offered, never taken. A board that has the file name but
+  none of the paths is reported too (`other-board`). Two boards of one design, or two boards that both have a J1, are compared
   separately: one never takes another's connectors.
 - **Which connector is which.** Each recorded connector is matched to the board connector at its
   whole KiCad path: the sheet instances down to the symbol (`/<sheet>/<symbol>`). A sheet used twice
   puts one symbol on the board twice, at two paths that end the same way, and each connector is the
   one at its own path, in whatever order the board lists them. A reference is only ever a candidate.
-  When the path is gone, connectors with the same reference, or the same footprint and pins, are
-  candidates. One that shares all three is taken, and the dialog says so. With anything less, you
+  When the path is gone, or none was recorded, connectors with the same reference, or the same
+  footprint and pins, are candidates. One that shares all three is taken, where it is the only
+  candidate or no path was recorded, and the dialog says so. With anything less, you
   choose which it is, or that it is not on the board.
 - **A connector recorded without its sheet.** A design may record a connector by its symbol's uuid
   alone, without the sheet it was on. On a board where one connector's path ends in that uuid, it
@@ -354,6 +367,7 @@ From Python:
 from kabelschau import kicad
 
 r = kicad.read_board(text, "fc.kicad_pcb")   # {format, board, issues, summary}
+r = kicad.read_board_bytes(data, "obc.PcbDoc")   # the same, from a file's bytes: a KiCad file or an Altium board
 both = kicad.combine([board, netlist])        # {boards, issues}: a board and its netlist as one
 kicad.housings(part, styles)                  # [{style, model, maker, part, pincount, basis, score}]
 kicad.mates(style, part)                      # (basis, score): why a housing mates a board part, or ("", 0)
@@ -386,7 +400,7 @@ same number are one pin. `state` says which of these the pin is:
 | `state` | The pin |
 | --- | --- |
 | `net` | is on a named net |
-| `unnamed` | is on a net KiCad named itself, `Net-(…)` |
+| `unnamed` | is on a net the board's program named itself: KiCad's `Net-(…)`, Altium's `NetC4_1` |
 | `nc` | is marked not connected: KiCad's `unconnected-(…)` net, or a pin type `…+no_connect` |
 | `none` | is on no net |
 | `conflict` | has pads on different nets (`pad-net-conflict`), or a board and its netlist disagree (`source-conflict`): both are kept, with where each came from |
@@ -479,3 +493,44 @@ export KiCad's demo projects and these boards, then checks that:
 
 The demos are GPL, so they are fetched there and never kept in this repository. Without KiCad the
 test is skipped, and the reader is unverified against KiCad.
+
+## Altium
+
+An Altium board (`.PcbDoc`) is opened, planned with, added to a harness and compared after a revision as
+[a KiCad board](#kicad) is, and one harness may join a board of each. Altium is not needed. What
+differs is what the file says:
+
+- **References** are the ones written on the board. A sheet used several times has one designator in
+  the schematic and one on the board for each use (`J1 A`, `J1 B`), and the board's are taken. Several
+  parts with the same reference are told apart by the schematic's, or by their order in the file
+  (`J? (1)`), with `duplicate-ref`.
+- **Which part is a connector** is told by its reference, as for KiCad, or by how the part is described:
+  its description, library part, comment or footprint says connector, header, socket and the like. The
+  dialog says which. **List every part** lets any other be chosen.
+- **A part's path** is its unique id in the schematic below those of its sheets (`/<sheet>/<symbol>`). A
+  part placed on the board alone has none, and is known by its reference, footprint and pins.
+- **Nets Altium named itself**, after one of their pins (`NetC4_1`), propose no wire and are given no
+  role. Nothing in the file marks such a net: it is known by its name, where that is `Net`, a part on the
+  net and a pin. In a design its pins are recorded with `auto: true`.
+- **An overbar** is written as KiCad writes it: `I\N\I\T\` is read as `~{INIT}`.
+- **Tabs.** Altium's footprints often number the tabs that hold a connector to the board after its
+  contacts, as pads 5 and 6 of a 4-pin connector. At most four pads that come after the contacts, are of
+  another size, and are on no net, a ground or the chassis are read as tabs, listed apart from the pins,
+  and named in the list of files (`tabs`). A tab on any other net stays a pin.
+- **Fitted or not** is not known, so the checks say so where it matters. A pin has no function or type.
+
+Issues: `tabs`, `duplicate-ref`, `pad-net-conflict`, `no-parts` (a panel holds other boards: open the
+board itself), `untested-version`; and errors, with which nothing is read: `damaged-file` (cut short,
+its parts in a circle, or fewer records than it says it has), `unsupported-format` (another Altium
+document) and `unknown-structure` (another program's file).
+
+### Which Altium
+
+The binary `.PcbDoc` of Altium Designer 20.0 to 24.4, by the newest feature of the format that the file
+uses; `source.version` keeps it. Others are read the same way, with `untested-version`.
+
+The layout was worked out from boards, and no code is taken from another reader. The tests build their
+own boards (`tests/altium_board.py`), and no board made in Altium is in this repository. The reader was
+compared by hand with real boards of several designs: with a second reading of the same files written
+apart from it, and, where a design has one schematic sheet, with the wiring drawn on it. It has not been
+compared with a netlist exported by Altium, and nothing in CI checks it against Altium.

@@ -28,7 +28,7 @@ type Kind = 'ref' | 'dnp' | 'part' | 'details' | 'moved' | 'net' | 'pin-type' | 
 interface DeviceMatch { device: string; name: string; board: number | null; basis: string; candidates: number[] }
 interface InterfaceMatch { interface: string; device: string; connector: string | null; was: string; ref: string | null; basis: string
   status: 'same' | 'changed' | 'gone' | 'choose' | ''; candidates: Candidate[] }
-/** A board connector the recorded one may be now: what it shares with it, its KiCad path and its sheet. */
+/** A board connector the recorded one may be now: what it shares with it, its path and its sheet. */
 interface Candidate { ref: string; same: string[]; path?: string; sheet?: string }
 /** A candidate as it is chosen: by its reference, or by its path where two candidates have one reference. */
 const chosenAs = (x: Candidate, all: Candidate[]) => (x.path && all.filter(y => y.ref === x.ref).length > 1 ? x.path : x.ref)
@@ -90,7 +90,7 @@ function outcome(a: Affected, o: Choice): { text: string; level: string } {
   return { text: (o === 'keep' ? 'On the revised board: ' : '') + risk.message, level: risk.severity }
 }
 
-export function UpdateFromKicad({ boards, doc, library, task, ticket, apply, close }: {
+export function UpdateFromBoards({ boards, doc, library, task, ticket, apply, close }: {
   boards: Board[]; doc: Doc; /** models to recommend a housing from, without pictures */ library: Style[]; task: Task
   /** the open harness, as the update is worked out from it */ ticket: () => Ticket
   apply: (from: Ticket, doc: Doc, note: string) => void; close: () => void
@@ -128,7 +128,7 @@ export function UpdateFromKicad({ boards, doc, library, task, ticket, apply, clo
       const r = await task<Applied>('kicad', { action: 'apply', doc: asFile(from.doc), boards, links, decisions: chosen, token: cmp.token, styles: library })
       if (!current()) return                                    // closed, or applied again, since
       if (!r.document) setError(r.issues.filter(i => i.level === 'error').map(issueText).join(' ') || 'The design could not be updated.')
-      else apply(from, normalize(r.document), `Updated from KiCad: ${count(r.applied.length, 'change')} taken`
+      else apply(from, normalize(r.document), `Updated from the boards: ${count(r.applied.length, 'change')} taken`
         + (r.kept.length ? `, ${r.kept.length} kept as recorded.` : '.'))
     } catch (e) { if (current()) setError(String(e)) } finally { if (current()) setBusy(false) }
   }
@@ -170,7 +170,7 @@ export function UpdateFromKicad({ boards, doc, library, task, ticket, apply, clo
         <select aria-label={`Connector ${i.was} is now`} value={picked === undefined ? (i.status === 'choose' ? '' : i.ref ?? NONE) : picked || NONE}
                 onChange={ev => choose({ interface: i.interface, ref: ev.target.value === NONE ? '' : ev.target.value })}>
           {i.status === 'choose' && picked === undefined && <option value="" disabled>Choose…</option>}
-          {i.candidates.map(x => <option key={chosenAs(x, i.candidates)} value={chosenAs(x, i.candidates)} title={x.path ? `KiCad path ${x.path}` : undefined}>
+          {i.candidates.map(x => <option key={chosenAs(x, i.candidates)} value={chosenAs(x, i.candidates)} title={x.path ? `Path ${x.path}` : undefined}>
             {x.ref}{sheet(x)} (the same {x.same.join(', ')})</option>)}
           <option value={NONE}>Not on this board</option></select></label>}
       {fresh && mine.length > 0 && <table className="bu-changes"><tbody>{mine.map(changeRow)}</tbody></table>}
@@ -179,8 +179,8 @@ export function UpdateFromKicad({ boards, doc, library, task, ticket, apply, clo
 
   const shown = cmp && fresh ? cmp.issues.filter(x => x.code !== 'no-boards') : []
   return <div className="modal-back" onClick={close}>
-    <section className="modal assembly board-update" role="dialog" aria-modal="true" aria-label="Update from KiCad" onClick={ev => ev.stopPropagation()}>
-      <header><div><span className="muted">{doc.name}</span><h3>Update from KiCad</h3></div>
+    <section className="modal assembly board-update" role="dialog" aria-modal="true" aria-label="Update from boards" onClick={ev => ev.stopPropagation()}>
+      <header><div><span className="muted">{doc.name}</span><h3>Update from boards</h3></div>
         <button onClick={close}>Cancel</button></header>
       <div className="assembly-scroll">
         {!cmp && !error && <p className="muted" role="status">Comparing the boards with what the design recorded…</p>}

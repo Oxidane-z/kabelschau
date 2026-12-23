@@ -5,7 +5,8 @@ import { type Connector, type Doc, type Pos, bodyOf, center, footprint, mateOf, 
 import type { Board, BoardPinState } from './BoardHarness'
 import type { Wires } from './requests'
 
-const baseName = (net = '') => net.slice(net.lastIndexOf('/') + 1)
+/** A net's name without the sheet path KiCad puts before it, which starts with a slash (kicad.base_name). */
+export const baseName = (net = '') => (net.startsWith('/') ? net.slice(net.lastIndexOf('/') + 1) : net)
 /** An id as the engine makes one of a name (kicad._id). */
 export const idOf = (text: string, fallback: string) => text.replace(/[^0-9A-Za-z_-]+/g, '_').replace(/^_+|_+$/g, '') || fallback
 /** `base`, or `base-2`, `base-3`… where it is taken (kicad._free). */
@@ -26,7 +27,7 @@ export function sameDesign(doc: Doc, board: Board): string[] {
 }
 
 /** What a harness connector's pin carries, as far as the design says: the net of the board pin it
- *  meets, else the signal of a wire on it. A net named by KiCad itself (Net-(…)) names nothing. */
+ *  meets, else the signal of a wire on it. A net named by the board's program itself (KiCad's Net-(…), `auto`) names nothing. */
 export interface HarnessPin { pin: string; name: string; wires: string[] }
 export function harnessPins(doc: Doc, connector: string): HarnessPin[] {
   const c = doc.connectors.find(x => x.id === connector)
@@ -35,7 +36,7 @@ export function harnessPins(doc: Doc, connector: string): HarnessPin[] {
   const byHarness = new Map<string, string>()
   for (const [bp, hp] of Object.entries(mate?.binding.pins ?? {})) {
     const rec = mate!.iface.pins?.find(p => p.pin === bp)
-    if (rec?.net && !rec.nc && !rec.nets && !/^(Net-\(|unconnected-\()/.test(rec.net)) byHarness.set(String(hp), baseName(rec.net))
+    if (rec?.net && !rec.nc && !rec.nets && !rec.auto && !/^(Net-\(|unconnected-\()/.test(rec.net)) byHarness.set(String(hp), baseName(rec.net))
   }
   return pinsOf(doc, c).map(pin => {
     const wires = doc.wires.filter(w => [w.from, w.to].some(e => pinConnector(e) === connector && pinName(e) === pin))

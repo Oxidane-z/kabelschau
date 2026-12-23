@@ -1,20 +1,21 @@
 """Which format a file is, decided from its content before anything reads it as a design.
 
-``detect(text)`` answers with plain data::
+``detect(text)``, or ``detect_bytes(data)`` for a file that may not be text, answers with plain data::
 
     {"format": "kabelschau-4" | "kabelschau-3" | "kabelschau-2" | "kabelschau-1" | "wireviz" | "kicad-pcb"
-               | "kicad-netlist" | "kicad-sch" | None,
+               | "kicad-netlist" | "kicad-sch" | "altium-pcb" | "altium-sch" | "altium-wiring" | "altium-library"
+               | "altium-text" | None,
      "status": "supported" | "unsupported" | "refused",
      "label":  "a Kabelschau design (format 2)",
      "issues": [{"level", "code", "where", "message"}],
      "data":   <the parsed YAML>}            # only when status is "supported"
 
-``supported`` files open as they always have; KiCad boards and netlists go to kicad.read_board,
+``supported`` files open as they always have; boards and netlists go to kicad.read_board_bytes,
 which reads their connectors (they carry no ``data``). ``unsupported`` ones are recognised, and refused
 with a message saying so, rather than read as an empty design. ``refused`` covers empty, broken,
 unrecognised and ambiguous files. The file name is never consulted.
 
-web/src/fileFormat.ts is the same check for the editor; tests/fixtures/formats holds the files
+web/src/fileFormat.ts is the same check of a text for the editor, which asks the engine about other files; tests/fixtures/formats holds the files
 both are tested on. Keep the two in step, messages included.
 """
 from __future__ import annotations
@@ -36,13 +37,22 @@ LABELS = {
     "kicad-pcb": "a KiCad board",
     "kicad-netlist": "a KiCad netlist",
     "kicad-sch": "a KiCad schematic",
+    "altium-pcb": "an Altium board",
+    "altium-sch": "an Altium schematic",
+    "altium-wiring": "an Altium harness wiring diagram",
+    "altium-library": "an Altium library",
+    "altium-text": "an Altium document saved as text",
     None: "an unrecognized file",
 }
-SUPPORTED = ("kabelschau-4", "kabelschau-3", "kabelschau-2", "kabelschau-1", "wireviz", "kicad-pcb", "kicad-netlist")
+SUPPORTED = ("kabelschau-4", "kabelschau-3", "kabelschau-2", "kabelschau-1", "wireviz", "kicad-pcb", "kicad-netlist",
+             "altium-pcb")
 _NAMES = {"kabelschau-4": "Kabelschau format 4", "kabelschau-3": "Kabelschau format 3", "kabelschau-2": "Kabelschau format 2",
           "kabelschau-1": "Kabelschau format 1", "wireviz": "WireViz"}
-_UNSUPPORTED = {"kicad-sch": "Recognized as a KiCad schematic. Kabelschau reads a board's netlist: export it from KiCad (File > Export > Netlist, KiCad format), or open the board (.kicad_pcb)."}
+_UNSUPPORTED = {"kicad-sch": "Recognized as a KiCad schematic. Kabelschau reads a board's netlist: export it from KiCad (File > Export > Netlist, KiCad format), or open the board (.kicad_pcb).",
+                "altium-sch": "Recognized as an Altium schematic. Open the board (.PcbDoc) instead: it has every connector with the nets on its pins.",
+                "altium-text": "Recognized as an Altium document saved as text. Save it in Altium's own format (File > Save As, PCB Binary Files) and open that .PcbDoc."}
 _ROOTS = {"kicad_pcb": "kicad-pcb", "kicad_sch": "kicad-sch"}
+_ALTIUM_TEXT = re.compile(r"\|(?:RECORD=Board\||HEADER=(?:Protel for Windows|Altium Designer) - )", re.I)
 _TOKEN = re.compile(r'"(?:[^"\\]|\\[\s\S])*"|[()]|[^\s()"]+|"')
 
 
@@ -68,10 +78,18 @@ def _result(fmt, issues: list, data=None) -> dict:
     return out
 
 
+def detect_bytes(data: bytes) -> dict:
+    """The format of a file as it is on disk: a text (:func:`detect`), or an Altium document."""
+    from . import altium
+    return altium.detect(data) if data[:8] == altium.SIGNATURE else detect(data.decode("utf-8"))
+
+
 def detect(text: str) -> dict:
     """The format of a file's text (decoded already; a leading byte order mark is ignored)."""
     if text.startswith("\ufeff"):
         text = text[1:]
+    if _ALTIUM_TEXT.match(text):
+        return _result("altium-text", [])
     if re.match(r"\s*\(", text):
         return _detect_sexpr(text)
     import yaml

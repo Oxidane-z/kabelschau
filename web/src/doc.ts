@@ -98,11 +98,12 @@ export const TYPE_HINTS: Record<string, string> = { input: 'input', output: 'out
   open_collector: 'output, open-drain', power_in: 'supply-in or ground', power_out: 'supply-out', no_connect: 'nc' }
 /** A pin of a connector that mates no board, and what is declared about it. */
 export interface PinRow extends PinData { pin: string; [k: string]: unknown }
-/** One pin of a board connector as the board was read (src/kabelschau/kicad.py): its net, or `nc`
+/** One pin of a board connector as the board was read (src/kabelschau/kicad.py): its net (`auto`: named by
+ *  the board's program, where the name does not show it), or `nc`
  *  where the board marks it not connected, or `nets` where its sources disagree. Pin names are text.
  *  `was`: its function or type before a revised board's was taken, until a person confirms the change.
  *  What a person declares about it (PinData) is kept with it. */
-export interface BoardPin extends PinData { pin: string; net?: string; nc?: boolean; nets?: string[]; function?: string; type?: string
+export interface BoardPin extends PinData { pin: string; net?: string; auto?: boolean; nc?: boolean; nets?: string[]; function?: string; type?: string
   was?: { function?: string; type?: string }; [k: string]: unknown }
 /** A connector on a board: what the board said about it when it was read. The board's own connector
  *  is not a harness part; the harness connector bound to it is. `dnp`: for each file read, whether

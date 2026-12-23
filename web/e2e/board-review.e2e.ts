@@ -12,7 +12,7 @@ import { complete } from './complete'
 const fixture = (name: string) => fileURLToPath(new URL(`../../tests/fixtures/kicad/${name}`, import.meta.url))
 const files = (page: Page) => page.getByRole('dialog', { name: 'Files to open' })
 const plan = (page: Page) => page.getByRole('dialog', { name: 'Harness between boards' })
-const update = (page: Page) => page.getByRole('dialog', { name: 'Update from KiCad' })
+const update = (page: Page) => page.getByRole('dialog', { name: 'Update from boards' })
 const problems = (page: Page) => page.locator('ul.issues:not(.confirmed) li')
 const ENGINE = { timeout: 60_000 }
 const stored = (page: Page) => page.evaluate(() => {
@@ -67,7 +67,7 @@ async function harness(page: Page, first: ReturnType<typeof fc>) {
 /** The update dialog on the revised fc board. */
 async function revise(page: Page, board: ReturnType<typeof fc>) {
   await page.locator('input[type=file]').setInputFiles([board])
-  await files(page).getByRole('button', { name: 'Update from KiCad…' }).click(ENGINE)
+  await files(page).getByRole('button', { name: 'Update from boards…' }).click(ENGINE)
   const d = update(page)
   await expect(d.locator('table.bu-changes > tbody > tr').first()).toBeVisible(ENGINE)
   return d

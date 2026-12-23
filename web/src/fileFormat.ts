@@ -1,6 +1,7 @@
 // Which format a file is, decided from its content before anything reads it as a design.
 // The same check as src/kabelschau/file_format.py, tested on the same files
-// (tests/fixtures/formats): keep the two in step, messages included.
+// (tests/fixtures/formats): keep the two in step, messages included. A file that is not text
+// (isCompound) is an Altium document, if it is one: which one, only the engine says.
 //
 // 'supported' files open as they always have. 'unsupported' ones are recognised and refused with
 // a message saying so, rather than opened as an empty harness. 'refused' covers empty, broken,
@@ -8,6 +9,7 @@
 import { parse, typed } from './yamlRead'
 
 export type FileFormat = 'kabelschau-4' | 'kabelschau-3' | 'kabelschau-2' | 'kabelschau-1' | 'wireviz' | 'kicad-pcb' | 'kicad-netlist' | 'kicad-sch'
+  | 'altium-pcb' | 'altium-sch' | 'altium-wiring' | 'altium-library' | 'altium-text'
 /** The same shape as the engine's issues: `where` names the section or field. */
 export interface FormatIssue { level: 'error' | 'warning'; code: string; where: string; message: string }
 export interface Detection {
@@ -32,18 +34,26 @@ export const LABELS: Record<FileFormat | 'null', string> = {
   'kicad-pcb': 'a KiCad board',
   'kicad-netlist': 'a KiCad netlist',
   'kicad-sch': 'a KiCad schematic',
+  'altium-pcb': 'an Altium board',
+  'altium-sch': 'an Altium schematic',
+  'altium-wiring': 'an Altium harness wiring diagram',
+  'altium-library': 'an Altium library',
+  'altium-text': 'an Altium document saved as text',
   null: 'an unrecognized file',
 }
-/** What the editor opens: designs, cable lists (converted) and WireViz files (imported). */
-export const SUPPORTED: FileFormat[] = ['kabelschau-4', 'kabelschau-3', 'kabelschau-2', 'kabelschau-1', 'wireviz', 'kicad-pcb', 'kicad-netlist']
+/** What the editor opens: designs, cable lists (converted), WireViz files (imported) and boards (read). */
+export const SUPPORTED: FileFormat[] = ['kabelschau-4', 'kabelschau-3', 'kabelschau-2', 'kabelschau-1', 'wireviz', 'kicad-pcb', 'kicad-netlist', 'altium-pcb']
 const NAMES: Record<string, string> = { 'kabelschau-4': 'Kabelschau format 4', 'kabelschau-3': 'Kabelschau format 3', 'kabelschau-2': 'Kabelschau format 2', 'kabelschau-1': 'Kabelschau format 1', wireviz: 'WireViz' }
 const UNSUPPORTED: Record<string, string> = {
   'kicad-sch': "Recognized as a KiCad schematic. Kabelschau reads a board's netlist: export it from KiCad (File > Export > Netlist, KiCad format), or open the board (.kicad_pcb).",
+  'altium-sch': 'Recognized as an Altium schematic. Open the board (.PcbDoc) instead: it has every connector with the nets on its pins.',
+  'altium-text': "Recognized as an Altium document saved as text. Save it in Altium's own format (File > Save As, PCB Binary Files) and open that .PcbDoc.",
 }
 /** Designs Kabelschau opens as they are (format 3 is format 2 with the boards it connects, and
  *  format 4 adds what an older Kabelschau would drop: see formatOf in doc.ts). */
 export const NATIVE: FileFormat[] = ['kabelschau-2', 'kabelschau-3', 'kabelschau-4']
 const ROOTS: Record<string, FileFormat> = { kicad_pcb: 'kicad-pcb', kicad_sch: 'kicad-sch' }
+const ALTIUM_TEXT = /^\|(?:RECORD=Board\||HEADER=(?:Protel for Windows|Altium Designer) - )/i
 const TOKEN = /"(?:[^"\\]|\\[\s\S])*"|[()]|[^\s()"]+|"/g
 
 const issue = (code: string, message: string, where = '', level: FormatIssue['level'] = 'error'): FormatIssue =>
@@ -52,7 +62,7 @@ const issue = (code: string, message: string, where = '', level: FormatIssue['le
 function result(format: FileFormat | null, issues: FormatIssue[], data?: unknown): Detection {
   const label = LABELS[format ?? 'null']
   if (format && SUPPORTED.includes(format) && !issues.some(i => i.level === 'error'))
-    return { format, status: 'supported', label, issues, ...(format.startsWith('kicad') ? {} : { data }) }
+    return { format, status: 'supported', label, issues, ...(/^(kicad|altium)/.test(format) ? {} : { data }) }
   if (format && !issues.length)
     return { format, status: 'unsupported', label, issues: [issue('unsupported-format', UNSUPPORTED[format] ?? `Recognized as ${label}, which Kabelschau cannot open yet.`)] }
   return { format, status: 'refused', label, issues }
@@ -64,9 +74,13 @@ const spoken = (n: number[]) => n.length < 3 ? n.join(' and ') : `${n.slice(0, -
 const isMap = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v) && !(v instanceof Date)
 
+/** Whether a file is an OLE compound file, as Altium's documents are, and so not text. */
+export const isCompound = (file: Uint8Array) => [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1].every((b, i) => file[i] === b)
+
 /** The format of a file's text (a leading byte order mark is ignored). */
 export function detectText(text: string): Detection {
   if (text.startsWith('\uFEFF')) text = text.slice(1)
+  if (ALTIUM_TEXT.test(text)) return result('altium-text', [])
   if (/^\s*\(/.test(text)) return detectSexpr(text)
   let raw: unknown
   try { raw = parse(text) }

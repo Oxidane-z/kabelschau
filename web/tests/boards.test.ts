@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { type Doc, center, footprint, normalize } from '../src/doc'
 import type { Board, BoardPinState } from '../src/BoardHarness'
-import { freeId, harnessPins, idOf, likelyPartner, placeAdded, proposeOnto, sameDesign } from '../src/boards'
+import { baseName, freeId, harnessPins, idOf, likelyPartner, placeAdded, proposeOnto, sameDesign } from '../src/boards'
 
 // A board added to a harness that has two: what the dialog proposes before the engine is asked, and
 // where the connector the engine adds goes on the canvas.
@@ -28,6 +28,14 @@ describe('adding a board to a harness', () => {
     expect(harnessPins(twoBoards(), 'fc-J1')).toEqual([
       { pin: '1', name: '+3V3', wires: ['W1'] }, { pin: '2', name: 'I2C_SDA', wires: ['W2'] },
       { pin: '3', name: '', wires: [] }, { pin: '4', name: '', wires: [] }])
+  })
+
+  it('takes no name another program made up either, and cuts only a sheet path off a name', () => {
+    const doc = twoBoards()
+    doc.devices![0].interfaces![0].pins![1] = { pin: '2', net: 'NetJ1_2', auto: true }
+    doc.devices![0].interfaces![0].pins![2] = { pin: '3', net: 'MOSI/SDA' }
+    expect(harnessPins(doc, 'fc-J1').map(p => p.name)).toEqual(['+3V3', '', 'MOSI/SDA', ''])
+    expect(['/power/VIN', 'MOSI/SDA', '/bus/', '', undefined].map(n => baseName(n))).toEqual(['VIN', 'MOSI/SDA', '', '', ''])
   })
 
   it('proposes wires by net name only, each board pin once', () => {

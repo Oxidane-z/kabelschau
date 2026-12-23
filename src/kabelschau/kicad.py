@@ -1,11 +1,13 @@
-"""Board interfaces from KiCad: the connectors of a board, their pins, and the nets on those pins.
+"""Board interfaces: the connectors of a board, their pins, and the nets on those pins. From KiCad,
+read here; an Altium board is read by altium.py into the same data, and all that follows is one.
 
-Read only. Nothing is written back to KiCad, and a board never becomes a harness by itself: it is
+Read only. Nothing is written back to the board, and a board never becomes a harness by itself: it is
 read into a preview, the user picks a connector on each of two boards, and a harness is made of
 that only once the pairing has been confirmed. Plain data in and out, for the editor and for
 other programs:
 
     read_board(text, name)    a .kicad_pcb (KiCad 9 and 10) or an S-expression .net netlist
+    read_board_bytes(data, n) any of these, or a .PcbDoc, from the bytes of the file
     combine(boards)           the board and the netlist of one design, read as one board
     housings(part, styles)    wire-side housings from a library that mate a board connector
     propose_wires(a, b)       pins of two board connectors whose nets have the same name
@@ -57,8 +59,9 @@ def unescape(name: str) -> str:
 
 
 def base_name(net: str) -> str:
-    """A net's name without the sheet path KiCad puts before a local label (``/power/VIN`` is ``VIN``)."""
-    return net.rsplit("/", 1)[-1] if net else ""
+    """A net's name without the sheet path KiCad puts before a local label (``/power/VIN`` is ``VIN``).
+    A path starts with a slash; one further on is part of the name (``MOSI/SDA``)."""
+    return net.rsplit("/", 1)[-1] if net and net.startswith("/") else net or ""
 
 
 def _natural(pin: str):
@@ -112,6 +115,14 @@ def read_board(text: str, name: str = "board") -> dict:
     return {"format": fmt, "board": board, "issues": issues, "summary": _summary(board)}
 
 
+def read_board_bytes(data: bytes, name: str = "board") -> dict:
+    """``read_board`` for a file as it is on disk: an Altium .PcbDoc, which is not text, or a KiCad file."""
+    from . import altium
+    if bytes(data[:8]) == altium.SIGNATURE:
+        return altium.read_board(data, name)
+    return read_board(bytes(data).decode("utf-8-sig", "replace"), name)
+
+
 def _dnp(marked: bool, known: bool, fmt: str) -> dict:
     """``{dnp, dnp_by}`` of a part: marked not fitted, else fitted where the file's format always marks
     it (``known``), else not said."""
@@ -125,8 +136,9 @@ def _major(tool: str) -> int:
     return int(m.group(1)) if m else 0
 
 
-def _pins(pads: dict, counts: dict, ref: str, issues: list) -> list:
-    """``pads``: pin number -> [(net or None, function, type)]. One pin per number."""
+def _pins(pads: dict, counts: dict, ref: str, issues: list, auto=()) -> list:
+    """``pads``: pin number -> [(net or None, function, type)]. One pin per number. ``auto`` are nets the
+    board's program named itself, besides those that KiCad's own names show."""
     out = []
     for num in sorted(pads, key=_natural):
         entries = pads[num]
@@ -143,7 +155,7 @@ def _pins(pads: dict, counts: dict, ref: str, issues: list) -> list:
         elif nets[0].startswith("unconnected-(") or "no_connect" in ptype:
             pin["state"] = "nc"
         else:
-            pin["state"] = "unnamed" if nets[0].startswith("Net-(") else "net"
+            pin["state"] = "unnamed" if nets[0].startswith("Net-(") or nets[0] in auto else "net"
             pin["net"] = nets[0]
             if counts.get(nets[0], 0) <= 1:
                 pin["alone"] = True                    # the net reaches nothing else on this board
@@ -323,7 +335,7 @@ def combine(boards: list) -> dict:
     design (most of their symbols the same) become one board with both sources. Where they disagree
     about a pin, the pin says so and keeps both nets: neither is taken over the other. A part keeps
     what each says about its fitting (``dnp_by``); where they disagree (``dnp-conflict``) its ``dnp``
-    is None."""
+    is None. Boards of other programs are passed on as they are."""
     issues: list = []
     boards = [b for b in boards if isinstance(b, dict) and isinstance(b.get("parts"), list)]
     pcbs = [(i, b) for i, b in enumerate(boards) if b.get("source", {}).get("format") == "kicad-pcb"]
@@ -340,7 +352,7 @@ def combine(boards: list) -> dict:
             continue
         used.add(j)
         out.append((min(i, j), _merge(best, net, issues)))
-    out += [(j, b) for j, b in pcbs if j not in used]
+    out += [(j, b) for j, b in enumerate(boards) if j not in used and b.get("source", {}).get("format") != "kicad-netlist"]
     return {"boards": [b for _, b in sorted(out, key=lambda ib: ib[0])], "issues": issues}
 
 
@@ -479,7 +491,7 @@ def housings(part: dict, styles: list, limit: int = 6) -> list:
 def propose_wires(a: dict, b: dict) -> dict:
     """``{pairs, unmatched}``: pins of connector ``a`` and of connector ``b`` whose nets have the same
     name (after the sheet path, ignoring case). Several pins on one net pair up in pin order. A pin
-    not connected, on no net, or on a net KiCad named itself is never paired. These are suggestions:
+    not connected, on no net, or on a net no person named is never paired. These are suggestions:
     a name says nothing certain about voltage, direction or what the other board expects."""
     def by_net(part):
         nets: dict = {}
@@ -523,6 +535,8 @@ def _snapshot(part: dict, iid: str, board=None) -> dict:
         q = {"pin": p["pin"]}
         if p["state"] in ("net", "unnamed"):
             q["net"] = p["net"]
+            if p["state"] == "unnamed" and not p["net"].startswith("Net-("):
+                q["auto"] = True                       # a name that does not show it was made up
         elif p["state"] == "nc":
             q["nc"] = True
         elif p["state"] == "conflict":
@@ -928,8 +942,12 @@ def _words(p) -> str:
 
 def _named(p) -> bool:
     """A net a person named: one that says the same thing wherever it lands."""
-    return bool(p and p.get("net") and not p.get("nc") and not p.get("nets")
+    return bool(p and p.get("net") and not p.get("nc") and not p.get("nets") and not p.get("auto")
                 and not str(p["net"]).startswith(("Net-(", "unconnected-(")))
+
+
+def _title(board: dict) -> str:
+    return str(board.get("title") or board.get("name") or "the board")
 
 
 def _files(thing: dict) -> set:
@@ -937,8 +955,13 @@ def _files(thing: dict) -> set:
             if isinstance(s, dict) and s.get("file")}
 
 
+def _app(board: dict) -> str:
+    """The program a board is from, as messages name it."""
+    return "Altium" if str((board.get("source") or {}).get("format") or "").startswith("altium") else "KiCad"
+
+
 def _at(itf: dict, parts: list) -> list:
-    """The board parts at a recorded connector's KiCad path: the one at its whole path; or, if it was
+    """The board parts at a recorded connector's path: the one at its whole path; or, if it was
     recorded with the symbol's uuid alone and nothing has that path, every part whose path ends so."""
     want = _path(itf.get("uuid"))
     if not want:
@@ -996,15 +1019,18 @@ def compare(doc: dict, boards: list, links: dict = None, styles: list = ()) -> d
     and refuses them if given the ``token`` of a comparison that is no longer what comparing gives.
 
     ``boards``: boards from ``read_board``/``combine``. Each device of the design is compared with the
-    board that has its file's name, or failing that most of its connectors' KiCad paths, or failing
-    that its title; each recorded connector with the board connector at its whole KiCad path (the
+    board that has its file's name, or failing that most of its connectors' paths, or failing
+    that its title. A board made from a copy of another keeps its paths: a board found by them under
+    another file name is reported (``other-file``), and one that is the file of another device is only a
+    candidate; one of the same file name with none of the paths is reported too (``other-board``).
+    Each recorded connector is compared with the board connector at its whole path, KiCad's or Altium's (the
     sheet instances down to the symbol: a sheet used twice puts one symbol at two paths). A path
     recorded with the symbol's uuid alone is found where one board connector ends so and fits it, and
     no other recorded connector of the board ends so; otherwise every connector that ends so is a
     candidate. Where the path is gone, connectors with the same reference, or the same footprint and
-    pins, are candidates: one that shares all three is taken, saying so, and anything less is the
-    person's choice. ``links`` makes those choices:
-    ``{"devices": {device id: board index or None}, "interfaces": {interface id: reference, KiCad path or ""}}``,
+    pins, are candidates: one that shares all three is taken, saying so, where it is the only candidate or no
+    path was recorded, and anything less is the person's choice. ``links`` makes those choices:
+    ``{"devices": {device id: board index or None}, "interfaces": {interface id: reference, path or ""}}``,
     ``""`` saying the connector is not on the board.
 
     Each change is ``{id, kind, device, interface, connector, message, pins, wires, tests, options,
@@ -1059,6 +1085,9 @@ def compare(doc: dict, boards: list, links: dict = None, styles: list = ()) -> d
         shared = sorted(((sum(1 for i in itfs if _at(i, b["parts"])), k) for k, b in enumerate(boards)), reverse=True)
         shared = [(n, k) for n, k in shared if n and (not by_file or k in by_file)]
         titled = [k for k, b in enumerate(boards) if b.get("title") and b.get("title") == dev.get("name")]
+        # a board that is the file of another device, and not of this one
+        theirs = {k: str(d.get("id")) for d in doc["devices"] if isinstance(d, dict) and d is not dev
+                  for k, b in enumerate(boards) if k not in by_file and _files(d) & _files(b)}
         entry["candidates"] = sorted(set(by_file) | {k for _, k in shared} | set(titled))
         if did in dev_links:
             k = dev_links[did]
@@ -1068,8 +1097,22 @@ def compare(doc: dict, boards: list, links: dict = None, styles: list = ()) -> d
                 entry["basis"] = "not compared, as chosen"
         elif len(by_file) == 1:
             entry.update(board=by_file[0], basis="found by its file name")
+            if paths and not shared:
+                out["issues"].append(_issue("other-board", "%s has the file name recorded for %s, but none of its connectors' %s "
+                                            "paths: a revision without them, one drawn again, or another board of the same file name." % (
+                                                _title(boards[by_file[0]]), entry["name"], _app(boards[by_file[0]])), did, refs=[did]))
+        elif shared and (len(shared) == 1 or shared[0][0] > shared[1][0]) and shared[0][1] in theirs:
+            entry["basis"] = "%s has its connectors' %s paths, but is the file %s was read from: choose it if it is this board too" % (
+                _title(boards[shared[0][1]]), _app(boards[shared[0][1]]), theirs[shared[0][1]])
         elif shared and (len(shared) == 1 or shared[0][0] > shared[1][0]):
-            entry.update(board=shared[0][1], basis="found by its connectors' KiCad paths (%d of %d)" % (shared[0][0], len(paths)))
+            k = shared[0][1]
+            entry.update(board=k, basis="found by its connectors' %s paths (%d of %d)" % (_app(boards[k]), shared[0][0], len(paths)))
+            if _files(dev):
+                out["issues"].append(_issue("other-file", "%s was read from %s, and is compared with %s, which has its connectors: a "
+                                            "revision saved under another name, or another board made from a copy of it. Check that it "
+                                            "is the board to compare." % (entry["name"], " + ".join(sorted(_files(dev))),
+                                                                          " + ".join(sorted(_files(boards[k]))) or _title(boards[k])),
+                                            did, refs=[did]))
         elif not shared and len(titled) == 1:
             entry.update(board=titled[0], basis="found by its title, %s" % dev.get("name"))
         else:
@@ -1079,6 +1122,8 @@ def compare(doc: dict, boards: list, links: dict = None, styles: list = ()) -> d
         if entry["board"] is None:
             continue
         board = boards[entry["board"]]
+        app = _app(board)
+        uuid = "KiCad uuid" if app == "KiCad" else "Altium unique id"          # what the board calls a part's own id
         parts = [p for p in board["parts"] if p["pins"]]
         taken: dict = {}
         matched = []
@@ -1094,12 +1139,12 @@ def compare(doc: dict, boards: list, links: dict = None, styles: list = ()) -> d
             whole = [p for p in at if _path(p.get("uuid")) == want]
             free = [p for p in parts if _path(p.get("uuid")) not in paths]
             if len(whole) > 1:
-                row["candidates"] = _candidates(itf, whole, whole, "KiCad path")
+                row["candidates"] = _candidates(itf, whole, whole, app + " path")
             elif not whole:
-                row["candidates"] = _candidates(itf, free, at)
+                row["candidates"] = _candidates(itf, free, at, uuid)
             alone = sum(1 for i in itfs if _path(i.get("uuid")) == want) == 1   # no other connector recorded so
             if iid in itf_links:
-                ref = itf_links[iid]                                 # a reference, or a whole KiCad path
+                ref = itf_links[iid]                                 # a reference, or a whole path
                 part = next((p for p in parts if ref and (p["ref"] == ref or _path(p.get("uuid")) == _path(ref))), None)
                 row["basis"] = "chosen"
                 if ref and part is None:
@@ -1107,31 +1152,32 @@ def compare(doc: dict, boards: list, links: dict = None, styles: list = ()) -> d
                                                 level="error", refs=[iid]))
                     out["ready"] = False
             elif len(whole) == 1:
-                part, row["basis"] = whole[0], "the same KiCad path"
+                part, row["basis"] = whole[0], "the same %s path" % app
             elif whole:
-                row.update(status="choose", basis="%d connectors on the board have its KiCad path: choose the one it "
-                           "is now" % len(whole))
+                row.update(status="choose", basis="%d connectors on the board have its %s path: choose the one it "
+                           "is now" % (len(whole), app))
                 out["ready"] = False
             elif at:
                 if len(at) == 1 and alone and _fits(itf, at[0]):
                     part = at[0]
-                    row["basis"] = "its KiCad uuid, now on a sheet (%s): it was recorded without the sheet" % (
-                        part.get("sheet") or part.get("uuid"))
+                    row["basis"] = "its %s, now on a sheet (%s): it was recorded without the sheet" % (
+                        uuid, part.get("sheet") or part.get("uuid"))
                 else:
-                    why = ("%d connectors have its KiCad uuid, on different sheets" % len(at) if len(at) > 1 else
-                           "another connector was recorded with the same KiCad uuid" if not alone else
-                           "the one connector with its KiCad uuid has another footprint or other pins")
+                    why = ("%d connectors have its %s, on different sheets" % (len(at), uuid) if len(at) > 1 else
+                           "another connector was recorded with the same %s" % uuid if not alone else
+                           "the one connector with its %s has another footprint or other pins" % uuid)
                     row.update(status="choose", basis="%s (it was recorded without its sheet): choose the connector "
                                "it is now" % why)
                     out["ready"] = False
             else:
                 full = [c for c in row["candidates"] if len(c["same"]) == 3]
-                if len(row["candidates"]) == 1 and full:
+                # recorded without a path, its reference is all it is known by: the one that shares it is taken
+                if full and (len(row["candidates"]) == 1 or (not want and len(full) == 1)):
                     part = next(p for p in free if p["ref"] == full[0]["ref"])
-                    row["basis"] = "the same reference, footprint and pins (its KiCad path %s)" % (
-                        "changed" if itf.get("uuid") else "was not recorded")
+                    row["basis"] = "the same reference, footprint and pins (its %s path %s)" % (
+                        app, "changed" if itf.get("uuid") else "was not recorded")
                 elif row["candidates"]:
-                    row.update(status="choose", basis="its KiCad path is not on the board: choose the connector it is now")
+                    row.update(status="choose", basis="its %s path is not on the board: choose the connector it is now" % app)
                     out["ready"] = False
                 else:
                     row["basis"] = "no connector on the board has its path, its reference, or its footprint and pins"
@@ -1386,7 +1432,7 @@ def _changes(did, itf, part, row, binding, on, tests, design, library, board) ->
         if itf.get(k) != new.get(k):
             details.append("%s %s, was %s" % (k, new.get(k) or "none", itf.get(k) or "none"))
     if _path(itf.get("uuid")) != _path(new.get("uuid")):
-        details.append("KiCad path %s, was %s" % (new.get("uuid") or "none", itf.get("uuid") or "none"))
+        details.append("%s path %s, was %s" % (_app(board), new.get("uuid") or "none", itf.get("uuid") or "none"))
     if list(itf.get("mechanical") or []) != list(new.get("mechanical") or []):
         details.append("mounting pads %s, were %s" % (", ".join(new.get("mechanical") or []) or "none",
                                                       ", ".join(itf.get("mechanical") or []) or "none"))
@@ -1538,7 +1584,7 @@ def _apply(doc: dict, cmp: dict, boards: list, decisions: dict, design=None) -> 
                 if ch["kind"] == "pin-new" or r["pin"] not in pins:
                     pins[r["pin"]] = carry(before, r["pin"], fresh[r["pin"]])
                 else:                                       # the net only: a new function or type is a change of its own
-                    for k in ("net", "nc", "nets"):
+                    for k in ("net", "auto", "nc", "nets"):
                         _put(pins[r["pin"]], k, fresh[r["pin"]].get(k))
                     said = carry(before, r["pin"], fresh[r["pin"]])         # what a person declared goes with the net
                     for k in ATTRIBUTES:

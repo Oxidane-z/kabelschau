@@ -131,14 +131,15 @@ export function putBack(file: Fields, unread: Unread[] = []): Fields {
 const under = (base: Fields, over: Fields): Fields => ({ ...base, ...over,
   ...Object.fromEntries(Object.keys(base).filter(k => plain(base[k]) && plain(over[k])).map(k => [k, { ...base[k] as Fields, ...over[k] as Fields }])) })
 
-/** What is kept and not shown: where it is, what it says, and the design without it. */
-export function setAside(doc: Doc): { where: string; says: string; without: (d: Doc) => Doc }[] {
-  const says = (v: unknown) => { const t = JSON.stringify(v); return t.length > 160 ? `${t.slice(0, 160)}…` : t }
-  const out = (doc.unread ?? []).map(u => ({ where: u.index == null ? u.at : `${u.at}[${u.index}]`, says: says(u.value),
+/** What is kept and not shown: where it is, what it says (`whole`, and `says` as much of it as is shown), and the design
+ *  without it. Two items with one id can hold the very same: `nth` is which of those this one is, from 1. */
+export function setAside(doc: Doc): { where: string; says: string; whole: string; nth: number; without: (d: Doc) => Doc }[] {
+  const says = (v: unknown) => { const whole = JSON.stringify(v); return { whole, says: whole.length > 160 ? `${whole.slice(0, 160)}…` : whole } }
+  const out = (doc.unread ?? []).map(u => ({ where: u.index == null ? u.at : `${u.at}[${u.index}]`, ...says(u.value),
     without: (d: Doc): Doc => { const { unread, ...rest } = d, left = unread?.filter(x => x !== u); return left?.length ? { ...rest, unread: left } : rest } }))
   const fields = (where: string, held: unknown, put: (d: Doc, next: (v: Fields) => Fields) => Doc) => {
     if (!plain(held) || !plain(held[UNREAD])) return
-    for (const [k, v] of Object.entries(held[UNREAD] as Fields)) out.push({ where: `${where}: ${k}`, says: says(v), without: d => put(d, x => {
+    for (const [k, v] of Object.entries(held[UNREAD] as Fields)) out.push({ where: `${where}: ${k}`, ...says(v), without: d => put(d, x => {
       const { [UNREAD]: all, ...rest } = x, { [k]: _, ...left } = all as Fields
       return Object.keys(left).length ? { ...rest, [UNREAD]: left } : rest
     }) })
@@ -150,5 +151,6 @@ export function setAside(doc: Doc): { where: string; says: string; without: (d: 
     items(key, doc[key as keyof Doc], (d, change) => ({ ...d, [key]: change(d[key as keyof Doc] as unknown as Fields[]) }))
   for (const key of ['nodes', 'segments'] as const)
     items(key, doc.topology[key], (d, change) => ({ ...d, topology: { ...d.topology, [key]: change(d.topology[key] as unknown as Fields[]) } as Doc['topology'] }))
-  return out
+  const met = new Map<string, number>()
+  return out.map(x => { const key = `${x.where} ${x.whole}`, nth = (met.get(key) ?? 0) + 1; met.set(key, nth); return { ...x, nth } })
 }

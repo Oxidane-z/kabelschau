@@ -1,8 +1,9 @@
 // The design as a whole, its models, what the calculations start from, and what is bought.
 import { beforeAll, describe, expect, it } from 'vitest'
 import { addFinished, removeFinished, setPart } from '../../src/bought'
+import { execute } from '../../src/commands'
 import { pinKey } from '../../src/model/geometry'
-import { normalize } from '../../src/model/normalize'
+import { asFile, normalize } from '../../src/model/normalize'
 import type { Doc, Style } from '../../src/model/types'
 import { BUILTIN } from '../../src/shelf'
 import { setAside } from '../../src/unread'
@@ -62,6 +63,28 @@ describe('what was kept and not used', () => {
     expect(a.where).toBe(b.where)
     expect(setAside((await did(twice, 'design.remove-unread', { where: a.where, says: b.says })).doc).map(x => x.says)).toEqual([a.says])
   })
+  // three connectors with one id: two hold the very same, and one of them has other pins
+  const alike = freeze(normalize({ kabelschau: 2, name: 'x', styles: [], connectors: [{ id: 'J1', pincount: 2, pos: 'left' }, { id: 'J1', pincount: 3, pos: 'left' }, { id: 'J1', pincount: 4, pos: 'right' }], topology: { nodes: [], segments: [] }, splices: [], wires: [] }))
+  // each was laid out since, so the file has what was there beside its place
+  const kinds = (d: Doc) => (asFile(d).connectors as { pincount: number; 'x-unread'?: { pos: string } }[]).flatMap(c => (c['x-unread'] ? [[c.pincount, c['x-unread'].pos]] : []))
+  it('is one of those that say the very same: the first, or the one that is named', async () => {
+    const [a, b, c] = setAside(alike), at = { where: a.where, says: a.whole }
+    expect([a, b, c].map(x => [x.where, x.whole, x.nth])).toEqual([['J1: pos', '"left"', 1], ['J1: pos', '"left"', 2], ['J1: pos', '"right"', 1]])
+    const first = await did(alike, 'design.remove-unread', at)
+    expect([kinds(first.doc), first.value]).toEqual([[[3, 'left'], [4, 'right']], { alike: 1 }])
+    const second = await did(alike, 'design.remove-unread', { ...at, nth: 2 })
+    expect([kinds(second.doc), second.value]).toEqual([[[2, 'left'], [4, 'right']], { alike: 1 }])
+    expect((await did(first.doc, 'design.remove-unread', at)).value).toEqual({ alike: 0 })
+  })
+  const long = 'x'.repeat(200), cut = freeze(normalize({ kabelschau: 2, name: 'x', styles: [], connectors: [{ id: 'J1', pincount: 2, pos: `${long}1` }, { id: 'J1', pincount: 3, pos: `${long}2` }], topology: { nodes: [], segments: [] }, splices: [], wires: [] }))
+  it('is told apart beyond what is shown of it', async () => {
+    const [a, b] = setAside(cut)
+    expect(a.says).toBe(b.says)
+    expect(kinds((await did(cut, 'design.remove-unread', { where: b.where, says: b.whole })).doc)).toEqual([[2, `${long}1`]])
+    const r = await execute({ doc: cut }, 'design.remove-unread', { where: a.where, says: a.says })
+    expect(r).toMatchObject({ ok: false, code: 'ambiguous', message: expect.stringContaining(b.whole) })
+  })
+  refuses('design.remove-unread', alike, [['to choose between two that differ, however many are alike', { where: 'J1: pos' }, 'ambiguous', 'J1: pos'], ['one more than there are', { where: 'J1: pos', says: '"left"', nth: 3 }, 'not-found', 'J1: pos'], ['none at all', { where: 'J1: pos', nth: 0 }, 'bad-arguments', 'nth']])
   refuses('design.remove-unread', kept, [['a place where nothing is kept', { where: 'wires[0]' }, 'not-found', 'wires[0]']])
   refuses('design.remove-unread', doc, [['a design that has none', { where: 'wires[0]' }, 'not-found', 'wires[0]']])
   refuses('design.remove-unread', twice, [['to choose between two', { where: setAside(twice)[0].where }, 'ambiguous', setAside(twice)[0].where]])
@@ -100,6 +123,33 @@ describe('a model', () => {
     const pictured = { ...r.doc, styles: [{ ...model(r.doc, 'cs1'), image: PNG }] }
     expect(model((await did(pictured, 'style.set', { id: 'cs1', pin_marks: { S: { x: 0.1, y: 0.2 } } })).doc, 'cs1').pin_at).toEqual({ 3: [0.1, 0.2] })
   })
+  it('has all the marks on its picture taken away at once, those beyond its pins too', async () => {
+    const marked = harness({ styles: [{ id: 'cs1', model: 'Pico', pincount: 2, image: PNG, image_size: [10, 10], pin_at: { 1: [0.5, 0.5], 7: [0.1, 0.1] } }] })
+    expect(model((await did(marked, 'style.set', { id: 'cs1', pin_marks: null })).doc, 'cs1')).toMatchObject({ image: PNG, pin_at: {} })
+    expect((await did(doc, 'style.set', { id: 'cs1', pin_marks: null })).doc.styles).toEqual(doc.styles)
+  })
+  // as a file may have them: a field and a value the editor does not know
+  const rows = [{ part: 'T-1', awg: '22', note: 'ours' }, { part: 'T-2', awg: [28, 32], strip_mm: 2, seal: 'S-2' }]
+  const listing = harness({ styles: [{ id: 'cs1', model: 'Pico', pincount: 4, terminals: rows }, { id: 'cs2', pincount: 2, terminal: 'T-0', strip_mm: 3 }] })
+  it('has one of its terminals changed, and the others stay as they are written', async () => {
+    const r = await did(listing, 'style.terminal', { id: 'cs1', nth: 2, awg: [26, 24], seal: null, od_mm: [1.2, 0.8] })
+    expect([model(r.doc, 'cs1').terminals, r.value]).toEqual([[rows[0], { part: 'T-2', awg: [24, 26], strip_mm: 2, od_mm: [0.8, 1.2] }], { nth: 2 }])
+    expect(model((await did(listing, 'style.terminal', { id: 'cs1', nth: 1, part: ' T-9 ' })).doc, 'cs1').terminals![0]).toEqual({ part: 'T-9', awg: '22', note: 'ours' })
+    const more = await did(listing, 'style.terminal', { id: 'cs1', part: 'T-3', awg: [30, 30] })
+    expect([model(more.doc, 'cs1').terminals, more.value]).toEqual([[...rows, { part: 'T-3', awg: 30 }], { nth: 3 }])
+  })
+  it('has the one terminal for every gauge as the first of a list, once that is changed', async () => {
+    expect(model((await did(listing, 'style.terminal', { id: 'cs2', nth: 1, awg: 24 })).doc, 'cs2')).toEqual({ id: 'cs2', pincount: 2, terminals: [{ part: 'T-0', strip_mm: 3, awg: 24 }] })
+    expect(model((await did(listing, 'style.terminal-delete', { id: 'cs2', nth: 1 })).doc, 'cs2')).toEqual({ id: 'cs2', pincount: 2 })
+  })
+  it('has one taken from its list', async () => {
+    const one = await did(listing, 'style.terminal-delete', { id: 'cs1', nth: 1 })
+    expect(model(one.doc, 'cs1').terminals).toEqual([rows[1]])
+    expect(model((await did(one.doc, 'style.terminal-delete', { id: 'cs1', nth: 1 })).doc, 'cs1')).not.toHaveProperty('terminals')
+  })
+  refuses('style.terminal', listing, [['a model that is not there', { id: 'cs9', part: 'T' }, 'not-found', 'cs9'], ['one more than are listed', { id: 'cs1', nth: 3, awg: 22 }, 'not-found', 'nth'], ['one more without a part number', { id: 'cs1', awg: 22 }, 'bad-arguments', 'part'],
+    ['to leave one without a part number', { id: 'cs1', nth: 1, part: ' ' }, 'bad-arguments', 'part'], ['a range of three', { id: 'cs1', nth: 1, awg: [1, 2, 3] }, 'bad-arguments', 'awg'], ['a length below 0', { id: 'cs1', nth: 1, strip_mm: -1 }, 'bad-arguments', 'strip_mm']])
+  refuses('style.terminal-delete', listing, [['one that is not listed', { id: 'cs1', nth: 3 }, 'not-found', 'nth'], ['a model that is not there', { id: 'cs9', nth: 1 }, 'not-found', 'cs9']])
   it('is deleted when no connector has it', async () => expect((await did(doc, 'style.delete', { id: 'cs1' })).doc.styles).toEqual([]))
   const finished = { ...doc, styles: [{ id: 'cs1', prebuilt: true, pincount: 4 }] }
   refuses('style.add', doc, [['too many pins', { pins: 201 }, 'bad-arguments', 'pins'], ['a terminal without a part number', { terminals: [{ awg: 22 }] }, 'bad-arguments', 'terminals[0].part'], ['a range of three', { terminals: [{ part: 'T', awg: [1, 2, 3] }] }, 'bad-arguments', 'terminals[0]']])
@@ -108,6 +158,7 @@ describe('a model', () => {
     ['a picture by its address', { id: 'cs1', picture: { data: 'https://example.com/x.png', width: 1, height: 1 } }, 'bad-arguments', 'picture.data'], ['a picture that is too big', { id: 'cs1', picture: { data: PNG, width: 641, height: 1 } }, 'bad-arguments', 'picture'],
     ['a mark on a pin it does not have', { id: 'cs1', picture: { data: PNG, width: 1, height: 1 }, pin_marks: { 5: { x: 0, y: 0 } } }, 'not-found', 'pin_marks.5'], ['a mark beside the picture', { id: 'cs1', picture: { data: PNG, width: 1, height: 1 }, pin_marks: { 1: { x: 1.1, y: 0 } } }, 'bad-arguments', 'pin_marks.1'],
   ])
+  refuses('style.terminal', finished, [['one on a finished cable', { id: 'cs1', part: 'T' }, 'finished', 'cs1']])
   refuses('style.pin-names', doc, [['one that is not there', { id: 'cs9', pins: null }, 'not-found', 'cs9'], ['one name for two pins', { id: 'cs1', pins: ['A', 'A', 'B', 'C'] }, 'bad-pins', 'pins']])
   refuses('style.delete', harness({ connectors: [{ id: 'J1', style: 'cs1' }, ...doc.connectors.slice(1)] }), [['one that is in use', { id: 'cs1' }, 'in-use', 'cs1'], ['one that is not there', { id: 'cs9' }, 'not-found', 'cs9']])
 })
@@ -180,6 +231,16 @@ describe('what the calculations start from', () => {
     ['a pin without a wire', { supply: ['J1.1', 'J2.4'], return: ['J2.2', 'J1.2'] }, 'not-wired', 'supply'], ['a splice', { supply: ['J1.1', 'J2.1'], return: ['SP1', 'J1.2'] }, 'not-wired', 'return'], ['a leg back to where it starts', { supply: ['J1.1', 'J1.01'], return: ['J2.2', 'J1.2'] }, 'same-place', 'supply'],
     ['a current below 0', { supply: ['J1.1', 'J2.1'], return: ['J2.2', 'J1.2'], amps: -1 }, 'bad-arguments', 'amps']])
   refuses('load.set', loaded, [['one that is not there', { id: 'LD9', amps: 1 }, 'not-found', 'LD9'], ['a pin without a wire', { id: 'LD1', supply: ['J1.1', 'J2.4'] }, 'not-wired', 'supply'], ['a pin that is not there', { id: 'LD1', return: ['J2.2', 'J1.9'] }, 'not-found', 'J1.9']])
+  it('can be mended one end at a time: an end that is left as it is is not judged again', async () => {
+    // as a file has it: a pin without a wire, one of no connector, and one written another way
+    const file = freeze(normalize({ ...doc, loads: [{ id: 'LD1', supply: ['J2.4', 'J9.1'], return: ['J2.02', 'J1.2'] }] }))
+    const one = (await did(file, 'load.set', { id: 'LD1', supply: ['J1.1', 'J9.1'] })).doc
+    expect(one.loads![0].supply).toEqual(['J1.1', 'J9.1'])
+    expect((await did(one, 'load.set', { id: 'LD1', supply: ['J1.1', 'J2.1'] })).doc.loads![0].supply).toEqual(['J1.1', 'J2.1'])
+    expect((await did(file, 'load.set', { id: 'LD1', return: ['J2.02', 'J1.3'] })).doc.loads![0].return).toEqual(['J2.02', 'J1.3'])
+    expect(await execute({ doc: file }, 'load.set', { id: 'LD1', return: ['J2.02', 'J2.2'] })).toMatchObject({ ok: false, code: 'same-place', where: 'return' })
+    expect(await execute({ doc: file }, 'load.set', { id: 'LD1', supply: ['J9.1', 'J1.1'] })).toMatchObject({ ok: false, code: 'not-found', where: 'J9.1' })
+  })
   refuses('load.delete', loaded, [['one that is not there', { id: 'LD9' }, 'not-found', 'LD9']])
 })
 

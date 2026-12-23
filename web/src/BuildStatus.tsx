@@ -1,8 +1,8 @@
 import { useState } from 'react'
-import { type Build, choices, countsText, filtered, networkOf, setStatus, statusOf } from './build'
+import { type Build, choices, countsText, filtered, networkOf, statusOf } from './build'
 import type { Doc, Sel } from './doc'
 import { useRows } from './dock/rows'
-import type { Change } from './project'
+import type { Run } from './session/run'
 
 // How far building is, run by run: shown, set for one or for all that are ticked, and counted for each
 // network by the engine. It is what has been done: it changes neither the checks nor a review.
@@ -14,7 +14,7 @@ export function StatusPick({ doc, value, label, set }: { doc: Doc; value: string
   </select>
 }
 
-export function BuildTab({ doc, build, commit, setSel }: { doc: Doc; build?: Build; commit: (d: Change) => void; setSel: (s: Sel) => void }) {
+export function BuildTab({ doc, build, run, setSel }: { doc: Doc; build?: Build; run: Run; setSel: (s: Sel) => void }) {
   // a filter is a status or network after '=', as either may be any text, or nothing for all
   const [status, setStatusFilter] = useState(''), [network, setNetwork] = useState('')
   const [ticked, setTicked] = useState<Set<string>>(new Set()), [to, setTo] = useState('installed')
@@ -37,7 +37,7 @@ export function BuildTab({ doc, build, commit, setSel }: { doc: Doc; build?: Bui
         <option value="">all</option>{networks.map(x => <option key={x} value={`=${x}`}>{x || 'no network'}</option>)}</select></label>}
       <span className="muted">{rows.length} of {doc.topology.segments.length} segments</span>
       <label>Set the ticked to <StatusPick doc={doc} label="Status for the ticked" value={to} set={setTo} /></label>
-      <button disabled={!chosen.length} onClick={() => { commit(d => setStatus(d, { segments: chosen, status: to })); setTicked(new Set()) }}>
+      <button disabled={!chosen.length} onClick={() => { if (run('segments.status', { ids: chosen, status: to }).ok) setTicked(new Set()) }}>
         Set {chosen.length || ''} segment{chosen.length === 1 ? '' : 's'}</button>
     </div>
     <table aria-label="Build status">
@@ -48,7 +48,7 @@ export function BuildTab({ doc, build, commit, setSel }: { doc: Doc; build?: Bui
         <td onClick={e => e.stopPropagation()}><input type="checkbox" aria-label={`Tick ${s.id}`} checked={ticked.has(s.id)}
                                                       onChange={e => tick([s.id], e.target.checked)} /></td>
         <td>{s.id}</td><td>{s.between[0]} ↔ {s.between[1]}</td><td>{networkOf(s)}</td>
-        <td onClick={e => e.stopPropagation()}><StatusPick doc={doc} label={`Status of ${s.id}`} value={statusOf(s)} set={v => commit(d => setStatus(d, { segments: [s.id], status: v }))} /></td>
+        <td onClick={e => e.stopPropagation()}><StatusPick doc={doc} label={`Status of ${s.id}`} value={statusOf(s)} set={v => run('segments.status', { ids: [s.id], status: v })} /></td>
       </tr>)}</tbody>
     </table>
     <p className="muted pad">What has been built, not what is to be: setting it changes no check, and a review stays valid.</p>

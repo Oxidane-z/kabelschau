@@ -41,7 +41,7 @@ test.beforeEach(async ({ page }) => {
 /** Pick a pin in the pin table of a board (or of a connector on no board), to declare it. */
 async function pick(page: Page, box: string, table: string, pin: string) {
   await page.locator(`g.sys-box[data-box="${box}"]`).click()
-  await side(page).getByRole('table', { name: `Pins of ${table}` }).locator(`tbody tr[data-node="${pin}"]`).click()
+  await side(page).getByRole('grid', { name: `Pins of ${table}` }).locator(`tbody tr[data-node="${pin}"]`).click()
 }
 
 test('declaring a pin decides its net at once; a 5 V output on a 3.6 V input is found, and fixing it clears it', async ({ page }) => {

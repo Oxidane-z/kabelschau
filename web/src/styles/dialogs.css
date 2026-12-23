@@ -9,6 +9,7 @@
 .lib-fields .field span { width: auto; }
 .lib-fields input[type=number] { width: 70px; flex: none; }
 .pin-strip { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px; }
+.pin-strip + .lib-fields { margin-bottom: 8px; }
 .pin-strip button { min-width: 30px; padding: 3px 6px; font-family: var(--mono); }
 .pin-strip button.done { border-color: var(--accent-mid); background: var(--accent-soft); }
 .pin-strip button.on { background: var(--accent); border-color: var(--accent); color: #fff; }

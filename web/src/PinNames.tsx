@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import type { Doc, Style } from './doc'
+import type { Run } from './session/run'
 import { asPins, namesOf, pinNameProblems, setPinNames, strayPins, styleCount } from './pins'
 
 /** The names of a model's cavities, a field each. What is wrong with them is said as they are typed;
  *  they are kept, in one step, when the person leaves a field or presses Enter and nothing is wrong,
  *  so that two names can be swapped. Several names pasted at once fill the cavities from there on. */
-export function PinNames({ doc, style, commit }: { doc: Doc; style: Style; commit: (d: Doc) => void }) {
+export function PinNames({ doc, style, run }: { doc: Doc; style: Style; run: Run }) {
   const names = namesOf(style), count = styleCount(style)
   const kept = Array.from({ length: Math.max(count, names.length) }, (_, i) => (names[i] === String(i + 1) ? '' : names[i] ?? ''))
   const [draft, setDraft] = useState<{ base: Style; text: string[] } | null>(null)       // only while the model is as it was
@@ -16,7 +17,7 @@ export function PinNames({ doc, style, commit }: { doc: Doc; style: Style; commi
     const parts = value.trim().split(/[,;]?\s+/)
     setDraft({ base: style, text: text.map((t, k) => (parts.length > 1 && k >= i && k - i < parts.length ? parts[k - i] : k === i ? value : t)) })
   }
-  const keep = () => { if (changed && !problems.length) commit(setPinNames(doc, style.id, pins)) }
+  const keep = () => { if (changed && !problems.length) run('style.pin-names', { id: style.id, pins }) }
   const stray = strayPins(changed && !problems.length ? setPinNames(doc, style.id, pins) : doc, style.id)
   return (
     <div className="terminals pin-names" role="group" aria-label="Pin names">
@@ -35,7 +36,7 @@ export function PinNames({ doc, style, commit }: { doc: Doc; style: Style; commi
         {problems.length > 0 && changed && <p className="muted">The names are kept once this is put right.</p>}
         {stray.length > 0 && <p className="found warning">{stray.slice(0, 6).join(', ')}{stray.length > 6 ? ` and ${stray.length - 6} more` : ''}: no single pin has that name. Give it to one pin here, or move what is on it.</p>}
       </div>
-      {names.length > 0 && <button onClick={() => commit(setPinNames(doc, style.id, []))}>Go by number only</button>}
+      {names.length > 0 && <button onClick={() => run('style.pin-names', { id: style.id, pins: null })}>Go by number only</button>}
     </div>
   )
 }

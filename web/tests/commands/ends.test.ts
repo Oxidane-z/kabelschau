@@ -1,5 +1,6 @@
 // Splices and loose ends, cables and their shields, labels, and mates.
 import { beforeAll, describe, expect, it } from 'vitest'
+import { execute } from '../../src/commands'
 import { patchConnector, patchLoose, patchWire } from '../../src/model/edit'
 import { joinShield, setShieldEnd } from '../../src/shields'
 import type { Doc } from '../../src/model/types'
@@ -195,6 +196,11 @@ describe('what a pin carries', () => {
     expect(r.value).toEqual({ interface: 'main:P1', pin: 'A1' })
     expect(r.doc.devices![0].interfaces![0].pins![0]).toEqual({ pin: 'A1', net: 'VCC', role: 'supply-out' })
     expect((await did(board, 'pin.declare', { pin: 'J1.2', role: 'ground' })).value).toEqual({ connector: 'J1', pin: '2' })       // it meets none
+  })
+  it('is kept with the board for a pin that nothing but the board names', async () => {
+    const bare = harness({ connectors: [{ id: 'J1' }, ...doc.connectors.slice(1)], wires: [], devices: [{ id: 'main', interfaces: [{ id: 'main:P1', pins: [{ pin: 'A1' }] }] }], bindings: [{ interface: 'main:P1', connector: 'J1', pins: { A1: 9 } }] })
+    expect((await did(bare, 'pin.declare', { pin: 'J1.09', role: 'ground' })).value).toEqual({ interface: 'main:P1', pin: 'A1' })
+    expect(await execute({ doc: bare }, 'pin.declare', { pin: 'J1.8', role: 'ground' })).toMatchObject({ ok: false, code: 'not-found' })
   })
   refuses('pin.declare', patchConnector(doc, 'J1', {}), [['a pin that is not there', { pin: 'J1.9', role: 'ground' }, 'not-found', 'J1.9'], ['a splice', { pin: 'SP1', role: 'ground' }, 'no-pin', 'SP1'], ['a role there is not', { pin: 'J1.1', role: 'power' }, 'bad-arguments', 'role'],
     ['volts the wrong way round', { pin: 'J1.1', volts: [5, 3] }, 'bad-range', 'volts'], ['three volts', { pin: 'J1.1', volts: [1, 2, 3] }, 'bad-arguments', 'volts'], ['the same of its pull-up', { pin: 'J1.1', pull_up: { volts: [5, 3] } }, 'bad-range', 'pull_up.volts']])

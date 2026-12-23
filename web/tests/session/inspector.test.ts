@@ -246,13 +246,17 @@ describe('by the keyboard', () => {
     h.press('Enter'); h.tabTo(e => e.textContent === 'GN'); h.press('Enter')
     expect([h.at(), inspector().querySelector('.pinpick'), calls]).toEqual(['Colour of pin 1', null, [['wire.set', { id: 'W1', color: 'GN' }]]])
   })
-  it('the wires of a connector are gone through too: opened, picked with others, or deleted', () => {
+  it('the wires of a connector are gone through too, and opened', () => {
     h.tabTo(is('wire-row')); expect(h.at()).toBe('Wire W1, J1.1 to J2.1')
     h.press('ArrowDown'); h.press('Enter')
     expect([title(), field()]).toEqual(['Wire W2', ['INPUT', true]])
-    pick('J1'); h.tabTo(is('wire-row')); h.press('End'); h.press('Enter', { ctrlKey: true })
+  })
+  it('or picked with others, to go on in their list', () => {
+    h.tabTo(is('wire-row')); h.press('End'); h.press('Enter', { ctrlKey: true })
     expect([title(), h.holder().getAttribute('data-wire'), h.holder().getAttribute('aria-checked')]).toEqual(['1 wire selected', 'W5', 'true'])
-    p.key('Escape'); pick('J1'); h.tabTo(is('wire-row')); h.press('ArrowDown'); h.press('Tab')
+  })
+  it('or deleted, by a button that says which', () => {
+    h.tabTo(is('wire-row')); h.press('ArrowDown'); h.press('Tab')
     expect([h.at(), h.holder().textContent]).toEqual(['Delete wire W2', '×'])
     h.press('Enter')
     expect([calls, p.stored().wires.map(w => w.id)]).toEqual([[['items.delete', { ids: [{ kind: 'wire', id: 'W2' }] }]], ['W1', 'W3', 'W4', 'W5']])

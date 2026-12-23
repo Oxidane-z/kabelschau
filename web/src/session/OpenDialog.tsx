@@ -56,7 +56,7 @@ function opened({ state: { dialog, open, close: shut }, busy, say, run, store, e
     case 'none': return null
     case 'help': return <HelpCard close={close} />
     case 'search': return <Search doc={doc} nets={engine.stale ? undefined : engine.report?.nets} run={run} close={close} found={found} />
-    case 'library': return <Library doc={doc} commit={store.commit} onClose={close} say={say} mine={library.mine} setMine={library.setMine} />
+    case 'library': return <Library doc={doc} run={run} onClose={close} say={say} mine={library.mine} setMine={library.setMine} />
     case 'releases': return busy ? null : <ReviewRelease doc={doc} release={engine.report?.release} stale={releasing.unchecked} standing={releasing.stands} kept={releasing.list}
       trouble={releasing.trouble} viewing={viewing?.info ?? null} close={close}
       onReview={releasing.review} onWithdraw={releasing.withdraw} onRelease={() => void releasing.release()}

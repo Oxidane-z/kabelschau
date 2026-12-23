@@ -17,6 +17,9 @@ describe('the design', () => {
     expect((await run('design.get', { pictures: true })).value.design).toEqual(JSON.parse(JSON.stringify(asFile(doc))))
     const some = (await run('design.get', { sections: ['wires', 'nothing'] })).value.design
     expect(some).toEqual({ wires: doc.wires })
+    // a section that is not there is named, with those that are: it may be written wrongly
+    expect((await run('design.get', { sections: ['wires', 'nets'] })).notes).toEqual([expect.stringMatching(/^Not in this design: nets\. It has .*\bconnectors, .*\bwires\b/)])
+    expect((await run('design.get', { sections: ['wires'] })).notes).toBeUndefined()
     const withPicture = { ...doc, styles: [{ id: 'p', image: 'data:image/png;base64,AAAA' }] }
     expect((await run('design.get', {}, withPicture)).value.design.styles).toEqual([{ id: 'p' }])
   })
@@ -55,6 +58,17 @@ describe('the report', () => {
     for (const i of mine) expect([i.where.split('.')[0], ...(i.wires ?? [])]).toContain(w)
     expect((await run('issues.list', { level: 'error' }, d)).value.issues.every((i: any) => i.level === 'error')).toBe(true)
     expect((await run('issues.list', { code: mine[0].code }, d)).value.issues.every((i: any) => i.code === mine[0].code)).toBe(true)
+  })
+})
+
+describe('the electrical rules', () => {
+  it('say of how many nets they can say nothing, which is no issue', async () => {
+    const open = async (d: typeof doc) => (await run('issues.list', { level: 'error' }, d)).value.nets_not_judged
+    const nets = (await run('report.get', { sections: ['system'] })).value.report.system.nets
+    expect(await open(doc)).toBe(nets.filter((n: any) => n.erc.state === 'not-enough-data').length)
+    const bare = { ...doc, devices: doc.devices!.map(d => ({ ...d, interfaces: d.interfaces.map(i => ({ ...i, pins: i.pins.map(({ pin, net }) => ({ pin, net })) })) })) } as typeof doc
+    expect(await open(bare)).toBe(nets.length)
+    expect(await open({ ...doc, devices: [], bindings: [] })).toBe(0)             // no board, no pin declared: the rules have nothing to look at
   })
 })
 

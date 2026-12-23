@@ -1,8 +1,8 @@
 import { dropLoads, pruneLoads } from '../calc'
 import { nextId } from '../ids'
-import { ORDER, bodyOf, cavityNumber, cavityOf, center, exitOf, facing, fixedModel, foldHeadings, housings, pinConnector, pinKey, segCurve, segPath, turns, undecided } from './geometry'
+import { ORDER, bodyOf, cavityNumber, cavityOf, center, exitOf, facing, fixedModel, foldHeadings, housings, matedPins, pinConnector, pinKey, segCurve, segPath, turns, undecided } from './geometry'
 import {
-  type Cable, type Connector, type Doc, type Label, type LooseEnd, type PinData, type PinPlace, type Pos, type Segment, type Sel, type ShieldEnd, type Splice, type Style, type Wire,
+  type Cable, type Connector, type Doc, type Exit, type Label, type LooseEnd, type PinData, type PinPlace, type Pos, type Segment, type Sel, type ShieldEnd, type Splice, type Style, type Terminal, type Wire,
   PIN_DATA, formatOf,
 } from './types'
 
@@ -20,6 +20,31 @@ export function addStyle(doc: Doc): [Doc, string] {
 }
 export const patchStyle = (d: Doc, id: string, p: Partial<Style>): Doc =>
   ({ ...d, styles: d.styles.map(s => (s.id === id ? { ...s, ...p } : s)) })
+/** A model changed as the library changes it: undefined takes a value away. A list of terminals takes the
+ *  place of the one `terminal` for every gauge, and is not there when it is empty. A new picture has no
+ *  pins marked on it yet. */
+export function setStyle(d: Doc, id: string, p: Partial<Style>): Doc {
+  const more: Partial<Style> = { ...('terminals' in p ? { terminal: undefined, strip_mm: undefined, terminals: p.terminals?.length ? p.terminals : undefined } : {}),
+    ...('image' in p ? { pin_at: {} } : {}) }
+  return { ...d, styles: d.styles.map(s => s.id !== id ? s
+    : Object.fromEntries(Object.entries({ ...s, ...more, ...p, ...('terminals' in p ? { terminals: more.terminals } : {}) }).filter(([, v]) => v !== undefined)) as Style) }
+}
+/** A terminal with its ranges in order: the thicker wire first, as one size where both ends are the same,
+ *  and the thinner insulation first. */
+export const inOrder = ({ awg, od_mm: od, ...t }: Terminal): Terminal => ({ ...t,
+  ...(awg == null ? {} : { awg: !Array.isArray(awg) ? awg : awg[0] === awg[1] ? awg[0] : [Math.min(...awg), Math.max(...awg)] as [number, number] }),
+  ...(od ? { od_mm: [Math.min(...od), Math.max(...od)] as [number, number] } : {}) })
+/** Where the pins of a model are on its picture, as shares of its width and height: a place for each cavity
+ *  given, by its number, or null to take its mark away. A mark a file has under the pin's name goes with it. */
+export function markPins(d: Doc, id: string, marks: Record<string, Pos | null>): Doc {
+  const s = d.styles.find(x => x.id === id), pin_at = { ...s?.pin_at }
+  for (const [n, at] of Object.entries(marks)) {
+    const name = s?.pins?.[Number(n) - 1]
+    if (name) delete pin_at[name]
+    if (at) pin_at[n] = at.map(v => Math.round(v * 1000) / 1000) as Pos; else delete pin_at[n]
+  }
+  return patchStyle(d, id, { pin_at })
+}
 export const removeStyle = (d: Doc, id: string): Doc => {
   const next = { ...d, styles: d.styles.filter(s => s.id !== id) }
   return { ...next, kabelschau: formatOf(next) }              // the names of its pins go with it
@@ -101,6 +126,18 @@ export function rotate(doc: Doc, id: string, back = false): Doc {
   return { ...doc, connectors: doc.connectors.map(k => (k.id === id ? next : k)) }
 }
 
+/** A connector turned until its wires leave towards `exit`, about the middle of its body. That it was
+ *  chosen is kept, also where it faces that way already: its first run then does not turn it. */
+export function turnTo(doc: Doc, id: string, exit: Exit): Doc {
+  const c = doc.connectors.find(k => k.id === id)
+  if (!c) return doc
+  const quarters = (ORDER.indexOf(exit) - ORDER.indexOf(exitOf(doc, c)) + 4) % 4
+  if (!quarters) return fixedModel(doc, c) ? (c.rot == null ? patchConnector(doc, id, { rot: 0 }) : doc) : patchConnector(doc, id, { exit })
+  let next = doc
+  for (let i = 0; i < quarters; i++) next = rotate(next, id)
+  return next
+}
+
 export function move(doc: Doc, id: string, pos: Pos): Doc {
   return {
     ...doc,
@@ -175,18 +212,28 @@ export const removeMany = (doc: Doc, ids: string[]): Doc =>
     : d.topology.nodes.some(n => n.id === id) ? remove(d, { kind: 'node', id }) : d), doc)
 
 type Patch<T> = Partial<T> & Record<string, unknown>
-const patchIn = <T extends { id: string }>(list: T[], id: string, p: Patch<T>): T[] =>
-  list.map(x => {
-    if (x.id !== id) return x
-    const next: Record<string, unknown> = { ...x, ...p }
-    for (const k of Object.keys(p)) if (p[k] === undefined || p[k] === '') delete next[k]   // blank clears
-    return next as T
-  })
+const patched = <T>(x: T, p: Patch<T>): T => {
+  const next: Record<string, unknown> = { ...x, ...p }
+  for (const k of Object.keys(p)) if (p[k] === undefined || p[k] === '') delete next[k]   // blank clears
+  return next as T
+}
+const patchIn = <T extends { id: string }>(list: T[], id: string, p: Patch<T>): T[] => list.map(x => (x.id === id ? patched(x, p) : x))
 
 export const patchConnector = (d: Doc, id: string, p: Patch<Connector>): Doc => ({ ...d, connectors: patchIn(d.connectors, id, p) })
 export const patchSplice = (d: Doc, id: string, p: Patch<Splice>): Doc => ({ ...d, splices: patchIn(d.splices, id, p) })
 export const patchLoose = (d: Doc, id: string, p: Patch<LooseEnd>): Doc => ({ ...d, loose_ends: patchIn(d.loose_ends ?? [], id, p) })
 export const patchWire = (d: Doc, id: string, p: Patch<Wire>): Doc => ({ ...d, wires: patchIn(d.wires, id, p) })
+/** The same put into several wires. A wire has one size: one given as AWG takes a size in mm² away, and the
+ *  other way round. Returns the wires that lost a size so. */
+export function setWires(d: Doc, ids: Iterable<string>, p: Patch<Wire>): [Doc, string[]] {
+  const on = new Set(ids), other = p.awg != null ? 'mm2' : p.mm2 != null ? 'awg' : null, resized: string[] = []
+  const wires = d.wires.map(w => {
+    if (!on.has(w.id)) return w
+    if (other && w[other] != null) resized.push(w.id)
+    return patched(w, other ? { ...p, [other]: undefined } : p)
+  })
+  return [{ ...d, wires }, resized]
+}
 export const patchSegment = (d: Doc, id: string, p: Patch<Segment>): Doc =>
   ({ ...d, topology: { ...d.topology, segments: d.topology.segments.map(s => {
     if (s.id !== id) return s
@@ -209,6 +256,13 @@ export function patchAllowance(d: Doc, p: NonNullable<Doc['allowance']>): Doc {
   const { allowance, ...rest } = d
   const next = Object.fromEntries(Object.entries({ ...allowance, ...p }).filter(([, v]) => v != null))
   return Object.keys(next).length ? { ...d, allowance: next } : rest
+}
+
+/** Set (or, left blank, drop) what the title block says. */
+export function setMeta(d: Doc, p: Partial<NonNullable<Doc['meta']>>): Doc {
+  const { meta: was, ...bare } = d
+  const meta = Object.fromEntries([...Object.entries(was ?? {}).filter(([k]) => !(k in p)), ...Object.entries(p).filter(([, v]) => v != null && v !== '')])
+  return Object.keys(meta).length ? { ...d, meta } : bare
 }
 
 /** What a label is on: a segment, or one end of a wire. Null if that is no longer in the design. */
@@ -397,6 +451,19 @@ function removeOnly(doc: Doc, sel: NonNullable<Sel>): Doc {
       }
     }
   }
+}
+
+/** Where a current can come in or go out, each with a signal there: the pins with a wire, or mated pin to
+ *  pin, and the loose ends, as of a wire soldered to a cell. */
+export function wiredPins(doc: Doc): { key: string; signal: string }[] {
+  const found = new Map<string, string>()
+  for (const w of doc.wires) for (const end of [w.from, w.to]) {
+    if (!end.includes('.') && !doc.loose_ends?.some(e => e.id === end)) continue
+    const k = pinKey(doc, end)
+    found.set(k, found.get(k) || w.signal || '')
+  }
+  for (const k of matedPins(doc).keys()) if (!found.has(k)) found.set(k, '')
+  return [...found].map(([key, signal]) => ({ key, signal })).sort((a, b) => a.key.localeCompare(b.key, undefined, { numeric: true }))
 }
 
 // ---- folds ----

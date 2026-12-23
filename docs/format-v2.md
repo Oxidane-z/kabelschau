@@ -160,8 +160,10 @@ pins in a binding are read the same way.
 
 More than two wires on one pin is a warning.
 
-**Cables.** Wires with the same `cable` are the cores of one multi-core cable. An optional top-level
-`cables` list describes them: `{id: C1, type: "2-core 26 AWG", shield: true, twisted: true}`. The
+**Cables.** Wires with the same `cable` are the cores of one multi-core cable, which the top-level
+`cables` list describes: `{id: C1, type: "2-core 26 AWG", shield: true, twisted: true}`. A `cable`
+may instead name a segment: these are loose wires, grouped by the run they were listed with, as a
+converted cable list has them. Any other name is an error (`unknown-cable`). The
 cores of a cable should all take the same route. A core may traverse the same chain of segments
 in reverse without triggering a split warning.
 
@@ -201,10 +203,11 @@ it is cut, and a wire's own `extra_mm` adds to that wire only (a service loop, s
 
 Errors (the affected wire or segment is dropped from the results): duplicate or malformed ids,
 unknown style, segment end or splice location; a wire end that is not a pin or splice; a
-pin out of range; a wire with no route between its ends; a `via` that names nothing; an allowance
-that is not a number; a malformed terminal (`bad-terminal`); a label that names no segment or wire end, has no text, an
+pin out of range; a wire with no route between its ends; a `via` that names nothing; a `cable` that
+names neither a cable nor a run (`unknown-cable`); an allowance that is not a number; a malformed terminal (`bad-terminal`); a label that names no segment or wire end, has no text, an
 unknown kind or an unknown word in braces (`bad-label`); a wire of a gauge none of its
-connector's listed terminals takes (`no-terminal-for-gauge`).
+connector's listed terminals takes (`no-terminal-for-gauge`). Where a reference names nothing but is
+nearly a name the design has, the message says which.
 
 Warnings: segment without a length; more than two wires on a pin; a splice joining fewer than two
 wires; a connector with no wires; a segment no wire runs through; one net carrying several signal

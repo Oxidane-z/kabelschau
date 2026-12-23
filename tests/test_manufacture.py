@@ -131,3 +131,64 @@ def test_every_design_here_keeps_its_routes(name):
 
 def test_the_designs_are_really_all_read():
     assert set(ROUTED) <= set(DESIGNS)
+
+
+# ---- names that name nothing ---------------------------------------------------------------------
+def two(**over):
+    """Two wires from J1 to J2 through a branch point, one of them in a cable: nothing to report."""
+    doc = {"kabelschau": 3, "name": "t", "styles": [{"id": "plug-2", "part": "P-2", "maker": "M", "pincount": 2}],
+           "connectors": [{"id": "J1", "style": "plug-2"}, {"id": "J2", "style": "plug-2"}, {"id": "J3", "style": "plug-2"}],
+           "topology": {"nodes": [{"id": "N10"}], "segments": [{"id": "S1", "between": ["J1", "N10"], "length_mm": 100},
+                                                               {"id": "S2", "between": ["N10", "J2"], "length_mm": 100},
+                                                               {"id": "S3", "between": ["N10", "J3"], "length_mm": 100}]},
+           "splices": [{"id": "SP1", "at": "N10"}],
+           "cables": [{"id": "C1", "type": "UTP", "shield": True, "shield_ends": [{"at": "J1", "insulated": True}]}],
+           "devices": [{"id": "PCB", "interfaces": [{"id": "PCB:J7", "ref": "J7", "pins": [{"pin": "1", "net": "A"}, {"pin": "2", "net": "B"}]}]}],
+           "bindings": [{"interface": "PCB:J7", "connector": "J1", "pins": {"1": 1, "2": 2}}],
+           "wires": [{"id": "W1", "from": "J1.1", "to": "SP1", "awg": 24, "color": "RD", "cable": "C1"},
+                     {"id": "W2", "from": "J1.2", "to": "J2.2", "awg": 24, "color": "BK", "via": ["S1", "N10"]},
+                     {"id": "W3", "from": "SP1", "to": "J2.1", "awg": 24, "color": "RD"},
+                     {"id": "W4", "from": "SP1", "to": "J3.1", "awg": 24, "color": "RD"}],
+           "mates": [{"from": "J2", "to": "J3"}],
+           "labels": [{"id": "L1", "text": "x", "where": "S1"}]}
+    doc.update(over)
+    return doc
+
+
+def test_a_cable_that_does_not_exist_is_an_error_and_a_close_name_is_suggested():
+    doc = two()
+    good = Design(copy.deepcopy(doc))
+    assert good.errors == [] and [r["qty"] for r in good.bom() if r["kind"] == "cable"] == [100]
+    doc["wires"][0]["cable"] = "Cl"
+    d = Design(doc)
+    assert codes(d, "unknown-cable") == [("error", "unknown-cable", "W1")] and "did you mean 'C1'?" in said(d, "unknown-cable")
+    assert not d.release()["formal"]
+    doc["wires"][0]["cable"] = doc["wires"][1]["cable"] = "Lapp"
+    d = Design(doc)                                                # one for the two of them, and nothing close
+    assert codes(d, "unknown-cable") == [("error", "unknown-cable", "W1")]
+    assert "wires W1, W2 are" in said(d, "unknown-cable") and "did you mean" not in said(d, "unknown-cable")
+    doc["wires"][0]["cable"], doc["wires"][1]["cable"] = "S1", ""  # loose wires named after their run, as converted lists have them
+    assert codes(Design(doc), "unknown-cable") == []
+
+
+@pytest.mark.parametrize("code, near, change", [
+    ("unknown-style", "plug-2", lambda d: d["connectors"][0].update(style="plug_2")),
+    ("unknown-node", "N10", lambda d: d["splices"][0].update(at="N1O")),
+    ("unknown-node", "N10", lambda d: d["topology"]["segments"][0].update(between=["J1", "n10"])),
+    ("unknown-node", "J1", lambda d: d["cables"][0].update(shield_ends=[{"at": "Jl", "insulated": True}])),
+    ("bad-endpoint", "J1", lambda d: d["cables"][0].update(shield_ends=[{"to": "Jl.2"}])),
+    ("bad-endpoint", "SP1", lambda d: d["wires"][0].update(to="SPl")),
+    ("bad-endpoint", "J1", lambda d: d["wires"][0].update({"from": "Jl.1"})),
+    ("bad-via", "S1", lambda d: d["wires"][1].update(via=["s1"])),
+    ("bad-label", "S1", lambda d: d["labels"][0].update(where="Sl")),
+    ("bad-label", "W1.from", lambda d: d["labels"][0].update(where="Wl.from")),
+    ("bad-binding", "PCB:J7", lambda d: d["bindings"][0].update(interface="PCB-J7")),
+    ("bad-binding", "J1", lambda d: d["bindings"][0].update(connector="Jl")),
+    ("bad-mate", "J2", lambda d: d["mates"][0].update({"from": "j2"})),
+])
+def test_every_name_that_names_nothing_is_an_error_with_the_close_one(code, near, change):
+    doc = two()
+    assert Design(copy.deepcopy(doc)).faults == []
+    change(doc)
+    d = Design(doc)
+    assert code in {i.code for i in d.errors} and "did you mean %r?" % near in said(d, code), said(d, code)

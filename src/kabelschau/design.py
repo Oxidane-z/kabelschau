@@ -80,6 +80,18 @@ def _count(v):
     return v if isinstance(v, int) and not isinstance(v, bool) and v >= 1 else None
 
 
+_LOOKALIKE = str.maketrans("lio", "110", " _-")
+
+
+def meant(name, known) -> str:
+    """The end of a message on a ``name`` that names nothing: ``; did you mean 'C1'?`` where one of
+    ``known`` is close to it, or the same but for what the eye confuses (Cl for C1, case, ``-`` for ``_``)."""
+    import difflib
+    plain = lambda x: str(x).lower().translate(_LOOKALIKE)          # noqa: E731
+    near = [k for k in known if plain(k) == plain(name)] or difflib.get_close_matches(str(name), list(known), n=1, cutoff=0.75)
+    return "; did you mean %r?" % near[0] if near else ""
+
+
 def _fmt_len(v: float) -> float | int:
     return int(v) if float(v).is_integer() else round(v, 3)
 
@@ -301,7 +313,7 @@ class Design:
                 continue
             ref = c.get("style")
             if ref is not None and str(ref) not in self.styles:
-                self._issue("error", "unknown-style", cid, "style %r is not defined" % ref)
+                self._issue("error", "unknown-style", cid, "style %r is not defined%s" % (ref, meant(ref, self.styles)))
             self.connectors[cid] = c
             self.nodes[cid] = {"id": cid, "kind": "connector"}
 
@@ -322,7 +334,7 @@ class Design:
             at = s.get("at")
             if at is None or str(at) not in self.nodes:
                 self._issue("error", "unknown-node", sid,
-                            "splice must be located 'at' an existing node (found %r)" % at)
+                            "splice must be located 'at' an existing node (found %r)%s" % (at, meant(at, self.nodes)))
                 continue
             self.splices[sid] = dict(s, id=sid, at=str(at))
 
@@ -448,10 +460,11 @@ class Design:
             itf = self.interfaces.get(iid)
             if itf is None:
                 self._issue("error", "bad-binding", "bindings[%d]" % i, "binding names interface %r, which no device "
-                            "has" % iid)
+                            "has%s" % (iid, meant(iid, self.interfaces)))
                 continue
             if cid not in self.connectors:
-                self._issue("error", "bad-binding", iid, "interface %s is bound to %r, which is not a connector" % (iid, cid))
+                self._issue("error", "bad-binding", iid, "interface %s is bound to %r, which is not a connector%s"
+                            % (iid, cid, meant(cid, self.connectors)))
                 continue
             if iid in bound_interfaces or cid in bound_connectors:
                 self._issue("error", "bad-binding", iid, "%s is bound twice: a board connector mates one harness "
@@ -557,7 +570,19 @@ class Design:
         self._check_cables()
 
     def _check_cables(self) -> None:
-        """A cable's count of cores against the wires in it, and one part number bought as one spec."""
+        """What each wire's ``cable`` names, a cable's count of cores against the wires in it, and one
+        part number bought as one spec. A name is a cable of ``cables``, or a run: loose wires named
+        after the run they were listed with, as a converted cable list has them."""
+        runs, unknown = {s["id"] for s in self.segments}, {}
+        for w in self.wires:
+            name = str(w.get("cable") or "")
+            if name and name not in self.cables and name not in runs:
+                unknown.setdefault(name, []).append(w["id"])
+        for name, ids in unknown.items():
+            self._issue("error", "unknown-cable", ids[0], "%s in cable %r, which is neither one of the design's cables nor "
+                        "a run, so it would not be bought%s" % (
+                            "wire %s is" % ids[0] if len(ids) == 1 else "wires %s are" % ", ".join(ids), name,
+                            meant(name, [*self.cables, *sorted(runs)]) or ": describe it in cables, by its type or part number"))
         for cid, spec in self.cables.items():
             n = spec.get("cores")
             if n is None:
@@ -641,7 +666,8 @@ class Design:
                 target = ("wire", wires[wid], end)
             else:
                 self._issue("error", "bad-label", lid,
-                            "'where' must name a segment, or a wire end such as W1.from (found %r)" % (on or None))
+                            "'where' must name a segment, or a wire end such as W1.from (found %r)%s"
+                            % (on or None, meant(on, [*segs, *("%s.%s" % (w, e) for w in wires for e in ("from", "to"))])))
                 continue
             if it.get("text") in (None, ""):
                 self._issue("error", "bad-label", lid, "a label needs a 'text'")
@@ -732,7 +758,7 @@ class Design:
             missing = [e for e in (a, b) if e not in self.nodes]
             if missing:
                 self._issue("error", "unknown-node", sid,
-                            "segment end %s is not a connector or node" % ", ".join(missing))
+                            "segment end %s is not a connector or node%s" % (", ".join(missing), meant(missing[0], self.nodes)))
                 continue
             if a == b:
                 self._issue("error", "bad-segment", sid, "a segment cannot join a node to itself")
@@ -765,7 +791,7 @@ class Design:
         if "." not in text:
             hint = " (a connector end is written 'CONNECTOR.PIN')" if text in self.connectors else ""
             self._issue("error", "bad-endpoint", wid,
-                        "%r is neither a splice nor a CONNECTOR.PIN reference%s" % (text, hint))
+                        "%r is neither a splice nor a CONNECTOR.PIN reference%s" % (text, hint or meant(text, self.splices)))
             return None
         cid, pin = text.rsplit(".", 1)
         found = self.cavities(cid, pin) if cid in self.connectors else []
@@ -777,7 +803,8 @@ class Design:
         if cid not in self.connectors or pin == "":
             names = self._names(cid) if cid in self.connectors else []
             self._issue("error", "bad-endpoint", wid, "%r does not name a pin of a known connector%s" % (
-                text, " (the pins of %s are %s)" % (cid, ", ".join(names)) if names else ""))
+                text, " (the pins of %s are %s)" % (cid, ", ".join(names)) if names else
+                "" if cid in self.connectors else meant(cid, self.connectors)))
             return None
         count = self.pincount(cid)
         if count and _NUMBER.fullmatch(pin) and not 1 <= int(pin) <= count:
@@ -807,7 +834,8 @@ class Design:
             unknown = [v for v in via if v not in self.nodes and v not in seg_ids]
             if unknown:
                 self._issue("error", "bad-via", wid,
-                            "via names %s, which is not a node or a segment" % ", ".join(unknown))
+                            "via names %s, which is not a node or a segment%s"
+                            % (", ".join(unknown), meant(unknown[0], [*seg_ids, *self.nodes])))
                 via = [v for v in via if v not in unknown]
             if w.get("extra_mm") is not None and _num(w.get("extra_mm")) is None:
                 self._issue("error", "bad-allowance", wid,
@@ -828,8 +856,9 @@ class Design:
             where = a if a in self.connectors else "mates[%d]" % (i - 1)
             bad = [x for x in (a, b) if x not in self.connectors]
             if bad:
-                self._issue("error", "bad-mate", where, "a mate joins two connectors: %s %s" % (
-                    " and ".join(repr(x) for x in bad), "is not one" if len(bad) == 1 else "are not"))
+                self._issue("error", "bad-mate", where, "a mate joins two connectors: %s %s%s" % (
+                    " and ".join(repr(x) for x in bad), "is not one" if len(bad) == 1 else "are not",
+                    meant(bad[0], self.connectors)))
                 continue
             if a == b:
                 self._issue("error", "bad-mate", where, "%s is mated to itself" % a)
@@ -917,7 +946,7 @@ class Design:
                     continue
                 if node not in self.nodes:
                     self._issue("error", "unknown-node", ref, "an end of the shield of cable %s is at %s, which is not "
-                                "a connector or node" % (cid, node))
+                                "a connector or node%s" % (cid, node, meant(node, self.nodes)))
                     continue
                 if any(x["at"] == node for x in ends):
                     self._issue("error", "bad-shield", ref, "the shield of cable %s has two ends at %s" % (cid, node))

@@ -361,18 +361,17 @@ def _evaluate(mine: list) -> tuple:
         if "ground" in (a["role"], b["role"]):
             add("supply-to-ground", a if a["role"] != "ground" else b, b if a["role"] != "ground" else a)
         elif a["role"] == b["role"]:                                   # two that give one
-            why = ""
+            named = a["domain"] and b["domain"]
+            told = _near(a, b) or not {a["copper"], b["copper"]} & fed      # whether their domains say anything
             if a["volts"] and b["volts"] and _apart(a["volts"], b["volts"]):
-                why = "%s and %s" % (_range(a["volts"]), _range(b["volts"]))
-            elif a["domain"] and b["domain"] and a["domain"] != b["domain"] \
-                    and (_near(a, b) or not {a["copper"], b["copper"]} & fed):
-                why = "domains %s and %s" % (a["domain"], b["domain"])
-            if why:
-                add("supply-conflict", a, b, why)
-            elif not (a["volts"] and b["volts"]) and not (a["domain"] and b["domain"]):
+                add("supply-conflict", a, b, "%s and %s" % (_range(a["volts"]), _range(b["volts"])))
+            elif told and named and a["domain"] != b["domain"]:
+                add("supply-conflict", a, b, "domains %s and %s" % (a["domain"], b["domain"]))
+            elif not named and (a["copper"] is None or a["copper"] != b["copper"]):
+                # two of one voltage may still be two that fight; two pins on one net of a board are one supply
                 for e in (a, b):
-                    if not e["volts"] and not e["domain"]:
-                        need(e, "its voltages or domain")
+                    if not e["domain"] and (told or not e["volts"]):
+                        need(e, "its domain" if told else "its voltages")
 
     # what one pin puts on the net, against what another is rated for. What an open-drain pin says stands for
     # the net's level only until a pull-up says it: a 5 V tolerant one on a 3.3 V pull-up puts 3.3 V on it

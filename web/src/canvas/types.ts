@@ -26,7 +26,9 @@ export interface CanvasProps {
   setSel: (s: Sel) => void
   /** Connectors and branch nodes selected together (two or more), for moving and lining up. */
   multi: string[]
-  setMulti: (ids: string[]) => void
+  /** Wires selected together, with those or by themselves. */
+  wires?: string[]
+  setMulti: (ids: string[], wires?: string[]) => void
   tool: Tool
   /** True while the space bar is held: any drag pans. */
   panKey: boolean

@@ -213,7 +213,8 @@ it is cut, and a wire's own `extra_mm` adds to that wire only (a service loop, s
 Errors (the affected wire or segment is dropped from the results): duplicate or malformed ids,
 unknown style, segment end or splice location; a wire end that is not a pin or splice; a
 pin out of range; a wire with no route between its ends; a `via` that names nothing; a `cable` that
-names neither a cable nor a run (`unknown-cable`); a wire made here whose cut length is 0 mm (`zero-cut`: give a jumper
+names neither a cable nor a run (`unknown-cable`); a `pincount` that is not a whole number from 1, such
+as `4p` (`bad-pincount`); a wire made here whose cut length is 0 mm (`zero-cut`: give a jumper
 between two pins of one connector its `extra_mm`); an allowance that is not a number; a malformed terminal (`bad-terminal`); a label that names no segment or wire end, has no text, an
 unknown kind or an unknown word in braces (`bad-label`); a wire of a gauge none of its
 connector's listed terminals takes (`no-terminal-for-gauge`). Where a reference names nothing but is

@@ -80,6 +80,13 @@ def _count(v):
     return v if isinstance(v, int) and not isinstance(v, bool) and v >= 1 else None
 
 
+def _pin_count(v):
+    """A number of pins, also as JSON or another program may give it (``4.0``, ``"4"``), or None."""
+    if isinstance(v, float) and v.is_integer() or isinstance(v, str) and _NUMBER.fullmatch(v.strip()):
+        v = int(v)
+    return _count(v)
+
+
 _LOOKALIKE = str.maketrans("lio", "110", " _-")
 
 
@@ -381,6 +388,7 @@ class Design:
                 continue
             self.parts.append(dict(it, qty=qty))
 
+        self._check_pincounts()
         self._parse_wires(self._items(doc.get("wires"), "wires"))
         self._parse_shields()
         self._parse_mates(self._items(doc.get("mates"), "mates"))
@@ -1177,13 +1185,19 @@ class Design:
 
     def pincount(self, connector_id: str) -> int:
         """The connector's pin count (its own ``pincount``, else its style's, else the number of pins
-        its style names), or 0 if unknown."""
+        its style names), or 0 if unknown. One that is not a number of pins is ``bad-pincount``."""
         c = self.connectors.get(connector_id) or {}
         style = self.styles.get(str(c.get("style"))) or {}
-        try:
-            return int(c.get("pincount") or style.get("pincount") or len(style.get("_pins") or []) or 0)
-        except (TypeError, ValueError):
-            return 0
+        return _pin_count(c.get("pincount")) or _pin_count(style.get("pincount")) or len(style.get("_pins") or [])
+
+    def _check_pincounts(self) -> None:
+        """A ``pincount`` is a whole number from 1. ``4p`` is not read as 4: 2x4p would be as good a guess."""
+        for section in (self.styles, self.connectors):
+            for iid, it in section.items():
+                n = it.get("pincount")
+                if n not in (None, "") and _pin_count(n) is None:
+                    self._issue("error", "bad-pincount", iid, "pincount is the number of pins, a whole number from 1 "
+                                "(found %r)" % (n,))
 
     def _loop_segments(self) -> set:
         """Ids of the segments that lie on a loop of the topology: every segment but the bridges,

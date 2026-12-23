@@ -451,6 +451,19 @@ def test_the_totals_of_an_assembly_of_projects_leave_out_what_is_not_cut():
     assert diff["before_mm"] == pytest.approx(cut) == diff["after_mm"]
 
 
+def test_a_pincount_that_is_no_number_is_an_error():
+    def with_(count, style=2):
+        return Design({"kabelschau": 2, "styles": [{"id": "s", "pincount": style}], "connectors": [{"id": "A", "style": "s", "pincount": count}, {"id": "B", "style": "s"}],
+                       "topology": {"segments": [{"id": "S1", "between": ["A", "B"], "length_mm": 100}]},
+                       "wires": [{"id": "W1", "from": "A.1", "to": "B.1", "awg": 24, "color": "RD"}]})
+    for bad in ("4p", "2x2", 0, -1, 2.5, True, float("inf"), "²"):
+        assert codes(with_(bad)) == [("error", "bad-pincount", "A")], bad
+        assert "found %r" % bad in said(with_(bad), "bad-pincount")
+    assert codes(with_(None, "4p")) == [("error", "bad-pincount", "s")]
+    for good, n in ((None, 2), ("", 2), (4, 4), (4.0, 4), ("4", 4)):
+        assert codes(with_(good)) == [] and with_(good).pincount("A") == n, good
+
+
 # ---- the drawing -----------------------------------------------------------------------------------
 def texts(svg):
     return [t.replace("&gt;", ">").replace("&amp;", "&") for t in re.findall(r"<text [^>]*>([^<]*)", svg)]

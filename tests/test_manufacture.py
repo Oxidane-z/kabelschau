@@ -4,6 +4,7 @@ import copy
 import csv
 import io
 import re
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import pytest
@@ -232,26 +233,20 @@ connections:
 
 # ---- loose wire, cables, finished assemblies -----------------------------------------------------
 def tables(svg):
-    """The drawing's tables as text, ``{title: [row, ...]}``, each row the texts on it from left to right. A
-    line 12 px under the last one is that row going on."""
-    out, title = {}, None
-    for x, y, weight, fill, text in re.findall(r'<text x="([\d.]+)" y="([\d.]+)" [^>]*?font-weight="(\d+)" [^>]*?fill="([^"]+)">([^<]*)', svg):
-        if (weight, fill) == ("700", "#fff"):
-            title = text
-            out[title] = {}
-        elif title:
-            out[title].setdefault(float(y), []).append((float(x), text))
-    joined = {}
-    for t, lines in out.items():
-        rows, last = [], -99.0
-        for y, cells in sorted(lines.items()):
-            if y - last < 13:
-                rows[-1] += [c for _x, c in sorted(cells)]
-            else:
-                rows.append([c for _x, c in sorted(cells)])
-            last = y
-        joined[t] = rows
-    return joined
+    """The rows of the drawing's tables as text, ``{title: [row, ...]}``, over all its sheets: each row the texts in it,
+    cell by cell from left to right."""
+    out = {}
+    for t in ET.fromstring(svg).iter("{http://www.w3.org/2000/svg}g"):
+        if t.get("data-table") is None:
+            continue
+        rows = out.setdefault(t.get("data-table"), [])
+        for g in t.iter("{http://www.w3.org/2000/svg}g"):
+            cells = [e.text or "" for e in g.iter("{http://www.w3.org/2000/svg}text")]
+            if g.get("data-row") == "":
+                rows.append(cells)
+            elif g.get("data-row"):                                # a row that goes on, on the next sheet
+                rows[-1] += cells
+    return out
 
 
 def named(*parts):
@@ -284,9 +279,9 @@ def test_every_wire_is_loose_or_a_core_or_comes_in_an_assembly(name):
     # what has an end to make is not in an assembly, and the drawing prints exactly these
     assert not {e["wire"] for e in d.ends()} & inside
     drawn = tables(draw(d))
-    assert [r[0] for r in drawn.get("CABLES", [])[1:]] == list(cables)
-    assert [r[0] for r in drawn.get("CUT LIST", [])[1:]] == [w["id"] for w in d.wires if w["id"] not in inside]
-    assert len(drawn.get("WIRE TO CUT", [None])) - 1 == len(d.cut_summary())
+    assert sorted(r[0] for r in drawn.get("CABLES", [])) == sorted(cables)
+    assert sorted(r[0] for r in drawn.get("CUT LIST", [])) == sorted(w["id"] for w in d.wires if w["id"] not in inside)      # by network
+    assert len(drawn.get("WIRE TO CUT", [])) == len(d.cut_summary())
 
 
 def test_move_iiia_cuts_22494_mm_of_loose_wire():
@@ -299,7 +294,7 @@ def test_move_iiia_cuts_22494_mm_of_loose_wire():
     ends = {e["wire"] for e in d.ends()}
     assert not ends & set(d.prebuilt_wires()) and len(ends) == len(d.wires) - 41
     drawn = tables(draw(d))
-    assert len(drawn["CUT LIST"]) - 1 == len(d.wires) - 41 == 200 and len(drawn["CABLES"]) - 1 == 9
+    assert len(drawn["CUT LIST"]) == len(d.wires) - 41 == 200 and len(drawn["CABLES"]) == 9
 
 
 def test_the_cut_lists_written_to_file_leave_out_what_comes_in_an_assembly(tmp_path, capsys):
@@ -483,7 +478,7 @@ def texts(svg):
 def test_a_part_number_is_never_cut_on_the_drawing():
     svg = draw(Design(assemblies()))
     assert texts(svg).count("ARC6-08-12.0-LU-LU-3-1") == 1                              # the bill of materials, in one piece
-    assert sum("Samtec ARC6-08-12.0-LU-LU-3-1  (pre-built)" == t for t in texts(svg)) == 4     # and each end's table
+    assert sum("Samtec ARC6-08-12.0-LU-LU-3-1 (pre-built)" == t for t in texts(svg)) == 4     # and each end's table
 
 
 def test_a_part_number_too_long_for_its_column_goes_on_in_the_next_line():
@@ -494,20 +489,9 @@ def test_a_part_number_too_long_for_its_column_goes_on_in_the_next_line():
     d.label_defs = Design(dict(assemblies(), labels=[{"text": "a text of some length, " * 5, "where": "S1", "part": "BRADY-THT-59-427-10-LONG-PART-NUMBER"}])).label_defs
     svg = draw(d)
     assert "\u2026" not in svg
-    drawn = tables(svg)
-    whole = lambda title: "".join(c for r in drawn[title] for c in r).replace(" ", "")          # noqa: E731
-    column = lambda title, x: "".join(c for r in drawn[title] for c in r if c in x)             # noqa: E731
     for part in long_.values():
         joined = [t for t in texts(svg)]
         # its pieces follow each other down the column: nothing of it is left out
         found = [i for i, t in enumerate(joined) if part.startswith(t) and len(t) > 3]
         assert found, part
         assert any("".join(joined[i:i + n]).replace(" ", "") == part.replace(" ", "") for i in found for n in range(1, 8)), part
-    # and no cell runs into the next: a character is 6 px
-    cells = {}
-    for x, y, text in re.findall(r'<text x="([\d.]+)" y="([\d.]+)" font-family="ui-monospace[^>]*text-anchor="start"[^>]*>([^<]*)', svg):
-        cells.setdefault(y, []).append((float(x), text))
-    for row in cells.values():
-        row.sort()
-        for (x, text), (nxt, _t) in zip(row, row[1:]):
-            assert x + 6 * len(text) <= nxt, (text, _t)

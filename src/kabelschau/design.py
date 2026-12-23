@@ -28,7 +28,7 @@ import heapq
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import bought, calc, erc, loose, names, progress, revision, rules
+from . import bought, calc, erc, loose, names, progress, quote, revision, rules
 from .reader import section_keys
 
 FORMAT_VERSION = 2
@@ -1982,6 +1982,7 @@ class Design:
             "labels": self.labels(),
             "system": self.system(),
             "calculations": calc.calculations(self),
+            "missing_for_quote": quote.missing(self),
             "build": progress.build(self.segments),
         }
 

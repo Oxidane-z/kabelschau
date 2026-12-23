@@ -2,6 +2,9 @@
 // Pyodide, so the editor, the command line and the tests all share one implementation.
 import designSource from '../../src/kabelschau/design.py?raw'
 import drawingSource from '../../src/kabelschau/drawing.py?raw'
+import sheetsSource from '../../src/kabelschau/sheets.py?raw'
+import runsSource from '../../src/kabelschau/runs.py?raw'
+import quoteSource from '../../src/kabelschau/quote.py?raw'
 import modelSource from '../../src/kabelschau/model.py?raw'
 import convertSource from '../../src/kabelschau/convert.py?raw'
 import assemblySource from '../../src/kabelschau/assembly.py?raw'
@@ -25,6 +28,7 @@ import namesSource from '../../src/kabelschau/names.py?raw'
 import pintableSource from '../../src/kabelschau/pintable.py?raw'
 import progressSource from '../../src/kabelschau/progress.py?raw'
 import fieldsSource from '../../src/kabelschau/fields.json?raw'
+import lettersSource from '../../src/kabelschau/letters.json?raw'
 import pyodidePackage from 'pyodide/package.json'
 
 // Pyodide is served by the editor's own site (vite.config.ts puts it in pyodide/<version>/): the
@@ -32,7 +36,6 @@ import pyodidePackage from 'pyodide/package.json'
 const PYODIDE = new URL(`../pyodide/${pyodidePackage.version}/`, self.location.href).href
 
 let analyze: ((doc: string) => string) | null = null
-let drawSheet: ((doc: string, date: string) => string) | null = null
 let projectTask: ((op: string, data: string, file?: Uint8Array) => string) | null = null
 // PyYAML, which reads and writes a WireViz file as WireViz does, is loaded the first time it is needed.
 let py: any = null
@@ -46,8 +49,10 @@ const ready = (async () => {
   for (const [file, source] of Object.entries({ __init__: '', design: designSource, model: modelSource,
     convert: convertSource, assembly: assemblySource, wireviz: wirevizSource, reader: readerSource,
     sexpr: sexprSource, kicad: kicadSource, altium: altiumSource, altium_wiring: altiumWiringSource, file_format: formatSource, system: systemSource, rules: rulesSource, erc: ercSource,
-    revision: revisionSource, changes: changesSource, calc: calcSource, bought: boughtSource, soldered: solderedSource, loose: looseSource, names: namesSource, progress: progressSource, pintable: pintableSource })) py.FS.writeFile(`kabelschau/${file}.py`, source)
+    revision: revisionSource, changes: changesSource, calc: calcSource, bought: boughtSource, soldered: solderedSource, loose: looseSource, names: namesSource, progress: progressSource, pintable: pintableSource,
+    quote: quoteSource, drawing: drawingSource, sheets: sheetsSource, runs: runsSource })) py.FS.writeFile(`kabelschau/${file}.py`, source)
   py.FS.writeFile('kabelschau/fields.json', fieldsSource)
+  py.FS.writeFile('kabelschau/letters.json', lettersSource)
   py.runPython(`
 from kabelschau.design import Design
 def _kp_project(op, data, file=None):
@@ -77,6 +82,9 @@ def _kp_project(op, data, file=None):
     if op == "changes":            # what a design changes against an earlier one, by wire, pin and check
         from kabelschau.changes import changes
         return json.dumps(changes(payload["before"], payload["after"]))
+    if op in ("draw", "sheets"):   # the drawing in one SVG, or sheet by sheet
+        from kabelschau import drawing
+        return json.dumps(getattr(drawing, op)(Design(payload["doc"]), payload["date"], payload["paper"], payload["releases"]))
     if op == "report":             # of exactly the design handed over, whatever is open by the time it is made
         return json.dumps(Design(payload).report())
     if op in ("review", "new-revision"):
@@ -127,24 +135,20 @@ def _kp_kicad(p, file=None):
     raise ValueError("unknown kicad action " + str(act))
 `)
   py.runPython('import json\ndef _kp_analyze(doc):\n    return json.dumps(Design(json.loads(doc)).report())\n')
-  py.runPython(drawingSource)
-  py.runPython('def _kp_draw(doc, date):\n    return draw(Design(json.loads(doc)), date)\n')
   analyze = py.globals.get('_kp_analyze')
-  drawSheet = py.globals.get('_kp_draw')
   projectTask = py.globals.get('_kp_project')
   postMessage({ ready: true })
 })()
 ready.catch(err => postMessage({ fatal: String(err) }))
 
-onmessage = async (e: MessageEvent<{ seq: number; doc: string; draw?: string; op?: string; file?: Uint8Array }>) => {
-  const { seq, doc, draw, op, file } = e.data
+onmessage = async (e: MessageEvent<{ seq: number; doc: string; op?: string; file?: Uint8Array }>) => {
+  const { seq, doc, op, file } = e.data
   try {
     await ready
     if (op === 'import-wireviz' || op === 'export-wireviz') await (yamlReady ??= py.loadPackage('pyyaml'))
     if (op) postMessage({ result: seq, data: file ? projectTask!(op, doc, file) : projectTask!(op, doc) })
-    else if (draw !== undefined) postMessage({ result: seq, data: drawSheet!(doc, draw) })
     else postMessage({ seq, report: JSON.parse(analyze!(doc)) })
   } catch (err) {
-    postMessage(draw !== undefined || op ? { result: seq, error: String(err) } : { seq, error: String(err) })
+    postMessage(op ? { result: seq, error: String(err) } : { seq, error: String(err) })
   }
 }

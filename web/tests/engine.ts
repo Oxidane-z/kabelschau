@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url'
 import { loadPyodide } from 'pyodide'
 import type { Doc, Report } from '../src/doc'
 import type { Changes } from '../src/documents'
+import type { DrawingSheet } from '../src/drawingSheets'
 import type { PackageEngine } from '../src/package'
 import { forEngine } from '../src/store'
 
@@ -26,7 +27,8 @@ export async function startEngine(): Promise<TestEngine> {
   return {
     call,
     report: doc => call<Report>('Design(a[0]).report()', read(doc)),
-    draw: async (doc, date = '') => call<string>('__import__("kabelschau.drawing", fromlist=["draw"]).draw(Design(a[0]), a[1])', read(doc), date),
+    sheets: async (doc, { date = '', paper = 'A3', releases = [] } = {}) =>
+      call<DrawingSheet[]>('__import__("kabelschau.drawing", fromlist=["sheets"]).sheets(Design(a[0]), *a[1:])', read(doc), date, paper, releases),
     changes: async (before, after) => call<Changes>('__import__("kabelschau.changes", fromlist=["changes"]).changes(a[0], a[1])', read(before), read(after)),
   }
 }

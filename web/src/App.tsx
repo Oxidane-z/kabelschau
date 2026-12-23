@@ -583,7 +583,7 @@ export function App() {
 
   const combinedCsv = (report: Summary) => {
     if (report.formal === false) return say(`${report.message} The combined CSV is not exported until then.`)
-    const rows = report.networks.flatMap(n => n.cuts.map(r => [cell(n.network), ...CUT_COLS.map(k => cell(r[k]))].join(',')))
+    const rows = report.networks.flatMap(n => n.cuts.filter(r => !n.prebuilt_wires?.includes(r.wire)).map(r => [cell(n.network), ...CUT_COLS.map(k => cell(r[k]))].join(',')))
     download(`${slug(report.name)}-assembly.csv`, ['network,' + CUT_COLS.join(','), ...rows].join('\n') + '\n', 'text/csv')
   }
 
@@ -643,7 +643,8 @@ export function App() {
     if (!engine.report || engine.stale) return say('Still checking the wiring. Try again when the check finishes.')
     const refused = refusal(engine.report, 'cut list')
     if (refused) return say(refused)
-    const rows = engine.report.cut_list.map(r => CUT_COLS.map(c => cell(r[c])).join(','))
+    const bought = new Set(engine.report.prebuilt_wires)       // they come with a finished cable assembly: not cut
+    const rows = engine.report.cut_list.filter(r => !bought.has(r.wire)).map(r => CUT_COLS.map(c => cell(r[c])).join(','))
     download(`${projectStem(doc)}-cutlist.csv`, [CUT_COLS.join(','), ...rows].join('\n') + '\n', 'text/csv')
   }
 

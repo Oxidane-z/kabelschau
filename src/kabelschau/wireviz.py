@@ -812,7 +812,8 @@ class _Reader:
                         w["color"] = colour
                     w.update(gauge)
                 route = [x for x in (out.get(ca), trunk, out.get(cb)) if x]
-                w.update({"cable": designator, "via": route, "core": core})
+                # a bundle is no cable to buy: its wires are grouped by the name of their run
+                w.update({"cable": trunk if c["bundle"] else designator, "via": route, "core": core})
                 if core != "s":
                     if core <= len(c["wirelabels"]) and _text(c["wirelabels"][core - 1]):
                         w["label"] = _text(c["wirelabels"][core - 1])

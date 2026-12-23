@@ -134,7 +134,7 @@ def test_what_has_no_place_in_wireviz_is_listed():
 
 def test_names_wireviz_would_take_for_something_else():
     doc = design(connectors=[{"id": "A", "model": "Plug", "pincount": 2}, {"id": "C1", "model": "Socket", "pincount": 2}],
-                 topology={"segments": [{"id": "S1", "between": ["A", "C1"], "length_mm": 500}]},
+                 topology={"segments": [{"id": "K.1", "between": ["A", "C1"], "length_mm": 500}]},
                  cables=[{"id": "C1"}],
                  wires=[{"id": "W1", "from": "A.1", "to": "C1.1", "awg": 24, "color": "RD", "cable": "C1"},
                         {"id": "W2", "from": "A.2", "to": "C1.2", "awg": 24, "color": "BK", "cable": "K.1"}])
@@ -181,9 +181,9 @@ def test_a_cable_of_two_sizes_is_not_written_and_each_wire_is_named():
     assert r["mixed"] == [{"cable": "C1", "sizes": [{"gauge": "22 AWG", "wires": ["W2"]},
                                                     {"gauge": "24 AWG", "wires": ["W1"]}]}]
     assert export_wireviz(design(cables=[{"id": "C1"}], wires=MIXED[::-1]))["issues"] == r["issues"]
-    # a bundle (a cable not described) and a wire without a size are refused alike
+    # a bundle (loose wires named after their run) and a wire without a size are refused alike
     loose = [dict(MIXED[0], cable="K9"), {k: v for k, v in MIXED[1].items() if k != "awg"} | {"cable": "K9"}]
-    r = export_wireviz(design(wires=loose))
+    r = export_wireviz(design(wires=loose, topology={"segments": [{"id": "K9", "between": ["A", "B"], "length_mm": 500}]}))
     assert [i["code"] for i in r["issues"]] == ["mixed-gauge"] and "no size (W2), 24 AWG (W1)" in r["issues"][0]["message"]
     assert r["mixed"] == [{"cable": "K9", "sizes": [{"gauge": "", "wires": ["W2"]}, {"gauge": "24 AWG", "wires": ["W1"]}]}]
 

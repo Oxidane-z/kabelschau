@@ -61,7 +61,7 @@ export interface Viewer {
   open(view: Screen['view']): void
   tool(tool: Screen['tool']): void
   look(look: Screen['look']): void
-  /** connectors and nodes, one or several */ select(ids: string[]): void
+  /** connectors and nodes, and wires, one or several */ select(ids: string[], wires?: string[]): void
   /** opens one, or says why it cannot be; 'none' closes the one that is open */ dialog(which: Openable | 'none'): string | void
   findPart(): void
   /** closes what is on top, as Escape does */ back(): void

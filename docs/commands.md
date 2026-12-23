@@ -1364,10 +1364,11 @@ The colours of the page.
 
 Select: kind `view`.
 
-Selects connectors and nodes together, to be moved, lined up, copied or deleted. The view stays as it is: view.reveal goes to one item, of any kind.
+Selects connectors and nodes together, to be moved, lined up, copied or deleted, or wires, to be given a gauge or a colour at once. The view stays as it is: view.reveal goes to one item, of any kind.
 
 - `ids` (list of text): connectors and nodes, as J1 and B1; none to select nothing
-- `all` (true or false): true for all of them
+- `wires` (list of text): wires, as W1, with those or by themselves; wires.find lists them by what they have in common
+- `all` (true or false): true for all connectors and nodes
 
 ### view.dialog
 

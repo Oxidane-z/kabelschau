@@ -34,6 +34,8 @@ describe('the view commands', () => {
     ['goes to what a problem names', 'view.reveal', { target: 'J1.1', zoom: 'fit' }, ['reveal', { kind: 'pin', id: 'J1.1' }, { zoom: 'fit' }]],
     ['lights a way', 'view.reveal', { target: { wires: ['W1'] }, inspect: false }, ['reveal', { wires: ['W1'] }, { inspect: false }]],
     ['selects nothing', 'view.reveal', { target: null }, ['reveal', null, {}]],
+    ['selects wires', 'view.select', { wires: ['W1', 'W1'] }, ['select', [], ['W1']]],
+    ['selects wires with connectors', 'view.select', { ids: ['J1'], wires: ['W1'] }, ['select', ['J1'], ['W1']]],
     ['shows everything', 'view.fit', {}, ['fit', 'all']],
     ['zooms to a value', 'view.zoom', { to: 1 }, ['zoom', { to: 1 }]],
     ['zooms by steps', 'view.zoom', { by: 1.25 }, ['zoom', { by: 1.25 }]],
@@ -67,6 +69,7 @@ describe('the view commands', () => {
     ['a zoom of nothing', 'view.zoom', { to: 0 }, refused('bad-arguments', 'to')],
     ['true length without one', 'view.show', { what: 'true-length' }, refused('no-length'), { scale: false }],
     ['selecting a wire with others', 'view.select', { ids: ['J1', 'W1'] }, refused('not-found', 'W1')],
+    ['a wire that is not there', 'view.select', { ids: ['J1'], wires: ['W1', 'W9'] }, refused('not-found', 'W9')],
     ['both some and all', 'view.select', { ids: ['J1'], all: true }, refused('bad-arguments', 'ids')],
     ['a dialog that needs more', 'view.dialog', { dialog: 'import-report' }, refused('bad-arguments', 'dialog')],
   ])('refuses %s, and moves nothing', async (_, id, args, answer, how) => {

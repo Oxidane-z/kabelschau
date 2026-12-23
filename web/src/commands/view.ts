@@ -17,7 +17,7 @@ export type Openable = typeof DIALOGS[number]
 /** What is on the screen, as plain JSON. */
 export interface Screen {
   view: 'harness' | 'system'
-  /** one item, or the connectors and nodes selected together, or null */ selected: Sel | { ids: string[] }
+  /** one item, or what is selected together: connectors and nodes in `ids`, wires in `wires`; or null */ selected: Sel | { ids: string[]; wires?: string[] }
   /** the wires and mates picked in the system or by a problem */ lit: { label: string; wires: string[]; mates?: string[] } | null
   /** 1 is 100 % */ zoom: number
   tool: 'select' | 'hand'
@@ -111,13 +111,17 @@ const look = moves<{ look: Screen['look'] }>('view.look', 'Light or dark look',
   args('The colours of the page.', { look: oneOf(['light', 'dark'], 'which') }, ['look']),
   ({ view }, a) => does(view!.look(a.look)))
 
-const select = moves<{ ids?: string[]; all?: boolean }>('view.select', 'Select',
-  args('Selects connectors and nodes together, to be moved, lined up, copied or deleted. The view stays as it is: view.reveal goes to one item, of any kind.', {
-    ids: ids('connectors and nodes, as J1 and B1; none to select nothing'), all: { type: 'boolean', description: 'true for all of them' } }),
+const select = moves<{ ids?: string[]; wires?: string[]; all?: boolean }>('view.select', 'Select',
+  args('Selects connectors and nodes together, to be moved, lined up, copied or deleted, or wires, to be given a gauge or a colour at once. The view stays as it is: view.reveal goes to one item, of any kind.', {
+    ids: ids('connectors and nodes, as J1 and B1; none to select nothing'), wires: ids('wires, as W1, with those or by themselves; wires.find lists them by what they have in common'),
+    all: { type: 'boolean', description: 'true for all connectors and nodes' } }),
   ({ doc, view }, a) => {
-    if ((a.ids === undefined) === !a.all) return refuse('bad-arguments', 'Give one of ids and all.', 'ids')
-    const there = [...doc.connectors, ...doc.topology.nodes].map(x => x.id), gone = a.ids?.find(id => !there.includes(id))
-    return gone !== undefined ? notFound('connector or node', gone) : does(view!.select(a.ids ? [...new Set(a.ids)] : there))
+    if ((a.ids === undefined && a.wires === undefined) === !a.all) return refuse('bad-arguments', 'Give ids, wires or both, or all.', 'ids')
+    const there = [...doc.connectors, ...doc.topology.nodes].map(x => x.id), gone = a.ids?.find(id => !there.includes(id)), lost = a.wires?.find(id => !doc.wires.some(w => w.id === id))
+    if (gone !== undefined) return notFound('connector or node', gone)
+    if (lost !== undefined) return notFound('wire', lost)
+    if (a.wires) return does(view!.select([...new Set(a.ids ?? [])], [...new Set(a.wires)]))
+    return does(view!.select(a.ids ? [...new Set(a.ids)] : there))
   })
 
 const dialog = moves<{ dialog: Openable | 'none' }>('view.dialog', 'Open a dialog',

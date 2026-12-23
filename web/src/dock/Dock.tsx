@@ -7,7 +7,6 @@ import { type EngineShown, EngineTrouble } from '../EngineTrouble'
 import { Icon } from '../Icons'
 import type { Report } from '../model/report'
 import type { Doc, Sel } from '../model/types'
-import type { Change } from '../project'
 import type { Dock as State } from '../session/dockState'
 import { Menu } from '../session/Menu'
 import { TABS, dockHeight, dockRoom, tabsAt } from '../session/room'
@@ -34,10 +33,10 @@ const TAB: Record<DockTab, { label: string; icon: string; title: string }> = {
 const VIEW: Partial<Record<DockTable, string>> = { 'cut-list': 'Cut list', ends: 'Ends', labels: 'Labels', nets: 'Nets', tests: 'Continuity tests', build: 'Build status' }
 
 /** The dock under the canvas: the tables made from the engine's report. The canvas has what it leaves (room.ts). */
-export function Dock({ doc, report, setSel, engine, stale, commit, run, dock, focus = null, clearFocus, light, select, picked }: {
+export function Dock({ doc, report, setSel, engine, stale, run, dock, focus = null, clearFocus, light, select, picked }: {
   doc: Doc; report: Report | null; setSel: (s: Sel) => void
   /** picks one more wire of a table */ select: Select; /** the wires that are selected */ picked: string[]
-  engine: EngineShown; stale: boolean; commit: (d: Change) => void
+  engine: EngineShown; stale: boolean
   run: Run; /** which table is open, and how high */ dock: State
   /** what is picked in the System view or by a problem, whose ends and tests are shown alone */ focus?: Focus | null; clearFocus?: () => void
   /** light these wires in the harness, as the System view's Show in harness does: the path of a finding */
@@ -78,10 +77,10 @@ export function Dock({ doc, report, setSel, engine, stale, commit, run, dock, fo
       case 'ends': return <>{ofFocus('Ends', 'tests', 'Their continuity tests')}<EndList doc={doc} report={r} focus={focus} setSel={setSel} pick={pick} picked={picked} /></>
       case 'labels': return <LabelList doc={doc} report={r} setSel={setSel} />
       case 'nets': return <NetList report={r} setSel={setSel} />
-      case 'parts-list': return <BomTable doc={doc} report={r} commit={commit} stale={stale} />
+      case 'parts-list': return <BomTable doc={doc} report={r} run={run} stale={stale} />
       case 'tests': return <>{ofFocus('Continuity tests', 'ends', 'Their ends')}<TestList report={r} focus={focus} setSel={setSel} /></>
-      case 'build': return <BuildTab doc={doc} build={r.build} commit={commit} setSel={setSel} />
-      case 'calculations': return <CalculationsTab doc={doc} report={r} commit={commit} setSel={setSel} />
+      case 'build': return <BuildTab doc={doc} build={r.build} run={run} setSel={setSel} />
+      case 'calculations': return <CalculationsTab doc={doc} report={r} run={run} setSel={setSel} />
     }
   }
   const body = engine.state === 'failed' || engine.error
@@ -104,7 +103,7 @@ export function Dock({ doc, report, setSel, engine, stale, commit, run, dock, fo
         <Grip box={box} height={height} run={run} />
         {views.length > 1 && <div className="dock-views" role="group" aria-label={TAB[tab].label}>{views.map(v => (
           <button key={v} className={v === table ? 'on' : ''} aria-pressed={v === table} onClick={() => run('view.dock', { table: v })}>{VIEW[v]}{counts[v] !== undefined && <b>{counts[v]}</b>}</button>))}</div>}
-        <div className="bottom-body">{body}{table === 'problems' && <SetAside doc={doc} commit={commit} />}</div>
+        <div className="bottom-body">{body}{table === 'problems' && <SetAside doc={doc} run={run} />}</div>
       </div>}
     </section>
   )

@@ -6,6 +6,7 @@
 @import './styles/dock.css';              /* the tabs under the canvas, their tables, the list of problems */
 @import './styles/dialogs.css';           /* the frame of a dialog, and the library */
 @import './styles/inspector-colours.css'; /* the colour picker */
+@import './styles/inspector-multi.css';   /* several things selected at once */
 @import './styles/dark.css';              /* the dark look, and the pictures it turns inside out */
 @import './styles/topbar.css';            /* the top bar, its menus, the tool rail, the parts panel */
 @import './styles/canvas-tools.css';      /* pointers, handles, what a drag will join, the welcome */

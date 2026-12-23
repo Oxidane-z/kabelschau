@@ -1,8 +1,12 @@
 import type { Target } from '../canvas/types'
+import { count } from '../commands/done'
+import { type Where, pick } from '../commands/wires'
 import type { Align } from '../model/edit'
+import type { Report } from '../model/report'
 import type { Doc, Sel } from '../model/types'
 import { keyFor } from './keys'
 import { Items, type MenuItem } from './Menu'
+import { type Together, countOf } from './selection'
 
 /** What is at a place on the canvas a menu was asked for, as it is selected. */
 const selOf = ({ kind, id }: NonNullable<Target>, doc: Doc): NonNullable<Sel> =>
@@ -10,37 +14,63 @@ const selOf = ({ kind, id }: NonNullable<Target>, doc: Doc): NonNullable<Sel> =>
 
 /** What the menu does: App.tsx has it, as it has what the keys do. */
 export interface Does {
-  rotate: (id: string, back?: boolean) => void; splice: (at: string) => void; duplicate: (ids: string[]) => void; align: (how: Align) => void
-  /** the items at once, or whatever this is */ remove: (what: string[] | NonNullable<Sel>) => void
+  rotate: (id: string, back?: boolean) => void; splice: (at: string) => void; duplicate: (ids: string[]) => void; align: (ids: string[], how: Align) => void
+  /** all that is selected, or only this */ remove: (what?: NonNullable<Sel>) => void
+  /** select these together */ wires: (ids: string[]) => void
   /** select it, with the cursor in the field most likely wanted */ edit: (s: NonNullable<Sel>) => void
   label: (...targets: string[]) => void
   paste: () => void; selectAll: () => void; fit: () => void; fitGroup: (s: NonNullable<Sel>) => void; fullSize: () => void
 }
 
+/** Wires that belong together, and by what. */
+interface Group { of: string; ids: string[] }
+/** Which of a net's lists a thing is in. */
+const IN = { wire: 'wires', pin: 'pins', splice: 'splices', loose: 'loose' } as const
+/** The wires that belong to a thing: of a wire those of its cable and of its net, of a pin, splice or loose end its
+ *  net, of connectors those on them, of a run those through it, once the engine has said which. */
+function wiresOf(s: NonNullable<Sel>, ids: string[], doc: Doc, report: Report | null): Group[] {
+  const by = (where: Where) => { const r = pick(doc, where, report?.segment_load); return r.ok ? r.wires.map(w => w.id) : [] }
+  if (s.kind === 'connector' || s.kind === 'node') {
+    const on = new Set(ids.flatMap(connector => by({ connector })))
+    return [{ of: ids.length > 1 ? 'of these' : `of ${s.id}`, ids: [...on] }]
+  }
+  if (s.kind === 'segment') return [{ of: `through ${s.id}`, ids: by({ segment: s.id }) }]
+  const list = IN[s.kind], net = report?.nets.find(n => n[list].includes(s.id)), cable = s.kind === 'wire' && doc.wires.find(w => w.id === s.id)?.cable
+  return [...(cable ? [{ of: `of cable ${cable}`, ids: by({ cable }) }] : []), ...(net ? [{ of: net.signals.length ? `of net ${net.name}` : 'of its net', ids: net.wires }] : [])]
+}
+/** One wire is selected by a click on it. */
+const select = (groups: Group[], does: Does): MenuItem[] => groups.filter(g => g.ids.length > 1)
+  .map(({ of, ids }) => ({ label: `Select the ${ids.length} wires ${of}`, run: () => does.wires(ids) }))
+
 /** The menu for what is under the pointer, or for the empty canvas, and what it is about, to be selected: nothing
- *  for several that are selected already. */
-export function menuFor(at: Target, doc: Doc, group: string[], does: Does): { items: MenuItem[]; select?: NonNullable<Sel> } {
+ *  for one of several things that are selected already. Then what it does it does to all of those it can be done to. */
+export function menuFor(at: Target, doc: Doc, report: Report | null, held: Together, does: Does): { items: MenuItem[]; select?: NonNullable<Sel> } {
   const Del = keyFor('items.delete')
   if (!at) return { items: [
     { label: 'Paste', keys: keyFor('items.paste'), run: does.paste }, { label: 'Select all', keys: keyFor('view.select'), run: does.selectAll }, null,
     { label: 'Show everything', keys: keyFor('view.fit'), run: does.fit }, { label: 'Zoom to 100 %', keys: keyFor('view.zoom', { to: 1 }), run: does.fullSize }] }
   const s = selOf(at, doc), { kind, id } = s
   const items: MenuItem[] = [{ label: 'Fit connected group', keys: keyFor('view.fit', { group: true }), run: () => does.fitGroup(s) }]
+  const among = countOf(held) > 1 && (kind === 'wire' ? held.wires : kind === 'connector' || kind === 'node' ? held.ids : []).includes(id)
+  const all = held.ids.length ? count(countOf(held), 'item') : count(held.wires.length, 'wire')
   if (kind === 'connector' || kind === 'node') {
-    const ids = group.includes(id) && group.length > 1 ? group : [id], several = ids.length > 1 ? ` ${ids.length} items` : ''
-    if (!several && kind === 'connector') items.push(
+    const ids = among ? held.ids : [id], several = ids.length > 1 ? ` ${ids.length} items` : ''
+    if (!among && kind === 'connector') items.push(
       { label: 'Rotate clockwise', keys: keyFor('connector.rotate', { back: false }), run: () => does.rotate(id) },
       { label: 'Rotate anticlockwise', keys: keyFor('connector.rotate', { back: true }), run: () => does.rotate(id, true) })
-    if (!several) items.push({ label: 'Add splice here', run: () => does.splice(id) })
+    if (!among) items.push({ label: 'Add splice here', run: () => does.splice(id) })
     items.push({ label: `Duplicate${several}`, keys: keyFor('items.duplicate'), run: () => does.duplicate(ids) })
-    if (several) items.push(null, { label: 'Align left', run: () => does.align('left') }, { label: 'Align top', run: () => does.align('top') },
-      { label: 'Space evenly across', run: () => does.align('across') }, { label: 'Space evenly down', run: () => does.align('down') })
-    items.push(null, { label: `Delete${several}`, keys: Del, danger: true, run: () => does.remove(ids) })
-    return { items, ...(!several && { select: s }) }
+    items.push(...select(wiresOf(s, ids, doc, report), does))
+    if (several) items.push(null, { label: 'Align left', run: () => does.align(ids, 'left') }, { label: 'Align top', run: () => does.align(ids, 'top') })
+    if (ids.length > 2) items.push({ label: 'Space evenly across', run: () => does.align(ids, 'across') }, { label: 'Space evenly down', run: () => does.align(ids, 'down') })
+    items.push(null, { label: among ? `Delete ${all}` : 'Delete', keys: Del, danger: true, run: () => does.remove(among ? undefined : s) })
+    return { items, ...(!among && { select: s }) }
   }
+  if (among) return { items: [...items, ...select(wiresOf(s, [id], doc, report), does), null, { label: `Delete ${all}`, keys: Del, danger: true, run: () => does.remove() }] }
   if (kind === 'segment') items.push({ label: 'Set length…', run: () => does.edit(s) }, { label: 'Add a label', run: () => does.label(id) })
   if (kind === 'pin') items.push({ label: 'Name the signal…', run: () => does.edit(s) })
   if (kind === 'wire') items.push({ label: 'Label both ends', run: () => does.label(`${id}.from`, `${id}.to`) })
+  items.push(...select(wiresOf(s, [id], doc, report), does))
   items.push({ label: kind === 'pin' ? 'Remove wires from pin' : kind === 'loose' ? 'Delete with its wire' : 'Delete', keys: Del, danger: true, run: () => does.remove(s) })
   return { items, select: s }
 }

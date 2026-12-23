@@ -8,7 +8,7 @@
 // unrecognised and ambiguous files. The file name is never consulted.
 import { parse, typed } from './yamlRead'
 
-export type FileFormat = 'kabelschau-4' | 'kabelschau-3' | 'kabelschau-2' | 'kabelschau-1' | 'wireviz' | 'kicad-pcb' | 'kicad-netlist' | 'kicad-sch'
+export type FileFormat = 'kabelschau-5' | 'kabelschau-4' | 'kabelschau-3' | 'kabelschau-2' | 'kabelschau-1' | 'wireviz' | 'kicad-pcb' | 'kicad-netlist' | 'kicad-sch'
   | 'altium-pcb' | 'altium-sch' | 'altium-wiring' | 'altium-library' | 'altium-text'
 /** The same shape as the engine's issues: `where` names the section or field. */
 export interface FormatIssue { level: 'error' | 'warning'; code: string; where: string; message: string }
@@ -24,8 +24,11 @@ export interface Detection {
 const FORMAT_VERSION = 2
 const BOARD_FORMAT_VERSION = 3                 // format 2 with devices and bindings
 const END_FORMAT_VERSION = 4                   // format 3 with the ends of a cable's shield
-const VERSIONS: Record<number, FileFormat> = { [FORMAT_VERSION]: 'kabelschau-2', [BOARD_FORMAT_VERSION]: 'kabelschau-3', [END_FORMAT_VERSION]: 'kabelschau-4' }
+const FINISHED_FORMAT_VERSION = 5              // format 4 with cables bought finished
+const VERSIONS: Record<number, FileFormat> = { [FORMAT_VERSION]: 'kabelschau-2', [BOARD_FORMAT_VERSION]: 'kabelschau-3', [END_FORMAT_VERSION]: 'kabelschau-4',
+  [FINISHED_FORMAT_VERSION]: 'kabelschau-5' }
 export const LABELS: Record<FileFormat | 'null', string> = {
+  'kabelschau-5': 'a Kabelschau design (format 5)',
   'kabelschau-4': 'a Kabelschau design (format 4)',
   'kabelschau-3': 'a Kabelschau design with boards (format 3)',
   'kabelschau-2': 'a Kabelschau design (format 2)',
@@ -42,16 +45,16 @@ export const LABELS: Record<FileFormat | 'null', string> = {
   null: 'an unrecognized file',
 }
 /** What the editor opens: designs, cable lists (converted), WireViz files (imported) and boards (read). */
-export const SUPPORTED: FileFormat[] = ['kabelschau-4', 'kabelschau-3', 'kabelschau-2', 'kabelschau-1', 'wireviz', 'kicad-pcb', 'kicad-netlist', 'altium-pcb']
-const NAMES: Record<string, string> = { 'kabelschau-4': 'Kabelschau format 4', 'kabelschau-3': 'Kabelschau format 3', 'kabelschau-2': 'Kabelschau format 2', 'kabelschau-1': 'Kabelschau format 1', wireviz: 'WireViz' }
+export const SUPPORTED: FileFormat[] = ['kabelschau-5', 'kabelschau-4', 'kabelschau-3', 'kabelschau-2', 'kabelschau-1', 'wireviz', 'kicad-pcb', 'kicad-netlist', 'altium-pcb']
+const NAMES: Record<string, string> = { 'kabelschau-5': 'Kabelschau format 5', 'kabelschau-4': 'Kabelschau format 4', 'kabelschau-3': 'Kabelschau format 3', 'kabelschau-2': 'Kabelschau format 2', 'kabelschau-1': 'Kabelschau format 1', wireviz: 'WireViz' }
 const UNSUPPORTED: Record<string, string> = {
   'kicad-sch': "Recognized as a KiCad schematic. Kabelschau reads a board's netlist: export it from KiCad (File > Export > Netlist, KiCad format), or open the board (.kicad_pcb).",
   'altium-sch': 'Recognized as an Altium schematic. Open the board (.PcbDoc) instead: it has every connector with the nets on its pins.',
   'altium-text': "Recognized as an Altium document saved as text. Save it in Altium's own format (File > Save As, PCB Binary Files) and open that .PcbDoc.",
 }
 /** Designs Kabelschau opens as they are (format 3 is format 2 with the boards it connects, and
- *  format 4 adds what an older Kabelschau would drop: see formatOf in doc.ts). */
-export const NATIVE: FileFormat[] = ['kabelschau-2', 'kabelschau-3', 'kabelschau-4']
+ *  formats 4 and 5 add what an older Kabelschau would drop: see formatOf in doc.ts). */
+export const NATIVE: FileFormat[] = ['kabelschau-2', 'kabelschau-3', 'kabelschau-4', 'kabelschau-5']
 const ROOTS: Record<string, FileFormat> = { kicad_pcb: 'kicad-pcb', kicad_sch: 'kicad-sch' }
 const ALTIUM_TEXT = /^\|(?:RECORD=Board\||HEADER=(?:Protel for Windows|Altium Designer) - )/i
 const TOKEN = /"(?:[^"\\]|\\[\s\S])*"|[()]|[^\s()"]+|"/g
@@ -68,7 +71,7 @@ function result(format: FileFormat | null, issues: FormatIssue[], data?: unknown
   return { format, status: 'refused', label, issues }
 }
 
-/** 2, 3 and 4. */
+/** 2, 3, 4 and 5. */
 const spoken = (n: number[]) => n.length < 3 ? n.join(' and ') : `${n.slice(0, -1).join(', ')} and ${n[n.length - 1]}`
 
 const isMap = (v: unknown): v is Record<string, unknown> =>

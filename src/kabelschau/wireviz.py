@@ -1059,6 +1059,8 @@ _LEFT_OUT = {
     "styles.seal": "the seals of connector models", "styles.plug": "the cavity plugs of connector models",
     "styles.strip_mm": "strip lengths", "styles.mates": "the mating parts of connector models",
     "styles.prebuilt": "that a connector is bought as a finished cable assembly",
+    "wires.maker": "the maker and part number of a wire", "wires.part": "the maker and part number of a wire",
+    "parts.network": "which system network an extra item is for",
     "styles.wirings": "the wirings of finished cable assemblies", "styles.pairs": "the pairs of finished cable assemblies",
     "styles.shield_pins": "the shield pins of finished cable assemblies", "styles.cable_type": "the cable type of finished cable assemblies",
     "styles.colors": "the fixed wire colours of a connector model",
@@ -1139,12 +1141,15 @@ class _Writer:
         self._fields("meta", [d.meta], ref="meta")
         for key in doc:
             if key not in ("kabelschau", "kabelplot", "name", "assembly", "meta", "styles", "connectors", "topology",
-                           "splices", "loose_ends", "cables", "wires", "parts", "labels", "allowance", "devices", "bindings", "mates",
+                           "splices", "loose_ends", "cables", "finished_cables", "wires", "parts", "labels", "allowance", "devices", "bindings", "mates",
                            "system_view"):       # where the system view draws things: layout, as positions are
                 self.warn("not-written", str(key), "Not written: '%s'." % key, [str(key)])
         if d.devices or d.bindings:
             self.warn("not-written", "devices", "Not written: the boards the harness connects, and which pin of theirs "
                       "each harness pin meets (devices and bindings).", sorted(d.interfaces) or sorted(d.devices))
+        if d.finished:
+            self.warn("not-written", "finished_cables", "Not written: that these cables are bought finished, with their part "
+                      "numbers and lengths. WireViz lists their connectors and wires as if they were made here.", list(d.finished))
         idle = set(d.loose_ends) - {e.get("loose") for _w, _side, e in d._held()}
         if idle:
             self.warn("not-written", "loose_ends", "Not written: loose ends no wire ends on.", sorted(idle))

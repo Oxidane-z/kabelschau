@@ -37,6 +37,9 @@ def split_networks(doc: dict) -> list[dict]:
         claim(str(s["id"]), owners[str(s["at"])])
     for e in design.loose_ends.values():
         claim(e["id"], owners[e["at"]])
+    for f in design.finished.values():
+        if len({owners[e] for e in f["ends"]}) > 1:
+            raise ValueError("Finished cable %s runs across system networks." % f["id"])
 
     wires = {name: [] for name in groups}
     cable_owner = {}
@@ -77,6 +80,10 @@ def split_networks(doc: dict) -> list[dict]:
             part["loose_ends"] = members(doc["loose_ends"] or [])
             if not part["loose_ends"]:
                 del part["loose_ends"]
+        if doc.get("finished_cables"):
+            part["finished_cables"] = [f for f in doc["finished_cables"] if owners[design.finished[str(f["id"])]["ends"][0]] == name]
+            if not part["finished_cables"]:
+                del part["finished_cables"]
         if "cables" in doc:
             part["cables"] = [c for c in doc["cables"] if cable_owner[str(c["id"])] == name]
         if doc.get("devices") or doc.get("bindings"):

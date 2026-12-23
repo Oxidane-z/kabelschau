@@ -268,7 +268,7 @@ def test_cables_and_coverings():
                                "twisted": False, "wires": ["W1", "W2"], "length_mm": 130,
                                "cut_mm": 130}]
     assert d.coverings() == [{"covering": "braid", "segments": ["a", "b"], "total_mm": 130,
-                              "unknown": 0}]
+                              "unknown": 0, "maker": "", "part": ""}]
     doc["wires"][1]["to"] = "J3.1"             # one core now leaves by another branch
     assert "cable-split" in _codes(Design(doc), "warning")
 

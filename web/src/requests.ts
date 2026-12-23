@@ -1,6 +1,7 @@
 // Requests to the engine from a dialog, and what may be done with a reply that comes after the
 // person has moved on. Nothing here talks to the engine.
 import type { Doc, Style } from './doc'
+import { COLOR_NAMES } from './model/colors'
 
 /** Of several requests, only the one started last counts. `start` gives a check that stays true
  *  until another request starts, or `stop` is called because the dialog closed. */
@@ -99,8 +100,7 @@ export interface Look { gauge: string; colour: boolean; own: Record<string, Part
 export const NO_LOOK: Look = { gauge: '', colour: false, own: {} }
 
 /** The inspector's palette (WIRE_COLORS), in the order the wires take them. */
-export const COLOURS: Record<string, string> = { BU: 'blue', YE: 'yellow', GN: 'green', WH: 'white', OG: 'orange', VT: 'violet', BN: 'brown',
-  GY: 'grey', PK: 'pink', TQ: 'turquoise', RD: 'red', BK: 'black' }
+export const COLOURS: Record<string, string> = Object.fromEntries('BU YE GN WH OG VT BN GY PK TQ RD BK'.split(' ').map(c => [c, COLOR_NAMES[c]]))
 const GROUND = /^([ADPS]?GND|VSS|GROUND)$/i
 const SUPPLY = /^(\+?\d+(\.\d+)?V\d*|\+?V(CC|DD|IN|BAT|BUS|SYS)|\+BATT?)$/i
 

@@ -8,7 +8,6 @@ import { type List, type Page, listOf, listsOf, pageOf, pickable } from './syste
 import { SidePanel } from './systemview/SidePanel'
 import './systemview/systemview.css'
 
-export { Manufacturing } from './dock/Manufacturing'
 
 // The System view: the boards and the harness connectors that mate none, as boxes, and a line for
 // each two of them some net joins. It draws the engine's connectivity graph (report.system) and keeps

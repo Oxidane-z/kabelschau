@@ -20,8 +20,6 @@ changelog. Open from them:
 - **MOVE-IIIa as an example of finished cables and soldered ends.** `examples/move-iiia/harness.yaml` still has six
   soldered ends as connectors with one pin, and no `finished_cables`. It is written by `tools/examples/move_iiia.py`, so
   that is what changes. It needs the lengths that are ordered; of K25 it is known (305 mm).
-- **The System view in a narrow window.** At 1024 pixels wide, with the panels on both sides open, little more than its list
-  of networks is left to see. Narrow windows are part of wave 2.
 
 ### Before tagging
 

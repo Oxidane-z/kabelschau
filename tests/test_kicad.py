@@ -345,7 +345,8 @@ def ungiven(doc) -> list:
 
 def test_a_gauge_colours_and_a_length_leave_nothing_to_ask_for():
     r = asked(250, [{"awg": 28, "color": c} for c in ("RD", "BU", "YE", "BK")])
-    assert r["issues"] == [] and ungiven(r["document"]) == [] and Design(r["document"]).issues == []
+    assert r["issues"] == [] and ungiven(r["document"]) == []
+    assert [i.code for i in Design(r["document"]).issues] == ["terminal-diameter-unknown"]      # the insulation is not asked for yet
     assert r["document"]["wires"][1] == {"id": "W2", "from": "fc-J1.2", "to": "sensor-J1.3", "signal": "I2C_SDA", "color": "BU", "awg": 28}
     each = asked(250, [{"awg": 28, "color": "RD"}, {"mm2": 0.05, "color": "#ff8000"}, {"awg": 30, "color": "YE"}, {"awg": 28, "color": "BK/WH"}])
     assert [(w.get("awg"), w.get("mm2"), w["color"]) for w in each["document"]["wires"]] == [

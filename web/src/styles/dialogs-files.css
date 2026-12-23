@@ -49,8 +49,7 @@
 .bh-wires select { max-width: 220px; font: inherit; padding: 2px 4px; }
 .bh-wires .pin-nc, .bh-wires .pin-none, .bh-wires .pin-unnamed { color: var(--muted); }
 .bh-wires .pin-conflict, .bh-wires .doubt { color: var(--hot); }
-.bh-fields { display: grid; grid-template-columns: minmax(180px, 260px) 1fr; gap: 2px 12px; align-items: center; margin-top: 10px; }
-@media (max-width: 720px) { .bh-ends, .bh-fields { grid-template-columns: 1fr; } }
+@media (max-width: 720px) { .bh-ends { grid-template-columns: 1fr; } }
 .modal.board-update { width: min(980px, 96vw); }
 .board-update h4 { margin: 12px 0 4px; font-size: 13px; }
 .board-update label { display: inline-flex; align-items: center; gap: 6px; margin: 2px 0; font-size: 13px; }

@@ -61,7 +61,7 @@ can no longer be read, is reported until that is put right, and can be downloade
 boards (`.PcbDoc`, [what is read](https://github.com/Oxidane-z/kabelschau/blob/main/docs/compatibility.md#altium)). Choose two, of either, or one twice,
 and **Plan a harness between boards…**: pick the connector on each, take a recommended
 housing from the library (each says why it mates), check the wires it proposes, and give the length you
-measured. The harness opens as a new design that keeps what each board said about its connector.
+measured and, if you know them, the gauge and colours of the wires. The harness opens as a new design that keeps what each board said about its connector.
 When a board is revised, open it the same way and choose **Update from boards…**: it lists each
 difference with the wires and continuity tests it touches, and takes only what you choose, as one step
 you can undo.

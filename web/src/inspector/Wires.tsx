@@ -1,14 +1,9 @@
 import { Field } from '../Field'
-import { WIRE_COLORS, wireCss } from '../model/colors'
+import { COLOR_NAMES, WIRE_COLORS, wireCss } from '../model/colors'
 import { remove } from '../model/edit'
 import type { Sel, Wire } from '../model/types'
 import { type Common, num } from './common'
 
-const COLOR_NAMES: Record<string, string> = {
-  BK: 'black', WH: 'white', GY: 'grey', PK: 'pink', RD: 'red', OG: 'orange', YE: 'yellow', GN: 'green',
-  TQ: 'turquoise', BU: 'blue', VT: 'violet', BN: 'brown',
-  OL: 'olive', LB: 'light blue', BG: 'beige', IV: 'ivory', SL: 'slate', CU: 'copper', SN: 'tin', SR: 'silver', GD: 'gold',
-}
 /** Dark text on light colours, light on dark, so the code stays readable on its own colour. */
 const inkOn = (css: string): string => {
   const m = /^#([0-9a-f]{6})$/i.exec(css)

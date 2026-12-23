@@ -1,0 +1,24 @@
+/* dark look */
+:root[data-theme=dark] {
+  --ink: #e7e9ec; --muted: #939ca6; --line: #353a41; --bg: #141619; --card: #1e2125; --soft: #282c31;
+  --accent: #5cdfc8; --accent-soft: #123d3b; --accent-mid: #316764; --hot: #ffab2e; --hot-soft: #40300f; --danger: #ff7a6b;
+  --shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 8px 24px rgba(0, 0, 0, .45);
+  --inv: #15171a; --tint: 255, 255, 255; --case: #aeb6bf; --housing: #3a424b; --housing-edge: #5b6570; --dot: #2b2f35; --faint: #5d646c; --paper: #eceae5;
+  color-scheme: dark;
+}
+/* A picture's white background drops out against the dark canvas too: turned inside out (keeping
+   its hues) so the background is black, then only what is lighter than the canvas shows. */
+:root[data-theme=dark] .conn-img { filter: invert(1) hue-rotate(180deg) brightness(1.65); mix-blend-mode: screen; }
+:root[data-theme=dark] .seg-sleeve { stroke: rgba(255, 255, 255, .10); }
+:root[data-theme=dark] .seg:hover .seg-sleeve { stroke: rgba(255, 255, 255, .17); }
+input, select { background: var(--card); }
+
+.part { font-family: var(--mono); font-weight: 600; color: var(--ink); }
+.muted .note { color: var(--hot); }
+.check.inline { margin: 0; }
+
+/* the three-quarter view that goes with a built-in model's flat picture */
+.iso, .lib-iso { display: block; background: #fff; border: 1px solid var(--line); border-radius: 8px; object-fit: contain; }
+.iso { width: 100%; height: 96px; padding: 6px; margin: 4px 0 8px; }
+.lib-iso { float: right; width: 150px; height: 110px; padding: 6px; margin: 0 0 8px 12px; }
+:root[data-theme=dark] .iso, :root[data-theme=dark] .lib-iso { filter: invert(1) hue-rotate(180deg); border-color: #cfd3d8; }

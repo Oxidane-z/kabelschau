@@ -65,9 +65,18 @@ function filesUnder(dir: string): string[] {
   })
 }
 
+/** sw.js for a build of these files. Its list, and so its text, changes with every build that changes a
+ *  file, which is how a browser learns that there is a new build to fetch. */
+export function workerSource(files: [path: string, body: Buffer][]): string {
+  const list = files.map(([path, body]) => [path, 'sha256-' + createHash('sha256').update(body).digest('base64')])
+    .sort(([a], [b]) => a < b ? -1 : 1)
+  const source = readFileSync(join(HERE, 'sw.js'), 'utf8')
+  if (!source.includes('self.__BUILD__')) throw new Error('sw.js no longer has the self.__BUILD__ placeholder')
+  return source.replace('self.__BUILD__', JSON.stringify({ version: digest(Buffer.from(list.join('\n'))).slice(0, 16), files: Object.fromEntries(list) }))
+}
+
 /** Writes sw.js into the build: the service worker of sw.js beside this file, given every file of the
- *  build to keep. Its list, and so its text, changes with every build that changes a file, which is
- *  how a browser learns that there is a new build to fetch. */
+ *  build to keep and what each must be. */
 export function offlineCache(): Plugin {
   let outDir = ''
   return {
@@ -75,12 +84,8 @@ export function offlineCache(): Plugin {
     apply: 'build',
     configResolved(config) { outDir = resolve(config.root, config.build.outDir) },
     closeBundle() {
-      const files = filesUnder(outDir).map(f => relative(outDir, f).split(sep).join('/'))
-        .filter(f => f !== 'sw.js').sort()
-      const version = digest(Buffer.from(files.map(f => `${f} ${digest(readFileSync(join(outDir, f)))}`).join('\n'))).slice(0, 16)
-      const source = readFileSync(join(HERE, 'sw.js'), 'utf8')
-      if (!source.includes('self.__BUILD__')) throw new Error('sw.js no longer has the self.__BUILD__ placeholder')
-      writeFileSync(join(outDir, 'sw.js'), source.replace('self.__BUILD__', JSON.stringify({ version, files })))
+      const files = filesUnder(outDir).map(f => relative(outDir, f).split(sep).join('/')).filter(f => f !== 'sw.js')
+      writeFileSync(join(outDir, 'sw.js'), workerSource(files.map(f => [f, readFileSync(join(outDir, f))])))
     },
   }
 }

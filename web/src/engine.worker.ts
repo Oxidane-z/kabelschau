@@ -10,6 +10,7 @@ import readerSource from '../../src/kabelschau/reader.py?raw'
 import sexprSource from '../../src/kabelschau/sexpr.py?raw'
 import kicadSource from '../../src/kabelschau/kicad.py?raw'
 import altiumSource from '../../src/kabelschau/altium.py?raw'
+import altiumWiringSource from '../../src/kabelschau/altium_wiring.py?raw'
 import formatSource from '../../src/kabelschau/file_format.py?raw'
 import systemSource from '../../src/kabelschau/system.py?raw'
 import rulesSource from '../../src/kabelschau/rules.py?raw'
@@ -19,6 +20,8 @@ import revisionSource from '../../src/kabelschau/revision.py?raw'
 import changesSource from '../../src/kabelschau/changes.py?raw'
 import calcSource from '../../src/kabelschau/calc.py?raw'
 import namesSource from '../../src/kabelschau/names.py?raw'
+import pintableSource from '../../src/kabelschau/pintable.py?raw'
+import progressSource from '../../src/kabelschau/progress.py?raw'
 import fieldsSource from '../../src/kabelschau/fields.json?raw'
 import pyodidePackage from 'pyodide/package.json'
 
@@ -40,8 +43,8 @@ const ready = (async () => {
   py.FS.mkdir('kabelschau')
   for (const [file, source] of Object.entries({ __init__: '', design: designSource, model: modelSource,
     convert: convertSource, assembly: assemblySource, wireviz: wirevizSource, reader: readerSource,
-    sexpr: sexprSource, kicad: kicadSource, altium: altiumSource, file_format: formatSource, system: systemSource, rules: rulesSource, erc: ercSource,
-    revision: revisionSource, changes: changesSource, calc: calcSource, loose: looseSource, names: namesSource })) py.FS.writeFile(`kabelschau/${file}.py`, source)
+    sexpr: sexprSource, kicad: kicadSource, altium: altiumSource, altium_wiring: altiumWiringSource, file_format: formatSource, system: systemSource, rules: rulesSource, erc: ercSource,
+    revision: revisionSource, changes: changesSource, calc: calcSource, loose: looseSource, names: namesSource, progress: progressSource, pintable: pintableSource })) py.FS.writeFile(`kabelschau/${file}.py`, source)
   py.FS.writeFile('kabelschau/fields.json', fieldsSource)
   py.runPython(`
 from kabelschau.design import Design
@@ -59,6 +62,9 @@ def _kp_project(op, data, file=None):
         return json.dumps(export_wireviz(payload["doc"], payload.get("gauges"), payload.get("accept_loss") is True))
     if op == "kicad":
         return json.dumps(_kp_kicad(payload, file))
+    if op == "pin-table":          # a CSV file, as its bytes, against the design
+        from kabelschau.pintable import pin_table
+        return json.dumps(pin_table(payload["doc"], file.to_bytes(), payload["choices"]))
     if op == "split":
         return json.dumps(split_networks(payload))
     if op == "changes":            # what a design changes against an earlier one, by wire, pin and check
@@ -78,15 +84,19 @@ def _kp_project(op, data, file=None):
 
 def _kp_kicad(p, file=None):
     # boards (src/kabelschau/kicad.py): read one file, a text or, for an Altium document, its bytes, which
-    # says as well what the file is; put the files of one board together and
-    # say, for each part, how many pins it has and which housings mate it; propose wires; make the harness;
+    # says as well what the file is (a wiring diagram is a design, and is read as one); put the files of one
+    # board together and say, for each part, how many pins it has and which housings mate it; propose wires; make the harness;
     # add a board to a harness; compare revised boards with a design and make the changes chosen
     from kabelschau import kicad
     act = p["action"]
     if act == "read" and file is not None:
         from kabelschau import altium
         file = file.to_bytes()
-        return dict(altium.read_board(file, p["name"]), detection=altium.detect(file))
+        found = altium.detect(file)
+        if found["format"] == "altium-wiring":
+            from kabelschau.altium_wiring import import_wiring
+            return dict(import_wiring(file, p["name"]), detection=found)
+        return dict(altium.read_board(file, p["name"]), detection=found)
     if act == "read":
         return kicad.read_board(p["text"], p["name"])
     if act == "plan":

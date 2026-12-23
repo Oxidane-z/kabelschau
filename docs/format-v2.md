@@ -595,8 +595,8 @@ three is another, it is void: `review-void` (warning) says which, and it has to 
 - `fingerprint` is of everything in the design that decides what is made: its wires, ends, terminals, the
   models its connectors use, lengths, boards and what was read from them, mates, labels, loads, name and
   title block, and every field Kabelschau does not know. Left out are where things are drawn (`pos`, `rot`,
-  `exit`, `flip`, `fold`, a model's pictures, `system_view`), the models no connector uses, the format's
-  number, and `confirmations`, `review` and `parent` themselves. Moving a part voids nothing.
+  `exit`, `flip`, `fold`, a model's pictures, `system_view`), how far building is (a segment's `status`), the
+  models no connector uses, the format's number, and `confirmations`, `review` and `parent` themselves. Moving a part voids nothing.
 - `rules` is of the code that checks a design and works out its tables, so it is another id whenever a
   rule is added, taken away or changed. A newer Kabelschau may ask for a review again for a change that
   judges nothing.
@@ -957,6 +957,26 @@ not a number from 0; `load-path` (warning), a load whose pins no wires join. `be
 be confirmed), a segment bent tighter than a given `min_bend_mm` allows; `bend-estimate` (for review,
 can be confirmed), one bent tighter than the estimate for what gives none. Both count in "Ready to be made".
 
+## How far building is
+
+A segment may say how far building it is, in `status`: `not-started`, `arrived`, `to-crimp`,
+`crimped-1side`, `crimped` or `installed`, in that order, as the cable list has them. `convert` carries
+them over. Any other word is kept, shown and counted as written, without a finding; a segment without
+one is counted as not given, not as not started.
+
+```yaml
+topology:
+  segments:
+    - {id: K01, between: [J1, J2], length_mm: 130, network: CDH, status: crimped}
+```
+
+It is what has been done, not what is to be made. So it is in no check, `Design.release()` is the same
+with any status, and it is left out of the fingerprint: a review stays valid while the harness is built.
+`Design.report()["build"]` (`progress.py`) has the status of each segment and the counts of each network;
+a split keeps them, and the assembly summary counts each project. `kabelschau check` and `summary` print
+the counts where a segment has a status. In the editor, the **Build** tab at the bottom shows, filters
+and sets them, for one segment or all that are ticked. A run copied on the canvas starts without one.
+
 ## Not in the format yet
 
 - How a current divides between wires that run side by side (see "Calculations").
@@ -967,8 +987,6 @@ can be confirmed), one bent tighter than the estimate for what gives none. Both 
   of materials counts; each can be a loose end instead (`tests/test_loose_ends.py` does it).
 - The length variant of a finished cable assembly as an order code of its own. The bill of materials
   counts the assembly once and notes its length.
-- Build progress per cable. The MOVE-IIIa design keeps the cable list's `status` on each segment as
-  a key of its own, which the editor keeps but does not show.
 
 ## Ready to build
 

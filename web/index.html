@@ -6,9 +6,24 @@
     <link rel="icon" type="image/svg+xml" href="/src/mark.svg" />
     <title>Kabelschau</title>
     <style>
-      .splash { height: 100vh; display: grid; place-items: center; background: #f4f5f4; }
-      @media (prefers-color-scheme: dark) { .splash { background: #121416; } }
+      .splash { height: 100vh; display: grid; place-items: center; font: 15px system-ui, sans-serif; color: #333; background: #f4f5f4; }
+      @media (prefers-color-scheme: dark) { .splash { color: #ccc; background: #121416; } }
     </style>
+    <script>
+      // A new build published between this page and its files takes those files off the server, and the page would
+      // stay blank. It is loaded again, whole: once a minute at most, and only while the editor has not started, so
+      // that nothing anyone did goes with it. The offline cache (sw.js) covers every later moment.
+      addEventListener('error', function (e) {
+        var splash = document.querySelector('.splash'), last = Date.now()
+        if (!splash || !/^(SCRIPT|LINK)$/.test(e.target.tagName)) return
+        try {
+          last = Number(sessionStorage.getItem('kabelschau.reloaded'))
+          sessionStorage.setItem('kabelschau.reloaded', String(Date.now()))
+        } catch (blocked) {}
+        if (Date.now() - last > 60000) location.reload()
+        else splash.textContent = 'The editor could not be loaded. Check the connection, then reload this page.'
+      }, true)
+    </script>
   </head>
   <body>
     <!-- shown until the editor has loaded and takes over #root -->

@@ -1,15 +1,27 @@
 [build-system]
-requires = ["hatchling"]
+requires = ["hatchling>=1.27"]
 build-backend = "hatchling.build"
 
 [project]
 name = "kabelschau"
-version = "0.2.0"
-description = "Wiring-harness diagrams as SVG from a YAML cable list - pure Python, no Graphviz."
+dynamic = ["version"]
+description = "Checks a wire harness design and gives its cut list, wire ends, bill of materials, continuity tests and drawing."
 readme = "README.md"
 requires-python = ">=3.9"
-license = { text = "MIT" }
-keywords = ["wiring", "harness", "cable", "diagram", "svg", "electronics"]
+license = "MIT"
+license-files = ["LICENSE"]
+keywords = ["wiring", "harness", "cable", "connector", "bill of materials", "diagram", "svg", "electronics", "kicad", "altium", "wireviz"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Environment :: Console",
+  "Intended Audience :: Manufacturing",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3 :: Only",
+  "Programming Language :: Python :: 3.9",
+  "Programming Language :: Python :: 3.13",
+  "Topic :: Scientific/Engineering :: Electronic Design Automation (EDA)",
+]
 dependencies = ["PyYAML>=6"]
 
 [project.optional-dependencies]
@@ -19,8 +31,23 @@ dev = ["pytest>=7", "Pillow>=9"]
 [project.scripts]
 kabelschau = "kabelschau.cli:main"
 
+[project.urls]
+Homepage = "https://oxidane-z.github.io/kabelschau/"
+Documentation = "https://github.com/Oxidane-z/kabelschau/blob/main/docs/format-v2.md"
+Source = "https://github.com/Oxidane-z/kabelschau"
+Issues = "https://github.com/Oxidane-z/kabelschau/issues"
+Changelog = "https://github.com/Oxidane-z/kabelschau/blob/main/CHANGELOG.md"
+
+# The version is written once, in the package; the editor's is in web/package.json, and a test keeps the two alike.
+[tool.hatch.version]
+path = "src/kabelschau/__init__.py"
+
 [tool.hatch.build.targets.wheel]
 packages = ["src/kabelschau"]
+
+# Named one by one: without it the archive takes every file in the folder that git does not ignore.
+[tool.hatch.build.targets.sdist]
+only-include = ["src/kabelschau", "CHANGELOG.md", "LICENSE", "README.md"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

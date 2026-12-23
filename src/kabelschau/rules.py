@@ -189,10 +189,10 @@ def check(design) -> list:
     (above) where a net has a pin with no declared role, and those of what is declared (erc.py); then
     those about each bound board connector (:func:`board_connectors`). Each is ``{rule, severity,
     level, code, where, message, wires, refs, endpoints, evidence, fingerprint}``; a finding about a
-    net has the ``net`` too, ``where`` its first wire, ``endpoints`` the pins it is about and
-    ``evidence`` what each says and where that came from, and a finding of erc.py the ``path``
-    between its two pins, and ``nets`` where a board carries it on from one net to another. A net's names
-    are read on the harness alone: only what is declared is followed through a board."""
+    net has the ``net`` too, ``where`` its first wire (its first pin, where it has none), ``endpoints``
+    the pins it is about and ``evidence`` what each says and where that came from, and a finding of
+    erc.py the ``path`` between its two pins, and ``nets`` where a board carries it on from one net to
+    another. A net's names are read on the harness alone: only what is declared is followed through a board."""
     if not design.bindings and not erc.applies(design):
         return []
     g, nodes = _graph(design)
@@ -274,7 +274,8 @@ def _names(design, net: dict, nodes: dict, signal: dict):
         rule = NET_MISMATCH
         head = "nets with different names" if all(k[0] == "name" for k in groups) else "nets that do not match"
     wires = list(net["wires"])
-    who = "%s joins" % wires[0] if len(wires) == 1 else "The net of %s joins" % _join(wires)
+    held = wires or ["mate %s" % m for m in net["mates"]]           # boards mated with no wire between them
+    who = "%s joins" % held[0] if len(held) == 1 else "The net of %s joins" % _join(held)
     message = "%s %s: %s. %s" % (who, head, _join(["%s (%s)" % (g["text"], "; ".join(g["from"]))
                                                    for g in groups.values()]),
                                  "Fix the wiring: this cannot be confirmed." if rule == POWER_CONFLICT
@@ -284,7 +285,7 @@ def _names(design, net: dict, nodes: dict, signal: dict):
                              source=_source(design, ev["device"])) for ev in evidence if ev["basis"] == "board"],
                "signals": [[e["wire"], e["net"]] for e in evidence if e["basis"] == "signal"]}
     return {"rule": rule, "severity": RULES[rule], "level": "error" if RULES[rule] == BLOCK else "warning",
-            "code": rule, "where": wires[0], "message": message, "wires": wires,
+            "code": rule, "where": wires[0] if wires else ends[0]["at"], "message": message, "wires": wires,
             "refs": wires + [e["at"] for e in ends], "endpoints": ends, "evidence": evidence,
             "fingerprint": _fingerprint(subject), "net": net["name"]}
 

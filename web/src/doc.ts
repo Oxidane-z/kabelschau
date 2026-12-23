@@ -47,7 +47,7 @@ export interface Segment { id: string; between: [string, string]; length_mm?: nu
 export interface Splice { id: string; at: string; label?: string; [k: string]: unknown }
 export interface Wire extends Figures { id: string; from: string; to: string; signal?: string; color?: string; awg?: number
   /** the size as a cross-section in mm², instead of `awg` */ mm2?: number; cable?: string
-  /** which core of its cable this wire is, counted from 1 */ core?: number; via?: string[]; extra_mm?: number; [k: string]: unknown }
+  /** which core of its cable this wire is, counted from 1, or `s` for its shield */ core?: number | 's'; via?: string[]; extra_mm?: number; [k: string]: unknown }
 /** A multi-core cable that wires can belong to (by its id, in their `cable`). */
 export interface Cable extends Figures { id: string; type?: string; shield?: boolean; twisted?: boolean; /** its two cores are a differential pair */ pair?: boolean
   /** what to order: the maker and its part number */ maker?: string; part?: string
@@ -126,7 +126,8 @@ export function mateOf(doc: Doc, connector: string): { binding: Binding; device:
 /** Where a pin's declared data is kept: a board pin (its interface and board pin), or a pin of a
  *  connector that mates no board (the connector and its harness pin). */
 export type PinPlace = { interface: string; pin: string } | { connector: string; pin: string }
-const samePin = (a: unknown, b: string) => String(a) === b || (/^\d+$/.test(String(a)) && /^\d+$/.test(b) && Number(a) === Number(b))
+/** Whether two texts name one pin of a connector: `01` and `1` do, and so do `T` and `1` where its model names pin 1 T. */
+const samePin = (doc: Doc, c: Connector, a: unknown, b: string) => String(a) === b || (cavityOf(doc, c, String(a)) || a) === cavityOf(doc, c, b)
 const declaredOf = (rec: Record<string, unknown> | undefined): PinData =>
   Object.fromEntries(PIN_DATA.filter(k => rec?.[k] != null && rec[k] !== '').map(k => [k, rec![k]])) as PinData
 
@@ -136,7 +137,8 @@ export function pinData(doc: Doc, at: PinPlace): PinData {
     for (const d of doc.devices ?? []) for (const i of d.interfaces ?? []) if (i.id === at.interface) return declaredOf(i.pins?.find(p => p.pin === at.pin))
     return {}
   }
-  return declaredOf(doc.connectors.find(c => c.id === at.connector)?.electrical?.find(r => samePin(r.pin, at.pin)))
+  const c = doc.connectors.find(c => c.id === at.connector)
+  return declaredOf(c?.electrical?.find(r => samePin(doc, c, r.pin, at.pin)))
 }
 
 /** `rec` with what is declared in `patch` changed (undefined or '' takes a value away), the declared
@@ -158,8 +160,8 @@ export function declarePin(doc: Doc, at: PinPlace, patch: Partial<PinData>): Doc
   return { ...doc, connectors: doc.connectors.map(c => {
     if (c.id !== at.connector) return c
     const rows = c.electrical ?? []
-    const row = declared(rows.find(r => samePin(r.pin, at.pin)) ?? { pin: at.pin }, patch)
-    const kept = rows.some(r => samePin(r.pin, at.pin)) ? rows.map(r => (samePin(r.pin, at.pin) ? row : r)) : [...rows, row]
+    const row = declared(rows.find(r => samePin(doc, c, r.pin, at.pin)) ?? { pin: at.pin }, patch)
+    const kept = rows.some(r => samePin(doc, c, r.pin, at.pin)) ? rows.map(r => (samePin(doc, c, r.pin, at.pin) ? row : r)) : [...rows, row]
     const electrical = kept.filter(r => Object.keys(r).some(k => k !== 'pin'))
     const { electrical: _e, ...rest } = c
     return electrical.length ? { ...rest, electrical } : rest
@@ -349,6 +351,10 @@ export const exitDir = (doc: Doc, c: Connector): Pos => DIRS[exitOf(doc, c)]
 /** True if nothing says which way this connector's wires leave, so the editor may choose. */
 const undecided = (doc: Doc, c: Connector) => !c.exit && !fixedModel(doc, c)
 
+/** Where a pin is marked on its model's picture: by its name, or by the number of its cavity (`i` from 0). */
+const markOf = (style: Style | undefined, pin: string, i: number): [number, number] | undefined =>
+  style?.pin_at?.[pin] ?? style?.pin_at?.[String(i + 1)]
+
 // Styles are immutable. Compute the quadratic pin-distance check once per model.
 const imageSizes = new WeakMap<Style, { w: number; h: number }>()
 /** Drawn size of a style's picture, or null if it has none. */
@@ -400,7 +406,7 @@ export function pinLocal(doc: Doc, c: Connector, pin: string, index: number, cou
   const style = styleOf(doc, c), { w, h } = bodyOf(doc, c)
   if (imageBox(style)) {
     // position on the unrotated picture, as fractions; then turn it with the connector
-    let [fx, fy] = style!.pin_at?.[pin] ?? [(index + 1) / (count + 1), 0.62]
+    let [fx, fy] = markOf(style, pin, index) ?? [(index + 1) / (count + 1), 0.62]
     for (let i = turns(doc, c); i > 0; i--) [fx, fy] = [1 - fy, fx]
     return [fx * w, fy * h]
   }
@@ -471,9 +477,10 @@ function runPort(doc: Doc, c: Connector, seg: Segment): Pos {
  *  column for each row of pins, so a two-row part reads as two columns (1 | 2, 3 | 4 for a zigzag
  *  count). The column of pin 1 comes first and the lines start from pin 1's end. */
 export function pinGrid(doc: Doc, c: Connector): string[][] {
-  const pins = pinsOf(doc, c), at = styleOf(doc, c)?.pin_at
-  const single = pins.map(p => [p])
-  if (!at || pins.some(p => !at[p])) return single
+  const pins = pinsOf(doc, c), style = styleOf(doc, c)
+  const single = pins.map(p => [p]), marks = pins.map((p, i) => [p, markOf(style, p, i)] as const)
+  if (marks.some(([, m]) => !m)) return single
+  const at = Object.fromEntries(marks) as Record<string, [number, number]>
   const ys = pins.map(p => at[p][1]), span = Math.max(...ys) - Math.min(...ys)
   const rows: string[][] = []
   for (const p of [...pins].sort((a, b) => at[a][1] - at[b][1])) {
@@ -858,7 +865,10 @@ export function addStyle(doc: Doc): [Doc, string] {
 }
 export const patchStyle = (d: Doc, id: string, p: Partial<Style>): Doc =>
   ({ ...d, styles: d.styles.map(s => (s.id === id ? { ...s, ...p } : s)) })
-export const removeStyle = (d: Doc, id: string): Doc => ({ ...d, styles: d.styles.filter(s => s.id !== id) })
+export const removeStyle = (d: Doc, id: string): Doc => {
+  const next = { ...d, styles: d.styles.filter(s => s.id !== id) }
+  return { ...next, kabelschau: formatOf(next) }              // the names of its pins go with it
+}
 
 /** How two connectors are joined pin by pin: `to(i, n)` is the pin of the second for pin i of the first. */
 export interface Mapping { key: string; name: string; to: (i: number, n: number) => number | undefined
@@ -969,7 +979,7 @@ function shieldLinks(doc: Doc, a: string, b: string) {
     const touching = doc.wires.filter(w => [x, y].includes(w.from) || [x, y].includes(w.to))
     const pinsOf = (j: string, c: string) => touching.filter(w => (w.from === j || w.to === j) && pinConnector(w.from === j ? w.to : w.from) === c)
     const mine = [...link, ...pinsOf(x, a), ...pinsOf(y, b)]
-    const pins = (j: string, c: string) => pinsOf(j, c).map(w => pinName(w.from === j ? w.to : w.from)).sort()
+    const pins = (j: string, c: string) => pinsOf(j, c).map(w => String(cavityNumber(doc, w.from === j ? w.to : w.from))).sort()
     return [{ a: x, b: y, own: touching.every(w => mine.includes(w)), others: touching.filter(w => !mine.includes(w)), pins: [pins(x, a), pins(y, b)] }]
   }))
 }
@@ -984,10 +994,11 @@ export function remapPins(doc: Doc, a: string, b: string, mode: Mapping): Rewiri
   if (!ws.length || ws.length !== pairs.length) return null
   const byPin = new Map(ws.map(w => [pinName(pinKey(doc, w[endAt(w, a)])), w]))
   if (byPin.size !== ws.length || pairs.some(([p]) => !byPin.has(p))) return null
+  const names = cavityNames(doc, doc.connectors.find(c => c.id === a)!), onPin = (i: number) => byPin.get(names[i - 1] ?? String(i))
   if (mode.pairs?.some(pair => {
-    const cables = new Set(pair.map(i => byPin.get(String(i))?.cable))
+    const cables = new Set(pair.map(i => onPin(i)?.cable))
     const [c] = cables
-    return cables.size !== 1 || !c || doc.wires.some(w => w.cable === c && !pair.some(i => byPin.get(String(i)) === w))
+    return cables.size !== 1 || !c || doc.wires.some(w => w.cable === c && !pair.some(i => onPin(i) === w))
   })) return null
   if (mode.shield?.length) {
     const want = mode.shield.map(String).sort().join()
@@ -1076,8 +1087,9 @@ export function rewire(doc: Doc, a: string, b: string, mode: Mapping): Rewiring 
   }
   const pinWire = new Map(pairs.map(([p, q]) => [p, kept.get(p)?.id ?? join(`${a}.${p}`, `${b}.${q}`)]))
   // each pair of a cable of pairs is a cable of its own: kept if its wires already are one, else a new one
+  const names = cavityNames(doc, doc.connectors.find(c => c.id === a)!)
   for (const pair of mode.pairs ?? []) {
-    const ids = pair.flatMap(i => pinWire.get(String(i)) ?? [])
+    const ids = pair.flatMap(i => pinWire.get(names[i - 1] ?? String(i)) ?? [])
     const mine = next.wires.filter(w => ids.includes(w.id)), cables = new Set(mine.map(w => w.cable)), [c] = cables
     if (cables.size === 1 && c && !next.wires.some(w => w.cable === c && !ids.includes(w.id))) continue
     const cable = nextId('C', (next.cables ?? []).map(x => x.id))

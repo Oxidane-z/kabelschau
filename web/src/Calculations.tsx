@@ -1,7 +1,8 @@
 import { Fragment, useState } from 'react'
 import { type Doc, type Report, type Sel, type Wire, matedPins, patchCable, patchWire, pinKey } from './doc'
 import { type Figures, type Load, type Need, FIGURES, addLoad, coreOf, legOf, patchLoad, removeLoad, shareFigures, sizeOf } from './calc'
-import { Field, num } from './Panels'
+import { Field } from './Field'
+import { num } from './Panels'
 
 // The inputs of the harness calculations, and the tab that shows what the engine makes of them. A value
 // it cannot work out is "unknown", with what is missing beside it; an estimate says it is one.

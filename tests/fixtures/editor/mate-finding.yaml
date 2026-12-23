@@ -1,0 +1,45 @@
+# A driver board on A and a controller board on B, joined through plug P and socket S, mated crossed
+# with no wire: the 5 V output on A.1 meets the 3.6 V input on B.1 through W1, the mate P.1=S.2 and W3.
+# The return goes through W2, P.2=S.1 and W4, and is fine. (web/e2e/joints.e2e.ts)
+kabelschau: 4
+name: Finding through a mate
+styles:
+  - { id: h2, model: 2-pin housing, pincount: 2, mates: H2 }
+connectors:
+  - { id: A, style: h2, pos: [0, 0], exit: right }
+  - { id: P, style: h2, pos: [420, 0], exit: left }
+  - { id: S, style: h2, pos: [560, 0], exit: right }
+  - { id: B, style: h2, pos: [980, 0], exit: left }
+topology:
+  segments:
+    - { id: S1, between: [A, P], length_mm: 300 }
+    - { id: S2, between: [S, B], length_mm: 150 }
+wires:
+  - { id: W1, from: A.1, to: P.1, color: RD, awg: 26 }
+  - { id: W2, from: A.2, to: P.2, color: BK, awg: 26 }
+  - { id: W3, from: S.2, to: B.1, color: RD, awg: 26 }
+  - { id: W4, from: S.1, to: B.2, color: BK, awg: 26 }
+mates:
+  - { from: P, to: S, pins: { '1': '2', '2': '1' } }
+devices:
+  - id: drv
+    name: Driver
+    interfaces:
+      - id: drv-J1
+        ref: J1
+        part: H2
+        pins:
+          - { pin: '1', net: SIG, role: output, drive: push-pull, volts: [0, 5] }
+          - { pin: '2', net: GND, role: ground }
+  - id: ctl
+    name: Controller
+    interfaces:
+      - id: ctl-J1
+        ref: J1
+        part: H2
+        pins:
+          - { pin: '1', net: SIG, role: input, volts: [-0.3, 3.6] }
+          - { pin: '2', net: GND, role: ground }
+bindings:
+  - { interface: drv-J1, connector: A, pins: { '1': 1, '2': 2 } }
+  - { interface: ctl-J1, connector: B, pins: { '1': 1, '2': 2 } }

@@ -19,7 +19,7 @@ from kabelschau.kicad import add_board, apply_update, board_harness, combine, co
 from kabelschau import rules
 from kabelschau.rules import confirm
 from kabelschau.writer import dump
-from test_kicad import LIBRARY, board, part, text
+from test_kicad import LIBRARY, board, complete, part, text
 
 EDITOR = Path(__file__).parent / "fixtures" / "editor" / "board-review.yaml"
 PADS = {"1": "3020", "2": "3021", "3": "3022", "4": "3023"}          # the uuids of J1's pads end so
@@ -61,7 +61,7 @@ def made(first=None, pairs=PAIRS, housing="jst-sh-04") -> dict:
             "pairs": pairs, "length_mm": 250}
     r = board_harness(spec, LIBRARY)
     assert r["document"] is not None, r["issues"]
-    return r["document"]
+    return complete(r["document"])
 
 
 def changes(doc, *boards, **kw):
@@ -164,7 +164,7 @@ def test_an_unwired_dnp_is_only_a_note():
     assert d.release()["formal"] and found(taken) == []
     assert [(i.level, i.code, i.where) for i in d.issues if "dnp" in i.code] == [("warning", "dnp-unwired", "fc-J1")]
     taken["wires"] = [{"id": "W1", "from": "fc-J1.1", "to": "sensor-J1.1"}]       # a wire on it, and it blocks
-    assert found(taken) == [("dnp-wired", "block", "fc-J1", ["W1"])]
+    assert found(complete(taken)) == [("dnp-wired", "block", "fc-J1", ["W1"])]
 
 
 def test_an_old_v3_file_without_the_field_stays_unknown():
@@ -307,7 +307,7 @@ def test_a_second_board_added_not_fitted_is_reported_when_wired():
     r = add_board(doc, {"boards": [fc(dnp=True)], "end": {"board": 0, "ref": "J1", "device": "fc2", "housing": "jst-sh-04"},
                         "to": "fc-J1", "pairs": [["1", "1"]], "length_mm": 100}, LIBRARY)
     assert itf(r["document"], r["added"]["interface"])["dnp"] == {"kicad-pcb": True}
-    assert found(r["document"]) == [("dnp-wired", "block", r["added"]["connector"], r["added"]["wires"])]
+    assert found(complete(r["document"])) == [("dnp-wired", "block", r["added"]["connector"], r["added"]["wires"])]
 
 
 def test_python_and_the_editor_read_and_write_it_alike():
@@ -330,7 +330,7 @@ def test_split_keeps_them_with_the_board():
         seg["network"] = "I2C"
     doc["connectors"] += [{"id": "X1", "pincount": 1}, {"id": "X2", "pincount": 1}]          # and a second network
     doc["topology"]["segments"].append({"id": "S9", "between": ["X1", "X2"], "length_mm": 50, "network": "PWR"})
-    doc["wires"].append({"id": "W9", "from": "X1.1", "to": "X2.1"})
+    doc["wires"].append({"id": "W9", "from": "X1.1", "to": "X2.1", "awg": 28, "color": "BK"})
     one = next(d for d in split_networks(doc) if d.get("devices"))
     assert itf(one)["dnp"] == {"kicad-pcb": True} and itf(one)["pins"][1]["was"] == {"type": "input"}
     assert found(one) == found(doc)

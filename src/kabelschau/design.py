@@ -207,6 +207,7 @@ class Design:
         self.nodes: dict = {}          # every topology node: connectors + branch points
         self.splices: dict = {}
         self.segments: list = []
+        self.unmeasured: list = []     # ids of the segments whose length is not given
         self.wires: list = []
         self.cables: dict = {}
         self.allowance: dict = {"per_end_mm": 0.0, "percent": 0.0}
@@ -393,8 +394,8 @@ class Design:
                             "confirmed it (by) and why; confirmations[%d] is ignored: %s" % (c["index"], c["reason"]))
             elif c["state"] == "void":
                 self.issues.append(Issue("warning", "confirmation-void", where, "The confirmation of %s (%s) by %s no "
-                                         "longer holds: %s." % (rules._join(c["wires"]) or "nothing", c["rule"], c["by"],
-                                                                c["reason"]),
+                                         "longer holds: %s." % (rules._join(c["wires"], 8) or "a finding about no wire", c["rule"],
+                                                                c["by"], c["reason"]),
                                          item={"rule": c["rule"], "wires": c["wires"], "refs": c["wires"],
                                                "fingerprint": c["fingerprint"]}))
 
@@ -483,10 +484,11 @@ class Design:
             self.bindings.append(dict(b, interface=iid, connector=cid, _pins=mapping, _harness=by_harness))
 
     def _check_boards(self) -> None:
-        """A wire on a harness pin that meets no board pin, or a pin the board marks not connected; and,
-        only as a note, a board connector the board does not fit that no wire meets (with a wire on it,
-        the rules report it: rules.board_connectors)."""
+        """A wire on a pin the board marks not connected, or that its files disagree on; and, only as a
+        note, a board connector the board does not fit that nothing meets (with a wire on it, the rules
+        report it, as they do a wire on a pin that meets no board pin: rules.board_connectors)."""
         on = {ep.get("connector") for _owner, _side, ep in self._held() if ep}      # wire ends and shield ends
+        on |= {c for m in self.mates for c in (m["from"], m["to"])}
         for b in self.bindings:
             itf = self.interfaces[b["interface"]]
             state = rules.dnp_state(itf.get("dnp"))
@@ -502,9 +504,8 @@ class Design:
             itf = self.interfaces[b["interface"]]
             bp = b["_harness"].get(str(ep["pin"]))
             if bp is None:
-                self._issue("warning", "unbound-pin", w["id"], "wire %s ends on %s, which meets no pin of board "
-                            "connector %s" % (w["id"], ep["key"], itf.get("ref") or itf["id"]))
-            elif itf["_pins"][bp].get("nc") and not erc.declares_nc(itf["_pins"][bp]):    # else erc.py blocks it
+                continue
+            if itf["_pins"][bp].get("nc") and not erc.declares_nc(itf["_pins"][bp]):    # else erc.py blocks it
                 self._issue("warning", "nc-pin", w["id"], "wire %s ends on %s, which meets pin %s of %s, marked not "
                             "connected on the board" % (w["id"], ep["key"], bp, itf.get("ref") or itf["id"]))
             elif itf["_pins"][bp].get("nets"):
@@ -513,8 +514,8 @@ class Design:
                             itf.get("ref") or itf["id"], ", ".join(map(str, itf["_pins"][bp]["nets"]))))
 
     def _check_wires(self) -> None:
-        """What a wire needs before it can be cut and bought: a gauge that is a number, and a colour
-        that is a known code. Wires of a pre-built cable assembly are bought as they come."""
+        """What is written about a wire: a gauge that is a number, a colour that is a known code, and the
+        core of a cable it is. What it lacks before it can be cut and bought the rules find."""
         cores: dict = {}
         for w in self.wires:
             awg, color, mm2 = w.get("awg"), w.get("color"), w.get("mm2")
@@ -545,15 +546,10 @@ class Design:
                 self._issue("warning", "unknown-color", w["id"],
                             "colour %r is not a known code (%s) or a hex colour such as #ff8000"
                             % (color, " ".join(sorted(COLOR_CODES))))
-            styles = [self.styles.get(str(self.connectors.get(ep["connector"], {}).get("style"))) or {}
-                      for ep in (w["_from"], w["_to"]) if ep.get("connector")]
-            if any(s.get("prebuilt") for s in styles):
-                continue
-            gauge = awg if awg not in (None, "") else mm2
-            missing = [name for name, v in (("gauge (awg or mm2)", gauge), ("colour", color)) if v in (None, "")]
-            if missing:
-                self._issue("warning", "incomplete-wire", w["id"],
-                            "no %s: the wire cannot be cut or bought as it is" % " and no ".join(missing))
+        needed = rules.lengths_needed(self)           # these the rules hold for review; what they lack too (rules.unfinished)
+        for sid in self.unmeasured:
+            if sid not in needed:
+                self._issue("warning", "no-length", sid, "segment has no length_mm; no wire that needs it runs through it")
         self._check_cables()
 
     def _check_cables(self) -> None:
@@ -739,8 +735,7 @@ class Design:
                 continue
             length = _num(s.get("length_mm"))
             if s.get("length_mm") is None:
-                self._issue("warning", "no-length", sid,
-                            "segment has no length_mm; wires through it have no computed length")
+                self.unmeasured.append(sid)
             elif length is None:
                 self._issue("error", "bad-length", sid,
                             "length_mm must be a non-negative number (found %r)" % s.get("length_mm"))
@@ -1038,10 +1033,6 @@ class Design:
                         "%s belong%s to this run but %s routed another way; add 'via: [%s]' to keep "
                         "the cable's own length" % (", ".join(ids), "s" if len(ids) == 1 else "",
                                                     "is" if len(ids) == 1 else "are", sid))
-        for net in self.nets():
-            if len(net["signals"]) > 1:
-                self._issue("warning", "signal-conflict", net["name"],
-                            "one net carries several signal names: %s" % ", ".join(net["signals"]))
 
     # ---- queries -------------------------------------------------------------------------------
     @property

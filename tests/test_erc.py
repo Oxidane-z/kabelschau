@@ -16,7 +16,7 @@ from kabelschau.design import Design
 from kabelschau.kicad import apply_update
 from kabelschau.rules import confirm
 from kabelschau.system import connectivity
-from test_kicad import board, harness
+from test_kicad import board, complete, harness
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -93,7 +93,7 @@ def test_a_finding_on_a_net_through_a_splice_lists_every_wire_between_the_two_pi
     doc["splices"] = [{"id": "SP1", "at": "N"}]
     doc["wires"] = [{"id": "W1", "from": "fc-J1.1", "to": "SP1"}, {"id": "W2", "from": "SP1", "to": "sensor-J1.1"},
                     {"id": "W3", "from": "SP1", "to": "sensor-J1.4"}]
-    risks = Design(doc).risks
+    risks = Design(complete(doc)).risks
     assert [(r["rule"], [e["at"] for e in r["endpoints"]], r["wires"]) for r in risks] == [
         ("supply-to-ground", ["fc-J1.1", "sensor-J1.4"], ["W1", "W3"]),
         ("supply-to-ground", ["sensor-J1.1", "sensor-J1.4"], ["W2", "W3"])]
@@ -256,7 +256,7 @@ def test_same_named_nets_on_two_boards_are_never_joined_by_name():
         {"pin": 1, "role": "supply-in", "volts": [4.5, 5.5]}, {"pin": 2, "role": "supply-out", "volts": [3.2, 3.4]}]})
     doc["topology"]["segments"].append({"id": "S2", "between": ["fc-J1", "X1"], "length_mm": 50})
     doc["wires"] = [{"id": "W1", "from": "fc-J1.1", "to": "X1.1"}, {"id": "W2", "from": "sensor-J1.1", "to": "X1.2"}]
-    doc = declared(doc)
+    doc = declared(complete(doc))
     g = connectivity(doc)
     assert [(n["name"], [p["node"] for p in n["board_pins"]]) for n in g["nets"]] == [
         ("net-1", ["fc-J1.1"]), ("net-2", ["sensor-J1.1"])]                     # both +3V3 on their boards: two nets

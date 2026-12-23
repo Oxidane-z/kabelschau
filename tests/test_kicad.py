@@ -183,12 +183,27 @@ def test_wires_proposed_by_net_name_are_suggestions():
     assert got["unmatched"] == {"a": ["1", "2", "3"], "b": ["1"]}
 
 
+COLORS = ("RD", "BU", "YE", "BK", "WH", "GN")
+
+
+def complete(doc) -> dict:
+    """The design with a gauge and a colour for each wire that has none, which two boards do not say: what
+    a person adds before it can be made."""
+    for n, w in enumerate(doc["wires"]):
+        w.setdefault("awg", 28)
+        w.setdefault("color", COLORS[n % len(COLORS)])
+    return doc
+
+
 def harness(**over):
     fc, s = board("fc.kicad_pcb"), board("sensor.kicad_pcb")
     spec = {"ends": [{"board": fc, "ref": "J1", "housing": "jst-sh-04"}, {"board": s, "ref": "J1", "housing": "jst-sh-04"}],
             "pairs": [["1", "1"], ["2", "3"], ["3", "2"], ["4", "4"]], "length_mm": 250}
     spec.update(over)
-    return board_harness(spec, LIBRARY)
+    r = board_harness(spec, LIBRARY)
+    if r["document"]:
+        complete(r["document"])
+    return r
 
 
 def test_a_harness_from_two_boards():

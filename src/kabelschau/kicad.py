@@ -1166,7 +1166,7 @@ def _affected(doc, design, out, boards, tests) -> None:
     taking it records), and with every change that can be followed followed (``followed``, given only
     where this change can be). None where they would find nothing."""
     from .design import Design
-    from .rules import board_pin
+    from .rules import MAKING, board_pin
     for c in out["changes"]:
         c["affected"] = []
     if not any(c["wires"] for c in out["changes"]):
@@ -1178,7 +1178,7 @@ def _affected(doc, design, out, boards, tests) -> None:
                                                              if FOLLOW in c["options"]}), design)) if can_follow else None
 
     def risk(d, wid, kind):
-        mine = [r for r in d.risks if wid in r["wires"]] if d is not None else []
+        mine = [r for r in d.risks if wid in r["wires"] and r["rule"] not in MAKING] if d is not None else []
         found = next((r for r in mine if r["rule"] in _FOUND_BY.get(kind, ())), mine[0] if mine else None)
         return {k: found[k] for k in ("rule", "severity", "message")} if found else None
 

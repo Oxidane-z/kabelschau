@@ -1,12 +1,14 @@
 """What is cut, bought and made of a design: routes through ``via``, names that name nothing, loose wire
 against the cores of cables and finished assemblies, and part numbers as the drawing prints them."""
 import copy
+import re
 from pathlib import Path
 
 import pytest
 
 from kabelschau.convert import v1_to_v2
 from kabelschau.design import Design
+from kabelschau.drawing import draw
 from kabelschau.file_format import detect
 from kabelschau.reader import load
 from kabelschau.wireviz import import_wireviz
@@ -192,3 +194,90 @@ def test_every_name_that_names_nothing_is_an_error_with_the_close_one(code, near
     change(doc)
     d = Design(doc)
     assert code in {i.code for i in d.errors} and "did you mean %r?" % near in said(d, code), said(d, code)
+
+
+# ---- loose wire, cables, finished assemblies -----------------------------------------------------
+def tables(svg):
+    """The drawing's tables as text, ``{title: [row, ...]}``, each row the texts on it from left to right. A
+    line 12 px under the last one is that row going on."""
+    out, title = {}, None
+    for x, y, weight, fill, text in re.findall(r'<text x="([\d.]+)" y="([\d.]+)" [^>]*?font-weight="(\d+)" [^>]*?fill="([^"]+)">([^<]*)', svg):
+        if (weight, fill) == ("700", "#fff"):
+            title = text
+            out[title] = {}
+        elif title:
+            out[title].setdefault(float(y), []).append((float(x), text))
+    joined = {}
+    for t, lines in out.items():
+        rows, last = [], -99.0
+        for y, cells in sorted(lines.items()):
+            if y - last < 13:
+                rows[-1] += [c for _x, c in sorted(cells)]
+            else:
+                rows.append([c for _x, c in sorted(cells)])
+            last = y
+        joined[t] = rows
+    return joined
+
+
+# ---- finished assemblies --------------------------------------------------------------------------
+def assemblies(**second):
+    """Two finished cables, A1-A2 and B1-B2, and a wire W5 between them. W6 goes on to a plain connector."""
+    arc = {"id": "arc", "model": "Finished cable", "maker": "Samtec", "part": "ARC6-08-12.0-LU-LU-3-1", "pincount": 4, "prebuilt": True}
+    return {"kabelschau": 2, "name": "t", "styles": [arc, dict(arc, id="other", **second)] if second else [arc],
+            "connectors": [{"id": "A1", "style": "arc"}, {"id": "A2", "style": "arc"},
+                           {"id": "B1", "style": "other" if second else "arc"}, {"id": "B2", "style": "other" if second else "arc"},
+                           {"id": "J", "pincount": 1}],
+            "topology": {"segments": [{"id": "S0", "between": ["A2", "B1"], "length_mm": 70}, {"id": "S1", "between": ["A1", "A2"], "length_mm": 300},
+                                      {"id": "S2", "between": ["B1", "B2"], "length_mm": 300}, {"id": "S3", "between": ["B2", "J"], "length_mm": 40}]},
+            "wires": [{"id": "W5", "from": "A2.4", "to": "B1.4", "awg": 24, "color": "RD"},
+                      {"id": "W1", "from": "A1.1", "to": "A2.1"}, {"id": "W2", "from": "A1.2", "to": "A2.2"},
+                      {"id": "W3", "from": "B1.1", "to": "B2.1"}, {"id": "W4", "from": "B1.2", "to": "B2.2"},
+                      {"id": "W6", "from": "B2.4", "to": "J.1", "awg": 24, "color": "BK"}]}
+
+
+# ---- the smaller ones -----------------------------------------------------------------------------
+def plugs(**style):
+    return Design({"kabelschau": 2, "styles": [dict({"id": "s", "model": "Plug", "maker": "Acme", "pincount": 3}, **style)],
+                   "connectors": [{"id": "A", "style": "s"}, {"id": "B", "style": "s"}],
+                   "topology": {"segments": [{"id": "S1", "between": ["A", "B"], "length_mm": 100}]},
+                   "wires": [{"id": "W1", "from": "A.1", "to": "B.1", "awg": 24, "color": "RD"},
+                             {"id": "W2", "from": "A.2", "to": "B.2", "awg": 18, "color": "RD", "from_terminal": "T-BIG"}]})
+
+
+# ---- the drawing -----------------------------------------------------------------------------------
+def texts(svg):
+    return [t.replace("&gt;", ">").replace("&amp;", "&") for t in re.findall(r"<text [^>]*>([^<]*)", svg)]
+
+
+def test_a_part_number_is_never_cut_on_the_drawing():
+    svg = draw(Design(assemblies()))
+    assert texts(svg).count("ARC6-08-12.0-LU-LU-3-1") == 1                              # the bill of materials, in one piece
+    assert sum("Samtec ARC6-08-12.0-LU-LU-3-1  (pre-built)" == t for t in texts(svg)) == 4     # and each end's table
+
+
+def test_a_part_number_too_long_for_its_column_goes_on_in_the_next_line():
+    long_ = {"part": "D38999/26WB35PN-LC-0123456789-ABCDEFGHIJ-KLMNOP-7", "terminal": "M39029/58-360-SPECIAL-PLATING-GOLD-50U-WITH-A-VARIANT-OF-ITS-OWN",
+             "seal": "SEALWITHNOPLACETOBREAKITATALLINITSNUMBER0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ", "maker": "Amphenol Aerospace Operations",
+             "model": "A housing with a rather long name, longer than its column"}
+    d = plugs(**long_)
+    d.label_defs = Design(dict(assemblies(), labels=[{"text": "a text of some length, " * 5, "where": "S1", "part": "BRADY-THT-59-427-10-LONG-PART-NUMBER"}])).label_defs
+    svg = draw(d)
+    assert "\u2026" not in svg
+    drawn = tables(svg)
+    whole = lambda title: "".join(c for r in drawn[title] for c in r).replace(" ", "")          # noqa: E731
+    column = lambda title, x: "".join(c for r in drawn[title] for c in r if c in x)             # noqa: E731
+    for part in long_.values():
+        joined = [t for t in texts(svg)]
+        # its pieces follow each other down the column: nothing of it is left out
+        found = [i for i, t in enumerate(joined) if part.startswith(t) and len(t) > 3]
+        assert found, part
+        assert any("".join(joined[i:i + n]).replace(" ", "") == part.replace(" ", "") for i in found for n in range(1, 8)), part
+    # and no cell runs into the next: a character is 6 px
+    cells = {}
+    for x, y, text in re.findall(r'<text x="([\d.]+)" y="([\d.]+)" font-family="ui-monospace[^>]*text-anchor="start"[^>]*>([^<]*)', svg):
+        cells.setdefault(y, []).append((float(x), text))
+    for row in cells.values():
+        row.sort()
+        for (x, text), (nxt, _t) in zip(row, row[1:]):
+            assert x + 6 * len(text) <= nxt, (text, _t)

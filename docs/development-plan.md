@@ -6,36 +6,36 @@ something is the way it is. What each version brought is in [CHANGELOG.md](../CH
 
 ## 1. Release 0.3.0
 
-### In this release, being merged
+### Still to be merged
 
-Six pieces were made at the same time as this plan. Each stays here until it is merged and checked. Then it moves to the
-changelog, and the README lines named with it are put right.
+Two pieces made at the same time as this plan. Each stays here until it is merged and checked. Then it moves to the
+changelog, and the README line named with it is put right.
 
-- **A. Altium read against Altium itself, and nets matched by rules.** Three boards, at least one of several sheets or
-  channels, agree pin for pin with netlists that Altium exported. Wires are also proposed between nets that certain rules
-  join (TX to RX, one voltage under two names, grounds, `I2C1_SDA` and `SDA`), each saying its basis. What is ambiguous
-  is listed, never guessed. *README: "wires proposed between nets of the same name". compatibility.md: "has not been
-  compared with a netlist exported by Altium".*
-- **B. Altium harness wiring diagrams (`.WirDoc`)** open as a design that is still to be completed, with everything left
-  out or uncertain listed first. *README: what File > Open reads. compatibility.md: refused on reading.*
-- **C. Finished cables, soldered ends and part numbers.** A cable bought ready-made is counted once, with its length
-  variant. A soldered end is no longer a one-pin connector in the bill of materials (MOVE-IIIa has six). Wire, cable and
-  covering carry a part number, and what lacks one is listed. Extra `parts` are not counted once for each network
-  project. *README: "Wire, coverings and splices have no part numbers".*
 - **D. The drawing on sheets**: A4 or A3 with a border, title block, sheet numbers and a revision table, one set for each
   network, and a list of what is missing for a quote. MOVE-IIIa makes one sheet 1140 by 33 267 units today, and its CDH
   network (53 connectors) is the test. *README: "The drawing is one long sheet".*
-- **E. Build status and CSV pin tables.** How far each cable is, shown, set, filtered and counted for each network,
-  without a say in whether a design may be made. A pin table is imported from CSV after a preview. *README: Working in the
-  editor.*
 - **G. An engine that cannot load, redo, typing speed and the System view's layout.** The System view says what happened
   when the engine cannot start. Focusing the design's name keeps what could be redone. A keystroke in MOVE-IIIa took
   about 290 ms. The System view uses its width and has zoom, and its links do not pass behind boxes.
 
+### Merged, and what they left open
+
+Wires proposed by rules between nets of different names, Altium wiring diagrams, finished cables, part numbers, soldered
+ends, build status and pin tables are merged and in the changelog. Open from them:
+
+- **The Altium readers against Altium itself.** No board was compared with a netlist exported by Altium: Altium asked
+  for a sign-in, which only the user can do. After it: three boards, at least one of several sheets or channels, agree
+  pin for pin. The same goes for a wiring diagram and Altium's own wiring list, which was not tried. Until then the
+  README and [compatibility.md](compatibility.md#altium) say that it is open. Whether the release waits for it is the
+  user's to say.
+- **MOVE-IIIa as an example of finished cables and soldered ends.** `examples/move-iiia/harness.yaml` still has six
+  soldered ends as connectors with one pin, and no `finished_cables`. It is written by `tools/examples/move_iiia.py`, so
+  that is what changes. It needs the lengths that are ordered; of K25 it is known (305 mm).
+
 ### Before tagging
 
-1. The pieces above are settled, here, in the README and in the changelog, and CI has passed on `main`, the browser
-   tests included.
+1. The two pieces are merged and settled, here, in the README and in the changelog, and CI has passed on `main`, the
+   browser tests included.
 2. **The user prints one formboard sheet** at 100 % and measures the 100 mm scale and both diagonals. No sheet has been
    checked on paper. Afterwards the README line that says so goes.
 3. **The user opens `BOM.xlsx`** of a manufacturing package in Excel itself. Only openpyxl has read it.
@@ -76,12 +76,13 @@ One pull request for each wave, and each is merged with the user's yes.
 
 ### The interface for programs
 
-Every command of the interface can also be executed by its name, with plain JSON, without the interface, so that a program
-or an AI can do what a person can (decided 2026-12-23). There is **one implementation, in TypeScript**: a click and a
-program call the same command. Python judges and derives: `Design.report()`, imports and comparisons, dictionary in and
-dictionary out, every problem with a stable `code`. This replaces the plan of 2026-12-19 to write the edit operations in
-Python, which would have been a second implementation. Confirming a finding, recording a review and releasing a revision
-stay a person's.
+Every command of the interface can also be executed by its name, with plain JSON, without the interface, so that a
+program or an AI can do what a person can (decided 2026-12-23). There is **one implementation, in TypeScript**: a click
+and a program call the same command. Python judges and derives: `Design.report()`, imports and comparisons, dictionary
+in and dictionary out, every problem with a stable `code`. This replaces the plan of 2026-12-19 to write the edit
+operations in Python, which would have been a second implementation. The newest edits have the form already, a function
+of a design and plain data (`takePinTable` in `pinTable.ts`, `setStatus` in `build.ts`, those of `bought.ts`), but none
+can be called by a name yet. Confirming a finding, recording a review and releasing a revision stay a person's.
 
 An MCP server on top of the commands comes later. Whether, how it is given out, and whether it works on files or on the
 open page is the user's decision.
@@ -114,8 +115,9 @@ In this order unless something asks for another:
 
 **What MOVE-IIIa still lacks** (for the team, not the tool): K03, K46 and K47 have no length. K47 lands six wires on a
 housing of four circuits. K25's assembly (305 mm) is longer than its run (170 mm). Eight coax wires have no gauge or
-colour. The pins of CDH's Gecko housings beyond K11 and K12, and the signals of most cables, are not given. The team's
-Altium harness documents hold them.
+colour. 25 of the 40 rows of its bill of materials lack a part number, a length or both. The pins of CDH's Gecko
+housings beyond K11 and K12, and the signals of most cables, are not given. The team's Altium harness documents hold
+them.
 
 **Not planned:** prices and distributor lookup, output for cutting machines, routing in 3D, writing to KiCad or Altium, and
 matching nets with a language model.
@@ -128,8 +130,10 @@ matching nets with a language model.
   `Design.report()`. There is no server and no account, and a design never leaves the machine.
 - **Designs stay YAML.** A native S-expression format was measured and is not worth a switch
   ([format-evaluation.md](format-evaluation.md)). The editor and the command line write the same text, one item a line.
-- **A newer format only where it is needed.** Boards make a file format 3, and shield ends, pin names or mates format 4,
-  because an older reader would silently lose them. Everything else is an optional field that older readers keep.
+- **A newer format only where it is needed.** Boards make a file format 3, shield ends, pin names or mates format 4, and
+  finished cables format 5, because an older reader would silently lose them, and would cut and crimp what is bought.
+  Everything else is an optional field that older readers keep. From 0.3.0 on a format that is not known is refused;
+  0.2.0 does not refuse one, which the changelog says.
 - **Unknown is shown as unknown.** A missing length, gauge, colour or resistance is named, never estimated in silence.
 
 ### Checks and releases
@@ -140,6 +144,9 @@ matching nets with a language model.
   and its drawings are drafts.
 - **Names are only hints.** Nets of one name on two boards are never joined by the name, and what a person declares about
   a pin goes before what its name suggests. A net is verified only when every rule could be decided.
+- **Wires between nets of different names are proposed by fixed rules only.** Each says that the names differ and which
+  rule it is, and one switch takes them out. What fits in more than one way is listed and none is chosen. A supply is
+  never matched with a ground, another voltage, or a supply whose name gives no voltage.
 - **One connectivity graph** (`system.py`) for the checks, the System view and the tests. The System view keeps only where
   it draws its boxes.
 - **Release is a record, not a signature.** The reviewer is a typed name, and a checksum shows that a file changed, not
@@ -150,6 +157,13 @@ matching nets with a language model.
 - **Terminals come from the connector's model, by the wire's gauge**, not from a library of their own. A pin takes one
   terminal however many wires share it, chosen for the thickest. So the bill of materials counts pins, and the table of
   wire ends counts ends.
+- **What is bought is said by a person.** The length of a finished cable is the one it is ordered in, never its run's, and
+  the checks compare the two. A connector with one pin becomes a soldered end only when someone ticks it. A row without a
+  part number says so and is no error.
+- **Build status is what has been done, not what is to be made.** It is in no check, not in the release and not in the
+  fingerprint, so a review stays valid while the harness is built.
+- **An importer joins nothing it is not sure of.** A wire end that an Altium wiring diagram does not place clearly stays
+  open, which is an error nobody can confirm, and a row of a pin table that could mean two things is not taken.
 - **A label's place is `where`, not `on`**, which YAML 1.1 reads as true. Files written by hand name wires by position, so
   a wire inserted above moves the labels below it; the editor writes ids.
 - **The formboard is made in the editor**, because only the editor has the routed shapes. Lengths run from the centre of a

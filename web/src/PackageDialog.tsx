@@ -4,15 +4,16 @@ import { type Manifest, SOURCE } from './package'
 
 const count = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
 
-/** What to make a manufacturing package with: the paper of the formboard, and an earlier design to list
- *  the changes against. `make` resolves to what went wrong, or to '' once the package is handed over. */
+/** What to make a manufacturing package with: the paper of the formboard and of the drawing, and an earlier
+ *  design to list the changes against. `make` resolves to what went wrong, or to '' once the package is handed over. */
 export function MakePackage({ name, draft, make, close }: { name: string; /** what stands in the way of making it for real, or '' */ draft: string
-  make: (paper: Paper, previous: File | null) => Promise<string>; close: () => void }) {
+  make: (options: { paper: Paper; drawingPaper: Paper; drawingSvg: boolean }, previous: File | null) => Promise<string>; close: () => void }) {
   const [paper, setPaper] = useState<Paper>('A4'), [previous, setPrevious] = useState<File | null>(null)
+  const [drawingPaper, setDrawingPaper] = useState<Paper>('A3'), [drawingSvg, setDrawingSvg] = useState(false)
   const [failed, setFailed] = useState(''), [making, setMaking] = useState(false), file = useRef<HTMLInputElement>(null)
   const go = async () => {
     setMaking(true); setFailed('')
-    setFailed(await make(paper, previous))
+    setFailed(await make({ paper, drawingPaper, drawingSvg }, previous))
     setMaking(false)
   }
   return <div className="modal-back" onClick={() => !making && close()}>
@@ -24,6 +25,9 @@ export function MakePackage({ name, draft, make, close }: { name: string; /** wh
         {draft && <p role="alert">The design is not ready to be made ({draft}). The package will be a draft: every page and every table in it says NOT FOR MANUFACTURE.</p>}
         <label className="line">Formboard paper
           <select value={paper} onChange={e => setPaper(e.target.value as Paper)}><option>A4</option><option>A3</option></select></label>
+        <label className="line">Drawing paper
+          <select value={drawingPaper} onChange={e => setDrawingPaper(e.target.value as Paper)}><option>A3</option><option>A4</option></select></label>
+        <label className="line"><input type="checkbox" checked={drawingSvg} onChange={e => setDrawingSvg(e.target.checked)} />Each sheet of the drawing as an SVG file too</label>
         <div className="line">Changes against
           <button onClick={() => file.current?.click()}>{previous ? 'Another file…' : 'An earlier design…'}</button>
           {previous ? <><strong>{previous.name}</strong><button onClick={() => setPrevious(null)}>Remove</button></> : <span className="muted">none: the package lists no changes</span>}

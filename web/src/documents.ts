@@ -1,5 +1,6 @@
 import { type Doc, type Interface, type Report, pinsOf, styleOf } from './doc'
 import { textWidth } from './pdf'
+import { finishedAt } from './bought'
 import { wireEnds } from './tables'
 import type { Difference, Value } from './releases'
 
@@ -109,6 +110,11 @@ export function icd(doc: Doc, report: Report, made: string, draft: string): stri
   const netOf = (p: Record<string, unknown> | null | undefined) => (!p ? '' : p.net ? String(p.net) : p.nc ? 'not connected'
     : Array.isArray(p.nets) ? `${p.nets.join(' or ')} (its files disagree)` : 'no net')
   const sections: Section[] = []
+  /** The cable bought ready-made a connector comes on, by the number that is ordered. */
+  const comesOn = (id: string, prebuilt?: boolean) => {
+    const f = finishedAt(doc, id)[0], order = [f?.maker, f?.part].filter(Boolean).join(', ')
+    return f ? ` (comes on finished cable ${f.id}${order ? `: ${order}` : ''})` : prebuilt ? ' (comes on a finished cable assembly)' : ''
+  }
   for (const c of doc.connectors) {
     const style = styleOf(doc, c), link = g.connectors.find(x => x.id === c.id), on = boards.find(b => link?.interface && b.iface.id === link.interface)
     const rows: string[][] = []
@@ -131,7 +137,7 @@ export function icd(doc: Doc, report: Report, made: string, draft: string): stri
     const mated = (doc.mates ?? []).filter(m => !m.pins && (m.from === c.id || m.to === c.id)).map(m => (m.from === c.id ? m.to : m.from))
     sections.push({
       title: c.id + (c.label ? `  ·  ${c.label}` : ''),
-      about: [`Housing: ${[style?.maker, style?.part, style?.model ?? c.model].filter(Boolean).join(', ') || 'not given'}${style?.prebuilt ? ' (comes on a finished cable assembly)' : ''}.`,
+      about: [`Housing: ${[style?.maker, style?.part, style?.model ?? c.model].filter(Boolean).join(', ') || 'not given'}${comesOn(c.id, style?.prebuilt)}.`,
         on ? `Meets ${on.iface.ref ?? on.iface.id} on ${on.d.name ?? on.d.id}${what(on.iface) ? ` (${what(on.iface)})` : ''}.` : '',
         mated.length ? `Mated with ${mated.join(', ')} as a whole: which pin meets which is not given.` : ''],
       cols: [{ head: 'PIN', share: 28, mono: true }, ...(on ? [{ head: 'BOARD PIN', share: 16, mono: true }, { head: 'BOARD NET', share: 30, mono: true }] : []),

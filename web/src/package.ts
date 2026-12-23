@@ -1,6 +1,7 @@
 import type { Doc, Report } from './doc'
 import { version } from '../package.json'
 import { type Changes, type Named, changesPaper, icd, named } from './documents'
+import { type DrawingOptions, type DrawingSheet, type PastRelease, isDraft, sheetFiles } from './drawingSheets'
 import { type Paper, board, sheet, tiling } from './formboard'
 import { pdf } from './pdf'
 import type { ReleaseMark } from './releases'
@@ -62,7 +63,8 @@ export async function sha256(data: Uint8Array): Promise<string> {
 /** What a package is made with besides the design: made from the same frozen design, or chosen. */
 export interface Given {
   /** the paper the formboard is cut into; A4 if not chosen */ paper: Paper
-  /** the engine's drawing of the design, as SVG */ drawing?: string
+  /** the engine's drawing of the design, sheet by sheet */ drawing?: DrawingSheet[]
+  /** each sheet of the drawing as an SVG file too, beside the PDF */ drawingSvg?: boolean
   /** what the design changes against an earlier one, by the engine */ changes?: Changes
 }
 /** A note for the manifest. */
@@ -107,11 +109,13 @@ export const MAKERS: Maker[] = [
     return [await paperFile('Formboard', sheets, `The layout at full size on ${sheets.length} ${paper} sheet${sheets.length === 1 ? '' : 's'}. Print at 100 % and measure the 100 mm scale before use.`,
       frozen, draft, note, { shared: { board: made.body } })]
   },
-  async (frozen, draft, { drawing }, note) => {
-    if (!drawing) { note('There is no assembly drawing: it was not made with this package.'); return [] }
-    // the engine stamps the drawing of a design that may not be made
-    if (draft && !drawing.includes(DRAFT_COLUMN)) throw new Error('The drawing does not say that the design is a draft.')
-    return [await paperFile('Drawing', [drawing], 'The assembly drawing: runs with their dimensions, cavities, notes. Not to scale.', frozen, draft, note, { stamp: '' })]
+  async (frozen, draft, { drawing, drawingSvg }, note) => {
+    if (!drawing?.length) { note('There is no assembly drawing: it was not made with this package.'); return [] }
+    // the engine stamps every sheet of a design that may not be made
+    if (draft && !isDraft(drawing)) throw new Error('The drawing does not say that the design is a draft.')
+    const about = `The assembly drawing on ${drawing.length} sheet${drawing.length === 1 ? '' : 's'}: runs with their dimensions, pins, tables, notes, revisions. Not to scale.`
+    return [await paperFile('Drawing', drawing.map(s => s.svg), about, frozen, draft, note, { stamp: '' }),
+      ...(drawingSvg ? sheetFiles(`Drawing${draft ? '-draft' : ''}`, drawing).map((f, i) => textFile(f.name, f.text, `Sheet ${i + 1} of the assembly drawing, to edit or place in another document.`)) : [])]
   },
   async (frozen, draft, _given, note) => {
     const { doc, report, at } = frozen
@@ -153,16 +157,27 @@ export async function buildPackage(frozen: Frozen, makers: Maker[] = MAKERS, giv
 
 /** What the engine makes for a package from a design given to it (`useEngine` in store.ts). */
 export interface PackageEngine {
-  /** the assembly drawing, dated */ draw: (doc: Doc, date?: string) => Promise<string>
+  /** the assembly drawing, on sheets of paper */ sheets: (doc: Doc, options?: DrawingOptions) => Promise<DrawingSheet[]>
   /** what the second design changes against the first */ changes: (before: Doc, after: Doc) => Promise<Changes>
 }
 
+/** What a package may be made with. */
+export interface PackageOptions {
+  /** of the formboard */ paper?: Paper
+  /** an earlier design to list the changes against */ previous?: Doc
+  drawingPaper?: Paper; drawingSvg?: boolean
+  /** those kept in this browser, for the drawing's table of revisions */ releases?: PastRelease[]
+}
 /** The whole package of a frozen design: the one way to make one, from the Export menu or for a release.
- *  `previous` is an earlier design to list the changes against. Throws, and makes nothing, if any output
- *  fails. */
-export async function makePackage(frozen: Frozen, engine: PackageEngine, { paper = 'A4', previous }: { paper?: Paper; previous?: Doc } = {}): Promise<Package> {
-  const [drawing, changes] = await Promise.all([engine.draw(frozen.doc, frozen.at.slice(0, 10)), previous && engine.changes(previous, frozen.doc)])
-  return buildPackage(frozen, MAKERS, { paper, drawing, changes })
+ *  Throws, and makes nothing, if any output fails. */
+export async function makePackage(frozen: Frozen, engine: PackageEngine, { paper = 'A4', previous, drawingPaper = 'A3', drawingSvg, releases = [] }: PackageOptions = {}): Promise<Package> {
+  const { doc, at, release: r } = frozen
+  // the release this is the package of is not kept yet, but its drawing is of the revision released
+  const mine: PastRelease[] = r ? [{ name: doc.name, revision: String(doc.meta?.revision ?? ''), released: at, by: r.review.by, why: r.review.why,
+    fingerprint: r.fingerprint, ...(r.parent ? { parent: r.parent } : {}) }] : []
+  const [drawing, changes] = await Promise.all([engine.sheets(doc, { date: at.slice(0, 10), paper: drawingPaper, releases: [...mine, ...releases] }),
+    previous && engine.changes(previous, doc)])
+  return buildPackage(frozen, MAKERS, { paper, drawing, drawingSvg, changes })
 }
 
 /** A package read back: what is wrong with it (nothing, when it is complete and unchanged), and its design. */

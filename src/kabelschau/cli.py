@@ -233,7 +233,10 @@ def _cmd_ends(args) -> int:
 
 def _cmd_draw(args) -> int:
     import datetime
-    from .drawing import draw
+    from .drawing import draw, sheets
+    if not args.out and not args.sheets:
+        print("Say where to write it: -o for one SVG file, --sheets for a folder with a file for each sheet.", file=sys.stderr)
+        return 2
     d = Design(_read(args.design, _V2))
     if not args.draft and not _released(d, "drawing"):
         print("Write a draft with --draft: it is stamped NOT FOR MANUFACTURE.", file=sys.stderr)
@@ -241,8 +244,18 @@ def _cmd_draw(args) -> int:
     for issue in d.errors:
         print(issue, file=sys.stderr)
     date = "" if args.no_date else datetime.date.today().isoformat()
-    _write_text(Path(args.out), draw(d, date))
-    print("wrote %s (%d error(s), %d warning(s) in the design)" % (args.out, len(d.errors), len(d.warnings)))
+    if args.sheets:
+        folder = Path(args.sheets)
+        if folder.exists() and any(folder.iterdir()):               # a sheet left from before would pass for one of these
+            raise ValueError("Choose an empty folder for the sheets.")
+        folder.mkdir(parents=True, exist_ok=True)
+        got, stem = sheets(d, date, args.paper), "drawing-%s%s" % (args.paper, "" if d.release()["formal"] else "-draft")
+        for g in got:
+            _write_text(folder / ("%s-%s.svg" % (stem, str(g["sheet"]).zfill(max(2, len(str(len(got))))))), g["svg"])
+        print("wrote %d %s sheet(s) to %s" % (len(got), args.paper, args.sheets))
+    if args.out:
+        _write_text(Path(args.out), draw(d, date, args.paper))
+        print("wrote %s (%d error(s), %d warning(s) in the design)" % (args.out, len(d.errors), len(d.warnings)))
     return 0
 
 
@@ -372,7 +385,9 @@ def main(argv: list[str] | None = None) -> int:
 
     g = sub.add_parser("draw", help="manufacturing drawing (SVG) of a branching design")
     g.add_argument("design", help="design YAML file")
-    g.add_argument("-o", "--out", required=True, help="SVG file to write")
+    g.add_argument("-o", "--out", help="SVG file to write, all sheets in it one below the other")
+    g.add_argument("--sheets", metavar="FOLDER", help="write each sheet as an SVG file of its own into this folder")
+    g.add_argument("--paper", choices=("A3", "A4"), default="A3", help="paper of the sheets, landscape (default: A3)")
     g.add_argument("--no-date", action="store_true", help="leave today's date off the sheet")
     g.add_argument("--draft", action="store_true", help="write it even if the design is not ready to be made, "
                                                         "stamped NOT FOR MANUFACTURE")

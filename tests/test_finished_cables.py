@@ -222,7 +222,7 @@ def test_each_wire_is_classed_once_and_every_table_goes_by_it():
     assert d.prebuilt_wires() == ["W1", "W2"] and [w["id"] for w in d.loose_wires()] == ["W5"]
     assert [(r["cable"], r["wires"]) for r in d.cut_cables()] == [("K", ["W3", "W4"])]
     assert [r["refs"] for r in d.bom() if r["kind"] in ("cable", "wire")] == [["K"], ["W5"]]
-    assert ">W5</text>" in draw(d).split("CUT LIST")[1] and ">W1</text>" not in draw(d).split("CUT LIST")[1]
+    assert ">W5</text>" in draw(d).split(">CUT LIST<")[1] and ">W1</text>" not in draw(d).split(">CUT LIST<")[1]
 
 
 def test_move_iiia_k25_as_the_cable_that_was_ordered():

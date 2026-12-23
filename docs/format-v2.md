@@ -343,6 +343,67 @@ takes a range (`terminal-diameter-unknown`); a label placed past the end of its 
 another way is as short or a length on the way is missing (`ambiguous-route`). That happens only
 where runs form a loop, or two runs join the same ends; give the wire a `via`.
 
+### What a problem says
+
+`Design.report()["issues"]` lists every problem, none merged or left out. Beside its `level`, `code`, `where` and
+`message`, and what a finding of the rules adds, a problem says:
+
+* `blocks`: whether it keeps the design from being made. Always there.
+* `needs`: what a person has to give, a list of `{kind, id, field}`. Only where something is missing or has to be
+  given otherwise.
+* `cause`: a name shared by all problems that come of one lack. There exactly where `needs` is.
+
+```json
+{"level": "warning", "code": "terminal-needs-gauge", "where": "fc-J1.2", "message": "...", "blocks": false,
+ "cause": "wire-size:W1", "needs": [{"kind": "wire", "id": "W2", "field": "awg"}]}
+```
+
+An interface may rely on this:
+
+* **Problems of one `cause` are one question.** A new harness of four wires between two boards has nine problems: at
+  each of eight pins the terminal waits for the gauge, and four wires have neither gauge nor colour. All nine have the
+  cause `wire-size:W1`, as the ninth needs what each of the others does. What the group needs is all `needs` of its
+  problems together, each once.
+* **What one cause needs, no other does.** So two groups never ask for the same field of the same item.
+* The name is for telling causes apart. It is made of the first thing the group needs, so it is the same each time
+  a design is checked and changes when that is given. Do not take it apart: `needs` says what is needed.
+* A confirmed finding is no problem, but it still holds the others of its cause together.
+* `kind` is the section of the format in the singular, and `id` and `field` are as written there:
+
+  | `kind` | `field` |
+  |---|---|
+  | `wire` | `awg`, `mm2`, `color`, `od_mm`, `from_terminal`, `to_terminal`, `from`, `to`, `via`, `cable`, `extra_mm`, `min_bend_mm` |
+  | `segment` | `length_mm`, `between` |
+  | `connector` | `style` |
+  | `style` | `mates`, `terminals` |
+  | `cable` | `shield`, `shield_ends`, `min_bend_mm` |
+  | `finished_cable` | `part`, `length_mm` |
+  | `interface` | `part`, `pins` |
+  | `binding` | `pins`; its `id` is the interface |
+  | `mate` | `pins`; its `id` is the two connectors, `J1-J2` |
+  | `pin` | `volts`, `pull_up`; its `id` is the pin, `J1.3` |
+  | `splice` | `at` |
+  | `label` | `text`, `where` |
+  | `part` | `item` |
+  | `confirmation` | `rule`, `fingerprint`, `by`, `why`: for a person to sign |
+  | `review` | `by`, `why`, `fingerprint`, `rules`: for a person to sign |
+  | `parent` | `revision`, `source_sha256` |
+  | `design` | `kabelschau`, the version at the top of the file |
+
+  An item that lacks its id has the `field` `id` and is itself named `""`; a part and a confirmation, which have none, are
+  named by their place, `parts[0]`. There can be more kinds and fields later: show a problem whose need you do not know
+  without a way to the field.
+* A need names the usual field, and another may do as well. For `awg` that is `mm2` or, for the terminal alone, the
+  terminal's name; `mm2` is named where the size is written so. For `od_mm` it is the name of the terminal.
+* The field may hold a value already: one that cannot be read, or one that does not fit, such as a gauge no terminal of
+  the housing takes.
+* A problem without `needs` is a contradiction or a mistake: its message says what is wrong, and `where` and `refs` lead to
+  it.
+* **A design may be made exactly if no problem `blocks`**: that is `release.formal`. An error in the design blocks, and so
+  does a finding until it is settled or, where it can be, confirmed. A warning does not. For a release a design also has to
+  have a revision of its own and a review that holds. Those are no problems: `release.needs` says them
+  (see [Reviewed, released, and the next revision](#reviewed-released-and-the-next-revision)).
+
 ## Converting a point-to-point cable list
 
 `kabelschau convert cables.yaml -o design.yaml` creates one segment per cable. Each conductor

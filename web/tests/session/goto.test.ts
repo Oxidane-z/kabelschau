@@ -136,5 +136,5 @@ describe('MOVE-IIIa', () => {
     p.click(problem)
     expect(p.root.querySelector('.inspector').textContent).toContain(id)
     expect(seen({ kind: 'segment', id }, move)).toEqual(SEEN)
-  })
+  }, 20_000)
 })

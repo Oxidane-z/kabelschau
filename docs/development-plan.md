@@ -60,7 +60,7 @@ for each wave, and each is merged with the user's yes. The layers and the rules 
   to go to something, problems that name their cause and what would fix them, one specification of the report, and how
   long a check takes in the browser. With them the board wizard asks for gauge and colour, the System view is less
   crowded, and labels are no longer cut without a sign.
-- **Wave 2: what a person sees.** A first page that starts from boards, gauge and colour for many wires at once, problems
+- **Wave 2: what a person sees** (done, 2026-12-23). A first page that starts from boards, gauge and colour for many wires at once, problems
   grouped by cause that lead to the field, a search for connectors, wires and nets, fewer tabs, narrow windows, plain
   words, keyboard and screen reader, and the Python modules without import cycles.
 - **Wave 3: keep it so.** Every action of the interface goes through a command, and the whole is tried as a new user and

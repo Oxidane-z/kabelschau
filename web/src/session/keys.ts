@@ -129,5 +129,9 @@ export const HELP: [by: (string | { keys: string[]; as?: string })[], does: stri
   [[{ keys: ['mod+z', 'mod+shift+z'] }], 'undo / redo'],
   [[{ keys: ['mod+s'] }, { keys: ['mod+o'] }], 'save · open'],
   [[{ keys: ['c'] }, { keys: ['l'] }, { keys: ['t'] }, { keys: ['?'] }], 'parts · harnesses · pin tables · this list'],
+  // on the canvas by keyboard alone (canvas/Keyboard.ts)
+  [['Tab to the canvas, then ↓ ↑ → ←'], 'go from thing to thing while nothing is selected; with Ctrl always'],
+  [['Enter', 'Esc'], 'open it in the inspector · come back'],
+  [['S', 'Shift+S', 'Shift+F10'], 'select it · take it together with others · its menu'],
 ]
 export const by = (how: typeof HELP[number][0]): string => how.map(x => (typeof x === 'string' ? x : x.as ?? x.keys.map(written).join(' / '))).join(' · ')

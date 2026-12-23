@@ -1,0 +1,32 @@
+.canvas { cursor: default; }
+.canvas.tool-hand { cursor: grab; }
+.canvas.tool-hand .conn, .canvas.tool-hand .node, .canvas.tool-hand .seg, .canvas.tool-hand .wire, .canvas.tool-hand .pin-dot { cursor: grab; }
+.canvas.panning, .canvas.panning * { cursor: grabbing !important; }
+.marquee { fill: rgba(12, 156, 142, .08); stroke: var(--accent); stroke-width: 1; stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; pointer-events: none; }
+
+/* the handle a harness run is dragged out of: it appears when the pointer is on its connector or node */
+.handle { opacity: 0; cursor: crosshair; transition: opacity .12s; }
+.handle circle { fill: var(--accent); stroke: var(--card); stroke-width: 1.5; }
+.handle path { stroke: var(--inv); stroke-width: 1.8; stroke-linecap: round; fill: none; pointer-events: none; }
+.conn:hover .handle, .node:hover .handle, .conn.selected .handle, .node.selected .handle, .canvas.running .handle { opacity: 1; }
+.handle:hover circle { r: 10.5px; }
+.canvas.running .conn, .canvas.running .node { cursor: crosshair; }
+/* what a run or a wire being dragged will join if let go now */
+.conn.target .conn-halo { fill: rgba(12, 156, 142, .14); stroke: var(--accent); stroke-width: 2; }
+.node.target .node-hit { fill: rgba(12, 156, 142, .22); stroke: var(--accent); stroke-width: 2; }
+.node.target .node-dot { stroke: var(--accent); stroke-width: 3; }
+.pin-dot.target .pin-face { stroke: var(--accent); stroke-width: 3.2; r: 9px; fill: var(--accent-soft); }
+.pin.target .pin-bg { fill: var(--accent-soft); }
+.splice.target rect { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 2.5; }
+.rubber.snapped { opacity: .9; stroke-dasharray: none; }
+.rubber.segment { stroke: var(--accent); stroke-width: 5; opacity: .45; stroke-dasharray: 2 9; }
+
+.welcome { position: absolute; left: 50%; top: 48%; transform: translate(-50%, -50%); width: min(420px, 95%); padding: 12px;
+  text-align: center; pointer-events: none; background: radial-gradient(ellipse, var(--bg) 42%, transparent 72%); }
+.welcome .example { width: min(250px, 85%); color: var(--ink); }
+.welcome h2 { margin: 12px 0 6px; font-size: 26px; font-weight: 650; letter-spacing: -.04em; }
+.welcome p { margin: 0 auto; max-width: 280px; color: var(--muted); font-size: 14px; }
+.welcome .row { justify-content: center; margin: 22px 0 0; gap: 10px; }
+.welcome button { pointer-events: auto; padding: 9px 14px; }
+.wire.preview .wire-case { stroke: transparent; }
+.wire.preview .wire-core { stroke-dasharray: 6 6; stroke: var(--muted); }

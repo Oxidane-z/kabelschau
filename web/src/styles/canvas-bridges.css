@@ -1,0 +1,5 @@
+/* one run lying over another: what is beneath is shaded, and the upper run has ground of its own */
+.bridges { pointer-events: none; }
+.bridges path { fill: none; }
+.bridge-shade { stroke: #000; opacity: .3; stroke-linecap: butt; filter: blur(2.5px); }
+.bridge-bed { stroke: var(--bg); stroke-linecap: butt; }

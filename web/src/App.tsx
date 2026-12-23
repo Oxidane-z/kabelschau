@@ -30,7 +30,7 @@ import { PART_MIME, type Part, Parts } from './Parts'
 import { BUILTIN, fromBuiltin, loadLibrary, refreshBuiltins, saveLibrary, withStyle } from './shelf'
 import {
   type Align, type Doc, type Pos, type Report, type Sel, type Style, PANEL_HEAD, PANEL_W, ROW, addConnector, addSegment, asFile, mapPins, mappingsFor, addNode, addSplice, align, bodySize, duplicate,
-  emptyDoc, addLabel, exitOf, footprint, housings, segPath, moveBy, remove, removeMany, rotate, normalize, connectedGroups, pinConnector, packComponents,
+  emptyDoc, addLabel, exitOf, footprint, housings, segPath, moveBy, remove, removeMany, normalize, connectedGroups, pinConnector, packComponents,
 } from './doc'
 import { type Paper, formboard } from './formboard'
 import { placeOf } from './loose'
@@ -39,6 +39,7 @@ import { STAMP, drawingFiles, isDraft, printPage } from './drawingSheets'
 import { type Checked, MakePackage, PackageCheck } from './PackageDialog'
 import { TABLES, type Table, csv, csvText } from './tables'
 import { draftWords, refusal } from './release'
+import { runner } from './session/run'
 import { archiveFiles, download, forEngine, isBlank, projectStem, slug, toYaml, useDocStore, useEngine } from './store'
 import { zip } from './zip'
 
@@ -227,6 +228,7 @@ export function App() {
   const file = useRef<HTMLInputElement>(null)
 
   const say = (msg: string) => setToast(msg)
+  const run = runner(store, { say, select: setSel }, { released: viewing?.info.revision })
 
   /** Connector models to look for a board connector's mating housing in: your own first, then the
    *  built-in ones, without their pictures. */
@@ -424,8 +426,8 @@ export function App() {
       const ids = group.includes(id) && group.length > 1 ? group : [id]
       if (ids.length === 1) setSel({ kind: isConn ? 'connector' : 'node', id })
       if (ids.length === 1 && isConn) {
-        items.push({ label: 'Rotate clockwise', keys: 'R', run: () => store.commit(rotate(doc, id)) })
-        items.push({ label: 'Rotate anticlockwise', keys: 'Shift+R', run: () => store.commit(rotate(doc, id, true)) })
+        items.push({ label: 'Rotate clockwise', keys: 'R', run: () => run('connector.rotate', { id }) })
+        items.push({ label: 'Rotate anticlockwise', keys: 'Shift+R', run: () => run('connector.rotate', { id, back: true }) })
       }
       if (ids.length === 1) items.push({ label: 'Add splice here', run: () => { const [d, sid] = addSplice(doc, id); store.commit(d); setSel({ kind: 'splice', id: sid }) } })
       items.push({ label: ids.length > 1 ? `Duplicate ${ids.length} items` : 'Duplicate', keys: 'Ctrl+D', run: () => dup(ids) })
@@ -525,7 +527,7 @@ export function App() {
         store.commit(moveBy(doc, group, dx, dy))
       }
       else if (e.key === ' ') { e.preventDefault(); setPanKey(true) }
-      else if (key === 'r' && sel?.kind === 'connector') store.commit(rotate(doc, sel.id, e.shiftKey))
+      else if (key === 'r' && sel?.kind === 'connector') run('connector.rotate', { id: sel.id, back: e.shiftKey })
       else if (key === 'v') { setTrueLength(false); setTool('select') }
       else if (key === 'h') setTool('hand')
       else if (key === 'f') e.shiftKey ? focusGroup() : fit()
@@ -1005,7 +1007,7 @@ export function App() {
           <button className="ghost icon-only" onClick={toggleInspector} title="Hide inspector (I)" aria-label="Hide inspector"><Icon name="close" size={16}/></button>
         </div>
         <fieldset className="plain" disabled={!!viewing}>
-        <Inspector key={store.current + (sel ? sel.kind + sel.id : 'design')} doc={doc} sel={sel} multi={multi} report={engine.report} commit={store.commit} setSel={setSel} say={say}
+        <Inspector key={store.current + (sel ? sel.kind + sel.id : 'design')} doc={doc} sel={sel} multi={multi} report={engine.report} run={run} commit={store.commit} setSel={setSel} say={say}
                    onAlign={lineUp} onDuplicate={() => dup()} onDelete={deleteSel} />
         </fieldset>
       </div>}

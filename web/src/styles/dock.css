@@ -1,0 +1,40 @@
+/* dock: a row of tabs that opens into a sheet */
+.bottom { position: absolute; z-index: 3; inset: auto var(--inspector) 0 calc(var(--rail) + var(--parts)); background: var(--card);
+  border-top: 1px solid var(--line); display: flex; flex-direction: column-reverse; height: var(--dock); }
+.bottom.open { height: min(295px, 44%); box-shadow: 0 -6px 24px rgba(var(--tint), .08); }
+.bottom nav { display: flex; align-items: center; gap: 4px; padding: 0 8px; flex: none; height: calc(var(--dock) - 1px); }
+.bottom nav button { display: flex; align-items: center; gap: 7px; padding: 6px 9px; font-weight: 500; font-size: 12px; border: 0; background: none; }
+.bottom nav button.on { background: var(--accent-soft); color: var(--accent); }
+/* between two open sidebars the tabs need the room of their icons; narrower still, they scroll and the status stays */
+.bottom { container: dock / inline-size; }
+.bottom nav { overflow-x: auto; scrollbar-width: thin; }
+.bottom nav button { flex: none; white-space: nowrap; }
+@container dock (max-width: 1000px) { .bottom nav button svg { display: none; } .bottom nav button { padding: 6px 7px; gap: 5px; } .bottom nav { gap: 1px; } }
+.bottom nav b { font: 11px var(--mono); background: var(--soft); border-radius: 5px; padding: 1px 4px; }
+.dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--danger); margin-left: 6px; }
+.engine { margin-left: auto; padding: 0 10px 0 16px; color: var(--muted); font-size: 11px; position: sticky; right: 0; background: var(--card); white-space: nowrap; }
+.engine::before { content: ''; display: inline-block; vertical-align: 1px; background: var(--muted); width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; }
+.engine.ready::before { background: var(--accent); }
+.engine.failed { color: var(--danger); }
+.engine.failed::before { background: currentColor; }
+.bottom-body { overflow: auto; flex: 1; min-height: 0; border-bottom: 1px solid var(--line); }
+.issues { list-style: none; margin: 0; padding: 0; }
+.issues li { padding: 6px 14px; border-bottom: 1px solid var(--soft); cursor: pointer; display: flex; gap: 8px; align-items: baseline; }
+.issues li:hover, tbody tr:hover { background: var(--soft); }
+.issues li.error b { color: var(--danger); }
+.issues li.warning b { color: var(--hot); }
+.issues li.confirmed b { color: var(--accent); }
+.issues li button.small { font-size: 11px; padding: 1px 8px; margin-left: 6px; }
+.issues form.confirm { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
+.issues form.confirm input { font: inherit; font-size: 12px; padding: 2px 6px; min-width: 160px; }
+.issues form.confirm input + input { flex: 1; }
+.bottom-body td form.confirm { display: flex; gap: 6px; }
+.bottom-body td .small { font-size: 11px; padding: 1px 8px; }
+.bottom-body td .doubt, .assembly .doubt { color: var(--hot); }
+p.release { margin: 0; padding: 6px 14px; color: var(--danger); font-weight: 600; border-bottom: 1px solid var(--soft); }
+code { background: var(--soft); padding: 0 5px; border-radius: 4px; font-family: var(--mono); font-size: 12px; }
+table { border-collapse: collapse; width: 100%; }
+th, td { text-align: left; padding: 5px 14px; border-bottom: 1px solid var(--soft); white-space: nowrap; }
+th { position: sticky; top: 0; background: var(--card); color: var(--muted); font-weight: 600; font-size: 11px; }
+tbody tr { cursor: pointer; }
+td.warn { color: var(--hot); }

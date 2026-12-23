@@ -1,6 +1,7 @@
 import { Fragment, useState } from 'react'
 import { type Doc, type Report, type Sel, type Wire, matedPins, patchCable, patchWire, pinKey } from './doc'
 import { type Figures, type Load, type Need, FIGURES, addLoad, coreOf, legOf, patchLoad, removeLoad, shareFigures, sizeOf } from './calc'
+import { looseEnd } from './loose'
 import { Field, num } from './Panels'
 
 // The inputs of the harness calculations, and the tab that shows what the engine makes of them. A value
@@ -38,11 +39,12 @@ export function CableFigures({ doc, id, commit }: { doc: Doc; id: string; commit
   </>
 }
 
-/** The pins that can carry a current: those with a wire, or mated pin to pin. */
+/** Where a current can come in or go out: the pins with a wire, or mated pin to pin, and the loose ends,
+ *  as of a wire soldered to a cell. */
 function wiredPins(doc: Doc): { key: string; signal: string }[] {
   const found = new Map<string, string>()
   for (const w of doc.wires) for (const end of [w.from, w.to]) {
-    if (!end.includes('.')) continue
+    if (!end.includes('.') && !looseEnd(doc, end)) continue
     const k = pinKey(doc, end)
     found.set(k, found.get(k) || w.signal || '')
   }

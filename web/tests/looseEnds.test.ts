@@ -120,6 +120,15 @@ describe('a loose end goes', () => {
   })
 })
 
+it('a load at a loose end goes with it: to the pin its wire is joined to, or away with the wire', () => {
+  const loads = [{ id: 'LD1', supply: ['LE1', 'J1.1'], return: ['J1.2', 'J2.1'], amps: 1 }, { id: 'LD2', supply: ['J1.2', 'J2.1'], return: ['J2.2', 'J1.3'] }]
+  const d: Doc = { ...read(), loads }
+  expect(joinEnd(d, 'LE1', 'J2.3')![0].loads).toEqual([{ ...loads[0], supply: ['J2.3', 'J1.1'] }, loads[1]])
+  expect(remove(d, { kind: 'loose', id: 'LE1' }).loads).toEqual([loads[1]])
+  expect(remove(d, { kind: 'wire', id: 'W1' }).loads).toEqual([loads[1]])
+  expect(remove(d, { kind: 'wire', id: 'W3' }).loads).toEqual(loads)               // control: no loose end of its own
+})
+
 it('a cleared field of a loose end is left out of the file, not written empty', () => {
   const d = patchLoose(read(), 'LE1', { finish: undefined, strip_mm: undefined })
   expect(d.loose_ends![0]).toEqual({ id: 'LE1', at: 'B1', x_note: 'kept' })

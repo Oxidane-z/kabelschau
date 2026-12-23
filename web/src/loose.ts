@@ -54,7 +54,10 @@ export function joinEnd(doc: Doc, loose: string, to: string): [Doc, string] | nu
   if (!w || w.from === to || w.to === to) return null
   const { loose_ends: ends, ...rest } = doc, left = ends!.filter(e => e.id !== loose)
   const wires = doc.wires.map(x => (x.id === w.id ? { ...x, [x.from === loose ? 'from' : 'to']: to } : x))
-  const joined: Doc = { ...rest, wires, ...(left.length ? { loose_ends: left } : {}) }
+  // a load at the loose end goes with the wire: its current now comes and goes at that pin
+  const moved = (leg: unknown) => Array.isArray(leg) ? leg.map(p => (p === loose ? to : p)) : leg as string[]
+  const loads = doc.loads?.map(l => ({ ...l, supply: moved(l.supply), return: moved(l.return) }))
+  const joined: Doc = { ...rest, wires, ...(left.length ? { loose_ends: left } : {}), ...(loads ? { loads } : {}) }
   const from = looseEnd(doc, loose)!.at, onto = pinConnector(to)
   const bare = onto && onto !== from && !doc.topology.segments.some(s => s.between.includes(onto))
   return [bare ? addSegment(joined, from, onto)[0] : joined, w.id]

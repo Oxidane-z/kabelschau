@@ -1,7 +1,7 @@
 import FIELDS from '../../src/kabelschau/fields.json'
 import { type Bounds, type Pose, BEND, LANE, distances, port, resample, route } from './routing'
 import { type SystemGraph, type SystemView, readView } from './system'
-import { type Calculations, type Figures, type Load, pruneLoads } from './calc'
+import { type Calculations, type Figures, type Load, dropLoads, pruneLoads } from './calc'
 
 // The design document (format 2, see docs/format-v2.md; format 3 when it records the boards it plugs
 // into) and the pure edits the editor makes to it. Every edit returns a new Doc; nothing here mutates its input.
@@ -1327,14 +1327,15 @@ function pruneBindings(doc: Doc): Doc {
   return { ...next, kabelschau: formatOf(next) }
 }
 
-/** Without the loose ends of the wires (and shields) that have just gone from `was`: one says how that
- *  wire ends, and nothing without it. One no wire was on is not touched. */
+/** Without the loose ends of the wires (and shields) that have just gone from `was`, nor the loads at
+ *  them: one says how that wire ends, and nothing without it. One no wire was on is not touched. */
 export function pruneLoose(was: Doc, doc: Doc): Doc {
-  if (!doc.loose_ends) return doc
+  if (!was.loose_ends || !doc.loose_ends) return doc
   const used = (d: Doc) => new Set([...d.wires.flatMap(w => [w.from, w.to]), ...(d.cables ?? []).flatMap(c => (c.shield_ends ?? []).map(e => String(e.to ?? '')))])
   const before = used(was), after = used(doc), left = doc.loose_ends.filter(e => after.has(e.id) || !before.has(e.id))
-  if (left.length && left.length === doc.loose_ends.length) return doc
-  const { loose_ends: _, ...rest } = doc
+  if (left.length === was.loose_ends.length) return doc
+  const gone = was.loose_ends.map(e => e.id).filter(id => !left.some(e => e.id === id))
+  const { loose_ends: _, ...rest } = dropLoads(doc, gone)
   return left.length ? { ...rest, loose_ends: left } : rest
 }
 

@@ -268,6 +268,49 @@ def test_the_soldered_ends_of_a_real_harness_fit_with_no_other_concept():
     assert (row["wire"], row["kind"], row["finish"], row["goes_to"], row["terminal"]) == ("K24-1", "loose", "soldered", "Battery cells", "")
 
 
+def battery(contact_ohm=None, **more):
+    """Two wires of 1 m soldered to a cell, plugged into a load of 2 A at J1: 0.02 ohm/m each."""
+    given = {} if contact_ohm is None else {"contact_ohm": contact_ohm}
+    doc = {"kabelschau": 2, "name": "battery", "connectors": [{"id": "J1", "pincount": 2}],
+           "topology": {"nodes": [{"id": "CELL"}], "segments": [{"id": "S1", "between": ["CELL", "J1"], "length_mm": 1000,
+                                                                 "network": "Power"}]},
+           "loose_ends": [{"id": "CELL-P", "at": "CELL", "finish": "soldered", "goes_to": "cell 1 +"},
+                          {"id": "CELL-N", "at": "CELL", "finish": "soldered", "goes_to": "cell 1 -"}],
+           "wires": [{"id": "W1", "from": "CELL-P", "to": "J1.1", "awg": 20, "color": "RD", "ohm_per_m": 0.02},
+                     {"id": "W2", "from": "J1.2", "to": "CELL-N", "awg": 20, "color": "BK", "ohm_per_m": 0.02}],
+           "loads": [dict({"id": "LD1", "supply": ["CELL-P", "J1.1"], "return": ["J1.2", "CELL-N"], "amps": 2}, **given)]}
+    return dict(doc, **more)
+
+
+def test_a_current_may_come_in_at_a_soldered_end_which_is_no_connector_contact():
+    row, = Design(battery()).report()["calculations"]["loads"]
+    assert (row["state"], row["loop_ohm"], row["drop_v"], row["loss_w"]) == ("known", 0.04, 0.08, 0.16)
+    assert [c["at"] for c in row["contacts"]] == ["J1.1", "J1.2"]
+    assert any("CELL-P" in a and "CELL-N" in a and "no resistance" in a for a in row["assumes"])
+    # a contact's resistance counts at the two pins, and not where the wires are soldered
+    assert Design(battery(contact_ohm=0.005)).report()["calculations"]["loads"][0]["loop_ohm"] == 0.05
+
+
+def test_what_a_loose_end_on_the_way_draws_is_asked_for_and_not_taken_as_nothing():
+    doc = battery()
+    doc["loose_ends"].append({"id": "TAP", "at": "J1", "finish": "soldered", "goes_to": "a sense resistor"})
+    doc["wires"] += [{"id": "W3", "from": "J1.1", "to": "TAP", "awg": 20, "color": "RD", "ohm_per_m": 0.02}]
+    row, = Design(doc).report()["calculations"]["loads"]
+    assert row["drop_v"] is None and [(n["what"], n["of"]) for n in row["missing"]] == [("amps", ["TAP"])]
+    doc["loads"].append({"id": "LD2", "supply": ["CELL-P", "TAP"], "return": ["J1.2", "CELL-N"], "amps": 0})      # and answered
+    assert Design(doc).report()["calculations"]["loads"][0]["drop_v"] == 0.08
+
+
+def test_a_split_keeps_a_load_at_a_loose_end_with_its_network():
+    doc = battery()
+    doc["connectors"] += [{"id": "J8", "pincount": 1}, {"id": "J9", "pincount": 1}]
+    doc["topology"]["segments"].append({"id": "S9", "between": ["J8", "J9"], "length_mm": 100, "network": "Data"})
+    doc["wires"].append({"id": "W9", "from": "J8.1", "to": "J9.1", "awg": 28, "color": "BU"})
+    data, power = sorted(split_networks(doc), key=lambda d: d["assembly"]["network"])
+    assert power["loads"] == battery()["loads"] and not Design(power).errors
+    assert "loads" not in data and "loose_ends" not in data
+
+
 # ---- WireViz: a connection set that names a wire at one end only --------------------------------------
 
 def read(text):

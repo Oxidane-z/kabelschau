@@ -187,7 +187,8 @@ one pad are two ends with the same `goes_to`: the pad joins them, not the harnes
 
 A loose end takes no terminal, seal or housing and the bill of materials counts nothing for it. It is in the
 wire ends table (`kind: loose`, with its `finish` and `goes_to`), in a table of its own on the drawing, and
-in the test table under its id, with how a tester reaches it by hand (`probe`). A reader from before
+in the test table under its id, with how a tester reaches it by hand (`probe`). A load may take its current
+in or out at one (see "Calculations"); no contact is counted there. A reader from before
 `loose_ends` reports `bad-endpoint` for each wire on one and refuses to make anything from the design, so
 the format's number is not raised for it.
 

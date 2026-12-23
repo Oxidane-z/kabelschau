@@ -113,7 +113,7 @@ describe('one value for all', () => {
     p.act(() => fire(form(), 'submit'))
     expect(p.stored().wires.map(w => w.awg)).toEqual([26, 26, 26, 26])
     await p.until(() => heads().length === 0, 'the terminals to be chosen')
-    expect(entries().map(e => text(e.querySelector('strong')))).toEqual(['Length is missing', 'Gauge or colour is missing'].sort((a, b) => text(entries()[0]).includes(a) ? -1 : 1))
+    expect(entries().map(e => text(e.querySelector('strong'))).sort()).toEqual(['Gauge or colour is missing', 'Length is missing'])
     await undo()
     expect(p.stored().wires.map(w => w.awg)).toEqual([undefined, undefined, undefined, undefined])
   }, 20_000)
@@ -146,6 +146,16 @@ describe('a design with one problem', () => {
     expect(entries().map(e => text(e.querySelector('strong')))).toEqual(['Length is missing'])
     expect([list().querySelectorAll('.cause, h4').length, list().querySelectorAll('ul').length]).toEqual([0, 1])
     expect(list().querySelectorAll('button').map(text)).toEqual(['S1 Length is missing', 'Confirm…'])
+  }, 20_000)
+})
+
+describe('a design with what must be given, and what is only to be looked at', () => {
+  it('has the two apart, each under its heading, and what must be given first', async () => {
+    await harness(4)
+    const issues = p.engine.report(bare).issues, must = issues.filter(i => i.blocks), may = issues.filter(i => !i.blocks)
+    expect([must.length > 0, may.length > 0]).toEqual([true, true])
+    expect(list().querySelectorAll('h4').map(text)).toEqual(['Before it can be made', 'Also to look at'])
+    expect(entries().map(e => text(e.querySelector('code.rule')))).toEqual([...must, ...may].map(i => i.code))
   }, 20_000)
 })
 

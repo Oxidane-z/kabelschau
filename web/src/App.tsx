@@ -216,7 +216,7 @@ export function App() {
         {view === 'harness' && focus && !preview && <LitNote focus={focus} rows={() => run('view.dock', { table: 'ends' })}
                   system={() => run('view.open', { view: 'system' })} clear={() => setFocus(null)} />}
         {view === 'system' && <SystemView key={store.current} id={store.current} keys={systemKeys} doc={doc} report={report} engine={engine} focus={focus} setFocus={setFocus}
-          live={store.live} checkpoint={store.checkpoint} commit={store.commit} addBoard={viewing ? undefined : () => file.current?.click()}
+          live={store.live} checkpoint={store.checkpoint} run={run} addBoard={viewing ? undefined : () => file.current?.click()}
           harness={() => (focus ? reveal(focus, { inspect: false, zoom: 'fit' }) : setView('harness'))} manufacture={() => run('view.dock', { table: 'ends' })} />}
         <Kept store={store} />
         <Toast>{notices.toast}</Toast>
@@ -231,7 +231,7 @@ export function App() {
         </fieldset>
       </div>}
 
-      <Bottom doc={doc} report={report} setSel={reveal} engine={engine} stale={engine.stale} commit={store.commit} run={run} dock={panels.dock} focus={focus} clearFocus={() => setFocus(null)}
+      <Bottom doc={doc} report={report} setSel={reveal} engine={engine} stale={engine.stale} run={run} dock={panels.dock} focus={focus} clearFocus={() => setFocus(null)}
               select={select} picked={sel?.kind === 'wire' ? [sel.id] : wires}
               light={(label, key, wires, mates = []) => {
                 setFocus({ label, keys: [key], wires, ...(mates.length ? { mates } : {}) })

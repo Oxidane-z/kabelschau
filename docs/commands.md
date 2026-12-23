@@ -164,6 +164,8 @@ puts the file where it belongs. What is in a file is data. Nothing in it is run 
 | [`splice.delete`](#splicedelete) | Delete splice | edit |
 | [`style.add`](#styleadd) | New model | edit |
 | [`style.set`](#styleset) | Change a model | edit |
+| [`style.terminal`](#styleterminal) | Change a terminal of a model | edit |
+| [`style.terminal-delete`](#styleterminal-delete) | Remove a terminal of a model | edit |
 | [`style.pin-names`](#stylepin-names) | Name the pins of a model | edit |
 | [`style.delete`](#styledelete) | Delete model | edit |
 | [`style.take`](#styletake) | Take a model from the library | edit |
@@ -497,10 +499,11 @@ Sends the wires that design.route-fixes lists along their own run, by their via.
 
 Remove what was kept and not used: kind `edit`, takes something away.
 
-Removes one thing the file has that the editor cannot use, and has kept to write it back as it was: a wire with no far end, a field of the wrong kind. It is then gone from the file too.
+Removes one thing the file has that the editor cannot use, and has kept to write it back as it was: a wire with no far end, a field of the wrong kind. It is then gone from the file too. value.alike is how many more there say the very same: two connectors with one id can. Call it again for each.
 
 - `where` (text, needed): where it is, as wires[3] or W1: awg. A call with a place that has none answers with all there are
-- `says` (text): what stands there, where several are at one place
+- `says` (text): what stands there, where several that differ are at one place
+- `nth` (whole number, 1 or more): which of those that say the very same, in the order of the file; the first if not given
 
 ### design.get
 
@@ -784,7 +787,7 @@ Adds a direct current through known pins, for the voltage drop and the loss in t
 
 Change a load: kind `edit`.
 
-Changes what is given of one load and leaves the rest. null takes a value away.
+Changes what is given of one load and leaves the rest. null takes a value away. supply and return are given whole; an end that is given as it is now may be one without a wire.
 
 - `id` (text, needed): the load, as LD1
 - `supply` (list of text): the way out, from the source to the load: two pins with a wire on them, or loose ends, as ["J1.1", "J2.1"]
@@ -921,7 +924,7 @@ Gives one maker and part number to several wires, cables, coverings or finished 
 
 Declare what a pin carries: kind `edit`.
 
-Says what a pin is, for the electrical rules, and leaves the rest; null takes a value away. It is a statement about the part or the board, from its datasheet or schematic: what is not known is left out, and shown as missing. value says where it is kept: with the pin of the board this one plugs into, or with the connector.
+Says what a pin is, for the electrical rules, and leaves the rest; null takes a value away. It is a statement about the part or the board, from its datasheet or schematic: what is not known is left out, never guessed. What the rules still need is then in report.get with sections ["system"]: nets[].erc.missing lists each pin and what it needs. value says where it is kept: with the pin of the board this one plugs into, or with the connector.
 
 - `pin` (text, needed): the pin, as J1.3
 - `role` (`"supply-out"`, `"supply-in"`, `"ground"`, `"output"`, `"input"`, `"bidirectional"`, `"passive"`, `"nc"`, `null`): what it is, as seen from the board or part: supply-out feeds the harness, supply-in is fed by it
@@ -1226,7 +1229,7 @@ Adds a connector model to the design, for connector.add. Look in the catalogue f
   - `data` (text, needed): a PNG or JPEG as a data URL: data:image/png;base64,…
   - `width` (whole number, 1 or more, needed): in pixels, up to 640
   - `height` (whole number, 1 or more, needed): in pixels, up to 640
-- `pin_marks` (object; each value: object or null): where pins are on the picture, by pin: {"1": {"x": 0.25, "y": 0.5}} is a quarter from the left and half way down; null takes a mark away
+- `pin_marks` (object or null; each value: object or null): where pins are on the picture, by pin: {"1": {"x": 0.25, "y": 0.5}} is a quarter from the left and half way down; null takes a mark away, and null in place of them all takes every mark away
 
 ### style.set
 
@@ -1252,7 +1255,31 @@ Changes what is given of one model and leaves the rest, for every connector of t
   - `data` (text, needed): a PNG or JPEG as a data URL: data:image/png;base64,…
   - `width` (whole number, 1 or more, needed): in pixels, up to 640
   - `height` (whole number, 1 or more, needed): in pixels, up to 640
-- `pin_marks` (object; each value: object or null): where pins are on the picture, by pin: {"1": {"x": 0.25, "y": 0.5}} is a quarter from the left and half way down; null takes a mark away
+- `pin_marks` (object or null; each value: object or null): where pins are on the picture, by pin: {"1": {"x": 0.25, "y": 0.5}} is a quarter from the left and half way down; null takes a mark away, and null in place of them all takes every mark away
+
+### style.terminal
+
+Change a terminal of a model: kind `edit`.
+
+Changes what is given of one crimp terminal a model lists, and leaves the rest of it and the other terminals. Without nth it lists one more, which needs its part number. null takes a value away. value.nth is its place in the list.
+
+- `id` (text, needed): the model, by its id in the design, as cs1
+- `nth` (whole number, 1 or more): which of the terminals listed, from 1; one more if not given
+- `part` (text): its part number
+- `maker` (text or null): who makes it, if not the maker of the housing
+- `seal` (text or null): part number of the wire seal
+- `awg` (number or list of number or null): the wire it is for: one AWG size, or two for a range, as [22, 26]
+- `od_mm` (list of number, 0 or more or null): the diameters over the insulation it takes, in mm, as [0.8, 1.4]; [0, 1.4] where only the largest is known
+- `strip_mm` (number or null, 0 or more): how much of the wire is bared for it, in mm
+
+### style.terminal-delete
+
+Remove a terminal of a model: kind `edit`, takes something away.
+
+Takes one crimp terminal from those a model lists. The ones after it are then one place further up.
+
+- `id` (text, needed): the model, by its id in the design, as cs1
+- `nth` (whole number, 1 or more, needed): which of the terminals listed, from 1
 
 ### style.pin-names
 

@@ -277,7 +277,7 @@ test('the board pins K28 plugs into: their two wires, and nothing else of the 24
   await systemView(page).click()
   await page.getByRole('button', { name: 'Open network PL SB' }).click(ENGINE)
   await page.locator('g.sys-box[data-box="device:PLSB"]').click()
-  const pins = side(page).getByRole('table', { name: 'Pins of PLSB-J4' }).locator('tbody tr')
+  const pins = side(page).getByRole('grid', { name: 'Pins of PLSB-J4' }).locator('tbody tr')
   await expect(pins).toHaveCount(6)
   await pins.nth(0).click()                                                    // pin 1, GND: shown instead of its board
   await expect(pins).toHaveCount(0)

@@ -8,7 +8,6 @@ import { COLOR_NAMES, WIRE_COLORS } from '../model/colors'
 import { type Issue, type Report, pathText } from '../model/report'
 import type { Doc } from '../model/types'
 import { called, needText, placeOf, sets } from '../needs'
-import type { Change } from '../project'
 import { confirmable } from '../release'
 import { locate } from '../session/locate'
 import type { Run } from '../session/run'
@@ -154,12 +153,12 @@ function Line({ level, where, title, code, go, children }: { level: string; wher
 }
 
 /** What the editor cannot use of the file. */
-export function SetAside({ doc, commit }: { doc: Doc; commit: (d: Change) => void }) {
+export function SetAside({ doc, run }: { doc: Doc; run: Run }) {
   const aside = setAside(doc)
   return aside.length > 0 && <>
     <p className="muted pad">The editor cannot use {aside.length === 1 ? 'this part' : 'these parts'} of the file, and does not show {aside.length === 1 ? 'it' : 'them'}.
       {' '}{aside.length === 1 ? 'It is' : 'They are'} kept as written, and saved with the design.</p>
     <ul className="issues aside" aria-label="Kept, not shown">{aside.map((x, i) => (
-      <li key={i}><b>kept</b><code>{x.where}</code><span>{x.says} <button className="small" onClick={() => commit(x.without)}>Remove</button></span></li>))}</ul>
+      <li key={i}><b>kept</b><code>{x.where}</code><span>{x.says} <button className="small" onClick={() => run('design.remove-unread', { where: x.where, says: x.whole, nth: x.nth })}>Remove</button></span></li>))}</ul>
   </>
 }

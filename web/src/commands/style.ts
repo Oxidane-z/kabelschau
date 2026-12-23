@@ -1,4 +1,4 @@
-import { addStyle, inOrder, markPins, removeStyle, setStyle } from '../model/edit'
+import { addStyle, inOrder, markPins, patchStyle, removeStyle, setStyle, terminalsOf } from '../model/edit'
 import { ORDER } from '../model/geometry'
 import type { Doc, Exit, Pos, Style, Terminal } from '../model/types'
 import { asPins, namesOf, pinNameProblems, setPinNames, strayPins, styleCount } from '../pins'
@@ -13,7 +13,10 @@ import type { Edit, Refusal, Schema } from './types'
 
 const MODEL = id('the model, by its id in the design, as cs1'), MOST_PINS = 200, MOST_PIXELS = 640
 interface Given { model?: string; pins?: number; maker?: string | null; part?: string | null; prebuilt?: boolean; exit?: Exit | null; terminals?: Terminal[] | null
-  picture?: { data: string; width: number; height: number } | null; pin_marks?: Record<string, { x: number; y: number } | null> }
+  picture?: { data: string; width: number; height: number } | null; pin_marks?: Record<string, { x: number; y: number } | null> | null }
+const AWG = { anyOf: [{ type: 'number' }, { type: 'array', items: { type: 'number' }, minItems: 2 }], description: 'the wire it is for: one AWG size, or two for a range, as [22, 26]' } satisfies Schema
+const OD = 'the diameters over the insulation it takes, in mm, as [0.8, 1.4]; [0, 1.4] where only the largest is known', STRIP = 'how much of the wire is bared for it, in mm'
+const SEAL = 'part number of the wire seal', BY = 'who makes it, if not the maker of the housing', DIAMETERS = { items: { type: 'number', minimum: 0 }, minItems: 2, description: OD } satisfies Schema
 const FIELDS: { [K in keyof Given]-?: Schema } = {
   model: id('what it is called, as Pico-Lock 1.00 mm, 4 circuits'), pins: { type: 'integer', minimum: 1, description: `how many pins it has, up to ${MOST_PINS}` },
   maker: text('who makes it'), part: text('its part number, to order it by'),
@@ -21,22 +24,20 @@ const FIELDS: { [K in keyof Given]-?: Schema } = {
   exit: oneOf([...ORDER, null], 'the side of the picture its cable leaves by; null for not known'),
   terminals: { type: ['array', 'null'], description: 'the crimp terminals it takes, in place of those listed now; null for none. The one for a wire is chosen by the size and the diameter of the wire', items: {
     type: 'object', required: ['part'], additionalProperties: false, properties: {
-      part: id('its part number'), maker: { type: 'string', description: 'who makes it, if not the maker of the housing' }, seal: { type: 'string', description: 'part number of the wire seal' },
-      awg: { anyOf: [{ type: 'number' }, { type: 'array', items: { type: 'number' }, minItems: 2 }], description: 'the wire it is for: one AWG size, or two for a range, as [22, 26]' },
-      od_mm: { type: 'array', items: { type: 'number', minimum: 0 }, minItems: 2, description: 'the diameters over the insulation it takes, in mm, as [0.8, 1.4]; [0, 1.4] where only the largest is known' },
-      strip_mm: { type: 'number', minimum: 0, description: 'how much of the wire is bared for it, in mm' },
+      part: id('its part number'), maker: { type: 'string', description: BY }, seal: { type: 'string', description: SEAL }, awg: AWG, od_mm: { type: 'array', ...DIAMETERS }, strip_mm: { type: 'number', minimum: 0, description: STRIP },
     } } },
   picture: { type: ['object', 'null'], required: ['data', 'width', 'height'], additionalProperties: false, description: 'a picture of it, looking into the wire side; the pins marked on the one before are gone. null for none', properties: {
     data: id('a PNG or JPEG as a data URL: data:image/png;base64,…'), width: { type: 'integer', minimum: 1, description: `in pixels, up to ${MOST_PIXELS}` }, height: { type: 'integer', minimum: 1, description: `in pixels, up to ${MOST_PIXELS}` } } },
-  pin_marks: { type: 'object', minProperties: 1, description: 'where pins are on the picture, by pin: {"1": {"x": 0.25, "y": 0.5}} is a quarter from the left and half way down; null takes a mark away', additionalProperties: {
+  pin_marks: { type: ['object', 'null'], minProperties: 1, description: 'where pins are on the picture, by pin: {"1": {"x": 0.25, "y": 0.5}} is a quarter from the left and half way down; null takes a mark away, and null in place of them all takes every mark away', additionalProperties: {
     type: ['object', 'null'], required: ['x', 'y'], additionalProperties: false, properties: { x: number('from the left, 0 to 1', { minimum: 0 }), y: number('from the top, 0 to 1', { minimum: 0 }) } } },
 }
 
+const long = (t: { awg?: unknown; od_mm?: unknown }) => (['awg', 'od_mm'] as const).find(k => Array.isArray(t[k]) && t[k].length > 2)
 /** The design with a model changed so, and what to say of it. */
 function apply(doc: Doc, style: string, given: Given): { ok: true; doc: Doc; notes: string[] } | Refusal {
   const { pins, terminals, picture, pin_marks: marks, ...rest } = given, was = doc.styles.find(s => s.id === style)!, wrong = (at: string, says: string) => refuse('bad-arguments', `${at} ${says}.`, at)
   if (pins !== undefined && pins > MOST_PINS) return wrong('pins', `has to be ${MOST_PINS} or less, not ${pins}`)
-  const range = terminals?.findIndex(t => (Array.isArray(t.awg) && t.awg.length > 2) || (t.od_mm && t.od_mm.length > 2)) ?? -1
+  const range = terminals?.findIndex(t => !!long(t)) ?? -1
   if (range >= 0) return wrong(`terminals[${range}]`, 'has a range of more than two numbers')
   if (terminals?.length && (given.prebuilt ?? was.prebuilt)) return refuse('finished', `${was.model ?? style} comes on a finished cable: no terminal is crimped here.`, 'terminals')
   if (picture && !/^data:image\/(png|jpeg);base64,/.test(picture.data)) return wrong('picture.data', 'has to be a PNG or JPEG as a data URL, data:image/png;base64,…')
@@ -46,6 +47,7 @@ function apply(doc: Doc, style: string, given: Given): { ok: true; doc: Doc; not
   let next = setStyle(doc, style, { ...said, ...(pins !== undefined && { pincount: pins }), ...(terminals !== undefined && { terminals: terminals?.map(inOrder) }),
     ...(picture !== undefined && { image: picture?.data, image_size: picture ? [picture.width, picture.height] : undefined }) })
   const now = next.styles.find(s => s.id === style)!, names = namesOf(now), n = styleCount(now)
+  if (marks === null && Object.keys(now.pin_at ?? {}).length) next = patchStyle(next, style, { pin_at: {} })
   if (marks) {
     if (!now.image) return refuse('no-picture', `${was.model ?? style} has no picture to mark pins on.`, 'pin_marks')
     const put: Record<string, Pos | null> = {}
@@ -78,6 +80,38 @@ const set: Edit<{ id: string } & Given> = {
     const r = apply(doc, style, given)
     return r.ok ? done(doc, r.doc, { notes: r.notes }) : r
   },
+}
+
+const NTH = (more: string): Schema => ({ type: 'integer', minimum: 1, description: `which of the terminals listed, from 1${more}` })
+/** What a call says of one terminal of a model: the model and those it lists, or why there is no such one. */
+function listed(doc: Doc, style: string, nth: number | undefined): { ok: true; all: Terminal[] } | Refusal {
+  const s = doc.styles.find(x => x.id === style), all = s && terminalsOf(s)
+  if (!all) return missing(doc, 'model', style)!
+  return nth !== undefined && nth > all.length ? refuse('not-found', `${s.model ?? style} lists ${count(all.length, 'terminal')}, and has no number ${nth}.`, 'nth') : { ok: true, all }
+}
+const terminal: Edit<{ id: string; nth?: number } & { [K in keyof Terminal]?: Terminal[K] | null }, { nth: number }> = {
+  id: 'style.terminal', title: 'Change a terminal of a model', kind: 'edit',
+  args: { type: 'object', required: ['id'], minProperties: 2, additionalProperties: false,
+    description: 'Changes what is given of one crimp terminal a model lists, and leaves the rest of it and the other terminals. Without nth it lists one more, which needs its part number. null takes a value away. value.nth is its place in the list.',
+    properties: { id: MODEL, nth: NTH('; one more if not given'), part: { type: 'string', description: 'its part number' }, maker: text(BY), seal: text(SEAL), awg: { ...AWG, anyOf: [...AWG.anyOf, { type: 'null' }] },
+      od_mm: { type: ['array', 'null'], ...DIAMETERS }, strip_mm: number(STRIP, { minimum: 0 }) } },
+  run: ({ doc }, { id: style, nth, ...given }) => {
+    const r = listed(doc, style, nth), range = long(given), said = values(given), s = doc.styles.find(x => x.id === style)
+    if (!r.ok) return r
+    if (s!.prebuilt) return refuse('finished', `${s!.model ?? style} comes on a finished cable: no terminal is crimped here.`, style)
+    if (nth === undefined || 'part' in given) {
+      said.part = given.part?.trim()
+      if (!said.part) return refuse('bad-arguments', 'A terminal needs its part number.', 'part')
+    }
+    if (range) return refuse('bad-arguments', `${range} has a range of more than two numbers.`, range)
+    const at = nth ?? r.all.length + 1, now = Object.fromEntries(Object.entries({ ...r.all[at - 1], ...said, ...inOrder(said as Terminal) }).filter(([, v]) => v !== undefined)) as unknown as Terminal
+    return done(doc, setStyle(doc, style, { terminals: [...r.all.slice(0, at - 1), now, ...r.all.slice(at)] }), { value: { nth: at } })
+  },
+}
+const unlist: Edit<{ id: string; nth: number }> = {
+  id: 'style.terminal-delete', title: 'Remove a terminal of a model', kind: 'edit', destructive: true,
+  args: { type: 'object', required: ['id', 'nth'], additionalProperties: false, description: 'Takes one crimp terminal from those a model lists. The ones after it are then one place further up.', properties: { id: MODEL, nth: NTH('') } },
+  run: ({ doc }, { id: style, nth }) => { const r = listed(doc, style, nth); return r.ok ? done(doc, setStyle(doc, style, { terminals: r.all.filter((_, i) => i !== nth - 1) })) : r },
 }
 
 const names: Edit<{ id: string; pins: string[] | null }> = {
@@ -145,4 +179,4 @@ const figures: Edit<Record<string, never>, { styles: string[] }> = {
   },
 }
 
-export const style = { 'style.add': add, 'style.set': set, 'style.pin-names': names, 'style.delete': del, 'style.take': take, 'style.catalogue-figures': figures }
+export const style = { 'style.add': add, 'style.set': set, 'style.terminal': terminal, 'style.terminal-delete': unlist, 'style.pin-names': names, 'style.delete': del, 'style.take': take, 'style.catalogue-figures': figures }

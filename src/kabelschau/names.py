@@ -1,0 +1,248 @@
+"""What a net's name says, and whether two names may be of one net. With the words and the fingerprint
+every finding is made with, so that rules.py, erc.py and what follows them share one small module that
+imports none of them.
+
+    net_role(name, pin_type)   ``ground``, ``supply`` (and its voltage), ``other`` or ``unknown``
+    alike(a, b, places)        two signal names of what is ordinarily one net: I2C_SDA and SDA, TX and RX
+    direction(name)            ``TX`` or ``RX``, for a name of a transmit or a receive line
+    known(name)                whether a name says what its net is at all
+
+A name is read word by word (``EPS_5V``, ``VBAT-RTN``, ``+3.3V``), from the usual ones only. A return is
+a ground whatever supply it is named after (``BAT-``, ``GND_5V``). A supply's name beside a word that
+makes it a signal about that supply, or at its level, is not one (``PWR_GOOD``, ``5V_EN``,
+``SDA_3V3``). docs/format-v2.md lists the names.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+
+# words that make a supply's name a signal, wherever they stand: 5V_EN, VIN_SENSE, ADC_3V3, SDA_5V
+_SIGNAL = set("""EN ENA ENB ENABLE NEN SENSE SNS VSENSE VSNS ISENSE ISNS VMON IMON FB PG PGOOD GOOD GD OK MON
+    MONITOR MEAS DIV ADC FAULT FLT NFAULT FAIL CTRL CTL CONTROL DET DETECT STAT STATUS ALERT INT IRQ RST NRST RESET REF
+    VREF SEL PWM SIG SIGNAL N TTL DATA CLK CLOCK SDA SCL SCK SCLK TX RX TXD RXD MOSI MISO SDI SDO SDIO CS NCS NSS CTS
+    RTS GPIO TRIG TACH PULSE LOW""".split())
+# ... and only after it: BAT_TEMP is a signal, TEMP_5V feeds a sensor
+_AFTER = set("""ON OFF ONOFF DIS DISABLE TEMP LVL LEVEL SHDN SHUTDOWN CUR CURR CURRENT LIM ILIM BTN BUTTON FLAG
+    STATE ERR ERROR ALARM ALM TRIP SET ADJ TRIM TOL KILL INH INHIBIT REQ ACK DOWN DN""".split())
+# ... and only after a word as loose as PWR or BAT: PWR_SW is a switch, 5V_SW a switched supply
+_LOOSE = {"PWR", "POWER", "SUPPLY", "BAT", "BATT", "BATTERY"}
+_AFTER_LOOSE = set("SW SWITCH LED KEY STBY STANDBY SLEEP WAKE WAKEUP BOOT SYNC ID CHG CHRG CHARGE THERM NTC".split())
+# words that make a ground's name a signal about it: GND_SENSE (but SIG_GND and GNDREF are grounds)
+_NOT_GROUND = (_SIGNAL - {"SIG", "SIGNAL", "REF"}) | {"SW"}
+
+_GROUND = re.compile(r"[A-Z0-9]*?GND([A-Z0-9]*)|[A-Z]?VSS[A-Z0-9]{0,3}|[A-Z0-9]*RTN\d*|RET|RETURN|GROUND")
+_VOLTS = re.compile(r"([+-]?)([PN]?)(\d+)(?:P(\d+))?V(\d*)([A-Z]{0,2})")     # +3V3, 3.3V (3P3V), -12V, P5V, N12V, +5VA
+_VOLTS_AFTER = re.compile(r"V(\d+)P(\d+)[A-Z]?")                            # V3P3
+_RAIL = re.compile(r"([A-Z]{0,2}V(?:CC|DD)|VEE|VPP|VBATT?|VBUS|VSYS|VIN|VMOT|VDC|VPWR|VUSB|VSUP|VSUPPLY|VAUX|VEXT|VIO|"
+                   r"BATTERY|BATT?|PWR|POWER|SUPPLY)(.*)")
+_RANGE = re.compile(r"(?<![A-Z0-9.,])0\s*(?:-|_|\.\.+|TO)\s*\d+(?:[.,]\d+)?\s*V")          # 0-10V is an analogue signal
+
+_SIGNAL_TYPES = {"input", "output", "bidirectional", "tri_state", "open_collector", "open_emitter"}
+_POWER_TYPES = {"power_in", "power_out"}
+
+
+def base(net: str) -> str:
+    """A net's name without the sheet path KiCad puts before a local label (as kicad.base_name)."""
+    return net.rsplit("/", 1)[-1] if net else ""
+
+
+def key(name: str) -> str:
+    """What two names must share to be the same name."""
+    return base(name).upper().lstrip("+")
+
+
+def _words(name: str) -> list:
+    """The words of a name: ``EPS_+3.3V`` is EPS, +3P3V; ``BAT-`` is BAT, NEG; ``V_BAT`` is VBAT."""
+    s = re.sub(r"~\{([^}]*)\}", r"\1", name.upper())            # KiCad's overbar
+    s = re.sub(r"(?<=[0-9])[.,](?=[0-9])", "P", s)
+    s = re.sub(r"(?<=[0-9])\s+(?=V(?![A-Z0-9]))", "", s)         # 5 V
+    s = re.sub(r"\+(?![A-Z0-9])", "_POS_", re.sub(r"-(?![A-Z0-9])", "_NEG_", s))
+    s = re.sub(r"(?<=[A-Z0-9])-(?=[A-Z0-9])", "_", re.sub(r"(?<=[A-Z0-9])\+(?=[A-Z0-9])", "_+", s))
+    out = []
+    for w in re.split(r"[^A-Z0-9+-]+", s):
+        if out and out[-1] == "V" and (_RAIL.fullmatch("V" + w) or _voltage(w) is not None):
+            out[-1] = w if _voltage(w) is not None else "V" + w
+        elif w:
+            out.append(w)
+    return out
+
+
+def _voltage(word: str):
+    m = _VOLTS.fullmatch(word)
+    if m:
+        sign, side, whole, frac, after, tail = m.groups()
+        if (frac and after) or tail in _SIGNAL or tail in _AFTER:
+            return None
+        v = float("%s.%s" % (whole, frac or after or "0"))
+        return -v if sign == "-" or side == "N" else v
+    m = _VOLTS_AFTER.fullmatch(word)
+    return float("%s.%s" % m.groups()) if m else None
+
+
+def _supply(word: str):
+    """``(is a supply, its voltage, a loose word)`` for one word; None for a signal written as one word with
+    its supply (``VBATSENSE``, ``PWROK``)."""
+    v = _voltage(word)
+    if v is not None:
+        return True, v, False
+    bare = word.lstrip("+-")
+    m = _RAIL.fullmatch(bare)
+    if m:
+        rail, rest = m.groups()
+        if rest in _SIGNAL | _AFTER | _AFTER_LOOSE and (rail, rest) != ("VCC", "INT"):
+            return None
+        v = _voltage(rest)
+        if not rest or v is not None or rest.isdigit() or (rail.endswith(("CC", "DD")) and len(rest) <= 3):
+            return True, v, rail in _LOOSE
+    if word.startswith("+V") and not any(bare.endswith(w) for w in _SIGNAL if len(w) > 2):
+        return True, None, False                                       # +VSW, +VPAY: only a supply is written with a +
+    return False, None, False
+
+
+def _read(name: str) -> tuple:
+    """``(role, volts)`` of a net's name alone."""
+    if _RANGE.search(name.upper()):
+        return "other", None
+    words = _words(name)
+    grounds = [w for w in words if _voltage(w) == 0 or
+               (_GROUND.fullmatch(w.lstrip("+-")) and (_GROUND.fullmatch(w.lstrip("+-")).group(1) or "") not in _NOT_GROUND)]
+    if grounds:
+        return ("other" if any(w in _NOT_GROUND for w in words) else "ground"), None
+    first, volts, loose = None, [], False
+    for i, w in enumerate(words):
+        found = _supply(w)
+        if found is None:
+            return "other", None
+        if found[0] or (w == "V" and words[i + 1:i + 2] == ["POS"]):   # V+
+            first, loose = (i, found[2]) if first is None else (first, loose)
+            if found[1] is not None:
+                volts.append(-abs(found[1]) if i and words[i - 1] == "NEG" else found[1])
+    if first is None or any(w in _SIGNAL for w in words):
+        return "other", None
+    after = words[first + 1:]
+    if any(w in _AFTER or (loose and w in _AFTER_LOOSE) for w in after):
+        return "other", None
+    # the negative side of a supply is its return: BAT-, 12V-, -BATT
+    if after[:1] == ["NEG"] or (words[first].startswith("-") and words[first].lstrip("-") in ("BAT", "BATT", "VBAT", "VBATT")):
+        return "ground", None
+    return "supply", volts[0] if len(set(volts)) == 1 else None
+
+
+def _volts_text(v) -> str:
+    return "%s V" % (int(v) if float(v).is_integer() else v)
+
+
+def net_role(name, pin_type="") -> dict:
+    """``{role, volts, why}``: ``ground``, ``supply`` (with its voltage where the name gives one),
+    ``other`` (a name not read as either) or ``unknown`` (no name to read, a name KiCad made up from
+    a pin, or a name and a pin type that disagree)."""
+    name, kind = str(name or "").strip(), str(pin_type or "").strip().lower()
+    if not name:
+        return {"role": "unknown", "volts": None, "why": "no net"}
+    if name.startswith(("Net-(", "unconnected-(")):
+        return {"role": "unknown", "volts": None, "why": "a name KiCad made from a pin, not one a person gave"}
+    role, volts = _read(base(name))
+    if kind == "no_connect":
+        return {"role": "unknown", "volts": None, "why": "the board says the pin is not to be connected"}
+    if role in ("ground", "supply") and kind in _SIGNAL_TYPES:
+        return {"role": "unknown", "volts": None, "why": "named like a %s, but the board says the pin is %s"
+                % (role, kind)}
+    if role == "other" and kind in _POWER_TYPES:
+        return {"role": "unknown", "volts": None, "why": "the board says the pin is %s, and its name is not read as "
+                "a ground or a supply" % kind}
+    why = {"ground": "named like a ground", "other": "a name not read as a ground or a supply",
+           "supply": "named like a %s supply" % _volts_text(volts) if volts is not None else "named like a supply"}
+    return {"role": role, "volts": volts, "why": why[role]}
+
+
+# ---- two names of one signal -------------------------------------------------------------------------
+
+_BUS = re.compile(r"(I2C|SMBUS|PMBUS|Q?SPI|(?:LP)?US?ART|SERIAL|(?:FD)?CAN|USB|RS232|RS422|RS485|LIN|I2S|JTAG|SWD|ETH)(\d*)")
+_BUS_KIND = {"USART": "UART", "LPUART": "UART", "SERIAL": "UART", "FDCAN": "CAN"}
+_LINE = re.compile(r"(TXD?|RXD?|SDA|SCL|SCK|SCLK|MOSI|MISO|SDI|SDO|CS|NSS|CLK|CTS|RTS)([PN]?)(\d*)")
+_SAME = {"TXD": "TX", "RXD": "RX", "SCLK": "SCK", "POS": "P", "NEG": "N"}
+_OTHER_END = {"TX": "RX", "RX": "TX"}
+
+
+def _signal(name: str, places=()) -> dict:
+    """A signal's name taken apart: ``{bus, number, head, line}``. ``FC_UART1_TX_P`` on a board FC is bus
+    UART, number 1, no head and line (TX, P); ``FLASH_CS`` has the head (FLASH,) and the line (CS,). A
+    name with no line of a bus the table lists is all head."""
+    words = []
+    for w in _words(base(name)):
+        m = re.fullmatch(r"((?:FD)?CAN\d*)([HL])", w)
+        words += list(m.groups()) if m else [w]
+    bus, number = "", ""
+    while len(words) > 1 and (_BUS.fullmatch(words[0]) or words[0] in places):
+        m = _BUS.fullmatch(words.pop(0))
+        if m:
+            bus, number = _BUS_KIND.get(m.group(1), m.group(1)), m.group(2) or number
+    at = next((i for i, w in enumerate(words) if _LINE.fullmatch(w)), len(words))
+    head, line = words[:at], [_SAME.get(w, w) for w in words[at:]]
+    if line:
+        what, polarity, n = _LINE.fullmatch(words[at]).groups()
+        line[:1] = [_SAME.get(what, what)] + ([polarity] if polarity else [])
+        number = number or n or next((w for w in head if w.isdigit()), "")
+        head = [w for w in head if w != number]
+    return {"bus": bus, "number": number, "head": tuple(_SAME.get(w, w) for w in head), "line": tuple(line)}
+
+
+def direction(name: str) -> str:
+    """``TX`` or ``RX`` for a name of a transmit or a receive line (``UART_TX``, ``RXD``, ``TX+``), else ""."""
+    line = _signal(name)["line"]
+    return line[0] if line[:1] in (("TX",), ("RX",)) and set(line[1:]) <= {"P", "N"} else ""
+
+
+def alike(a: str, b: str, places=()) -> bool:
+    """Whether two names, neither a ground nor a supply, are ordinarily one net: they differ only by a
+    prefix that names the bus or the board (``I2C_SDA`` and ``SDA``; ``places`` are the words the boards
+    are named with), or one is the transmit line of the other's receive line. Two buses, or two numbers of
+    one, are not: ``I2C1_SDA`` and ``I2C2_SDA``."""
+    x, y = _signal(a, places), _signal(b, places)
+    if any(x[k] and y[k] and x[k] != y[k] for k in ("bus", "number")):
+        return False
+    if not x["line"] or not y["line"]:
+        return x["head"] == y["head"] and x["line"] == y["line"]
+    if x["head"] and y["head"] and x["head"] != y["head"]:      # one may name what it is on: FLASH_CS and CS
+        return False
+    crossed = direction(a) and direction(b) and (_OTHER_END[x["line"][0]],) + x["line"][1:]
+    return y["line"] in (x["line"], crossed)
+
+
+def known(name: str) -> bool:
+    """Whether a name says what its net is: a ground, a supply, or a line of a bus. A pin a connector
+    model names ``SIG1`` or ``P1a`` does not."""
+    return net_role(name)["role"] in ("ground", "supply") or bool(_signal(name)["line"])
+
+
+def places(design) -> set:
+    """The words the boards of a design are named with, which a signal's name may start with."""
+    return {w for did, d in design.devices.items() for text in (did, d.get("name")) for w in _words(str(text or ""))
+            if len(w) > 1 and not known(w)}
+
+
+# ---- what every finding is made with -----------------------------------------------------------------
+
+def join(words: list, most: int = 0) -> str:
+    """``W1, W2 and W3``; past ``most`` of them (if given), ``W1, W2 and 5 more``."""
+    words = [str(w) for w in words]
+    if most and len(words) > most:
+        words = words[:most - 1] + ["%d more" % (len(words) - most + 1)]
+    return "".join(words) if len(words) < 2 else "%s and %s" % (", ".join(words[:-1]), words[-1])
+
+
+def fingerprint(subject: dict) -> str:
+    """What a confirmation names: a hash of exactly what was found."""
+    text = json.dumps(subject, sort_keys=True, ensure_ascii=False, default=str)
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
+
+
+def source(design, device: str) -> list:
+    """The files a board was read from, as the design records them, less the program that wrote them
+    (saving a board again with a newer KiCad changes no pin)."""
+    dev = design.devices.get(device) or {}
+    more = dev.get("sources")
+    files = [dev.get("source")] + (more if isinstance(more, list) else [])
+    return [{k: v for k, v in f.items() if k != "tool"} for f in files if isinstance(f, dict)]

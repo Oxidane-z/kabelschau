@@ -403,3 +403,18 @@ def test_every_issue_says_what_and_where():
         assert set(i) == {"level", "code", "where", "message", "refs"}
         assert i["level"] in ("error", "warning") and i["code"] and i["message"]
     assert r["document"] is not None
+
+
+def test_a_file_that_joins_a_supply_to_a_ground_opens_and_says_so():
+    """It is read as it is written; what it joins is for the design's own checks, which stop it being made."""
+    text = ("connectors:\n  X1: {pinlabels: [+5V, GND]}\n  X2: {pinlabels: [GND, +5V]}\n"
+            "cables:\n  W1: {wirecount: 2, length: 1, gauge: 0.25 mm2, colors: [RD, BK]}\n"
+            "connections:\n  - [{X1: [1, 2]}, {W1: [1, 2]}, {X2: [1, 2]}]\n")
+    r = import_wireviz(text)
+    assert r["document"] is not None and [i["code"] for i in r["issues"] if i["level"] == "error"] == []
+    said = [i for i in r["issues"] if i["code"] == "power-conflict"]
+    assert [i["level"] for i in said] == ["warning", "warning"] and "joins a ground and a supply: +5V" in said[0]["message"]
+    release = Design(r["document"]).release()
+    assert [f["rule"] for f in release["blocking"]] == ["power-conflict", "power-conflict"]
+    right = import_wireviz(text.replace("{X2: [1, 2]}", "{X2: [2, 1]}"))
+    assert "power-conflict" not in [i["code"] for i in right["issues"]]

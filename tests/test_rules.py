@@ -16,7 +16,7 @@ import pytest
 from kabelschau.assembly import split_networks
 from kabelschau.design import Design
 from kabelschau.kicad import apply_update, board_harness
-from test_kicad import LIBRARY, board, harness
+from test_kicad import LIBRARY, board, complete, harness
 
 ROOT = Path(__file__).resolve().parents[1]
 RULES = ("power-conflict", "net-mismatch")
@@ -89,7 +89,7 @@ def test_a_pin_on_no_net_is_for_a_person_to_review():
     assert "a pin on no net (sensor J2 pin 1)" in msg and "UART_TX (fc J2 pin 1)" in msg
 
 
-@pytest.mark.parametrize("net, code", [("+5V", "power-conflict"), ("3.3V", "net-mismatch"), ("VCC", "net-mismatch"),
+@pytest.mark.parametrize("net, code", [("+5V", "power-conflict"), ("3.3V", None), ("VCC", "net-mismatch"),
                                        ("+3V3", None)])
 def test_two_supplies(net, code):
     doc = harness()["document"]
@@ -115,7 +115,7 @@ def test_a_net_through_a_splice_is_one_net():
     doc["splices"] = [{"id": "SP1", "at": "N"}]
     doc["wires"] = [{"id": "W1", "from": "fc-J1.4", "to": "SP1"}, {"id": "W2", "from": "sensor-J1.1", "to": "SP1"},
                     {"id": "W3", "from": "fc-J1.1", "to": "sensor-J1.1"}]
-    found = Design(doc).risks
+    found = Design(complete(doc)).risks
     assert [(r["rule"], r["where"], r["wires"]) for r in found] == [("power-conflict", "W1", ["W1", "W2", "W3"])]
     assert [e["at"] for e in found[0]["endpoints"]] == ["fc-J1.4", "sensor-J1.1", "fc-J1.1"]
 

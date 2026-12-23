@@ -573,8 +573,11 @@ export function Bottom({ doc, report, setSel, engine, stale, commit, focus = nul
         ? <p className="muted pad">No problems found.</p>
         : <ul className="issues">{issues.map((i, n) => (
           <li key={n} className={i.level} onClick={() => {
-            // a finding of a rule: every wire on its path, lit in the harness; anything else: what it is about
-            if (i.rule && i.wires?.length && light) light(`${i.rule} on ${i.wires.join(', ')}`, `finding:${i.fingerprint}`, i.wires)
+            // a finding of a rule: every wire on its path, lit in the harness; anything else, or what one run or
+            // one wire lacks: what it is about, where it is given
+            const lacks = i.rule === 'no-length' || (i.rule === 'incomplete-wire' && i.wires?.length === 1)
+            if (i.rule && i.wires?.length && light && !lacks) light(`${i.rule} on ${i.wires.length > 8 ? `${i.wires.length} wires` : i.wires.join(', ')}`,
+              `finding:${i.fingerprint}`, i.wires)
             else setSel(locate(doc, i.where))
           }}>
             <b>{i.level}</b>{i.where && <code>{i.where}</code>}{i.rule && i.severity && <code className="rule" title="The rule that found it">{i.rule}</code>}

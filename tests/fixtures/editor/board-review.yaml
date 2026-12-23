@@ -15,8 +15,8 @@ topology:
     - {id: S1, between: [fc-J1, sensor-J1], length_mm: 250}
 splices: []
 wires:
-  - {id: W1, from: fc-J1.1, to: sensor-J1.1, signal: +3V3}
-  - {id: W2, from: fc-J1.2, to: sensor-J1.3, signal: I2C_SDA}
+  - {id: W1, from: fc-J1.1, to: sensor-J1.1, signal: +3V3, awg: 28, color: RD}
+  - {id: W2, from: fc-J1.2, to: sensor-J1.3, signal: I2C_SDA, awg: 28, color: BU}
 devices:
   - id: fc
     name: Flight computer

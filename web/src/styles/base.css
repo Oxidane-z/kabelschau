@@ -1,0 +1,20 @@
+:root {
+  --ink: #182b36; --muted: #596e7b; --line: #dce5e8; --bg: #f3f7f8; --card: #fff; --soft: #f0f5f6;
+  --accent: #00786f; --accent-soft: #e0f5f1; --hot: #bc6505; --hot-soft: #fff1d6; --danger: #cf4436;
+  --grey: var(--muted); --accent-light: var(--accent-soft); --accent-mid: #98d5cb;
+  --shadow: 0 1px 2px rgba(29, 35, 42, .06), 0 8px 24px rgba(29, 35, 42, .10);
+  --inv: #fff; --tint: 29, 35, 42; --case: #2a3138; --housing: #2a3138; --housing-edge: #14181c; --dot: #c9d6db; --faint: #8299a6; --paper: #fff;
+  color-scheme: light;
+  --mono: ui-monospace, "SF Mono", "Cascadia Mono", Consolas, monospace;
+  font: 13px/1.45 Inter, system-ui, "Segoe UI", sans-serif; color: var(--ink);
+}
+* { box-sizing: border-box; }
+html, body, #root { height: 100%; margin: 0; overflow: hidden; }
+button, input, select { font: inherit; color: inherit; }
+button { border: 1px solid var(--line); background: var(--card); border-radius: 8px; padding: 5px 10px; cursor: pointer; }
+button:hover:not(:disabled) { background: var(--soft); }
+button:disabled { opacity: .4; cursor: default; }
+button.on { background: var(--ink); border-color: var(--ink); color: var(--inv); }
+button.danger { color: var(--danger); }
+button.link { border: 0; padding: 2px 0; color: var(--accent); display: block; background: none; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }

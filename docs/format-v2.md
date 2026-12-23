@@ -128,15 +128,33 @@ checks and the package all go by it (`class` in the rows of `report()["cut_list"
 styles:
   - id: plug4
     terminals:
-      - { part: T-FINE,  awg: [28, 32], strip_mm: 1.5 }
-      - { part: T-HEAVY, awg: [22, 26], strip_mm: 2.0, seal: SEAL-9 }
+      - { part: T-FINE,  awg: [28, 32], od_mm: [0.5, 0.9], strip_mm: 1.5 }
+      - { part: T-HEAVY, awg: [22, 26], od_mm: [0, 1.6], strip_mm: 2.0, seal: SEAL-9 }
 ```
 
-`awg` is one size or the range a terminal takes; without it the terminal is for any wire. Each pin
-gets the first terminal in the list that takes its wire. Two wires in one pin share one terminal,
+`awg` is one size or the range a terminal takes, and `od_mm` the diameters over the insulation it takes, in mm:
+always two numbers, `[0, to]` where the maker gives only the largest. Without one of them the terminal is for any
+wire in that respect. Each pin gets the terminal that takes its wire, by its gauge and by its insulation (`od_mm` of
+the wire, also of a core of a cable, whose own insulation is meant). Two wires in one pin share one terminal,
 chosen for the thicker of them. `terminal: T-1` (with `seal` and `strip_mm` beside it) is the
-short form of a list with one entry for every gauge. A wire can name its own with `from_terminal`
+short form of a list with one entry for every wire. A wire can name its own with `from_terminal`
 or `to_terminal`. Pins of a `prebuilt` style get none.
+
+**Whether a terminal fits.** The one chosen from the list and one a wire names are held against the same figures.
+What stands against a terminal is reported, and what is not known is said to be unknown:
+
+| Code | | |
+|---|---|---|
+| `no-terminal-for-gauge`, `no-terminal-for-diameter` | error | None in the list takes the wire's gauge, or the diameter of its insulation. |
+| `terminal-choice` | for review | Several in the list take the wire. The first is in the lists until the wire's `od_mm` decides, a wire names one, or a person confirms that it is the first. |
+| `terminal-misfit` | for review | A wire names a terminal that does not take its gauge or its insulation. |
+| `terminal-not-listed` | for review | A wire names a terminal its housing does not list. Not where the housing lists none. |
+| `terminal-conflict` | for review | The wires in one pin name different terminals. |
+| `terminal-diameter-unknown` | warning | The terminal has a range and the wire no `od_mm`: once for each terminal, with its wires. It stops nothing. A diameter estimated from the gauge is only named as a reason to measure. |
+
+What is for review keeps the design from being made until it is settled, or confirmed with a reason
+([Ready to be made](#ready-to-be-made)). There is one finding for all pins of a connector model in a network that have the
+same doubt. Two wires in one terminal fill it together: none of them is reported as too thin for it.
 
 **Wire size.** A wire's size is `awg`, or `mm2` (its cross-section in mm²), not both. A size in mm²
 is kept as mm², never rounded to an AWG: the cut list, the wire ends and the totals carry `awg` and
@@ -289,13 +307,13 @@ it is cut, and a wire's own `extra_mm` adds to that wire only (a service loop, s
 | **Bundle diameter** | Per segment, from the wires' and cables' `od_mm` where given, else estimated from the wires' AWG (typical insulated diameters, packed), and the minimum bend radius: the largest `min_bend_mm` given, or 6 diameters for what gives none. The estimates are a rule of thumb, not a measurement. |
 | **Calculations** | `report()["calculations"]` (`calc.py`): resistance, voltage drop and loss of each load, wire mass, and bundle diameters and bend radii, each with its sources and what is missing. In the editor: the Calculations tab. See "Calculations" below. |
 | **Coverings, cables** | The length of each covering, and of each cable (its longest core), to order. |
-| **Bill of materials** | `kabelschau bom`: connectors by model, terminals, seals and cavity plugs, loose wire and cable by part number, or by gauge and colour and by type and spec without one (both as cut), coverings, splices and `parts`. `missing` says what a row still lacks to be ordered. The cores of a described cable are not counted again as loose wire. A finished cable (`finished: true`; of `finished_cables`, or its ends `prebuilt` and joined by the wires inside it) is one thing to buy, noted with its ends and length; those wires are in no cut list, wire ends table or total. `refs` lists where each row is used. |
+| **Bill of materials** | `kabelschau bom`: connectors by model, terminals, seals and cavity plugs, loose wire and cable by part number, or by gauge and colour and by type and spec without one (both as cut), coverings, splices and `parts`. A terminal, seal or plug has its part number as `item` and as `part`. `missing` says what a row still lacks to be ordered. The cores of a described cable are not counted again as loose wire. A finished cable (`finished: true`; of `finished_cables`, or its ends `prebuilt` and joined by the wires inside it) is one thing to buy, noted with its ends and length; those wires are in no cut list, wire ends table or total. `refs` lists where each row is used. |
 | **Labels** | One row per label with its text filled in, its kind, where it is and its distance. In the editor: the Labels tab and Export > Labels to print (CSV). |
 | **Test table** | `kabelschau testtable`: per net, a continuity check from its first pin to each of its others; every numbered pin without a wire is listed as `open`. `probe` says how a loose end is reached, by hand. Then one `isolated` row per net of several pins: its first pin joins no pin of another net. With the `open` rows that is every check between nets, without a row for every two of them (`report()["isolation"]`). |
 | **Changes** | What a design changes against an earlier one (`changes.py`): wires, pins, parts and everything else that decides what is made, each field before and after, and the checks that are new, gone or to make again. |
 | **System** | One connectivity graph of the boards and the harness (`system.py`; `report()["system"]`): each board pin a harness pin meets, with its net on the board; each harness pin and splice, with the net it is on; each wire, with its route; the nets with every pin and wire in them; each continuity test with the wires it goes through; what joins each two boards; and the network projects the segments are labelled with. The editor's System view draws it. See "The system" below. |
 | **Drawing** | `kabelschau draw`: all of the above on sheets of A3 or A4, with the layout drawn square and dimensioned. Runs are drawn in proportion where the labels leave room, but the sheets are not to scale. A segment that closes a loop is drawn dashed. See "The drawing" below. |
-| **Missing for a quote** | `report()["missing_for_quote"]` (`quote.py`), and on the drawing's last sheet: what a harness maker needs and the design does not say, `{need, code, where, message, confirmed}`. Lengths, gauges and colours come from the checks, and part numbers, order lengths and open totals from the bill of materials (`missing`); then the terminals of housings whose model names none, open quantities, tolerance, workmanship, part number, revision, and how many to make, which no design says. It stops nothing: whether a design may be made is `release` alone. |
+| **Missing for a quote** | `report()["missing_for_quote"]` (`quote.py`), and on the drawing's last sheet: what a harness maker needs and the design does not say, `{need, code, where, message, confirmed}`. Lengths, gauges and colours come from the checks, and part numbers, order lengths and open totals from the bill of materials (`missing`); then terminals left open, insulation diameters, the terminals of housings whose model names none, open quantities, tolerance, workmanship, part number, revision, and how many to make, which no design says. It stops nothing: whether a design may be made is `release` alone. |
 
 ## Checks
 
@@ -307,7 +325,8 @@ names neither a cable nor a run (`unknown-cable`); a `pincount` that is not a wh
 10000), such as `4p` (`bad-pincount`); a wire made here whose cut length is 0 mm (`zero-cut`: give a jumper
 between two pins of one connector its `extra_mm`); an allowance that is not a number; a malformed terminal (`bad-terminal`); a label that names no segment or wire end, has no text, an
 unknown kind or an unknown word in braces (`bad-label`); a wire of a gauge none of its
-connector's listed terminals takes (`no-terminal-for-gauge`). Where a reference names nothing but is
+connector's listed terminals takes (`no-terminal-for-gauge`), or whose insulation none does
+(`no-terminal-for-diameter`). Where a reference names nothing but is
 nearly a name the design has, the message says which.
 
 Warnings: a segment without a length (see [Ready to build](#ready-to-build)); a segment of 0 mm, or a wire of
@@ -318,7 +337,8 @@ a segment shorter than its bundle's minimum bend radius; a cable whose cores tak
 routes; wires whose `cable` names a run joining their two ends but which are routed another way
 (`cable-off-run`, see below); a wire without `awg` on a connector with several terminals to choose
 from (`terminal-needs-gauge`); wires that together are more copper than their shared terminal's
-thickest gauge (`double-crimp-area`); a label placed past the end of its segment or wire
+thickest gauge (`double-crimp-area`); wires whose insulation diameter is not given, where their terminal
+takes a range (`terminal-diameter-unknown`); a label placed past the end of its segment or wire
 (`label-off-run`); a wire with no `via` that could run more than one way between its ends, because
 another way is as short or a length on the way is missing (`ambiguous-route`). That happens only
 where runs form a loop, or two runs join the same ends; give the wire a `via`.
@@ -570,7 +590,8 @@ A design may be made when it has no error of its own (the checks above), no find
 blocks (`power-conflict`, `dnp-wired`, `finished-short`, and the electrical rules marked block below), and no finding of
 a rule for review (`net-mismatch`, `signal-conflict`, `dnp-conflict`, `pin-type-changed`,
 `mating-unverified`, `unbound-pin`, `domain-mismatch`, `declared-vs-board`,
-`no-pull-up`, `pull-up-conflict`, `logic-high`, `logic-low`, `bend-estimate`, `finished-length`, `incomplete-finished`, and what is still to be given,
+`no-pull-up`, `pull-up-conflict`, `logic-high`, `logic-low`, `bend-estimate`, `finished-length`, `incomplete-finished`, `terminal-choice`, `terminal-misfit`,
+`terminal-not-listed`, `terminal-conflict`, and what is still to be given,
 `no-length` and `incomplete-wire`, see [Ready to build](#ready-to-build)) left unconfirmed. The MOVE-IIIa
 example is such a design: three of its runs have no length and eight coax wires no gauge or colour, so
 it gives no cut list until they are given or confirmed. A net with not enough data does not stop it:
@@ -1004,7 +1025,7 @@ loads:
 **Whose figure counts.** `ohm_per_m` is of one conductor: a wire's own comes first, else that of the
 cable it is a core of (not for the shield, `core: s`). `g_per_m`, `od_mm` and `min_bend_mm` of a cable
 described in `cables` are of the whole cable and count once; figures of that kind on its cores never
-stand in for them. A wire whose `cable` is not described is a loose wire, as in the bill of materials.
+stand in for them; the `od_mm` of a core is what its terminal is chosen by. A wire whose `cable` is not described is a loose wire, as in the bill of materials.
 The figures are not part of what is ordered: they change no line of the bill of materials. But two
 cables with one maker and part number that give different figures are `cable-spec-conflict`.
 

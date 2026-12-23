@@ -66,8 +66,11 @@ RULES = dict({POWER_CONFLICT: BLOCK, NET_MISMATCH: REVIEW, SIGNAL_CONFLICT: REVI
               INCOMPLETE_WIRE: REVIEW}, **erc.RULES)
 FINISHED_LENGTH, FINISHED_SHORT, INCOMPLETE_FINISHED = "finished-length", "finished-short", "incomplete-finished"     # bought.py
 RULES.update({FINISHED_LENGTH: REVIEW, FINISHED_SHORT: BLOCK, INCOMPLETE_FINISHED: REVIEW})
+TERMINAL_CHOICE, TERMINAL_MISFIT, TERMINAL_UNLISTED, TERMINAL_CONFLICT = TERMINALS = (
+    "terminal-choice", "terminal-misfit", "terminal-not-listed", "terminal-conflict")                                 # terminals.py
+RULES.update({rule: REVIEW for rule in TERMINALS})
 # about cutting and buying the wires, not about what they join
-MAKING = (NO_LENGTH, INCOMPLETE_WIRE, FINISHED_LENGTH, FINISHED_SHORT, INCOMPLETE_FINISHED)
+MAKING = (NO_LENGTH, INCOMPLETE_WIRE, FINISHED_LENGTH, FINISHED_SHORT, INCOMPLETE_FINISHED) + TERMINALS
 BEND_RADIUS, BEND_ESTIMATE = "bend-radius", "bend-estimate"      # of a segment, worked out in calc.py
 BENDS = {BEND_RADIUS: BLOCK, BEND_ESTIMATE: REVIEW}
 RULES.update(BENDS)
@@ -569,10 +572,11 @@ def settle(design, raw) -> list:
 
 def _where(items) -> str:
     """The wires to look at: every wire on a finding's path where it has one (erc.py), or that lacks the
-    same (incomplete-wire), else its wire; what it is about, for a finding with no wire."""
+    same (incomplete-wire), the pins of one about terminals, else its wire; what it is about, for a finding with no wire."""
     out = []
     for r in items:
-        for w in (r.get("path") or {}).get("wires") or (r["wires"] if r["rule"] == INCOMPLETE_WIRE else []) or [r["where"]]:
+        for w in (r.get("path") or {}).get("wires") or (r["wires"] if r["rule"] == INCOMPLETE_WIRE else
+                                                                    r["evidence"][0]["pins"] if r["rule"] in TERMINALS else []) or [r["where"]]:
             if w not in out:
                 out.append(w)
     return _join(out, 8)

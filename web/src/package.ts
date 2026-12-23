@@ -155,7 +155,7 @@ export async function buildPackage(frozen: Frozen, makers: Maker[] = MAKERS, giv
     zip: bytes, sha256: await sha256(bytes) }
 }
 
-/** What the engine makes for a package from a design given to it (`useEngine` in store.ts). */
+/** What the engine makes for a package from a design given to it (`useEngine` in engine.ts). */
 export interface PackageEngine {
   /** the assembly drawing, on sheets of paper */ sheets: (doc: Doc, options?: DrawingOptions) => Promise<DrawingSheet[]>
   /** what the second design changes against the first */ changes: (before: Doc, after: Doc) => Promise<Changes>

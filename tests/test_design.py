@@ -371,7 +371,7 @@ def test_title_block_bom_and_cli_tables(tmp_path, capsys):
     path = tmp_path / "d.yaml"
     path.write_text(yaml.safe_dump(_bom_doc()), encoding="utf-8")
     assert main(["bom", str(path)]) == 0
-    assert "terminal,T-1,Acme,,6,pcs," in capsys.readouterr().out
+    assert "terminal,T-1,Acme,T-1,6,pcs," in capsys.readouterr().out
     out = tmp_path / "t.csv"
     assert main(["testtable", str(path), "-o", str(out)]) == 0
     assert out.read_text(encoding="utf-8").splitlines()[0] == "net,from,to,expect,probe"
@@ -502,7 +502,7 @@ def test_a_label_that_cannot_be_made_or_sits_past_its_run_is_reported():
 def test_the_pico_lock_demo_reads_its_labels_from_yaml():
     # read through the YAML parser: a key such as `on` would arrive as a boolean, so the format says `where`
     d = Design.load(Path(__file__).parent.parent / "examples" / "picolock-demo" / "harness.yaml")
-    assert not d.issues
+    assert not d.issues and d.release()["formal"]
     assert [(r["label"], r["text"], r["where"], r["at_mm"]) for r in d.labels()] == [
         ("L1", "KS-DEMO-01 rev A", "S1", 30), ("L2", "DEBUG", "S7", 15), ("L3", "5V J5.1", "W4.to", 20),
         ("L4", "GND J5.2", "W10.to", 20), ("L5", "TACH J5.3", "W11.to", 20)]

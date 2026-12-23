@@ -1,0 +1,6 @@
+/* printed labels: a band across the run, and on a segment its text */
+.label-band { stroke: var(--card); stroke-width: 6; stroke-linecap: butt; fill: none; filter: drop-shadow(0 0 0.6px var(--ink)) drop-shadow(0 0 0.6px var(--ink)); }
+.label-mark.on-seg { cursor: grab; }
+.label-mark.on-seg .label-band { stroke-width: 8; }
+.label-mark:hover .label-band, .label-mark.selected .label-band { stroke: var(--accent-soft); filter: drop-shadow(0 0 0.8px var(--accent)) drop-shadow(0 0 0.8px var(--accent)); }
+.label-mark .tag { fill: var(--ink); }

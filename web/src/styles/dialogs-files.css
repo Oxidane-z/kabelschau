@@ -1,0 +1,78 @@
+.modal.assembly { width: min(840px, 96vw); height: auto; max-height: 90vh; }
+.assembly h3 { margin-top: 4px; font-size: 18px; }
+.assembly-scroll { overflow: auto; padding: 10px 18px; }
+.assembly table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.assembly th, .assembly td { text-align: right; padding: 10px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.assembly th:first-child { text-align: left; }
+.assembly thead { color: var(--muted); font-size: 12px; }
+.assembly tbody button { padding: 0; color: var(--accent); }
+.assembly tbody tr:hover, .assembly tfoot { background: var(--accent-soft); }
+.assembly tfoot { font-weight: 650; }
+.assembly footer { display: flex; padding: 14px 18px; align-items: center; gap: 14px; justify-content: space-between; }
+.assembly [role=alert] { color: var(--hot); }
+/* files to open: messages wrap, and a refused file is marked */
+.import-report th, .import-report td { text-align: left; vertical-align: top; }
+.import-report td:last-child { white-space: normal; }
+.import-report td:last-child div { margin-top: 2px; font-size: 12.5px; }
+.import-report tr.refused strong { color: var(--hot); }
+.import-report td .counts { color: var(--ink); }
+.import-report ul.notes { margin: 4px 0 0; padding-left: 16px; font-size: 12.5px; max-width: 62ch; }
+.import-report ul.notes:empty { display: none; }
+.import-report ul.notes li { margin: 2px 0; }
+.import-report .assembly-scroll > p { margin: 0 0 6px; }
+.import-report .assembly-scroll > p.counts { color: var(--ink); }
+.import-report .assembly-scroll > ul.notes { max-width: 72ch; }
+.import-report footer .actions { display: flex; gap: 8px; }
+.package .line { display: flex; align-items: center; gap: 10px; margin: 10px 0; }
+.package [role=alert] { margin: 8px 0; }
+.package dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 14px; margin: 10px 0; }
+.package dt { color: var(--muted); }
+.package dd { margin: 0; overflow-wrap: anywhere; }
+/* a harness between boards: the two ends side by side, then the wires */
+.modal.board-harness { width: min(1040px, 96vw); }
+.board-harness h4 { margin: 14px 0 6px; font-size: 13px; }
+.board-harness label { display: flex; align-items: center; gap: 6px; margin: 4px 0; font-size: 13px; }
+.board-harness label select, .board-harness label input:not([type=checkbox]) { flex: 1; min-width: 0; padding: 4px 6px; font: inherit; }
+.board-harness label.check { font-size: 12.5px; color: var(--muted); }
+.board-harness p { margin: 6px 0; font-size: 12.5px; }
+.board-harness ul.notes { margin: 4px 0 0; padding-left: 16px; font-size: 12.5px; color: var(--muted); }
+.board-harness ul.notes:empty { display: none; }
+.bh-ends { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.bh-end { border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px 10px; min-width: 0; }
+.bh-end legend { font-weight: 650; font-size: 12px; color: var(--muted); padding: 0 4px; }
+.bh-end dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; margin: 6px 0; font-size: 12.5px; }
+.bh-end dt { color: var(--muted); }
+.bh-end dd { margin: 0; overflow-wrap: anywhere; }
+.bh-tools { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; font-size: 12.5px; }
+.board-harness .bh-wires th, .board-harness .bh-wires td { text-align: left; padding: 4px 8px; white-space: normal; font-size: 12.5px; }
+.bh-wires th small { color: var(--muted); font-weight: 400; }
+.bh-wires select { max-width: 220px; font: inherit; padding: 2px 4px; }
+.bh-wires .pin-nc, .bh-wires .pin-none, .bh-wires .pin-unnamed { color: var(--muted); }
+.bh-wires .pin-conflict, .bh-wires .doubt { color: var(--hot); }
+.bh-fields { display: grid; grid-template-columns: minmax(180px, 260px) 1fr; gap: 2px 12px; align-items: center; margin-top: 10px; }
+@media (max-width: 720px) { .bh-ends, .bh-fields { grid-template-columns: 1fr; } }
+.modal.board-update { width: min(980px, 96vw); }
+.board-update h4 { margin: 12px 0 4px; font-size: 13px; }
+.board-update label { display: inline-flex; align-items: center; gap: 6px; margin: 2px 0; font-size: 13px; }
+.board-update label select { padding: 3px 6px; font: inherit; max-width: 360px; }
+.board-update p { margin: 6px 0; font-size: 12.5px; }
+.board-update ul.notes { margin: 4px 0; padding-left: 16px; font-size: 12.5px; }
+.board-update .doubt { color: var(--hot); }
+.board-update .block { color: var(--danger); }
+.board-update .review { color: var(--hot); }
+.board-update .bu-wires td { max-width: 320px; }
+.bu-device { border-top: 1px solid var(--line); padding: 4px 0 8px; }
+.bu-device:first-of-type { border-top: 0; }
+.bu-itf { margin: 6px 0 0 12px; }
+.bu-changes { width: 100%; border-collapse: collapse; margin: 4px 0; }
+.board-update .bu-changes > tbody > tr > th, .board-update .bu-changes > tbody > tr > td { text-align: left; vertical-align: top; padding: 6px 8px;
+  border-top: 1px solid var(--line); white-space: normal; font-size: 12.5px; }
+.bu-changes > tbody > tr > th { width: 110px; color: var(--muted); font-weight: 600; }
+.bu-changes > tbody > tr > td:last-child { width: 230px; }
+.bu-changes select { width: 100%; font: inherit; padding: 3px 4px; }
+.bu-changes p { margin: 0 0 4px; }
+.bu-pins { border-collapse: collapse; margin: 2px 0 6px; }
+.board-update .bu-pins th, .board-update .bu-pins td { padding: 2px 10px 2px 0; font-size: 12px; text-align: left; border: 0; }
+.bu-pins thead th { color: var(--muted); font-weight: 500; background: none; position: static; }
+.fd .network-action { margin: 6px 12px; color: var(--accent); background: var(--accent-soft); justify-content: center; }
+.wire-fade path { stroke-linecap: butt; }

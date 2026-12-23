@@ -1,0 +1,24 @@
+.label-edit { border-top: 1px solid var(--line); padding-top: 8px; margin-top: 8px; }
+/* a rewiring shown before it is made */
+.rewire { border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; margin-top: 8px; font-size: 12px; }
+.rewire ul { margin: 2px 0 6px; padding-left: 18px; }
+.rewire p { margin: 0 0 6px; }
+.rewire .note { color: var(--hot); }
+
+/* the ends of a cable's shield, the pins of a mate and the names of a model's pins */
+.shield-end { border-left: 2px solid var(--line); padding-left: 8px; margin: 8px 0; }
+.shield-end .field span { width: 68px; }
+.found { margin: 6px 0; font-size: 12px; overflow-wrap: anywhere; }
+.found.error { color: var(--danger); }
+.found.warning { color: var(--hot); }
+.shield-ends button.link.inline { padding: 0; text-decoration: underline; }
+.mate-pins { max-height: 260px; overflow: auto; border: 1px solid var(--line); border-radius: 9px; padding: 6px 8px; }
+.mate-pins label { display: flex; align-items: center; gap: 8px; margin: 3px 0; }
+.mate-pins span { width: 78px; flex: none; font: 700 11.5px var(--mono); overflow: hidden; text-overflow: ellipsis; }
+.mate-pins select { flex: 1; min-width: 0; padding: 3px 6px; border: 1px solid var(--line); border-radius: 7px; background: var(--card); }
+.pin-name-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 6px; max-height: 220px; overflow: auto; margin: 8px 0; padding: 2px; }
+.pin-name-grid label { display: flex; align-items: center; gap: 6px; }
+.pin-name-grid span { width: 20px; flex: none; text-align: right; color: var(--muted); font: 11.5px var(--mono); }
+.pin-name-grid input { flex: 1; min-width: 0; width: 100%; padding: 5px 7px; border: 1px solid var(--line); border-radius: 7px; background: var(--card); font-family: var(--mono); }
+.pin-name-grid input[aria-invalid=true] { border-color: var(--danger); }
+.pin-names .note { color: var(--hot); }

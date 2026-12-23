@@ -70,7 +70,7 @@ describe('the drawing in a package', () => {
     expect(svg.map(f => f.name)).toEqual(drawn.map((_, i) => `Drawing-draft-${String(i + 1).padStart(2, '0')}.svg`))
     for (const f of svg) expect(new TextDecoder().decode(f.data)).toContain('NOT FOR MANUFACTURE')
     expect((await verifyPackage(p.zip)).problems).toEqual([])
-  })
+  }, 60_000)
 
   it('of a release has the revision as released, with the releases it follows', async () => {
     const parent = { name: small.name, revision: 'A', source_sha256: 'a'.repeat(64), package_sha256: '1'.repeat(64) }

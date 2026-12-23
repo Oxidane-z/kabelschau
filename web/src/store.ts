@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { Doc } from './doc'
+import type { Doc, Style } from './doc'
 import { keeper, storage } from './persist'
 import { commitFields, watchFields } from './typing'
-import { type Change, type Project, type Ticket, addDoc, checkpointDoc, commitDoc, duplicateDoc, edit, holds, isBlank, moveDoc, redoDoc, removeDoc, renameDoc, selectDoc, ticketOf, undoDoc } from './project'
+import { type Change, type Project, type Ticket, addDoc, commitDoc, holds, isBlank, renewModels, selectDoc, ticketOf } from './project'
 
 export { draftOf, fromDraft } from './persist'
 export { type EngineState, forEngine, useEngine } from './engine'
@@ -12,10 +12,10 @@ export { isBlank } from './project'
 /** `unsaved`: the browser could not write it. */
 export interface HarnessInfo { id: string; name: string; revision: string; connectors: number; wires: number; unsaved?: boolean }
 
-/** The harnesses with undo/redo and autosave; one of them is open. `commit` records history; `live`
- *  does not (used while dragging, after one `checkpoint` at the start of the drag). Work handed to
- *  the engine takes a `ticket`, and what comes back is put in with `commitAt`, which refuses it if
- *  the harness is no longer open or has changed since.
+/** The harnesses with undo/redo and autosave; one of them is open. A design is changed by the commands
+ *  (session/run.ts), which put what they make in with `commit`, as one step. Work handed to the engine
+ *  takes a `ticket`, and what comes back is put in with `commitAt`, which refuses it if the harness is
+ *  no longer open or has changed since. The list of harnesses is changed through `project`, by commands too.
  *
  *  The project is kept in a ref that every change goes through at once, and React is told after:
  *  a change made in a callback, such as an engine's reply, always starts from the latest state,
@@ -79,10 +79,7 @@ export function useDocStore() {
   /** The open harness as it is at this moment, which may be newer than the `doc` last drawn. */
   const now = useCallback(() => latest.current.hists[latest.current.current].doc, [])
   useEffect(watchFields, [])
-  const checkpoint = useCallback(() => { update(checkpointDoc) }, [update])
-  const live = useCallback((doc: Doc) => { update(p => edit(p, h => (doc === h.doc ? h : { ...h, doc }))) }, [update])
-  const undo = useCallback(() => { update(undoDoc) }, [update])
-  const redo = useCallback(() => { update(redoDoc) }, [update])
+  const renew = useCallback((fresh: ReadonlyMap<Style, Style>) => { update(p => renewModels(p, fresh)) }, [update])
   /** The open harness, to hand to the engine. */
   const ticket = useCallback((): Ticket => ticketOf(latest.current), [])
   /** What the engine made of the harness `t` was taken from, as one step; false, and nothing
@@ -108,8 +105,6 @@ export function useDocStore() {
     return { id, name: d.name, revision: String(d.meta?.revision ?? '').trim(), connectors: d.connectors.length, wires: d.wires.length,
       unsaved: trouble.failed.includes(id) }
   })
-  const select = useCallback((id: string) => { update(p => selectDoc(p, id)) }, [update])
-  const add = useCallback((doc: Doc) => { update(p => addDoc(p, doc)) }, [update])
   /** Several designs at once, all written or none added. */
   const addBatch = (docs: Doc[]) => {
     if (!docs.length) return
@@ -122,14 +117,10 @@ export function useDocStore() {
     const doc = project.hists[id].doc
     return doc.assembly?.id === hist.doc.assembly!.id ? [{ id, doc }] : []
   }) : []
-  const duplicate = useCallback((id: string) => { update(p => duplicateDoc(p, id)) }, [update])
-  const move = useCallback((id: string, to: string) => { update(p => moveDoc(p, id, to)) }, [update])
-  const rename = useCallback((id: string, name: string) => { update(p => renameDoc(p, id, name)) }, [update])
-  const discard = useCallback((id: string) => { update(p => removeDoc(p, id)) }, [update])
 
-  return { doc: hist.doc, now, save, saveState, trouble, dismiss, destroy, get: (id: string): Doc | undefined => project.hists[id]?.doc, commit, checkpoint, live, undo, redo, canUndo: hist.past.length > 0, canRedo: hist.future.length > 0,
+  return { doc: hist.doc, now, save, saveState, trouble, dismiss, destroy, get: (id: string): Doc | undefined => project.hists[id]?.doc, commit, renew, canUndo: hist.past.length > 0, canRedo: hist.future.length > 0,
            ticket, commitAt, place, /** all of them, for the commands */ project: { now: () => latest.current, update, addAll: addBatch },
-           harnesses, all: project.order.map(id => project.hists[id].doc), current: project.current, select, add, addBatch, members, duplicate, move, rename, discard }
+           harnesses, all: project.order.map(id => project.hists[id].doc), current: project.current, addBatch, members }
 }
 
 // ---- files -----------------------------------------------------------------------------------

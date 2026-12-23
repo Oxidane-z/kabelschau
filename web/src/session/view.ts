@@ -75,20 +75,6 @@ export function zoomed(v: View, k: number, [w, h]: readonly [number, number], le
   return { k: next, tx: x - ((x - v.tx) / v.k) * next, ty: y - ((y - v.ty) / v.k) * next }
 }
 
-/** Where a new item of this size goes: the free place nearest the middle of the screen, so that it never hides
- *  under (or on top of) something already placed. The top-left corner. */
-export function freeSpot(d: Doc, w: number, h: number, v: View, [sw, sh]: readonly [number, number]): Pos {
-  const cx = (sw / 2 - v.tx) / v.k - w / 2, cy = (sh / 2 - v.ty) / v.k - h / 2, gap = 24
-  const taken: Box[] = [...d.connectors.map(c => footprint(d, c)), ...d.topology.nodes.map((n): Box => { const [x, y] = n.pos ?? [0, 0]; return [x - 30, y - 45, x + 60, y + 35] })]
-  const free = (x: number, y: number) => taken.every(b => x + w + gap <= b[0] || x >= b[2] + gap || y + h + gap <= b[1] || y >= b[3] + gap)
-  for (let ring = 0; ring < 40; ring++) for (let i = -ring; i <= ring; i++) for (let j = -ring; j <= ring; j++) {
-    if (Math.max(Math.abs(i), Math.abs(j)) !== ring) continue
-    const x = cx + i * 60, y = cy + j * 60
-    if (free(x, y)) return [Math.round(x), Math.round(y)]
-  }
-  return [Math.round(cx), Math.round(cy)]
-}
-
 /** Every connector and node that runs join to what is selected. */
 export function groupOf(d: Doc, sel: Sel, multi: string[] = []): Set<string> | null {
   const at = (end?: string) => (end ? placeOf(d, end) : undefined)

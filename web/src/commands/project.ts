@@ -1,3 +1,4 @@
+import { EXAMPLES, type Example, exampleDoc } from '../examples'
 import { type Doc, emptyDoc } from '../model/types'
 import { asFile, normalize } from '../model/normalize'
 import type { Networks } from '../model/answers'
@@ -28,7 +29,8 @@ export interface Opened { /** its id in project.list; none where there is no lis
 export function put<V extends object>(ctx: Context, design: Doc, value: V, notes: string[] = []): Result<V & Opened> {
   const more = notes.length ? { notes } : {}
   if (ctx.project) {
-    const p = ctx.project.update(p => (isBlank(p.hists[p.current].doc) ? commitDoc(p, design) : addDoc(p, design)))
+    // in the place of an empty one it is another harness that is opened, too: a release that is looked at is put away
+    const p = ctx.project.update(p => (isBlank(p.hists[p.current].doc) ? { ...commitDoc(p, design), opened: (p.opened ?? 0) + 1 } : addDoc(p, design)))
     return { ok: true, value: { ...value, harness: p.current, name: p.hists[p.current].doc.name }, ...more }
   }
   if (isBlank(ctx.doc)) return { ok: true, doc: design, value: { ...value, name: design.name }, ...more }
@@ -83,10 +85,18 @@ function openRead(ctx: Context, read: Read, accept: boolean, unsigned: boolean):
   return put(ctx, unsigned ? rest : read.design, { format: read.format, left_out }, unsigned && had ? ['The review and the confirmed findings in it were left out.'] : [])
 }
 
+const example: Command<{ example: Example }, Opened> = {
+  id: 'project.example', title: 'Load an example', kind: 'file',
+  args: args('Opens one of the designs that come with the editor, to look at or to try things on. It takes the place of the open harness if that is empty, and otherwise becomes a new one beside it.',
+    { example: { type: 'string', enum: [...EXAMPLES], description: 'demo: a sensor node with 7 connectors, branches, a splice, a shielded pair and a fold; move-iiia: the whole harness of a student satellite, 99 connectors and 54 cables in 7 networks' } }, ['example']),
+  run: async (ctx, { example }) => put(ctx, await exampleDoc(example), {}),
+}
+
 const select: Command<{ id: string }, Opened> = {
   id: 'project.select', title: 'Open harness', kind: 'file',
   args: args('Opens another harness of the list. The commands called after it work on that one.', { id: ID }, ['id']),
-  run: (ctx, { id }) => change(ctx, id, p => selectDoc(p, id)),
+  // the one under a release that is looked at is opened again: that puts the release away
+  run: (ctx, { id }) => change(ctx, id, p => (ctx.released !== undefined && p.current === id ? { ...p, opened: (p.opened ?? 0) + 1 } : selectDoc(p, id))),
 }
 const rename: Command<{ id: string; name: string }, Opened> = {
   id: 'project.rename', title: 'Rename', kind: 'file',
@@ -170,7 +180,7 @@ const summary: Command<None, Networks> = {
 }
 
 export const project = {
-  'project.list': list, 'project.new': make, 'project.open': open, 'project.select': select, 'project.rename': rename, 'project.duplicate': duplicate,
+  'project.list': list, 'project.new': make, 'project.open': open, 'project.example': example, 'project.select': select, 'project.rename': rename, 'project.duplicate': duplicate,
   'project.move': move, 'project.delete': remove, 'project.undo': step('undo', undoDoc), 'project.redo': step('redo', redoDoc),
   'project.split': split, 'project.summary': summary,
 }

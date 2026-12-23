@@ -11,7 +11,7 @@ import { MakePackage, PackageCheck } from '../PackageDialog'
 import { draftWords } from '../release'
 import { Review } from '../Review'
 import { ReviewRelease } from '../ReviewRelease'
-import { type RouteFix, applyRouteFixes } from '../routeFixes'
+import type { RouteFix } from '../routeFixes'
 import { Search } from '../Search'
 import { SolderedEnds } from '../SolderedEnds'
 import { download, projectStem, type useDocStore } from '../store'
@@ -66,12 +66,13 @@ function opened({ state: { dialog, open, close: shut }, busy, say, run, store, e
     case 'summary': return <Assembly report={dialog.summary} close={close} download={() => saving.allCuts(dialog.summary)}
       open={network => {
         const item = store.members.find(m => m.doc.assembly?.network === network)
-        if (item) store.select(item.id)
+        if (item) void run('project.select', { id: item.id })
         close()
       }} />
-    case 'route-fixes': return <Review fixes={fixes} close={close} apply={chosen => {
-      store.commit(applyRouteFixes(doc, chosen)); close()
-      say(`${chosen.length} cable${chosen.length > 1 ? 's' : ''} now follow${chosen.length > 1 ? '' : 's'} their own run. Check the cut list.`)
+    case 'route-fixes': return <Review fixes={fixes} close={close} apply={async chosen => {
+      close()
+      const n = chosen.length
+      if ((await run('design.fix-routes', { runs: chosen.map(f => f.run) })).ok) say(`${n} cable${n > 1 ? 's' : ''} now follow${n > 1 ? '' : 's'} their own run. Check the cut list.`)
     }} />
     case 'soldered-ends': return <SolderedEnds {...asks} apply={put('Not changed: the harness changed while this was being worked out. Open it again.')} />
     case 'import-report': return <ImportReport rows={dialog.rows} close={close}

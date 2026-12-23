@@ -1,7 +1,6 @@
 import type { RefObject } from 'react'
 import { version } from '../../package.json'
 import type { Screen } from '../commands/view'
-import { demoDoc, moveDoc } from '../demo'
 import { TypedInput } from '../Field'
 import { Icon } from '../Icons'
 import mark from '../mark.svg'
@@ -10,7 +9,6 @@ import { TABLES } from '../tables'
 import type { Dialog } from './dialogs'
 import { type Does, keyFor } from './keys'
 import { Menu, type MenuItem } from './Menu'
-import { message } from './notices'
 import type { Opening } from './opening'
 import type { Panels } from './panels'
 import { type BarPart, barAt, barKey } from './room'
@@ -27,15 +25,14 @@ interface Props {
   view: Screen['view']; look: Screen['look']; panels: Panels
   opening: Opening; saving: Saving; releasing: Releasing; /** a release is open, read-only */ viewing: boolean
   /** the field that chooses files */ file: RefObject<HTMLInputElement | null>
-  /** what the File menu offers for the design as it is */ more: MenuItem[]; pinTable?: () => void; newHarness: () => void; listHarnesses: () => void
-  attempt: (what: string, work: () => Promise<unknown>) => Promise<void>
+  /** what the File menu offers for the design as it is */ more: MenuItem[]; pinTable?: () => void; newHarness: () => void
 }
 
 const ISSUES = `https://github.com/Oxidane-z/kabelschau/issues/new?body=Kabelschau%20v${version}%0A%0A`
 
 /** The bar along the top: the design and where it stands, the two views, the menus. The name of the design and Export
  *  are there in every window; what has no room (room.ts) is in the File menu. */
-export function TopBar({ store, run, open, help, view, look, panels, opening, saving, releasing, viewing, file, more, pinTable, newHarness, listHarnesses, attempt }: Props) {
+export function TopBar({ store, run, open, help, view, look, panels, opening, saving, releasing, viewing, file, more, pinTable, newHarness }: Props) {
   const { doc, saveState } = store, { stands, unchecked } = releasing
   const revision = doc.meta?.revision ? `Rev. ${doc.meta.revision}` : 'No revision', about = { revision, failed: saveState === 'failed' }
   const bar = useWindow(w => barKey(barAt(w, about))).split(' '), has = (part: BarPart) => bar.includes(part)
@@ -67,8 +64,8 @@ export function TopBar({ store, run, open, help, view, look, panels, opening, sa
         title="Review and release: where this design stands, and what is in the way">
         {revision} · {unchecked && !viewing ? 'checking' : viewing ? 'released' : stands.state}</button>}
       <span className="sep" />
-      <button className="ghost icon-only" disabled={!store.canUndo} onClick={store.undo} title={tip('Undo', 'project.undo')} aria-label="Undo"><Icon name="undo" /></button>
-      <button className="ghost icon-only" disabled={!store.canRedo} onClick={store.redo} title={tip('Redo', 'project.redo')} aria-label="Redo"><Icon name="redo" /></button>
+      <button className="ghost icon-only" disabled={!store.canUndo} onClick={() => run('project.undo', {})} title={tip('Undo', 'project.undo')} aria-label="Undo"><Icon name="undo" /></button>
+      <button className="ghost icon-only" disabled={!store.canRedo} onClick={() => run('project.redo', {})} title={tip('Redo', 'project.redo')} aria-label="Redo"><Icon name="redo" /></button>
       <span className="sep" />
       <span className="views" role="group" aria-label="View">
         {has('both-views') && View({ of: 'harness', title: 'The harness: its connectors, runs and wires', children: 'Harness' })}
@@ -96,12 +93,8 @@ export function TopBar({ store, run, open, help, view, look, panels, opening, sa
         { label: 'Review and release…', run: () => open({ kind: 'releases' }) },
         ...more,
         null,
-        { label: 'Load the demo harness', run: () => opening.openDoc(demoDoc()) },
-        { label: 'Load MOVE-IIIa (a CubeSat’s whole harness)', run: () => void attempt('Opening MOVE-IIIa…', async () => {
-          const d = await moveDoc().catch((e: unknown) => { throw new Error(`Could not open MOVE-IIIa: ${message(e)}`) })
-          opening.openDoc(d)
-          listHarnesses()
-        }) },
+        { label: 'Load the demo harness', run: () => void opening.demo() },
+        { label: 'Load MOVE-IIIa (a CubeSat’s whole harness)', run: () => void opening.move() },
         ...(away.length ? [null, ...away] : []),
       ]} />
       <button className={`ghost icon-only${panels.inspector ? ' on' : ''}`} aria-pressed={panels.inspector} onClick={() => run('view.show', { what: 'inspector' })}

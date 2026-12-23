@@ -156,3 +156,22 @@ describe('a system split into its networks', () => {
 it('no command that moves between harnesses is one of several calls', async () => {
   for (const id of ['project.undo', 'project.new', 'file.read']) expect(await executeAll({ doc: cable, engine, project }, [{ id, args: id === 'file.read' ? { text: 'x' } : {} }]), id).toMatchObject({ code: 'not-in-batch' })
 })
+
+describe('the examples', () => {
+  it('open as a file does: in place of an empty harness, else beside the open one', async () => {
+    p = projectOf([['e', emptyDoc()]])
+    const demo = await run('project.example', { example: 'demo' })
+    expect(demo).toMatchObject({ ok: true, value: { harness: 'e' } })
+    expect([p.hists.e.doc.connectors.length, p.hists.e.past.length]).toEqual([7, 1])
+    const move = await run('project.example', { example: 'move-iiia' })
+    expect([p.order.length, p.current, p.hists[move.value.harness].doc.connectors.length]).toEqual([2, move.value.harness, 99])
+    expect(await run('project.example', { example: 'none' })).toMatchObject({ code: 'bad-arguments' })
+  }, 20_000)
+})
+it('the harness under a release that is looked at is opened again by its id', async () => {
+  const before = p.opened ?? 0
+  await run('project.select', { id: 'a' }, { released: 'A' })
+  expect(p.opened).toBe(before + 1)                                                        // so that the editor puts the release away
+  await run('project.select', { id: 'a' })
+  expect(p.opened).toBe(before + 1)
+})

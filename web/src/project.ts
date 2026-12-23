@@ -1,6 +1,6 @@
 // Several harnesses kept side by side in the editor. Each is a design of its own, with its own
 // undo history; one of them is the one being worked on. Nothing here touches storage.
-import { type Doc, emptyDoc } from './doc'
+import { type Doc, type Style, emptyDoc } from './doc'
 import { retire } from './ids'
 
 /** `rev` counts every change to the history: an edit, an undo, a redo, a rename. */
@@ -94,13 +94,21 @@ export function same(a: unknown, b: unknown): boolean {
  *  the harness says already, so that undo never seems to do nothing. */
 export const commitDoc = (p: Project, doc: Doc, id = p.current): Project =>
   edit(p, h => (same(doc, h.doc) ? h : { past: [...h.past, h.doc].slice(-LIMIT), doc: retire(h.doc, doc), future: [] }), id)
-export const checkpointDoc = (p: Project): Project => edit(p, h => ({ past: [...h.past, h.doc].slice(-LIMIT), doc: h.doc, future: [] }))
 export const undoDoc = (p: Project): Project => edit(p, h =>
   (h.past.length ? { past: h.past.slice(0, -1), doc: h.past[h.past.length - 1], future: [h.doc, ...h.future] } : h))
 export const redoDoc = (p: Project): Project => edit(p, h =>
   (h.future.length ? { past: [...h.past, h.doc], doc: h.future[0], future: h.future.slice(1) } : h))
 export const renameDoc = (p: Project, id: string, name: string): Project => edit(p, h =>
   (name === h.doc.name ? h : { past: [...h.past, h.doc].slice(-LIMIT), doc: { ...h.doc, name }, future: [] }), id)
+
+/** Models of the open harness as they are by now, in place of those they were, wherever those are in its history.
+ *  That is no step: a design keeps a copy of each built-in model, and nobody changed it by bringing the copy up to
+ *  date. So there is nothing to take back, and no step back or on leads to the old copy again. */
+export const renewModels = (p: Project, fresh: ReadonlyMap<Style, Style>): Project => edit(p, h => {
+  const now = (d: Doc): Doc => (d.styles.some(s => fresh.has(s)) ? { ...d, styles: d.styles.map(s => fresh.get(s) ?? s) } : d)
+  const next = { ...h, past: h.past.map(now), doc: now(h.doc), future: h.future.map(now) }
+  return next.doc === h.doc && next.past.every((d, i) => d === h.past[i]) && next.future.every((d, i) => d === h.future[i]) ? h : next
+})
 
 // ---- what another tab did (persist.ts) ----
 /** A harness made in another tab: as it is there, and not gone to. */

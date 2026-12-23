@@ -3,8 +3,17 @@ import type { Run } from './run'
 // The keys: which command each one calls. The keyboard (useKeys.ts), the help card, the menus and the tips of
 // the buttons all read this one table, so what they say of a key is what it does.
 
-/** What App.tsx still does itself for a key, by the name the command has or will have. */
-export type Local = 'project.undo' | 'project.redo' | 'project.open' | 'file.write-yaml' | 'items.delete' | 'items.duplicate' | 'items.copy' | 'items.paste' | 'items.move' | 'view.hold-hand'
+/** What App.tsx does itself for a key, and why the key does not call the command of that name, or there is none. */
+export const LOCAL = {
+  'project.open': 'the browser asks for the files, which only a person can choose; the command takes what is in one',
+  'file.write-yaml': 'the browser saves what is made; the command answers it',
+  'items.delete': 'the command, on all that is selected, whatever kinds of things that are',
+  'items.duplicate': 'the command, on what is selected, and then the copies are selected in place of it',
+  'items.copy': 'the page keeps what was copied until it is pasted; no design changes, and a program names what it copies',
+  'items.paste': 'items.duplicate, on what was copied and is still there',
+  'view.hold-hand': 'the hand for as long as a key is held; view.tool takes it for good',
+} as const
+export type Local = keyof typeof LOCAL
 export type Does = Parameters<Run>[0] | Local
 
 export interface Key {

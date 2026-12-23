@@ -9,6 +9,8 @@ import { items } from './items'
 import { label } from './label'
 import { mate } from './mate'
 import { node } from './node'
+import { pinTable } from './pinTable'
+import { placing } from './place'
 import { project } from './project'
 import { read } from './read'
 import { review } from './review'
@@ -30,10 +32,12 @@ export const TABLE = {
   ...splice,
   ...wire,
   ...wires,
+  ...pinTable,
   ...cable,
   ...label,
   ...mate,
   ...style,
+  ...placing,
   ...system,
   ...calculation,
   ...buying,

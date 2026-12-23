@@ -134,9 +134,12 @@ puts the file where it belongs. What is in a file is data. Nothing in it is run 
 | [`node.delete`](#nodedelete) | Delete node | edit |
 | [`part.give`](#partgive) | Give a part number | edit |
 | [`pin.declare`](#pindeclare) | Declare what a pin carries | edit |
+| [`pins.read-table`](#pinsread-table) | Read a pin table | engine |
+| [`pins.import-table`](#pinsimport-table) | Import a pin table | engine |
 | [`project.list`](#projectlist) | Harnesses | read |
 | [`project.new`](#projectnew) | New harness | file |
 | [`project.open`](#projectopen) | Open… | file |
+| [`project.example`](#projectexample) | Load an example | file |
 | [`project.select`](#projectselect) | Open harness | file |
 | [`project.rename`](#projectrename) | Rename | file |
 | [`project.duplicate`](#projectduplicate) | Duplicate | file |
@@ -168,6 +171,7 @@ puts the file where it belongs. What is in a file is data. Nothing in it is run 
 | [`style.delete`](#styledelete) | Delete model | edit |
 | [`style.take`](#styletake) | Take a model from the library | edit |
 | [`style.catalogue-figures`](#stylecatalogue-figures) | Take the catalogue's figures | edit |
+| [`style.place`](#styleplace) | Take a model and add a connector | edit |
 | [`system.place`](#systemplace) | Place boxes in the System view | edit |
 | [`view.reveal`](#viewreveal) | Go to | view |
 | [`view.get`](#viewget) | What is on the screen | view |
@@ -934,6 +938,50 @@ Says what a pin is, for the electrical rules, and leaves the rest; null takes a 
 - `vih` (number or null): the level it reads as a high from, in volts
 - `vil` (number or null): the level it reads as a low up to, in volts
 
+## Pins
+
+### pins.read-table
+
+Read a pin table: kind `engine`.
+
+Reads a pin table (CSV) and says what pins.import-table would do with it, and changes nothing. value.rows are the rows taken: does is add (a new wire), change or same, sets is what it sets. value.skipped are those not taken, with the reason. value.columns are the columns as they were read, in their order.
+
+- `text` (text): the table as text, a row for each pin: the pin, and any of its signal, colour, size and where the wire goes (J2.1)
+- `base64` (text): instead: the bytes of the file in base64, for one that is not in UTF-8
+- `connector` (text): the connector the pins are of, as J1, where the table does not say
+- `delimiter` (text): what stands between two cells: "," or ";" or a tab. Found out if not given
+- `heading` (whole number, 0 or more): the line with the headings, from 1; 0 for none. Found out if not given
+- `unit` (`"awg"`, `"mm2"`): the unit of a size that has none in the table
+- `columns` (object): which column has what, counted from 0: {"pin": 0, "signal": 2}. As the headings say if not given; a column that is not named is not read
+  - `connector` (whole number, 0 or more): connector
+  - `pin` (whole number, 0 or more): pin
+  - `signal` (whole number, 0 or more): signal
+  - `color` (whole number, 0 or more): colour
+  - `gauge` (whole number, 0 or more): size
+  - `to_connector` (whole number, 0 or more): goes to: connector
+  - `to` (whole number, 0 or more): goes to: pin
+
+### pins.import-table
+
+Import a pin table: kind `engine`.
+
+Takes a pin table (CSV) into the design: a new wire for each row that joins two pins with none between them, and the signal, colour and size it gives for one that is there. An empty cell changes nothing, and no wire is removed. Call pins.read-table with the same arguments first to see it. value.added and value.changed are the wires, value.runs the segments added for wires to a place none reached, which have no length yet, value.skipped the rows not taken, with the reason.
+
+- `text` (text): the table as text, a row for each pin: the pin, and any of its signal, colour, size and where the wire goes (J2.1)
+- `base64` (text): instead: the bytes of the file in base64, for one that is not in UTF-8
+- `connector` (text): the connector the pins are of, as J1, where the table does not say
+- `delimiter` (text): what stands between two cells: "," or ";" or a tab. Found out if not given
+- `heading` (whole number, 0 or more): the line with the headings, from 1; 0 for none. Found out if not given
+- `unit` (`"awg"`, `"mm2"`): the unit of a size that has none in the table
+- `columns` (object): which column has what, counted from 0: {"pin": 0, "signal": 2}. As the headings say if not given; a column that is not named is not read
+  - `connector` (whole number, 0 or more): connector
+  - `pin` (whole number, 0 or more): pin
+  - `signal` (whole number, 0 or more): signal
+  - `color` (whole number, 0 or more): colour
+  - `gauge` (whole number, 0 or more): size
+  - `to_connector` (whole number, 0 or more): goes to: connector
+  - `to` (whole number, 0 or more): goes to: pin
+
 ## Project
 
 ### project.list
@@ -964,6 +1012,14 @@ Opens a design from the content of a file, or from data. It takes the place of t
 - `name` (text): its file name, as main-board.kicad_pcb. Only what is in the file says what it is; the name is what a board, or a design with no name of its own, is called by
 - `accept_loss` (true or false): true to open a WireViz file or an Altium wiring diagram although not all of it can be taken over. Without it the call is refused with would-lose, which lists what is left out or changed
 - `without_signatures` (true or false): true to leave out the review and the confirmed findings in the file. Only a person can bring those in, so a program is refused with needs-person if there are any and this is not given
+
+### project.example
+
+Load an example: kind `file`.
+
+Opens one of the designs that come with the editor, to look at or to try things on. It takes the place of the open harness if that is empty, and otherwise becomes a new one beside it.
+
+- `example` (`"demo"`, `"move-iiia"`, needed): demo: a sensor node with 7 connectors, branches, a splice, a shielded pair and a fold; move-iiia: the whole harness of a student satellite, 99 connectors and 54 cables in 7 networks
 
 ### project.select
 
@@ -1285,6 +1341,24 @@ Take the catalogue's figures: kind `edit`.
 Takes the wire sizes, insulation diameters and strip lengths of the terminals of every model from the catalogue, where it has the model and says otherwise. Which terminals are listed stays. value.styles are the models changed.
 
 It takes no arguments.
+
+### style.place
+
+Take a model and add a connector: kind `edit`.
+
+Puts a connector model into the design and adds a connector of it, as one step: style.take and connector.add in one. A model of the catalogue that is in the design already is used as it is there. One that is bought as a finished cable comes with both its ends, the segment between them and its wires. value.style and value.connector are their ids, value.far that of the other end.
+
+- `catalogue` (text): a model of the catalogue, by its part number (503764-0401) or its id
+- `style` (object): instead: a whole model, as another design or a library file has it under styles
+  - `id` (text, needed): its id; a model of the design with the same id is replaced
+- `keep_names` (true or false): true to keep the names the design gives its pins, where the new one names none
+- `accept_loss` (true or false): true to go ahead although something is lost or in doubt. Without it such a call is refused with would-lose, and says what
+- `at` (object): where the middle of the connector goes, whatever is there. The canvas is measured in its own units, x to the right and y down; a connector is about 180 wide
+  - `x` (number, needed): to the right
+  - `y` (number, needed): down
+- `near` (object): it goes to the free place nearest to this; to the middle of the drawing if neither is given. The canvas is measured in its own units, x to the right and y down; a connector is about 180 wide
+  - `x` (number, needed): to the right
+  - `y` (number, needed): down
 
 ## System
 

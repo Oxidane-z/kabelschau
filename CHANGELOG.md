@@ -7,21 +7,33 @@ What changed for someone who uses the editor or the Python package. The number a
 ### Read this first if you used 0.2.0
 
 - Designs saved by 0.2.0, and harnesses it kept in the browser, open as before and give the same cut list and bill of
-  materials. 0.3.0 does not write a newer format unless a design uses something new: boards need format 3, and shield
-  ends, pin names or mates format 4. An older Kabelschau refuses those files.
+  materials. 0.3.0 does not write a newer format unless a design uses something new: boards need format 3, shield ends,
+  pin names or mates format 4, and cables bought finished format 5.
+- **Do not open a file of format 3, 4 or 5 in 0.2.0.** It does not refuse it: its editor opens the file without the
+  sections it does not know and saves it without them, its command line only warns, and its cut list has the wires of a
+  cable you buy finished. The editor published last before this version reads formats 3 and 4 and refuses 5.
+- **A review saved before has to be made again**, because the checks have changed. A single finding you confirmed stays
+  confirmed as long as what it is about has not changed. (0.2.0 had neither; the editor published since then has.)
 - **A design that may not be made yet gives no cut list or other manufacturing table**, in the editor and on the
   command line. An error, a supply joined to a ground, or a missing length, gauge or colour that nobody has confirmed
   is enough. Its drawing and formboard come out as drafts, stamped NOT FOR MANUFACTURE (`kabelschau draw --draft`).
   [#10], [#11]
 - **Cut lists and wire ends exported before may list wires inside cables that are bought finished.** Export them again.
   [#11]
+- The tables saved as CSV have more columns, some of them in front or in between: read them by their headings. The bill
+  of materials has `find`, `refs` and `missing`, the cut list `mm2` and the terminal at each end.
 - A file is judged by its content. One with only a name, or with one key given twice, is refused instead of opening as
   an empty or altered harness. [#2], [#4]
 
 ### New in the editor
 
 - **From two boards to a harness.** Open two KiCad 9 or 10 boards (`.kicad_pcb`, `.net`) or Altium boards (`.PcbDoc`),
-  pick a connector on each, take a recommended housing and check the wires proposed between nets of one name. [#5], [#14]
+  pick a connector on each, take a recommended housing and check the wires it proposes. [#5], [#14]
+- **Wires between nets whose names differ** are proposed too, by fixed rules: a serial TX with an RX, `+3V3` with
+  `VDD_3V3`, two grounds, `I2C1_SDA` with `SDA`. Each says which rule it is from, and one switch takes them all out. What
+  fits in more than one way is listed and left to you.
+- **Altium harness wiring diagrams** (`.WirDoc`) open as a design to be completed, after a list of what is in doubt and
+  what is left out. They have no lengths. They were not compared with Altium's own wiring list.
 - **When a board is revised**, Update from boards lists each difference with the wires and tests it touches, and takes
   only what you choose. A connector that is not fitted, another part or another pin type is a difference of its own.
   [#6], [#9], [#10], [#14]
@@ -30,8 +42,18 @@ What changed for someone who uses the editor or the Python package. The number a
 - **Electrical checks.** Say what a pin is (supply, ground, voltage, drive, pair) and the checks find a supply on a
   ground, 5 V on a 3.6 V input, two outputs on one net, a swapped pair, a missing pull-up or logic levels that do not
   meet, also through a board. A finding that only needs a look is confirmed with a name and a reason. [#10], [#11], [#13]
-- **WireViz harnesses** open in the editor, and a design can be saved as a WireViz copy. Both list what they leave out
-  first. [#3], [#4], [#10], [#13]
+- **WireViz harnesses** open in the editor, and a design can be saved as a WireViz copy, with the maker and part number of
+  each wire of a bundle. Both list what they leave out first. [#3], [#4], [#10], [#13]
+- **Pin tables from CSV**: File > Import a pin table takes signals, colours, sizes and where wires go into the open
+  harness, after showing what each row would do and why a row is not taken.
+- **Cables bought finished**: say which connectors are on one cable, with its part number and the length you order. It is
+  one item to buy, nothing of it is cut or crimped, and one that is too short for its run is an error.
+- **Part numbers for wire, cables and coverings.** The bill of materials adds up the length of each, says what a row still
+  lacks, and takes a number for all the wires in a row at once.
+- **Soldered wire ends**: File > Soldered wire ends makes connectors with one pin loose ends that are soldered, so they are
+  no longer counted as housings to buy. It asks before a confirmation lapses.
+- **Build status**: the Build tab shows, filters and sets how far each run is, and counts each network; the assembly
+  summary counts each project. It changes no check and no review.
 - **Manufacturing package**: one ZIP with the formboard and drawing as PDF, a list of every pin, `BOM.xlsx`, cut list,
   wire ends, labels, tests, the design and checksums. Given an earlier design it also lists what changed. [#13]
 - **Review and release**: a release freezes a design with its package, and a later change starts the next revision. [#13]
@@ -62,6 +84,10 @@ What changed for someone who uses the editor or the Python package. The number a
 - A wire routed `via` a segment was measured over it twice. Wire bought equals wire cut. A cable that a wire names but
   that does not exist is an error. Seals are counted where no terminal is given. [#11]
 - Cables that differ only in gauge are separate lines of the bill of materials. [#10]
+- Extra items of a design split into its networks are counted once, not once in each project. An item can name its
+  `network`; one that names none goes into the first project, which says what it is for.
+- `CAN_H` joined to `CAN_P`, or a line to one with the name of its bus written after it (`SDA` and `SDA_I2C1`), is no
+  longer asked about.
 - Rewiring two connectors keeps each wire's cable, core, terminals, route and labels where only the far ends move. [#10]
 - Every bend on the canvas has a least radius, a folded run is as long on the formboard as its segment says, and sheets
   past column Z have names of their own. [#10]
@@ -71,8 +97,9 @@ What changed for someone who uses the editor or the Python package. The number a
 ### For Python programs
 
 - `Design.report()` also carries the wire ends, labels, system, electrical verdicts, calculations and whether the design
-  may be made. `kabelschau.wireviz`, `kabelschau.kicad`, `kabelschau.changes` and `kabelschau.revision` take and return
-  plain data. No command was added.
+  may be made, and how far each run is built. `kabelschau.wireviz`, `kabelschau.kicad`, `kabelschau.altium_wiring`,
+  `kabelschau.pintable`, `kabelschau.soldered`, `kabelschau.changes` and `kabelschau.revision` take and return plain data.
+- No command was added. `kabelschau check` and `kabelschau summary` also count the build status, where a design has one.
 
 ## 0.2.0 (2026-12-18)
 

@@ -155,7 +155,7 @@ def embed_photo(rel: str | None, disp_w: int) -> tuple[str, int] | None:
     if not p.exists():
         return None
     try:
-        from PIL import Image
+        from PIL import Image       # Pillow is optional
         with Image.open(p) as im:
             ar = im.width / im.height
     except Exception:

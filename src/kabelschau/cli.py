@@ -7,14 +7,21 @@ from __future__ import annotations
 
 import argparse
 import csv
+import datetime
 import json
 import sys
 from pathlib import Path
 
 from . import __version__, load, slug
+from .assembly import compare, split_networks, summarize
+from .convert import v1_to_v2
 from .design import Design
+from .drawing import draw, sheets
+from .file_format import detect_bytes
 from .progress import count, line
+from .reader import load as read
 from .render import build_svg
+from .writer import dump
 
 
 def _write_text(path: Path, text: str) -> None:
@@ -44,7 +51,6 @@ _OTHER = {_V1: "a format 1 cable list: convert it first with 'kabelschau convert
 def _read(path, want: str):
     """The parsed YAML of an input file, once its content shows it is format ``want``. Anything
     else (the other format, WireViz, a board, an empty or broken file) stops the command."""
-    from .file_format import detect_bytes
     found = detect_bytes(Path(path).read_bytes())
     if found["format"] == want or (want == _V2 and found["format"] in (_V3, _V4, _V5)):   # format 2, and more
         return found["data"]
@@ -232,8 +238,6 @@ def _cmd_ends(args) -> int:
 
 
 def _cmd_draw(args) -> int:
-    import datetime
-    from .drawing import draw, sheets
     if not args.out and not args.sheets:
         print("Say where to write it: -o for one SVG file, --sheets for a folder with a file for each sheet.", file=sys.stderr)
         return 2
@@ -260,10 +264,6 @@ def _cmd_draw(args) -> int:
 
 
 def _cmd_convert(args) -> int:
-    from .assembly import split_networks
-    from .convert import v1_to_v2
-    from .reader import load as read
-    from .writer import dump
     src = Path(args.harness)
     doc = _read(src, _V1)
     lib = Path(args.connectors) if args.connectors else src.parent / "connectors.yaml"
@@ -290,7 +290,6 @@ def _cmd_convert(args) -> int:
 
 
 def _cmd_summary(args) -> int:
-    from .assembly import summarize
     files = sorted(p for p in Path(args.directory).iterdir() if p.suffix.lower() in (".yaml", ".yml"))
     report = summarize([_read(p, _V2) for p in files])
     if report["missing"]:
@@ -316,7 +315,6 @@ def _cmd_summary(args) -> int:
                 for cut in (c for c in row["cuts"] if c["wire"] not in row["prebuilt_wires"]):
                     writer.writerow({"network": row["network"], **_cells(cut, _CUT_COLS)})
     if args.against:
-        from .assembly import compare
         diff = compare(_read(args.against, _V2), [_read(p, _V2) for p in files])
         shown = lambda v: "none" if v in (None, "") else "%g" % v if isinstance(v, (int, float)) else str(v)  # noqa: E731
         for c in diff["changes"]:

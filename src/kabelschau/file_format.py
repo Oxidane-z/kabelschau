@@ -46,7 +46,7 @@ def detect(text: str) -> dict:
         return _result("altium-text", [])
     if re.match(r"\s*\(", text):
         return _detect_sexpr(text)
-    import yaml
+    import yaml                 # not at the top: see reader._loader
     try:
         raw = reader.parse(text)
     except yaml.YAMLError as e:

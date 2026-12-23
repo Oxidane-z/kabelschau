@@ -158,7 +158,7 @@ class _Reader:
         if len(text.encode("utf-8")) > MAX_BYTES:
             self.error("too-large", "", "The file is larger than %d bytes, more than any WireViz harness needs." % MAX_BYTES)
             raise _Stop
-        import yaml
+        import yaml                 # not at the top: see reader._loader
         try:
             data = yaml.safe_load(text)
         except yaml.YAMLError as e:
@@ -1587,7 +1587,7 @@ def export_wireviz(doc: dict, gauges: dict | None = None, accept_loss: bool = Fa
         data = None
     text = None
     if data is not None:
-        import yaml
+        import yaml                 # not at the top: see reader._loader
         text = ("# Written by Kabelschau as a copy for WireViz %s. Kabelschau keeps the design itself;\n"
                 "# what this file leaves out is listed when it is written.\n" % WIREVIZ_VERSION
                 + yaml.safe_dump(data, sort_keys=False, allow_unicode=True, width=120, default_flow_style=None))

@@ -145,6 +145,8 @@ wires:
 mates:
   - {from: J2, to: J3, direction: forward, pins: {'1': 2, '2': 1}}
   - {from: J4, to: J5, direction: both}
+loads:
+  - {id: LD1, supply: [J1.1, J2.1], return: [J2.2, J1.2], amps: 2}
 bindings:
   - {interface: fc/J1, connector: J1, pins: {'1': 1}}
 system_view:
@@ -155,21 +157,59 @@ system_view:
     X9: [640, 40]
 confirmations:
   - {rule: net-mismatch, wires: [W1], fingerprint: 0123abcd0123abcd, by: A. Tester, why: names differ only, date: '2026-12-22'}
+review:
+  by: R. Viewer
+  why: checked against both boards
+  date: '2026-12-23'
+  fingerprint: 4567abcd4567abcd
+  rules: 89abcdef89abcdef
+  exceptions:
+    - {rule: net-mismatch, wires: [W1], fingerprint: 0123abcd0123abcd, by: A. Tester, why: names differ only, date: '2026-12-22'}
+parent:
+  name: Sensor cable
+  revision: A
+  source_sha256: a1b2
+  package_sha256: c3d4
 """
 
 
 def test_the_system_view_and_confirmations_follow_the_bindings_as_in_the_editor():
-    """One line per box of the System view, one per confirmation, after the bindings; one per mate after
-    the wires and before the bindings; web/tests/layout.test.ts holds the editor to the same text."""
-    doc = {"confirmations": [{"rule": "net-mismatch", "wires": ["W1"], "fingerprint": "0123abcd0123abcd",
-                              "by": "A. Tester", "why": "names differ only", "date": "2026-12-22"}],
+    """One line per box of the System view, one per confirmation, after the bindings, then the review and
+    the release a revision was made from; one per mate after the wires and before the bindings; web/tests/layout.test.ts holds the editor to the same text."""
+    exception = {"rule": "net-mismatch", "wires": ["W1"], "fingerprint": "0123abcd0123abcd",
+                 "by": "A. Tester", "why": "names differ only", "date": "2026-12-22"}
+    doc = {"parent": {"name": "Sensor cable", "revision": "A", "source_sha256": "a1b2", "package_sha256": "c3d4"},
+           "review": {"by": "R. Viewer", "why": "checked against both boards", "date": "2026-12-23",
+                      "fingerprint": "4567abcd4567abcd", "rules": "89abcdef89abcdef", "exceptions": [exception]},
+           "confirmations": [dict(exception)],
            "system_view": {"devices": {"fc": [40, 40], "sensor": [540, 160]}, "connectors": {"X9": [640, 40]}},
            "bindings": [{"interface": "fc/J1", "connector": "J1", "pins": {"1": 1}}],
            "mates": [{"from": "J2", "to": "J3", "direction": "forward", "pins": {"1": 2, "2": 1}},
                      {"from": "J4", "to": "J5", "direction": "both"}],
+           "loads": [{"id": "LD1", "supply": ["J1.1", "J2.1"], "return": ["J2.2", "J1.2"], "amps": 2}],
            "wires": [{"id": "W1", "from": "J1.1", "to": "J2.1"}], "kabelschau": 4}
     assert dump(doc) == LATER_SECTIONS
     assert dump(reader.load(LATER_SECTIONS)) == LATER_SECTIONS       # read and saved again: a pin number stays a number
+
+
+LOOSE_ENDS = """\
+splices: []
+loose_ends:
+  - {id: LE1, at: B1, finish: soldered, strip_mm: 2.5, goes_to: cell 1 +}
+  - {id: LE2, at: B1}
+cables:
+  - {id: K1, shield: true}
+wires:
+  - {id: W1, from: J1.1, to: LE1, cable: K1, core: 1}
+  - {id: W2, from: J1.2, to: LE2, cable: K1, core: 2}
+"""
+
+
+def test_loose_ends_are_written_after_the_splices():
+    """The same text as web/tests/layout.test.ts holds toYaml to, whatever order they were given in."""
+    doc = reader.load("kabelschau: 2\n" + LOOSE_ENDS)
+    assert dump(dict(reversed(list(doc.items())))) == "kabelschau: 2\n" + LOOSE_ENDS
+
 
 def test_text_that_looks_like_something_else_stays_text():
     doc = {"kabelschau": 2, "name": "ON",

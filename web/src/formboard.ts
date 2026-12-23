@@ -3,6 +3,8 @@
 // is cut into sheets of paper that overlap and say how they join.
 import { type Doc, type Pos, type Report, housings, pinWorld, pinsOf, segFold, segPath, styleOf } from './doc'
 import { lengthPreview, measured } from './lengthPreview'
+import { wireEnds } from './tables'
+import { looseWords } from './loose'
 import { draftWords } from './release'
 import { distances, tightest } from './routing'
 
@@ -10,6 +12,14 @@ export type Paper = 'A4' | 'A3'
 const SIZES: Record<Paper, [number, number]> = { A4: [210, 297], A3: [297, 420] }
 /** Left blank at every edge of a sheet (printers cannot reach it), and how far neighbours overlap. */
 export const MARGIN = 10, OVERLAP = 10
+/** Above and below the part of the board a sheet shows: what the sheet is, and the scale with the map of
+ *  the sheets. Beside the board and not on it, where they would cover a table or a run. */
+const HEAD = 9, FOOT = 12
+/** How much of the board a sheet shows, across and down. */
+export const shown = (paper: Paper, landscape: boolean): Pos => {
+  const [w, h] = landscape ? [SIZES[paper][1], SIZES[paper][0]] : SIZES[paper]
+  return [w - 2 * MARGIN, h - 2 * MARGIN - HEAD - FOOT]
+}
 const PAD = 14                      // blank board around the outermost part
 /** Nails along a straight stretch are no further apart than this. A choice of ours: no standard gives one. */
 export const NAIL_PITCH = 60
@@ -22,6 +32,12 @@ export const TIE_PITCH = 40
 const COVER = ['', '2.4 1.2', '0.7 1', '4 1 0.8 1']   // one line style per kind of covering, in order of appearance
 const CHAR = 1.27, ROW = 3          // a letter and a row of a connector's table
 const DEPTH = 8                     // how deep a connector's outline is drawn: nominal, not the housing's size
+
+/** Where a table is tried, from where it would best be: nearest first, in smaller steps close by. */
+const [NEAR, FAR] = [[40, 6, 3], [600, 15, 6]].map(([far, sx, sy]) => {
+  const steps = (by: number) => Array.from({ length: 2 * Math.floor(far / by) + 1 }, (_, i) => (i - Math.floor(far / by)) * by)
+  return steps(sx).flatMap(dx => steps(sy).map(dy => [dx, dy] as Pos)).sort((a, b) => Math.abs(a[0]) + Math.abs(a[1]) - Math.abs(b[0]) - Math.abs(b[1]))
+})
 
 type Box = [number, number, number, number]
 export interface Run { id: string; pts: Pos[]; length_mm: number | null; drawn_mm: number; nts: boolean; tight: boolean }
@@ -49,7 +65,7 @@ export interface Board {
 const esc = (s: unknown) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!))
 const n2 = (v: number) => (Math.round(v * 100) / 100).toString()
 const d = (pts: Pos[]) => 'M' + pts.map(p => `${n2(p[0])},${n2(p[1])}`).join(' L')
-const text = (x: number, y: number, s: unknown, size = 2.6, opts = '') =>
+const text = (x: number, y: number, s: unknown, size: number | string = 2.6, opts = '') =>
   `<text x="${n2(x)}" y="${n2(y)}" font-size="${size}" ${opts}>${esc(s)}</text>`
 const cross = (p: Pos, r: number) =>
   `<path d="M${n2(p[0] - r)},${n2(p[1])} H${n2(p[0] + r)} M${n2(p[0])},${n2(p[1] - r)} V${n2(p[1] + r)}" stroke="#000" stroke-width="0.3" fill="none"/>`
@@ -57,8 +73,7 @@ const cross = (p: Pos, r: number) =>
 /** A 100 mm scale with a tick every 10 mm, to check that the print came out at full size. */
 function checkScale(x: number, y: number): string {
   const ticks = Array.from({ length: 11 }, (_, i) => `M${x + i * 10},${y} v${i % 5 ? -1.5 : -3}`).join(' ')
-  return `<g><rect x="${x - 2}" y="${y - 8}" width="104" height="10" fill="#fff"/>`
-    + `<path d="M${x},${y} H${x + 100} ${ticks}" stroke="#000" stroke-width="0.25" fill="none"/>`
+  return `<g><path d="M${x},${y} H${x + 100} ${ticks}" stroke="#000" stroke-width="0.25" fill="none"/>`
     + text(x + 50, y - 4, '100 mm: measure this before use', 2.4, 'text-anchor="middle"') + '</g>'
 }
 
@@ -141,6 +156,19 @@ export function board(source: Doc, report: Report | null): Board | null {
   const out: string[] = [], outlines: Board['outlines'] = [], nails: Board['nails'] = [], tables: Board['tables'] = []
   const ties: Board['ties'] = [], covers: Board['covers'] = [], kinds: string[] = []
   const reach: Pos[] = runs.flatMap(r => r.pts)
+  // where the housings with their names are, and then every text and table: nothing is put over another
+  // where there is room beside it
+  const taken: Box[] = [...plugs.values()].map(({ c, at, dir, n, wide }) => {
+    const far = DEPTH + 6, long = (c.id + (c.label ? '  ' + c.label : '')).length * 1.85, flat = Math.abs(dir[0]) > 0.7
+    const pts: Pos[] = [[-wide / 2, 0], [wide / 2, 0], [wide / 2, far], [-wide / 2, far]].map(([a, l]) => [at[0] + n[0] * a + dir[0] * l, at[1] + n[1] * a + dir[1] * l])
+    const cx = at[0] + dir[0] * far, reachX = flat ? [cx, cx + (dir[0] > 0 ? long : -long)] : [cx - long / 2, cx + long / 2]
+    return [Math.min(...pts.map(q => q[0]), ...reachX), Math.min(...pts.map(q => q[1])) - 1, Math.max(...pts.map(q => q[0]), ...reachX), Math.max(...pts.map(q => q[1])) + 1]
+  })
+  const over = (a: Box, b: Box) => Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[3], b[3]) - Math.max(a[1], b[1]))
+  const dense = new Map(runs.map(r => {
+    const len = distances(r.pts), total = len[len.length - 1], n = Math.ceil(total / 1.5)
+    return [r.id, Array.from({ length: n + 1 }, (_, i) => spot(r.pts, len, total * i / n).p)] as const
+  }))
   // runs: the bundle at its estimated width, its centre line to lay the wires along, its length as
   // a dimension from end to end, and where nails hold it
   for (const r of runs) {
@@ -161,9 +189,6 @@ export function board(source: Doc, report: Report | null): Board | null {
       out.push(`<path d="${d([beside(dist, thick / 2 + 0.8), beside(dist, gap + 1.5)])}" stroke="#000" stroke-width="0.18"/>`,
         `<path d="${d([tip, barb(0.6), barb(-0.6)])} Z"/>`)
     }
-    const at = beside(total * (s.fold ? 0.25 : 0.5), gap + 1.5), nx = -mid.t[1] * side, ny = mid.t[0] * side
-    const anchor = nx > 0.5 ? 'start' : nx < -0.5 ? 'end' : 'middle', lift = ny > 0.5 ? 3 : Math.abs(ny) <= 0.5 ? 1 : 0
-    out.push(text(at[0], at[1] + lift - (ny < -0.5 && (info || s.covering) ? 3.2 : 0), `${r.id}  ${r.length_mm == null ? 'no length' : n2(r.length_mm)}${r.nts ? '  NTS' : ''}`, 3, `font-weight="700" text-anchor="${anchor}"`))
     // a covering: a line along each side of the bundle from where it starts to where it stops,
     // short of a fan-out and of a branch point; a bare run is tied instead
     const lead = (id: string) => plugs.get(id)?.fan ?? Math.min(8, total / 3)
@@ -193,7 +218,22 @@ export function board(source: Doc, report: Report | null): Board | null {
     }
     const more = [info?.wires ? `${info.wires} wire${info.wires > 1 ? 's' : ''}` : '', info?.diameter_mm ? `⌀${info.diameter_mm}` : '', covered || (s.covering ? String(s.covering) : ''),
       r.tight ? `bend drawn tighter than R${info?.min_bend_mm}` : ''].filter(Boolean).join(' · ')
-    if (more) out.push(text(at[0], at[1] + lift + (ny < -0.5 ? 0 : 3.2), more, 2.3, `fill="#444" text-anchor="${anchor}"`))
+    // its name and length, and under that what it is, by the middle of the dimension; or further along,
+    // where another run or its text is in the way there
+    const name = `${r.id}  ${r.length_mm == null ? 'no length' : n2(r.length_mm)}${r.nts ? '  NTS' : ''}`
+    const places = [s.fold ? 0.25 : 0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8, 0.1, 0.9].map(u => {
+      const at = beside(total * u, gap + 1.5), { t } = spot(r.pts, len, total * u), nx = -t[1] * side, ny = t[0] * side
+      const anchor = nx > 0.5 ? 'start' : nx < -0.5 ? 'end' : 'middle', lift = ny > 0.5 ? 3 : Math.abs(ny) <= 0.5 ? 1 : 0
+      const y = at[1] + lift - (ny < -0.5 && more ? 3.2 : 0), wide = Math.max(name.length * 3, more.length * 2.3) * 0.56
+      const x = at[0] - (anchor === 'middle' ? wide / 2 : anchor === 'end' ? wide : 0), box: Box = [x, y - 2.4, x + wide, y + (more ? 3.8 : 0.6)]
+      const hit = taken.reduce((v, b) => v + over(box, b), 0)
+        + runs.reduce((v, o) => v + (o.id === r.id ? 0 : 2 * dense.get(o.id)!.filter(q => q[0] > box[0] && q[0] < box[2] && q[1] > box[1] - 0.8 && q[1] < box[3] + 0.8).length), 0)
+      return { at, anchor, y, box, hit }
+    })
+    const place = places.reduce((best, p) => (p.hit < best.hit - 0.01 ? p : best))
+    taken.push(place.box)
+    out.push(text(place.at[0], place.y, name, 3, `font-weight="700" text-anchor="${place.anchor}"`))
+    if (more) out.push(text(place.at[0], place.y + 3.2, more, 2.3, `fill="#444" text-anchor="${place.anchor}"`))
     if (s.fold) { const f = mm(s.fold); out.push(cross(f, 4), text(f[0] + 2.5, f[1] + 4.5, 'fold', 2.3)) }
     // nails, a pair with the run between them: where the wires leave for a housing, a little way
     // from a branch point, in the middle of every bend, and along straight stretches
@@ -220,9 +260,16 @@ export function board(source: Doc, report: Report | null): Board | null {
     // labels on this run, at their distance from its first end
     for (const l of report?.labels ?? []) {
       if (l.where !== r.id || l.at_mm == null || !l.run_mm) continue
-      const { p, t } = spot(r.pts, len, Math.min(1, l.at_mm / l.run_mm) * total), lx = t[1] * side, ly = -t[0] * side      // away from the dimension
+      const { p, t } = spot(r.pts, len, Math.min(1, l.at_mm / l.run_mm) * total), words = `${l.label} “${l.text}” @ ${n2(l.at_mm)}`
+      // away from the dimension, or on its side where that is free
+      const [{ lx, ly, box }] = [1, -1].map(way => {
+        const lx = t[1] * side * way, ly = -t[0] * side * way, x = p[0] + lx * 5 + 1, y = p[1] + ly * 5 + (ly > 0 ? 2 : 0)
+        const box: Box = [x, y - 2, x + words.length * 1.3, y + 0.6]
+        return { lx, ly, box, hit: taken.reduce((v, b) => v + over(box, b), 0) }
+      }).sort((a, b) => a.hit - b.hit)
+      taken.push(box)
       out.push(`<path d="M${n2(p[0] - lx * 3)},${n2(p[1] - ly * 3)} L${n2(p[0] + lx * 4)},${n2(p[1] + ly * 4)}" stroke="#000" stroke-width="0.8"/>`)
-      out.push(text(p[0] + lx * 5 + 1, p[1] + ly * 5 + (ly > 0 ? 2 : 0), `${l.label} “${l.text}” @ ${n2(l.at_mm)}`, 2.3))
+      out.push(text(p[0] + lx * 5 + 1, p[1] + ly * 5 + (ly > 0 ? 2 : 0), words, 2.3))
     }
   }
   // branch points, with the splices made there
@@ -230,22 +277,19 @@ export function board(source: Doc, report: Report | null): Board | null {
     const p = ends.get(node.id)?.at ?? (node.pos ? mm(node.pos) : null)
     if (!p) continue
     reach.push(p)
-    const spliced = doc.splices.filter(s => s.at === node.id).map(s => s.id)
+    const spliced = doc.splices.filter(s => s.at === node.id).map(s => s.id), loose = (doc.loose_ends ?? []).filter(e => e.at === node.id)
     out.push(cross(p, 4), `<circle cx="${n2(p[0])}" cy="${n2(p[1])}" r="1.6" fill="none" stroke="#000" stroke-width="0.3"/>`,
-      text(p[0] + 5, p[1] + 8, node.id + (spliced.length ? `  splice ${spliced.join(', ')}` : ''), 2.6, 'font-weight="700"'))
+      text(p[0] + 5, p[1] + 8, node.id + (spliced.length ? `  splice ${spliced.join(', ')}` : '')
+        + (loose.length ? `  no connector: ${loose.map(e => `${e.id} ${looseWords(e)}`).join('; ')}` : ''), 2.6, 'font-weight="700"'))
   }
   // connectors: an outline behind the datum, the wires fanned out to their pins, and what goes in
   // every cavity
-  const taken: Box[] = [...plugs.values()].map(({ c, at, dir, n, wide }) => {
-    const far = DEPTH + 6, long = (c.id + (c.label ? '  ' + c.label : '')).length * 1.85, flat = Math.abs(dir[0]) > 0.7
-    const pts: Pos[] = [[-wide / 2, 0], [wide / 2, 0], [wide / 2, far], [-wide / 2, far]].map(([a, l]) => [at[0] + n[0] * a + dir[0] * l, at[1] + n[1] * a + dir[1] * l])
-    const cx = at[0] + dir[0] * far, reachX = flat ? [cx, cx + (dir[0] > 0 ? long : -long)] : [cx - long / 2, cx + long / 2]
-    return [Math.min(...pts.map(q => q[0]), ...reachX), Math.min(...pts.map(q => q[1])) - 1, Math.max(...pts.map(q => q[0]), ...reachX), Math.max(...pts.map(q => q[1])) + 1]
-  })
+  const inside = [...runs.flatMap(r => r.pts), ...[...plugs.values()].map(p => p.at)]
+  const across = [Math.min(...inside.map(p => p[0])), Math.max(...inside.map(p => p[0]))], down = [Math.min(...inside.map(p => p[1])), Math.max(...inside.map(p => p[1]))]
   for (const { c, pins, at, dir, n, wide, pinAt, fan } of plugs.values()) {
     const corner = (across: number, along: number): Pos => [at[0] + n[0] * across + dir[0] * along, at[1] + n[1] * across + dir[1] * along]
     const shape = [corner(-wide / 2, 0), corner(wide / 2, 0), corner(wide / 2, DEPTH), corner(-wide / 2, DEPTH)]
-    const here = (report?.ends ?? []).filter(e => e.at.startsWith(c.id + '.'))
+    const here = (report ? wireEnds(report) : []).filter(e => e.at.startsWith(c.id + '.'))
     // each wire from where it leaves its bundle to its pin
     for (const e of here) {
       const pin = pinAt.get(e.at.slice(c.id.length + 1)), route = report?.routes?.[e.wire] ?? []
@@ -280,19 +324,23 @@ export function board(source: Doc, report: Report | null): Board | null {
     const wantX = flat ? (dir[0] > 0 ? t[0] : t[0] - tw) : t[0] - tw / 2, wantY = !flat && dir[1] < 0 ? t[1] - 4 - th : t[1] + 3
     const free = (x: number, y: number) => !taken.some(b => x < b[2] + 2 && x + tw > b[0] - 2 && y < b[3] + 2 && y + th > b[1] - 2)
       && !runs.some(r => r.pts.some(q => q[0] > x - 4 && q[0] < x + tw + 4 && q[1] > y - 4 && q[1] < y + th + 4))
-    let tx = wantX, ty = wantY, least = Infinity
-    if (!free(tx, ty)) for (let dx = -90; dx <= 90; dx += 6) for (let dy = -90; dy <= 90; dy += 3) {
-      const cost = Math.abs(dx) + Math.abs(dy)
-      if (cost < least && free(wantX + dx, wantY + dy)) { least = cost; tx = wantX + dx; ty = wantY + dy }
-    }
+    // far from it, first where the board is anyway: a table beyond the last run is paper for nothing else
+    const within = (x: number, y: number) => x >= across[0] && x + tw <= across[1] && y >= down[0] && y + th <= down[1]
+    const [dx, dy] = NEAR.find(([dx, dy]) => free(wantX + dx, wantY + dy)) ?? FAR.find(([dx, dy]) => within(wantX + dx, wantY + dy) && free(wantX + dx, wantY + dy))
+      ?? FAR.find(([dx, dy]) => free(wantX + dx, wantY + dy)) ?? [0, 0], tx = wantX + dx, ty = wantY + dy
+    // a table that had to move says whose it is
+    if (dx || dy) out.push(text(tx, ty - 0.8, c.id, 2.3, 'font-weight="700"'))
     taken.push([tx, ty, tx + tw, ty + th])
     out.push(`<rect x="${n2(tx)}" y="${n2(ty)}" width="${n2(tw)}" height="${n2(th)}" fill="#fff" stroke="#000" stroke-width="0.2"/>`,
       `<path d="M${n2(tx)},${n2(ty + ROW)} h${n2(tw)}" stroke="#000" stroke-width="0.2"/>`)
     rows.forEach((row, j) => { let x = tx + CHAR * 0.75; row.forEach((cell, i) => { if (cell) out.push(text(x, ty + j * ROW + ROW - 0.8, cell, 2.1, j ? '' : 'font-weight="700"')); x += widths[i] }) })
     tables.push({ id: c.id, rows })
-    const xs = [...shape.map(p => p[0]), tx, tx + tw, flat ? t[0] + (dir[0] > 0 ? 1 : -1) * name.length * 1.85 : t[0] - name.length * 0.93, flat ? t[0] : t[0] + name.length * 0.93], ys = [...shape.map(p => p[1]), t[1] - 3, ty, ty + th]
-    outlines.push({ id: c.id, box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] })
-    reach.push([Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)])
+    const xs = [...shape.map(p => p[0]), flat ? t[0] + (dir[0] > 0 ? 1 : -1) * name.length * 1.85 : t[0] - name.length * 0.93, flat ? t[0] : t[0] + name.length * 0.93], ys = [...shape.map(p => p[1]), t[1] - 3]
+    // the housing and its table on one sheet, unless the table is too far away for that: then each on one
+    const table: Box = [tx, dx || dy ? ty - 3 : ty, tx + tw, ty + th], housing: Box = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]
+    const both: Box = [Math.min(housing[0], table[0]), Math.min(housing[1], table[1]), Math.max(housing[2], table[2]), Math.max(housing[3], table[3])]
+    outlines.push(...(Math.abs(dx) + Math.abs(dy) > 60 ? [{ id: c.id, box: housing }, { id: `the table of ${c.id}`, box: table }] : [{ id: c.id, box: both }]))
+    reach.push([both[0], both[1]], [both[2], both[3]])
   }
   if (!reach.length) return null
   // move everything so the outermost part is PAD from the top left, with room for the texts beside runs
@@ -353,7 +401,7 @@ export interface Tiling {
 export function tiling(b: Board, paper: Paper): Tiling {
   let best: Tiling | null = null, score = [Infinity, Infinity, Infinity]
   for (const landscape of [false, true]) {
-    const [pw, ph] = (landscape ? [SIZES[paper][1], SIZES[paper][0]] : SIZES[paper]).map(v => v - 2 * MARGIN)
+    const [pw, ph] = shown(paper, landscape)
     const sx = pw - OVERLAP, sy = ph - OVERLAP
     const count = (total: number, page: number, step: number) => (total <= page ? 1 : Math.ceil((total - page) / step) + 1)
     const whole = (lo: number, hi: number, page: number, step: number) => {       // some sheet holds lo..hi
@@ -371,7 +419,7 @@ export function tiling(b: Board, paper: Paper): Tiling {
       if (!split.length && cols * rows === 1) break
     }
   }
-  const t = best!, [pw, ph] = (t.landscape ? [SIZES[paper][1], SIZES[paper][0]] : SIZES[paper]).map(v => v - 2 * MARGIN)
+  const t = best!, [pw, ph] = shown(paper, t.landscape)
   const marks = [...b.marks, ...b.runs.flatMap(r => r.pts), ...b.outlines.flatMap(o => [[o.box[0], o.box[1]], [o.box[2], o.box[3]], [o.box[0], o.box[3]], [o.box[2], o.box[1]]] as Pos[])]
   for (let j = 0; j < t.rows; j++) for (let i = 0; i < t.cols; i++) {
     const x = i * (pw - OVERLAP) - t.shift[0], y = j * (ph - OVERLAP) - t.shift[1]
@@ -400,38 +448,37 @@ function stamp(width: number, height: number, words: string): string {
  *  and the check scale. */
 export function sheet(b: Board, t: Tiling, col: number, row: number, title: string): string {
   const [PW, PH] = t.landscape ? [SIZES[t.paper][1], SIZES[t.paper][0]] : SIZES[t.paper]
-  const pw = PW - 2 * MARGIN, ph = PH - 2 * MARGIN, sx = pw - OVERLAP, sy = ph - OVERLAP
+  const [pw, ph] = shown(t.paper, t.landscape), sx = pw - OVERLAP, sy = ph - OVERLAP, y0 = MARGIN + HEAD
   const has = (i: number, j: number) => t.used.some(([a, c]) => a === i && c === j)
   const out: string[] = []
   out.push(`<svg xmlns="http://www.w3.org/2000/svg" width="${PW}mm" height="${PH}mm" viewBox="0 0 ${PW} ${PH}" font-family="ui-monospace, Consolas, monospace">`)
-  out.push(`<defs><clipPath id="page"><rect x="${MARGIN}" y="${MARGIN}" width="${pw}" height="${ph}"/></clipPath></defs>`)
-  out.push(`<g clip-path="url(#page)"><g transform="translate(${n2(MARGIN - col * sx + t.shift[0])},${n2(MARGIN - row * sy + t.shift[1])})">${b.body}</g></g>`)
+  out.push(`<defs><clipPath id="page"><rect x="${MARGIN}" y="${y0}" width="${pw}" height="${ph}"/></clipPath></defs>`)
+  out.push(`<g clip-path="url(#page)"><g transform="translate(${n2(MARGIN - col * sx + t.shift[0])},${n2(y0 - row * sy + t.shift[1])})">${b.body}</g></g>`)
   // the corners of what this sheet shows, and where the next sheet's edge is laid
-  const x1 = MARGIN + pw, y1 = MARGIN + ph
-  for (const [x, y] of [[MARGIN, MARGIN], [x1, MARGIN], [MARGIN, y1], [x1, y1]] as Pos[]) out.push(cross([x, y], 3))
-  /** a neighbour's edge on this sheet: a dashed line down at x, or across at y, and its name */
-  const down = (x: number, name: string) => [`<path d="M${x},${MARGIN} V${y1}" stroke="#000" stroke-width="0.2" stroke-dasharray="1 2"/>`,
-    text(x + 1, MARGIN + ph / 2, `edge of ${name}`, 2.2, `transform="rotate(90 ${x + 1} ${MARGIN + ph / 2})"`)]
-  const across = (y: number, name: string, below: boolean) => [`<path d="M${MARGIN},${y} H${x1}" stroke="#000" stroke-width="0.2" stroke-dasharray="1 2"/>`,
-    text(MARGIN + pw / 2, below ? y + 3 : y - 1, `edge of ${name}`, 2.2)]
-  if (has(col + 1, row)) out.push(...down(MARGIN + sx, sheetName(col + 1, row)))
-  if (has(col, row + 1)) out.push(...across(MARGIN + sy, sheetName(col, row + 1), false))
+  const x1 = MARGIN + pw, y1 = y0 + ph
+  for (const [x, y] of [[MARGIN, y0], [x1, y0], [MARGIN, y1], [x1, y1]] as Pos[]) out.push(cross([x, y], 3))
+  /** a neighbour's edge on this sheet: a dashed line down at x, or across at y, and its name where the line leaves the board */
+  const down = (x: number, name: string, right: boolean) => [`<path d="M${x},${y0} V${y1}" stroke="#000" stroke-width="0.2" stroke-dasharray="1 2"/>`,
+    text(x, right ? y0 - 1.2 : y1 + 3, `edge of ${name}`, 2.2, `text-anchor="${right ? 'end' : 'start'}"`)]
+  const across = (y: number, name: string) => [`<path d="M${MARGIN},${y} H${x1}" stroke="#000" stroke-width="0.2" stroke-dasharray="1 2"/>`,
+    text(x1 + 1.2, y, `edge of ${name}`, 2.2, `text-anchor="middle" transform="rotate(90 ${x1 + 1.2} ${y})"`)]
+  if (has(col + 1, row)) out.push(...down(MARGIN + sx, sheetName(col + 1, row), true))
+  if (has(col, row + 1)) out.push(...across(y0 + sy, sheetName(col, row + 1)))
   // and where the sheets to the left and above end, over this one
-  if (has(col - 1, row)) out.push(...down(MARGIN + OVERLAP, sheetName(col - 1, row)))
-  if (has(col, row - 1)) out.push(...across(MARGIN + OVERLAP, sheetName(col, row - 1), true))
-  // what it is, in the top left
-  const head = `${title}  ·  FORMBOARD 1:1  ·  sheet ${sheetName(col, row)}, one of ${t.used.length}  ·  print at 100 %, not fitted to the page`
-  out.push(`<rect x="${MARGIN + 1}" y="${MARGIN + 1}" width="${Math.min(pw - 2, head.length * 1.55 + 4)}" height="5" fill="#fff"/>`, text(MARGIN + 3, MARGIN + 4.6, head, 2.5))
-  const bx = col * sx - t.shift[0], by = row * sy - t.shift[1]
-  const where = `shows x ${n2(Math.round(bx))} to ${n2(Math.round(bx + pw))}, y ${n2(Math.round(by))} to ${n2(Math.round(by + ph))} mm of the board  ·  lay the next sheet's corner marks on the dashed line`
-  out.push(`<rect x="${MARGIN + 1}" y="${MARGIN + 6}" width="${Math.min(pw - 2, where.length * 1.4 + 4)}" height="4" fill="#fff"/>`, text(MARGIN + 3, MARGIN + 9, where, 2.2, 'fill="#444"'))
-  out.push(checkScale(MARGIN + 6, y1 - 4))
+  if (has(col - 1, row)) out.push(...down(MARGIN + OVERLAP, sheetName(col - 1, row), false))
+  if (has(col, row - 1)) out.push(...across(y0 + OVERLAP, sheetName(col, row - 1)))
+  // what it is, above; a long name is set smaller, not cut
+  const bx = col * sx - t.shift[0], by = row * sy - t.shift[1], fit = (s: string, size: number) => Math.min(size, (pw - 4) / (s.length * 0.56))
+  const lines = [title, `FORMBOARD 1:1  ·  sheet ${sheetName(col, row)}, one of ${t.used.length}  ·  print at 100 %, not fitted to the page`,
+    `shows x ${n2(Math.round(bx))} to ${n2(Math.round(bx + pw))}, y ${n2(Math.round(by))} to ${n2(Math.round(by + ph))} mm of the board  ·  trim to the corner marks and lay the next sheet's on the dashed line`]
+  out.push(text(MARGIN + 3, MARGIN + 2.1, lines[0], n2(fit(lines[0], 2.8)), 'font-weight="700"'), text(MARGIN + 3, MARGIN + 5, lines[1], n2(fit(lines[1], 2.5))),
+    text(MARGIN + 3, MARGIN + 7.5, lines[2], n2(fit(lines[2], 2)), 'fill="#444"'))
+  out.push(checkScale(MARGIN + 6, y1 + 10))
   // the sheets as they lie together, this one filled; one left out because it would be blank is dotted
-  const cell = 5, cw = cell * (pw / ph > 1 ? 1.4 : 1), chh = cell * (pw / ph > 1 ? 1 : 1.4), gx = x1 - t.cols * cw - 4, gy = y1 - t.rows * chh - 4
-  out.push(`<rect x="${n2(gx - 1.5)}" y="${n2(gy - 1.5)}" width="${n2(t.cols * cw + 3)}" height="${n2(t.rows * chh + 3)}" fill="#fff"/>`)
+  const chh = Math.min(5, 10 / t.rows), cw = Math.min(pw > ph ? 7 : 3.6, (pw - 118) / t.cols), gx = x1 - t.cols * cw - 4, gy = y1 + 1.5, letters = Math.min(1.9, cw / 1.8, chh * 0.7)
   for (let j = 0; j < t.rows; j++) for (let i = 0; i < t.cols; i++) {
     out.push(`<rect x="${n2(gx + i * cw)}" y="${n2(gy + j * chh)}" width="${n2(cw)}" height="${n2(chh)}" fill="${i === col && j === row ? '#000' : '#fff'}" stroke="#000" stroke-width="0.2"${has(i, j) ? '' : ' stroke-dasharray="0.6 0.8"'}/>`)
-    out.push(text(gx + i * cw + cw / 2, gy + j * chh + chh / 2 + 0.8, sheetName(i, j), 1.9, `text-anchor="middle" fill="${i === col && j === row ? '#fff' : '#000'}"`))
+    out.push(text(gx + i * cw + cw / 2, gy + j * chh + chh / 2 + letters * 0.4, sheetName(i, j), n2(letters), `text-anchor="middle" fill="${i === col && j === row ? '#fff' : '#000'}"`))
   }
   out.push('</svg>')
   return out.join('')

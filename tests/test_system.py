@@ -45,8 +45,10 @@ def test_a_two_board_harness_as_one_graph():
     assert g["links"] == [{"id": "device:fc|device:sensor", "between": [{"device": "fc"}, {"device": "sensor"}],
                            "interfaces": ["fc-J1", "sensor-J1"], "connectors": ["fc-J1", "sensor-J1"],
                            "nets": ["+3V3", "I2C_SDA", "I2C_SCL", "GND"], "wires": ["W1", "W2", "W3", "W4"], "mates": []}]
-    assert g["tests"][:2] == [{"net": "+3V3", "from": "fc-J1.1", "to": "sensor-J1.1", "expect": "continuity", "wires": ["W1"]},
-                              {"net": "I2C_SDA", "from": "fc-J1.2", "to": "sensor-J1.3", "expect": "continuity", "wires": ["W2"]}]
+    assert g["tests"][:2] == [{"net": "+3V3", "from": "fc-J1.1", "to": "sensor-J1.1", "expect": "continuity", "probe": "",
+                               "wires": ["W1"]},
+                              {"net": "I2C_SDA", "from": "fc-J1.2", "to": "sensor-J1.3", "expect": "continuity", "probe": "",
+                               "wires": ["W2"]}]
     assert g["networks"] == [] and g["issues"] == []
     assert Design(harness()["document"]).report()["system"] == g          # the same graph, in the report
     json.dumps(g)

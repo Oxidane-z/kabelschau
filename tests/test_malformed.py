@@ -14,7 +14,7 @@ from kabelschau.design import Design
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = ("editor/board-review.yaml", "editor/erc-declared.yaml", "editor/kept-sections.yaml", "editor/shield-follow.yaml",
-            "formats/v4.yaml", "formats/v2.yaml")
+            "editor/release.yaml", "editor/joints.yaml", "formats/v4.yaml", "formats/v2.yaml")
 VALUES = [None, True, 0, -1, 1.5, float("inf"), float("-inf"), float("nan"), 10 ** 400, "", "²", "1e999", "nan", "a.b.c", "x" * 3,
           [], [None], [[]], [1, 2], ["W1"], {}, {"a": 1}, {"id": []}, [{}], [{"id": None}], {1: {2: 3}}]
 

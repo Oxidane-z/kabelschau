@@ -25,9 +25,11 @@ export const projectOf = (docs: [string, Doc][], current?: string): Project => {
   }
 }
 
-/** A name no other harness has: "Name", then "Name 2", "Name 3"… */
-export function uniqueName(p: Project, name: string, except?: string): string {
-  const taken = new Set(p.order.filter(id => id !== except).map(id => p.hists[id].doc.name))
+/** A name no other harness has: "Name", then "Name 2", "Name 3"… Another revision of a design keeps its
+ *  name: `revision` is looked at only among harnesses of the same one. */
+export function uniqueName(p: Project, name: string, except?: string, revision?: string): string {
+  const rev = (r?: unknown) => String(r ?? '').trim().toLowerCase()
+  const taken = new Set(p.order.filter(id => id !== except && rev(p.hists[id].doc.meta?.revision) === rev(revision)).map(id => p.hists[id].doc.name))
   if (!taken.has(name)) return name
   const base = name.replace(/ \d+$/, '')
   for (let i = 2; ; i++) if (!taken.has(`${base} ${i}`)) return `${base} ${i}`
@@ -36,7 +38,7 @@ export function uniqueName(p: Project, name: string, except?: string): string {
 /** Add a harness after the current one, and go to it. */
 export function addDoc(p: Project, doc: Doc, id = newId()): Project {
   const at = p.order.indexOf(p.current) + 1
-  const named = { ...doc, name: uniqueName(p, doc.name || 'Untitled harness') }
+  const named = { ...doc, name: uniqueName(p, doc.name || 'Untitled harness', undefined, doc.meta?.revision) }
   return { order: [...p.order.slice(0, at), id, ...p.order.slice(at)], current: id, hists: { ...p.hists, [id]: fresh(named) },
            opened: (p.opened ?? 0) + 1 }
 }
@@ -44,7 +46,8 @@ export function addDoc(p: Project, doc: Doc, id = newId()): Project {
 export function duplicateDoc(p: Project, id: string, copy = newId()): Project {
   const h = p.hists[id]
   if (!h) return p
-  const { assembly: _, ...doc } = h.doc
+  // a copy is a design of its own: not the one reviewed, nor a revision of the release that one was made from
+  const { assembly: _a, review: _r, parent: _p, ...doc } = h.doc
   return addDoc({ ...p, current: id }, { ...doc, name: `${doc.name} copy` }, copy)
 }
 

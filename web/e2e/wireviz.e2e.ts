@@ -65,9 +65,9 @@ test('a cable that fans out opens beside the design already open, with what was 
 
 test('a WireViz file that cannot be imported says why, and nothing changes', async ({ page }) => {
   await blank(page)
-  await choose(page, 'wireviz/loose-end.yml')
+  await choose(page, 'wireviz/no-such-pin.yml')
   await expect(dialog(page)).toContainText('Cannot be opened', ENGINE)
-  await expect(dialog(page)).toContainText('connected at one end only')
+  await expect(dialog(page)).toContainText('X1 has no pin 5.')
   await expect(dialog(page).getByRole('button', { name: /^Open/ })).toHaveCount(0)
   await dialog(page).getByRole('button', { name: 'Close' }).click()
   await expect(connectors(page)).toHaveCount(0)

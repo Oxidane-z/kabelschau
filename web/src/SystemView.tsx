@@ -1,8 +1,10 @@
 import { useMemo, useRef, useState } from 'react'
+import { type Doc, type PinData, type PinPlace, type Pos, type Report, type Sel, PIN_DRIVES, PIN_ROLES, TYPE_HINTS, declarePin, pinData, readVolts, voltsText,
+         wireCss } from './doc'
 import { TypedInput } from './Field'
+import { terminalCell } from './loose'
 import type { Change } from './project'
-import { type Doc, type PinData, type PinPlace, type Pos, type Report, type Sel, PIN_DRIVES, PIN_ROLES, declarePin, pinData, wireCss } from './doc'
-import { type Box, type Focus, type Pick, type SystemGraph, type SystemLink, type SystemNode, CHECK_WORDS, boxes, manufacturing, pickInto,
+import { type Box, type Focus, type Pick, type SystemGraph, type SystemLink, type SystemNode, CHECK_WORDS, boxes, checkNotes, focusCount, manufacturing, pickInto,
          placeBox, placeKey } from './system'
 
 // The System view: the boards and the harness connectors that mate none, as boxes, and a line for
@@ -11,8 +13,8 @@ import { type Box, type Focus, type Pick, type SystemGraph, type SystemLink, typ
 // a net, a connection, a board or a board pin picks its wires, which the Harness view lights and
 // Manufacturing lists the terminations and continuity tests of. Ctrl-click (or Shift-click) adds.
 // A pin picked in a board's (or a loose connector's) pin table can be declared for the electrical
-// rules: its role, voltages, domain, drive and pair. The engine checks the design again on each change,
-// and each net says whether the rules verified it, or what they still need.
+// rules: its role, voltages, domain, drive, pair, pull-up and logic levels. The engine checks the
+// design again on each change, and each net says whether the rules verified it, or what they still need.
 
 const count = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
 const ends = (l: SystemLink) => l.between.map(p => ('device' in p ? p.device : p.connector))
@@ -47,21 +49,22 @@ function Drawn({ doc, g, focus, setFocus, live, checkpoint, commit, harness, man
 
   // everything that can be picked, by key
   const items: Pick[] = useMemo(() => {
-    const wiresAt = (pred: (n: SystemGraph['nodes'][number]) => boolean) => [...new Set(g.nodes.filter(pred).flatMap(n => n.wires))]
+    const at = (pred: (n: SystemGraph['nodes'][number]) => boolean) => { const on = g.nodes.filter(pred)
+      return { wires: [...new Set(on.flatMap(n => n.wires))], mates: [...new Set(on.flatMap(n => n.mates ?? []))] } }
     return [
-      ...g.networks.map(n => ({ key: `network:${n.name}`, label: `network ${n.name}`, wires: n.wires })),
-      ...g.nets.map(n => ({ key: `net:${n.name}`, label: `net ${n.name}`, wires: n.wires })),
-      ...g.links.map(l => ({ key: `link:${l.id}`, label: ends(l).join(' – '), wires: l.wires })),
-      ...g.devices.map(d => ({ key: `device:${d.id}`, label: `board ${d.id}`, wires: wiresAt(n => n.device === d.id) })),
-      ...g.connectors.filter(c => !c.device).map(c => ({ key: `connector:${c.id}`, label: c.id, wires: wiresAt(n => n.connector === c.id) })),
-      ...g.nodes.filter(n => n.kind === 'pin').map(n => ({ key: `pin:${n.id}`, label: n.device ? `${n.device} pin ${n.board_pin?.pin ?? n.pin}` : n.id, wires: n.wires })),
+      ...g.networks.map(n => ({ key: `network:${n.name}`, label: `network ${n.name}`, wires: n.wires, mates: g.edges.filter(e => e.kind === 'mate' && e.network === n.name).map(e => e.id) })),
+      ...g.nets.map(n => ({ key: `net:${n.name}`, label: `net ${n.name}`, wires: n.wires, mates: n.mates })),
+      ...g.links.map(l => ({ key: `link:${l.id}`, label: ends(l).join(' – '), wires: l.wires, mates: l.mates })),
+      ...g.devices.map(d => ({ key: `device:${d.id}`, label: `board ${d.id}`, ...at(n => n.device === d.id) })),
+      ...g.connectors.filter(c => !c.device).map(c => ({ key: `connector:${c.id}`, label: c.id, ...at(n => n.connector === c.id) })),
+      ...g.nodes.filter(n => n.kind === 'pin').map(n => ({ key: `pin:${n.id}`, label: n.device ? `${n.device} pin ${n.board_pin?.pin ?? n.pin}` : n.id, wires: n.wires, mates: n.mates })),
     ]
   }, [g])
   const itemOf = (key: string) => items.find(x => x.key === key)!
   const pick = (key: string, e: { ctrlKey: boolean; metaKey: boolean; shiftKey: boolean }) =>
     setFocus(pickInto(focus, itemOf(key), e.ctrlKey || e.metaKey || e.shiftKey, items, order))
   const on = (key: string) => !!focus?.keys.includes(key)
-  const lit = useMemo(() => new Set(focus?.wires ?? []), [focus])
+  const lit = useMemo(() => new Set([...focus?.wires ?? [], ...focus?.mates ?? []]), [focus])       // a wire's id and a mate's are never alike
 
   const down = (e: React.PointerEvent, b: Box) => {
     if (e.button !== 0) return
@@ -103,7 +106,7 @@ function Drawn({ doc, g, focus, setFocus, live, checkpoint, commit, harness, man
   const editor = (inside: (n: SystemNode) => boolean) => edited && inside(edited) &&
     <PinEditor key={edited.id} doc={doc} node={edited} name={pinName(edited)} check={check(edited)} commit={commit}
                half={half[edited.id]} setHalf={range => setHalf(all => ({ ...all, [edited.id]: range }))} />
-  const boxHot = (b: Box) => g.nodes.some(n => (b.kind === 'device' ? n.device === b.id : n.connector === b.id) && n.wires.some(w => lit.has(w)))
+  const boxHot = (b: Box) => g.nodes.some(n => (b.kind === 'device' ? n.device === b.id : n.connector === b.id) && [...n.wires, ...n.mates ?? []].some(w => lit.has(w)))
 
   return <div className="system-view">
     <div className="system-sheet" onPointerMove={moveTo} onPointerUp={up} onClick={e => { if (e.target === e.currentTarget) setPicked(null) }}>
@@ -113,7 +116,7 @@ function Drawn({ doc, g, focus, setFocus, live, checkpoint, commit, harness, man
           const [a, b] = l.between.map(p => byKey.get(placeKey(p)))
           if (!a || !b) return null
           const [p, q] = [centre(a), centre(b)], mid: Pos = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]
-          const hot = l.wires.some(w => lit.has(w))
+          const hot = [...l.wires, ...l.mates ?? []].some(w => lit.has(w))
           return <g key={l.id} className={`sys-link${hot ? ' hot' : ''}${on(`link:${l.id}`) ? ' selected' : ''}`} data-link={l.id}
                     onClick={e => pick(`link:${l.id}`, e)}>
             <line className="hit" x1={p[0]} y1={p[1]} x2={q[0]} y2={q[1]} />
@@ -142,9 +145,9 @@ function Drawn({ doc, g, focus, setFocus, live, checkpoint, commit, harness, man
     </div>
     <aside className="system-list" aria-label="System">
       {focus ? <div className="sys-focus">
-        <p><strong>{focus.label}</strong><br /><span className="muted">{count(focus.wires.length, 'wire')}{focus.wires.length ? `: ${focus.wires.slice(0, 12).join(', ')}${focus.wires.length > 12 ? '…' : ''}` : ''}</span></p>
+        <p><strong>{focus.label}</strong><br /><span className="muted">{focusCount(focus)}{lit.size ? `: ${[...lit].slice(0, 12).join(', ')}${lit.size > 12 ? '…' : ''}` : ''}</span></p>
         <div className="row">
-          <button className="primary" disabled={!focus.wires.length} onClick={harness}>Show in harness</button>
+          <button className="primary" disabled={!lit.size} onClick={harness}>Show in harness</button>
           <button onClick={manufacture}>Terminations and tests</button>
           <button className="ghost" onClick={() => setFocus(null)}>Clear</button>
         </div>
@@ -182,7 +185,7 @@ function Drawn({ doc, g, focus, setFocus, live, checkpoint, commit, harness, man
         <h4>Connections</h4>
         <ul className="sys-items" aria-label="Connections">{g.links.map(l => <li key={l.id}>
           <button className={on(`link:${l.id}`) ? 'on' : ''} onClick={e => pick(`link:${l.id}`, e)}>
-            <span>{ends(l).join(' – ')}</span><small>{count(l.wires.length, 'wire')}</small></button></li>)}</ul>
+            <span>{ends(l).join(' – ')}</span><small>{focusCount(l)}</small></button></li>)}</ul>
       </section>}
       <section>
         <h4>Nets</h4>
@@ -190,7 +193,7 @@ function Drawn({ doc, g, focus, setFocus, live, checkpoint, commit, harness, man
         <ul className="sys-items" aria-label="Nets">{shownNets.slice(0, 300).map(n => <li key={n.name}>
           <button className={on(`net:${n.name}`) ? 'on' : ''} onClick={e => pick(`net:${n.name}`, e)}>
             <span>{n.name}</span><small>{n.devices.length ? `${n.devices.join(', ')} · ` : ''}{count(n.wires.length, 'wire')}
-              {n.erc && <> · <em className={`erc ${n.erc.state}`}>{CHECK_WORDS[n.erc.state]}</em></>}</small></button></li>)}</ul>
+              {n.erc && <> · <em className={`erc ${n.erc.state}`} title={checkNotes(n.erc).join(' ') || undefined}>{CHECK_WORDS[n.erc.state]}</em></>}</small></button></li>)}</ul>
         {shownNets.length > 300 && <p className="muted">{shownNets.length - 300} more: filter to find them.</p>}
       </section>
       {nodes.size === 0 && <p className="muted">No wires yet.</p>}
@@ -200,9 +203,16 @@ function Drawn({ doc, g, focus, setFocus, live, checkpoint, commit, harness, man
 
 /** What is declared about a pin, in a few words: "supply-out, 3.2 to 3.4 V". */
 function said(d: PinData): string {
-  const v = Array.isArray(d.volts) ? (d.volts[0] === d.volts[1] ? `${d.volts[0]} V` : `${d.volts[0]} to ${d.volts[1]} V`) : d.volts != null ? `${d.volts} V` : ''
-  return [d.role, d.drive, v, d.domain && `domain ${d.domain}`, d.pair && `${d.polarity ?? '?'} of ${d.pair}`].filter(Boolean).join(', ')
+  const p = d.pull_up, up = p && (p === true ? 'pull-up' : `pull-up to ${[voltsText(p.volts), p.domain].filter(Boolean).join(' ')}`)
+  return [d.role, d.drive, voltsText(d.volts), d.domain && `domain ${d.domain}`, d.pair && `${d.polarity ?? '?'} of ${d.pair}`, up,
+    ...LEVELS.map(([k]) => d[k] != null && `${k.toUpperCase()} ${d[k]} V`)].filter(Boolean).join(', ')
 }
+
+/** A pin's logic levels: the field, how it is asked for, and the roles it is asked of. */
+const LEVELS = [
+  ['voh', 'High level (VOH)', 'high at least', ['output', 'bidirectional']], ['vol', 'Low level (VOL)', 'low at most', ['output', 'bidirectional']],
+  ['vih', 'High threshold (VIH)', 'a high from', ['input', 'bidirectional']], ['vil', 'Low threshold (VIL)', 'a low up to', ['input', 'bidirectional']],
+] as const
 
 /** What keeps a voltage range from being one, as typed; "" if it is one, or if both ends are blank. */
 function wrongRange([lo, hi]: [string, string]): string {
@@ -228,10 +238,26 @@ function PinEditor({ doc, node, name, check, commit, half, setHalf }: { half?: [
   const wrong = half && wrongRange(half)
   const board = node.board_pin ? [node.board_net ? `net ${node.board_net}` : node.board_pin.nc ? 'not connected' : 'on no net',
     node.board_pin.type ? `KiCad type ${String(node.board_pin.type)}` : ''].filter(Boolean).join(', ') : ''
+  const hint = TYPE_HINTS[String(node.board_pin?.type ?? '').split('+')[0]]
   const needs = check?.missing.filter(m => m.at === node.id).map(m => m.needs) ?? []
+  const other = check?.missing.find(m => m.at !== node.id)
+  const up = !d.pull_up ? undefined : typeof d.pull_up === 'object' ? d.pull_up : {}
+  const setUp = (patch: { volts?: number | [number, number]; domain?: string }) => commit(now => {
+    const was = pinData(now, at).pull_up
+    const next = Object.fromEntries(Object.entries({ ...(typeof was === 'object' ? was : {}), ...patch }).filter(([, v]) => v !== undefined))
+    return declarePin(now, at, { pull_up: Object.keys(next).length ? next : true })
+  })
+  const level = (k: 'voh' | 'vol' | 'vih' | 'vil', t: string) => {
+    if (t !== '' && !/^[+-]?\d+(\.\d+)?$/.test(t)) return                        // what is declared shows again
+    set({ [k]: t === '' ? undefined : Number(t) })
+  }
+  const levels = (keys: readonly string[]) => LEVELS.filter(([k, , , roles]) => keys.includes(k) && (d[k] != null
+      || (roles as readonly string[]).includes(d.role ?? '') && !(k === 'voh' && d.drive === 'open-drain')))      // its pull-up gives that high
+    .map(([k, label, ask]) => <span key={k}>{ask} <TypedInput aria-label={label} value={d[k] == null ? '' : String(d[k])} style={{ width: 48 }} onCommit={t => level(k, t)} /> V</span>)
+  const drives = levels(['voh', 'vol']), reads = levels(['vih', 'vil'])
   return <form className="pin-data" aria-label={`Electrical data of ${name}`} onSubmit={e => e.preventDefault()}>
     <h4>{name}</h4>
-    {board && <p className="muted">The board says: {board}. A name is only a hint; what is declared here is checked.</p>}
+    {board && <p className="muted">The board says: {board}{hint && !d.role ? `, which usually means ${hint}` : ''}. That is only a hint; what is declared here is checked.</p>}
     <label>Role <select aria-label="Role" value={d.role ?? ''} onChange={e => set({ role: (e.target.value || undefined) as PinData['role'] })}>
       <option value="">not declared</option>{PIN_ROLES.map(r => <option key={r} value={r}>{r}</option>)}</select></label>
     <label>Volts <TypedInput aria-label="Lowest volts" value={lo} style={{ width: 64 }} onCommit={t => setVolts([t, hi])} />
@@ -239,19 +265,27 @@ function PinEditor({ doc, node, name, check, commit, half, setHalf }: { half?: [
     {wrong && <p className="doubt" role="alert">{wrong} Until then {d.volts != null ? `the pin stays declared ${said({ volts: d.volts })}` : 'no volts are declared'}.</p>}
     <label>Domain <TypedInput aria-label="Domain" value={d.domain ?? ''} style={{ width: 90 }} onCommit={t => set({ domain: t || undefined })} /></label>
     <label>Drive <select aria-label="Drive" value={d.drive ?? ''} onChange={e => set({ drive: (e.target.value || undefined) as PinData['drive'] })}>
-      <option value="">not declared</option>{PIN_DRIVES.map(r => <option key={r} value={r}>{r}</option>)}</select></label>
+      <option value="">not declared</option>{PIN_DRIVES.map(r => <option key={r} value={r}>{r === 'open-drain' ? 'open-drain (or open collector)' : r}</option>)}</select></label>
     <label>Pair <TypedInput aria-label="Pair" value={d.pair ?? ''} style={{ width: 80 }} onCommit={t => set({ pair: t || undefined })} />
       <select aria-label="Polarity" value={d.polarity ?? ''} onChange={e => set({ polarity: (e.target.value || undefined) as PinData['polarity'] })}>
         <option value="">–</option><option value="P">P</option><option value="N">N</option></select></label>
+    <div className="line"><label><input type="checkbox" checked={!!up} onChange={e => set({ pull_up: e.target.checked ? true : undefined })} /> Pull-up</label>
+      {up && <>to <TypedInput aria-label="Pull-up volts" value={voltsText(up.volts).replace(' V', '')} style={{ width: 76 }} placeholder="3.3"
+          onCommit={t => { const v = t === '' ? undefined : readVolts(t); if (v !== null) setUp({ volts: v }) }} /> V, domain{' '}
+        <TypedInput aria-label="Pull-up domain" value={up.domain ?? ''} style={{ width: 64 }} onCommit={t => setUp({ domain: t || undefined })} /></>}</div>
+    {drives.length > 0 && <div className="line">Drives {drives}</div>}
+    {reads.length > 0 && <div className="line">Reads {reads}</div>}
     <p className="muted" role="status">{!node.net ? 'No wire on this pin: nothing to check.'
-      : needs.length ? `Not enough data: it needs ${needs.join(', ')}.` : check ? `Its net is ${CHECK_WORDS[check.state]}.` : ''}</p>
+      : needs.length ? `Not enough data: it needs ${needs.join(', ')}.`
+      : check?.state === 'not-enough-data' && other ? `Its net has not enough data: ${other.pin} needs ${other.needs}${other.net ? ` (on ${other.net})` : ''}.`
+      : check ? `Its net is ${CHECK_WORDS[check.state]}.` : ''}{node.net && check ? checkNotes(check).map(t => ` ${t}`) : ''}</p>
   </form>
 }
 
 /** The manufacturing rows of what is picked in the System view: how each wire end is terminated, and
  *  each continuity test through a picked wire. With nothing picked, every row. */
 export function Manufacturing({ report, focus, setSel, clear }: { report: Report; focus: Focus | null; setSel: (s: Sel) => void; clear?: () => void }) {
-  const rows = manufacturing(report, focus)
+  const rows = manufacturing(report, focus), hand = rows.tests.some(t => t.probe)     // a loose end is reached by hand
   return <div className="mfg">
     <p className="muted pad">{focus ? <>Terminations and continuity tests of {focus.label}: {count(focus.wires.length, 'wire')}.{' '}
       {clear && <button className="link inline" onClick={clear}>Show every wire</button>}</>
@@ -263,16 +297,16 @@ export function Manufacturing({ report, focus, setSel, clear }: { report: Report
         <tr key={r.wire + r.end} onClick={() => setSel({ kind: 'wire', id: r.wire })}>
           <td>{r.wire}</td><td>{r.end}</td><td>{r.at}</td><td>{r.gauge}</td>
           <td><span className="chip-lg" style={{ background: wireCss(r.color) }} /> {r.color}</td>
-          <td className={!r.terminal && r.at.includes('.') ? 'warn' : ''}>{r.terminal || (r.at.includes('.') ? 'none' : 'splice')}</td>
+          <td className={terminalCell(r).open ? 'warn' : ''}>{terminalCell(r).text}</td>
           <td>{r.seal}</td><td>{r.strip_mm == null ? '' : r.strip_mm + ' mm'}</td><td>{r.shared}</td>
         </tr>))}</tbody>
     </table>
     <h4 className="pad">Continuity tests</h4>
     <table aria-label="Continuity tests">
-      <thead><tr><th>Net</th><th>From</th><th>To</th><th>Expect</th><th>Through</th></tr></thead>
+      <thead><tr><th>Net</th><th>From</th><th>To</th><th>Expect</th><th>Through</th>{hand && <th>By hand</th>}</tr></thead>
       <tbody>{rows.tests.map((t, k) => (
         <tr key={k} onClick={() => setSel(t.wires[0] ? { kind: 'wire', id: t.wires[0] } : { kind: 'pin', id: t.from })}>
-          <td>{t.net}</td><td>{t.from}</td><td>{t.to}</td><td>{t.expect}</td><td>{t.wires.join(', ')}</td>
+          <td>{t.net}</td><td>{t.from}</td><td>{t.to}</td><td>{t.expect}</td><td>{t.wires.join(', ')}</td>{hand && <td>{t.probe}</td>}
         </tr>))}</tbody>
     </table>
   </div>

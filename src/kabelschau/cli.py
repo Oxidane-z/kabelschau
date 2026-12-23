@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import json
 import sys
 from pathlib import Path
 
@@ -110,19 +111,36 @@ def _cmd_check(args) -> int:
         first = {n["name"]: (n["wires"] + n["pins"] + n["splices"])[0] for n in nets}      # a net may have no wire
         for name, s in d.erc.items():
             if s["state"] == "not-enough-data":
-                print("not enough data: [%s] net %s: %s" % (first[name], name, "; ".join(
-                    "%s needs %s" % (m["pin"], m["needs"]) for m in s["missing"])))
+                needs = ["%s needs %s" % (m["pin"], m["needs"]) for m in s["missing"] if "net" not in m]
+                on = list(dict.fromkeys(m["net"] for m in s["missing"] if "net" in m))
+                if on:                      # said in full on the nets they are on
+                    needs.append("a board carries it on to %s, which %s more data" % (", ".join(on), "needs" if len(on) == 1 else "need"))
+                print("not enough data: [%s] net %s: %s" % (first[name], name, "; ".join(needs)))
         counts = {}
         for s in d.erc.values():
             counts[s["state"]] = counts.get(s["state"], 0) + 1
         print("electrical rules: %d net(s): %s" % (len(d.erc), ", ".join(
             "%d %s" % (counts[k], k.replace("-", " ")) for k in ("verified", "confirmed", "not-enough-data", "review", "error")
             if counts.get(k))))
+        unread = [name for name, s in d.erc.items() if s["unchecked"]]
+        if unread:
+            print("not checked: the logic levels of %d net(s) (%s): voh, vol, vih and vil are optional, and one or both "
+                  "pairs are declared on no pin there" % (len(unread), ", ".join(unread[:8]) + (", ..." if len(unread) > 8 else "")))
     print("%s: %d connectors, %d branch nodes, %d segments, %d wires, %d nets, %d splices, "
           "%d double-crimped pins"
           % (d.name, len(d.connectors), len(d.nodes) - len(d.connectors), len(d.segments),
              len(d.wires), len(nets), len(d.splices), len(d.double_crimps())))
     print("%d error(s), %d warning(s)" % (len(d.errors), len(d.warnings)))
+    seen, parent = release["reviewed"], release["parent"]
+    if parent:
+        print("made from: revision %s%s (sha256 %s)" % (parent["revision"], " of %s" % parent["name"] if parent["name"] else "",
+                                                        parent["package_sha256"] or parent["source_sha256"]))
+    if seen and seen["state"] == "holds":
+        print("reviewed: by %s%s: %s" % (seen["by"], " on %s" % seen["date"] if seen["date"] else "", seen["why"]))
+    print("state: %s (design %s, rules %s)" % (release["state"], release["fingerprint"], release["rules"]))
+    if release["formal"]:                                   # else the last line says what is in the way
+        for need in release["needs"]:
+            print("before it is %s: %s" % (release["next"], need))
     print(release["message"] or "Ready for manufacture as far as the checks can tell.")
     return 1 if d.errors else 0
 
@@ -139,8 +157,15 @@ def _released(d: Design, what: str) -> bool:
     return False
 
 
-_CUT_COLS = ("wire", "signal", "color", "awg", "mm2", "cable", "from", "to", "length_mm", "cut_mm", "route",
-             "from_terminal", "to_terminal")
+# the columns of each table, which the editor's exports have too
+_COLS = json.loads(Path(__file__).with_name("tables.json").read_text(encoding="utf-8"))
+_CUT_COLS = _COLS["cut_list"]
+
+
+def _cells(row: dict, cols) -> dict:
+    """A row of a table as its CSV has it: nothing for what is unknown, and a list as text."""
+    shown = lambda v: "" if v is None else ", ".join(map(str, v)) if isinstance(v, list) else v      # noqa: E731
+    return {k: shown(row.get(k)) for k in cols}
 
 
 def _cmd_cutlist(args) -> int:
@@ -148,7 +173,7 @@ def _cmd_cutlist(args) -> int:
     if not _released(d, "cut list"):
         return 1
     inside = set(d.prebuilt_wires())            # these come with a finished cable assembly: not cut
-    rows = [{k: ("" if r[k] is None else r[k]) for k in _CUT_COLS} for r in d.cut_list() if r["wire"] not in inside]
+    rows = [_cells(r, _CUT_COLS) for r in d.cut_list() if r["wire"] not in inside]
     if args.out:
         with open(args.out, "w", encoding="utf-8", newline="") as f:
             w = csv.DictWriter(f, fieldnames=_CUT_COLS)
@@ -172,7 +197,7 @@ def _table(args, cols, rows_of, what, title) -> int:
     d = Design(_read(args.design, _V2))
     if not _released(d, title):
         return 1
-    rows = [{k: ("" if r[k] is None else r[k]) for k in cols} for r in rows_of(d)]
+    rows = [_cells(r, cols) for r in rows_of(d)]
     if args.out:
         with open(args.out, "w", encoding="utf-8", newline="") as f:
             w = csv.DictWriter(f, fieldnames=cols)
@@ -186,21 +211,16 @@ def _table(args, cols, rows_of, what, title) -> int:
     return 0
 
 
-_BOM_COLS = ("kind", "item", "maker", "part", "qty", "unit", "note")
-_TEST_COLS = ("net", "from", "to", "expect")
-_END_COLS = ("wire", "end", "at", "signal", "color", "awg", "mm2", "terminal", "seal", "strip_mm", "shared")
-
-
 def _cmd_bom(args) -> int:
-    return _table(args, _BOM_COLS, lambda d: d.bom(), "BOM line(s)", "bill of materials")
+    return _table(args, _COLS["bom"], lambda d: d.bom(), "BOM line(s)", "bill of materials")
 
 
 def _cmd_testtable(args) -> int:
-    return _table(args, _TEST_COLS, lambda d: d.test_table(), "check(s)", "test table")
+    return _table(args, _COLS["test_table"], lambda d: d.test_table() + d.isolation(), "check(s)", "test table")
 
 
 def _cmd_ends(args) -> int:
-    return _table(args, _END_COLS, lambda d: d.ends(), "wire end(s)", "wire ends table")
+    return _table(args, _COLS["ends"], lambda d: d.ends() + d.plugs(), "wire end(s) and plug(s)", "wire ends table")
 
 
 def _cmd_draw(args) -> int:
@@ -266,12 +286,11 @@ def _cmd_summary(args) -> int:
         return 1
     if args.out:
         with open(args.out, "w", encoding="utf-8", newline="") as out:
-            writer = csv.DictWriter(out, fieldnames=("network",) + _CUT_COLS)
+            writer = csv.DictWriter(out, fieldnames=["network"] + _CUT_COLS)
             writer.writeheader()
             for row in networks:
                 for cut in (c for c in row["cuts"] if c["wire"] not in row["prebuilt_wires"]):
-                    writer.writerow({"network": row["network"],
-                                     **{k: "" if cut[k] is None else cut[k] for k in _CUT_COLS}})
+                    writer.writerow({"network": row["network"], **_cells(cut, _CUT_COLS)})
     if args.against:
         from .assembly import compare
         diff = compare(_read(args.against, _V2), [_read(p, _V2) for p in files])
@@ -330,12 +349,12 @@ def main(argv: list[str] | None = None) -> int:
     b.add_argument("-o", "--out", help="CSV file (default: print to stdout)")
     b.set_defaults(fn=_cmd_bom)
 
-    t = sub.add_parser("testtable", help="continuity checks (CSV) of a branching design")
+    t = sub.add_parser("testtable", help="continuity and isolation checks (CSV) of a branching design")
     t.add_argument("design", help="design YAML file")
     t.add_argument("-o", "--out", help="CSV file (default: print to stdout)")
     t.set_defaults(fn=_cmd_testtable)
 
-    e = sub.add_parser("ends", help="what to do to each wire end (CSV): terminal, seal, strip length")
+    e = sub.add_parser("ends", help="what to do to each wire end (CSV): terminal, seal, strip length; and the cavities to plug")
     e.add_argument("design", help="path to a design YAML file")
     e.add_argument("-o", "--out", help="write CSV here instead of stdout")
     e.set_defaults(fn=_cmd_ends)

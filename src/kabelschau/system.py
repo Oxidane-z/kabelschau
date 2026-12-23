@@ -11,7 +11,7 @@ that the system, the harness and its manufacturing tables are views of one thing
                            check: the electrical rules (rules.py, erc.py) read wire ends to board pins here
     path(graph, a, b)      the nodes and wires between two nodes of the graph, or why there are none
 
-The graph is ``{devices, connectors, nodes, edges, nets, tests, links, networks, issues}``:
+The graph is ``{devices, connectors, nodes, edges, copper, nets, tests, links, networks, issues}``:
 
 - ``devices``: the boards, ``{id, name, board, instances, interfaces: [{id, ref, connector, pins}],
   connectors}``. ``board`` names the board design by its files; devices that share it are physical
@@ -19,8 +19,9 @@ The graph is ``{devices, connectors, nodes, edges, nets, tests, links, networks,
 - ``connectors``: every harness connector, ``{id, device, interface, network}``; ``device`` and
   ``interface`` are None for a connector that mates no board connector.
 - ``nodes``: each harness pin that holds a wire or the end of a shield, is mated pin to pin, or meets a
-  board pin, and each splice. ``{id, kind: "pin" | "splice", connector, pin, device, interface,
-  board_pin, board_net, splice, at, network, net, wires, shields, mates}``. ``id`` is the pin as wire ends name it (``fc-J1.1``) or the splice's id.
+  board pin, each splice, and each loose end. ``{id, kind: "pin" | "splice" | "loose", connector, pin, device, interface,
+  board_pin, board_net, splice, at, network, net, wires, shields, mates}``. ``id`` is the pin as wire ends name it (``fc-J1.1``) or the splice's id,
+  or the loose end's, which has no connector, pin or device: an end with no pin, and no fault.
   ``board_pin`` is the board pin it meets as the design recorded it, every key kept (``pin``, ``net``,
   ``nc``, ``nets``, ``function``, ``type``, and whatever else the record holds); ``board_net`` is its
   net's name. ``net`` is the name of the harness net it is on (as in ``Design.nets()`` and the test
@@ -34,11 +35,18 @@ The graph is ``{devices, connectors, nodes, edges, nets, tests, links, networks,
   ``id`` is ``from=to``, ``route``, ``length_mm``, ``cable`` and ``signal`` are None, and ``mate``
   (``X2-X3``) and ``direction`` say which mate it is. Connectors mated as a whole join no pins, so
   they make no edge.
+- ``copper``: the edges of kind ``board``, kept apart from ``edges`` because they are no part of the
+  harness: ``{id, kind: "board", device, net, nodes}``, the two or more harness pins that meet one net
+  of one board, which that board's own copper joins. The nets, links, tests and paths here are the
+  harness alone and do not follow them; the electrical rules do (erc.py), and ``path(..., through=True)``.
+  A pin is left out where its net is not known for certain (none, several, ``nc``, a KiCad
+  ``unconnected-(`` name or ``no_connect`` type, a pin declared ``nc``), and so is every pin of a
+  connector the board does not fit, which the harness cannot touch.
 - ``nets``: the groups of nodes the wires and mates join, named as ``Design.nets()`` names them (a net
-  through a mate is one net, which the rules check as one), with every node, pin, splice, wire and
-  mate in them, the shields terminated in them, the devices they reach and the board pins they meet. ``erc``, for a
+  through a mate is one net, which the rules check as one), with every node, pin, splice, loose end, wire
+  and mate in them, the shields terminated in them, the devices they reach and the board pins they meet. ``erc``, for a
   design with boards or declared pins, is the electrical rules' verdict on the net (``rules.states``):
-  ``{state, rules, missing}``.
+  ``{state, rules, missing, unchecked, through}``.
 - ``tests``: the test table (``Design.test_table()``), each check with the ``wires`` it goes through
   (a check through a mate goes through it too; ``path`` names it).
 - ``links``: what joins two places of the system, a place being a device or a harness connector that
@@ -51,13 +59,15 @@ The graph is ``{devices, connectors, nodes, edges, nets, tests, links, networks,
   its own (not what the electrical rules found): what they touch is not in the graph.
 
 Nothing here reads a net's name as a promise about voltage or direction, and board nets of the same
-name on two boards are never joined: two pins are on one net only where wires and splices join them.
+name on two boards are never joined, two physical boards of one design among them: two pins are on one
+net only where wires and splices join them.
 """
 from __future__ import annotations
 
 from collections import deque
 
 from .design import Design
+from .rules import dnp_state
 
 
 def _issue(code: str, message: str, where: str = "", level: str = "warning", refs=()) -> dict:
@@ -88,7 +98,7 @@ def graph(design: Design) -> dict:
     c = core(design)
     states = getattr(design, "erc", None) or {}
     out = {"devices": c["devices"], "connectors": c["connectors"], "nodes": c["nodes"], "edges": c["edges"],
-           "nets": [dict(n, erc=states[n["name"]]) if n["name"] in states else n for n in c["nets"]],
+           "copper": c["copper"], "nets": [dict(n, erc=states[n["name"]]) if n["name"] in states else n for n in c["nets"]],
            "tests": [], "links": [], "networks": [], "issues": issues}
     out["tests"] = _tests(design, out)
     out["links"] = _links(out, c["_place_of"])
@@ -97,7 +107,7 @@ def graph(design: Design) -> dict:
 
 
 def core(design: Design) -> dict:
-    """``{devices, connectors, nodes, edges, nets}`` of the graph: what joins what, worked out once for
+    """``{devices, connectors, nodes, edges, copper, nets}`` of the graph: what joins what, worked out once for
     a design and kept with it. The electrical rules (rules.py) read the board pin of each wire end and
     the nets from here as the design is checked, so the checks and the system view see one graph."""
     found = getattr(design, "_graph", None)
@@ -157,11 +167,12 @@ def _core(design: Design) -> dict:
                           "shields": [], "mates": []}
         return nodes[key]
 
-    def splice_node(sid: str) -> dict:
-        at = design.splices[sid]["at"]
+    def splice_node(sid: str, kind: str = "splice") -> dict:
+        """A node with no pin: a splice, or a loose end."""
+        at = (design.splices if kind == "splice" else design.loose_ends)[sid]["at"]
         return nodes.setdefault(sid, {
-            "id": sid, "kind": "splice", "connector": None, "pin": None, "device": None, "interface": None,
-            "board_pin": None, "board_net": None, "splice": sid, "at": at, "network": owner.get(at), "net": None,
+            "id": sid, "kind": kind, "connector": None, "pin": None, "device": None, "interface": None,
+            "board_pin": None, "board_net": None, "splice": sid if kind == "splice" else None, "at": at, "network": owner.get(at), "net": None,
             "wires": [], "shields": [], "mates": []})
 
     # every pin a binding puts against a board pin, wired or not, in the order of the board's pins
@@ -169,14 +180,16 @@ def _core(design: Design) -> dict:
         for bp in design.interfaces[b["interface"]]["_pins"]:
             if bp in b["_pins"]:
                 pin_node(b["connector"], b["_pins"][bp])
+
+    def end_node(ep: dict) -> dict:
+        return splice_node(ep["splice"]) if ep["splice"] else splice_node(ep["loose"], "loose") if ep.get("loose") \
+            else pin_node(ep["connector"], ep["pin"])
+
     edges = []
     for w in design.wires:
         ends = []
         for ep in (w["_from"], w["_to"]):
-            if ep["splice"]:
-                n = splice_node(ep["splice"])
-            else:
-                n = pin_node(ep["connector"], ep["pin"])
+            n = end_node(ep)
             n["wires"].append(w["id"])
             ends.append(n["id"])
         route = design.route(w)
@@ -190,8 +203,7 @@ def _core(design: Design) -> dict:
     # a shield terminated at one end is held in its pin or splice, and joins nothing else
     for e in design.shield_ends:
         if e["_to"]:
-            n = splice_node(e["_to"]["splice"]) if e["_to"]["splice"] else pin_node(e["_to"]["connector"], e["_to"]["pin"])
-            n["shields"].append(e["ref"])
+            end_node(e["_to"])["shields"].append(e["ref"])
     # two pins mated pin to pin are joined with no wire: an edge of its own kind
     for m in design.mates:
         for x, y in m["_pairs"]:
@@ -216,7 +228,7 @@ def _core(design: Design) -> dict:
             for k in (edge_of[wid]["from"], edge_of[wid]["to"]):
                 if k not in members:
                     members.append(k)
-        for k in list(n["pins"]) + list(n["splices"]):    # mated, or holding a shield, with no wire of its own
+        for k in list(n["pins"]) + list(n["splices"]) + list(n["loose"]):    # mated, or holding a shield, with no wire of its own
             if k not in members and k in nodes:
                 members.append(k)
         mates = [eid for k in members for eid in mates_at.get(k, [])]
@@ -228,15 +240,33 @@ def _core(design: Design) -> dict:
         for k in members:
             if nodes[k]["device"] and nodes[k]["device"] not in reached:
                 reached.append(nodes[k]["device"])
-        nets.append({"name": n["name"], "nodes": members, "pins": list(n["pins"]), "splices": list(n["splices"]),
+        nets.append({"name": n["name"], "nodes": members, "pins": list(n["pins"]), "splices": list(n["splices"]), "loose": list(n["loose"]),
                      "wires": list(n["wires"]), "mates": mates, "shields": list(n.get("shields") or []),
                      "signals": list(n["signals"]), "devices": reached,
                      "board_pins": [{"node": k, "device": nodes[k]["device"], "interface": nodes[k]["interface"],
                                      "pin": nodes[k]["board_pin"]["pin"], "net": nodes[k]["board_net"]}
                                     for k in members if nodes[k]["board_pin"] is not None]})
 
+    # what each board joins through its own copper: by its net on that one board, never by a name alone
+    copper: dict = {}
+    for n in nodes.values():
+        net = _copper_net(n["board_pin"])
+        if net and dnp_state(design.interfaces[n["interface"]].get("dnp")) != "yes":
+            copper.setdefault((n["device"], net), []).append(n["id"])
+
     return {"devices": devices, "connectors": connectors, "nodes": list(nodes.values()), "edges": edges, "nets": nets,
+            "copper": [{"id": "%s:%s" % (did, net), "kind": "board", "device": did, "net": net, "nodes": ks}
+                       for (did, net), ks in copper.items() if len(ks) > 1],
             "_owner": owner, "_place_of": place_of}
+
+
+def _copper_net(record):
+    """The net a board's copper carries at one of its pins, or None where that is not known for certain."""
+    if not record or record.get("nc") or record.get("nets") or "no_connect" in str(record.get("type") or "") \
+            or str(record.get("role") or "").strip().lower() == "nc":
+        return None
+    net = str(record.get("net") or "").strip()
+    return None if not net or net.rsplit("/", 1)[-1].startswith("unconnected-(") or net.startswith("unconnected-(") else net
 
 
 def _tests(design: Design, g: dict) -> list:
@@ -319,17 +349,30 @@ def _adjacency(g: dict) -> dict:
     return adj
 
 
-def _tree(adj: dict, a: str) -> dict:
-    """Breadth first from ``a``: each node reached, with the node and wire it was reached by."""
+def _tree(adj: dict, a: str, copper: dict = None) -> dict:
+    """Breadth first from ``a``: each node reached, with the node and wire it was reached by. With
+    ``copper``, what each node's board joins it to (:func:`_joined`), also through a board, reached by
+    ``(device, net)`` in place of a wire."""
     prev = {a: None}
-    todo = deque([a])
+    todo, passed = deque([a]), set()
     while todo:
         x = todo.popleft()
         for y, wid in adj.get(x, []):
             if y not in prev:
                 prev[y] = (x, wid)
                 todo.append(y)
+        c = copper.get(x) if copper else None
+        if c is not None and (c["device"], c["net"]) not in passed:       # all its pins are reached at once
+            passed.add((c["device"], c["net"]))
+            for y in c["nodes"]:
+                if y not in prev:
+                    prev[y] = (x, (c["device"], c["net"]))
+                    todo.append(y)
     return prev
+
+
+def _joined(g: dict) -> dict:
+    return {k: c for c in g.get("copper") or [] for k in c["nodes"]}
 
 
 def _walk(prev: dict, b: str):
@@ -367,22 +410,33 @@ def _networks(design: Design, g: dict, owner: dict) -> list:
     return [out[k] for k in sorted(out)]
 
 
-def path(g: dict, a: str, b: str) -> dict:
+def _way(nodes: list, edges: list, mate: set) -> dict:
+    """``{nodes, wires, mates, boards}`` of a walk: ``boards`` are the boards it goes through, each
+    ``{device, net, from, to}`` with the two pins it goes in and out by."""
+    return {"nodes": nodes, "wires": [e for e in edges if isinstance(e, str) and e not in mate],
+            "mates": [e for e in edges if isinstance(e, str) and e in mate],
+            "boards": [{"device": e[0], "net": e[1], "from": nodes[i], "to": nodes[i + 1]}
+                       for i, e in enumerate(edges) if not isinstance(e, str)]}
+
+
+def path(g: dict, a: str, b: str, through: bool = False) -> dict:
     """``{from, to, nodes, wires, mates, issues}``: the fewest wires and mates that join node ``a`` to
     node ``b``, and the nodes on the way, from ``a``; ``mates`` are the edges of kind ``mate`` on the way.
     Each node is a harness pin (``fc-J1.1``) or a splice. ``no-path`` when nothing joins them,
     ``unknown-node`` when one is not in the graph; then ``nodes``, ``wires`` and ``mates`` are empty. A
-    node to itself is that node and no wire."""
+    node to itself is that node and no wire. With ``through``, the way may also go through a board from
+    one of its pins to another on the same net of it (``copper``), and ``boards`` lists each one passed:
+    ``{device, net, from, to}``."""
     known = {n["id"] for n in g.get("nodes") or []}
     missing = [x for x in (a, b) if x not in known]
+    none = dict({"from": a, "to": b, "nodes": [], "wires": [], "mates": []}, **({"boards": []} if through else {}))
     if missing:
-        return {"from": a, "to": b, "nodes": [], "wires": [], "mates": [],
-                "issues": [_issue("unknown-node", "%s is not a pin with a wire, a pin on a board connector, or a "
-                                  "splice." % ", ".join(missing), missing[0], level="error", refs=missing)]}
-    nodes, edges = _walk(_tree(_adjacency(g), a), b)
+        return dict(none, issues=[_issue("unknown-node", "%s is not a pin with a wire, a pin on a board connector, or a "
+                                         "splice." % ", ".join(missing), missing[0], level="error", refs=missing)])
+    nodes, edges = _walk(_tree(_adjacency(g), a, _joined(g) if through else None), b)
     if nodes is None:
-        return {"from": a, "to": b, "nodes": [], "wires": [], "mates": [],
-                "issues": [_issue("no-path", "No wire joins %s to %s." % (a, b), a, refs=[a, b])]}
-    mate = {e["id"] for e in g.get("edges") or [] if e.get("kind") == "mate"}
-    return {"from": a, "to": b, "nodes": nodes, "wires": [e for e in edges if e not in mate],
-            "mates": [e for e in edges if e in mate], "issues": []}
+        return dict(none, issues=[_issue("no-path", "No wire joins %s to %s." % (a, b), a, refs=[a, b])])
+    way = _way(nodes, edges, {e["id"] for e in g.get("edges") or [] if e.get("kind") == "mate"})
+    if not through:
+        del way["boards"]
+    return dict({"from": a, "to": b}, issues=[], **way)

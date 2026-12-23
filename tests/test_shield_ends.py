@@ -50,9 +50,9 @@ def test_the_handoff_input_keeps_one_end_of_the_shield_and_invents_nothing():
     assert [c["wire"] for c in d.cut_list()] == ["W1-1", "W1-2"]
     assert [(e["wire"], e["end"], e["at"]) for e in d.ends()][-1] == ("W1.s", "shield", "A.3")
     tests = d.test_table()
-    assert {"net": "W1.s", "from": "A.3", "to": "", "expect": "open"} in tests
+    assert {"net": "W1.s", "from": "A.3", "to": "", "expect": "open", "probe": ""} in tests
     assert not [t for t in tests if t["expect"] == "continuity" and "B.3" in (t["from"], t["to"])]
-    assert {"net": "", "from": "B.3", "to": "", "expect": "open"} in tests
+    assert {"net": "", "from": "B.3", "to": "", "expect": "open", "probe": ""} in tests
 
 
 def test_it_reads_back_from_its_own_file_and_is_still_found_on_its_pin():
@@ -69,7 +69,7 @@ def test_a_terminated_end_takes_a_terminal_and_no_plug_and_the_other_cavity_keep
     d = Design(native(shield_ends=[{"to": "A.3", "terminal": "T-1"}]))
     assert not d.issues
     bom = {b["item"]: b for b in d.bom()}
-    assert bom["P-1"]["qty"] == 1 and bom["P-1"]["refs"] == ["B"]          # B.3 only
+    assert bom["P-1"]["qty"] == 1 and bom["P-1"]["refs"] == ["B.3"]          # B.3 only
     assert bom["T-1"]["qty"] == 5                                         # four wire ends and the shield
     assert d.pin_terminals()["A.3"]["wires"] == ["W1.s"]
     # a shield has no size to choose its terminal by, so one it does not name is not guessed

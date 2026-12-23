@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { demoDoc } from '../src/demo'      // up here: reading the catalogue is slow, and no test's time
 import { addLabel, emptyDoc, labelWireEnds, normalize, patchLabel, remove, removeLabel } from '../src/doc'
 import { archiveFiles, fromYaml, toYaml } from '../src/store'
 import { crc32, zip } from '../src/zip'
@@ -50,7 +51,7 @@ describe('title block and extra parts', () => {
 })
 
 describe('terminals by gauge', () => {
-  it('a model keeps its terminals, and a wire its own, through a save', async () => {
+  it('a model keeps its terminals, and a wire its own, through a save', () => {
     const d = normalize({
       styles: [{ id: 's', pincount: 2, terminals: [{ part: 'T-FINE', awg: [28, 32], strip_mm: 1.5 }, { part: 'T-ANY' }] }],
       connectors: [{ id: 'A', style: 's' }, { id: 'B', style: 's' }],
@@ -60,7 +61,6 @@ describe('terminals by gauge', () => {
     const back = fromYaml(toYaml(d))
     expect(back.styles[0].terminals).toEqual([{ part: 'T-FINE', awg: [28, 32], strip_mm: 1.5 }, { part: 'T-ANY' }])
     expect(back.wires[0].from_terminal).toBe('T-OWN')
-    const { demoDoc } = await import('../src/demo')
     expect(demoDoc().styles.every(s => s.terminals?.[0].part === '503765-0098' && !s.terminal)).toBe(true)
   })
 })

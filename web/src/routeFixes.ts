@@ -1,7 +1,8 @@
 // Designs converted from a point-to-point cable list before conductors carried `via`: a wire whose
 // cable is named after a run joining its two ends, but which is routed some other way (a shorter
 // parallel cable, usually). Nothing is changed without being shown first.
-import { type Doc, type Report, pinConnector } from './doc'
+import { type Doc, type Report } from './doc'
+import { placeOf } from './loose'
 
 export interface RouteFix {
   /** The run the wires belong to (their `cable`). */
@@ -16,7 +17,7 @@ export interface RouteFix {
 export function routeFixes(doc: Doc, report: Report | null): RouteFix[] {
   if (!report) return []
   const segs = new Map(doc.topology.segments.map(s => [s.id, s]))
-  const nodeOf = (end: string) => doc.splices.find(s => s.id === end)?.at ?? pinConnector(end)
+  const nodeOf = (end: string) => placeOf(doc, end)
   const length = (ids: string[]) => ids.reduce<number | null>((sum, id) => {
     const mm = segs.get(id)?.length_mm
     return sum == null || mm == null ? null : sum + mm

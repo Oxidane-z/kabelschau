@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { addLoad } from '../src/calc'
 import { addConnector, addLabel, addSegment, addSplice, addWire, labelWireEnds, normalize, patchSegment, remove, setPair, type Doc } from '../src/doc'
 import { commitDoc, projectOf, undoDoc, type Project } from '../src/project'
 import { draftOf, forEngine, fromDraft, fromYaml, toYaml } from '../src/store'
@@ -51,8 +52,21 @@ describe('an id that is still named, or was used, is not given again', () => {
     ['a splice', { cables: [{ id: 'C1', shield_ends: [{ to: 'SP2' }] }] }, d => addSplice(d, 'J1')[1], 'SP3'],
     ['a cable', { wires: [{ id: 'W1', from: 'J1.1', to: 'J2.1', cable: 'C5' }, { id: 'W2', from: 'J1.2', to: 'J2.2' }] },
       d => String(setPair(d, 'W1', 'W2').wires[0].cable), 'C6'],
+    ['a connector', { loads: [{ id: 'LD1', supply: ['J1.1', 'J6.1'], return: ['J6.2', 'J1.2'] }] }, d => addConnector(d, [0, 0], { pincount: 2 })[1], 'J7'],
+    ['a load', { loads: [{ id: 'LD3', supply: ['J1.1', 'J2.1'] }] }, d => addLoad(d, { amps: 1 })[1], 'LD4'],
   ])('%s does not take the number %o names', (_what, more, add, id) => {
     expect(add(normalize({ ...looped(), wires: [], ...more }))).toBe(id)
+  })
+
+  it('nor the number of a load or a loose end that is gone, and what was on a deleted connector goes with it', () => {
+    let p = open(normalize({ ...looped(), loose_ends: [{ id: 'LE1', at: 'J2' }], wires: [{ id: 'W1', from: 'J1.1', to: 'LE1' }],
+      loads: [{ id: 'LD1', supply: ['J1.1', 'LE1'], return: ['LE1', 'J1.1'] }, { id: 'LD2', supply: ['X9.1', 'J2.1'], return: [] }] }))
+    p = commitDoc(p, remove(doc(p), { kind: 'wire', id: 'W1' }))
+    expect([doc(p).loose_ends, doc(p).loads?.map(l => l.id)]).toEqual([undefined, ['LD2']])
+    expect(remove(doc(p), { kind: 'connector', id: 'J1' }).loads?.map(l => l.id)).toEqual(['LD2'])    // X9 was never there: for the checks to say
+    expect(remove(doc(p), { kind: 'connector', id: 'J2' }).loads).toBeUndefined()
+    p = commitDoc(p, { ...doc(p), loads: undefined })
+    expect(addLoad(fromDraft(draftOf(doc(p))), { amps: 1 })[1]).toBe('LD3')
   })
 
   it('labels put on every wire end get the numbers that follow', () => {

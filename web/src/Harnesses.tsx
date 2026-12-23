@@ -48,7 +48,7 @@ export function Harnesses({ items, current, onSelect, onNew, onOpen, onRename, o
                       onKeyDown={e => { if (e.key === 'F2') setEditing(h.id) }}
                       title={h.id === current ? 'Open now. Double-click to rename' : 'Open this harness. Double-click to rename'}>
                 <span className="hl-title">{h.name || 'Untitled harness'}</span>
-                <span className="hl-meta">{h.unsaved && <b className="hl-bad">Not saved · </b>}{h.connectors || h.wires ? `${count(h.connectors, 'connector')} · ${count(h.wires, 'wire')}` : 'Empty'}</span>
+                <span className="hl-meta">{h.unsaved && <b className="hl-bad">Not saved · </b>}{h.revision && `Rev. ${h.revision} · `}{h.connectors || h.wires ? `${count(h.connectors, 'connector')} · ${count(h.wires, 'wire')}` : 'Empty'}</span>
               </button>
             )}
             <span className="hl-acts">

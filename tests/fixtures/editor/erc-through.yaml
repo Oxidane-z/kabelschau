@@ -1,0 +1,65 @@
+# Three boards in a row: the MCU's J1 to the hub's J1 (W1, W2), and the hub's J2 to the radio's J1 (W3,
+# W4). The hub joins its two connectors with its own copper (its nets UART_TX and GND), so the MCU's
+# output reaches the radio's input though no wire goes from one to the other. The hub and the grounds
+# are declared; pin 1 of the MCU and of the radio is not. Used by tests/test_erc_through.py and
+# web/e2e/ercThrough.e2e.ts: 5 V out of the MCU into a radio rated 3.6 V is an over-voltage through the hub.
+kabelschau: 3
+name: MCU, hub and radio
+styles:
+  - {id: sh-2, model: 'SH housing, 2 circuits', pincount: 2, maker: JST, part: SHR-02V-S-B, mates: SM02B-SRSS-TB}
+connectors:
+  - {id: mcu-J1, style: sh-2, pos: [0, 0], exit: right}
+  - {id: hub-J1, style: sh-2, pos: [420, 0], exit: left}
+  - {id: hub-J2, style: sh-2, pos: [0, 220], exit: right}
+  - {id: radio-J1, style: sh-2, pos: [420, 220], exit: left}
+topology:
+  segments:
+    - {id: S1, between: [mcu-J1, hub-J1], length_mm: 100}
+    - {id: S2, between: [hub-J2, radio-J1], length_mm: 150}
+wires:
+  - {id: W1, from: mcu-J1.1, to: hub-J1.1, signal: UART_TX, color: YE, awg: 28}
+  - {id: W2, from: mcu-J1.2, to: hub-J1.2, signal: GND, color: BK, awg: 26}
+  - {id: W3, from: hub-J2.1, to: radio-J1.1, signal: UART_TX, color: YE, awg: 28}
+  - {id: W4, from: hub-J2.2, to: radio-J1.2, signal: GND, color: BK, awg: 26}
+devices:
+  - id: mcu
+    name: Controller
+    source: {file: mcu, format: kicad-pcb, version: '20241229', tool: pcbnew 9.0}
+    interfaces:
+      - id: mcu-J1
+        ref: J1
+        part: SM02B-SRSS-TB
+        pins:
+          - {pin: '1', net: UART_TX, type: output}
+          - {pin: '2', net: GND, type: passive, role: ground}
+  - id: hub
+    name: Hub
+    source: {file: hub, format: kicad-pcb, version: '20241229', tool: pcbnew 9.0}
+    interfaces:
+      - id: hub-J1
+        ref: J1
+        part: SM02B-SRSS-TB
+        pins:
+          - {pin: '1', net: UART_TX, type: passive, role: passive}
+          - {pin: '2', net: GND, type: passive, role: ground}
+      - id: hub-J2
+        ref: J2
+        part: SM02B-SRSS-TB
+        pins:
+          - {pin: '1', net: UART_TX, type: passive, role: passive}
+          - {pin: '2', net: GND, type: passive, role: ground}
+  - id: radio
+    name: Radio
+    source: {file: radio, format: kicad-pcb, version: '20241229', tool: pcbnew 9.0}
+    interfaces:
+      - id: radio-J1
+        ref: J1
+        part: SM02B-SRSS-TB
+        pins:
+          - {pin: '1', net: UART_TX, type: passive}
+          - {pin: '2', net: GND, type: passive, role: ground}
+bindings:
+  - {interface: mcu-J1, connector: mcu-J1, pins: {'1': 1, '2': 2}}
+  - {interface: hub-J1, connector: hub-J1, pins: {'1': 1, '2': 2}}
+  - {interface: hub-J2, connector: hub-J2, pins: {'1': 1, '2': 2}}
+  - {interface: radio-J1, connector: radio-J1, pins: {'1': 1, '2': 2}}

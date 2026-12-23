@@ -357,6 +357,15 @@ def draw(d, date: str = "") -> str:
         body.append(_t(sx + 10, sy + 4, sid, 10, weight=700, family=MONO))
         if sid in find and at_node[sp["at"]] == 1:      # one number for every splice: once at each node
             body.append(_balloon(sx - 2, sy + 20, find[sid], sx, sy + 7))
+    for lid, end in d.loose_ends.items():                # beside the splices there: a wire end with nothing on it
+        x, y = P[end["at"]]
+        k = at_node.setdefault(end["at"], 0)
+        at_node[end["at"]] += 1
+        sx, sy = x + 16 + k * 44, y + CONN_H / 2 + 14 if end["at"] in d.connectors else y + 16
+        body.append('<g data-loose="%s"><path d="M%.1f,%.1f L%.1f,%.1f" stroke="%s" stroke-width="1"/>'
+                    '<circle cx="%.1f" cy="%.1f" r="3.5" fill="#fff" stroke="%s" stroke-width="1.5"/>'
+                    % (escape(lid, {'"': "&quot;"}), x, y, sx, sy, INK, sx, sy, INK)
+                    + _t(sx + 7, sy + 4, lid, 10, weight=700, family=MONO) + "</g>")
 
     diagram_w = max(xs) - min(xs) + 2 * MARGIN + 180
     sheet_w = max(1100.0, diagram_w)
@@ -410,6 +419,11 @@ def draw(d, date: str = "") -> str:
                   for w in d.wires if sid in (w["_from"]["key"], w["_to"]["key"])]
                  + ["%s (shield)" % e["ref"] for e in d.shield_ends if e["to"] == sid])]
               for sid, sp in d.splices.items()], y)
+    ends = d.ends()
+    y = full("ENDS IN NO CONNECTOR", [("END", 80, "start"), ("AT", 70, "start"), ("WIRE", 60, "start"), ("SIZE", 56, "start"),
+                            ("COLOUR", 90, "start"), ("FINISH", 90, "start"), ("STRIP mm", 70, "end"), ("GOES TO", 260, "start")],
+             [[e["at"], d.loose_ends[e["at"]]["at"], e["wire"], _size(e), ("color", e["color"]), e["finish"],
+               "" if e["strip_mm"] is None else _fmt(e["strip_mm"]), e["goes_to"]] for e in ends if e["kind"] == "loose"], y)
     inside, cables = set(d.prebuilt_wires()), d.cut_cables()
     y = full("CUT LIST",
              [("WIRE", 54, "start"), ("SIGNAL", 110, "start"), ("COLOUR", 62, "start"), ("SIZE", 60, "end"),
@@ -431,7 +445,7 @@ def draw(d, date: str = "") -> str:
                "+ %d run(s) of unknown length" % c["unknown"] if c["unknown"] else ""]
               for c in d.coverings()], y)
 
-    ends = d.ends()
+    ends = [e for e in ends if e["kind"] != "loose"]     # those have a table of their own
     if any(e["terminal"] or e["seal"] or e["strip_mm"] is not None for e in ends):
         y = full("WIRE ENDS",
                  [("WIRE", 60, "start"), ("END", 50, "start"), ("AT", 110, "start"), ("SIZE", 60, "start"),
@@ -469,10 +483,11 @@ def draw(d, date: str = "") -> str:
     if any(e["terminal"] for e in ends):
         notes.append("Crimp every terminal with the tool, and to the crimp height, that its maker gives for the wire's gauge; "
                      "strip lengths are in WIRE ENDS.")
-    tests = d.test_table()
+    tests = d.test_table() + d.isolation()
     if tests:
         notes.append("Test every harness built: continuity along each net, and none between nets or to a pin "
-                     "listed open (%d checks in the test table)." % len(tests))
+                     "listed open (%d checks in the test table)." % len(tests)
+                     + (" Reach a loose or soldered end by hand: ENDS IN NO CONNECTOR says what is bare there." if d.loose_ends else ""))
     if d.connectors:
         notes.append("CAVITIES shows which cavity takes which wire, pin 1 with a heavy outline. It is not the "
                      "housing's shape: find pin 1 by the marking on the housing itself.")

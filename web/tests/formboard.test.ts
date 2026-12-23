@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { type Doc, type Report, emptyDoc } from '../src/doc'
 import { demoDoc } from '../src/demo'
-import { MARGIN, NAIL_PITCH, OVERLAP, TIE_PITCH, TOLERANCE, type Tiling, board, formboard, sheet, sheetName, tiling } from '../src/formboard'
+import { NAIL_PITCH, OVERLAP, TIE_PITCH, TOLERANCE, type Tiling, board, formboard, sheet, sheetName, shown, tiling } from '../src/formboard'
 import { distances, tightest } from '../src/routing'
 import { lengthPreview } from '../src/lengthPreview'
 import { fromYaml } from '../src/store'
@@ -41,8 +41,7 @@ describe('the formboard', () => {
 
   it('cuts the board into overlapping sheets that keep the connectors whole', () => {
     for (const paper of ['A4', 'A3'] as const) {
-      const t = tiling(b, paper), [W, H] = paper === 'A4' ? [210, 297] : [297, 420]
-      const pw = (t.landscape ? H : W) - 2 * MARGIN, ph = (t.landscape ? W : H) - 2 * MARGIN
+      const t = tiling(b, paper), [pw, ph] = shown(paper, t.landscape)
       expect(t.split).toEqual([])
       // the sheets reach across the whole board, moved as it is
       expect((t.cols - 1) * (pw - OVERLAP) + pw).toBeGreaterThanOrEqual(b.width + t.shift[0])
@@ -142,8 +141,7 @@ describe('the formboard', () => {
     expect(Math.hypot(b.marks[3][0] - b.marks[2][0], b.marks[3][1] - b.marks[2][1])).toBeCloseTo(b.diagonal)
     // every mark is on a sheet that is printed
     for (const paper of ['A4', 'A3'] as const) {
-      const t = tiling(b, paper), [W, H] = paper === 'A4' ? [210, 297] : [297, 420]
-      const pw = (t.landscape ? H : W) - 2 * MARGIN, ph = (t.landscape ? W : H) - 2 * MARGIN
+      const t = tiling(b, paper), [pw, ph] = shown(paper, t.landscape)
       for (const p of b.marks) expect(t.used.some(([i, j]) => {
         const x = i * (pw - OVERLAP) - t.shift[0], y = j * (ph - OVERLAP) - t.shift[1]
         return p[0] >= x && p[0] <= x + pw && p[1] >= y && p[1] <= y + ph
@@ -151,6 +149,39 @@ describe('the formboard', () => {
     }
     const t = tiling(b, 'A4'), [i, j] = t.used[0]
     expect(sheet(b, t, i, j, 'Demo')).toMatch(/shows x -?\d+ to -?\d+, y -?\d+ to -?\d+ mm of the board/)
+  })
+
+  it('keeps the title, the scale and the map off the part of the board a sheet shows', () => {
+    for (const paper of ['A4', 'A3'] as const) for (const [i, j] of tiling(b, paper).used) {
+      const svg = sheet(b, tiling(b, paper), i, j, 'Demo'), [x, y, w, h] = /<rect x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="([\d.]+)"\/><\/clipPath>/.exec(svg)!.slice(1).map(Number)
+      const own = svg.slice(svg.lastIndexOf('</g></g>', svg.indexOf('FORMBOARD 1:1')))
+      const at = [...own.matchAll(/<(?:text|rect) x="([\d.]+)" y="([\d.]+)"/g)].map(m => [Number(m[1]), Number(m[2])])
+      expect(at.length).toBeGreaterThan(5)
+      for (const p of at) expect(p[0] > x && p[0] < x + w && p[1] > y && p[1] < y + h).toBe(false)
+      // nor is a neighbour's edge named under something drawn after it
+      const named = [...own.matchAll(/<text x="([\d.]+)" y="([\d.]+)"[^>]*>edge of/g)].map(m => [Number(m[1]), Number(m[2]), m.index])
+      for (const [tx, ty, i] of named) for (const [, rx, ry, rw, rh] of [...own.slice(i).matchAll(/<rect x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="([\d.]+)"/g)].map(m => m.map(Number)))
+        expect(tx < rx + rw && tx + 12 > rx && ty > ry && ty - 1.6 < ry + rh, `edge named at ${tx},${ty}`).toBe(false)
+    }
+  })
+
+  it('finds a place of its own for every table of a crowded board, and says whose it is', () => {
+    const n = 14, ids = Array.from({ length: n }, (_, i) => i + 1), pins = Array.from({ length: 16 }, (_, i) => i + 1)
+    const crowd = fromYaml(`kabelschau: 2
+name: Crowd
+connectors:
+${ids.flatMap(i => [`  - { id: L${i}, pincount: 16, pos: [0, ${i * 160}], exit: right }`, `  - { id: R${i}, pincount: 16, pos: [2000, ${i * 160}], exit: left }`]).join('\n')}
+topology:
+  segments:
+${ids.map(i => `    - { id: S${i}, between: [L${i}, R${i}], length_mm: 120 }`).join('\n')}
+wires:
+${ids.flatMap(i => pins.map(p => `  - { id: W${i}-${p}, from: L${i}.${p}, to: R${i}.${p} }`)).join('\n')}
+`)
+    const made = board(crowd, report(crowd))!
+    const boxes = [...made.body.matchAll(/<rect x="(-?[\d.]+)" y="(-?[\d.]+)" width="([\d.]+)" height="51" fill="#fff"/g)].map(m => m.slice(1).map(Number))
+    expect(boxes).toHaveLength(2 * n)
+    for (const [i, a] of boxes.entries()) for (const c of boxes.slice(i + 1))
+      expect(a[0] < c[0] + c[2] && c[0] < a[0] + a[2] && a[1] < c[1] + 51 && c[1] < a[1] + 51).toBe(false)
   })
 
   it('stamps every sheet of a design that has errors', () => {

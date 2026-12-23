@@ -342,7 +342,6 @@ def test_pins_listed_out_of_order_keep_their_numbers():
     ("connectors: {A: {pincount: 2}, B: {pincount: 2}}\nconnections: [[{A: [1, 1]}, -->, {B: [1, 2]}]]", "mate"),
     ("connectors: {A: {pincount: 2, loops: [[1, 2]]}, B: {pincount: 2}}\ncables: {W1: {wirecount: 1}}\n"
      "connections: [[{A: 1}, {W1: 1}, {B: 1}]]", "loops"),
-    ("connectors: {A: {pincount: 1}}\ncables: {W1: {wirecount: 1}}\nconnections: [[{A: 1}, {W1: 1}]]", "open-end"),
     ("connectors: {A: {pincount: 2}, B: {pincount: 2}}\ncables: {W1: {wirecount: 1}}\n"
      "connections: [[{A: 1}, {W1: 1}, {B: 1}], [{A: 2}, {W1: 1}, {B: 2}]]", "split-wire"),
     ("connectors: {A: {pincount: 2}}\ncables: {W1: {wirecount: 1}}\nconnections: [[{A: 1}, {W1: 1}, {A: 2}]]", "loopback"),

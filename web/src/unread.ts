@@ -19,9 +19,11 @@ const SCALARS = ['text', 'number', 'flag', 'any']
 const LONE = ['via', 'notes', 'volts', 'wires']
 /** And the single values that may be given as a span: `awg: [28, 32]`. */
 const SPAN = ['awg', 'mm2']
+/** And the mappings that may be only `true`: a pull-up to nobody knows what. */
+const JUST_TRUE = ['pull_up']
 /** The fields without which there is nothing to draw or to name. */
 const NEEDS: Record<string, string[]> = {
-  styles: ['id'], connectors: ['id'], 'topology.nodes': ['id'], 'topology.segments': ['between'], splices: ['id', 'at'], cables: ['id'],
+  styles: ['id'], connectors: ['id'], 'topology.nodes': ['id'], 'topology.segments': ['between'], splices: ['id', 'at'], loose_ends: ['id', 'at'], cables: ['id'],
   wires: ['from', 'to'], labels: ['where'], devices: ['id'], bindings: ['interface', 'connector'], mates: ['from', 'to'],
   interface: ['id'], board_pin: ['pin'], electrical_pin: ['pin'],
 }
@@ -32,7 +34,7 @@ const empty = (v: unknown) => v == null || (typeof v === 'object' && !Object.key
 
 /** Whether a value has the shape its field is to have (src/kabelschau/fields.json). What it says is for the checks. */
 function fits(v: unknown, kind: Kind, field = ''): boolean {
-  if (v == null || kind === 'any') return true
+  if (v == null || kind === 'any' || (typeof v === 'boolean' && JUST_TRUE.includes(field))) return true
   if (kind === 'point') return Array.isArray(v) && v.length === 2 && v.every(n => typeof n === 'number' && Number.isFinite(n))
   if (typeof kind === 'string' && !SCALARS.includes(kind)) return fits(v, DEFS[kind]) && (NEEDS[kind] ?? []).every(k => !blank((v as Fields)[k]))
   if (typeof kind === 'string') return typeof v !== 'object' || (SPAN.includes(field) && Array.isArray(v) && v.every(x => typeof x !== 'object' || !x))
@@ -63,7 +65,7 @@ export function takeOut(raw: Fields): { raw: Fields; unread: Unread[] } {
     if (value == null) return []
     if (!Array.isArray(value)) { unread.push({ at, value }); return [] }
     const kind = (typeof of === 'string' ? DEFS[of] : of) as { [k: string]: Kind }
-    const prefix = { 'topology.segments': 'S', wires: 'W', labels: 'L' }[at]
+    const prefix = { 'topology.segments': 'S', wires: 'W', labels: 'L', loads: 'LD' }[at]
     let n = 0
     return value.flatMap((v, index) => {
       if (plain(v)) n++

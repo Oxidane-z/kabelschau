@@ -66,11 +66,9 @@ git clone --branch v0.4.1 --depth 1 https://github.com/wireviz/WireViz <dir>
 WIREVIZ_SRC=<dir> pytest tests/test_wireviz_reference.py
 ```
 
-21 of the 24 files import with exactly the connections WireViz reads: every wire with its cable,
+All 24 files import with exactly the connections WireViz reads: every wire with its cable,
 core, and the connector and pin at each end (by the pin's name where the connector names its pins),
-every shield connected at one end with that end, and every mate with its pins and direction. The
-other 3 are refused, as they have wires connected at one end only (`open-end`): ex08, and ex11 and
-ex12, whose mates are read but whose loose ends are not.
+every wire and shield connected at one end with that end, and every mate with its pins and direction.
 
 Both ways, the reference test compares the records WireViz reads from a file with those it reads
 from the copy Kabelschau writes of it: each connection (cable, core, the connector and pin at each
@@ -80,14 +78,17 @@ materials with their quantities.
 
 | The 24 files | How many | Which |
 | --- | --- | --- |
-| Imported | 21 | all but the 3 below |
-| Written back the same: WireViz reads every record of the copy as of the file | 18 | demo01, demo02, ex01 to ex07 but ex05, ex10, ex13, ex14, tutorial01 to tutorial07 |
+| Imported | 24 | all |
+| Written back the same: WireViz reads every record of the copy as of the file | 21 | demo01, demo02, ex01 to ex14 but ex05 and ex09, tutorial01 to tutorial07 |
 | Imported with something left out, which the import names: a preview, not a copy | 3 | ex05: the type (I2C) of the wires of two bundles (`not-kept`). ex09: X1 lists 13 of its 25 pins, out of order; the copy lists all 25 in order (`pins`). tutorial08: the maker and part of each wire of a bundle (`not-kept`) |
-| Refused | 3 | ex08, ex11, ex12: wires connected at one end only (`open-end`) |
+| Refused | 0 | |
 
-Of the 21, ex13 and ex14 are written back the same in every record WireViz reads, but their copies
-come with a warning (ex13: three cables with no length, `length`; ex14: a wire whose signal is not
-its pin's label, `signal`), so `strict=True` refuses them; the other 19 it writes.
+The 3 previews need what the format does not have: a type, a maker and a part for each wire of a bundle
+(ex05, tutorial08), which the bill of materials would then buy wire by, and which cavities of a connector
+are listed, in what order (ex09).
+
+ex14 is written back the same in every record WireViz reads, but its copy comes with a warning (a wire
+whose signal is not its pin's label, `signal`), so `strict=True` refuses it; the other 23 it writes.
 
 ### How a WireViz harness becomes a design
 
@@ -107,6 +108,7 @@ its pin's label, `signal`), so `strict=True` refuses them; the other 19 it write
 | A pin label on both ends of a wire (or on one) | The wire's `signal`, when the labels agree. Where they differ (`TX` to `RX`), no signal |
 | A shield connected at both ends | A wire `W1-s` of the cable, `core: s`, with no colour or gauge; warning `shield` |
 | A shield connected at one end | Kept as that end of the cable's shield, terminated on its pin: `shield_ends: [{to: A.3}]` (format 4). No wire is made for it, and nothing is assumed of the other end, which the file does not give |
+| A wire connected at one end only | A wire of the cable with a loose end (`loose_ends`), `W1-3-B` for the far end of core 3 of W1 (`-A` for the near one). It is where the other wires of that end of the cable go, or at a branch point of its own, `W1-B`, so the wire has the cable's length. Warning `loose-end`: WireViz does not say how it is finished, and neither does the design |
 | A mating arrow, `-` (`-->`, `<--`, `<->`, `--`) | A mate pin to pin (format 4): `mates: [{from: X2, to: X3, direction: forward, pins: {1: 1, 2: 2}}]`, one per pair of connectors, each row's pins; `<` and `>` as its direction. No wire is made for it |
 | A mating arrow, `=` (`==>`, `<=>`, ...) | A mate of the two connectors as a whole, with no `pins`: which pin meets which is not given, so nothing is joined |
 | `additional_bom_items` and `additional_components` | `parts`, with quantities from `qty_multiplier` worked out once (warning `bom`) |
@@ -119,7 +121,6 @@ its pin's label, `signal`), so `strict=True` refuses them; the other 19 it write
 - `mate`: a mating arrow at the start or the end of a connection set, or in a column with cables,
   and a pin mated twice (a pin meets one other).
 - `loops`: jumpers between pins of one connector.
-- `open-end`: a wire connected at one end only.
 - `split-wire`: one wire joined to two pins at the same end.
 - `loopback`: a cable from a connector back to itself.
 - `cable-ends`: wires that cannot all be laid between two ends of one cable.
@@ -188,6 +189,7 @@ size is written with it and reads back with it.
 | A cable in `cables` | A cable of its id: `type`, `manufacturer`, `mpn`, `shield`, `cores` as its `wirecount` (or its highest core, if more); its wires' gauge (`24 AWG`, `0.5 mm2`), colours (`GN/YE` becomes `GNYE`, `#ff8000` stays), labels and the length of their run in metres |
 | A wire's `core` | The wire number in the cable; `core: s` is the shield, `s` in the connection |
 | An end of a shield, terminated (`shield_ends: [{to: A.3}]`) | A connection set of the connector's pin and the cable's `s`, with no other side: `[{A: [3]}, {W1: [s]}]`. An insulated end, and a terminal named on an end, are not written (`not-written`): WireViz has no way to say them |
+| A wire with a loose end | A connection set with one side: `[{J1: [1]}, {W1: [1]}]`. How the end is finished, its strip length and what it goes to are not written (`not-written`), nor is a loose end no wire is on, or a shield brought to one |
 | Wires whose `cable` names a run | A bundle of that name |
 | Other wires | Bundles of the wires that take the same way and have the same size, named after their run where it is one |
 | A splice | A connector of style `simple` with one pin that the spliced wires join (warning `splice`) |
@@ -200,7 +202,8 @@ Every value WireViz's YAML 1.1 would take for something else is quoted: a pin la
 cables: each WireViz cable is one run with one length), `not-written` (with the field: terminals,
 seals, mating parts, coverings, labels, allowance, a wire's extra length, revision, author, date,
 fields and sections of your own), `length` (a cable whose wires run different lengths, or 0 mm, which
-WireViz takes for no length), `gauge` (a cable written with the size chosen for it), `colour`, `signal`,
+WireViz takes for no length; a length that is not given is no loss), `gauge` (a cable written with the
+size chosen for it), `colour`, `signal`,
 `renamed` (a cable named like a connector, or with a `.` in its name), `pin-name` (a wire end on a
 pin its connector's model does not name, written after the model's pins; read back, it is a cavity
 of its own), and `cable-ends` and `loopback` for what WireViz reads but Kabelschau's reader refuses. A design with errors is not

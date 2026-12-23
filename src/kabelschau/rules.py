@@ -29,6 +29,9 @@ the board's files disagree on that, ``pin-type-changed`` (review) for a wired pi
 type changed on a revised board, ``unbound-pin`` (review) where wires end on a pin that meets no board
 pin, and ``mating-unverified`` (review) where nothing shows that the harness connector's housing mates it.
 
+A segment installed at a tighter bend than it may be (calc.py) is a finding too: ``bend-radius`` (block)
+below a least radius that is given, ``bend-estimate`` (review) below one that is only estimated.
+
 And what is still to be given before the wires can be cut and bought (:func:`unfinished`): ``no-length``
 (review) for a run with no length that wires pass through, ``incomplete-wire`` (review) for the wires
 with no gauge or no colour, one finding for all that lack the same.
@@ -60,6 +63,9 @@ BLOCK, REVIEW = "block", "review"
 RULES = dict({POWER_CONFLICT: BLOCK, NET_MISMATCH: REVIEW, SIGNAL_CONFLICT: REVIEW, NO_LENGTH: REVIEW,
               INCOMPLETE_WIRE: REVIEW}, **erc.RULES)
 MAKING = (NO_LENGTH, INCOMPLETE_WIRE)        # about cutting and buying the wires, not about what they join
+BEND_RADIUS, BEND_ESTIMATE = "bend-radius", "bend-estimate"      # of a segment, worked out in calc.py
+BENDS = {BEND_RADIUS: BLOCK, BEND_ESTIMATE: REVIEW}
+RULES.update(BENDS)
 _POWER = {"ground": "ground", "supply-out": "supply", "supply-in": "supply"}      # the roles that say what a net carries
 _MODEL = ("connector", "unbound")            # names a pin has from what it is plugged into, not from its net
 
@@ -126,7 +132,9 @@ def check(design) -> list:
     (:func:`unfinished`). Each is ``{rule, severity, level, code, where, message, wires, refs, endpoints,
     evidence, fingerprint}``; a finding about a net has the ``net`` too, ``where`` its first wire (or
     pin, where it has no wire), ``endpoints`` the pins it is about and ``evidence`` what each says and
-    where that came from, and a finding of erc.py the ``path`` between its two pins."""
+    where that came from, and a finding of erc.py the ``path`` between its two pins, and
+    ``nets`` where a board carries it on from one net to another. A net's names are read on the harness
+    alone: only what is declared is followed through a board."""
     g, nodes = _graph(design)
     ends = erc.ends(design, g)
     signal = {e["id"]: e["signal"] for e in g["edges"]}
@@ -142,24 +150,27 @@ def check(design) -> list:
 
 
 def states(design) -> dict:
-    """``{net: {state, rules, missing}}`` for each net of the graph, once the findings are settled
-    with the confirmations: ``state`` is ``error`` (a block finding on the net), ``review`` (a review
-    finding no one has confirmed), ``not-enough-data`` (nothing found, but a rule could not be decided
-    for want of what is declared: ``missing`` says what), ``confirmed`` (every finding confirmed) or
-    ``verified`` (every rule decided, nothing found). A finding about a board connector rather than a
+    """``{net: {state, rules, missing, unchecked, through}}`` for each net of the graph, once the findings
+    are settled with the confirmations: ``state`` is ``error`` (a block finding on the net), ``review`` (a
+    review finding no one has confirmed), ``not-enough-data`` (nothing found, but a rule could not be
+    decided for want of what is declared: ``missing`` says what), ``confirmed`` (every finding confirmed)
+    or ``verified`` (every rule decided, nothing found). A finding about a board connector rather than a
     net (:func:`board_connectors`) counts on each net whose wires it names, or that has a pin of the
-    connector; one about what a wire lacks (``MAKING``) is no verdict on its net. ``rules`` are the
-    rules of the findings left on it. Empty for a design with no board and nothing declared, which has
-    nothing to verify a net by."""
+    connector, and one whose way goes through a board on every net on its way (``nets``); what a wire lacks
+    (``MAKING``) and how a segment is bent say nothing about a net, and are left out. ``rules`` are the
+    rules of the findings left on it.
+    ``unchecked`` are the optional rules nothing on the net asks for, which hold no state back, and
+    ``through`` the boards that carry the net on to others (:func:`erc.verdicts`). Empty for a design with
+    no board and nothing declared, which these rules do not apply to."""
     if not design.bindings and not erc.applies(design):
         return {}
     from .system import core
     about = {n["name"]: set(n["wires"]) | {p.rsplit(".", 1)[0] for p in n["pins"]} for n in core(design)["nets"]}
-    missing = erc.gaps(design)
     out = {}
-    for net, needs in missing.items():
-        mine = [r for r in design.risks if r["rule"] not in MAKING and (
-            r.get("net") == net or (r.get("net") is None and about[net] & set([r["where"]] + r["wires"])))]
+    for net, said in erc.verdicts(design).items():
+        needs = said["missing"]
+        mine = [r for r in design.risks if r["rule"] not in MAKING and r["rule"] not in BENDS and (
+            net in (r.get("nets") or [r.get("net")]) or (r.get("net") is None and about[net] & set([r["where"]] + r["wires"])))]
         left = [r for r in mine if not r.get("confirmed")]
         state = ("error" if any(r["severity"] == BLOCK for r in left) else "review" if left
                  else "not-enough-data" if needs else "confirmed" if mine else "verified")
@@ -167,7 +178,7 @@ def states(design) -> dict:
         for r in left:
             if r["rule"] not in rules:
                 rules.append(r["rule"])
-        out[net] = {"state": state, "rules": rules, "missing": needs}
+        out[net] = dict(said, state=state, rules=rules)
     return out
 
 
@@ -302,7 +313,8 @@ def _one_way(items: list) -> list:
     lines = {"TX": {}, "RX": {}}
     for it in items:
         way = direction(it["name"]) if it["basis"] in ("board", "connector") and it["role"] == "other" else ""
-        if way:
+        # a pin declared passive, or the other way round, only carries the line on: a hub names both its ends UART_TX
+        if way and (it["said"] or {}).get("role") not in ("passive", "input" if way == "TX" else "output"):
             lines[way].setdefault((it["evidence"].get("device") or it["at"], it["key"]), it)
     tx, rx = list(lines["TX"].values()), list(lines["RX"].values())
     return tx if len(tx) > 1 else rx if len(rx) > 1 and not tx else []
@@ -530,7 +542,8 @@ def settle(design, raw) -> list:
         if missing:
             it.update(state="bad", reason="it has no %s" % " and no ".join(missing))
         elif RULES.get(it["rule"]) == BLOCK:
-            it.update(state="void", reason="a %s cannot be confirmed: fix the wiring" % it["rule"].replace("-", " "))
+            it.update(state="void", reason="a %s cannot be confirmed: fix the %s" % (it["rule"].replace("-", " "),
+                                                                                     "bend" if it["rule"] in BENDS else "wiring"))
         elif it["rule"] not in RULES:
             it.update(state="void", reason="there is no rule %s" % it["rule"])
         elif found is None:
@@ -571,8 +584,8 @@ def release(design) -> dict:
     if blocking:
         summary.append("%d to fix" % len(blocking))
         for rule in sorted({r["rule"] for r in blocking}):
-            todo.append("fix the wiring of %s (%s, which cannot be confirmed)"
-                        % (_where([r for r in blocking if r["rule"] == rule]), rule))
+            todo.append("fix the %s of %s (%s, which cannot be confirmed)"
+                        % ("bend" if rule in BENDS else "wiring", _where([r for r in blocking if r["rule"] == rule]), rule))
     if review:
         summary.append("%d to confirm" % len(review))
         for rule in sorted({r["rule"] for r in review}):

@@ -5,13 +5,14 @@ import { dump } from './yamlWrite'
 import { putBack } from './unread'
 import { commitFields, watchFields } from './Field'
 import { keeper, storage } from './persist'
+import type { Changes } from './documents'
 import type { WirevizExport } from './ImportReport'
 import { type Change, type Project, type Ticket, addDoc, checkpointDoc, commitDoc, duplicateDoc, edit, holds, moveDoc, redoDoc, removeDoc, renameDoc, selectDoc, ticketOf, undoDoc } from './project'
 
 export { draftOf, fromDraft } from './persist'
 
 /** `unsaved`: the browser could not write it. */
-export interface HarnessInfo { id: string; name: string; connectors: number; wires: number; unsaved?: boolean }
+export interface HarnessInfo { id: string; name: string; revision: string; connectors: number; wires: number; unsaved?: boolean }
 
 /** A design with nothing in it yet: opening a file puts the file in its place. */
 export const isBlank = (d: Doc) => !d.connectors.length && !d.topology.nodes.length && !d.wires.length && !d.unread
@@ -107,7 +108,8 @@ export function useDocStore() {
 
   const harnesses: HarnessInfo[] = project.order.map(id => {
     const d = project.hists[id].doc
-    return { id, name: d.name, connectors: d.connectors.length, wires: d.wires.length, unsaved: trouble.failed.includes(id) }
+    return { id, name: d.name, revision: String(d.meta?.revision ?? '').trim(), connectors: d.connectors.length, wires: d.wires.length,
+      unsaved: trouble.failed.includes(id) }
   })
   const select = useCallback((id: string) => { update(p => selectDoc(p, id)) }, [update])
   const add = useCallback((doc: Doc) => { update(p => addDoc(p, doc)) }, [update])
@@ -182,21 +184,26 @@ export function useEngine(doc: Doc) {
     return () => clearTimeout(t)
   }, [input])
 
-  const request = (doc: string, op?: string) => new Promise<string>((ok, fail) => {
+  const request = (doc: string, op?: string, date = new Date().toISOString().slice(0, 10)) => new Promise<string>((ok, fail) => {
     if (!worker.current || state === 'failed') return fail(new Error('Engine unavailable'))
     const id = --requestId.current
     pending.current.set(id, { ok, fail })
-    worker.current.postMessage({ seq: id, doc, op, draw: op ? undefined : new Date().toISOString().slice(0, 10) })
+    worker.current.postMessage({ seq: id, doc, op, draw: op ? undefined : date })
   })
-  const draw = (d: Doc) => request(forEngine(d))
-  const task = async <T>(op: 'convert' | 'split' | 'summary' | 'compare' | 'import-wireviz' | 'kicad', data: unknown): Promise<T> =>
+  const draw = (d: Doc, date?: string) => request(forEngine(d), undefined, date)
+  const task = async <T>(op: 'convert' | 'split' | 'summary' | 'compare' | 'import-wireviz' | 'kicad'
+    | 'report' | 'review' | 'new-revision' | 'difference', data: unknown): Promise<T> =>
     JSON.parse(await request(JSON.stringify(data), op))
   /** The design as a WireViz file (src/kabelschau/wireviz.py export_wireviz), with what it leaves out. A cable
    *  whose wires differ in size is written only with a size chosen for it in `gauges`, and the loss accepted. */
   const exportWireviz = async (d: Doc, gauges?: Record<string, string>): Promise<WirevizExport> =>
     JSON.parse(await request(`{"doc":${forEngine(d)}${gauges ? `,"gauges":${JSON.stringify(gauges)},"accept_loss":true` : ''}}`, 'export-wireviz'))
 
-  return { state, error, report, stale, draw, task, exportWireviz }
+  /** What `after` changes against `before` (src/kabelschau/changes.py). */
+  const changes = async (before: Doc, after: Doc): Promise<Changes> =>
+    JSON.parse(await request(`{"before":${forEngine(before)},"after":${forEngine(after)}}`, 'changes'))
+
+  return { state, error, report, stale, draw, task, exportWireviz, changes }
 }
 
 /** The document as the engine needs it: without the pictures, which it ignores and which are large,
@@ -216,8 +223,9 @@ export const forEngine = ({ extra, system_view: _view, last: _last, unread, ...d
 /** The sections in the documented order, each with the depth from which it is written inline: one compact
  *  line per item, per board pin (devices) and per box of the System view. Those marked are always written. */
 const SECTIONS: [keyof Doc, number, 'always'?][] = [['name', -1, 'always'], ['meta', 2], ['assembly', 2], ['styles', 2, 'always'],
-  ['connectors', 2, 'always'], ['topology', 3, 'always'], ['splices', 2, 'always'], ['cables', 2], ['allowance', 2], ['parts', 2],
-  ['wires', 2, 'always'], ['mates', 2], ['labels', 2], ['devices', 6], ['bindings', 2], ['system_view', 3], ['confirmations', 2]]
+  ['connectors', 2, 'always'], ['topology', 3, 'always'], ['splices', 2, 'always'], ['loose_ends', 2], ['cables', 2], ['allowance', 2], ['parts', 2],
+  ['wires', 2, 'always'], ['mates', 2], ['labels', 2], ['loads', 2], ['devices', 6], ['bindings', 2], ['system_view', 3], ['confirmations', 2],
+  ['review', 3], ['parent', 2]]
 
 /** YAML in the documented layout. */
 export function toYaml(doc: Doc): string {

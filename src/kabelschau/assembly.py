@@ -35,6 +35,8 @@ def split_networks(doc: dict) -> list[dict]:
         raise ValueError("Assign all connectors and branch nodes to a network before splitting.")
     for s in doc.get("splices", []):
         claim(str(s["id"]), owners[str(s["at"])])
+    for e in design.loose_ends.values():
+        claim(e["id"], owners[e["at"]])
 
     wires = {name: [] for name in groups}
     cable_owner = {}
@@ -52,6 +54,10 @@ def split_networks(doc: dict) -> list[dict]:
         if owners[m["from"]] != owners[m["to"]]:
             raise ValueError("Connectors %s and %s are mated across system networks." % (m["from"], m["to"]))
 
+    for ld in design.loads:
+        if len({owners[pin.rsplit(".", 1)[0]] for pin in ld["supply"] + ld["return"]}) > 1:
+            raise ValueError("Load %s runs across system networks." % ld["id"])
+
     assembly = {"id": uuid4().hex, "name": doc.get("name", "Assembly"), "networks": sorted(groups)}
     all_wires = {w["id"] for w in design.wires}
     bound_anywhere = {str(b.get("interface")) for b in doc.get("bindings") or [] if isinstance(b, dict)}
@@ -67,6 +73,10 @@ def split_networks(doc: dict) -> list[dict]:
                     connectors=connectors, styles=[s for s in doc.get("styles", []) if s["id"] in styles],
                     topology=dict(doc["topology"], nodes=members(doc["topology"].get("nodes", [])), segments=groups[name]),
                     splices=members(doc.get("splices", [])), wires=wires[name])
+        if "loose_ends" in doc:
+            part["loose_ends"] = members(doc["loose_ends"] or [])
+            if not part["loose_ends"]:
+                del part["loose_ends"]
         if "cables" in doc:
             part["cables"] = [c for c in doc["cables"] if cable_owner[str(c["id"])] == name]
         if doc.get("devices") or doc.get("bindings"):
@@ -101,6 +111,11 @@ def split_networks(doc: dict) -> list[dict]:
             part["mates"] = [m for m in doc["mates"] if str(m.get("from")) in here]
             if not part["mates"]:
                 del part["mates"]
+        if doc.get("loads"):
+            here = {ld["id"] for ld in design.loads if owners[ld["supply"][0].rsplit(".", 1)[0]] == name}
+            part["loads"] = [dict(raw, id=lid) for raw, lid in zip(doc["loads"], (ld["id"] for ld in design.loads)) if lid in here]
+            if not part["loads"]:
+                del part["loads"]
         if "labels" in doc:
             # a label goes with the segment or wire it is on; numbered ones keep their number
             here = {str(s["id"]) for s in groups[name]} | {w["id"] for w in wires[name]}
@@ -108,6 +123,8 @@ def split_networks(doc: dict) -> list[dict]:
                               for i, raw in enumerate(doc["labels"], 1)
                               if str(raw.get("where") or "") in here
                               or str(raw.get("where") or "").rsplit(".", 1)[0] in here]
+        for key in ("review", "parent"):                 # of the whole design: no project is the one reviewed, or
+            part.pop(key, None)                          # a revision of the release it was made from
         part["kabelschau"] = format_version(part)        # what this part holds, not what the whole did
         check = Design(part)
         if check.faults:
@@ -170,6 +187,21 @@ def _same(a, b) -> bool:
     return norm(a) == norm(b)
 
 
+def changed_rows(before: dict, after: dict, keys, fields=_COMPARED):
+    """Each wire of two cut lists (rows by key) that is not the same in both, as ``(key, change)``:
+    ``change`` ``added``, ``removed`` or ``changed``, the ``fields`` that differ and their ``values``."""
+    for key in keys:
+        old, new = before.get(key), after.get(key)
+        differ = [] if old is None or new is None else [f for f in fields if not _same(old.get(f), new.get(f))]
+        if old is not None and new is not None and not differ:
+            continue
+        row = new or old
+        yield key, {"change": "added" if old is None else "removed" if new is None else "changed",
+                    "fields": differ, "values": [{"field": f, "before": old.get(f), "after": new.get(f)} for f in differ],
+                    "before_mm": None if old is None else old["cut_mm"], "after_mm": None if new is None else new["cut_mm"],
+                    "signal": row["signal"], "from": row["from"], "to": row["to"]}
+
+
 def compare(original: dict, docs: list[dict]) -> dict:
     """What the network projects changed against the whole design they were split from. Wires are
     matched by network and id, which a split keeps. Networks with no project open are left out.
@@ -194,18 +226,8 @@ def compare(original: dict, docs: list[dict]) -> dict:
     after = {(n["network"], r["wire"]): r for n in report["networks"] for r in n["cuts"]}
     if not before:
         raise ValueError("The original design shares no network with these projects.")
-    changes = []
-    for key in sorted(before.keys() | after.keys()):
-        old, new = before.get(key), after.get(key)
-        fields = [] if old is None or new is None else [f for f in _COMPARED if not _same(old[f], new[f])]
-        if old is not None and new is not None and not fields:
-            continue
-        changes.append({"network": key[0], "wire": key[1],
-                        "change": "added" if old is None else "removed" if new is None else "changed",
-                        "fields": fields, "values": [{"field": f, "before": old[f], "after": new[f]} for f in fields],
-                        "before_mm": None if old is None else old["cut_mm"],
-                        "after_mm": None if new is None else new["cut_mm"],
-                        "signal": (new or old)["signal"], "from": (new or old)["from"], "to": (new or old)["to"]})
+    changes = [dict({"network": key[0], "wire": key[1]}, **row)
+               for key, row in changed_rows(before, after, sorted(before.keys() | after.keys()))]
 
     def total(rows, not_cut):
         return round(sum(r["cut_mm"] or 0 for key, r in rows.items() if not not_cut(key)), 4)

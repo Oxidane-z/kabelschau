@@ -10,6 +10,15 @@ const fixture = (name: string) => readFileSync(new URL(`../../tests/fixtures/edi
 const malformed = () => fromYaml(fixture('malformed.yaml'))
 
 describe('a malformed file', () => {
+  it('keeps loose ends, loads and pull-ups the editor cannot use, and takes a pull-up to nobody knows what', () => {
+    const raw = { kabelschau: 4, name: 'x', styles: [], connectors: [{ id: 'J1', pincount: 2, electrical: [{ pin: '1', pull_up: true }] }, { id: 'J2', pincount: 2, electrical: [{ pin: '1', pull_up: 'yes' }] }],
+      topology: { nodes: [], segments: [] }, splices: [], loose_ends: [{ id: 'LE1' }, { id: 'LE2', at: 'J1' }], wires: [], loads: ['J1.1', { amps: 2 }] }
+    const d = normalize(raw), file = asFile(d) as typeof raw
+    expect(setAside(d).map(x => x.where)).toEqual(['loose_ends[0]', 'loads[0]', 'J2: electrical'])
+    expect([d.loose_ends?.map(e => e.id), d.loads?.map(l => l.id), d.connectors[0].electrical]).toEqual([['LE2'], ['LD1'], [{ pin: '1', pull_up: true }]])
+    expect([file.loose_ends, file.loads, file.connectors.map(c => c.electrical)]).toEqual([raw.loose_ends, ['J1.1', { id: 'LD1', amps: 2 }], raw.connectors.map(c => c.electrical)])
+  })
+
   it('is saved with all it had, each thing where it was and as it was', () => {
     // tests/test_unread.py: the command line finds the same errors in both files
     expect(toYaml(malformed())).toBe(fixture('malformed-saved.yaml'))

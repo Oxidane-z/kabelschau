@@ -6,7 +6,7 @@ Three layers, authored separately:
 * **topology**   -- ``nodes`` (branch points) and ``segments`` (a run between two nodes, with a
   length). Connectors are nodes too. Loops and parallel runs are allowed.
 * **connectivity** -- ``wires`` (pin to pin, or pin to splice) and ``splices`` (a joint located at
-  a node).
+  a node). A wire end that goes to no pin is one of the ``loose_ends`` (``loose.py``).
 
 Everything else is DERIVED, never authored: a wire's route is the shortest path between its two
 ends (through the nodes or segments named in its ``via``, if any), its length is the sum of the
@@ -28,7 +28,7 @@ import heapq
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import erc, rules
+from . import calc, erc, loose, names, revision, rules
 from .reader import section_keys
 
 FORMAT_VERSION = 2
@@ -127,13 +127,13 @@ def _known_color(color) -> bool:
 
 
 # what an issue found by an electrical rule carries in a report, besides its level, code, where and message
-_FINDING = ("rule", "severity", "wires", "refs", "endpoints", "evidence", "fingerprint")
+_FINDING = ("rule", "severity", "wires", "refs", "endpoints", "evidence", "fingerprint", "net", "nets", "path")
 
 # the fields of each section (fields.json, which the editor reads too), to tell a misspelt one from
 # a note of the user's own
 _KEYS = {s: section_keys(s) for s in ("top", "meta", "allowance", "connectors", "nodes", "segments",
-                                      "splices", "wires", "cables", "labels", "parts", "devices", "bindings",
-                                      "confirmations")}
+                                      "splices", "loose_ends", "wires", "cables", "labels", "parts", "devices", "bindings",
+                                      "confirmations", "review", "parent", "loads")}
 
 
 def wire_area_mm2(awg) -> float | None:
@@ -226,6 +226,7 @@ class Design:
         self.connectors: dict = {}
         self.nodes: dict = {}          # every topology node: connectors + branch points
         self.splices: dict = {}
+        self.loose_ends: dict = {}     # wire ends that go to no pin, by id (loose.py)
         self.segments: list = []
         self.unmeasured: list = []     # ids of the segments whose length is not given
         self.wires: list = []
@@ -243,6 +244,11 @@ class Design:
         self._graph = None             # the connectivity graph the rules read (system.core), worked out once
         self.shield_ends: list = []    # an end of a cable's shield each, as its cable lists it (format 4)
         self.mates: list = []          # connectors mated to each other, with no wire (format 4)
+        self.fingerprint: str = ""     # an id of what in the design decides what is made (revision.py)
+        self.review: dict | None = None   # a person's review of it, and whether that still holds
+        self.parent: dict | None = None   # the release it is a new revision of
+        self.loads: list = []          # currents through known pins, for the calculations (calc.py)
+        self.dropped_wires: list = []  # ids of the wires left out of ``wires`` for their errors
         self._adj: dict = {}           # node id -> [(neighbour id, segment)]
         self._routes: dict = {}        # wire id -> route (filled on demand)
         self._bought: dict | None = None  # which pre-built ends are of one assembly (_assemblies, on demand)
@@ -275,7 +281,8 @@ class Design:
 
     def _claim_id(self, it: dict, section: str, taken: dict):
         """Return the item's id if it is usable and not already taken (ids are global across
-        connectors, nodes and splices, so an endpoint or a segment end is never ambiguous)."""
+        connectors, nodes, splices and loose ends, so an endpoint or a segment end is never
+        ambiguous)."""
         iid = it.get("id")
         if iid in (None, ""):
             self._issue("error", "missing-id", section, "an item in '%s' has no id" % section)
@@ -288,7 +295,7 @@ class Design:
             self._issue("error", "duplicate-id", iid,
                         "id is already used by a %s" % taken[iid])
             return None
-        taken[iid] = section.rstrip("s")
+        taken[iid] = section.rstrip("s").replace("_", " ")
         return iid
 
     def _parse(self, doc: dict) -> None:
@@ -347,6 +354,7 @@ class Design:
                             "splice must be located 'at' an existing node (found %r)%s" % (at, meant(at, self.nodes)))
                 continue
             self.splices[sid] = dict(s, id=sid, at=str(at))
+        self.loose_ends = loose.parse(self, self._items(doc.get("loose_ends"), "loose_ends"), taken)
 
         for c in self._items(doc.get("cables"), "cables"):
             cid = c.get("id")
@@ -395,6 +403,7 @@ class Design:
         self._parse_shields()
         self._parse_mates(self._items(doc.get("mates"), "mates"))
         self._parse_labels(self._items(doc.get("labels"), "labels"))
+        self.loads = calc.read_loads(self, self._items(doc.get("loads"), "loads"))
         self._parse_boards(doc)
         self._check_usage()
         self._check_labels()
@@ -402,8 +411,10 @@ class Design:
         self._check_boards()
         for where, message in erc.problems(self):
             self._issue("warning", "bad-pin-data", where, message)
+        for level, code, where, message in calc.problems(self):
+            self._issue(level, code, where, message)
         self._check_keys(doc, topo)
-        self.risks = rules.check(self)
+        self.risks = rules.check(self) + calc.bend_findings(self)
         self.confirmations = rules.settle(self, doc.get("confirmations"))
         self.erc = rules.states(self)
         for it in self.risks:
@@ -416,10 +427,22 @@ class Design:
                             "confirmed it (by) and why; confirmations[%d] is ignored: %s" % (c["index"], c["reason"]))
             elif c["state"] == "void":
                 self.issues.append(Issue("warning", "confirmation-void", where, "The confirmation of %s (%s) by %s no "
-                                         "longer holds: %s." % (rules._join(c["wires"], 8) or "a finding about no wire", c["rule"],
+                                         "longer holds: %s." % (names.join(c["wires"], 8) or "a finding about no wire", c["rule"],
                                                                 c["by"], c["reason"]),
                                          item={"rule": c["rule"], "wires": c["wires"], "refs": c["wires"],
                                                "fingerprint": c["fingerprint"]}))
+        self.fingerprint = revision.fingerprint(doc)
+        self.review = seen = revision.settle(self, doc.get("review"))
+        if seen and seen["state"] == revision.BAD:
+            self._issue("warning", "bad-review", "review", "A review needs who made it (by), why, and what it was of "
+                        "(fingerprint and rules); this one is ignored: %s." % seen["reason"])
+        elif seen and seen["state"] == revision.VOID:
+            self._issue("warning", "review-void", "review", "The review by %s%s no longer holds: %s."
+                        % (seen["by"], " (%s)" % seen["date"] if seen["date"] else "", seen["reason"]))
+        self.parent = revision.origin(doc.get("parent"))
+        if self.parent is None and doc.get("parent"):
+            self._issue("warning", "bad-parent", "parent", "parent names the release a design was made from: its revision "
+                        "and the checksum of its source or package. This one does not say which release that is.")
 
     def _sources(self, d: dict, did: str) -> dict:
         """A device with the files it was read from as the rest reads them: ``source`` a mapping, ``sources``
@@ -656,14 +679,16 @@ class Design:
         look("", doc, _KEYS["top"])
         if isinstance(doc.get("meta"), dict):
             look("meta", doc["meta"], _KEYS["meta"])
-        if isinstance(doc.get("allowance"), dict):
-            look("allowance", doc["allowance"], _KEYS["allowance"])
+        for key in ("allowance", "review", "parent"):
+            if isinstance(doc.get(key), dict):
+                look(key, doc[key], _KEYS[key])
         for section, raw in (("connectors", doc.get("connectors")), ("nodes", topo.get("nodes")),
                              ("segments", topo.get("segments")), ("splices", doc.get("splices")),
+                             ("loose_ends", doc.get("loose_ends")),
                              ("wires", doc.get("wires")), ("cables", doc.get("cables")),
                              ("labels", doc.get("labels")), ("parts", doc.get("parts")),
                              ("devices", doc.get("devices")), ("bindings", doc.get("bindings")),
-                             ("confirmations", doc.get("confirmations"))):
+                             ("confirmations", doc.get("confirmations")), ("loads", doc.get("loads"))):
             for i, it in enumerate(raw if isinstance(raw, list) else []):
                 if isinstance(it, dict):
                     look(str(it.get("id") or "%s[%d]" % (section, i)), it, _KEYS[section])
@@ -800,7 +825,8 @@ class Design:
             self._adj.setdefault(b, []).append((a, seg))
 
     def _endpoint(self, raw, wid: str):
-        """Resolve a wire end. Returns ``{"key", "node", "connector", "pin", "splice"}`` or None."""
+        """Resolve a wire end. Returns ``{"key", "node", "connector", "pin", "splice"}``, with
+        ``loose`` too for a loose end, which has no pin, or None."""
         if raw in (None, ""):
             self._issue("error", "bad-endpoint", wid, "wire end is missing")
             return None
@@ -812,10 +838,16 @@ class Design:
         if text in self.splices:
             sp = self.splices[text]
             return {"key": text, "node": sp["at"], "connector": None, "pin": None, "splice": text}
+        if text in self.loose_ends:
+            return {"key": text, "node": self.loose_ends[text]["at"], "connector": None, "pin": None, "splice": None,
+                    "loose": text}
         if "." not in text:
-            hint = " (a connector end is written 'CONNECTOR.PIN')" if text in self.connectors else ""
+            hint = " (a connector end is written 'CONNECTOR.PIN')" if text in self.connectors else \
+                " (it is a node: a wire left loose there ends on one of the loose_ends, such as LE1, at %s)" % text \
+                if text in self.nodes else ""
             self._issue("error", "bad-endpoint", wid,
-                        "%r is neither a splice nor a CONNECTOR.PIN reference%s" % (text, hint or meant(text, self.splices)))
+                        "%r is neither a splice nor a loose end nor a CONNECTOR.PIN reference%s"
+                        % (text, hint or meant(text, list(self.splices) + list(self.loose_ends))))
             return None
         cid, pin = text.rsplit(".", 1)
         found = self.cavities(cid, pin) if cid in self.connectors else []
@@ -841,6 +873,7 @@ class Design:
         seen: set = set()
         for i, w in enumerate(raw, 1):
             wid = str(w.get("id") or "W%d" % i)
+            self.dropped_wires.append(wid)              # until it is found to be one
             if wid in seen:
                 self._issue("error", "duplicate-id", wid, "duplicate wire id")
                 continue
@@ -851,6 +884,7 @@ class Design:
             if a["key"] == b["key"]:
                 self._issue("error", "bad-wire", wid, "wire starts and ends at the same place")
                 continue
+            self.dropped_wires.pop()
             via = w.get("via")
             via = [] if via in (None, "") else via if isinstance(via, list) else [via]
             via = [str(v) for v in via]
@@ -993,7 +1027,7 @@ class Design:
             self.shield_ends += ends
 
     def _held(self):
-        """Every conductor end held in a pin or a splice: ``(owner, side, endpoint)`` for each end of a
+        """Every conductor end held in a pin or a splice, or left loose: ``(owner, side, endpoint)`` for each end of a
         wire, and for each end of a shield terminated there. ``owner`` is the wire, or for a shield a
         mapping with the shield's ``id`` (``W1.s``) and ``cable``; ``side`` is "from", "to" or
         "shield"."""
@@ -1011,7 +1045,7 @@ class Design:
         for _owner, _side, ep in self._held():
             if ep["splice"]:
                 per_splice[ep["splice"]] += 1
-            else:
+            elif ep["connector"]:
                 per_pin[ep["key"]] = per_pin.get(ep["key"], 0) + 1
                 wired_connectors.add(ep["connector"])
         for w in self.wires:
@@ -1049,6 +1083,7 @@ class Design:
         for sid, n in per_splice.items():
             if n < 2:
                 self._issue("warning", "idle-splice", sid, "splice joins %d wire(s)" % n)
+        loose.check(self)
         wired_connectors |= {c for m in self.mates for c in (m["from"], m["to"])}   # in use, though not by a wire
         for cid in self.connectors:
             if cid not in wired_connectors:
@@ -1114,8 +1149,9 @@ class Design:
         return [i for i in self.errors if i.item is None]
 
     def release(self) -> dict:
-        """Whether the design may be made, and if not, what stands in the way (rules.release)."""
-        return rules.release(self)
+        """Whether the design may be made, and if not, what stands in the way (rules.release); and where it
+        stands on the way to a release: its state, and what the next one needs (revision.standing)."""
+        return revision.standing(self, rules.release(self))
 
     @property
     def warnings(self) -> list[Issue]:
@@ -1343,22 +1379,11 @@ class Design:
                 + (_num(wire.get("extra_mm")) or 0.0))
 
     def segment_info(self) -> dict:
-        """``{segment id: {wires, diameter_mm, min_bend_mm}}``: an estimate of each bundle's
-        diameter from its wires' sizes (``wire_od``), and the bend radius that implies. 0 for an empty
-        segment."""
-        by_id = {w["id"]: w for w in self.wires}
-        out = {}
-        for sid, ids in self.segment_load().items():
-            ods = [wire_od(by_id[i]) for i in ids]
-            if not ods:
-                d = 0.0
-            elif len(ods) == 1:
-                d = ods[0]
-            else:
-                d = 1.2 * sum(o * o for o in ods) ** 0.5      # bundled round wires, with packing gaps
-            out[sid] = {"wires": len(ids), "diameter_mm": round(d, 1),
-                        "min_bend_mm": round(d * BEND_FACTOR, 1)}
-        return out
+        """``{segment id: {wires, diameter_mm, min_bend_mm}}``: each bundle's diameter and the least
+        radius it may be bent to, as given for what runs through it, else estimated from its wires' sizes
+        (``wire_od``). 0 for an empty segment. ``calc.bundles`` says which it is, and what an estimate
+        assumes."""
+        return {r["segment"]: {k: r[k] for k in ("wires", "diameter_mm", "min_bend_mm")} for r in calc.bundles(self)}
 
     def coverings(self) -> list:
         """How much of each covering the harness needs: ``[{covering, segments, total_mm, unknown}]``
@@ -1402,7 +1427,8 @@ class Design:
         cable's own count when it gives one, else the number of its wires but the shield (or its highest
         core number, if more); ``sizes`` the sizes of those wires, each once and sorted, as ``(unit,
         number)`` with unit "awg" or "mm2", and ``("", 0.0)`` for a wire with neither. Cables of equal
-        specs are the same thing to buy."""
+        specs are the same thing to buy. What a cable gives for the calculations (its resistance, mass,
+        diameter and least bend radius: calc.py) describes it and is not part of its spec."""
         spec = self.cables.get(cid) or {}
         cores = [w for w in self.wires if str(w.get("cable")) == cid and w.get("core") != "s"]
         numbers = [w["core"] for w in cores if isinstance(w.get("core"), int) and not isinstance(w["core"], bool)]
@@ -1427,7 +1453,7 @@ class Design:
         terminated there counts, as ``W1.s``)."""
         per: dict = {}
         for owner, _side, ep in self._held():
-            if not ep["splice"]:
+            if ep["connector"]:
                 per.setdefault(ep["key"], []).append(owner["id"])
         return {k: v for k, v in per.items() if len(v) > 1}
 
@@ -1487,7 +1513,9 @@ class Design:
 
     def ends(self) -> list:
         """One row per wire end, what to do to it: ``[{wire, end, at, signal, color, awg, terminal,
-        seal, strip_mm, shared}]``. ``at`` is the pin or the splice; ``shared`` lists the other
+        seal, strip_mm, shared, kind, finish, goes_to}]``. ``at`` is the pin, the splice or the loose
+        end, as ``kind`` says (``pin``, ``splice`` or ``loose``); ``finish`` and ``goes_to`` are what is
+        known of a loose end, which takes no terminal (loose.py); ``shared`` lists the other
         wires crimped into the same terminal. ``strip_mm`` is None where it is not given. A shield
         terminated on a pin or a splice has a row of its own: ``wire`` is ``W1.s`` and ``end`` is
         "shield". A wire inside a finished cable assembly has no row: its ends come made."""
@@ -1497,6 +1525,9 @@ class Design:
             if w["id"] in inside:
                 continue
             t = pins.get(ep["key"]) or {}
+            end = self.loose_ends.get(ep.get("loose"))
+            if end:
+                t = {"strip_mm": end["strip_mm"]}
             rows.append({
                 "wire": w["id"], "end": side, "at": ep["key"],
                 "signal": str(w.get("signal") or ""), "color": str(w.get("color") or ""),
@@ -1504,7 +1535,21 @@ class Design:
                 "terminal": t.get("part", ""), "seal": t.get("seal", ""),
                 "strip_mm": None if t.get("strip_mm") is None else _fmt_len(t["strip_mm"]),
                 "shared": ", ".join(i for i in t.get("wires", []) if i != w["id"]),
+                "kind": "loose" if end else "splice" if ep["splice"] else "pin",
+                **(loose.cells(end) if end else {"finish": "", "goes_to": ""}),
             })
+        return rows
+
+    def plugs(self) -> list:
+        """One row per empty cavity to close: ``[{end, at, plug, maker}]``, with ``end`` "plug", so that
+        the rows stand after those of ``ends`` in one table. Only where the connector's style names
+        the plug it takes."""
+        rows, populated = [], self.populated()
+        for cid, c in self.connectors.items():
+            style = self.styles.get(str(c.get("style"))) or {}
+            if style.get("plug") and not style.get("prebuilt"):
+                rows += [{"end": "plug", "at": "%s.%s" % (cid, pin), "plug": str(style["plug"]), "maker": str(style.get("maker") or "")}
+                         for pin in dict.fromkeys(self.pin_names(cid)) if pin not in populated[cid]]
         return rows
 
     def labels(self) -> list:
@@ -1528,7 +1573,7 @@ class Design:
         return rows
 
     def nets(self) -> list:
-        """Electrically joined groups: ``[{name, pins, splices, wires, signals, shields}]`` in file
+        """Electrically joined groups: ``[{name, pins, splices, loose, wires, signals, shields}]`` in file
         order. A net is named after its wires' ``signal`` when they agree on one, else ``net-N``.
         ``shields`` lists the cables whose shield is terminated in the net at one end (``shield_ends``):
         the pin it is terminated on joins the shield, and nothing at the cable's other end. Two pins
@@ -1553,7 +1598,7 @@ class Design:
                 parent[find(x["key"])] = find(y["key"])
         groups: dict = {}
         for w, side, ep in self._held():
-            g = groups.setdefault(find(ep["key"]), {"pins": [], "splices": [], "wires": [], "signals": [], "shields": []})
+            g = groups.setdefault(find(ep["key"]), {"pins": [], "splices": [], "loose": [], "wires": [], "signals": [], "shields": []})
             if side == "shield":
                 if w["cable"] not in g["shields"]:
                     g["shields"].append(w["cable"])
@@ -1562,12 +1607,12 @@ class Design:
                 sig = str(w.get("signal") or "").strip()
                 if sig and sig not in g["signals"]:
                     g["signals"].append(sig)
-            bucket = g["splices"] if ep["splice"] else g["pins"]
+            bucket = g["splices"] if ep["splice"] else g["loose"] if ep.get("loose") else g["pins"]
             if ep["key"] not in bucket:
                 bucket.append(ep["key"])
         for m in self.mates:                   # a mated pin with no wire of its own is in its mate's net
             for ep in (e for pair in m["_pairs"] for e in pair):
-                g = groups.setdefault(find(ep["key"]), {"pins": [], "splices": [], "wires": [], "signals": [], "shields": []})
+                g = groups.setdefault(find(ep["key"]), {"pins": [], "splices": [], "loose": [], "wires": [], "signals": [], "shields": []})
                 if ep["key"] not in g["pins"]:
                     g["pins"].append(ep["key"])
         out, used = [], set()
@@ -1693,6 +1738,23 @@ class Design:
         inside = set(self.prebuilt_wires())
         return [r for r in self.cable_list() if r["cable"] in self.cables and not set(r["wires"]) <= inside]
 
+    def assemblies(self) -> list:
+        """The finished cable assemblies, each one thing to buy: ``[{connectors, wires, length_mm}]``.
+        ``length_mm`` is its longest wire, None if one is unknown or there is none."""
+        at, groups = self._assemblies(), {}
+        for cid in self.connectors:
+            if cid in at:
+                groups.setdefault(at[cid], {"connectors": [], "wires": []})["connectors"].append(cid)
+        for w in self.wires:
+            if self._bought_made(w):
+                groups[at[w["_from"]["node"]]]["wires"].append(w)
+        out = []
+        for g in groups.values():
+            lengths = [self.wire_length(w) for w in g["wires"]]
+            out.append({"connectors": g["connectors"], "wires": [w["id"] for w in g["wires"]],
+                        "length_mm": _fmt_len(max(lengths)) if lengths and None not in lengths else None})
+        return out
+
     def bom(self) -> list:
         """The bill of materials: ``[{find, kind, item, maker, part, qty, unit, note, refs}]``. ``find``
         numbers the rows from 1, as the drawing's balloons refer to them; ``refs`` lists where the
@@ -1701,9 +1763,9 @@ class Design:
         by model; a terminal (and seal) for every populated pin, chosen by the wire's gauge (see
         ``pin_terminals``), and a cavity plug for every empty one where the style names it; loose wire by gauge and
         colour and cable by part number, or by type and spec without one (``cable_spec``, noted on the row), as
-        cut; coverings; splices; and the design's own ``parts``. What runs
-        inside a pre-built cable assembly (its cores, its cables of pairs, the joints of its shield)
-        comes with the assembly and is not counted."""
+        cut; coverings; splices; and the design's own ``parts``. A
+        pre-built cable assembly is bought once, with all its ends (``assemblies``); what runs inside it
+        (its cores, its cables of pairs, the joints of its shield) comes with it and is not counted."""
         rows: dict = {}
 
         def add(kind, item, qty, unit="pcs", maker="", part="", note="", ref=(), spec=None):
@@ -1714,15 +1776,27 @@ class Design:
             r["refs"] += [x for x in ([ref] if isinstance(ref, str) else ref) if x not in r["refs"]]
             r["notes"] += [n for n in ([note] if isinstance(note, str) else note) if n and n not in r["notes"]]
 
-        populated = self.populated()
-        for cid, c in self.connectors.items():
-            style = self.styles.get(str(c.get("style"))) or {}
-            model = str(style.get("model") or c.get("model") or "%d-pin connector" % self.pincount(cid))
-            add("connector", model, 1, maker=style.get("maker") or "", part=style.get("part") or "",
-                note="pre-built cable assembly, counted per end" if style.get("prebuilt") else "", ref=cid)
-            empty = len(set(self.pin_names(cid)) - set(populated[cid]))
-            if style.get("plug") and empty and not style.get("prebuilt"):
-                add("cavity plug", style["plug"], empty, maker=style.get("maker") or "", ref=cid)
+        def said(cid, key):
+            style = self.styles.get(str(self.connectors[cid].get("style"))) or {}
+            return str(style.get(key) or (self.connectors[cid].get("model") or "%d-pin connector" % self.pincount(cid)
+                                          if key == "model" else ""))
+
+        plugs: dict = {}
+        for p in self.plugs():
+            plugs.setdefault(p["at"].rsplit(".", 1)[0], []).append(p)
+        whole = {cid: a for a in self.assemblies() for cid in a["connectors"]}
+        for cid in self.connectors:
+            if cid not in whole:
+                add("connector", said(cid, "model"), 1, maker=said(cid, "maker"), part=said(cid, "part"), ref=cid)
+                for p in plugs.get(cid, []):
+                    add("cavity plug", p["plug"], 1, maker=p["maker"], ref=p["at"])
+            elif cid == whole[cid]["connectors"][0]:       # one assembly with all its ends, where the first of them is
+                ends, length = whole[cid]["connectors"], whole[cid]["length_mm"]
+                each = {k: [x for x in dict.fromkeys(said(e, k) for e in ends) if x] for k in ("model", "maker", "part")}
+                add("connector", " + ".join(each["model"]), 1, maker=" + ".join(each["maker"]), part=" + ".join(each["part"]), ref=ends,
+                    note=["pre-built cable assembly",
+                          "%s, %s" % (" to ".join(ends), "length not given" if length is None else "%s mm" % length) if len(ends) > 1 else "",
+                          "its ends name different part numbers" if len(each["part"]) > 1 else ""])
         for pin, t in self.pin_terminals().items():      # one terminal to a pin, however many wires
             if t["part"]:
                 add("terminal", t["part"], 1, maker=t["maker"], ref=pin)
@@ -1764,23 +1838,42 @@ class Design:
                 for n, r in enumerate(rows.values(), 1)]
 
     def test_table(self) -> list:
-        """What to check with a continuity tester: ``[{net, from, to, expect}]``. Each net is one
+        """What to check with a continuity tester: ``[{net, from, to, expect, probe}]``. Each net is one
         chain of ``continuity`` checks from its first pin to each of its others; every numbered pin
         with no wire is listed as ``open``. A shield terminated at one end only is ``open`` from the
-        pin it is on: nothing at the cable's other end is joined to it."""
-        rows = []
+        pin it is on: nothing at the cable's other end is joined to it. A loose end is a test point
+        too, named by its id: it has no pin for the tester to plug into, so ``probe`` says how it is
+        reached (by hand) and what is known of the conductor there; it is "" where both ends are pins."""
+        rows, reach = [], self._reach
         for net in self.nets():
-            pins = net["pins"]
+            pins = net["pins"] + net["loose"]
             for other in pins[1:]:
-                rows.append({"net": net["name"], "from": pins[0], "to": other, "expect": "continuity"})
+                rows.append({"net": net["name"], "from": pins[0], "to": other, "expect": "continuity",
+                             "probe": reach(pins[0], other)})
             if len(pins) == 1:
-                rows.append({"net": net["name"], "from": pins[0], "to": "", "expect": "open"})
+                rows.append({"net": net["name"], "from": pins[0], "to": "", "expect": "open", "probe": reach(pins[0])})
         populated = self.populated()
         for cid in self.connectors:
             for pin in self.pin_names(cid):
                 if pin not in populated[cid]:
-                    rows.append({"net": "", "from": "%s.%s" % (cid, pin), "to": "", "expect": "open"})
+                    rows.append({"net": "", "from": "%s.%s" % (cid, pin), "to": "", "expect": "open", "probe": ""})
         return rows
+
+    def _reach(self, *points) -> str:
+        """How the loose ends among these points of a test are reached (``loose.probe``)."""
+        return "; ".join(loose.probe(self.loose_ends[p]) for p in points if p in self.loose_ends)
+
+    def isolation(self) -> list:
+        """What must not be joined, from the same nets as ``test_table`` and with its columns: one
+        ``isolated`` row for each net of several pins or loose ends. Its first pin must show no continuity to any
+        pin of another net. As ``test_table`` proves each net joined through that pin, one row does for
+        all of the net's pins; a net of one pin and an empty cavity are its ``open`` rows. So the pins
+        of the isolated and open rows, each against all the others, are every check there is to make,
+        and no pair needs a row. Connectors mated as a whole are tested apart: what meets what is not
+        given."""
+        points = [(n["name"], n["pins"] + n["loose"]) for n in self.nets()]
+        return [{"net": net, "from": at[0], "to": "", "expect": "isolated", "probe": self._reach(at[0])}
+                for net, at in points if len(at) > 1]
 
     def report(self) -> dict:
         """Everything derived, as plain JSON-serialisable data (what an editor needs to show)."""
@@ -1799,11 +1892,15 @@ class Design:
             "segments": self.segment_info(),
             "coverings": self.coverings(),
             "cables": self.cable_list(),
+            "cut_cables": self.cut_cables(),
             "bom": self.bom(),
             "test_table": self.test_table(),
+            "isolation": self.isolation(),
             "ends": self.ends(),
+            "plugs": self.plugs(),
             "labels": self.labels(),
             "system": self.system(),
+            "calculations": calc.calculations(self),
         }
 
     def system(self) -> dict:

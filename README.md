@@ -43,6 +43,7 @@ There is no server and no account: a design never leaves your machine.
 5. Look at **Problems** at the bottom. When it is empty, take what you need from **Export**.
 
 Add a **branch node** from Parts where the harness forks, and a splice on it where wires join.
+Let a wire go over open canvas to leave its end loose, and say in the inspector how it is finished.
 **File > Save as YAML** writes the file; open it again with **File > Open**. The browser also keeps
 your work between visits. **File > Open** also imports a WireViz harness, and **File > Save a
 WireViz copy…** writes one; both list what they leave out first ([docs/compatibility.md](docs/compatibility.md)).
@@ -91,6 +92,11 @@ mismatch, a missing length or a missing gauge nobody has confirmed) gives no cut
 formboard are drafts, to look at, stamped NOT FOR MANUFACTURE (on the command line, `draw --draft`).
 See [Ready to be made](docs/format-v2.md#ready-to-be-made).
 
+**File > Review and release…** keeps a record of what was sent: a person reviews the design as it is,
+and the release freezes it with its package and checksums. A later change starts a new revision,
+which lists the wires and tests it changed. The review is a name and a reason typed in, not a
+signature. See [Reviewed, released, and the next revision](docs/format-v2.md#reviewed-released-and-the-next-revision).
+
 ## Working in the editor
 
 **Keys.** `/` search Parts · `R` rotate the selected connector · `F` fit the drawing · `Shift+F`
@@ -127,6 +133,13 @@ connector has its wires fanned out and a table of what goes in every cavity. Len
 centre of a branch point to the datum line of a housing, the face its wires enter by. Sheets
 overlap by 10 mm and carry marks to join them by, and the names of the sheets beside them. Columns
 are named A to Z, then AA, AB and on, so no two files in the ZIP have one name.
+
+**Manufacturing package.** Export > Manufacturing package saves one ZIP with everything a harness is
+made from: the formboard as a PDF at full size on A4 or A3, the drawing, a list of every pin, the bill
+of materials as an Excel file, the cut list, wire ends, labels and tests, the design, and a manifest
+with a checksum of each. Give it an earlier design, or an earlier package, and it also lists what
+changed and which tests to make again. While the design is not ready it is a draft, and every page and
+table says so. Open or drop a package in the editor to check that it is complete and unchanged.
 
 ### Several networks as separate projects
 

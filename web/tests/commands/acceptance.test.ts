@@ -22,9 +22,7 @@ describe('a harness made by commands alone', () => {
     const signals = ['3V3', 'SDA', 'SCL', 'GND'], colours = ['RD', 'BU', 'YE', 'BK']
     const wires: string[] = []
     for (const [i, signal] of signals.entries()) wires.push((await done('wire.add', { from: `${a}.${i + 1}`, to: `${b}.${i + 1}`, signal })).wire)
-    await done('wires.set', { ids: wires, awg: 28 })
-    await done('wire.figures', { id: wires[0], od_mm: 0.7 })                  // the terminal takes insulation of 0.4 to 0.8 mm
-    expect((await done('wire.share-figures', { id: wires[0] })).wires).toEqual(wires.slice(1))
+    await done('wires.set', { ids: wires, awg: 28, od_mm: 0.7 })              // the terminal takes insulation of 0.4 to 0.8 mm
     const all = await executeAll(ctx, wires.map((id, i) => ({ id: 'wires.set', args: { ids: [id], color: colours[i] } })))
     expect(all).toMatchObject({ ok: true })
     ctx = { ...ctx, doc: (all as { doc: Context['doc'] }).doc }

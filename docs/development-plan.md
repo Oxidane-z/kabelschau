@@ -56,7 +56,7 @@ for each wave, and each is merged with the user's yes. The layers and the rules 
 
 - **Wave 0: make room.** `doc.ts`, `Panels.tsx` and `styles.css` are split without a change in behaviour, and the shape of
   a command is fixed.
-- **Wave 1: the foundations.** Written layers with tests that hold them, the command layer, one dialog state and one way
+- **Wave 1: the foundations** (done, 2026-12-23). Written layers with tests that hold them, the command layer, one dialog state and one way
   to go to something, problems that name their cause and what would fix them, one specification of the report, and how
   long a check takes in the browser. With them the board wizard asks for gauge and colour, the System view is less
   crowded, and labels are no longer cut without a sign.
@@ -183,6 +183,11 @@ matching nets with a language model.
 - **What has not changed is kept as the same object** (`keep.ts`), from the design and from each new report, so that an edit
   draws only what it changes. In a browser an edit of the author or the cut allowance in MOVE-IIIa took about 390 ms, and
   the report after it about 340 ms more. It is 17 ms now, and nothing after it takes 50 ms (published build, medians of 7).
+- **A check is fast enough as it is.** For MOVE-IIIa (241 wires) in the built page: the engine starts in 1.5 to 1.8 s, the
+  first report takes about 1 s, and the one after a change 0.24 s (0.30 s at most; 0.09 s in Python itself). Ten edits
+  sent at once are all answered after 2.4 s. The limit for doing something about it was one second for a report, so
+  reports that are out of date are not skipped, and nothing is kept from one to the next. `tools/engine_speed.js` measures
+  it again (2026-12-23, a computer with 16 threads).
 - **A large System view opens with its networks closed**: more than 30 boxes in several networks, and never a network with a
   box someone has placed. Which are open is not saved.
 

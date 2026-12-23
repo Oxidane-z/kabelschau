@@ -5,6 +5,7 @@ import type { Doc } from '../../src/doc'
 import type { Entrance } from '../../src/commands/page'
 import { normalize } from '../../src/model/normalize'
 import { load } from '../../src/yamlRead'
+import { FakeElement } from '../dom'
 import { type Page, fixture, openEditor } from './page'
 
 const pair: Partial<Doc> = {
@@ -52,6 +53,21 @@ describe('a program in the page', () => {
     for (const [id, args] of [['finding.confirm', { fingerprint: value.issues[0].fingerprint, by: 'A. Tester', why: 'It is right.' }], ['review.record', { by: 'A. Tester', why: 'It is right.' }], ['release.make', {}]] as const)
       expect(await call(id, args), id).toMatchObject({ ok: false, code: 'needs-person' })
     expect(p.stored()).toEqual(before)
+  })
+  it('gets the picture of a model it took from the catalogue, and has it still after steps back', async () => {
+    let arrive = () => {}
+    const slow = new Promise<void>(ok => { arrive = ok })                  // the steps are made before the picture is there
+    Object.assign(globalThis, { fetch: async () => { await slow; return { blob: async () => ({ type: 'image/png' }) } }, createImageBitmap: async () => ({ width: 10, height: 10 }) })
+    Object.assign(FakeElement.prototype, { getContext: () => ({ drawImage: () => {} }), toDataURL: () => 'data:image/png;base64,AA' })
+    const picture = () => p.stored().styles.find(s => s.id === 'jst-sh-04')?.image
+    await call('style.take', { catalogue: 'jst-sh-04' })
+    for (const x of [600, 800]) await call('connector.add', { style: 'jst-sh-04', at: { x, y: 300 } })
+    expect(picture()).toBeUndefined()
+    arrive()
+    await p.until(picture)
+    await call('project.undo')
+    expect(p.stored().connectors).toHaveLength(3)
+    await p.until(picture)
   })
   it('says why not where the browser keeps no releases', async () => {
     expect(await call('release.list')).toMatchObject({ ok: false, code: 'failed', message: expect.any(String) })

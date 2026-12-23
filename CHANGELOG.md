@@ -57,6 +57,7 @@ What changed for someone who uses the editor or the Python package. The number a
   view large enough to read, also from the System view and with the tables open. In a large harness such a click seemed
   to do nothing before. [#19]
 - The help card also names the keys for Select (V) and Harnesses (L). [#19]
+- In a window 960 to 1300 pixels wide the name of the design has room again, and Export is not cut off. [#19]
 - **Electrical checks.** Say what a pin is (supply, ground, voltage, drive, pair) and the checks find a supply on a
   ground, 5 V on a 3.6 V input, two outputs on one net, a swapped pair, a missing pull-up or logic levels that do not
   meet, also through a board. A finding that only needs a look is confirmed with a name and a reason. [#10], [#11], [#13]

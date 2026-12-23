@@ -45,5 +45,6 @@ export function useFreshModels(doc: Doc, released: boolean, live: (d: Doc) => vo
       if (n) say(`Updated ${n} built-in connector${n > 1 ? 's' : ''} in this design to the current library.`)
     })
     return () => { stop = true }
-  }, [doc.styles.map(x => x.id).join('|')])   // eslint-disable-line react-hooks/exhaustive-deps
+    // and again where one lost its picture: a step back can lead to before it was there
+  }, [doc.styles.map(x => `${x.id}${x.image ? '' : ' '}`).join('|')])   // eslint-disable-line react-hooks/exhaustive-deps
 }

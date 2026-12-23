@@ -41,6 +41,7 @@ export function Canvas(props: CanvasProps) {
     if (!drag || (drag.type !== 'segment' && drag.type !== 'wire')) return [0, 0]
     return (over && (drag.type === 'segment' ? center(doc, over) : endPoint(doc, over))) || drag.at
   }
+  const onto = `translate(${view.tx},${view.ty}) scale(${view.k})`
   const grid = 32 * view.k * 2 ** Math.max(0, Math.ceil(Math.log2(0.5 / view.k)))
   return (<>
     <svg ref={svg} className={`canvas${walking ? ' walking' : ''} tool-${panKey ? 'hand' : tool}${drag?.type === 'pan' ? ' panning' : ''}${drag?.type === 'segment' ? ' running' : ''}`} {...on} {...keys}
@@ -70,13 +71,19 @@ export function Canvas(props: CanvasProps) {
       </defs>
       <rect width="100%" height="100%" fill="url(#grid)" />
       {/* what is heard of it is the one thing the keyboard is at (Ring.tsx): the letters of all of it, one after another, say nothing */}
-      <g transform={`translate(${view.tx},${view.ty}) scale(${view.k})`} aria-hidden="true">
+      <g transform={onto} aria-hidden="true">
         <Sleeves {...{ segments, curves, folds, loads, sel, hot }} />
         <Bodies {...{ doc, rooms, zoom, sel, multi, over }} />
         <Wires paths={wirePaths} cables={doc.cables} picked={wires} {...{ sel, hot, dim }} />
         <Bridges bridges={bridges} cables={doc.cables} picked={wires} {...{ sel, hot, dim }} />
         <Labels marks={labelMarks} {...{ sel, hot }} />
         <FoldGrips folds={folds} sel={sel} size={Math.min(25, Math.max(11, 10 / view.k))} />
+      </g>
+      {/* under the lengths and the pins, which can be read in it */}
+      {at && <g transform={onto}>
+        <Ring {...{ doc, at, label, curves, lengths, wirePaths, ways }} carries={loads?.[at.thing.id]?.length ?? 0} zoom={at.thing.kind === 'wire' ? view.k : undefined} />
+      </g>}
+      <g transform={onto} aria-hidden="true">
         <RunLabels {...{ segments, curves, lengths, blocked, unscaled, loads, sel }} scale={Math.min(unscaled ? 4 : 1.45, Math.max(0.7, 1 / view.k))} />
         <Nodes {...{ nodes, sel, multi, over }} />
         <Mates lines={mateLines} {...{ hot, dim }} />
@@ -97,9 +104,6 @@ export function Canvas(props: CanvasProps) {
                 width={Math.abs(drag.at[0] - drag.start[0])} height={Math.abs(drag.at[1] - drag.start[1])} className="marquee" />
         )}
       </g>
-      {at && <g transform={`translate(${view.tx},${view.ty}) scale(${view.k})`}>
-        <Ring {...{ doc, at, label, curves, lengths, wirePaths, ways }} carries={loads?.[at.thing.id]?.length ?? 0} zoom={at.thing.kind === 'wire' ? view.k : undefined} />
-      </g>}
     </svg>
     <p id={KEYS} className="canvas-keys" hidden={!at}>{hint}</p>
     <div ref={live} className="unseen" role="status" />

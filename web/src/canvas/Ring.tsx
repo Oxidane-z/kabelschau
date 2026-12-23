@@ -5,6 +5,7 @@ import { type Doc, type Pos, bodyOf } from '../doc'
 import { LANE, offsetPath } from '../routing'
 import { type Spot, type Thing, among, thingsAt } from './Keyboard'
 import { inkOf, polyD } from './lines'
+import { NAME, tagOf } from './names'
 import { endPoint } from './places'
 import type { useDrawing } from './useDrawing'
 
@@ -15,8 +16,10 @@ const round = ([x, y]: Pos, r: number) => `M${x - r},${y} a${r},${r} 0 1 0 ${2 *
 /** The line round a thing, or along a wire; null for one that is not drawn. */
 function outline(doc: Doc, { kind, id }: Thing, carries: number, { curves, lengths, wirePaths, ways }: Drawn): string | null {
   if (kind === 'connector') {
-    const c = doc.connectors.find(x => x.id === id)!, [x, y] = c.pos ?? [0, 0], { w, h } = bodyOf(doc, c)
-    return `M${x - 11},${y - 11} h${w + 22} v${h + 22} h${-w - 22} Z`
+    const c = doc.connectors.find(x => x.id === id)!, [x, y] = c.pos ?? [0, 0], { w, h } = bodyOf(doc, c), tag = tagOf(doc, c)
+    // its name is above it, and in the ring; one to the left of it begins where the ring ends
+    const left = tag.side ? 5 : 11, top = tag.side ? 11 : y - tag.y + NAME + 6
+    return `M${x - left},${y - top} h${w + left + 11} v${h + top + 11} h${-w - left - 11} Z`
   }
   if (kind === 'node') return round(doc.topology.nodes.find(n => n.id === id)?.pos ?? [0, 0], 14)
   if (kind === 'wire') return wirePaths.find(p => p.w.id === id)?.d ?? null

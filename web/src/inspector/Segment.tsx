@@ -1,8 +1,9 @@
 import { BuildField } from '../BuildStatus'
 import { CoveringPart } from '../Buying'
 import { Field } from '../Field'
-import { patchSegment, setFold } from '../model/edit'
+import { setFold } from '../model/edit'
 import { drawnRatio } from '../model/geometry'
+import { sets } from '../needs'
 import { DeleteButton } from './Buttons'
 import { type Common, type Shown, num } from './common'
 import { Labels } from './Labels'
@@ -18,13 +19,13 @@ export function SegmentPanel({ doc, sel, report, run, commit, setSel, say }: Sho
     <aside className="inspector">
       <h3>Segment {s.id}</h3>
       <p className="muted">{s.between[0]} ↔ {s.between[1]}</p>
-      <Field label="Length (mm)" type="number" value={s.length_mm} placeholder="not set"
-             onCommit={v => commit(d => patchSegment(d, s.id, { length_mm: num(v) ?? null }))} />
-      <Field label="Covering" value={s.covering} placeholder="e.g. braid, heat-shrink 6 mm"
-             onCommit={v => commit(d => patchSegment(d, s.id, { covering: v }))} />
+      <Field label="Length (mm)" sets={sets('segment', s.id, 'length_mm')} type="number" value={s.length_mm} placeholder="not set"
+             onCommit={v => run('segment.set', { id: s.id, length_mm: num(v) ?? null })} />
+      <Field label="Covering" sets={sets('segment', s.id, 'covering')} value={s.covering} placeholder="e.g. braid, heat-shrink 6 mm"
+             onCommit={v => run('segment.set', { id: s.id, covering: v })} />
       <CoveringPart doc={doc} s={s} report={report} commit={commit} say={say} />
-      <Field label="Bend radius (mm)" type="number" value={s.bend_radius_mm} placeholder="not given"
-             onCommit={v => commit(d => patchSegment(d, s.id, { bend_radius_mm: num(v) }))} />
+      <Field label="Bend radius (mm)" sets={sets('segment', s.id, 'bend_radius_mm')} type="number" value={s.bend_radius_mm} placeholder="not given"
+             onCommit={v => run('segment.set', { id: s.id, bend_radius_mm: num(v) ?? null })} />
       <p className="muted">The radius it is installed at, checked against the least its wires allow.</p>
       <BuildField doc={doc} s={s} commit={commit} />
       <h4>Fold</h4>
@@ -40,7 +41,7 @@ export function SegmentPanel({ doc, sel, report, run, commit, setSel, say }: Sho
       {ratio != null && (ratio > 1.8 || ratio < 0.55) && (
         <p className="muted note">Drawn about {ratio > 1 ? ratio.toFixed(1) + '× longer' : (1 / ratio).toFixed(1) + '× shorter'} than its length suggests, compared with the other segments. The picture is not to scale, but this one may mislead.</p>
       )}
-      <Labels doc={doc} commit={commit} report={report} spots={[{ where: s.id, add: 'Add a label' }]} />
+      <Labels doc={doc} run={run} commit={commit} report={report} spots={[{ where: s.id, add: 'Add a label' }]} />
       <div className="row"><DeleteButton sel={sel} label="Delete segment" {...c} /></div>
       <Wires wires={doc.wires.filter(w => ids.includes(w.id))} title="Wires running through" sel={sel} {...c} />
     </aside>

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { type Doc, type Report, type Sel, patchCable, pinConnector, pinKey, pinName, pinsOf, shieldEnds } from './doc'
 import { Field } from './Field'
 import { looseEnd } from './loose'
+import { sets } from './needs'
 import type { Change } from './project'
 import { type EndOf, dropShield, endsText, joinShield, setShieldEnd, shieldEndsOf, shieldWire } from './shields'
 
@@ -12,12 +13,12 @@ export function Shield({ doc, cable, report, commit, setSel, say }: {
 }) {
   const [asking, setAsking] = useState(false)            // the shield is being turned off, and has ends
   const spec = doc.cables?.find(c => c.id === cable), wire = shieldWire(doc, cable), ends = shieldEndsOf(doc, cable)
-  const given = ends.filter(e => e.how !== 'none')
+  const given = ends.filter(e => e.how !== 'none'), asked = ends.find(e => e.how === 'none') ?? ends[0]    // the end to be given
   const off = () => { commit(dropShield(doc, cable)); setAsking(false) }
   const found = report?.issues.filter(i => i.where === `${cable}.s` || (i.code === 'bad-shield' && i.where === cable)) ?? []
   return (
     <>
-      <label className="check"><input type="checkbox" checked={!!spec?.shield} onChange={e => {
+      <label className="check"><input type="checkbox" data-sets={sets('cable', cable, 'shield')} checked={!!spec?.shield} onChange={e => {
         if (e.target.checked) commit(patchCable(doc, cable, { shield: true }))
         else if (given.length) setAsking(true)
         else off()
@@ -37,7 +38,7 @@ export function Shield({ doc, cable, report, commit, setSel, say }: {
             ? <p className="muted">Shield: wire <button className="link inline" onClick={() => setSel({ kind: 'wire', id: wire.id })}>{wire.id}</button>, core s of
                 the cable, from {wire.from} to {wire.to}: joined at both ends. Delete that wire to connect one end only.</p>
             : <>
-              {ends.map(e => <End key={e.at} doc={doc} cable={cable} end={e} ends={ends} report={report} commit={commit} say={say} />)}
+              {ends.map(e => <End key={e.at} asked={e === asked} doc={doc} cable={cable} end={e} ends={ends} report={report} commit={commit} say={say} />)}
               <p className="muted">An end left as “not given” is not checked. An end on a pin is crimped there, and no wire is cut for it.</p>
             </>}
           {found.map((i, n) => <p key={n} className={`found ${i.level}`} role="status">{i.message}</p>)}
@@ -49,8 +50,8 @@ export function Shield({ doc, cable, report, commit, setSel, say }: {
 
 /** One end of a shield: not given, insulated, or on a pin of the connector there, of another
  *  connector close by, or on a splice there. The pin is chosen first, then written. */
-function End({ doc, cable, end, ends, report, commit, say }: {
-  doc: Doc; cable: string; end: EndOf; ends: EndOf[]; report: Report | null; commit: (d: Change) => void; say: (m: string) => void
+function End({ doc, cable, end, asked, ends, report, commit, say }: {
+  asked: boolean; doc: Doc; cable: string; end: EndOf; ends: EndOf[]; report: Report | null; commit: (d: Change) => void; say: (m: string) => void
 }) {
   const [picking, setPicking] = useState(false)          // terminated, on a pin still to be chosen
   const [other, setOther] = useState<string | null>(null)  // the connector it is on, before a pin of it is chosen
@@ -73,7 +74,7 @@ function End({ doc, cable, end, ends, report, commit, say }: {
   return (
     <div className="shield-end">
       <label className="field"><span>{at ? `At ${at}` : 'Nowhere'}</span>
-        <select aria-label={name} value={how} onChange={e => {
+        <select aria-label={name} data-sets={asked ? sets('cable', cable, 'shield_ends') : undefined} value={how} onChange={e => {
           const v = e.target.value
           setPicking(v === 'pin' && end.how !== 'pin'); setOther(null)
           if (v !== 'pin' && v !== end.how) commit(setShieldEnd(doc, cable, at, v === 'insulated' ? 'insulated' : null))

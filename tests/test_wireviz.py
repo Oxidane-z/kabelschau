@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 from kabelschau.design import Design
-from kabelschau.wireviz import MAX_ITEMS, import_wireviz
+from kabelschau.wireviz import MAX_ITEMS, export_wireviz, import_wireviz
 
 FIXTURES = Path(__file__).parent / "fixtures" / "formats"
 
@@ -417,3 +417,35 @@ def test_a_file_that_joins_a_supply_to_a_ground_opens_and_says_so():
     assert [f["rule"] for f in release["blocking"]] == ["power-conflict", "power-conflict"]
     right = import_wireviz(text.replace("{X2: [1, 2]}", "{X2: [2, 1]}"))
     assert "power-conflict" not in [i["code"] for i in right["issues"]]
+
+
+BUNDLE = """
+connectors: {A: {pincount: 3}, B: {pincount: 3}}
+cables:
+  W1: {category: bundle, wirecount: 3, length: 1, colors: [YE, BK, BK], manufacturer: %s, mpn: %s}
+connections: [[{A: [1-3]}, {W1: [1-3]}, {B: [1-3]}]]
+"""
+
+
+@pytest.mark.parametrize("maker, part, wires", [
+    ("[Acme, Acme, Beta]", "[Y-1, B-1, B-2]", [("Acme", "Y-1"), ("Acme", "B-1"), ("Beta", "B-2")]),
+    ("Acme", "Y-1", [("Acme", "Y-1")] * 3),                 # one for the bundle is that of each wire
+    ("Acme", "['', B-1, '']", [("Acme", None), ("Acme", "B-1"), ("Acme", None)]),
+])
+def test_each_wire_of_a_bundle_keeps_its_maker_and_part_number(maker, part, wires):
+    r = import_wireviz(BUNDLE % (maker, part), "b")
+    assert [(w.get("maker"), w.get("part")) for w in r["document"]["wires"]] == wires
+    assert "not-kept" not in {i["code"] for i in r["issues"]}
+    copy = export_wireviz(r["document"])
+    assert not [i for i in copy["issues"] if i["where"].startswith("wires.")]
+    again = import_wireviz(copy["text"], "b")["document"]
+    assert [(w.get("maker"), w.get("part")) for w in again["wires"]] == wires
+
+
+def test_the_part_number_of_a_single_core_is_said_not_to_be_written():
+    doc = import_wireviz(BUNDLE.replace("category: bundle, ", "") % ("Acme", "C-1"), "b")["document"]
+    assert doc["cables"][0]["part"] == "C-1" and "part" not in doc["wires"][0]      # of the cable, not of its wires
+    doc["wires"][1]["part"] = "B-1"
+    copy = export_wireviz(doc)
+    assert [i["refs"] for i in copy["issues"] if i["where"] == "wires.part"] == [[doc["wires"][1]["id"]]]
+    assert copy["data"]["cables"]["W1"]["mpn"] == "C-1"

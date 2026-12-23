@@ -26,6 +26,8 @@ from __future__ import annotations
 import math
 import re
 
+from . import bought
+
 WIREVIZ_VERSION = "0.4.1"
 MAX_BYTES = 1_000_000           # WireViz files are a few kilobytes
 MAX_ITEMS = 200_000             # every value visited, each repeat of an anchor counted again
@@ -565,8 +567,6 @@ class _Reader:
         if any(a.get(k) not in (None, "") for k in ("pn", "supplier", "spn")):
             self.note("not-kept", "cables.order", path, "A cable's own part number (pn) and supplier "
                       "(supplier, spn) are not kept; its maker and part (manufacturer, mpn) are.", designator)
-        if c["bundle"] and any(a.get(k) not in (None, "") for k in ("manufacturer", "mpn")):
-            self.note("not-kept", "cables.bundle-parts", path, "The part numbers of a bundle's wires are not kept.", designator)
         if c["bundle"] and _text(a.get("type")).strip():
             self.note("not-kept", "cables.bundle-type", path + ".type", "The type of a bundle's wires is not kept: a "
                       "bundle is loose wires, not a cable with a type.", designator)
@@ -831,6 +831,11 @@ class _Reader:
                 if core != "s":
                     if core <= len(c["wirelabels"]) and _text(c["wirelabels"][core - 1]):
                         w["label"] = _text(c["wirelabels"][core - 1])
+                    for field, k in (("maker", "manufacturer"), ("part", "mpn")) if c["bundle"] else ():
+                        v = c["attrs"].get(k)               # one for each wire of the bundle, or one for all
+                        v = _text(v[core - 1] if isinstance(v, list) else v).strip()
+                        if v:
+                            w[field] = v
                 wires.append(w)
                 source["wires"][wid] = {"cable": designator, "core": core, "sets": sets}
 
@@ -1029,7 +1034,7 @@ def import_wireviz(text: str, name: str = "harness") -> dict:
 _WRITTEN = {
     "connectors": {"id", "style", "model", "pincount"},
     "styles": {"id", "model", "maker", "part", "pincount", "signals", "pins"},
-    "wires": {"id", "from", "to", "signal", "color", "awg", "mm2", "cable", "core", "label"},
+    "wires": {"id", "from", "to", "signal", "color", "awg", "mm2", "cable", "core", "label", "maker", "part"},      # of a core: _cable
     "cables": {"id", "type", "shield", "cores", "part", "maker", "shield_ends"},
     "splices": {"id", "at", "label"},
     "loose_ends": {"id", "at"},
@@ -1059,7 +1064,6 @@ _LEFT_OUT = {
     "styles.seal": "the seals of connector models", "styles.plug": "the cavity plugs of connector models",
     "styles.strip_mm": "strip lengths", "styles.mates": "the mating parts of connector models",
     "styles.prebuilt": "that a connector is bought as a finished cable assembly",
-    "wires.maker": "the maker and part number of a wire", "wires.part": "the maker and part number of a wire",
     "parts.network": "which system network an extra item is for",
     "styles.wirings": "the wirings of finished cable assemblies", "styles.pairs": "the pairs of finished cable assemblies",
     "styles.shield_pins": "the shield pins of finished cable assemblies", "styles.cable_type": "the cable type of finished cable assemblies",
@@ -1323,6 +1327,16 @@ class _Writer:
                 entry[key] = _text(spec[field]).strip()
 
         cores = [w for w in wires if w is not shield]
+        ordered = [w for w in cores if bought.number(w, "maker") or bought.number(w)]
+        if not g["bundle"] and ordered:
+            self.warn("not-written", "wires.part", "Not written: a maker and part number of single cores. A WireViz "
+                      "cable has one, for all of it.", [w["id"] for w in ordered])
+        for key, field in (("manufacturer", "maker"), ("mpn", "part")) if g["bundle"] and ordered else ():
+            each = [""] * count
+            for w in cores:
+                each[numbers[w["id"]] - 1] = bought.number(w, field)
+            if any(each):                               # one for all of it, or a list with one for each wire
+                entry[key] = each[0] if count == len(cores) and len({(bought.number(w, "maker"), bought.number(w)) for w in cores}) == 1 else each
         sizes = {_gauge_of(w) for w in cores}           # one, unless a size was chosen for it (_one_gauge)
         if g.get("gauge"):
             entry["gauge"] = g["gauge"]

@@ -182,9 +182,8 @@ def test_a_design_with_one_is_format_5_and_reads_back():
 def test_a_wireviz_file_is_said_to_lose_it():
     from kabelschau.wireviz import export_wireviz
     doc = two(ARC, runs=(305, 300))
-    doc["wires"][4].update(maker="Acme", part="M22759/33-28")
     said = {i["where"]: i["refs"] for i in export_wireviz(doc)["issues"] if i["code"] == "not-written"}
-    assert said["finished_cables"] == ["F1"] and said["wires.part"] == ["W5"]
+    assert said["finished_cables"] == ["F1"]
 
 
 def test_a_finished_cable_goes_with_its_connectors_into_their_network():

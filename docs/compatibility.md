@@ -88,13 +88,12 @@ materials with their quantities.
 | The 24 files | How many | Which |
 | --- | --- | --- |
 | Imported | 24 | all |
-| Written back the same: WireViz reads every record of the copy as of the file | 21 | demo01, demo02, ex01 to ex14 but ex05 and ex09, tutorial01 to tutorial07 |
-| Imported with something left out, which the import names: a preview, not a copy | 3 | ex05: the type (I2C) of the wires of two bundles (`not-kept`). ex09: X1 lists 13 of its 25 pins, out of order; the copy lists all 25 in order (`pins`). tutorial08: the maker and part of each wire of a bundle (`not-kept`) |
+| Written back the same: WireViz reads every record of the copy as of the file | 22 | demo01, demo02, ex01 to ex14 but ex05 and ex09, tutorial01 to tutorial08 |
+| Imported with something left out, which the import names: a preview, not a copy | 2 | ex05: the type (I2C) of the wires of two bundles (`not-kept`). ex09: X1 lists 13 of its 25 pins, out of order; the copy lists all 25 in order (`pins`) |
 | Refused | 0 | |
 
-The 3 previews need what the format does not have: a type, a maker and a part for each wire of a bundle
-(ex05, tutorial08), which the bill of materials would then buy wire by, and which cavities of a connector
-are listed, in what order (ex09).
+The 2 previews need what the format does not have: a type for each wire of a bundle (ex05), and which
+cavities of a connector are listed, in what order (ex09).
 
 ex14 is written back the same in every record WireViz reads, but its copy comes with a warning (a wire
 whose signal is not its pin's label, `signal`), so `strict=True` refuses it; the other 23 it writes.
@@ -107,7 +106,7 @@ whose signal is not its pin's label, `signal`), so `strict=True` refuses it; the
 | `pins` with names (`[T, R, S]`, `[z2, b2, ...]`) | The style's `pins`, in their order (format 4): wires end on the pins by those names. Pins that are all numbers are cavities by number, as before |
 | A connector used in a connection, also `T.NAME` and auto-numbered `T.` | A connector of that style. A template used several times gives several connectors with one style |
 | A connector that is defined but in no connection | Not imported (WireViz does not draw it either); warning `unused-definition` |
-| A cable | A run (segment) named after it, with the cable's length in mm (from m, cm, mm, in or ft). A length of 0 or none is unknown. Plus a `cables` entry with what it is bought as: its type, shield, maker, part and `cores` (its `wirecount`, though a wire is connected at neither end); a bundle has no entry |
+| A cable | A run (segment) named after it, with the cable's length in mm (from m, cm, mm, in or ft). A length of 0 or none is unknown. Plus a `cables` entry with what it is bought as: its type, shield, maker, part and `cores` (its `wirecount`, though a wire is connected at neither end); a bundle has no entry, and each of its wires has its own `manufacturer` and `mpn` as its `maker` and `part` |
 | A cable that fans out to several connectors at one end | A branch node where it splits, and runs of 0 mm from there to each connector, so every wire keeps the cable's length as in WireViz. Warning `fan-out`: give those runs their real lengths |
 | A wire of a cable | A wire `W1-3` (cable W1, core 3) from pin to pin, with `cable`, `core`, `via` (the cable's runs), its colour (`GNYE` becomes `GN/YE`), and the cable's gauge |
 | Gauge in AWG | `awg` |
@@ -147,7 +146,7 @@ whose signal is not its pin's label, `signal`), so `strict=True` refuses it; the
 
 `appearance`: colours, images, and what WireViz shows or hides, of connectors, cables and the
 drawing (`options`, `tweak`). `not-kept`: notes, a connector's or cable's own part number (`pn`) and
-supplier, the part numbers and the type of a bundle's wires, gauges and lengths in units not listed above, and
+supplier, the type of a bundle's wires, gauges and lengths in units not listed above, and
 unused wires (the cable keeps their count in `cores`) and cables. `cable-spec-conflict`: two cables
 with one `manufacturer` and `mpn` but different gauges, wire counts or shields; the design opens with
 this error, to resolve before its bill of materials is used. `pins`: pins listed out of order keep their numbers, and the ones left out
@@ -200,6 +199,8 @@ size is written with it and reads back with it.
 | An end of a shield, terminated (`shield_ends: [{to: A.3}]`) | A connection set of the connector's pin and the cable's `s`, with no other side: `[{A: [3]}, {W1: [s]}]`. An insulated end, and a terminal named on an end, are not written (`not-written`): WireViz has no way to say them |
 | A wire with a loose end | A connection set with one side: `[{J1: [1]}, {W1: [1]}]`. How the end is finished, its strip length and what it goes to are not written (`not-written`), nor is a loose end no wire is on, or a shield brought to one |
 | Wires whose `cable` names a run | A bundle of that name |
+| `maker` and `part` of a wire in a bundle | The bundle's `manufacturer` and `mpn`: one where all its wires have the same, else a list with one for each. Those of a core of a cable are not written (`not-written`) |
+| `finished_cables` | Not written (`not-written`): the connectors and wires of such a cable are written as if made here |
 | Other wires | Bundles of the wires that take the same way and have the same size, named after their run where it is one |
 | A splice | A connector of style `simple` with one pin that the spliced wires join (warning `splice`) |
 | A mate | A connection set of the two connectors and an arrow: `[{X2: [1, 2]}, -->, {X3: [1, 2]}]` pin to pin, `[X1, ==>, X2]` as a whole; `<` and `>` as its direction |

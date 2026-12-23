@@ -618,7 +618,7 @@ export function Bottom({ doc, report, setSel, engine, stale, commit, focus = nul
             <td><span className="chip-lg" style={{ background: wireCss(r.color) }} /> {r.color}</td>
             <td>{r.gauge}</td><td>{r.from}</td><td>{r.to}</td>
             <td className={r.length_mm == null ? 'warn' : ''}>{r.length_mm == null ? 'unknown' : r.length_mm + ' mm'}</td>
-            <td>{r.cut_mm == null ? '' : r.cut_mm + ' mm'}</td>
+            <td>{report.prebuilt_wires?.includes(r.wire) ? 'in a finished cable' : r.cut_mm == null ? '' : r.cut_mm + ' mm'}</td>
             <td>{r.route}</td>
           </tr>))}</tbody>
       </table>

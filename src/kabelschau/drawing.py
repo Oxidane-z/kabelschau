@@ -410,12 +410,13 @@ def draw(d, date: str = "") -> str:
                   for w in d.wires if sid in (w["_from"]["key"], w["_to"]["key"])]
                  + ["%s (shield)" % e["ref"] for e in d.shield_ends if e["to"] == sid])]
               for sid, sp in d.splices.items()], y)
+    inside, cables = set(d.prebuilt_wires()), d.cut_cables()
     y = full("CUT LIST",
              [("WIRE", 54, "start"), ("SIGNAL", 110, "start"), ("COLOUR", 62, "start"), ("SIZE", 60, "end"),
               ("CABLE", 70, "start"), ("FROM", 80, "start"), ("TO", 80, "start"), ("ROUTED mm", 80, "end"),
               ("CUT mm", 70, "end"), ("ROUTE", 300, "start")],
              [[r["wire"], r["signal"], ("color", r["color"]), _size(r), r["cable"], r["from"], r["to"],
-               _fmt(r["length_mm"]), _fmt(r["cut_mm"]), r["route"]] for r in d.cut_list()], y)
+               _fmt(r["length_mm"]), _fmt(r["cut_mm"]), r["route"]] for r in d.cut_list() if r["wire"] not in inside], y)
     y = full("WIRE TO CUT", [("SIZE", 60, "end"), ("COLOUR", 70, "start"), ("WIRES", 60, "end"),
                              ("TOTAL mm", 90, "end"), ("NOTE", 240, "start")],
              [[_size(t) or "?", ("color", t["color"]), str(t["wires"]), _fmt(t["total_mm"]),
@@ -423,7 +424,7 @@ def draw(d, date: str = "") -> str:
     y = full("CABLES", [("CABLE", 80, "start"), ("TYPE", 200, "start"), ("SHIELD", 60, "start"),
                         ("TWISTED", 66, "start"), ("CORES", 200, "start"), ("CUT mm", 70, "end")],
              [[c["cable"], c["type"], "yes" if c["shield"] else "", "yes" if c["twisted"] else "",
-               ", ".join(c["wires"]), _fmt(c["cut_mm"])] for c in d.cable_list()], y)
+               ", ".join(c["wires"]), _fmt(c["cut_mm"])] for c in cables], y)
     y = full("COVERINGS", [("COVERING", 200, "start"), ("ON RUNS", 240, "start"), ("TOTAL mm", 90, "end"),
                            ("NOTE", 200, "start")],
              [[c["covering"], ", ".join(c["segments"]), _fmt(c["total_mm"]),
@@ -459,7 +460,13 @@ def draw(d, date: str = "") -> str:
     notes.append("Length tolerance unless stated: %s." % str(d.meta.get("length_tolerance") or LENGTH_TOLERANCE).rstrip("."))
     if bom:
         notes.append("A number in a circle is the FIND number of that part in the bill of materials.")
-    if any(e["terminal"] for e in d.ends()):
+    if cables:
+        notes.append("A wire in a cable that CABLES lists is a core of it: cut the cable, once, to its length there. WIRE TO "
+                     "CUT is the loose wire only.")
+    if inside:
+        notes.append("%d wire%s run%s inside a finished cable assembly, bought as it comes: %s in the pin tables, and not in the "
+                     "cut list." % (len(inside), *(("", "s", "it is") if len(inside) == 1 else ("s", "", "they are"))))
+    if any(e["terminal"] for e in ends):
         notes.append("Crimp every terminal with the tool, and to the crimp height, that its maker gives for the wire's gauge; "
                      "strip lengths are in WIRE ENDS.")
     tests = d.test_table()

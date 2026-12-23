@@ -1,17 +1,22 @@
 """What is cut, bought and made of a design: routes through ``via``, names that name nothing, loose wire
 against the cores of cables and finished assemblies, and part numbers as the drawing prints them."""
 import copy
+import csv
+import io
 import re
 from pathlib import Path
 
 import pytest
 
+from kabelschau.assembly import compare, split_networks, summarize
+from kabelschau.cli import main
 from kabelschau.convert import v1_to_v2
 from kabelschau.design import Design
 from kabelschau.drawing import draw
 from kabelschau.file_format import detect
 from kabelschau.reader import load
 from kabelschau.wireviz import import_wireviz
+from kabelschau.writer import dump
 
 ROOT = Path(__file__).resolve().parent.parent
 MOVE = ROOT / "examples" / "move-iiia" / "harness.yaml"
@@ -102,6 +107,7 @@ ROUTED = {
     "examples/picolock-demo/harness.yaml": 2720,
     "tests/fixtures/editor/board-review.yaml": 500,
     "tests/fixtures/editor/erc-declared.yaml": 1160,
+    "tests/fixtures/editor/finished-cable.yaml": 1310,
     "tests/fixtures/editor/kept-sections.yaml": 240,
     "tests/fixtures/editor/rewire-forward.yaml": 940,
     "tests/fixtures/editor/rewire-reversed.yaml": 940,
@@ -196,6 +202,23 @@ def test_every_name_that_names_nothing_is_an_error_with_the_close_one(code, near
     assert code in {i.code for i in d.errors} and "did you mean %r?" % near in said(d, code), said(d, code)
 
 
+def test_a_bundle_from_wireviz_is_named_after_its_run():
+    # a run W1-A is made for the fan-out of W1, so the bundle W1-A runs along W1-A-3 and is grouped by that
+    text = """
+connectors: {A: {pincount: 1}, B: {pincount: 1}, C: {pincount: 2}, D: {pincount: 1}, E: {pincount: 1}}
+cables:
+  W1: {category: bundle, wirecount: 2, length: 1, colors: [RD, BK], gauge: 24 AWG}
+  W1-A: {category: bundle, wirecount: 1, length: 1, colors: [RD], gauge: 24 AWG}
+connections:
+  - [{A: 1}, {W1: 1}, {C: 1}]
+  - [{B: 1}, {W1: 2}, {C: 2}]
+  - [{D: 1}, {W1-A: 1}, {E: 1}]
+"""
+    doc = import_wireviz(text, "t")["document"]
+    assert Design(doc).errors == [] and {w["cable"] for w in doc["wires"]} == {"W1", "W1-A-3"}
+    assert [r["kind"] for r in Design(doc).bom() if r["unit"] == "mm"] == ["wire", "wire"]
+
+
 # ---- loose wire, cables, finished assemblies -----------------------------------------------------
 def tables(svg):
     """The drawing's tables as text, ``{title: [row, ...]}``, each row the texts on it from left to right. A
@@ -220,6 +243,61 @@ def tables(svg):
     return joined
 
 
+def named(*parts):
+    return " ".join(str(x) for x in parts if x) or "wire"
+
+
+@pytest.mark.parametrize("name", sorted(DESIGNS))
+def test_wire_to_cut_is_what_the_bill_of_materials_buys(name):
+    d = Design(copy.deepcopy(DESIGNS[name]))
+    bought = {r["item"]: (r["qty"], len(r["refs"])) for r in d.bom() if r["kind"] == "wire"}
+    assert {named(t["gauge"], t["color"]): (t["total_mm"], t["wires"]) for t in d.cut_summary()} == bought
+
+
+@pytest.mark.parametrize("name", sorted(DESIGNS))
+def test_every_wire_is_loose_or_a_core_or_comes_in_an_assembly(name):
+    d = Design(copy.deepcopy(DESIGNS[name]))
+    bom, row = d.bom(), {r["wire"]: r for r in d.cut_list()}
+    loose, inside = {w["id"]: w for w in d.loose_wires()}, set(d.prebuilt_wires())
+    cores = {w["id"] for w in d.wires if str(w.get("cable") or "") in d.cables} - inside
+    assert not set(loose) & (cores | inside) and set(loose) | cores | inside == {w["id"] for w in d.wires}
+    refs = {}
+    for i, w in loose.items():
+        refs.setdefault(named(row[i]["gauge"], w.get("color")), []).append(i)
+    assert {r["item"]: sorted(r["refs"]) for r in bom if r["kind"] == "wire"} == {k: sorted(v) for k, v in refs.items()}
+    # each cable cut is in one cable row, by its length
+    cables = {r["cable"]: r["cut_mm"] or 0 for r in d.cut_cables()}
+    rows = [r for r in bom if r["kind"] == "cable"]
+    assert sorted(x for r in rows for x in r["refs"]) == sorted(cables)
+    assert all(r["qty"] == pytest.approx(sum(cables[x] for x in r["refs"])) for r in rows)
+    # what has an end to make is not in an assembly, and the drawing prints exactly these
+    assert not {e["wire"] for e in d.ends()} & inside
+    drawn = tables(draw(d))
+    assert [r[0] for r in drawn.get("CABLES", [])[1:]] == list(cables)
+    assert [r[0] for r in drawn.get("CUT LIST", [])[1:]] == [w["id"] for w in d.wires if w["id"] not in inside]
+    assert len(drawn.get("WIRE TO CUT", [None])) - 1 == len(d.cut_summary())
+
+
+def test_move_iiia_cuts_22494_mm_of_loose_wire():
+    d = Design(load(MOVE.read_text(encoding="utf-8")))
+    assert sum(t["total_mm"] for t in d.cut_summary()) == 22494          # 26714.8 with the cables and the assemblies
+    assert sum(r["qty"] for r in d.bom() if r["kind"] == "wire") == 22494
+    assert not any(t["gauge"] == "" for t in d.cut_summary())
+    assert [r["cable"] for r in d.cut_cables()] == ["K01", "K02", "K04", "K06", "K07", "K08", "K09", "K10", "K29"]
+    assert len(d.prebuilt_wires()) == 41 and {w.split("-")[0] for w in d.prebuilt_wires()} == {"K03", "K25"}
+    ends = {e["wire"] for e in d.ends()}
+    assert not ends & set(d.prebuilt_wires()) and len(ends) == len(d.wires) - 41
+    drawn = tables(draw(d))
+    assert len(drawn["CUT LIST"]) - 1 == len(d.wires) - 41 == 200 and len(drawn["CABLES"]) - 1 == 9
+
+
+def test_the_cut_lists_written_to_file_leave_out_what_comes_in_an_assembly(tmp_path, capsys):
+    path = tmp_path / "d.yaml"
+    path.write_text(dump(assemblies()), encoding="utf-8")
+    assert main(["cutlist", str(path)]) == 0
+    assert [r["wire"] for r in csv.DictReader(io.StringIO(capsys.readouterr().out))] == ["W5", "W6"]
+
+
 # ---- finished assemblies --------------------------------------------------------------------------
 def assemblies(**second):
     """Two finished cables, A1-A2 and B1-B2, and a wire W5 between them. W6 goes on to a plain connector."""
@@ -236,6 +314,48 @@ def assemblies(**second):
                       {"id": "W6", "from": "B2.4", "to": "J.1", "awg": 24, "color": "BK"}]}
 
 
+@pytest.mark.parametrize("second", [{}, {"part": "ARC6-04", "model": "Another"}], ids=["two of one model", "two models"])
+def test_a_wire_between_two_finished_assemblies_is_bought_and_cut(second):
+    doc = assemblies(**second)
+    d = Design(copy.deepcopy(doc))
+    assert [(r["item"], r["qty"]) for r in d.bom() if r["kind"] == "wire"] == [("AWG 24 RD", 70), ("AWG 24 BK", 40)]
+    assert d.issues == [] and d.prebuilt_wires() == ["W1", "W2", "W3", "W4"]
+    assert [(t["color"], t["total_mm"]) for t in d.cut_summary()] == [("BK", 40), ("RD", 70)]
+    del doc["wires"][0]["awg"]                                   # and needs what any wire needs
+    assert codes(Design(doc)) == [("warning", "incomplete-wire", "W5")]
+
+
+def test_an_assembly_with_two_kinds_of_end_is_one_by_its_part_number():
+    doc = assemblies(model="Its other end")
+    for c, style in (("A2", "other"), ("B1", "arc")):
+        next(x for x in doc["connectors"] if x["id"] == c)["style"] = style
+    d = Design(doc)
+    assert [r["item"] for r in d.bom() if r["kind"] == "wire"] == ["AWG 24 RD", "AWG 24 BK"]
+    assert d.prebuilt_wires() == ["W1", "W2", "W3", "W4"]
+
+
+def test_two_assemblies_that_cannot_be_told_apart_are_reported():
+    doc = assemblies()
+    assert codes(Design(copy.deepcopy(doc)), "ambiguous-assembly") == []            # two wires inside each, one between them
+    doc["wires"].insert(0, {"id": "W7", "from": "A2.3", "to": "B1.3", "awg": 24, "color": "WH"})
+    d = Design(copy.deepcopy(doc))
+    assert codes(d, "ambiguous-assembly") == [("warning", "ambiguous-assembly", "A2"), ("warning", "ambiguous-assembly", "B1")]
+    assert "has as many wires to A1 as to B1" in said(d, "ambiguous-assembly") and d.prebuilt_wires() == ["W7", "W5"]
+    doc["wires"].append(doc["wires"].pop(0))
+    doc["wires"].append(doc["wires"].pop(0))                     # W5 and W7 last, as the message says
+    assert Design(doc).prebuilt_wires() == ["W1", "W2", "W3", "W4"]
+
+
+def test_a_joint_between_an_assembly_and_a_wire_is_made_here():
+    doc = assemblies()
+    doc["splices"] = [{"id": "IN", "at": "A1"}, {"id": "OUT", "at": "A2"}]
+    doc["wires"] = [{"id": "W1", "from": "A1.1", "to": "A2.1"}, {"id": "W2", "from": "A1.2", "to": "IN"}, {"id": "W3", "from": "A1.3", "to": "IN"},
+                    {"id": "W4", "from": "A2.4", "to": "OUT"}, {"id": "W5", "from": "OUT", "to": "J.1", "awg": 24, "color": "RD"}]
+    d = Design(doc)
+    assert [r["refs"] for r in d.bom() if r["kind"] == "splice"] == [["OUT"]]
+    assert d.prebuilt_wires() == ["W1", "W2", "W3", "W4"]
+
+
 # ---- the smaller ones -----------------------------------------------------------------------------
 def plugs(**style):
     return Design({"kabelschau": 2, "styles": [dict({"id": "s", "model": "Plug", "maker": "Acme", "pincount": 3}, **style)],
@@ -243,6 +363,18 @@ def plugs(**style):
                    "topology": {"segments": [{"id": "S1", "between": ["A", "B"], "length_mm": 100}]},
                    "wires": [{"id": "W1", "from": "A.1", "to": "B.1", "awg": 24, "color": "RD"},
                              {"id": "W2", "from": "A.2", "to": "B.2", "awg": 18, "color": "RD", "from_terminal": "T-BIG"}]})
+
+
+def test_the_totals_of_an_assembly_of_projects_leave_out_what_is_not_cut():
+    doc = load(MOVE.read_text(encoding="utf-8"))
+    parts = split_networks(doc)
+    networks = summarize(parts)["networks"]
+    whole = Design(doc)
+    cut = sum(r["cut_mm"] or 0 for r in whole.cut_list() if r["wire"] not in whole.prebuilt_wires())
+    assert sum(n["known_mm"] for n in networks) == pytest.approx(cut)
+    assert sum(n["wires"] for n in networks) == len(whole.wires)
+    diff = compare(doc, parts)
+    assert diff["before_mm"] == pytest.approx(cut) == diff["after_mm"]
 
 
 # ---- the drawing -----------------------------------------------------------------------------------

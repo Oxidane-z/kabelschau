@@ -67,7 +67,15 @@ its own `exit` (the side of the picture the cable leaves), and a connector using
 **What to order.** A style may carry `maker` and `part` (the manufacturer's part number), `terminal`,
 `seal`, `plug` and `mates`, and `prebuilt: true` if it only comes as a finished cable assembly. The
 bill of materials counts one terminal and one seal for every pin that holds a wire and one
-`plug` for every numbered pin that holds none. A cable described in `cables` may carry a `part` too.
+`plug` for every numbered pin that holds none.
+A cable described in `cables` may carry a `part` too.
+
+**Finished assemblies.** Two connectors of a `prebuilt` style, or of two with the same `maker` and
+`part`, are the ends of one bought assembly when wires join them; where there are more of them, those
+with the most wires between them are paired first (`ambiguous-assembly`, a warning, where the count
+does not tell). The wires between its two ends (straight, or
+through splices at them) come with it: they are not bought or cut, and need no size or colour. A
+wire from one assembly to another is made here like any other.
 
 **Terminals by gauge.** Where a housing takes different crimp terminals for different wire, list them:
 
@@ -189,8 +197,9 @@ it is cut, and a wire's own `extra_mm` adds to that wire only (a service loop, s
 | **Length** | The sum of `length_mm` along the route. Unknown if any segment on it has no length. |
 | **Nets** | The groups of pins joined by wires and splices, named after the wires' `signal`. |
 | **Segment load** | Which wires run through each segment. |
-| **Cut list** | One row per wire: ends, colour, gauge, routed length, cut length, route, and the terminal at each end. |
-| **Wire ends** | `kabelschau ends`: one row per wire end with its pin or splice, terminal, seal, strip length and the other wires crimped into the same terminal. |
+| **Cut list** | One row per wire: ends, colour, gauge, routed length, cut length, route, and the terminal at each end. The drawing and the CSV leave out the wires inside a finished assembly (`report()["prebuilt_wires"]`), which are not cut. |
+| **Wire to cut** | The loose wire by gauge and colour, as the bill of materials buys it: no core of a cable in `cables`, which is cut with its cable (the drawing's CABLES table), and no wire inside a finished assembly. |
+| **Wire ends** | `kabelschau ends`: one row per end of a wire made here with its pin or splice, terminal, seal, strip length and the other wires crimped into the same terminal. |
 | **Bundle diameter** | Per segment, estimated from the wires' AWG (typical insulated diameters, packed), and the minimum bend radius that follows from it: 6 diameters. A rule of thumb, not a measurement. |
 | **Coverings, cables** | The length of each covering, and of each cable (its longest core), to order. |
 | **Bill of materials** | `kabelschau bom`: connectors by model, terminals, seals and cavity plugs, loose wire by gauge and colour and cable by part number, or by type and spec (both as cut), coverings, splices and `parts`. The cores of a described cable are not counted again as loose wire. |
@@ -253,7 +262,8 @@ assembly IDs. The editor detaches duplicates so they cannot silently increase th
 
 Summaries use only the child designs. They recalculate routes and allowances within each
 network, then concatenate the cut lists with a leading `network` column. Unknown cut lengths
-stay blank and are counted separately. Missing projects prevent full export. Duplicate or
+stay blank and are counted separately; wires inside a finished assembly are in neither the CSV nor
+the totals. Missing projects prevent full export. Duplicate or
 mixed assembly members are rejected. The original whole file is unchanged by child edits.
 
 `kabelschau summary networks --against whole.yaml` compares the projects with the design they were

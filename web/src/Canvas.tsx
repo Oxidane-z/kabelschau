@@ -20,13 +20,15 @@ export type { Target, Tool, View } from './canvas/types'
 export function Canvas(props: CanvasProps) {
   const { unscaled, doc, report, loading, sel, multi, tool, panKey, showPins, focus, mates, view } = props
   const svg = useRef<SVGSVGElement>(null)
-  const { bodies, folds, curves, blocked, lengths, ways, wirePaths, bridges, labelMarks, mateLines, wiresAt, shieldsAt, matedAt } = useDrawing(doc, report, loading)
+  const { bodies, folds, curves, blocked, rooms, lengths, ways, wirePaths, bridges, labelMarks, mateLines, wiresAt, shieldsAt, matedAt } = useDrawing(doc, report, loading)
   const { drag, over, preview, on } = usePointer({ ...props, svg, bodies, curves })
   const hot = useMemo(() => litBy(doc, report, wiresAt, sel, focus, mates), [sel, focus, mates, doc.wires, wiresAt, report])
   const dim = hot.wires.size + hot.met.size > 0
   const tables = useMemo(() => placeTables(doc, curves, showPins, id => !!sel && ((sel.kind === 'connector' && sel.id === id) || (sel.kind === 'pin' && pinConnector(sel.id) === id)),
     view, svg.current?.clientWidth ?? 0, svg.current?.clientHeight ?? 0), [doc, curves, showPins, sel, view])
 
+  // letters are set smaller only where they are larger than at 100 %, so below that a zoom step changes no text
+  const zoom = Math.max(1, view.k)
   const { nodes, segments } = doc.topology, loads = report?.segment_load
   /** Where the line of a wire or a run being drawn ends: on what it would join, or at the pointer. */
   const rubberEnd = (): Pos => {
@@ -48,7 +50,7 @@ export function Canvas(props: CanvasProps) {
       <rect width="100%" height="100%" fill="url(#grid)" />
       <g transform={`translate(${view.tx},${view.ty}) scale(${view.k})`}>
         <Sleeves {...{ segments, curves, folds, loads, sel, hot }} />
-        <Bodies {...{ doc, sel, multi, over }} />
+        <Bodies {...{ doc, rooms, zoom, sel, multi, over }} />
         <Wires paths={wirePaths} cables={doc.cables} {...{ sel, hot, dim }} />
         <Bridges bridges={bridges} cables={doc.cables} {...{ sel, hot, dim }} />
         <Labels marks={labelMarks} {...{ sel, hot }} />
@@ -57,7 +59,7 @@ export function Canvas(props: CanvasProps) {
         <Nodes {...{ nodes, sel, multi, over }} />
         <Mates lines={mateLines} {...{ hot, dim }} />
         <Pins radius={ways.radius} {...{ doc, wiresAt, shieldsAt, matedAt, sel, hot, over }} />
-        <PinTables places={tables} {...{ doc, wiresAt, shieldsAt, matedAt, sel, hot, over }} />
+        <PinTables places={tables} {...{ zoom, doc, wiresAt, shieldsAt, matedAt, sel, hot, over }} />
         <Splices {...{ doc, sel, hot, over }} />
         <LooseEnds {...{ doc, sel, hot, over }} />
 

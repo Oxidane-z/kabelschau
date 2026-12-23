@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { beforeAll, describe, expect, it } from 'vitest'
 import * as D from '../src/doc'
 import type { View } from '../src/Canvas'
+import { mono, sans } from '../src/canvas/cut'
 import { load } from '../src/yamlRead'
 import { type FakeElement, fire, openPage } from './dom'
 import { type TestEngine, startEngine } from './engine'
@@ -144,5 +145,83 @@ describe('the pointer', () => {
     const { tx, ty, k } = s.now.view
     expect(k).toBeCloseTo(1.1)
     expect([(230 - tx) / k, (180 - ty) / k].map(Math.round)).toEqual([200, 200])
+  })
+})
+
+describe('texts with no room for all of them', () => {
+  const LONG = 'N-type jack, straight, bulkhead, IP67, crimp, RG142/RG223/RG400', HDRM = 'HDRM solar panel DEDRA X+'
+  /** Connectors in a row, `apart` from each other, with these names. */
+  const row = (names: string[], apart: number, more: object = {}) => D.normalize({
+    connectors: names.map((label, i) => ({ id: `J${i + 1}`, label, pincount: 3, pos: [i * apart, 0], exit: 'right' })), styles: [], topology: { nodes: [], segments: [] }, splices: [], wires: [], ...more,
+  } as unknown as D.Doc)
+  const name = (s: ReturnType<typeof open>, id: string) => s.el.querySelector(`${conn(id)} .conn-tag`).childNodes[1].textContent as string
+  const title = (s: ReturnType<typeof open>, on: string) => s.el.querySelector(on).childNodes.find((n: FakeElement) => n.nodeName === 'title')?.textContent as string | undefined
+  const zoom = (k: number) => ({ view: { tx: 0, ty: 0, k } })
+
+  it('a name is cut at a word with a sign, and is there in full under the pointer', () => {
+    const s = open(row([LONG, 'Fan', LONG], 60))
+    expect(name(s, 'J1')).toBe('N-type jack, straight …')
+    expect(title(s, conn('J1'))).toBe(`J1 ${LONG}`)
+    expect([name(s, 'J2'), title(s, conn('J2'))]).toEqual(['Fan', undefined])
+    const under = (id: string) => s.el.querySelector(`${conn(id)} .conn-tag`).style.pointerEvents
+    expect([under('J1'), under('J2')]).toEqual(['auto', undefined])
+  })
+  it('goes on as far as there is room beside it', () => {
+    const near = open(row(['A', HDRM, 'B'], 60)), far = open(row(['A', HDRM, 'B'], 240))
+    expect(name(near, 'J2')).toMatch(/…$/)
+    expect(name(far, 'J2')).toBe(HDRM)
+    expect(title(far, conn('J2'))).toBeUndefined()
+    const runs = far.now.doc
+    far.put({ doc: { ...runs, topology: { nodes: [{ id: 'N1', pos: [300, -300] }, { id: 'N2', pos: [300, 300] }], segments: [{ id: 'S1', between: ['N1', 'N2'] }] } } as D.Doc })
+    expect(name(far, 'J2'), 'a run in the way').toMatch(/…$/)
+  })
+  it('goes on where the canvas is empty, but not out of a wide drawing', () => {
+    expect(name(open(row([LONG], 0)), 'J1')).toBe(LONG)
+    const s = open(row([LONG, LONG, 'A', LONG], 1000))
+    expect(['J1', 'J2', 'J4'].map(id => name(s, id))).toEqual(['N-type jack, straight …', LONG, 'N-type jack, straight …'])
+  })
+  it('a connector with no name has only its id', () => {
+    const s = open(row([''], 0), { showPins: true })
+    expect(s.el.querySelector(`${conn('J1')} .conn-tag`).textContent).toBe('J1')
+    expect(s.el.querySelector('.panel-title').textContent).toBe('J1')
+  })
+  it('two long names beside each other do not meet', () => {
+    const s = open(row([LONG, LONG, LONG, LONG], 300)), at = (id: string) => Number(s.el.querySelector(`${conn(id)} .conn-tag`).getAttribute('x'))
+    const half = (id: string) => (sans(name(s, id)) * 13 + mono(id) * 12 + 6) / 2
+    expect(name(s, 'J2').length).toBeGreaterThan(22)
+    expect(at('J2') + half('J2')).toBeLessThan(at('J3') - half('J3'))
+  })
+  it('never shows less than the 22 letters it always had', () => {
+    const s = open(row(['MOLEX PICO-LOCK 504050', 'WWWWWWWWWWWWWWWWWWWWWW'], 50))
+    expect([name(s, 'J1'), name(s, 'J2')]).toEqual(['MOLEX PICO-LOCK 504050', 'WWWWWWWWWWWWWWWWWWWWWW'])
+  })
+  it('more of it is there zoomed in, in letters no smaller than at 100 %', () => {
+    const s = open(row([LONG, 'Fan', LONG], 60))
+    const seen = [0.4, 1, 1.35, 2, 3].map(k => { s.put(zoom(k)); return name(s, 'J1') })
+    expect(seen[0]).toBe(seen[1])
+    expect(seen.slice(1)).toEqual(['N-type jack, straight …', 'N-type jack, straight …', 'N-type jack, straight, bulkhead, IP67, crimp …', LONG])
+    const size = (id: string) => (s.el.querySelector(`${conn(id)} .conn-tag`).childNodes[1] as FakeElement).style.fontSize as string | undefined
+    expect(parseFloat(size('J1')!) * 3).toBeGreaterThanOrEqual(1)
+    expect(size('J2')).toBeFalsy()
+    s.put(zoom(1.35))
+    expect(size('J1'), 'no smaller letters where they show no more').toBeFalsy()
+  })
+  it('in a pin table: the signal, where the wires go, and the name', () => {
+    const wires = [{ id: 'W1', from: 'J1.1', to: 'J2.1', signal: 'MOTOR_TEMP_SENSE_POSITIVE' }, { id: 'W2', from: 'J1.2', to: 'J2.2' }, { id: 'W3', from: 'J1.2', to: 'J2.3' }, { id: 'W4', from: 'J1.3', to: 'J2.3', signal: 'GND' }]
+    const s = open(row([LONG, 'Fan'], 900, { wires }), { showPins: true, ...zoom(1) })
+    const cell = (key: string, what: string) => s.el.querySelector(`g.pin[data-pin="${key}"] .pin-${what}`).textContent as string
+    expect(s.el.querySelector('.panel-title').textContent).toMatch(/^J1N-type jack.*…$/)
+    expect(s.el.querySelector('.panel-bg').textContent).toBe(`J1 ${LONG}`)
+    expect(cell('J1.1', 'sig')).toBe('MOTOR_TEMP_…')
+    expect(cell('J1.1', 'peer')).toBe('J2.1')
+    expect(title(s, 'g.pin[data-pin="J1.1"]')).toBe('MOTOR_TEMP_SENSE_POSITIVE · J2.1')
+    expect([cell('J1.2', 'peer'), title(s, 'g.pin[data-pin="J1.2"]')]).toEqual(['J2.2 J2.3', undefined])
+    expect([cell('J1.3', 'sig'), cell('J1.3', 'peer')]).toEqual(['GND', 'J2.3'])
+    // a pin so full of wires that nothing else has room there says so, and no more
+    const full = open(row([LONG, 'Fan'], 900, { wires: Array.from({ length: 14 }, (_, i) => ({ id: `W${i}`, from: 'J1.1', to: `J2.${i % 3 + 1}` })) }), { showPins: true, ...zoom(1) })
+    expect(['sig', 'peer'].map(x => full.el.querySelector(`g.pin[data-pin="J1.1"] .pin-${x}`).textContent)).toEqual(['', '…'])
+    s.put(zoom(2.5))
+    expect(cell('J1.1', 'sig')).toBe('MOTOR_TEMP_SENSE_POSITIVE')
+    expect(title(s, 'g.pin[data-pin="J1.1"]')).toBeUndefined()
   })
 })

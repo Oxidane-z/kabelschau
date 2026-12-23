@@ -8,6 +8,7 @@ import { LANE, crossings, distances, sleeveHits } from '../routing'
 import { foldsOf, pinWays } from './lines'
 import { wiresByPin } from './lit'
 import { labelMarksOf, mateLinesOf } from './marks'
+import { nameRooms } from './names'
 import { bridgesOf, layWires } from './wireLines'
 
 export function useDrawing(doc: Doc, report: Report | null, loading: boolean) {
@@ -33,6 +34,7 @@ export function useDrawing(doc: Doc, report: Report | null, loading: boolean) {
   const blocked = useMemo(() => new Set([...curves].filter(([id, path]) =>
     path && sleeveHits(path, Math.max(0, ((report?.segment_load[id]?.length ?? 0) - 1) * LANE / 2), bodies)
   ).map(([id]) => id)), [curves, bodies, load])
+  const rooms = useMemo(() => nameRooms(shape, bodies, curves), [shape, bodies, curves])
   const lengths = useMemo(() => new Map([...curves].map(([sid, path]) => [sid, path && distances(path)])), [curves])
   const lanes = useMemo(() => (plan ? laneOrder(shape, plan, curves) : new Map<string, Lanes>()), [shape, plan, curves])
 
@@ -44,5 +46,5 @@ export function useDrawing(doc: Doc, report: Report | null, loading: boolean) {
   const bridges = useMemo(() => bridgesOf(plan, crossed, { curves, lengths }, wirePaths), [plan, crossed, curves, lengths, wirePaths])
   const labelMarks = useMemo(() => labelMarksOf(doc, report, curves, wirePaths), [doc, report, curves, wirePaths])
 
-  return { bodies, folds, curves, blocked, lengths, ways, wirePaths, bridges, labelMarks, mateLines, wiresAt, shieldsAt, matedAt }
+  return { bodies, folds, curves, blocked, rooms, lengths, ways, wirePaths, bridges, labelMarks, mateLines, wiresAt, shieldsAt, matedAt }
 }

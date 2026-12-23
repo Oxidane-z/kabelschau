@@ -1,0 +1,28 @@
+# Two finished cable assemblies of one model, A1 to A2 and B1 to B2, joined by a wire made here (W5) and
+# with another that goes on to a plain connector (W6). Used by tests/test_manufacture.py and
+# web/e2e/finished-cable.e2e.ts: W1 to W4 come inside the assemblies and are not cut, W5 and W6 are.
+kabelschau: 2
+name: Finished cable
+styles:
+  - { id: arc, model: Finished cable, maker: Samtec, part: ARC6-08-12.0-LU-LU-3-1, pincount: 4, prebuilt: true }
+connectors:
+  - { id: A1, style: arc, pos: [0, 0], exit: right }
+  - { id: A2, style: arc, pos: [400, 0], exit: left }
+  - { id: B1, style: arc, pos: [400, 260], exit: left }
+  - { id: B2, style: arc, pos: [0, 260], exit: right }
+  - { id: J, pincount: 1, pos: [-300, 260], exit: right }
+topology:
+  nodes: []
+  segments:
+    - { id: S1, between: [A1, A2], length_mm: 300 }
+    - { id: S0, between: [A2, B1], length_mm: 70 }
+    - { id: S2, between: [B1, B2], length_mm: 300 }
+    - { id: S3, between: [B2, J], length_mm: 40 }
+splices: []
+wires:
+  - { id: W5, from: A2.4, to: B1.4, awg: 24, color: RD }
+  - { id: W1, from: A1.1, to: A2.1 }
+  - { id: W2, from: A1.2, to: A2.2 }
+  - { id: W3, from: B1.1, to: B2.1 }
+  - { id: W4, from: B1.2, to: B2.2 }
+  - { id: W6, from: B2.4, to: J.1, awg: 24, color: BK }

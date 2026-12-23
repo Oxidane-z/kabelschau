@@ -611,11 +611,13 @@ export function Bottom({ doc, report, setSel, engine, stale, commit, focus = nul
         ? <p className="muted pad">No problems found.</p>
         : <ul className="issues">{issues.map((i, n) => (
           <li key={n} className={i.level} onClick={() => {
-            // a finding of a rule: every wire and mate on its path, lit in the harness; anything else: what it is about
+            // a finding of a rule: every wire and mate on its path, lit in the harness; anything else, or what one run
+            // or one wire lacks: what it is about, where it is given (of a bend, the segment, where the radius is)
             // (one about the names on a net has no path: the whole net, its mates too)
-            // (of a bend, it is about the segment, where the radius is entered)
             const wires = i.wires ?? [], mates = i.path ? i.path.mates ?? [] : report?.system?.nets.find(n => n.name === i.net)?.mates ?? []
-            if (i.rule && wires.length + mates.length && light && !i.rule.startsWith('bend-')) light(`${i.rule} on ${(wires.length ? wires : mates).join(', ')}`, `finding:${i.fingerprint}`, wires, mates)
+            const lacks = i.rule === 'no-length' || i.rule?.startsWith('bend-') || (i.rule === 'incomplete-wire' && wires.length === 1)
+            const lit = wires.length ? wires : mates
+            if (i.rule && lit.length && light && !lacks) light(`${i.rule} on ${lit.length > 8 ? `${lit.length} wires` : lit.join(', ')}`, `finding:${i.fingerprint}`, wires, mates)
             else setSel(locate(doc, i.where))
           }}>
             <b>{i.level}</b>{i.where && <code>{i.where}</code>}{i.rule && i.severity && <code className="rule" title="The rule that found it">{i.rule}</code>}
@@ -641,13 +643,13 @@ export function Bottom({ doc, report, setSel, engine, stale, commit, focus = nul
             <td><span className="chip-lg" style={{ background: wireCss(r.color) }} /> {r.color}</td>
             <td>{r.gauge}</td><td>{r.from}</td><td>{r.to}</td>
             <td className={r.length_mm == null ? 'warn' : ''}>{r.length_mm == null ? 'unknown' : r.length_mm + ' mm'}</td>
-            <td>{r.cut_mm == null ? '' : r.cut_mm + ' mm'}</td>
+            <td>{report.prebuilt_wires?.includes(r.wire) ? 'in a finished cable' : r.cut_mm == null ? '' : r.cut_mm + ' mm'}</td>
             <td>{r.route}</td>
           </tr>))}</tbody>
       </table>
     )
   } else if (tab === 'ends') {
-    body = !report.ends.some(r => r.terminal || r.strip_mm != null || r.kind === 'loose')
+    body = !report.ends.some(r => r.terminal || r.seal || r.strip_mm != null || r.kind === 'loose')
       ? <p className="muted pad">No terminals yet. Open Manage… in the parts panel and list the crimp terminals each connector model takes, with the wire gauges they are for. Every wire end then shows its terminal and strip length here.</p>
       : (
       <table>

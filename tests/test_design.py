@@ -226,7 +226,7 @@ def test_report_is_json_serialisable():
     rep = json.loads(json.dumps(Design.load(DEMO).report()))
     assert rep["routes"]["W5"] == ["S3", "S4"] and rep["issues"] == []
     assert sorted(rep) == ["bom", "cables", "calculations", "coverings", "cut_list", "cut_summary", "double_crimps", "ends",
-                           "issues", "labels", "nets", "release", "routes", "segment_load", "segments", "system", "test_table"]
+                           "issues", "labels", "nets", "prebuilt_wires", "release", "routes", "segment_load", "segments", "system", "test_table"]
     assert rep["release"]["formal"] is True
 
 
@@ -442,11 +442,14 @@ def test_one_terminal_for_the_whole_style_still_works_and_prebuilt_ends_are_left
     from kabelschau.drawing import draw
     assert "WIRE ENDS" in draw(d) and "WIRE ENDS" not in draw(Design.load(DEMO))
     path = tmp_path / "d.yaml"
-    path.write_text(yaml.safe_dump(_ends_doc()), encoding="utf-8")
+    doc = _ends_doc()
+    for w in doc["wires"]:
+        w["color"] = "BK"                      # without a colour it is not ready to be made
+    path.write_text(yaml.safe_dump(doc), encoding="utf-8")
     assert main(["ends", str(path)]) == 0
     out = capsys.readouterr().out.splitlines()
     assert out[0] == "wire,end,at,signal,color,awg,mm2,terminal,seal,strip_mm,shared,kind,finish,goes_to"
-    assert out[1] == "W1,from,A.1,,,28,,T-FINE,,1.5,,pin,,"
+    assert out[1] == "W1,from,A.1,,BK,28,,T-FINE,,1.5,,pin,,"
 
 
 def _label_doc(labels):
@@ -563,10 +566,12 @@ def test_a_wire_that_cannot_be_bought_and_a_misspelt_field_are_reported():
     # a field of the user's own, nothing like a known one, is left alone; so is a pre-built cable's wire
     assert not any("torque" in i.message or "my_own_note" in i.message or "x-note" in i.message for i in d.issues)
     pre = Design({"kabelschau": 2, "styles": [{"id": "st", "prebuilt": True, "pincount": 1}],
-                  "connectors": [{"id": "A", "style": "st"}, {"id": "B", "pincount": 1}],
-                  "topology": {"segments": [{"id": "S", "between": ["A", "B"], "length_mm": 50}]},
-                  "wires": [{"id": "W", "from": "A.1", "to": "B.1"}]})
-    assert "incomplete-wire" not in [i.code for i in pre.issues]
+                  "connectors": [{"id": "A", "style": "st"}, {"id": "B", "style": "st"}, {"id": "C", "pincount": 1}],
+                  "topology": {"segments": [{"id": "S", "between": ["A", "B"], "length_mm": 50},
+                                            {"id": "T", "between": ["B", "C"], "length_mm": 50}]},
+                  "wires": [{"id": "W", "from": "A.1", "to": "B.1"}, {"id": "X", "from": "B.1", "to": "C.1"}]})
+    # W is inside the assembly; X, from its end to a connector of our own, the bill of materials lists as wire to buy
+    assert [i.item["wires"] for i in pre.issues if i.code == "incomplete-wire"] == [["X"]]
 
 
 def test_a_wire_size_in_mm2_is_kept_as_mm2_and_cores_are_one_wire_each():

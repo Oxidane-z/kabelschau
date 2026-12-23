@@ -28,7 +28,7 @@ one ``maker`` and ``part`` that give different ones contradict each other (``cab
 """
 from __future__ import annotations
 
-from . import rules
+from . import names, rules
 
 FIGURES = {"ohm_per_m": "ohm per metre", "g_per_m": "grams per metre", "od_mm": "mm", "min_bend_mm": "mm"}
 UNITS = {"loop_ohm": "ohm", "ohm": "ohm", "drop_v": "V", "loss_w": "W", "amps": "A", "ohm_per_m": "ohm/m", "length_mm": "mm",
@@ -40,8 +40,8 @@ CURRENT = ("supply", "return")
 
 
 def _number(v, zero: bool = False):
-    """A number above 0 (or from 0), or None. A number too large to be one (1e999) is not one."""
-    if isinstance(v, bool) or not isinstance(v, (int, float)) or not v < float("inf"):
+    """A number above 0 (or from 0), or None. One too large for the sums (1e999) is not one."""
+    if isinstance(v, bool) or not isinstance(v, (int, float)) or not v <= 1e300:
         return None
     return float(v) if v > 0 or (zero and v == 0) else None
 
@@ -55,7 +55,7 @@ def _tidy(v):
 
 
 def _join(words) -> str:
-    return rules._join(list(words))
+    return names.join(list(words))
 
 
 def _need(what: str, of, message: str) -> dict:

@@ -19,7 +19,10 @@ def split_networks(doc: dict) -> list[dict]:
             raise ValueError("Cannot split shared endpoint %s across system networks." % key)
 
     groups = {}
-    for s in doc["topology"]["segments"]:
+    # an id by position is another one in a part with fewer segments: written out, so that via, cable
+    # and labels name the same segment there
+    for raw, seg in zip(doc["topology"]["segments"], design.segments):
+        s = dict(raw, id=seg["id"])
         network = str(s.get("network") or "").strip()
         if not network:
             raise ValueError("Missing system network. Reconvert the original cable list.")
@@ -157,10 +160,12 @@ def summarize(docs: list[dict]) -> dict:
             raise ValueError("%s: %s" % (name, d.faults[0]))
         cuts = d.cut_list()
         release = d.release()
+        inside = d.prebuilt_wires()             # not cut: they come with a finished cable assembly
+        made = [r["cut_mm"] for r in cuts if r["wire"] not in inside]
         rows[name] = dict(network=name, name=d.name, connectors=len(d.connectors),
                           segments=len(d.segments), wires=len(cuts),
-                          known_mm=round(sum(r["cut_mm"] or 0 for r in cuts), 4),
-                          unknown=sum(r["cut_mm"] is None for r in cuts), cuts=cuts,
+                          known_mm=round(sum(mm or 0 for mm in made), 4),
+                          unknown=sum(mm is None for mm in made), cuts=cuts, prebuilt_wires=inside,
                           release={k: release[k] for k in ("formal", "summary", "message")})
     networks = [rows[n] for n in sorted(rows)]
     return dict(name=meta["name"], networks=networks, missing=sorted(expected - rows.keys()),
@@ -212,7 +217,8 @@ def compare(original: dict, docs: list[dict]) -> dict:
         for node in s["between"]:
             owner.setdefault(node, str(s.get("network") or ""))
     present = {n["network"] for n in report["networks"]}
-    before = {}
+    before, inside = {}, {(n["network"], w) for n in report["networks"] for w in n["prebuilt_wires"]}
+    came = set(before_design.prebuilt_wires())
     for wire, row in zip(before_design.wires, before_design.cut_list()):
         network = owner.get(wire["_from"]["node"], "")
         if network in present:
@@ -223,9 +229,9 @@ def compare(original: dict, docs: list[dict]) -> dict:
     changes = [dict({"network": key[0], "wire": key[1]}, **row)
                for key, row in changed_rows(before, after, sorted(before.keys() | after.keys()))]
 
-    def total(rows):
-        return round(sum(r["cut_mm"] or 0 for r in rows), 4)
+    def total(rows, not_cut):
+        return round(sum(r["cut_mm"] or 0 for key, r in rows.items() if not not_cut(key)), 4)
 
     return dict(name=report["name"], missing=report["missing"], changes=changes,
-                before_mm=total(before.values()), after_mm=total(after.values()),
+                before_mm=total(before, lambda k: k[1] in came), after_mm=total(after, lambda k: k in inside),
                 wires_before=len(before), wires_after=len(after))

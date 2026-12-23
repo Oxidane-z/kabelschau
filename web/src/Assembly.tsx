@@ -4,7 +4,7 @@ export interface Summary {
   name: string
   missing: string[]
   networks: { network: string; name: string; connectors: number; segments: number; wires: number
-    known_mm: number; unknown: number; cuts: CutRow[] }[]
+    known_mm: number; unknown: number; cuts: CutRow[]; prebuilt_wires?: string[] }[]
   /** What the projects changed against the design they were split from, when that is still here. */
   diff?: Diff
   /** whether every project may be made (Design.release), and if not, what stands in the way */

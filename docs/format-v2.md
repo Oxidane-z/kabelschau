@@ -69,7 +69,15 @@ its own `exit` (the side of the picture the cable leaves), and a connector using
 **What to order.** A style may carry `maker` and `part` (the manufacturer's part number), `terminal`,
 `seal`, `plug` and `mates`, and `prebuilt: true` if it only comes as a finished cable assembly. The
 bill of materials counts one terminal and one seal for every pin that holds a wire and one
-`plug` for every numbered pin that holds none. A cable described in `cables` may carry a `part` too.
+`plug` for every numbered pin that holds none. A `seal` is counted whether or not a terminal is given.
+A cable described in `cables` may carry a `part` too.
+
+**Finished assemblies.** Two connectors of a `prebuilt` style, or of two with the same `maker` and
+`part`, are the ends of one bought assembly when wires join them; where there are more of them, those
+with the most wires between them are paired first (`ambiguous-assembly`, a warning, where the count
+does not tell). The wires between its two ends (straight, or
+through splices at them) come with it: they are not bought or cut, and need no size or colour. A
+wire from one assembly to another is made here like any other.
 
 **Terminals by gauge.** Where a housing takes different crimp terminals for different wire, list them:
 
@@ -142,7 +150,9 @@ Segment and wire ids are optional (`S1`, `S2`, … and `W1`, `W2`, … by positi
 describe. A node is usually a branch point but may sit mid-run, for example to place a splice or
 split a segment into two lengths. A wire takes the **shortest** path between its ends (by length,
 then by fewest segments), unless it has `via`: a list of node or segment ids it must pass, in
-order. It then takes the shortest path from each to the next.
+order. It then takes the shortest way that uses each in turn. A segment in `via` is run along once:
+the wire does not turn back over the one it was just asked to use unless there is no other way on, as
+for a stub. At a node in `via` it may turn round.
 
 **Wire ends** are `CONNECTOR.PIN`, a splice id or the id of a loose end. Pins are numbers or names (`J1.A1`). A numbered
 pin beyond the connector's `pincount` is an error. A number is a cavity however it is written:
@@ -192,8 +202,10 @@ in or out at one (see "Calculations"); no contact is counted there. A reader fro
 `loose_ends` reports `bad-endpoint` for each wire on one and refuses to make anything from the design, so
 the format's number is not raised for it.
 
-**Cables.** Wires with the same `cable` are the cores of one multi-core cable. An optional top-level
-`cables` list describes them: `{id: C1, type: "2-core 26 AWG", shield: true, twisted: true}`. The
+**Cables.** Wires with the same `cable` are the cores of one multi-core cable, which the top-level
+`cables` list describes: `{id: C1, type: "2-core 26 AWG", shield: true, twisted: true}`. A `cable`
+may instead name a segment: these are loose wires, grouped by the run they were listed with, as a
+converted cable list has them. Any other name is an error (`unknown-cable`). The
 cores of a cable should all take the same route. A core may traverse the same chain of segments
 in reverse without triggering a split warning.
 
@@ -219,8 +231,9 @@ it is cut, and a wire's own `extra_mm` adds to that wire only (a service loop, s
 | **Length** | The sum of `length_mm` along the route. Unknown if any segment on it has no length. |
 | **Nets** | The groups of pins joined by wires and splices, named after the wires' `signal`. |
 | **Segment load** | Which wires run through each segment. |
-| **Cut list** | One row per wire: ends, colour, gauge, routed length, cut length, route, and the terminal at each end. |
-| **Wire ends** | `kabelschau ends`: one row per wire end with its pin, splice or loose end, terminal, seal, strip length, the other wires crimped into the same terminal, what the end is on (`kind`), and the `finish` and `goes_to` of a loose end. |
+| **Cut list** | One row per wire: ends, colour, gauge, routed length, cut length, route, and the terminal at each end. The drawing and the CSV leave out the wires inside a finished assembly (`report()["prebuilt_wires"]`), which are not cut. |
+| **Wire to cut** | The loose wire by gauge and colour, as the bill of materials buys it: no core of a cable in `cables`, which is cut with its cable (the drawing's CABLES table), and no wire inside a finished assembly. |
+| **Wire ends** | `kabelschau ends`: one row per end of a wire made here with its pin, splice or loose end, terminal, seal, strip length, the other wires crimped into the same terminal, what the end is on (`kind`), and the `finish` and `goes_to` of a loose end. |
 | **Bundle diameter** | Per segment, from the wires' and cables' `od_mm` where given, else estimated from the wires' AWG (typical insulated diameters, packed), and the minimum bend radius: the largest `min_bend_mm` given, or 6 diameters for what gives none. The estimates are a rule of thumb, not a measurement. |
 | **Calculations** | `report()["calculations"]` (`calc.py`): resistance, voltage drop and loss of each load, wire mass, and bundle diameters and bend radii, each with its sources and what is missing. In the editor: the Calculations tab. See "Calculations" below. |
 | **Coverings, cables** | The length of each covering, and of each cable (its longest core), to order. |
@@ -235,15 +248,19 @@ it is cut, and a wire's own `extra_mm` adds to that wire only (a service loop, s
 Errors (the affected wire or segment is dropped from the results): duplicate or malformed ids,
 unknown style, segment end or splice location; a wire end that is not a pin, splice or loose end; a
 loose end with an unknown finish, a strip length where nothing is bared, or two wires (`bad-loose-end`); a
-pin out of range; a wire with no route between its ends; a `via` that names nothing; an allowance
-that is not a number; a malformed terminal (`bad-terminal`); a label that names no segment or wire end, has no text, an
+pin out of range; a wire with no route between its ends; a `via` that names nothing; a `cable` that
+names neither a cable nor a run (`unknown-cable`); a `pincount` that is not a whole number from 1 (to
+10000), such as `4p` (`bad-pincount`); a wire made here whose cut length is 0 mm (`zero-cut`: give a jumper
+between two pins of one connector its `extra_mm`); an allowance that is not a number; a malformed terminal (`bad-terminal`); a label that names no segment or wire end, has no text, an
 unknown kind or an unknown word in braces (`bad-label`); a wire of a gauge none of its
-connector's listed terminals takes (`no-terminal-for-gauge`).
+connector's listed terminals takes (`no-terminal-for-gauge`). Where a reference names nothing but is
+nearly a name the design has, the message says which.
 
-Warnings: segment without a length; more than two wires on a pin; a splice joining fewer than two
-wires; a loose end no wire is on (`idle-loose-end`); a connector with no wires; a segment no wire runs
-through; one net carrying several signal
-names; a segment shorter than its bundle's minimum bend radius; a cable whose cores take different
+Warnings: a segment without a length (see [Ready to build](#ready-to-build)); a segment of 0 mm, or a wire of
+0 mm that is cut to the allowance alone (`zero-length`); more than two wires on a pin; a splice joining
+fewer than two wires; a loose end no wire is on (`idle-loose-end`); a connector with no wires; a segment no wire runs through; one net carrying signal
+names that differ (`signal-conflict`, see [What a net is given as](#what-a-net-is-given-as-and-whether-that-agrees));
+a segment shorter than its bundle's minimum bend radius; a cable whose cores take different
 routes; wires whose `cable` names a run joining their two ends but which are routed another way
 (`cable-off-run`, see below); a wire without `awg` on a connector with several terminals to choose
 from (`terminal-needs-gauge`); wires that together are more copper than their shared terminal's
@@ -257,7 +274,9 @@ where runs form a loop, or two runs join the same ends; give the wire a `via`.
 `kabelschau convert cables.yaml -o design.yaml` creates one segment per cable. Each conductor
 has both `cable: K1` and `via: [K1]` for a source cable named K1. This keeps its length even
 when another cable connects the same pair of connectors or a shorter path crosses other runs.
-Removing `via` restores shortest-path routing. The design is written as the editor saves it, one
+Removing `via` restores shortest-path routing. A shielded cable is also described in `cables`, with its
+`type`, `shield` and `twisted`, and is then bought and cut as a cable; the wires of any other stay
+loose wire. A wire's own `awg` or `gauge` is used before its cable's. The design is written as the editor saves it, one
 item a line, so a diff of a converted file reads like one of a file saved in the editor.
 
 For files converted before this change, `kabelschau check` warns `cable-off-run` for each affected
@@ -280,12 +299,14 @@ different networks blocks a split until the conflicting endpoint names are resol
 
 `convert --split-dir` writes independent v2 designs alongside the requested whole file.
 Each child carries `assembly` metadata with a shared `id`, assembly `name`, original `network`
-and expected `networks`. Keep that metadata when saving edits. Repeated splits receive separate
+and expected `networks`. Keep that metadata when saving edits. Segments without an `id` are given the one
+they have by position in the whole design, so that `via` and labels name the same segment. Repeated splits receive separate
 assembly IDs. The editor detaches duplicates so they cannot silently increase the totals.
 
 Summaries use only the child designs. They recalculate routes and allowances within each
 network, then concatenate the cut lists with a leading `network` column. Unknown cut lengths
-stay blank and are counted separately. Missing projects prevent full export. Duplicate or
+stay blank and are counted separately; wires inside a finished assembly are in neither the CSV nor
+the totals. Missing projects prevent full export. Duplicate or
 mixed assembly members are rejected. The original whole file is unchanged by child edits.
 
 `kabelschau summary networks --against whole.yaml` compares the projects with the design they were
@@ -358,59 +379,79 @@ else is bound to it.
 
 Errors: `missing-id` and `duplicate-id` for devices and interfaces; `bad-interface` (a pin with no
 number, listed twice, or pins that are not a list; a `dnp` that is not `true` or `false` for each
-file is only a warning, and is read as far as it can be); `bad-binding` (an interface or connector that
+file is only a warning, and is read as far as it can be; a pin's `nets` that is not a list);
+`bad-source` (warning: a `source` that is no mapping, or `sources` that is no list of them); `bad-binding` (an interface or connector that
 does not exist, an interface or connector bound twice, a board pin not on the interface, a harness
 pin bound to two board pins); `pin-out-of-range` (a harness pin the connector does not have).
-Warnings, for each wire end on a bound connector: `unbound-pin` (its pin meets no board pin),
-`nc-pin` (it meets a pin the board marks not connected), `board-conflict` (it meets a pin the
+Warnings, for each wire end on a bound connector: `nc-pin` (it meets a pin the board marks not
+connected), `board-conflict` (it meets a pin the
 board's files disagree about); `dnp-unwired`, for a bound connector the board does not fit, or whose
-files disagree on it, when no wire ends on it (with a wire, the checks below report it); and
+files disagree on it, when nothing is on it (with a wire or a mate, the checks below report it); and
 `format-version` when a file has devices or bindings but does not say `kabelschau: 3`.
 
 ### What a net is given as, and whether that agrees
 
-Names are hints. A net each of whose pins has a declared role (see
-[Electrical rules](#electrical-rules-what-each-pin-is-declared-as)) is judged by what is declared, and
-nothing in this section is reported on it. On any other net:
-
-Each net of the harness (the pins and splices its wires join) that meets a board pin is given names:
-by the board, the net of each board pin it meets as the interface recorded it, and by the harness,
-the `signal` of each of its wires. A board pin is found from a wire end along the binding of its
-connector: harness pin, board pin, the net recorded for that pin. Where the names are not all one
-name (a name is compared without KiCad's sheet path, so `/I2C_SDA` is `I2C_SDA`, without case, and
-without a leading `+`), the checks report it on the net's first wire:
+Each net of the harness (the pins and splices its wires and mates join) is given names: by the board,
+the net of each board pin it meets as the interface recorded it; by a connector's model, what it says a
+pin that meets no board pin is (`signals`, or the pin's name in `pins`, where that is a ground, a supply
+or a line of a bus); and by the harness, the `signal` of each of its wires. A board pin is found from a
+wire end along the binding of its connector: harness pin, board pin, the net recorded for that pin.
+Names are read whether or not a design has boards. Where two are not ordinarily one net, the checks
+report it on the net's first wire, or on its first pin where it is only mated:
 
 - `power-conflict` (error): one name is a ground and another a supply, or two are supplies with
   different voltages. The wiring has to be fixed.
-- `net-mismatch` (warning): the names differ in any other way (`+3V3` and `3.3V`, `I2C_SDA` and
-  `I2C_SCL`, `GND` and `AGND`), or a pin the net meets is on no net, marked not connected, or on nets
-  the board's files disagree on.
+- `net-mismatch` (warning): the names differ in another way that a person has to settle (`I2C_SDA` and
+  `I2C_SCL`, `CAN_H` and `SPI_CLK`; `+5V` and `VBUS`, which does not say its voltage), two pins are both
+  transmit lines, or both receive lines on a net where nothing transmits, or a pin the net meets is on
+  no net, marked not connected, or on nets the board's files disagree on.
+- `signal-conflict` (warning): only the signals of its wires differ, in the same sense.
+
+These ask no one: one name written two ways (without KiCad's sheet path, so `/I2C_SDA` is `I2C_SDA`,
+without case, and without a leading `+`); a ground and a ground (`GND` and `AGND`); supplies whose names
+give the same voltage (`+5V`, `5V0`, `EPS_5V`); a transmit line and a receive line (`TX` or `TXD` with
+`RX` or `RXD`; `MOSI` goes to `MOSI`); and names that differ only by a prefix that names the bus or a
+board of the design (`I2C_SDA` and `SDA`, but not `I2C1_SDA` and `I2C2_SDA`). `VBUS` is not taken to be 5 V:
+name it `VBUS_5V`, or declare its `volts`.
+
+Names are hints, but what is declared about the pins (see
+[Electrical rules](#electrical-rules-what-each-pin-is-declared-as)) lifts a conflict of theirs only where
+it refutes it: both pins are declared `ground`, or both `supply-out` or `supply-in` with `volts` that
+overlap. `passive`, `input` or another signal's role, or a supply without `volts`, leaves it. A pin
+declared a ground or a supply is judged as that against a pin with only a name.
+
+Where wires end on a pin of a bound connector that no board pin is bound to, and every board pin left over
+is one ground or one supply, that is what it can meet, and it is judged as that. Two connectors mated as
+a whole join no pins, but are reported on the first of them: `power-conflict` where a pin of one would join
+a ground and a supply whichever pin it met, `net-mismatch` where the pins of one number would not agree.
 
 Nothing about this is saved in the design: it is worked out from `devices`, `bindings` and `wires`
 each time the design is checked, so in the editor after every change, when a design is opened, and
 before anything is exported. Each finding lists the board pins of the net (device, interface,
 reference, pin, and the wires on it), each name and where it came from (the board pin and the
 board file and version it was read from, or the wire whose signal it is), and a fingerprint of
-exactly that: the rule, the wires, each board pin with its net, type and files, and each signal.
+exactly that: the rule, the wires (or the mates, with no wire), each board pin with its net, type and
+files, each signal, and whatever is declared about the pins.
 
-A name's role is read from the name and the board pin's type, and only from usual names:
+A name's role is read from the name and the board pin's type, and only from usual names, word by word:
 
 | Role | Names |
 | --- | --- |
-| ground | `GND`, `GNDA`, `GNDD`, `GNDPWR`, `GNDREF`, `AGND`, `DGND`, `PGND`, `SGND`, `VSS`, `VSSA`, `VSSD`, `0V` |
-| supply | a voltage, `+3V3`, `3.3V`, `+5V`, `-12V`, `1V8`, `+5VA`; or a rail, `VCC`, `VDD` (and `VCCA`, `VCCIO`, `VDDA`, `VDDIO` …), `VEE`, `VPP`, `VBAT`, `VBUS`, `VSYS`, `VIN`, `VMOT`, `+BATT` |
+| ground | `GND` with any letters round it (`AGND`, `PGND`, `GNDA`, `SIG_GND`), `VSS`, `RTN`, `RETURN`, `GROUND`, `0V`; whatever supply it is named after (`5V_GND`, `GND_5V`, `VBAT_RTN`), and the negative side of one (`BAT-`, `VBAT-`) |
+| supply | a voltage, `+3V3`, `3.3V`, `+5V`, `-12V`, `1V8`, `+5VA`; or a rail, `VCC`, `VDD` (and `VCCA`, `VCCIO`, `VDDA`, `VDDIO` …), `VEE`, `VPP`, `VBAT`, `VBUS`, `VSYS`, `VIN`, `VMOT`, `PWR`, `POWER`, `BAT+`, `+BATT`, `V+`; with other words round it (`EPS_5V`, `3V3_SENS`, `USB_5V`, `EPS_PWR`) |
 | other | any other name |
 | unknown | no net, a name KiCad made from a pin (`Net-(…)`, `unconnected-(…)`), a ground or supply name on a pin whose type is a signal (`input`, `output`, `bidirectional`, `tri_state`, `open_collector`, `open_emitter`), any other name on a `power_in` or `power_out` pin, a `no_connect` pin |
 
-A name may go on after `_` (`+3V3_SENSOR`, `VDD_1V8`, which gives the rail's voltage), but not with a
-word that makes it a signal about the rail: `EN`, `SENSE`, `FB`, `PG`, `REF`, `DET`, `RST` and the like
-(`+3V3_EN` and `GND_SENSE` are other). Two supplies are in conflict only when both names give a
-voltage and they differ; `+3V3` with `VCC` is a `net-mismatch`. A name the table does not list is
-never taken for power, so a power net with an unusual name is reported as a mismatch at most.
+A word that makes a name a signal about the rail, or at its level, makes it other: `EN`, `SENSE`, `GOOD`,
+`PG`, `FB`, `REF`, `DET`, `RST`, `ADC`, `SDA` and the like (`5V_EN`, `PWR_GOOD`, `VIN_SENSE`, `LOW_BAT`,
+`SDA_3V3`, `GND_SENSE`). A rail's voltage is the one its name gives (`VDD_1V8`, `VBUS_5V`). Two supplies are in
+conflict only when both voltages are known and they differ; `+3V3` with `VCC` is a `net-mismatch`. A
+name the table does not list is never taken for power, so a power net with an unusual name is
+reported as a mismatch at most. The words are listed in `src/kabelschau/names.py`.
 
 ### What a board connector is now
 
-Three more checks look at each harness connector bound to a board connector, also worked out each
+More checks look at each harness connector bound to a board connector, also worked out each
 time and never saved:
 
 - `dnp-wired` (error): wires end on a harness connector whose board connector the board does not
@@ -422,20 +463,24 @@ time and never saved:
   no housing is chosen (a plain connector stands in), the housing has another number of pins, or its
   `mates` is empty or names nothing the board's part number or footprint has
   ([Which housing](compatibility.md#kicad)). Reported on the connector.
+- `unbound-pin` (warning): wires end on pins of the harness connector that no board pin is bound to, so
+  what they meet is not known. One finding for the connector, on the first of the wires.
+
+A mate on the connector counts as a wire on it does.
 
 Each finding lists the wires on the connector (or the pin), and its fingerprint covers exactly what it
 is about: for `dnp-wired` and `dnp-conflict`, the device, interface and connector, what each file says
 and the wires; for `pin-type-changed`, the pin, its function and type now and `was`, and the wires;
 for `mating-unverified`, the connector's housing (its model, maker, part number, `mates` and pin
 count, or the plain connector's), the board connector's part number, footprint and pins, and the
-binding. A different housing, part or footprint, or another binding, makes another finding, and a
+binding; for `unbound-pin`, the pins, the wires, the board's pins and the binding. A different housing, part or footprint, or another binding, makes another finding, and a
 confirmation of the old one is void. A reference renamed, or a board file read again, is not.
 
 ### Confirmations
 
 A `net-mismatch` may be right: a sensor that names its pins from its own side, or a rail named two
-ways on two boards; so may a pin's new type, a housing the library says nothing about, or a board's
-files that disagree on fitting. A person who has checked it says so, and the design keeps it:
+ways on two boards; so may a pin's new type, a housing the library says nothing about, a board's
+files that disagree on fitting, or a wire with no gauge that is cut to fit on the vehicle. A person who has checked it says so, and the design keeps it:
 
 ```yaml
 confirmations:
@@ -444,7 +489,7 @@ confirmations:
 
 A confirmation confirms exactly what was found: the finding with its `rule` and `fingerprint`. It
 holds only while the checks find exactly that again. Once the wiring, a board pin's net or type, a
-board's file or version, or a wire's signal changes, the finding has another fingerprint and the
+board's file or version, a wire's signal or what is declared about its pins changes, the finding has another fingerprint and the
 confirmation is void: `confirmation-void` (warning) says so, and the finding is reported again
 until it is confirmed again or fixed. A `power-conflict` or a `dnp-wired` cannot be confirmed: a
 confirmation of one is void, and the error stays. `by` and `why` are needed; a confirmation without them, a rule or a
@@ -462,9 +507,12 @@ and refuses `cannot-confirm`, `no-such-finding` and `bad-confirmation`.
 
 A design may be made when it has no error of its own (the checks above), no finding of a rule that
 blocks (`power-conflict`, `dnp-wired`, and the electrical rules marked block below), and no finding of
-a rule for review (`net-mismatch`, `dnp-conflict`, `pin-type-changed`, `mating-unverified`,
-`domain-mismatch`, `declared-vs-board`, `no-pull-up`, `pull-up-conflict`, `logic-high`, `logic-low`)
-left unconfirmed. A net with not enough data does not stop it:
+a rule for review (`net-mismatch`, `signal-conflict`, `dnp-conflict`, `pin-type-changed`,
+`mating-unverified`, `unbound-pin`, `domain-mismatch`, `declared-vs-board`,
+`no-pull-up`, `pull-up-conflict`, `logic-high`, `logic-low`, `bend-estimate`, and what is still to be given,
+`no-length` and `incomplete-wire`, see [Ready to build](#ready-to-build)) left unconfirmed. The MOVE-IIIa
+example is such a design: three of its runs have no length and eight coax wires no gauge or colour, so
+it gives no cut list until they are given or confirmed. A net with not enough data does not stop it:
 it is not verified, and `kabelschau check` and Problems say so. Until then, every manufacturing output
 refuses with the same
 sentence, from the engine (`Design.release()`: `{formal, blocking, review, confirmed, void, summary,
@@ -682,7 +730,7 @@ covered only for the rules that read them, so declaring one voids no confirmatio
 | `drive-conflict` | block | a push-pull output with another pin that drives the net: an output or bidirectional pin, push-pull or open-drain, a supply or a ground. Open-drain pins on one net are a legal bus |
 | `pair-polarity` | block | the P of a pair is joined to an N (the pair is matched by the half's `pair`, not by the net's name) |
 | `domain-mismatch` | review | two pins of different supply domains, or a pull-up to another domain than a pin's, where no voltages are declared to decide it |
-| `declared-vs-board` | review | what is declared about a pin is not what its board says: a pin KiCad marks `no_connect` declared otherwise, a ground or supply declared on a net whose name says the other, a supply's voltages that leave out its net name's voltage |
+| `declared-vs-board` | review | what is declared about a pin is not what its board says: a pin KiCad marks `no_connect` declared otherwise, a pin on a net named like a ground declared anything but `ground`, one on a net named like a supply declared anything but a supply (`passive` and `input` too), a supply's voltages that leave out its net name's voltage |
 | `no-pull-up` | review | only open-drain pins drive the net, every pin on it is declared, and none has a pull-up |
 | `pull-up-conflict` | review | two pull-ups to voltages that do not overlap, or to different domains |
 | `logic-high` | review | an output's high (`voh`, or on an open-drain net the lowest its pull-up pulls up to) is below the high another pin needs (`vih`) |
@@ -702,10 +750,12 @@ declared there holds this net back too, and its entry in `missing` names its `ne
 are the exception to "every rule": they are optional, so while no pin on the net declares one, the rule
 is named in `unchecked`, was not made, and does not hold the net back, and a net verified before they
 could be declared still is. Once one pin declares `voh` or `vih` (`vol` or `vil`), the net needs the
-others of that check. A finding about a board connector (`dnp-wired`, `dnp-conflict`,
-`pin-type-changed`, `mating-unverified`) counts on each net whose wires it names. Unknown is never
-shown as verified. The name rules (`power-conflict`,
-`net-mismatch`) run only on a net with a pin that has no role.
+others of that check.
+A finding about a board connector (`dnp-wired`, `dnp-conflict`,
+`pin-type-changed`, `mating-unverified`, `unbound-pin`) counts on each net whose wires it names or that
+has a pin of the connector. Unknown is never shown as verified. The name rules (`power-conflict`,
+`net-mismatch`) run on every net, whatever is declared on it; two pins the rules above block are not
+reported twice.
 
 In the editor, the System view's pin table of a board (or of a connector on no board) shows each pin's
 declaration and its net's verdict; picking a pin opens its fields, and each change is checked again at
@@ -900,8 +950,16 @@ A design with no problems should be one that can be cut and bought. So, besides 
   `shield: true`.
 - `cable-spec-conflict` (error): two cables with the same `maker` and `part` differ in cores, sizes,
   shield, twist or pair. A cable without `cores` may have more cores than the wires in it.
-- `incomplete-wire` (warning): a wire has no `awg` or `mm2`, or no `color`. Wires of a pre-built cable
-  assembly are left alone.
+- `no-length` (warning, for review): a segment that wires pass through has no `length_mm`. One finding for
+  the segment, with its wires; not where every wire is of a pre-built assembly whose cable has a part number.
+- `incomplete-wire` (warning, for review): wires have no `awg` or `mm2`, or no `color`. One finding, on the
+  first of them, for all the wires of a network that lack the same. Not missing are those of a wire inside a
+  pre-built cable assembly (from one of its ends to another), or of a cable's shield, and what the cable
+  gives its cores: both with a `part`, the gauge where its `type` names one (`2 x AWG 26`), the colour
+  by the number of the `core`.
+
+  Until they are given, or a person confirms one with a reason ("cut to fit on the vehicle"), the design
+  gives no cut list: see [Ready to be made](#ready-to-be-made).
 - `unknown-color` (warning): `color` is neither a hex colour nor known codes (`RD`, or `RD/WH`
   for a stripe).
 - `unknown-key` (warning): a field that is nearly the name of a known one, such as `colour` or

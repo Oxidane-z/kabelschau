@@ -11,7 +11,7 @@ from kabelschau.cli import main
 from kabelschau.design import Design
 from kabelschau.kicad import apply_update, compare
 from kabelschau.writer import dump
-from test_kicad import LIBRARY, board, harness
+from test_kicad import LIBRARY, board, complete, harness
 from test_rules import accepted
 
 OUTPUTS = (("cutlist", "cut list"), ("bom", "bill of materials"), ("testtable", "test table"), ("ends", "wire ends table"))
@@ -174,7 +174,7 @@ def test_a_split_keeps_each_confirmation_with_its_wires():
     doc["splices"] = [{"id": "SP1", "at": "N"}, {"id": "SP2", "at": "M"}]
     doc["wires"] = [{"id": "W1", "from": "fc-J1.2", "to": "SP1", "signal": "I2C_SCL"},
                     {"id": "W2", "from": "sensor-J1.3", "to": "SP2", "signal": "I2C_SCL"}]
-    doc = confirmed(doc, "W1", "W2")
+    doc = confirmed(complete(doc), "W1", "W2")
     doc["confirmations"].append({"rule": "net-mismatch", "wires": ["W9"], "fingerprint": "0" * 16, "by": "A", "why": "old"})
     a, b = split_networks(doc)
     assert [c["wires"] for c in a["confirmations"]] == [["W1"], ["W9"]]
@@ -244,7 +244,7 @@ def test_the_combined_cut_list_of_an_assembly_is_refused_while_a_network_is_not_
     doc["splices"] = [{"id": "SP1", "at": "N"}, {"id": "SP2", "at": "M"}]
     doc["wires"] = [{"id": "W1", "from": "fc-J1.2", "to": "SP1", "signal": "I2C_SCL"},
                     {"id": "W2", "from": "sensor-J1.3", "to": "SP2", "signal": "I2C_SDA"}]
-    parts = split_networks(doc)
+    parts = split_networks(complete(doc))
     folder = tmp_path / "networks"
     folder.mkdir()
     for i, part in enumerate(parts, 1):

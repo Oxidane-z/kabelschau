@@ -292,6 +292,8 @@ def test_a_part_of_a_split_design_is_neither_reviewed_nor_a_revision_of_the_whol
 
 def test_a_board_added_to_a_reviewed_design_is_not_what_was_reviewed():
     doc = dict(fc_and_sensor_a(), meta={"revision": "A"})
+    for w in doc["wires"]:
+        w.update(awg=28, color="BK")                             # or it is not ready to be reviewed
     done = reviewed(doc)
     more = with_sensor_b(done)["document"]
     assert standing(done)["state"] == "reviewed" and standing(more)["reviewed"]["state"] == "void"

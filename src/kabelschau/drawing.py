@@ -29,6 +29,9 @@ MARGIN = 40
 MIN_RUN = 96          # shortest a run is drawn, in px, so its dimension fits
 TARGET = 880          # the longest path through the harness is drawn about this long
 ROW = 17
+LINE = 12             # a further line of a cell
+CHAR = 6.0            # how wide a character of a cell is: 10 px, monospaced
+PART_COLUMNS = ("PART NO.", "TERMINAL", "SEAL")
 # what a length may be off by where the design does not say: plus only, as IPC/WHMA-A-620 has it,
 # but tighter than its table, which allows 25 mm on the shortest lead
 LENGTH_TOLERANCE = "+3 mm or +2 %, whichever is more, and -0"
@@ -140,15 +143,43 @@ def _layout(d):
 
 
 # ---- tables ------------------------------------------------------------------------------------
+def _lines(text, width) -> list:
+    """The text in lines that fit a cell ``width`` px wide, with nothing left out: broken at a space, or
+    after a comma, slash or hyphen, else where the line is full."""
+    text, n, out = str(text), max(4, int((width - 10) // CHAR)), []
+    while len(text) > n:
+        at = max(text.rfind(" ", 0, n + 1), *(text.rfind(c, 0, n) + 1 for c in ",/-"))
+        at = at if at > n // 3 else n
+        out.append(text[:at].rstrip())
+        text = text[at:].lstrip()
+    return out + [text]
+
+
+def _roomy(cols, rows, room) -> list:
+    """``cols`` with the columns of part numbers wide enough for the longest of them, as far as the
+    table then still fits ``room`` px: a part number is read best in one piece."""
+    spare, out = room - sum(c[1] for c in cols), []
+    for i, (head, w, anchor) in enumerate(cols):
+        if head in PART_COLUMNS:
+            more = max(0, min(spare, max([len(r[i]) for r in rows]) * CHAR + 10 - w))
+            w, spare = w + more, spare - more
+        out.append((head, w, anchor))
+    return out
+
+
 def _table(x, y, title, cols, rows, subtitle=""):
-    """A ruled table. ``cols`` is ``[(heading, width, anchor)]``; a cell is text, or ``("color",
-    code)`` for a swatch. Returns ``(svg, height)``."""
+    """A ruled table. ``cols`` is ``[(heading, width, anchor)]``; a cell is text, wrapped where it is
+    longer than its column is wide, or ``("color", code)`` for a swatch. Returns ``(svg, height)``."""
     width = sum(c[1] for c in cols)
-    out = ['<rect x="%.1f" y="%.1f" width="%d" height="20" fill="%s"/>' % (x, y, width, INK),
+    # beside the title if both fit, else under it
+    under = _lines(subtitle, width) if 7 * len(title) + CHAR * len(subtitle) + 30 > width and subtitle else []
+    top = 20 + 13 * len(under)
+    out = ['<rect x="%.1f" y="%.1f" width="%d" height="%d" fill="%s"/>' % (x, y, width, top, INK),
            _t(x + 7, y + 14, title, 11, weight=700, fill="#fff")]
-    if subtitle:
+    if subtitle and not under:
         out.append(_t(x + width - 7, y + 14, subtitle, 10, "end", fill="#d5d9dd"))
-    cy = y + 20
+    out += [_t(x + 7, y + 27 + 13 * i, line, 10, fill="#d5d9dd") for i, line in enumerate(under)]
+    cy = y + top
     cx = x
     for head, w, anchor in cols:
         out.append(_t(cx + (w - 6 if anchor == "end" else 6), cy + 12, head, 9, anchor, 600, GREY))
@@ -157,7 +188,7 @@ def _table(x, y, title, cols, rows, subtitle=""):
     for r in rows:
         out.append('<line x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f" stroke="%s" stroke-width="0.6"/>'
                    % (x, cy, x + width, cy, RULE))
-        cx = x
+        cx, deep = x, 1
         for cell, (_h, w, anchor) in zip(r, cols):
             if isinstance(cell, tuple):
                 css = _css(cell[1])
@@ -166,10 +197,12 @@ def _table(x, y, title, cols, rows, subtitle=""):
                                'stroke="%s" stroke-width="0.7"/>' % (cx + 6, cy + 4, css, INK))
                 out.append(_t(cx + 19, cy + 12, cell[1] or "", 10, family=MONO))
             elif cell not in (None, ""):
-                out.append(_t(cx + (w - 6 if anchor == "end" else 6), cy + 12, cell, 10, anchor,
-                              family=MONO))
+                lines = _lines(cell, w)
+                deep = max(deep, len(lines))
+                out += [_t(cx + (w - 6 if anchor == "end" else 6), cy + 12 + LINE * i, line, 10, anchor, family=MONO)
+                        for i, line in enumerate(lines)]
             cx += w
-        cy += ROW
+        cy += ROW + LINE * (deep - 1)
     out.append('<rect x="%.1f" y="%.1f" width="%d" height="%.1f" fill="none" stroke="%s" '
                'stroke-width="1"/>' % (x, y, width, cy - y, INK))
     return "".join(out), cy - y
@@ -340,7 +373,7 @@ def draw(d, date: str = "") -> str:
 
     # a pin table per connector, packed into columns
     cols = [("PIN", 38, "start"), ("SIGNAL", 96, "start"), ("COLOUR", 58, "start"),
-            ("SIZE", 52, "end"), ("WIRE", 46, "start"), ("TO", 74, "start")]
+            ("SIZE", 60, "end"), ("WIRE", 46, "start"), ("TO", 74, "start")]
     tw, gap = sum(c[1] for c in cols), 20
     per_row = max(1, int((sheet_w - 2 * MARGIN + gap) // (tw + gap)))
     heights = [y] * per_row
@@ -362,7 +395,7 @@ def draw(d, date: str = "") -> str:
         k = heights.index(min(heights))
         title = cid + ("   " + str(c["label"]) if c.get("label") else "")
         order = " ".join(str(style[x]) for x in ("maker", "part") if style.get(x))      # what to buy, if known
-        sub = (order or str(style.get("model") or ""))[:30] + ("  (pre-built)" if style.get("prebuilt") else "")
+        sub = (order or str(style.get("model") or "")) + ("  (pre-built)" if style.get("prebuilt") else "")
         svg, h = _table(MARGIN + k * (tw + gap), heights[k], title, cols, rows, sub)
         body.append(svg)
         heights[k] += h
@@ -376,7 +409,7 @@ def draw(d, date: str = "") -> str:
     def full(title, cols, rows, y):
         if not rows:
             return y
-        svg, h = _table(MARGIN, y, title, cols, rows)
+        svg, h = _table(MARGIN, y, title, _roomy(cols, rows, sheet_w - 2 * MARGIN), rows)
         body.append(svg)
         return y + h + 22
 
@@ -390,21 +423,22 @@ def draw(d, date: str = "") -> str:
     y = full("ENDS IN NO CONNECTOR", [("END", 80, "start"), ("AT", 70, "start"), ("WIRE", 60, "start"), ("SIZE", 56, "start"),
                             ("COLOUR", 90, "start"), ("FINISH", 90, "start"), ("STRIP mm", 70, "end"), ("GOES TO", 260, "start")],
              [[e["at"], d.loose_ends[e["at"]]["at"], e["wire"], _size(e), ("color", e["color"]), e["finish"],
-               "" if e["strip_mm"] is None else _fmt(e["strip_mm"]), e["goes_to"][:40]] for e in ends if e["kind"] == "loose"], y)
+               "" if e["strip_mm"] is None else _fmt(e["strip_mm"]), e["goes_to"]] for e in ends if e["kind"] == "loose"], y)
+    inside, cables = set(d.prebuilt_wires()), d.cut_cables()
     y = full("CUT LIST",
-             [("WIRE", 54, "start"), ("SIGNAL", 110, "start"), ("COLOUR", 62, "start"), ("SIZE", 56, "end"),
+             [("WIRE", 54, "start"), ("SIGNAL", 110, "start"), ("COLOUR", 62, "start"), ("SIZE", 60, "end"),
               ("CABLE", 70, "start"), ("FROM", 80, "start"), ("TO", 80, "start"), ("ROUTED mm", 80, "end"),
               ("CUT mm", 70, "end"), ("ROUTE", 300, "start")],
              [[r["wire"], r["signal"], ("color", r["color"]), _size(r), r["cable"], r["from"], r["to"],
-               _fmt(r["length_mm"]), _fmt(r["cut_mm"]), r["route"]] for r in d.cut_list()], y)
-    y = full("WIRE TO CUT", [("SIZE", 56, "end"), ("COLOUR", 70, "start"), ("WIRES", 60, "end"),
+               _fmt(r["length_mm"]), _fmt(r["cut_mm"]), r["route"]] for r in d.cut_list() if r["wire"] not in inside], y)
+    y = full("WIRE TO CUT", [("SIZE", 60, "end"), ("COLOUR", 70, "start"), ("WIRES", 60, "end"),
                              ("TOTAL mm", 90, "end"), ("NOTE", 240, "start")],
              [[_size(t) or "?", ("color", t["color"]), str(t["wires"]), _fmt(t["total_mm"]),
                "+ %d of unknown length" % t["unknown"] if t["unknown"] else ""] for t in d.cut_summary()], y)
     y = full("CABLES", [("CABLE", 80, "start"), ("TYPE", 200, "start"), ("SHIELD", 60, "start"),
                         ("TWISTED", 66, "start"), ("CORES", 200, "start"), ("CUT mm", 70, "end")],
              [[c["cable"], c["type"], "yes" if c["shield"] else "", "yes" if c["twisted"] else "",
-               ", ".join(c["wires"]), _fmt(c["cut_mm"])] for c in d.cable_list()], y)
+               ", ".join(c["wires"]), _fmt(c["cut_mm"])] for c in cables], y)
     y = full("COVERINGS", [("COVERING", 200, "start"), ("ON RUNS", 240, "start"), ("TOTAL mm", 90, "end"),
                            ("NOTE", 200, "start")],
              [[c["covering"], ", ".join(c["segments"]), _fmt(c["total_mm"]),
@@ -412,25 +446,25 @@ def draw(d, date: str = "") -> str:
               for c in d.coverings()], y)
 
     ends = [e for e in ends if e["kind"] != "loose"]     # those have a table of their own
-    if any(e["terminal"] or e["strip_mm"] is not None for e in ends):
+    if any(e["terminal"] or e["seal"] or e["strip_mm"] is not None for e in ends):
         y = full("WIRE ENDS",
-                 [("WIRE", 60, "start"), ("END", 50, "start"), ("AT", 110, "start"), ("SIZE", 56, "start"),
+                 [("WIRE", 60, "start"), ("END", 50, "start"), ("AT", 110, "start"), ("SIZE", 60, "start"),
                   ("COLOUR", 90, "start"), ("TERMINAL", 170, "start"), ("SEAL", 130, "start"),
                   ("STRIP mm", 70, "end"), ("SAME TERMINAL AS", 200, "start")],
-                 [[e["wire"], e["end"], e["at"], _size(e), ("color", e["color"]), e["terminal"][:26], e["seal"][:20],
-                   "" if e["strip_mm"] is None else _fmt(e["strip_mm"]), e["shared"][:32]] for e in ends], y)
+                 [[e["wire"], e["end"], e["at"], _size(e), ("color", e["color"]), e["terminal"], e["seal"],
+                   "" if e["strip_mm"] is None else _fmt(e["strip_mm"]), e["shared"]] for e in ends], y)
 
     y = full("LABELS",
              [("LABEL", 60, "start"), ("TEXT", 300, "start"), ("KIND", 70, "start"), ("ON", 110, "start"),
               ("AT mm", 70, "end"), ("PART NO.", 160, "start")],
-             [[l["label"], l["text"][:48], l["kind"], l["where"], "" if l["at_mm"] is None else _fmt(l["at_mm"]),
-               l["part"][:24]] for l in labels], y)
+             [[l["label"], l["text"], l["kind"], l["where"], "" if l["at_mm"] is None else _fmt(l["at_mm"]),
+               l["part"]] for l in labels], y)
 
     y = full("BILL OF MATERIALS",
              [("FIND", 44, "end"), ("KIND", 86, "start"), ("ITEM", 250, "start"), ("MAKER", 90, "start"),
               ("PART NO.", 130, "start"), ("QTY", 70, "end"), ("UNIT", 44, "start"), ("NOTE", 280, "start")],
-             [[str(b["find"]), b["kind"], b["item"][:40], b["maker"][:14], b["part"][:20], _fmt(b["qty"]), b["unit"],
-               b["note"][:46]] for b in bom], y)
+             [[str(b["find"]), b["kind"], b["item"], b["maker"], b["part"], _fmt(b["qty"]), b["unit"],
+               b["note"]] for b in bom], y)
 
     notes = list(d.meta.get("notes") or [])
     if d.meta.get("workmanship") not in (None, ""):
@@ -440,7 +474,13 @@ def draw(d, date: str = "") -> str:
     notes.append("Length tolerance unless stated: %s." % str(d.meta.get("length_tolerance") or LENGTH_TOLERANCE).rstrip("."))
     if bom:
         notes.append("A number in a circle is the FIND number of that part in the bill of materials.")
-    if any(e["terminal"] for e in d.ends()):
+    if cables:
+        notes.append("A wire in a cable that CABLES lists is a core of it: cut the cable, once, to its length there. WIRE TO "
+                     "CUT is the loose wire only.")
+    if inside:
+        notes.append("%d wire%s run%s inside a finished cable assembly, bought as it comes: %s in the pin tables, and not in the "
+                     "cut list." % (len(inside), *(("", "s", "it is") if len(inside) == 1 else ("s", "", "they are"))))
+    if any(e["terminal"] for e in ends):
         notes.append("Crimp every terminal with the tool, and to the crimp height, that its maker gives for the wire's gauge; "
                      "strip lengths are in WIRE ENDS.")
     tests = d.test_table()

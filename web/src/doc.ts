@@ -306,6 +306,8 @@ export interface Report {
   segment_load: Record<string, string[]>
   double_crimps: Record<string, string[]>
   cut_list: CutRow[]
+  /** wires inside a finished cable assembly: in the cut list's table, but not cut */
+  prebuilt_wires?: string[]
   cut_summary: (Gauge & { color: string; wires: number; total_mm: number; unknown: number })[]
   segments: Record<string, { wires: number; diameter_mm: number; min_bend_mm: number }>
   coverings: { covering: string; segments: string[]; total_mm: number; unknown: number }[]

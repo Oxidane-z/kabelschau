@@ -196,7 +196,7 @@ def test_a_split_gives_each_network_its_own_loose_ends():
     assert (a["loose_ends"], b["loose_ends"]) == ([{"id": "LE1", "at": "E"}], [{"id": "LE2", "at": "F"}])
     # control: a design with none is given no empty section
     del doc["loose_ends"]
-    doc["wires"] = [{"id": "W1", "from": "J1.1", "to": "J1.2"}, {"id": "W2", "from": "J2.2", "to": "J2.1"}]
+    doc["wires"] = [{"id": "W1", "from": "J1.1", "to": "J1.2", "extra_mm": 20}, {"id": "W2", "from": "J2.2", "to": "J2.1", "extra_mm": 20}]
     assert "loose_ends" not in split_networks(doc)[0]
 
 

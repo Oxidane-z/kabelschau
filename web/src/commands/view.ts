@@ -1,10 +1,11 @@
 import { pinConnector } from '../model/geometry'
 import type { Doc, Sel } from '../model/types'
 import { notFound, refuse } from './refuse'
-import type { ArgSchema, Command, RevealHow, Schema, Viewer } from './types'
+import type { ArgSchema, Command, None, RevealHow, Schema, Viewer } from './types'
 
 // What is on the screen, and nothing of the design: what is open, selected and in view. The editor that is
-// moved is `ctx.view` (session/viewer.ts). These answer at once, but the page is drawn a moment later.
+// moved is `ctx.view` (session/viewer.ts). These answer at once. A program's next call meets the page as it is then
+// (session/entrance.ts); for the interface it is drawn a moment later.
 
 /** What can be shown and hidden by itself. */
 export const PANELS = ['inspector', 'parts', 'harnesses', 'pin-tables', 'true-length'] as const
@@ -25,25 +26,6 @@ export interface Screen {
   /** the dialog that is open, or 'none' */ dialog: string
 }
 
-declare module './types' {
-  interface Viewer {
-    /** what is on the screen now */ now(): Screen
-    /** some run has a length to draw the harness at */ canScale(): boolean
-    /** the item an id is, as the engine's findings name it; null for none */ locate(where: string): Sel
-    /** everything, or what is joined to the selection */ fit(what: 'all' | 'group'): void
-    zoom(how: { to: number } | { by: number }): void
-    show(panel: Panel, on: boolean): void
-    open(view: Screen['view']): void
-    tool(tool: Screen['tool']): void
-    look(look: Screen['look']): void
-    /** connectors and nodes, one or several */ select(ids: string[]): void
-    /** opens one, or says why it cannot be; 'none' closes the one that is open */ dialog(which: Openable | 'none'): string | void
-    findPart(): void
-    /** closes what is on top, as Escape does */ back(): void
-  }
-}
-
-type None = Record<string, never>
 const args = <A>(description: string, properties: ArgSchema<A>['properties'], required: (keyof A & string)[] = []): ArgSchema<A> =>
   ({ type: 'object', additionalProperties: false, description, properties, ...(required.length && { required }) })
 const oneOf = (of: readonly string[], description: string): Schema => ({ type: 'string', enum: [...of], description })

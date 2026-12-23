@@ -128,7 +128,7 @@ export function useDocStore() {
   const discard = useCallback((id: string) => { update(p => removeDoc(p, id)) }, [update])
 
   return { doc: hist.doc, now, save, saveState, trouble, dismiss, destroy, get: (id: string): Doc | undefined => project.hists[id]?.doc, commit, checkpoint, live, undo, redo, canUndo: hist.past.length > 0, canRedo: hist.future.length > 0,
-           ticket, commitAt, place,
+           ticket, commitAt, place, /** all of them, for the commands */ project: { now: () => latest.current, update, addAll: addBatch },
            harnesses, all: project.order.map(id => project.hists[id].doc), current: project.current, select, add, addBatch, members, duplicate, move, rename, discard }
 }
 

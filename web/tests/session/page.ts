@@ -7,16 +7,6 @@ import { FakeElement, fire, openPage } from '../dom'
 import { type TestEngine, startEngine } from '../engine'
 
 export const fixture = (path: string) => readFileSync(fileURLToPath(new URL(`../../../${path}`, import.meta.url)), 'utf-8')
-const KICAD = '__import__("kabelschau.kicad", fromlist=["x"])', ASSEMBLY = '__import__("kabelschau.assembly", fromlist=["x"])'
-/** What engine.worker.ts does for the dialogs opened here. */
-const DOES: Record<string, string> = {
-  summary: `${ASSEMBLY}.summarize(a[0])`,
-  soldered: '__import__("kabelschau.soldered", fromlist=["x"]).candidates(a[0]["doc"])',
-  'kicad read': `${KICAD}.read_board(a[0]["text"], a[0]["name"])`,
-  'kicad propose': `${KICAD}.propose_wires(a[0]["a"], a[0]["b"])`,
-  'kicad plan': `(lambda k, p: (lambda got: dict(got, parts=[[{"count": k.electrical_count(q), "housings": k.housings(q, p["styles"]) if q["pins"] else []} for q in b["parts"]] for b in got["boards"]]))(k.combine(p["boards"])))(${KICAD}, a[0])`,
-  'kicad compare': `(lambda k, p: (lambda got: (lambda out: dict(out, boards=got["boards"], issues=got["issues"] + out["issues"]))(k.compare(p["doc"], got["boards"], p.get("links"), p["styles"])))(k.combine(p["boards"])))(${KICAD}, a[0])`,
-}
 
 export interface Page {
   root: FakeElement; engine: TestEngine
@@ -72,9 +62,8 @@ export async function openEditor(docs: Doc[], { flags = {}, answers = {}, size }
   const engine = await startEngine()
   const page = openPage((m, reply) => {
     const data = JSON.parse(m.doc)
-    if (!m.op) return reply({ seq: m.seq, report: engine.call('Design(a[0]).report()', data) })
-    const op = m.op === 'kicad' ? `kicad ${data.action}` : m.op
-    try { reply({ result: m.seq, data: JSON.stringify(op in answers ? answers[op] : engine.call(DOES[op], data)) }) } catch (e) { reply({ result: m.seq, error: String(e) }) }
+    if (!m.op) return reply({ seq: m.seq, report: engine.ask('report', data) })
+    try { reply({ result: m.seq, data: JSON.stringify(m.op in answers ? answers[m.op] : engine.ask(m.op, data, m.file)) }) } catch (e) { reply({ result: m.seq, error: String(e) }) }
   }, w => w.onmessage({ data: { ready: true } }))
   const { root, storage } = page
   // a field that has the keyboard is asked for what is marked in it when another key comes

@@ -1,6 +1,7 @@
 import { asFile } from '../model/normalize'
 import type { Doc } from '../model/types'
 import type { PackageEngine } from '../package'
+import type { ReleaseInfo } from '../releases'
 import { refuse } from './refuse'
 import type { Context, Engine, Refusal } from './types'
 
@@ -36,4 +37,8 @@ export function refused(issues: EngineIssue[], otherwise: string): Refusal {
 }
 
 export const noEngine = (what: string): Refusal => refuse('no-engine', `${what} needs the checking engine.`)
-export const releasesOf = async (ctx: Context) => (ctx.releases ? await ctx.releases.list() : [])
+/** The releases kept, for what only looks whether a design is one of them: none where they cannot be read, as a
+ *  browser that keeps nothing still has to check and draw a design. */
+export const releasesOf = async (ctx: Context): Promise<ReleaseInfo[]> => {
+  try { return ctx.releases ? await ctx.releases.list() : [] } catch { return [] }
+}

@@ -19,6 +19,7 @@ import { PART_MIME, type Part, Parts } from './Parts'
 import { routeFixes } from './routeFixes'
 import { CanvasMenu, type Open, menuFor } from './session/CanvasMenu'
 import { NO_DIALOG, useDialog } from './session/dialogs'
+import { reachOf, useEntrance } from './session/entrance'
 import type { At, Does, Local } from './session/keys'
 import { useFreshModels, useLibrary } from './session/library'
 import { useNotices } from './session/notices'
@@ -97,9 +98,9 @@ export function App() {
     connector: sel?.kind === 'connector' ? sel.id : undefined, items: group, selection: !!sel || multi.length > 0 }
   const viewer = viewerOf({ doc, at, reveal, selection, panels, canvas, system: systemKeys, open: view, setOpen: setView, tool, setTool, look, setLook,
     trueLength: !!preview, setTrueLength, canScale, dialog: dialog.kind, closeDialog: () => dialogs.close(), openDialog, closeMenu: () => setMenu(null) })
-  const run = runner(store, { say, select }, { released: viewing?.info.revision, view: viewer })
-  // The way in for a program, `window.kabelschau`, belongs here: the open design (`store`), the engine, the screen
-  // (`viewer`), the releases and the library are at hand, and `store.ticket` with `store.commitAt` to put a design in.
+  const reach = reachOf({ store, engine, releases, library: library.mine, viewer, released: viewing?.info.revision, leave: () => setViewing(null) })
+  const run = runner(store, { say, select }, reach)
+  useEntrance(store, reach)                                            // for a program: `window.kabelschau`
 
   // ---- files, dialogs and releases ----
   const opening = openingOf({ store, engine, notices, dialog: dialogs.open, altiumRow, opened: () => { select(null); canvas.fit() }, list: () => panels.show('harnesses', true) })

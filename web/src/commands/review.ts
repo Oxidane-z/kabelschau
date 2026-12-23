@@ -4,7 +4,7 @@ import type { Doc } from '../model/types'
 import { makePackage } from '../package'
 import { confirmFinding, confirmable, withdraw } from '../release'
 import { type Difference, type ReleaseInfo, Taken, makeRelease } from '../releases'
-import { type EngineIssue, bare, maker, noEngine, refused, releasesOf, today } from './bridge'
+import { type EngineIssue, bare, maker, noEngine, refused, today } from './bridge'
 import { args } from './check'
 import { toBase64 } from './content'
 import type { Written } from './file'
@@ -89,7 +89,7 @@ const release: Command<None, Written & { revision: string; kept: boolean }> = {
 const list: Command<None, { releases: ReleaseInfo[] }> = {
   id: 'release.list', title: 'Releases', kind: 'file',
   args: args('Lists the releases kept, newest first: the name, revision, date, who reviewed it and why, and the checksums of its package.', {}),
-  run: async ctx => (ctx.releases ? { ok: true, value: { releases: await releasesOf(ctx) } } : noReleases()),
+  run: async ctx => (ctx.releases ? { ok: true, value: { releases: await ctx.releases.list() } } : noReleases()),
 }
 const revise: Command<{ revision: string; name?: string }, Opened & { revision: string }> = {
   id: 'release.revise', title: 'New revision', kind: 'file',

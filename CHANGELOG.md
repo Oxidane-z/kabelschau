@@ -53,6 +53,10 @@ What changed for someone who uses the editor or the Python package. The number a
   board. All networks open or close at once. [#19]
 - **Names and signals on the canvas are no longer cut without a sign.** They end after a whole word with "…", show as
   much as there is room for and more as you zoom in, and give the full text under the pointer. [#19]
+- **A click on a problem, a table row or a net goes there.** It is selected, the inspector opens on it, and it comes into
+  view large enough to read, also from the System view and with the tables open. In a large harness such a click seemed
+  to do nothing before. [#19]
+- The help card also names the keys for Select (V) and Harnesses (L). [#19]
 - **Electrical checks.** Say what a pin is (supply, ground, voltage, drive, pair) and the checks find a supply on a
   ground, 5 V on a 3.6 V input, two outputs on one net, a swapped pair, a missing pull-up or logic levels that do not
   meet, also through a board. A finding that only needs a look is confirmed with a name and a reason. [#10], [#11], [#13]
@@ -126,6 +130,15 @@ What changed for someone who uses the editor or the Python package. The number a
   network.
 - A connector on the canvas is only the connector: the white or black box round its picture is gone, in the light and the
   dark look, and its lines stay clear when it is drawn small.
+
+### For programs and AI
+
+- **What the editor does can be called by name**, as `window.kabelschau.execute('board.harness', {…})` in its page: reading
+  boards and files, making and changing harnesses, the problems found, moving the view, and every file it exports.
+  `docs/commands.md` lists the commands with their arguments. Each change is one step that a person sees and can undo.
+  Nothing outside the page can reach it. [#19]
+- **A program cannot sign.** Confirming a finding, recording a review and making a release are refused with
+  `needs-person`, and so is opening a file that brings such a statement with it, unless it is left out. [#19]
 
 ### For Python programs
 

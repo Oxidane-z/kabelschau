@@ -2,6 +2,7 @@ import type { Operation } from '../model/operations.generated'
 import type { Doc, Sel, Style } from '../model/types'
 import type { Project } from '../project'
 import type { ReleaseInfo } from '../releases'
+import type { Openable, Panel, Screen } from './view'
 
 // The contract of the commands: everything the interface does, by name, so that a program or an AI can do
 // it too. Arguments and answers are plain JSON, and things are named by their ids. A call that cannot be done
@@ -49,7 +50,22 @@ export interface Engine {
    *  gives it, so that a review is of the very form its checks are of. Without it, it is as its file has it */ form?(doc: Doc): unknown
 }
 /** The editor on the screen, as a command moves it. */
-export interface Viewer { reveal(target: RevealTarget, how?: RevealHow): void }
+export interface Viewer {
+  reveal(target: RevealTarget, how?: RevealHow): void
+  /** what is on the screen now */ now(): Screen
+  /** some run has a length to draw the harness at */ canScale(): boolean
+  /** the item an id is, as the engine's findings name it; null for none */ locate(where: string): Sel
+  /** everything, or what is joined to the selection */ fit(what: 'all' | 'group'): void
+  zoom(how: { to: number } | { by: number }): void
+  show(panel: Panel, on: boolean): void
+  open(view: Screen['view']): void
+  tool(tool: Screen['tool']): void
+  look(look: Screen['look']): void
+  /** connectors and nodes, one or several */ select(ids: string[]): void
+  /** opens one, or says why it cannot be; 'none' closes the one that is open */ dialog(which: Openable | 'none'): string | void
+  findPart(): void
+  /** closes what is on top, as Escape does */ back(): void
+}
 
 /** Several harnesses side by side, one of them open, each with its own undo: what the editor holds, or a
  *  script that wants more than one. In Node: `let p = projectOf([]); ({ now: () => p, update: f => (p = f(p)) })`. */

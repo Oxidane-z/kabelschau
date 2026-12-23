@@ -2,6 +2,7 @@ import { Field } from '../Field'
 import { COLOR_NAMES, WIRE_COLORS, wireCss } from '../model/colors'
 import { remove } from '../model/edit'
 import type { Sel, Wire } from '../model/types'
+import { sets } from '../needs'
 import { adds } from '../session/selection'
 import { type Common, num } from './common'
 
@@ -13,17 +14,18 @@ const inkOn = (css: string): string => {
   return 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255) > 140 ? '#1d232a' : '#fff'
 }
 
-/** Pick a wire colour from the colours themselves, each labelled with its code. `mixed`: of several wires that differ, so that none is marked. */
-export function Swatches({ value, mixed = false, onPick }: { value: string | undefined; mixed?: boolean; onPick: (c: string) => void }) {
+/** Pick a wire colour from the colours themselves, each labelled with its code. The one that is picked has the mark
+ *  of what they set. `mixed`: of several wires that differ, so that none is marked. */
+export function Swatches({ value, mixed = false, onPick, sets }: { value: string | undefined; mixed?: boolean; onPick: (c: string) => void; sets?: string }) {
   const codes = [...Object.keys(WIRE_COLORS), ...(value && !(value in WIRE_COLORS) ? [value] : [])]
   return (
     <div className="field colours">
       <span>Colour{mixed && <i> mixed</i>}</span>
       <div className="swatches" role="radiogroup" aria-label="Wire colour">
-        <button type="button" role="radio" aria-checked={!value && !mixed} className={`swatch none${!value && !mixed ? ' on' : ''}`}
+        <button type="button" role="radio" aria-checked={!value && !mixed} data-sets={value ? undefined : sets} className={`swatch none${!value && !mixed ? ' on' : ''}`}
                 title="No colour" onClick={() => onPick('')}>–</button>
         {codes.map(c => (
-          <button key={c} type="button" role="radio" aria-checked={value === c} className={`swatch${value === c ? ' on' : ''}`}
+          <button key={c} type="button" role="radio" aria-checked={value === c} data-sets={value === c ? sets : undefined} className={`swatch${value === c ? ' on' : ''}`}
                   title={COLOR_NAMES[c] ? `${c} · ${COLOR_NAMES[c]}` : c}
                   style={{ background: wireCss(c), color: inkOn(wireCss(c)) }} onClick={() => onPick(c)}>{c.slice(0, 2)}</button>
         ))}
@@ -43,11 +45,11 @@ export function WireRow({ w, doc, run, commit, setSel, active, rows = [] }: Comm
                 onClick={e => { e.stopPropagation(); commit(remove(doc, { kind: 'wire', id: w.id })); setSel(null) }}>×</button>
       </div>
       <div className="wire-fields" onClick={e => e.stopPropagation()}>
-        <Field label="Signal" value={w.signal} onCommit={v => run('wire.set', { id: w.id, signal: v })} />
-        <Swatches value={w.color} onPick={color => run('wire.set', { id: w.id, color })} />
+        <Field label="Signal" sets={sets('wire', w.id, 'signal')} value={w.signal} onCommit={v => run('wire.set', { id: w.id, signal: v })} />
+        <Swatches value={w.color} sets={sets('wire', w.id, 'color')} onPick={color => run('wire.set', { id: w.id, color })} />
         {w.mm2 != null   /* a size in mm², as from a WireViz file; cleared, the wire takes an AWG size */
-          ? <Field label="mm²" type="number" value={w.mm2} onCommit={v => run('wire.set', { id: w.id, mm2: num(v) ?? null })} />
-          : <Field label="AWG" type="number" value={w.awg} onCommit={v => run('wire.set', { id: w.id, awg: num(v) ?? null })} />}
+          ? <Field label="mm²" sets={sets('wire', w.id, 'mm2')} type="number" value={w.mm2} onCommit={v => run('wire.set', { id: w.id, mm2: num(v) ?? null })} />
+          : <Field label="AWG" sets={sets('wire', w.id, 'awg')} type="number" value={w.awg} onCommit={v => run('wire.set', { id: w.id, awg: num(v) ?? null })} />}
       </div>
     </div>
   )

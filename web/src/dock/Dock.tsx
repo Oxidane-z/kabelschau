@@ -73,7 +73,7 @@ export function Dock({ doc, report, setSel, engine, stale, commit, run, dock, fo
   const pick: PickWire = (e, id, rows) => { const more = adds(e); if (more) select({ kind: 'wire', id }, { rows, range: e.shiftKey, apart: true }); return more }
   const shown = (r: Report) => {
     switch (table) {
-      case 'problems': return <Issues doc={doc} report={r} issues={issues} stale={stale} commit={commit} setSel={setSel} light={light} confirming={confirming} setConfirming={setConfirming} />
+      case 'problems': return <Issues doc={doc} report={r} issues={issues} stale={stale} run={run} light={light} confirming={confirming} setConfirming={setConfirming} />
       case 'cut-list': return <CutList report={r} setSel={setSel} pick={pick} picked={picked} />
       case 'ends': return <>{ofFocus('Ends', 'tests', 'Their continuity tests')}<EndList doc={doc} report={r} focus={focus} setSel={setSel} pick={pick} picked={picked} /></>
       case 'labels': return <LabelList doc={doc} report={r} setSel={setSel} />

@@ -6,6 +6,7 @@ import { Field } from './Field'
 import { legOf } from './ids'
 import { num } from './inspector/common'
 import { looseEnd } from './loose'
+import { sets } from './needs'
 import type { Change } from './project'
 
 // The inputs of the harness calculations, and the tab that shows what the engine makes of them. A value
@@ -14,10 +15,10 @@ import type { Change } from './project'
 const LABEL: Record<typeof FIGURES[number], string> = { ohm_per_m: 'Ω per m', g_per_m: 'g per m', od_mm: 'Outer ⌀ (mm)', min_bend_mm: 'Min. bend (mm)' }
 export const shown = (v: number | null | undefined, unit: string) => v == null ? 'unknown' : `${Number(v.toPrecision(6))} ${unit}`
 
-function FigureFields({ name, it, keys, hint, set }: { name: string; it: Figures; keys: readonly (typeof FIGURES[number])[]
+function FigureFields({ kind, id, it, keys, hint, set }: { kind: 'wire' | 'cable'; id: string; it: Figures; keys: readonly (typeof FIGURES[number])[]
   hint?: string; set: (p: Partial<Figures>) => void }) {
-  return <div role="group" aria-label={`Figures of ${name}`}>{keys.map(k =>
-    <Field key={k} label={LABEL[k]} type="number" value={it[k]} placeholder={k === 'ohm_per_m' && hint ? hint : 'not given'} onCommit={v => set({ [k]: num(v) })} />)}</div>
+  return <div role="group" aria-label={`Figures of ${kind} ${id}`}>{keys.map(k =>
+    <Field key={k} sets={sets(kind, id, k)} label={LABEL[k]} type="number" value={it[k]} placeholder={k === 'ohm_per_m' && hint ? hint : 'not given'} onCommit={v => set({ [k]: num(v) })} />)}</div>
 }
 
 /** What a wire's datasheet says, for the calculations. A core of a cable has only its resistance. */
@@ -27,7 +28,7 @@ export function WireFigures({ doc, w, commit, say }: { doc: Doc; w: Wire; commit
   const keys = cable ? FIGURES.filter(k => k === 'ohm_per_m' || (k === 'od_mm' && w.core !== 's') || w[k] != null) : FIGURES
   return <>
     <h4>For calculations</h4>
-    <FigureFields name={`wire ${w.id}`} it={w} keys={keys} hint={cable?.ohm_per_m != null && String(w.core) !== 's' ? `${cable.ohm_per_m}, of the cable` : undefined}
+    <FigureFields kind="wire" id={w.id} it={w} keys={keys} hint={cable?.ohm_per_m != null && String(w.core) !== 's' ? `${cable.ohm_per_m}, of the cable` : undefined}
                   set={p => commit(d => patchWire(d, w.id, p))} />
     <p className="muted">{cable ? `Its mass and least bend radius are those of cable ${cable.id}, below. The diameter is that of this core, over its own insulation: whether a terminal takes it is judged by it.`
       : 'From the datasheet. Whether a terminal takes the wire is judged by its diameter. Left empty, a diameter or bend radius is estimated for the bundle and says so; a resistance or a mass is unknown.'}</p>
@@ -38,7 +39,7 @@ export function WireFigures({ doc, w, commit, say }: { doc: Doc; w: Wire; commit
 
 export function CableFigures({ doc, id, commit }: { doc: Doc; id: string; commit: (d: Change) => void }) {
   return <>
-    <FigureFields name={`cable ${id}`} it={doc.cables?.find(c => c.id === id) ?? {}} keys={FIGURES} set={p => commit(d => patchCable(d, id, p))} />
+    <FigureFields kind="cable" id={id} it={doc.cables?.find(c => c.id === id) ?? {}} keys={FIGURES} set={p => commit(d => patchCable(d, id, p))} />
     <p className="muted">Ω per m is of each core (not the shield); the others are of the whole cable, and are counted once.</p>
   </>
 }

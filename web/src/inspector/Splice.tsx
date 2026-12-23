@@ -1,5 +1,5 @@
 import { Field } from '../Field'
-import { patchSplice } from '../model/edit'
+import { sets } from '../needs'
 import { DeleteButton } from './Buttons'
 import type { Common, Shown } from './common'
 import { Wires } from './Wires'
@@ -12,7 +12,7 @@ export function SplicePanel({ doc, sel, run, commit, setSel }: Shown) {
     <aside className="inspector">
       <h3>Splice {s.id}</h3>
       <p className="muted">A joint inside the harness, at {s.at}. Every wire ending here is electrically one net.</p>
-      <Field label="Label" value={s.label} placeholder="e.g. GND splice" onCommit={v => commit(d => patchSplice(d, s.id, { label: v }))} />
+      <Field label="Label" sets={sets('splice', s.id, 'label')} value={s.label} placeholder="e.g. GND splice" onCommit={label => run('splice.set', { id: s.id, label })} />
       <div className="row"><DeleteButton sel={sel} label="Delete splice" {...c} /></div>
       <Wires wires={doc.wires.filter(w => w.from === s.id || w.to === s.id)} title="Wires joined" sel={sel} {...c} />
     </aside>

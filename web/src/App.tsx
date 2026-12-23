@@ -18,6 +18,7 @@ import { Bottom, Inspector } from './Panels'
 import { PART_MIME, type Part, Parts } from './Parts'
 import { routeFixes } from './routeFixes'
 import { CanvasMenu, type Open, menuFor } from './session/CanvasMenu'
+import { useCursor } from './session/cursor'
 import { NO_DIALOG, useDialog } from './session/dialogs'
 import { reachOf, useEntrance } from './session/entrance'
 import type { At, Does, Local } from './session/keys'
@@ -80,7 +81,7 @@ export function App() {
   const canvas = useView({ stage, doc: displayed, report, tables: panels.tables, preview, holds: selection.holds })
 
   // ---- going to something, and the commands ----
-  const reveal = revealOn({ harness: () => setView('harness'), select, light: selection.light, inspect: () => panels.show('inspector', true), show: canvas.show })
+  const reveal = revealOn({ harness: () => setView('harness'), select, light: selection.light, inspect: () => panels.show('inspector', true), field: useCursor(), show: canvas.show })
   /** Go to something and put the cursor in the field you most likely want to type in. */
   const edit = (s: NonNullable<Sel>) => {
     reveal(s, { zoom: 'none' })

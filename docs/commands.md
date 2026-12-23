@@ -1291,15 +1291,16 @@ It takes no arguments.
 
 Go to: kind `view`.
 
-Goes to something in the harness: selects it, opens the inspector on it, and brings it into view if it is out of view or too small to read. From the System view it goes to the harness.
+Goes to something in the harness: selects it, opens the inspector on it, and brings it into view if it is out of view or too small to read. From the System view it goes to the harness. With field, a person can type there at once: call it with the kind, id and field of what a problem needs.
 
 - `target` (text or null or object, needed): what to go to: an id as the problems name it; an item as {kind, id}; the way of some wires as {wires}; null to select nothing
   - either:
-    - `kind` (`"connector"`, `"node"`, `"segment"`, `"wire"`, `"splice"`, `"loose"`, `"pin"`, needed): what it is
-    - `id` (text, needed): as J1; a pin as J1.3
+    - `kind` (`"connector"`, `"node"`, `"segment"`, `"wire"`, `"splice"`, `"loose"`, `"pin"`, `"loose_end"`, `"cable"`, `"finished_cable"`, `"mate"`, `"label"`, needed): what it is, as needs of a problem names it too
+    - `id` (text, needed): as J1; a pin as J1.3; a mate as J1-J2
   - either:
     - `wires` (list of text, needed): the wires to light
     - `mates` (list of text): two pins mated without a wire, as J1.1=J2.1
+- `field` (text): the field of the item to put the cursor in, as needs of a problem names it: awg, length_mm. Refused with no-field where the inspector has none, and says why
 - `inspect` (true or false): false to leave the inspector closed if it is
 - `zoom` (`"fit"`, `"if-hidden"`, `"none"`): fit: as large as it goes; none: leave the view as it is; if-hidden if not given: only where it is needed
 

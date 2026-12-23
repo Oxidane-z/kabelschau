@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { type Doc, type Mate, type Report, mateOf, matesOf, pinKey, pinName, pinsOf } from './doc'
 import { directPins, mateKind, mateProblems, setMate, withPins } from './mates'
+import { sets } from './needs'
 
 type Pins = Record<string, string>
 
@@ -69,7 +70,7 @@ function PinMap({ doc, id, other, mate, at, adding, onChange }: {
   return (
     <>
       <label className="field"><span>Pins</span>
-        <select aria-label={`Pins of the mate with ${other}`} value={pins && map ? 'map' : kind} onChange={e => {
+        <select aria-label={`Pins of the mate with ${other}`} data-sets={adding ? undefined : sets('mate', `${mate.from}-${mate.to}`, 'pins')} value={pins && map ? 'map' : kind} onChange={e => {
           const v = e.target.value
           setOpen(v === 'map')
           if (v === 'direct') set(directPins(doc, id, other))

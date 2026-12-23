@@ -6,8 +6,9 @@ import { DIALOGS, PANELS, type Screen } from '../../src/commands/view'
 import { type Doc, normalize } from '../../src/doc'
 
 const doc = normalize({ kabelschau: 3, name: 'Two', connectors: [{ id: 'J1', pincount: 2, pos: [0, 0] }, { id: 'J2', pincount: 2, pos: [400, 0] }],
+  labels: [{ id: 'L1', text: 'a', where: 'S1' }], loose_ends: [{ id: 'LE1', at: 'B1' }],
   topology: { nodes: [{ id: 'B1', pos: [200, 0] }], segments: [{ id: 'S1', between: ['J1', 'B1'] }, { id: 'S2', between: ['B1', 'J2'] }] },
-  wires: [{ id: 'W1', from: 'J1.1', to: 'J2.1' }] } as Partial<Doc>)
+  wires: [{ id: 'W1', from: 'J1.1', to: 'J2.1', cable: 'C1' }], cables: [{ id: 'C1' }, { id: 'C2' }] } as Partial<Doc>)
 const SCREEN: Screen = { view: 'harness', selected: null, lit: null, zoom: 1, tool: 'select', look: 'light', shown: ['inspector'], dock: { table: 'problems', height: 295 }, dialog: 'none' }
 
 /** Calls one command, on a screen as given: what it answered, and what the screen was told. */
@@ -36,6 +37,11 @@ describe('the view commands', () => {
     ['selects nothing', 'view.reveal', { target: null }, ['reveal', null, {}]],
     ['selects wires', 'view.select', { wires: ['W1', 'W1'] }, ['select', [], ['W1']]],
     ['selects wires with connectors', 'view.select', { ids: ['J1'], wires: ['W1'] }, ['select', ['J1'], ['W1']]],
+    ['puts the cursor in a field', 'view.reveal', { target: { kind: 'wire', id: 'W1' }, field: 'awg' }, ['reveal', { kind: 'wire', id: 'W1' }, { cursor: 'wire W1 awg' }]],
+    ['and leaves the view as it is, if told so', 'view.reveal', { target: { kind: 'segment', id: 'S1' }, field: 'length_mm', zoom: 'none' }, ['reveal', { kind: 'segment', id: 'S1' }, { zoom: 'none', cursor: 'segment S1 length_mm' }]],
+    ['in a field of a loose end, by either name', 'view.reveal', { target: { kind: 'loose', id: 'LE1' }, field: 'finish' }, ['reveal', { kind: 'loose', id: 'LE1' }, { cursor: 'loose_end LE1 finish' }]],
+    ['in a field of a cable, shown with its wire', 'view.reveal', { target: { kind: 'cable', id: 'C1' }, field: 'shield' }, ['reveal', { kind: 'wire', id: 'W1' }, { cursor: 'cable C1 shield' }]],
+    ['goes to a label, on its run', 'view.reveal', { target: { kind: 'label', id: 'L1' } }, ['reveal', { kind: 'segment', id: 'S1' }, {}]],
     ['shows everything', 'view.fit', {}, ['fit', 'all']],
     ['zooms to a value', 'view.zoom', { to: 1 }, ['zoom', { to: 1 }]],
     ['zooms by steps', 'view.zoom', { by: 1.25 }, ['zoom', { by: 1.25 }]],
@@ -68,6 +74,12 @@ describe('the view commands', () => {
     ['a pin of no connector', 'view.reveal', { target: { kind: 'pin', id: 'J9.1' } }, refused('not-found', 'J9.1')],
     ['a wire that is not there', 'view.reveal', { target: { wires: ['W1', 'W9'] } }, refused('not-found', 'W9')],
     ['no target', 'view.reveal', {}, refused('bad-arguments', 'target')],
+    ['a cable with no wire in it', 'view.reveal', { target: { kind: 'cable', id: 'C2' } }, refused('not-found', 'C2')],
+    ['a field the inspector does not have', 'view.reveal', { target: { kind: 'segment', id: 'S1' }, field: 'between' }, { ...refused('no-field', 'between'), message: expect.stringMatching(/on the canvas/) }],
+    ['a field there is not', 'view.reveal', { target: 'J1.1', field: 'taste' }, refused('no-field', 'taste')],
+    ['a field of nothing', 'view.reveal', { target: null, field: 'awg' }, refused('bad-arguments', 'field')],
+    ['a field of a way', 'view.reveal', { target: { wires: ['W1'] }, field: 'awg' }, refused('bad-arguments', 'field')],
+    ['a field with the inspector closed', 'view.reveal', { target: { kind: 'wire', id: 'W1' }, field: 'awg', inspect: false }, refused('bad-arguments', 'field')],
     ['the group of nothing', 'view.fit', { group: true }, refused('nothing-selected')],
     ['two zooms', 'view.zoom', { to: 1, by: 2 }, refused('bad-arguments', 'to')],
     ['no zoom', 'view.zoom', {}, refused('bad-arguments', 'to')],

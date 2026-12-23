@@ -1,14 +1,16 @@
 import { Field } from '../Field'
-import { addLabel, patchLabel, removeLabel } from '../model/edit'
+import { addLabel, removeLabel } from '../model/edit'
 import type { Report } from '../model/report'
 import { type Doc, type Label, LABEL_KINDS } from '../model/types'
+import { sets } from '../needs'
 import type { Change } from '../project'
+import type { Run } from '../session/run'
 import { num } from './common'
 
 /** The labels on a segment, or on the two ends of a wire: their text, place and kind. */
-export function Labels({ doc, commit, report, spots }: { doc: Doc; commit: (d: Change) => void; report: Report | null; spots: { where: string; add: string }[] }) {
+export function Labels({ doc, run, commit, report, spots }: { doc: Doc; run: Run; commit: (d: Change) => void; report: Report | null; spots: { where: string; add: string }[] }) {
   const mine = (doc.labels ?? []).filter(l => spots.some(s => s.where === l.where))
-  const set = (l: Label, p: Partial<Label> & Record<string, unknown>) => commit(d => patchLabel(d, l.id, p))
+  const mark = (l: Label, field: string) => sets('label', l.id, field)
   return (
     <>
       <h4>Labels</h4>
@@ -17,14 +19,14 @@ export function Labels({ doc, commit, report, spots }: { doc: Doc; commit: (d: C
         return (
           <div className="label-edit" key={l.id}>
             <p className="muted"><b>{l.id}</b>{spots.length > 1 ? ` · ${l.where.endsWith('.from') ? 'first' : 'far'} end` : ''}{row ? <> · prints “{row.text}”</> : null}</p>
-            <Field label="Text" value={l.text} onCommit={v => v && set(l, { text: v })} />
-            <Field label="At (mm)" type="number" value={l.at_mm} placeholder={row?.at_mm != null ? String(row.at_mm) : ''}
-                   onCommit={v => set(l, { at_mm: num(v) })} />
+            <Field label="Text" sets={mark(l, 'text')} value={l.text} onCommit={text => text && run('label.set', { id: l.id, text })} />
+            <Field label="At (mm)" sets={mark(l, 'at_mm')} type="number" value={l.at_mm} placeholder={row?.at_mm != null ? String(row.at_mm) : ''}
+                   onCommit={v => run('label.set', { id: l.id, at_mm: num(v) ?? null })} />
             <label className="field"><span>Kind</span>
-              <select value={l.kind ?? 'flag'} onChange={e => set(l, { kind: e.target.value === 'flag' ? undefined : e.target.value as Label['kind'] })}>
+              <select data-sets={mark(l, 'kind')} value={l.kind ?? 'flag'} onChange={e => run('label.set', { id: l.id, kind: e.target.value as NonNullable<Label['kind']> })}>
                 {LABEL_KINDS.map(k => <option key={k} value={k}>{k}</option>)}
               </select></label>
-            <Field label="Part no." value={l.part} placeholder="if it is bought" onCommit={v => set(l, { part: v })} />
+            <Field label="Part no." sets={mark(l, 'part')} value={l.part} placeholder="if it is bought" onCommit={part => run('label.set', { id: l.id, part })} />
             <div className="row"><button className="danger" onClick={() => commit(removeLabel(doc, l.id))}>Remove label {l.id}</button></div>
           </div>
         )

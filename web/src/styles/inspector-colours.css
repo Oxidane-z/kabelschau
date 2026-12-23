@@ -1,0 +1,9 @@
+/* colour picker: the colours themselves, each with its code */
+.field.colours { align-items: flex-start; }
+.field.colours > span { padding-top: 4px; }
+.swatches { display: flex; flex-wrap: wrap; gap: 4px; flex: 1; }
+.swatch { width: 27px; height: 22px; padding: 0; border-radius: 6px; border: 1px solid var(--case); font: 700 9.5px/1 var(--mono); display: grid; place-items: center; }
+.swatch:hover:not(:disabled) { filter: brightness(1.08); transform: translateY(-1px); }
+.swatch.none { background: var(--card); color: var(--muted); border-style: dashed; }
+.swatch.none:hover:not(:disabled) { background: var(--soft); }
+.swatch.on { outline: 2px solid var(--accent); outline-offset: 1.5px; }

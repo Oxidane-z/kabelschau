@@ -1,7 +1,8 @@
 import { useMemo, useRef, useState } from 'react'
 import { type Doc, type Exit, type Style, type Terminal, addStyle, patchStyle, removeStyle } from './doc'
-import { BUILTIN, type Builtin, fromBuiltin, isoFor, isoOf, libraryFromYaml, libraryToYaml, readImage, withStyle } from './shelf'
+import { BUILTIN, type Builtin, catalogueTerminals, fromBuiltin, isoFor, isoOf, libraryFromYaml, libraryToYaml, readImage, withCatalogueTerminals, withStyle } from './shelf'
 import { download } from './store'
+import { TypedInput } from './Field'
 import { Icon } from './Icons'
 import { PinNames } from './PinNames'
 import { namesOf, styleCount } from './pins'
@@ -11,8 +12,29 @@ import {
 } from './Finder'
 
 /** The connector library: models with a picture and the position of every pin on it. */
-/** The crimp terminals a model takes: a part number and the wire gauges it is for. */
-function Terminals({ style, patch }: { style: Style; patch: (p: Partial<Style>) => void }) {
+/** The diameters over the insulation a terminal takes, as typed: both, or only the largest. */
+export function diameters(from: string, to: string): [number, number] | undefined {
+  const a = Number(from), b = Number(to)
+  return Number.isFinite(a) && Number.isFinite(b) && a >= 0 && b > 0 ? [Math.min(a, b), Math.max(a, b)] : undefined
+}
+
+function Insulation({ od: given, disabled, set }: { od?: [number, number]; disabled: boolean; set: (od?: [number, number]) => void }) {
+  const od = given?.length === 2 ? given : undefined
+  const [from, setFrom] = useState('')                // typed before the largest is: not part of the design yet
+  const low = od ? (od[0] ? String(od[0]) : '') : from
+  return <>
+    <TypedInput aria-label="Thinnest insulation, mm" disabled={disabled} type="number" min={0} step={0.01} value={low} placeholder="any"
+                onCommit={v => (od ? set(diameters(v, String(od[1]))) : setFrom(v))} />
+    <span> to </span>
+    <TypedInput aria-label="Thickest insulation, mm" disabled={disabled} type="number" min={0} step={0.01} value={od ? String(od[1]) : ''} placeholder="any"
+                onCommit={v => { const next = diameters(low, v); setFrom(next ? '' : low); set(next) }} />
+    {!od && from && <div role="status" className="doubt">Give the largest too.</div>}
+  </>
+}
+
+/** The crimp terminals a model takes: a part number, and the wire gauges and insulation each is for. */
+function Terminals({ style, patch, newer, take }: { style: Style; patch: (p: Partial<Style>) => void
+  /** in how many models of the design the catalogue has other figures, this one among them, or 0 */ newer: number; take: () => void }) {
   // a model written with one `terminal` for every gauge is shown as one row, and saved as rows once edited
   const kept: Terminal[] = style.terminals ?? (style.terminal ? [{ part: String(style.terminal), strip_mm: style.strip_mm, seal: style.seal }] : [])
   // a new row is not part of the design until it has a part number: a terminal without one is an error
@@ -34,21 +56,28 @@ function Terminals({ style, patch }: { style: Style; patch: (p: Partial<Style>) 
   return (
     <div className="terminals">
       <h4>Crimp terminals</h4>
-      {rows.length === 0 && <p className="muted">None listed. Add the terminals this housing takes and the wire gauges each is for; the cut list and the bill of materials then name the right one for every wire end.</p>}
-      {rows.map((t, i) => (
-        <div className="terminal-row" key={i}>
-          <input aria-label="Terminal part number" value={t.part} placeholder="part number" onChange={e => set(i, { part: e.target.value })} />
-          <span>AWG</span>
-          <input aria-label="Thickest wire, AWG" disabled={!t.part.trim()} type="number" value={range(t)[0]} placeholder="any" onChange={e => set(i, { awg: gauge(t, 0, e.target.value) })} />
-          <span>to</span>
-          <input aria-label="Thinnest wire, AWG" disabled={!t.part.trim()} type="number" value={range(t)[1]} placeholder="any" onChange={e => set(i, { awg: gauge(t, 1, e.target.value) })} />
-          <span>strip</span>
-          <input aria-label="Strip length, mm" disabled={!t.part.trim()} type="number" min={0} step={0.1} value={t.strip_mm ?? ''} placeholder="mm" onChange={e => set(i, { strip_mm: num(e.target.value) })} />
-          <input aria-label="Seal part number" disabled={!t.part.trim()} value={t.seal ?? ''} placeholder="seal (optional)" onChange={e => set(i, { seal: e.target.value || undefined })} />
-          <button className="icon" aria-label="Remove this terminal" title="Remove" onClick={() => save(rows.filter((_, k) => k !== i))}><Icon name="close" size={14}/></button>
-        </div>
-      ))}
-      <button disabled={adding} onClick={() => setAdding(true)}>Add a terminal</button>
+      {rows.length === 0 && <p className="muted">None listed. Add the terminals this housing takes, with the wire gauges and the insulation diameters each is for; the cut list and the bill of materials then name the right one for every wire end, and a wire that fits none is reported.</p>}
+      {rows.length > 0 && <table className="terminal-table">
+        <thead><tr><th>Part number</th><th>Wire, AWG</th><th title="Diameter over the insulation of the wires it takes">Insulation ⌀, mm</th><th>Strip, mm</th><th>Seal</th><th/></tr></thead>
+        <tbody>{rows.map((t, i) => {
+          const off = !t.part.trim()
+          return <tr className="terminal-row" key={i}>
+            <td><input aria-label="Terminal part number" value={t.part} placeholder="part number" onChange={e => set(i, { part: e.target.value })} /></td>
+            <td><input aria-label="Thickest wire, AWG" disabled={off} type="number" value={range(t)[0]} placeholder="any" onChange={e => set(i, { awg: gauge(t, 0, e.target.value) })} />
+              <span> to </span>
+              <input aria-label="Thinnest wire, AWG" disabled={off} type="number" value={range(t)[1]} placeholder="any" onChange={e => set(i, { awg: gauge(t, 1, e.target.value) })} /></td>
+            <td><Insulation od={t.od_mm} disabled={off} set={od_mm => set(i, { od_mm })} /></td>
+            <td><input aria-label="Strip length, mm" disabled={off} type="number" min={0} step={0.1} value={t.strip_mm ?? ''} onChange={e => set(i, { strip_mm: num(e.target.value) })} /></td>
+            <td><input aria-label="Seal part number" disabled={off} value={t.seal ?? ''} placeholder="optional" onChange={e => set(i, { seal: e.target.value || undefined })} /></td>
+            <td><button className="icon" aria-label="Remove this terminal" title="Remove" onClick={() => save(rows.filter((_, k) => k !== i))}><Icon name="close" size={14}/></button></td>
+          </tr>
+        })}</tbody>
+      </table>}
+      <div className="terminal-actions">
+        <button disabled={adding} onClick={() => setAdding(true)}>Add a terminal</button>
+        {newer > 0 && <button title="The wire gauges, insulation diameters and strip lengths of these terminals, as the catalogue has them now. Which terminals are listed stays." onClick={take}>
+          Take the catalogue's figures{newer > 1 ? ` (${newer} models)` : ''}</button>}
+      </div>
     </div>
   )
 }
@@ -94,6 +123,7 @@ export function Library({ doc, commit, onClose, say, mine, setMine }: {
   }
 
   const placed = pins.filter(mark).length
+  const fresh = useMemo(() => withCatalogueTerminals(doc), [doc])
 
   // take a model off a shelf into this design
   const select = (sid: string) => { setId(sid); setPin('1') }
@@ -244,7 +274,8 @@ export function Library({ doc, commit, onClose, say, mine, setMine }: {
                   Delete model
                 </button>
               </div>
-              {!style.prebuilt && <Terminals key={style.id} style={style} patch={patch} />}
+              {!style.prebuilt && <Terminals key={style.id} style={style} patch={patch} newer={catalogueTerminals(style) ? fresh[1] : 0}
+                take={() => { commit(fresh[0]); say(`Took the catalogue's figures for the terminals of ${fresh[1]} model${fresh[1] > 1 ? 's' : ''}.`) }} />}
               <PinNames key={`names ${style.id}`} doc={doc} style={style} commit={commit} />
 
               {style.image ? (

@@ -18,10 +18,15 @@ What changed for someone who uses the editor or the Python package. The number a
   command line. An error, a supply joined to a ground, or a missing length, gauge or colour that nobody has confirmed
   is enough. Its drawing and formboard come out as drafts, stamped NOT FOR MANUFACTURE (`kabelschau draw --draft`).
   [#10], [#11]
+- **A terminal that may not fit now has to be settled first.** A terminal named by hand was never checked, and of two
+  that take the same gauge the first was taken in silence. Now a named one that does not take the wire's gauge or
+  insulation, that the housing does not list, or that differs from what another wire in the pin names, and a choice
+  between two that both fit, each wait for you to correct or confirm them. A design with one of these gives no cut list
+  until then. [#16]
 - **Cut lists and wire ends exported before may list wires inside cables that are bought finished.** Export them again.
   [#11]
 - The tables saved as CSV have more columns, some of them in front or in between: read them by their headings. The bill
-  of materials has `find`, `refs` and `missing`, the cut list `mm2` and the terminal at each end.
+  of materials has `find`, `refs` and `missing`, and the part number of a terminal, seal or plug in `part` too, the cut list `mm2` and the terminal at each end.
 - A file is judged by its content. One with only a name, or with one key given twice, is refused instead of opening as
   an empty or altered harness. [#2], [#4]
 
@@ -50,6 +55,10 @@ What changed for someone who uses the editor or the Python package. The number a
   one item to buy, nothing of it is cut or crimped, and one that is too short for its run is an error. [#15]
 - **Part numbers for wire, cables and coverings.** The bill of materials adds up the length of each, says what a row still
   lacks, and takes a number for all the wires in a row at once. [#15]
+- **Terminals by insulation diameter.** The connector library says which diameters each crimp terminal of Molex, JST and
+  Harwin takes, from the makers' own sheets. Give a wire's outer diameter and the terminal that fits is chosen; where it
+  is not given, Problems says once for each terminal that this was not checked. Models already in a design
+  stay as they are until you press Take the catalogue's figures, under Manage in Parts. [#16]
 - **Soldered wire ends**: File > Soldered wire ends makes connectors with one pin loose ends that are soldered, so they are
   no longer counted as housings to buy. It asks before a confirmation lapses. [#15]
 - **Large designs answer at once.** In MOVE-IIIa (99 connectors, 241 wires) an edit in the inspector took 0.4 s, and the
@@ -67,7 +76,8 @@ What changed for someone who uses the editor or the Python package. The number a
   named, not assumed. [#13]
 - **Formboard 1:1** on A4 or A3 sheets: every run at its length, with nail and tie marks, coverings and a table of every
   cavity.
-- **Wire ends**: the terminal for each end by the wire's gauge, how far to strip, and what shares a crimp.
+- **Wire ends**: the terminal for each end by the wire's gauge and its insulation, how far to strip, and what shares a
+  crimp. [#16]
 - **Labels** on runs and wire ends, with their text filled in and a CSV to print them from.
 - **Loose wire ends**, shield ends, pins named by the housing, and connectors mated without a wire. [#10], [#13]
 - 159 cable connectors of Würth Elektronik's RF series, and a catalogue filed by kind. [#1]
@@ -141,3 +151,4 @@ What changed for someone who uses the editor or the Python package. The number a
 [#13]: https://github.com/Oxidane-z/kabelschau/pull/13
 [#14]: https://github.com/Oxidane-z/kabelschau/pull/14
 [#15]: https://github.com/Oxidane-z/kabelschau/pull/15
+[#16]: https://github.com/Oxidane-z/kabelschau/pull/16

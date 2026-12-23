@@ -5,7 +5,7 @@ judgement of each. It is a list to work through and stops nothing: whether the d
 """
 from __future__ import annotations
 
-from .rules import INCOMPLETE_FINISHED, INCOMPLETE_WIRE, NO_LENGTH
+from .rules import INCOMPLETE_FINISHED, INCOMPLETE_WIRE, NO_LENGTH, TERMINAL_CHOICE
 
 
 def missing(design, made: dict | None = None) -> list:
@@ -29,6 +29,12 @@ def missing(design, made: dict | None = None) -> list:
         elif r["rule"] == INCOMPLETE_WIRE:
             for what in r["evidence"][0]["missing"]:
                 add(what, INCOMPLETE_WIRE, r["wires"], "The wire%s no %s." % (" has" if len(r["wires"]) == 1 else "s have", what), r.get("confirmed"))
+
+        elif r["rule"] == TERMINAL_CHOICE:
+            add("terminal", TERMINAL_CHOICE, r["evidence"][0]["pins"], "Several terminals take the wire here, and which it is is open.", r.get("confirmed"))
+    for i in design.issues:
+        if i.code == "terminal-diameter-unknown":
+            add("insulation diameter", i.code, i.item["wires"], i.message)
 
     settled: dict = {}                      # who confirmed that a finished cable is ordered with less, by its ends
     for r in design.risks:
@@ -58,7 +64,7 @@ def missing(design, made: dict | None = None) -> list:
         style = design.styles.get(str(design.connectors[cid].get("style"))) or {}
         if not t["part"] and style.get("part"):
             bare.setdefault((str(style["part"]), t["problem"]), []).append(pin)
-    why = {"gauge": "none it lists takes the wire", "unknown": "it lists several, and the wire has no gauge to choose by"}
+    why = {"gauge": "none it lists takes the wire", "diameter": "none it lists takes the insulation of the wire", "unknown": "it lists several, and the wire has no gauge to choose by"}
     for (part, problem), pins in bare.items():
         add("terminal", "no-terminal", pins, "No terminal is known for these pins of %s: %s." % (part, why.get(problem, "its model names none")))
 

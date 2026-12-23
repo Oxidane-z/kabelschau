@@ -1,4 +1,5 @@
 import { type Page, expect } from '@playwright/test'
+import { openTable } from './dock'
 
 const COLOURS = ['RD', 'BU', 'YE', 'BK']
 
@@ -6,7 +7,7 @@ const COLOURS = ['RD', 'BU', 'YE', 'BK']
  *  does: two boards do not say them. Without a gauge and a colour it is not ready to be made; without the diameter it is
  *  not known whether the terminals take the wires, and Problems says so. */
 export async function complete(page: Page, wires: number) {
-  await page.getByRole('button', { name: /^Cut list/ }).click()
+  await openTable(page, 'Cut list')
   const rows = page.locator('.bottom-body tbody tr')
   await expect(rows).toHaveCount(wires, { timeout: 60_000 })
   for (let n = 0; n < wires; n++) {

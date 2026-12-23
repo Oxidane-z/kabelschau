@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { type Page, expect, test } from '@playwright/test'
+import { openTable } from './dock'
 
 // Format 4 made in the editor: the ends of a cable's shield, the names of a housing's pins and mates
 // with no wire, from tests/fixtures/editor/joints.yaml, which has none of them. Each is one step, is in
@@ -29,7 +30,6 @@ async function open(page: Page, name: string) {
   await expect(page.locator('g.conn[data-node]')).toHaveCount(4)
   await expect(page.locator('.engine')).toHaveText(/^Check(ed| errors)$/, ENGINE)
 }
-const dock = (page: Page, name: string) => page.locator('.bottom').getByRole('button', { name: new RegExp(`^${name}`) })
 const connector = (page: Page, id: string) => page.locator(`g.conn[data-node="${id}"] rect.conn-halo`).click({ position: { x: 14, y: 3 } })
 const wire = (page: Page, id: string) => page.locator(`g[data-wire="${id}"] path`).last().click({ force: true })
 
@@ -85,7 +85,7 @@ test('each end of a shield is set on its own; both on pins make it a wire; off t
   const text = await saved(page)
   expect(text.startsWith('kabelschau: 4\n')).toBe(true)
   expect(text).toContain('shield: true, shield_ends: [{to: A.3, terminal: SSH-003T-P0.2-H}, {at: K, insulated: true}]}')
-  await dock(page, 'Ends').click()
+  await openTable(page, 'Ends')
   await expect(page.getByRole('row').filter({ hasText: 'C1.s' })).toContainText('SSH-003T-P0.2-H')     // the engine's row for the crimp
 
   // the second end on a pin too: the shield is a wire of its cable then, and one undo takes it back
@@ -167,7 +167,7 @@ test('a housing names its pins: what is wrong is said at once, and the wires sta
   expect(text.startsWith('kabelschau: 4\n')).toBe(true)
   expect(text).toContain('{id: trs, model: 3.5 mm plug, pincount: 3, pins: [T, R, S]}')
   expect(text).toContain('{id: W1, from: A.1, to: K.1,')
-  await dock(page, 'Cut list').click()
+  await openTable(page, 'Cut list')
   await expect(page.getByRole('row').filter({ hasText: 'W1' })).toContainText('K.T')                 // as the engine names it
   await page.getByRole('button', { name: 'Manage…' }).click()
   await page.getByRole('dialog').getByText('3.5 mm plug').first().click()
@@ -178,7 +178,7 @@ test('a housing names its pins: what is wrong is said at once, and the wires sta
 
 test('two connectors are mated pin to pin with no wire: one net, nothing cut, and no pin twice', async ({ page }) => {
   await open(page, 'joints.yaml')
-  await dock(page, 'Cut list').click()
+  await openTable(page, 'Cut list')
   const cut = await page.locator('.bottom table').innerText()
   await connector(page, 'K')
   await inspector(page).getByText('Mate with a connector, no wire').click()

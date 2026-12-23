@@ -5,6 +5,7 @@
 // the built-in set that ships with Kabelschau. Taking a model copies it into the design.
 import { load } from './yamlRead'
 import { dump } from './yamlWrite'
+import { putBack } from './unread'
 import catalogue from './builtin/connectors.json?raw'
 import { type Doc, type Style } from './doc'
 
@@ -38,7 +39,7 @@ export function saveLibrary(list: Style[]): boolean {
   try { localStorage.setItem(KEY, JSON.stringify(list)); return true } catch { return false }
 }
 
-export const libraryToYaml = (list: Style[]): string => dump({ styles: list }, 3)
+export const libraryToYaml = (list: Style[]): string => dump(putBack({ styles: list }), 3)
 
 /** Models read from a library file (or a design file: both keep them under `styles`). */
 export function libraryFromYaml(text: string): Style[] {

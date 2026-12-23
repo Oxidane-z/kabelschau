@@ -3,12 +3,13 @@
 // higher than any the design had (`last`), so that a number on a printed label or an old drawing never
 // comes to mean something else while the design stays in the editor.
 import type { Doc } from './doc'
+import { UNREAD } from './unread'
 
 const owned = (doc: Doc): string[] => [doc.styles, doc.connectors, doc.topology.nodes, doc.topology.segments, doc.splices, doc.wires,
   doc.cables ?? [], doc.labels ?? []].flatMap(items => (items as { id: string }[]).map(x => x.id))
 
 const strings = (v: unknown): string[] => typeof v === 'string' ? [v]
-  : v && typeof v === 'object' ? Object.values(v).flatMap(strings) : []
+  : v && typeof v === 'object' ? Object.entries(v).flatMap(([k, x]) => [k, ...strings(x)]) : []
 
 /** What the design names by id, whether it is there or not: `J1.3` for the pin and `J1` for its connector. */
 function named(doc: Doc): string[] {
@@ -18,6 +19,7 @@ function named(doc: Doc): string[] {
     ...(doc.cables ?? []).flatMap(c => (c.shield_ends ?? []).flatMap(e => [e.to, e.at])),
     ...(doc.labels ?? []).map(l => l.where), ...(doc.bindings ?? []).map(b => b.connector), ...(doc.mates ?? []).flatMap(m => [m.from, m.to]),
     ...(doc.confirmations ?? []).flatMap(c => c.wires), ...Object.keys(doc.system_view?.connectors ?? {}),
+    ...strings(doc.unread), ...doc.wires.flatMap(w => strings(w[UNREAD])),        // what the editor cannot use may still name one
   ].filter(x => x != null).map(String)
   return at.flatMap(x => (x.includes('.') ? [x, x.slice(0, x.lastIndexOf('.'))] : [x]))
 }

@@ -512,7 +512,7 @@ export function App() {
     const updated = Array.isArray(raw?.styles)
       ? await refreshBuiltins({ ...emptyDoc(), styles: raw.styles.filter(s => s?.id) }).catch(() => null)
       : null
-    return normalize(updated ? { ...raw, styles: updated.styles } : raw)
+    return normalize(updated ? { ...raw, styles: raw.styles!.map(s => updated.styles.find(u => u.id === s?.id) ?? s) } : raw)
   }
 
   const openDocs = (docs: Doc[]) => {

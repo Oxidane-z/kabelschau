@@ -2,6 +2,7 @@ import FIELDS from '../../src/kabelschau/fields.json'
 import { type Bounds, type Pose, BEND, LANE, distances, port, resample, route } from './routing'
 import { type SystemGraph, type SystemView, readView } from './system'
 import { nextId } from './ids'
+import { UNREAD, type Unread, plain, putBack, takeOut } from './unread'
 
 // The design document (format 2, see docs/format-v2.md; format 3 when it records the boards it plugs
 // into) and the pure edits the editor makes to it. Every edit returns a new Doc; nothing here mutates its input.
@@ -153,9 +154,11 @@ export function declarePin(doc: Doc, at: PinPlace, patch: Partial<PinData>): Doc
 /** The format a design is written in, as src/kabelschau/design.py format_version: 4 when a cable
  *  lists the ends of its shield or a model names its pins, else 3 when it records boards; what an
  *  older Kabelschau would lose, so that it refuses the file instead. */
-export const formatOf = (doc: Partial<Pick<Doc, 'devices' | 'bindings' | 'cables' | 'styles' | 'mates'>>): 2 | 3 | 4 =>
-  doc.cables?.some(c => c.shield_ends?.length) || doc.styles?.some(s => s.pins?.length) || doc.mates?.length ? 4
-    : doc.devices?.length || doc.bindings?.length ? 3 : 2
+export function formatOf(doc: { [k in 'devices' | 'bindings' | 'cables' | 'styles' | 'mates']?: unknown }): 2 | 3 | 4 {
+  const said = (v: unknown) => v != null && v !== '' && !(typeof v === 'object' && !Object.keys(v).length)
+  const listed = (items: unknown, field: string) => Array.isArray(items) && items.some(x => plain(x) && said(x[field]))
+  return listed(doc.cables, 'shield_ends') || listed(doc.styles, 'pins') || said(doc.mates) ? 4 : said(doc.devices) || said(doc.bindings) ? 3 : 2
+}
 /** The shields terminated on each pin or splice at one end only, as `W1.s`, by the pin (its cavity,
  *  see `pinKey`) or splice they are on. */
 const shieldLists = new WeakMap<Cable[], { styles: Style[]; connectors: Connector[]; m: Map<string, string[]> }>()
@@ -206,6 +209,8 @@ export interface Doc {
   /** The highest number of each kind of id that something deleted here had, by its prefix (`S: 3`), so
    *  that no new item takes it (ids.ts). Kept with the browser's draft, never in a file. */
   last?: Record<string, number>
+  /** What the file has that the editor cannot use, to be put back where it was (unread.ts). */
+  unread?: Unread[]
 }
 
 export type Sel =
@@ -1437,26 +1442,26 @@ function removeOnly(doc: Doc, sel: NonNullable<Sel>): Doc {
 }
 
 /** The design as its file has it: the sections this editor does not know back at the top, beside
- *  the known ones, where the file had them. Kept as the browser's draft, and handed to the engine. */
-export function asFile({ extra, last: _, ...doc }: Doc): Record<string, unknown> {
-  return { ...extra, ...doc }
+ *  the known ones, where the file had them, and what it could not use back in its place. Kept as the
+ *  browser's draft, and handed to the engine. */
+export function asFile({ extra, last: _, unread, ...doc }: Doc): Record<string, unknown> {
+  const file = putBack({ ...extra, ...doc }, unread)
+  return { ...file, kabelschau: formatOf(file) }
 }
 
 // ---- import: tolerate hand-written files -------------------------------------------------------
 const list = (v: unknown): Record<string, unknown>[] =>
   Array.isArray(v) ? v.filter(x => x && typeof x === 'object' && !Array.isArray(x)) as Record<string, unknown>[] : []
 
-/** Turn parsed YAML into a Doc: fill in the implicit segment/wire ids and lay out anything unplaced. */
+/** Turn parsed YAML into a Doc: set aside what cannot be used, fill in the implicit segment/wire ids and
+ *  lay out anything unplaced. */
 export function normalize(raw: unknown): Doc {
-  const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
+  const { raw: r, unread } = takeOut(plain(raw) ? raw : {})
   const topo = (r.topology && typeof r.topology === 'object' ? r.topology : {}) as Record<string, unknown>
   const pendingFolds = new Map<string, FoldHint>()
   const { nodes: _n, segments: _s, ...topoExtra } = topo
   const extra = Object.fromEntries(Object.entries(r).filter(([k]) => !Object.hasOwn(FIELDS.design, k)))
   const assembly = r.assembly as Doc['assembly']
-  if (assembly != null && (typeof assembly.id !== 'string' || !assembly.id || typeof assembly.name !== 'string'
-    || !Array.isArray(assembly.networks) || !assembly.networks.every(n => typeof n === 'string')
-    || !assembly.networks.includes(assembly.network))) throw new Error('Invalid assembly membership.')
   const devices = list(r.devices).map(d => ({ ...d, id: String(d.id ?? ''),
     ...(d.interfaces != null ? { interfaces: list(d.interfaces).map(i => ({ ...i, id: String(i.id ?? ''),
       ...(i.pins != null ? { pins: list(i.pins).map(p => ({ ...p, pin: String(p.pin ?? '') })) } : {}) })) } : {}) })) as Device[]
@@ -1465,16 +1470,15 @@ export function normalize(raw: unknown): Doc {
     wires: (Array.isArray(c.wires) ? c.wires : c.wires != null ? [c.wires] : []).map(String) })) as Confirmation[]
   const doc: Doc = {
     kabelschau: formatOf({ devices, bindings, cables: list(r.cables) as Cable[], styles: list(r.styles) as Style[], mates: list(r.mates) as Mate[] }),
-    name: String(r.name ?? 'Untitled harness'),
+    name: r.name == null ? 'Untitled harness' : typeof r.name === 'object' ? JSON.stringify(r.name) : String(r.name),
     ...(assembly ? { assembly } : {}),
     styles: list(r.styles) as Style[],
     connectors: list(r.connectors).map(c => ({ ...c, id: String(c.id) })) as Connector[],
     topology: {
       ...topoExtra,
       nodes: list(topo.nodes).map(n => ({ ...n, id: String(n.id) })) as TNode[],
-      // ids default by position, exactly as the Python model numbers them
-      segments: list(topo.segments).map(({ fold, fold_hint, ...s }, i) => {
-        const id = String(s.id ?? `S${i + 1}`)
+      segments: list(topo.segments).map(({ fold, fold_hint, ...s }) => {
+        const id = String(s.id)
         if (Array.isArray(fold) && fold.length === 2 && fold.every(Number.isFinite)) return { ...s, id, fold }
         // Earlier converters put the v1 flag directly in fold. Consume it once, after layout.
         const hint = fold ?? fold_hint
@@ -1482,24 +1486,25 @@ export function normalize(raw: unknown): Doc {
         if (hint === true || direction === 'auto') pendingFolds.set(id, 'auto')
         else if (['up', 'above', 'top'].includes(direction)) pendingFolds.set(id, 'up')
         else if (['down', 'below', 'bottom'].includes(direction)) pendingFolds.set(id, 'down')
+        else if (hint) return { ...s, id, [UNREAD]: { ...s[UNREAD] as object, ...(fold ? { fold } : {}), ...(fold_hint ? { fold_hint } : {}) } }
         return { ...s, id }
       }) as Segment[],
     },
     splices: list(r.splices).map(s => ({ ...s, id: String(s.id), at: String(s.at) })) as Splice[],
-    wires: list(r.wires).map((w, i) => ({ ...w, id: String(w.id ?? `W${i + 1}`), from: String(w.from), to: String(w.to),
+    wires: list(r.wires).map(w => ({ ...w, id: String(w.id), from: String(w.from), to: String(w.to),
       ...(w.via != null ? { via: (Array.isArray(w.via) ? w.via : [w.via]).map(String).filter(Boolean) } : {}) })) as Wire[],
     ...(list(r.cables).length ? { cables: list(r.cables).map(c => ({ ...c, id: String(c.id) })) as Cable[] } : {}),
     ...(r.allowance && typeof r.allowance === 'object' ? { allowance: r.allowance as Doc['allowance'] } : {}),
     ...(r.meta && typeof r.meta === 'object' && !Array.isArray(r.meta) ? { meta: r.meta as Doc['meta'] } : {}),
     ...(list(r.parts).length ? { parts: list(r.parts) as Doc['parts'] } : {}),
-    // ids default by position, as the engine numbers them
-    ...(list(r.labels).length ? { labels: list(r.labels).map((l, i) => ({ ...l, id: String(l.id ?? `L${i + 1}`), text: String(l.text ?? ''), where: String(l.where ?? '') })) as Label[] } : {}),
+    ...(list(r.labels).length ? { labels: list(r.labels).map(l => ({ ...l, id: String(l.id), text: String(l.text ?? ''), where: String(l.where ?? '') })) as Label[] } : {}),
     ...(devices.length ? { devices } : {}),
     ...(bindings.length ? { bindings } : {}),
     ...(readView(r.system_view) ? { system_view: readView(r.system_view) } : {}),
     ...(confirmations.length ? { confirmations } : {}),
     ...(list(r.mates).length ? { mates: list(r.mates).map(m => ({ ...m, from: String(m.from ?? ''), to: String(m.to ?? '') })) as Mate[] } : {}),
     ...(Object.keys(extra).length ? { extra } : {}),
+    ...(unread.length ? { unread } : {}),
   }
   const placed = [...doc.connectors, ...doc.topology.nodes].every(x => Array.isArray(x.pos) && x.pos.length === 2)
   // files from before connectors had an exit direction: turn each towards its first run

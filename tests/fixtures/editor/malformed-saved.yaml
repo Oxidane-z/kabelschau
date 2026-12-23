@@ -1,0 +1,55 @@
+kabelschau: 4
+name: Malformed
+meta:
+  - revision B
+assembly:
+  id: A1
+  name: Whole
+  network: N1
+styles:
+  - {id: two, model: 2-pin, pincount: 2, terminals: {part: T-1}}
+  - {model: no id, pincount: 4}
+connectors:
+  - {id: J1, style: two, pos: [-19, -23], exit: right}
+  - {label: this one has no id, pincount: 2}
+  - {id: J2, style: two, exit: left, pos: [361, -23], x-unread: {pos: left}}
+  - J3
+topology:
+  nodes:
+    B1: {pos: [200, 0]}
+  segments:
+    - {between: [J1], length_mm: 50}
+    - {between: [J1, J2], length_mm: 100, id: S2}
+splices: SP1 at J1
+cables:
+  - {type: no id, shield: true}
+allowance: 10 %
+parts:
+  - {item: Tie, qty: 2}
+  - Tape
+wires:
+  - {from: J1.1, to: J2.1, signal: A, color: RD, awg: 24, id: W1}
+  - {from: J1.2, signal: B, color: BK, awg: 24}
+  - null
+  - {from: J1.2, to: J2.2, signal: C, color: BU, awg: 24, id: W3, via: {S2: true}}
+mates:
+  - {from: J1}
+labels:
+  - {text: no place}
+  - {text: 'on {segment}', where: S2, id: L2}
+devices:
+  - name: no id
+  - id: fc
+    interfaces:
+      - id: fc/J1
+        pins:
+          - {pin: '1', net: GND}
+      - ref: J9
+bindings:
+  - {interface: fc/J1}
+system_view:
+  devices:
+    old: here
+    fc: [40, 40]
+confirmations: none
+x-notes: kept too

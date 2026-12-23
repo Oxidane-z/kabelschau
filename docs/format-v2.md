@@ -67,6 +67,11 @@ sections it does not know (a revision log, notes) are kept too: the editor write
 the known sections, at the top where the file had them, and keeps them so in the copy the browser
 holds between visits. Start them with `x-` to be safe from the `unknown-key` check.
 
+**What the editor cannot use.** A section that is not a list, a wire with no far end or a connector
+with no id cannot be drawn. The editor lists it in Problems and keeps it: it is saved where it was and
+as it was, and the checks report the same errors in the saved file. A field that could not be used and
+has been given a value since keeps what it was in the item's `x-unread`.
+
 **Positions.** The editor stores where each connector and node sits on its canvas as `pos: [x, y]`.
 It is layout only; nothing is computed from it, and a file without positions is laid out on opening.
 

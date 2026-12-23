@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Field, TypedInput } from './Field'
 import { Icon } from './Icons'
+import { setAside } from './unread'
 import { isoFor, partOf } from './shelf'
 import type { Focus } from './system'
 import { Manufacturing } from './SystemView'
@@ -530,7 +531,7 @@ function ConfirmForm({ issue, confirm, cancel }: { issue: Issue; confirm: (by: s
 
 export function Bottom({ doc, report, setSel, engine, stale, commit, focus = null, show = 0, clearFocus, light }: {
   doc: Doc; report: Report | null; setSel: (s: Sel) => void
-  engine: { state: 'loading' | 'ready' | 'failed'; error: string }; stale: boolean; commit: (d: Doc) => void
+  engine: { state: 'loading' | 'ready' | 'failed'; error: string }; stale: boolean; commit: (d: Change) => void
   /** wires picked in the System view, whose rows Manufacturing shows; `show` changes to open it */
   focus?: Focus | null; show?: number; clearFocus?: () => void
   /** light these wires in the harness, as the System view's Show in harness does: the path of a finding */
@@ -548,6 +549,7 @@ export function Bottom({ doc, report, setSel, engine, stale, commit, focus = nul
   const today = () => { const d = new Date(), two = (n: number) => String(n).padStart(2, '0')     // the person's own day
     return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}` }
   // a confirmation is made only from a report of the design as it is now, so it names what the checks find now
+  const aside = setAside(doc)
   const action = (i: Issue) => {
     if (stale) return null
     if (confirmable(i)) return confirming === i.fingerprint
@@ -671,7 +673,12 @@ export function Bottom({ doc, report, setSel, engine, stale, commit, focus = nul
           {engine.state === 'loading' ? 'Starting…' : engine.error || engine.state === 'failed' ? 'Engine unavailable' : stale ? 'Checking…' : errors ? 'Check errors' : 'Checked'}
         </span>
       </nav>
-      {open && <div className="bottom-body">{body}</div>}
+      {open && <div className="bottom-body">{body}{tab === 'issues' && aside.length > 0 && <>
+        <p className="muted pad">The editor cannot use {aside.length === 1 ? 'this part' : 'these parts'} of the file, and does not show {aside.length === 1 ? 'it' : 'them'}.
+          {' '}{aside.length === 1 ? 'It is' : 'They are'} kept as written, and saved with the design.</p>
+        <ul className="issues aside" aria-label="Kept, not shown">{aside.map((x, i) => (
+          <li key={i}><b>kept</b><code>{x.where}</code><span>{x.says} <button className="small" onClick={() => commit(x.without)}>Remove</button></span></li>))}</ul>
+      </>}</div>}
     </section>
   )
 }

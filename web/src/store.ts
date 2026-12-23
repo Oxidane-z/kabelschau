@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { type Doc, type Report, asFile, formatOf, normalize } from './doc'
 import { load } from './yamlRead'
 import { dump } from './yamlWrite'
+import { putBack } from './unread'
 import { watchFields } from './Field'
 import type { WirevizExport } from './ImportReport'
 import { type Change, type Project, type Ticket, addDoc, checkpointDoc, commitDoc, duplicateDoc, edit, holds, moveDoc,
@@ -63,7 +64,7 @@ function initial(): Project {
 export interface HarnessInfo { id: string; name: string; connectors: number; wires: number }
 
 /** A design with nothing in it yet: opening a file puts the file in its place. */
-export const isBlank = (d: Doc) => !d.connectors.length && !d.topology.nodes.length && !d.wires.length
+export const isBlank = (d: Doc) => !d.connectors.length && !d.topology.nodes.length && !d.wires.length && !d.unread
 
 /** The harnesses with undo/redo and autosave; one of them is open. `commit` records history; `live`
  *  does not (used while dragging, after one `checkpoint` at the start of the drag). Work handed to
@@ -248,35 +249,30 @@ export function useEngine(doc: Doc) {
 
 /** The document as the engine needs it: without the pictures, which it ignores and which are large,
  *  and without where things are drawn, so that moving them asks nothing of it. */
-export const forEngine = ({ extra, system_view: _view, last: _last, ...doc }: Doc): string =>
-  JSON.stringify({
+export const forEngine = ({ extra, system_view: _view, last: _last, unread, ...doc }: Doc): string => {
+  const file = putBack({
     ...extra,
     ...doc,
     styles: doc.styles.map(({ image: _i, pin_at: _p, ...s }) => s),
     connectors: doc.connectors.map(({ pos, exit, rot, ...c }) => c),
     topology: { ...doc.topology, nodes: doc.topology.nodes.map(({ pos, ...n }) => n), segments: doc.topology.segments.map(({ fold, ...s }) => s) },
-  })
+  }, unread?.filter(u => u.at !== 'system_view'))
+  return JSON.stringify({ ...file, kabelschau: formatOf(file) })
+}
 
 // ---- files -----------------------------------------------------------------------------------
-/** YAML in the documented layout: one compact line per item, sections in the documented order. */
+/** The sections in the documented order, each with the depth from which it is written inline: one compact
+ *  line per item, per board pin (devices) and per box of the System view. Those marked are always written. */
+const SECTIONS: [keyof Doc, number, 'always'?][] = [['name', -1, 'always'], ['meta', 2], ['assembly', 2], ['styles', 2, 'always'],
+  ['connectors', 2, 'always'], ['topology', 3, 'always'], ['splices', 2, 'always'], ['cables', 2], ['allowance', 2], ['parts', 2],
+  ['wires', 2, 'always'], ['mates', 2], ['labels', 2], ['devices', 6], ['bindings', 2], ['system_view', 3], ['confirmations', 2]]
+
+/** YAML in the documented layout. */
 export function toYaml(doc: Doc): string {
-  const part = (key: keyof Doc, flowLevel: number) => dump({ [key]: doc[key] }, flowLevel)
-  const meta = doc.meta && Object.keys(doc.meta).length ? [part('meta', 2)] : []
-  const version = dump({ kabelschau: formatOf(doc) }, -1)
-  return [version, part('name', -1), ...meta, ...(doc.assembly ? [part('assembly', 2)] : []),
-          part('styles', 2), part('connectors', 2),
-          part('topology', 3), part('splices', 2), ...(doc.cables?.length ? [part('cables', 2)] : []),
-          ...(doc.allowance && Object.keys(doc.allowance).length ? [part('allowance', 2)] : []),
-          ...(doc.parts?.length ? [part('parts', 2)] : []), part('wires', 2),
-          ...(doc.mates?.length ? [part('mates', 2)] : []),
-          ...(doc.labels?.length ? [part('labels', 2)] : []),
-          // one line per board pin and per binding
-          ...(doc.devices?.length ? [part('devices', 6)] : []), ...(doc.bindings?.length ? [part('bindings', 2)] : []),
-          // one line per box of the System view
-          ...(doc.system_view ? [part('system_view', 3)] : []),
-          ...(doc.confirmations?.length ? [part('confirmations', 2)] : []),
-          ...(doc.extra && Object.keys(doc.extra).length
-            ? [dump(doc.extra, 3)] : [])].join('')
+  const file = asFile(doc)
+  const parts = SECTIONS.filter(([key, , always]) => always || !(file[key] == null || (typeof file[key] === 'object' && !Object.keys(file[key]!).length)))
+  const other = Object.keys(doc.extra ?? {}).length ? dump(doc.extra, 3) : ''
+  return [dump({ kabelschau: file.kabelschau }, -1), ...parts.map(([key, level]) => dump({ [key]: file[key] }, level)), other].join('')
 }
 
 export const fromYaml = (text: string): Doc => normalize(load(text))

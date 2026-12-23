@@ -1,0 +1,44 @@
+kabelschau: 4
+name: Headset lead
+styles:
+  - {id: h4, model: 4-pin housing, pincount: 4, mates: SM04B-SRSS-TB}
+  - {id: trs, model: 3.5 mm plug, pincount: 3, pins: [T, R, S]}
+  - {id: jack, model: 3.5 mm jack, pincount: 3}
+connectors:
+  - {id: A, style: h4, pos: [0, 0], exit: right}
+  - {id: K, style: trs, pos: [420, 0], exit: left}
+  - {id: X, style: jack, pos: [560, 0], exit: right}
+  - {id: Z, style: trs, pos: [980, 0], exit: left}
+topology:
+  nodes: []
+  segments:
+    - {id: S1, between: [A, K], length_mm: 300}
+    - {id: S2, between: [X, Z], length_mm: 150}
+splices: []
+cables:
+  - {id: C1, type: 2-core shielded, shield: true, shield_ends: [{to: A.3, terminal: SSH-003T-P0.2-H}, {at: K, insulated: true}]}
+  - {id: C2, type: 2-core, twisted: true}
+wires:
+  - {id: W1, from: A.1, to: K.1, signal: LEFT, color: RD, awg: 26, cable: C1, core: 1}
+  - {id: W2, from: A.2, to: K.2, signal: RIGHT, color: WH, awg: 26, cable: C1, core: 2}
+  - {id: W3, from: A.4, to: K.3, signal: GND, color: BK, awg: 26}
+  - {id: W4, from: X.1, to: Z.1, signal: LEFT, color: RD, awg: 26, cable: C2, core: 1}
+  - {id: W5, from: X.3, to: Z.3, signal: GND, color: BK, awg: 26, cable: C2, core: 2}
+mates:
+  - {from: K, to: X, pins: {T: '1', R: '2', S: '3'}}
+labels:
+  - {id: L1, text: '{wire} {here}', where: W1.to}
+devices:
+  - id: fc
+    name: Flight computer
+    interfaces:
+      - id: fc-J1
+        ref: J1
+        part: SM04B-SRSS-TB
+        pins:
+          - {pin: '1', net: LEFT}
+          - {pin: '2', net: RIGHT}
+          - {pin: '3', net: SHIELD}
+          - {pin: '4', net: GND}
+bindings:
+  - {interface: fc-J1, connector: A, pins: {'1': 1, '2': 2, '3': 3, '4': 4}}

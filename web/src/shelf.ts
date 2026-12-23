@@ -6,7 +6,8 @@
 import yaml from 'js-yaml'
 import { load } from './yamlRead'
 import catalogue from './builtin/connectors.json?raw'
-import { type Doc, type Style } from './doc'
+import { type Doc, type Style, formatOf } from './doc'
+import { keepCavities } from './pins'
 
 const KEY = 'kabelschau.library.v1'
 const MAX_SIDE = 640      // pictures are scaled down to this before being stored
@@ -86,7 +87,6 @@ export const isoFor = (s: Style | undefined): string | undefined =>
 export const partOf = (s: Style | undefined): string =>
   [s?.maker, s?.part].filter(Boolean).join(' ')
 
-/** Put a model into a design (replacing one with the same id). */
 /** A design keeps its own copy of every model it uses. Where that copy is of a built-in model which
  *  has since been redrawn or corrected, bring it up to date; a copy is left alone if the built-in now
  *  has fewer pins, since wires may be on the ones that went. Null when there is nothing to do. */
@@ -100,8 +100,15 @@ export async function refreshBuiltins(doc: Doc): Promise<Doc | null> {
   })
   if (!stale.length) return null
   const fresh = await Promise.all(stale.map(fromBuiltin))
-  return { ...doc, styles: doc.styles.map(s => fresh.find(f => f.id === s.id) ?? s) }
+  // the names given to its pins here stay: wires are on them
+  return { ...doc, styles: doc.styles.map(s => { const f = fresh.find(f => f.id === s.id); return f ? named(f, s) : s }) }
 }
+const named = (s: Style, was: Style | undefined): Style => (was?.pins?.length && !s.pins?.length ? { ...s, pins: was.pins } : s)
 
-export const withStyle = (doc: Doc, style: Style): Doc =>
-  ({ ...doc, styles: [...doc.styles.filter(s => s.id !== style.id), style] })
+/** The design with a model in it, in place of the one of the same id. Where that names its pins otherwise,
+ *  what is on them keeps its cavity; with `keepNames`, a model that names none keeps the names given here. */
+export function withStyle(doc: Doc, style: Style, keepNames = false): Doc {
+  const s = keepNames ? named(style, doc.styles.find(x => x.id === style.id)) : style
+  const next = keepCavities(doc, { ...doc, styles: [...doc.styles.filter(x => x.id !== s.id), s] })
+  return { ...next, kabelschau: formatOf(next) }
+}

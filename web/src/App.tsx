@@ -16,6 +16,7 @@ import { UpdateFromKicad } from './UpdateFromKicad'
 import { AddBoard } from './AddBoard'
 import { SystemView } from './SystemView'
 import { type Focus, focusCount } from './system'
+import { styleCount } from './pins'
 import { applyRouteFixes, routeFixes } from './routeFixes'
 import { Icon } from './Icons'
 import { PART_MIME, type Part, Parts } from './Parts'
@@ -311,11 +312,11 @@ export function App() {
       return setSel({ kind: 'node', id })
     }
     let base = doc
-    if (part.kind === 'mine') { const s = mine.find(x => x.id === part.id); if (s) base = withStyle(doc, s) }
-    if (part.kind === 'builtin') { const b = BUILTIN.find(x => x.id === part.id); if (b) { const built = await fromBuiltin(b); base = withStyle(latest.current, built) } }
+    if (part.kind === 'mine') { const s = mine.find(x => x.id === part.id); if (s) base = withStyle(doc, s, true) }
+    if (part.kind === 'builtin') { const b = BUILTIN.find(x => x.id === part.id); if (b) { const built = await fromBuiltin(b); base = withStyle(latest.current, built, true) } }
     const style = part.kind === 'plain' ? undefined : base.styles.find(s => s.id === part.id)
     if (part.kind !== 'plain' && !style) return say('That model could not be loaded.')
-    const n = part.kind === 'plain' ? part.pins : Number(style!.pincount ?? 1)
+    const n = part.kind === 'plain' ? part.pins : styleCount(style)
     const body = bodySize(style, n, style?.exit ?? 'up')
     let pos: Pos
     if (at) pos = [Math.round(at[0] - body.w / 2), Math.round(at[1] - body.h / 2)]

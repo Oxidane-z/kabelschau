@@ -34,7 +34,9 @@ _OTHER = {_V1: "a format 1 cable list: convert it first with 'kabelschau convert
           "kicad-netlist": "a KiCad netlist: open it in the editor to plan a harness between two boards "
                            "(from Python: kabelschau.kicad.read_board)",
           "altium-pcb": "an Altium board: open it in the editor to plan a harness between two boards "
-                        "(from Python: kabelschau.kicad.read_board_bytes)"}
+                        "(from Python: kabelschau.kicad.read_board_bytes)",
+          "altium-wiring": "an Altium harness wiring diagram: open it in the editor, which imports it "
+                           "(from Python: kabelschau.altium_wiring.import_wiring)"}
 
 
 def _read(path, want: str):

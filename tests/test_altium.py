@@ -178,13 +178,11 @@ def document(header: bytes, **more) -> bytes:
 @pytest.mark.parametrize("data, fmt, code, says", [
     (document(b"|HEADER=Protel for Windows - Schematic Capture Binary File Version 5.0|WEIGHT=1"), "altium-sch", "unsupported-format",
      "Open the board (.PcbDoc)"),
-    (document(b"|HEADER=Altium Designer - Harness Wiring Diagram Binary File Version 1.0"), "altium-wiring", "unsupported-format",
-     "harness wiring diagram"),
     (document(b"|HEADER=Protel for Windows - Schematic Library Editor Binary File Version 5.0"), "altium-library", "unsupported-format", "library"),
     (document(b"\x1bPCB 6.0 Binary Library File"), "altium-library", "unsupported-format", "library"),
     (ab.compound({"WordDocument": b"x" * 5000}), None, "unknown-structure", "not an Altium document"),
     (altium.SIGNATURE + b"\0" * 2000, None, "damaged-file", "OLE compound file")],
-    ids=["schematic", "wiring diagram", "symbols", "footprints", "a Word document", "no compound file"])
+    ids=["schematic", "symbols", "footprints", "a Word document", "no compound file"])
 def test_other_files_are_named_and_refused(data, fmt, code, says):
     for r in (read_board_bytes(data, "x.PcbDoc"), altium.detect(data)):
         assert (r["format"], codes(r)) == (fmt, [code]) and says in r["issues"][0]["message"]

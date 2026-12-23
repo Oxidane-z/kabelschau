@@ -10,6 +10,7 @@ import {
   fitting, mateOf, matedPins, matesOf, pathText, pinConnector, pinCount, pinKey, pinsOf, remove, shieldEnds, wireCss,
 } from './doc'
 import { confirmFinding, confirmable, withdraw } from './release'
+import { CableFigures, CalculationsTab, WireFigures } from './Calculations'
 
 /** The labels on a segment, or on the two ends of a wire: their text, place and kind. */
 function Labels({ doc, commit, report, spots }: { doc: Doc; commit: (d: Doc) => void; report: Report | null; spots: { where: string; add: string }[] }) {
@@ -44,7 +45,7 @@ function Labels({ doc, commit, report, spots }: { doc: Doc; commit: (d: Doc) => 
 interface Common { doc: Doc; commit: (d: Doc) => void; setSel: (s: Sel) => void }
 
 /** A text/number field that commits on blur or Enter, so typing is one undo step, not one per key. */
-function Field({ label, value, onCommit, type = 'text', placeholder }: {
+export function Field({ label, value, onCommit, type = 'text', placeholder }: {
   label: string; value: string | number | null | undefined; onCommit: (v: string) => void
   type?: 'text' | 'number'; placeholder?: string
 }) {
@@ -94,7 +95,7 @@ function Swatches({ value, onPick }: { value: string | undefined; onPick: (c: st
   )
 }
 
-const num = (v: string): number | undefined => (v === '' || !Number.isFinite(Number(v)) ? undefined : Number(v))
+export const num = (v: string): number | undefined => (v === '' || !Number.isFinite(Number(v)) ? undefined : Number(v))
 
 function WireRow({ w, doc, commit, setSel, active }: Common & { w: Wire; active: boolean }) {
   return (
@@ -392,7 +393,7 @@ export function Inspector({ doc, sel, multi, report, commit, setSel, say, onAlig
     const s = doc.topology.segments.find(x => x.id === sel.id)
     if (!s) return <aside className="inspector" />
     const ids = report?.segment_load[s.id] ?? []
-    const info = report?.segments?.[s.id], ratio = drawnRatio(doc, s)
+    const info = report?.segments?.[s.id], ratio = drawnRatio(doc, s), run = report?.calculations?.bundles.find(b => b.segment === s.id)
     return (
       <aside className="inspector">
         <h3>Segment {s.id}</h3>
@@ -401,6 +402,9 @@ export function Inspector({ doc, sel, multi, report, commit, setSel, say, onAlig
                onCommit={v => commit(patchSegment(doc, s.id, { length_mm: num(v) ?? null }))} />
         <Field label="Covering" value={s.covering} placeholder="e.g. braid, heat-shrink 6 mm"
                onCommit={v => commit(patchSegment(doc, s.id, { covering: v }))} />
+        <Field label="Bend radius (mm)" type="number" value={s.bend_radius_mm} placeholder="not given"
+               onCommit={v => commit(patchSegment(doc, s.id, { bend_radius_mm: num(v) }))} />
+        <p className="muted">The radius it is installed at, checked against the least its wires allow.</p>
         <h4>Fold</h4>
         {s.fold
           ? <button onClick={() => commit(setFold(doc, s.id, null))}>Remove the fold</button>
@@ -409,7 +413,7 @@ export function Inspector({ doc, sel, multi, report, commit, setSel, say, onAlig
           ? 'The cable is folded over here, as a flat cable is: it turns and its wires come out in the opposite order. At rest the turn is a right angle; it opens and closes as you move the fold or the parts at its ends. Drag the diamond beside the fold to move it.'
           : 'For a flat cable folded over on the way. Its wires then arrive in the opposite order, which takes the place of a crossing when the two ends face opposite ways.'}</p>
         {info && info.wires > 0 && (
-          <p className="muted">Bundle about ⌀{info.diameter_mm} mm (estimated from the wires' AWG); keep bends to a radius of at least {info.min_bend_mm} mm.</p>
+          <p className="muted">Bundle {run?.diameter_is === 'given' ? '' : 'about '}⌀{info.diameter_mm} mm ({run?.diameter_is === 'given' ? 'as given' : 'estimated from what runs through it'}); keep bends to a radius of at least {info.min_bend_mm} mm ({run?.min_bend_is === 'given' ? `given: ${run.min_bend_from}` : 'an estimate'}).</p>
         )}
         {ratio != null && (ratio > 1.8 || ratio < 0.55) && (
           <p className="muted note">Drawn about {ratio > 1 ? ratio.toFixed(1) + '× longer' : (1 / ratio).toFixed(1) + '× shorter'} than its length suggests, compared with the other segments. The picture is not to scale, but this one may mislead.</p>
@@ -477,6 +481,7 @@ export function Inspector({ doc, sel, multi, report, commit, setSel, say, onAlig
       <p className="muted">Node or segment ids, in order, that this wire must pass. Leave empty for the shortest way.</p>
       <Field label="Extra (mm)" type="number" value={w.extra_mm} placeholder="0"
              onCommit={v => commit(patchWire(doc, w.id, { extra_mm: num(v) }))} />
+      <WireFigures doc={doc} w={w} commit={commit} say={say} />
       <h4>Differential pair</h4>
       {(() => {
         const mate = pairMates(doc, w.id)[0]
@@ -510,6 +515,7 @@ export function Inspector({ doc, sel, multi, report, commit, setSel, say, onAlig
                   + (cable.shield_ends.length < 2 && !doc.wires.some(x => x.cable === w.cable && String(x.core) === 's') ? '; the other end is not given.' : '.')
                 : doc.wires.some(x => x.cable === w.cable && String(x.core) === 's') ? 'a wire of the cable (core s).' : 'its ends are not given.'}</p>
             )}
+            <CableFigures doc={doc} id={w.cable} commit={commit} />
             <p className="muted">Every wire with the same cable name is a core of one cable: {doc.wires.filter(x => x.cable === w.cable).map(x => x.id).join(', ')}.</p>
           </>
         )
@@ -556,7 +562,7 @@ export function Bottom({ doc, report, setSel, engine, stale, commit, focus = nul
   /** light these wires in the harness, as the System view's Show in harness does: the path of a finding */
   light?: (label: string, key: string, wires: string[]) => void
 }) {
-  const [tab, setTab] = useState<'issues' | 'cut' | 'ends' | 'labels' | 'bom' | 'nets' | 'mfg'>('issues')
+  const [tab, setTab] = useState<'issues' | 'cut' | 'ends' | 'labels' | 'bom' | 'nets' | 'calc' | 'mfg'>('issues')
   const [open, setOpen] = useState(false)
   useEffect(() => { if (show) { setTab('mfg'); setOpen(true) } }, [show])
   const [confirming, setConfirming] = useState('')         // the fingerprint of the finding being confirmed
@@ -592,7 +598,8 @@ export function Bottom({ doc, report, setSel, engine, stale, commit, focus = nul
         : <ul className="issues">{issues.map((i, n) => (
           <li key={n} className={i.level} onClick={() => {
             // a finding of a rule: every wire on its path, lit in the harness; anything else: what it is about
-            if (i.rule && i.wires?.length && light) light(`${i.rule} on ${i.wires.join(', ')}`, `finding:${i.fingerprint}`, i.wires)
+            // (of a bend, it is about the segment, where the radius is entered)
+            if (i.rule && i.wires?.length && light && !i.rule.startsWith('bend-')) light(`${i.rule} on ${i.wires.join(', ')}`, `finding:${i.fingerprint}`, i.wires)
             else setSel(locate(doc, i.where))
           }}>
             <b>{i.level}</b>{i.where && <code>{i.where}</code>}{i.rule && i.severity && <code className="rule" title="The rule that found it">{i.rule}</code>}
@@ -653,6 +660,8 @@ export function Bottom({ doc, report, setSel, engine, stale, commit, focus = nul
     )
   } else if (tab === 'mfg') {
     body = <Manufacturing report={report} focus={focus} setSel={setSel} clear={clearFocus} />
+  } else if (tab === 'calc') {
+    body = <CalculationsTab doc={doc} report={report} commit={commit} setSel={setSel} />
   } else if (tab === 'bom') {
     body = (
       <table>
@@ -686,6 +695,7 @@ export function Bottom({ doc, report, setSel, engine, stale, commit, focus = nul
         <button className={open && tab === 'labels' ? 'on' : ''} onClick={() => pick('labels')}><Icon name="pencil" size={15}/>Labels{report && <b>{report.labels.length}</b>}</button>
         <button className={open && tab === 'bom' ? 'on' : ''} onClick={() => pick('bom')}><Icon name="parts" size={15}/>BOM{report && <b>{report.bom.length}</b>}</button>
         <button className={open && tab === 'nets' ? 'on' : ''} onClick={() => pick('nets')}><Icon name="nets" size={15}/>Nets{report && <b>{report.nets.length}</b>}</button>
+        <button className={open && tab === 'calc' ? 'on' : ''} onClick={() => pick('calc')}><Icon name="calc" size={15}/>Calculations{report?.calculations && report.calculations.loads.length > 0 && <b>{report.calculations.loads.length}</b>}</button>
         <button className={open && tab === 'mfg' ? 'on' : ''} onClick={() => pick('mfg')}><Icon name="table" size={15}/>Manufacturing{focus && <b>{focus.wires.length}</b>}</button>
         <span className={`engine ${engine.error ? 'failed' : engine.state}`} role="status">
           {engine.state === 'loading' ? 'Starting…' : engine.error || engine.state === 'failed' ? 'Engine unavailable' : stale ? 'Checking…' : errors ? 'Check errors' : 'Checked'}

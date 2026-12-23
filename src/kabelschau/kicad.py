@@ -1553,6 +1553,12 @@ def _apply(doc: dict, cmp: dict, boards: list, decisions: dict, design=None) -> 
                             cid, pin = raw.rsplit(".", 1)
                             if cid == ch["connector"] and design.cavity(cid, pin) in moves:
                                 w[end] = "%s.%s" % (cid, moves[design.cavity(cid, pin)])
+                for ld in out.get("loads") or []:           # a load is on a net: its pins go with the wires
+                    for leg in ("supply", "return") if isinstance(ld, dict) else ():
+                        for i, raw in enumerate(ld[leg] if isinstance(ld.get(leg), list) else []):
+                            cid, _dot, pin = str(raw).rpartition(".")
+                            if cid == ch["connector"] and design.cavity(cid, pin) in moves:
+                                ld[leg][i] = "%s.%s" % (cid, moves[design.cavity(cid, pin)])
         elif ch["kind"] == "pin-gone":
             pin = ch["pins"][0]["pin"]
             itf["pins"] = [p for p in itf.get("pins") or [] if str(p.get("pin")) != pin]

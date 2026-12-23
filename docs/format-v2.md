@@ -187,7 +187,8 @@ it is cut, and a wire's own `extra_mm` adds to that wire only (a service loop, s
 | **Segment load** | Which wires run through each segment. |
 | **Cut list** | One row per wire: ends, colour, gauge, routed length, cut length, route, and the terminal at each end. |
 | **Wire ends** | `kabelschau ends`: one row per wire end with its pin or splice, terminal, seal, strip length and the other wires crimped into the same terminal. |
-| **Bundle diameter** | Per segment, estimated from the wires' AWG (typical insulated diameters, packed), and the minimum bend radius that follows from it: 6 diameters. A rule of thumb, not a measurement. |
+| **Bundle diameter** | Per segment, from the wires' and cables' `od_mm` where given, else estimated from the wires' AWG (typical insulated diameters, packed), and the minimum bend radius: the largest `min_bend_mm` given, or 6 diameters for what gives none. The estimates are a rule of thumb, not a measurement. |
+| **Calculations** | `report()["calculations"]` (`calc.py`): resistance, voltage drop and loss of each load, wire mass, and bundle diameters and bend radii, each with its sources and what is missing. In the editor: the Calculations tab. See "Calculations" below. |
 | **Coverings, cables** | The length of each covering, and of each cable (its longest core), to order. |
 | **Bill of materials** | `kabelschau bom`: connectors by model, terminals, seals and cavity plugs, loose wire by gauge and colour and cable by part number, or by type and spec (both as cut), coverings, splices and `parts`. The cores of a described cable are not counted again as loose wire. |
 | **Labels** | One row per label with its text filled in, its kind, where it is and its distance. In the editor: the Labels tab and Export > Labels to print (CSV). |
@@ -631,7 +632,8 @@ added. A file that has either under an older number opens with the warning `form
 saved as 4. `confirmations`, `system_view` and a board connector's `dnp` do not make a design format
 4: a reader that drops them keeps every wire, pin and net. Without `confirmations` it reports each
 finding again, without `system_view` it lays the boxes out itself, and without `dnp` it takes each
-board connector as fitted, as it did before `dnp` was read.
+board connector as fitted, as it did before `dnp` was read. Nor do `loads` and the figures under
+"Calculations", which change no wire, pin or net.
 
 ### The ends of a cable's shield
 
@@ -718,7 +720,51 @@ itself, an unknown `direction`, `pins` that is not a mapping, or a pin mated twi
 one of its connector's is `bad-endpoint` or `pin-out-of-range`, as for a wire. Splitting a design by
 networks keeps each mate with its connectors, and refuses one across two networks.
 
+## Calculations
+
+What the calculations need beyond the wiring is given in optional fields. They need no newer format
+number: an older Kabelschau keeps them, and only leaves the calculations out.
+
+```yaml
+topology:
+  segments:
+    - {id: S1, between: [J1, J2], length_mm: 1000, bend_radius_mm: 25}    # the radius it is installed at
+cables:
+  - {id: C1, ohm_per_m: 0.05, g_per_m: 35, od_mm: 6.4, min_bend_mm: 30}
+wires:
+  - {id: W1, from: J1.1, to: J2.1, ohm_per_m: 0.02, g_per_m: 10, od_mm: 1.6, min_bend_mm: 25}
+loads:
+  - {id: LD1, name: Fan, supply: [J1.1, J2.1], return: [J2.2, J1.2], amps: 2, contact_ohm: 0.01}
+```
+
+**Whose figure counts.** `ohm_per_m` is of one conductor: a wire's own comes first, else that of the
+cable it is a core of (not for the shield, `core: s`). `g_per_m`, `od_mm` and `min_bend_mm` of a cable
+described in `cables` are of the whole cable and count once; figures of that kind on its cores never
+stand in for them. A wire whose `cable` is not described is a loose wire, as in the bill of materials.
+The figures are not part of what is ordered: they change no line of the bill of materials. But two
+cables with one maker and part number that give different figures are `cable-spec-conflict`.
+
+**A load** is a direct current through two pairs of pins: `supply` from the source to the load, `return`
+from the load to the source. The way is followed through wires, splices and mated pins. Each wire counts
+at its **cut** length, with allowance and extra; the routed length is shown beside it. `contact_ohm` is
+the resistance of one contact; without it the result says contact resistance is left out. Joints at
+splices are taken as having none, which the result says too. All loads draw at once, so a wire shared by two carries
+both. A pin fed from the same wire with no load on it leaves that wire's current unknown: give it a
+load, of `amps: 0` if it draws nothing. Wires side by side share a current in a way the design does not
+say, and the format has no field for it, so those results stay unknown.
+
+**Unknown** is null, with a list `missing` of what would be needed. A mass total is null while the mass
+of any wire or cable is unknown; `known_g` is the sum of the others.
+
+Checks: `bad-figure` (error), a figure that is not a number above 0, or a `bend_radius_mm` below 0;
+`bad-load` (error), a load without two pins each way, or with a current or contact resistance that is
+not a number from 0; `load-path` (warning), a load whose pins no wires join. `bend-radius` (error, cannot
+be confirmed), a segment bent tighter than a given `min_bend_mm` allows; `bend-estimate` (for review,
+can be confirmed), one bent tighter than the estimate for what gives none. Both count in "Ready to be made".
+
 ## Not in the format yet
+
+- How a current divides between wires that run side by side (see "Calculations").
 
 - Connector pictures at any angle other than quarter turns.
 - A wire end soldered to a board or a cell, with no housing. It is written as a one-pin connector

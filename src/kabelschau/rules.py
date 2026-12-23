@@ -15,6 +15,9 @@ the board's files disagree on that, ``pin-type-changed`` (review) for a wired pi
 type changed on a revised board, and ``mating-unverified`` (review) where nothing shows that the
 harness connector's housing mates it.
 
+A segment installed at a tighter bend than it may be (calc.py) is a finding too: ``bend-radius`` (block)
+below a least radius that is given, ``bend-estimate`` (review) below one that is only estimated.
+
 Names are hints. Where every pin of a net has a declared role (erc.py: what a person declared about
 the pin, or a pin KiCad marks no_connect), its names are not read: the rules of erc.py, on what is
 declared, judge the net instead, and a net whose names differ but whose pins are declared to agree
@@ -45,6 +48,9 @@ from . import erc
 POWER_CONFLICT, NET_MISMATCH = "power-conflict", "net-mismatch"
 BLOCK, REVIEW = "block", "review"
 RULES = dict({POWER_CONFLICT: BLOCK, NET_MISMATCH: REVIEW}, **erc.RULES)
+BEND_RADIUS, BEND_ESTIMATE = "bend-radius", "bend-estimate"      # of a segment, worked out in calc.py
+BENDS = {BEND_RADIUS: BLOCK, BEND_ESTIMATE: REVIEW}
+RULES.update(BENDS)
 
 _GROUNDS = {"GND", "GNDA", "GNDD", "GNDPWR", "GNDREF", "AGND", "DGND", "PGND", "SGND", "VSS", "VSSA", "VSSD", "0V"}
 _RAILS = {"VCC", "VCCA", "VCCD", "VCCIO", "VCCQ", "VDD", "VDDA", "VDDD", "VDDIO", "VDDQ", "VEE", "VPP", "VBAT",
@@ -209,7 +215,7 @@ def states(design) -> dict:
     for want of what is declared: ``missing`` says what), ``confirmed`` (every finding confirmed) or
     ``verified`` (every rule decided, nothing found). A finding about a board connector rather than a
     net (:func:`board_connectors`) counts on each net whose wires it names. ``rules`` are the rules of
-    the findings left on it. Empty for a design with no board and nothing declared, which these rules
+    the findings left on it; how a segment is bent says nothing about a net, and is left out. Empty for a design with no board and nothing declared, which these rules
     do not apply to."""
     if not design.bindings and not erc.applies(design):
         return {}
@@ -219,7 +225,7 @@ def states(design) -> dict:
     out = {}
     for net, needs in missing.items():
         mine = [r for r in design.risks if r.get("net") == net
-                or (r.get("net") is None and wires[net] & set(r.get("wires") or ()))]
+                or (r.get("net") is None and r["rule"] not in BENDS and wires[net] & set(r.get("wires") or ()))]
         left = [r for r in mine if not r.get("confirmed")]
         state = ("error" if any(r["severity"] == BLOCK for r in left) else "review" if left
                  else "not-enough-data" if needs else "confirmed" if mine else "verified")
@@ -310,7 +316,8 @@ def settle(design, raw) -> list:
         if missing:
             it.update(state="bad", reason="it has no %s" % " and no ".join(missing))
         elif RULES.get(it["rule"]) == BLOCK:
-            it.update(state="void", reason="a %s cannot be confirmed: fix the wiring" % it["rule"].replace("-", " "))
+            it.update(state="void", reason="a %s cannot be confirmed: fix the %s" % (it["rule"].replace("-", " "),
+                                                                                     "bend" if it["rule"] in BENDS else "wiring"))
         elif it["rule"] not in RULES:
             it.update(state="void", reason="there is no rule %s" % it["rule"])
         elif found is None:
@@ -350,8 +357,8 @@ def release(design) -> dict:
     if blocking:
         summary.append("%d to fix" % len(blocking))
         for rule in sorted({r["rule"] for r in blocking}):
-            todo.append("fix the wiring of %s (%s, which cannot be confirmed)"
-                        % (_where([r for r in blocking if r["rule"] == rule]), rule))
+            todo.append("fix the %s of %s (%s, which cannot be confirmed)"
+                        % ("bend" if rule in BENDS else "wiring", _where([r for r in blocking if r["rule"] == rule]), rule))
     if review:
         summary.append("%d to confirm" % len(review))
         for rule in sorted({r["rule"] for r in review}):

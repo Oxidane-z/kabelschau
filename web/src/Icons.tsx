@@ -18,6 +18,7 @@ const paths: Record<string, string> = {
   redo: 'M15 7l5 5-5 5M20 12H10a5 5 0 000 10h2',
   file: 'M6 3h8l4 4v14H6zM14 3v4h4',
   export: 'M12 3v12M7 10l5 5 5-5M5 20h14',
+  calc: 'M5 3h14v18H5zM8 7h8M8 12h.2M12 12h.2M16 12h.2M8 16.500h.2M12 16.500h.2M16 16.500h.2',
   table: 'M4 5h16v14H4zM4 10h16M4 14.500h16M10 5v14',
   sun: 'M12 8a4 4 0 100 8 4 4 0 000-8zM12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2',
   moon: 'M20 14.500A8 8 0 019.5 4 8 8 0 1020 14.500z',

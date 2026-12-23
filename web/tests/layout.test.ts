@@ -8,6 +8,8 @@ wires:
 mates:
   - {from: J2, to: J3, direction: forward, pins: {'1': 2, '2': 1}}
   - {from: J4, to: J5, direction: both}
+loads:
+  - {id: LD1, supply: [J1.1, J2.1], return: [J2.2, J1.2], amps: 2}
 bindings:
   - {interface: fc/J1, connector: J1, pins: {'1': 1}}
 system_view:

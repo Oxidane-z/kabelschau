@@ -1,6 +1,7 @@
 import FIELDS from '../../src/kabelschau/fields.json'
 import { type Bounds, type Pose, BEND, LANE, distances, port, resample, route } from './routing'
 import { type SystemGraph, type SystemView, readView } from './system'
+import { type Calculations, type Figures, type Load, pruneLoads } from './calc'
 
 // The design document (format 2, see docs/format-v2.md; format 3 when it records the boards it plugs
 // into) and the pure edits the editor makes to it. Every edit returns a new Doc; nothing here mutates its input.
@@ -40,15 +41,15 @@ export interface Connector { id: string; label?: string; style?: string; model?:
   /** what is declared about its pins, for a connector that mates no board (src/kabelschau/erc.py) */ electrical?: PinRow[]
   [k: string]: unknown }
 export interface TNode { id: string; pos?: Pos; [k: string]: unknown }
-export interface Segment { id: string; between: [string, string]; length_mm?: number | null; covering?: string;
+export interface Segment { id: string; between: [string, string]; length_mm?: number | null; covering?: string; /** the bend radius it is installed at */ bend_radius_mm?: number
   /** Where the run is folded over, as a flat cable is: it turns a right angle there and its wires come out in the opposite order. */
   fold?: Pos; [k: string]: unknown }
 export interface Splice { id: string; at: string; label?: string; [k: string]: unknown }
-export interface Wire { id: string; from: string; to: string; signal?: string; color?: string; awg?: number
+export interface Wire extends Figures { id: string; from: string; to: string; signal?: string; color?: string; awg?: number
   /** the size as a cross-section in mm², instead of `awg` */ mm2?: number; cable?: string
   /** which core of its cable this wire is, counted from 1, or `s` for its shield */ core?: number | 's'; via?: string[]; extra_mm?: number; [k: string]: unknown }
 /** A multi-core cable that wires can belong to (by its id, in their `cable`). */
-export interface Cable { id: string; type?: string; shield?: boolean; twisted?: boolean; /** its two cores are a differential pair */ pair?: boolean
+export interface Cable extends Figures { id: string; type?: string; shield?: boolean; twisted?: boolean; /** its two cores are a differential pair */ pair?: boolean
   /** what to order: the maker and its part number */ maker?: string; part?: string
   /** how many cores it is bought with, used or not */ cores?: number
   /** each end of its shield that is not a wire of the cable (format 4) */ shield_ends?: ShieldEnd[]; [k: string]: unknown }
@@ -201,6 +202,8 @@ export interface Doc {
   confirmations?: Confirmation[]
   /** Connectors mated to each other with no wire between them (format 4). */
   mates?: Mate[]
+  /** Currents through known pins, for the voltage drop and loss in the wires (src/kabelschau/calc.py). */
+  loads?: Load[]
   /** Sections of a file this editor does not know (notes of its own, a revision log): written back
    *  after the known ones, and handed to the engine as the file has them. */
   extra?: Record<string, unknown>
@@ -227,7 +230,7 @@ export interface Issue { level: 'error' | 'warning'; code: string; where: string
   endpoints?: { at: string; device: string | null; interface: string | null; ref: string; pin: string; wires: string[] }[]
   /** what each pin or board connector is given as, and by whom: the board (its net, its pin type, whether it
    *  is fitted, what it mates), a wire's signal, or a person's declaration */
-  evidence?: { basis: 'board' | 'signal' | 'fitting' | 'pin' | 'mating' | 'declared' | 'none'; name?: string; net?: string
+  evidence?: { basis: 'board' | 'signal' | 'fitting' | 'pin' | 'mating' | 'declared' | 'bend' | 'none'; name?: string; net?: string
     role?: string | null; why?: string; at?: string; wire?: string; device?: string | null; ref?: string; pin?: string; file?: string
     version?: string; type?: string; [k: string]: unknown }[]
   /** the net it is on, and for a finding about two pins, the pins, splices and wires between them */
@@ -259,6 +262,8 @@ export interface Report {
   labels: LabelRow[]
   /** boards, harness and wires as one connectivity graph (src/kabelschau/system.py) */
   system?: SystemGraph
+  /** voltage drop and loss, wire mass, bundle diameters and bend radii (src/kabelschau/calc.py) */
+  calculations?: Calculations
 }
 /** `find` numbers the rows as the drawing's balloons do; `refs` lists where the row is used. */
 export interface BomRow { find: number; refs: string[]; kind: string; item: string; maker: string; part: string; qty: number; unit: string; note: string }
@@ -1253,7 +1258,7 @@ export const patchSegment = (d: Doc, id: string, p: Patch<Segment>): Doc =>
   ({ ...d, topology: { ...d.topology, segments: d.topology.segments.map(s => {
     if (s.id !== id) return s
     const next: Record<string, unknown> = { ...s, ...p }
-    if (p.covering === '' || ('covering' in p && p.covering === undefined)) delete next.covering
+    for (const k of ['covering', 'bend_radius_mm']) if (k in p && (p[k] === '' || p[k] === undefined)) delete next[k]
     return next as Segment
   }) } })
 
@@ -1376,7 +1381,7 @@ export function matedPins(doc: Doc): Map<string, string> {
 }
 
 export const remove = (doc: Doc, sel: NonNullable<Sel>): Doc =>
-  pruneMates(pruneShields(pruneBindings(pruneLabels(removeOnly(doc, sel))), sel.kind === 'pin' ? sel.id : undefined),
+  pruneMates(pruneShields(pruneBindings(pruneLoads(pruneLabels(removeOnly(doc, sel)))), sel.kind === 'pin' ? sel.id : undefined),
              sel.kind === 'pin' ? sel.id : undefined)
 function removeOnly(doc: Doc, sel: NonNullable<Sel>): Doc {
   switch (sel.kind) {
@@ -1468,6 +1473,7 @@ export function normalize(raw: unknown): Doc {
     ...(readView(r.system_view) ? { system_view: readView(r.system_view) } : {}),
     ...(confirmations.length ? { confirmations } : {}),
     ...(list(r.mates).length ? { mates: list(r.mates).map(m => ({ ...m, from: String(m.from ?? ''), to: String(m.to ?? '') })) as Mate[] } : {}),
+    ...(list(r.loads).length ? { loads: list(r.loads).map((l, i) => ({ ...l, id: String(l.id ?? `LD${i + 1}`) })) as Load[] } : {}),
     ...(Object.keys(extra).length ? { extra } : {}),
   }
   const placed = [...doc.connectors, ...doc.topology.nodes].every(x => Array.isArray(x.pos) && x.pos.length === 2)

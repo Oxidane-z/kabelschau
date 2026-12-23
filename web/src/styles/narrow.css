@@ -33,4 +33,3 @@
   .top button[aria-label="Light or dark look"], .top button[aria-haspopup] svg { display: none; }
   .docname { width: 100px; }
 }
-@media (max-height: 510px) { .welcome .example { display: none; } }

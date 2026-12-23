@@ -49,7 +49,7 @@ catalogue, which no Python code reads. It names no author, which is optional.
 
 ## 2. The architecture and the interface, in waves
 
-[architecture-and-ui-review.md](architecture-and-ui-review.md) has the findings, the tasks and who may change which file.
+A review of the code and the interface has the findings and the tasks; it is added to this folder with wave 0.
 One pull request for each wave, and each is merged with the user's yes.
 
 - **Wave 0: make room.** `doc.ts`, `Panels.tsx` and `styles.css` are split without a change in behaviour, and the shape of

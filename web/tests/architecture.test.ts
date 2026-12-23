@@ -32,7 +32,6 @@ const UPWARD: Record<string, string> = {
   'demo.ts > store.ts': FILES,
   'documents.ts > releases.ts (types)': HOOK,
   'drawingSheets.ts > store.ts': FILES,
-  'engine.ts > ImportReport.tsx (types)': READ,
   'package.ts > releases.ts (types)': HOOK,
   'package.ts > store.ts': FILES,
   'pinTable.ts > ImportReport.tsx (types)': READ,

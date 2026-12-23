@@ -1,4 +1,5 @@
 import { type Page, expect, test } from '@playwright/test'
+import { openTable } from './dock'
 
 // How far building is: shown for each segment, set for one or for those ticked, filtered, and counted by
 // network. One undo takes one setting back, whichever number of segments it was for.
@@ -31,7 +32,7 @@ test.beforeEach(async ({ page }) => {
   await page.locator('input[type=file]').first().setInputFiles({ name: 'bench.yaml', mimeType: 'text/yaml', buffer: Buffer.from(BENCH) })
   await expect(page.locator('g.conn[data-node]')).toHaveCount(3)
   await expect(page.locator('.engine')).toHaveText('Checked', ENGINE)
-  await page.getByRole('button', { name: 'Build', exact: true }).click()
+  await openTable(page, 'Build status')
 })
 
 test('shows a status as written, sets the ticked ones in one step, and counts by network', async ({ page }) => {

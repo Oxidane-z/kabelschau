@@ -23,19 +23,20 @@ interface Uses {
 /** The editor on the screen, as the commands of commands/view.ts move it, and the keys and buttons through them. */
 export function viewerOf({ doc, at, reveal, selection, panels, canvas, system, ...page }: Uses): Viewer {
   const inSystem = page.open === 'system'
-  const { sel, multi, focus } = selection
+  const { sel, multi, wires, focus } = selection
   const now = (): Screen => ({
-    view: page.open, selected: sel ?? (multi.length ? { ids: multi } : null),
+    view: page.open, selected: sel ?? (multi.length + wires.length ? { ids: multi, ...(wires.length && { wires }) } : null),
     lit: focus && { label: focus.label, wires: focus.wires, ...(focus.mates && { mates: focus.mates }) },
     zoom: canvas.view.k, tool: page.tool, look: page.look, dialog: page.dialog,
-    shown: PANELS.filter(p => (p === 'true-length' ? page.trueLength : p === 'pin-tables' ? panels.tables : panels[p])),
+    shown: PANELS.filter(p => (p === 'true-length' ? page.trueLength : p === 'pin-tables' ? panels.tables : p === 'dock' ? panels.dock.now().open : panels[p])),
+    dock: { table: panels.dock.now().table, height: panels.dock.height() },
   })
   const tool = (t: Screen['tool']) => { if (t === 'select') page.setTrueLength(false); page.setTool(t) }
   return {
     reveal, now, tool, canScale: () => page.canScale, locate: where => locate(doc, where), look: page.setLook, findPart: panels.findPart, select: selection.selectMany,
     fit: what => {
       if (inSystem) return void system.current?.('f')
-      const group = what === 'group' && groupOf(doc, sel, multi)
+      const group = what === 'group' && groupOf(doc, sel ?? selection.all[0] ?? null)
       group ? canvas.fitGroup(group) : canvas.fit()
     },
     zoom: how => {
@@ -43,6 +44,7 @@ export function viewerOf({ doc, at, reveal, selection, panels, canvas, system, .
       system.current?.('to' in how ? 'mod+0' : how.by > 1 ? 'mod+=' : 'mod+-')      // it has steps of its own
     },
     show: (panel, on) => (panel === 'true-length' ? page.setTrueLength(on) : panels.show(panel, on)),
+    dock: panels.dock.set,
     open: view => {
       if (view === 'system') { page.setTrueLength(false); selection.select(null) }
       page.setOpen(view)

@@ -31,16 +31,17 @@ export function TypedInput({ value, onCommit, ...rest }: { value: string; onComm
   return <input {...rest} {...useTyped(value, onCommit)} />
 }
 
-/** A labelled text or number field, as the inspector has them. */
-export function Field({ label, value, onCommit, type = 'text', placeholder }: {
+/** A labelled text or number field, as the inspector has them. `sets` is the mark of what it sets (needs.ts), by which
+ *  a problem finds it. */
+export function Field({ label, value, onCommit, type = 'text', placeholder, sets }: {
   label: string; value: string | number | null | undefined; onCommit: (v: string) => void
-  type?: 'text' | 'number'; placeholder?: string
+  type?: 'text' | 'number'; placeholder?: string; sets?: string
 }) {
   return (
     <label className="field">
       <span>{label}</span>
       <TypedInput value={value == null ? '' : String(value)} onCommit={onCommit} type={type} placeholder={placeholder}
-                  min={type === 'number' ? 0 : undefined} />
+                  min={type === 'number' ? 0 : undefined} data-sets={sets} />
     </label>
   )
 }

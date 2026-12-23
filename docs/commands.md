@@ -173,6 +173,7 @@ puts the file where it belongs. What is in a file is data. Nothing in it is run 
 | [`view.fit`](#viewfit) | Show everything | view |
 | [`view.zoom`](#viewzoom) | Zoom | view |
 | [`view.show`](#viewshow) | Show or hide | view |
+| [`view.dock`](#viewdock) | Open a table | view |
 | [`view.open`](#viewopen) | Harness or System | view |
 | [`view.tool`](#viewtool) | Select or pan | view |
 | [`view.look`](#viewlook) | Light or dark look | view |
@@ -594,10 +595,10 @@ Makes the whole manufacturing package as one ZIP file: the formboard, the drawin
 
 Find: kind `read`.
 
-Finds connectors, wires, cables, signals, parts, runs ("segment"), splices and boards of the open design by a text: an id, a label, a signal, a pin, a model or a part number. Upper and lower case are the same. An id that is exactly the text comes first, then ids that start with it, then anything it is in. Each answer has the kind, the id and the item itself; the ids are what the other commands take.
+Finds what has a name in the open design by a text: an id, a label, a signal, a pin, a model or a part number. It finds connectors, wires, cables, signals, parts, runs ("segment"), splices, boards, branch nodes, loose ends ("loose"), printed labels and finished cables. Upper and lower case are the same. What is called exactly the text comes first, then what has exactly that written on it, then ids that start with it, then what has it in it: as a word, at the start of a word, anywhere. Each answer has the kind, the id and mostly the item itself; the ids are what the other commands take. The nets are not in the design: the engine works them out, and report.get answers them.
 
 - `text` (text, needed): what to look for
-- `kinds` (list of `"connector"`, `"wire"`, `"cable"`, `"signal"`, `"part"`, `"segment"`, `"splice"`, `"board"`): only these kinds; all if not given
+- `kinds` (list of `"connector"`, `"wire"`, `"cable"`, `"signal"`, `"part"`, `"segment"`, `"splice"`, `"board"`, `"node"`, `"loose"`, `"label"`, `"finished-cable"`): only these kinds; all if not given
 - `limit` (whole number, 1 or more): how many to answer at most, 50 if not given; "total" says how many there are
 
 ## Finding
@@ -673,7 +674,10 @@ Delete: kind `edit`, takes something away.
 
 Deletes items of any kind, with everything that cannot be without them: a connector takes its wires, runs, labels, mates and loads with it. The answer lists all that went, by section, in value.gone.
 
-- `ids` (list of text, needed): connectors (J1), nodes (B1), segments (S1), splices (SP1), loose ends (LE1), wires (W1), or a pin (J1.3) for all the wires on it
+- `ids` (list of text or object, needed): connectors (J1), nodes (B1), segments (S1), splices (SP1), loose ends (LE1), wires (W1), or a pin (J1.3) for all the wires on it. An id that two of them have means the first of these
+  - either:
+    - `kind` (`"connector"`, `"node"`, `"segment"`, `"splice"`, `"loose"`, `"wire"`, `"pin"`, needed): what it is
+    - `id` (text, needed): its id
 
 ### items.duplicate
 
@@ -1287,15 +1291,16 @@ It takes no arguments.
 
 Go to: kind `view`.
 
-Goes to something in the harness: selects it, opens the inspector on it, and brings it into view if it is out of view or too small to read. From the System view it goes to the harness.
+Goes to something in the harness: selects it, opens the inspector on it, and brings it into view if it is out of view or too small to read. From the System view it goes to the harness. With field, a person can type there at once: call it with the kind, id and field of what a problem needs.
 
 - `target` (text or null or object, needed): what to go to: an id as the problems name it; an item as {kind, id}; the way of some wires as {wires}; null to select nothing
   - either:
-    - `kind` (`"connector"`, `"node"`, `"segment"`, `"wire"`, `"splice"`, `"loose"`, `"pin"`, needed): what it is
-    - `id` (text, needed): as J1; a pin as J1.3
+    - `kind` (`"connector"`, `"node"`, `"segment"`, `"wire"`, `"splice"`, `"loose"`, `"pin"`, `"loose_end"`, `"cable"`, `"finished_cable"`, `"mate"`, `"label"`, needed): what it is, as needs of a problem names it too
+    - `id` (text, needed): as J1; a pin as J1.3; a mate as J1-J2
   - either:
     - `wires` (list of text, needed): the wires to light
     - `mates` (list of text): two pins mated without a wire, as J1.1=J2.1
+- `field` (text): the field of the item to put the cursor in, as needs of a problem names it: awg, length_mm. Refused with no-field where the inspector has none, and says why
 - `inspect` (true or false): false to leave the inspector closed if it is
 - `zoom` (`"fit"`, `"if-hidden"`, `"none"`): fit: as large as it goes; none: leave the view as it is; if-hidden if not given: only where it is needed
 
@@ -1303,7 +1308,7 @@ Goes to something in the harness: selects it, opens the inspector on it, and bri
 
 What is on the screen: kind `view`.
 
-Says what the person has on the screen: the view, what is selected or lit, the zoom, what is shown beside the canvas, and the open dialog.
+Says what the person has on the screen: the view, what is selected or lit, the zoom, what is shown beside the canvas, the table under it, and the open dialog.
 
 It takes no arguments.
 
@@ -1328,10 +1333,19 @@ Zooms about the middle of the view. Give one of to and by.
 
 Show or hide: kind `view`.
 
-Shows or hides what stands beside the canvas, the pin tables of every connector, or the harness at true length.
+Shows or hides what stands beside the canvas, the pin tables of every connector, the harness at true length, or the tables under the canvas (dock). What stands beside the canvas is remembered: a window too small for all of it hides some, and shows it again once it is larger.
 
-- `what` (`"inspector"`, `"parts"`, `"harnesses"`, `"pin-tables"`, `"true-length"`, needed): parts and harnesses share one place: showing one hides the other
+- `what` (`"inspector"`, `"parts"`, `"harnesses"`, `"pin-tables"`, `"true-length"`, `"dock"`, needed): parts and harnesses share one place: showing one hides the other; which table the dock shows is said by view.dock
 - `on` (true or false): true to show, false to hide; the other of the two if not given
+
+### view.dock
+
+Open a table: kind `view`.
+
+Opens one of the tables under the canvas, or makes them higher or lower. The canvas has the room above them, and keeps what it needs: value says the height it came to. view.show closes them.
+
+- `table` (`"problems"`, `"wires"`, `"parts-list"`, `"tests-and-build"`, `"calculations"`, `"cut-list"`, `"ends"`, `"labels"`, `"nets"`, `"tests"`, `"build"` or `"issues"`, `"cut"`, `"bom"`, `"calc"`, `"mfg"`): which; wires and tests-and-build open what was last looked at there
+- `height` (number, more than 0): pixels, the row of tabs included
 
 ### view.open
 
@@ -1361,18 +1375,19 @@ The colours of the page.
 
 Select: kind `view`.
 
-Selects connectors and nodes together, to be moved, lined up, copied or deleted. The view stays as it is: view.reveal goes to one item, of any kind.
+Selects connectors and nodes together, to be moved, lined up, copied or deleted, or wires, to be given a gauge or a colour at once. The view stays as it is: view.reveal goes to one item, of any kind.
 
 - `ids` (list of text): connectors and nodes, as J1 and B1; none to select nothing
-- `all` (true or false): true for all of them
+- `wires` (list of text): wires, as W1, with those or by themselves; wires.find lists them by what they have in common
+- `all` (true or false): true for all connectors and nodes
 
 ### view.dialog
 
 Open a dialog: kind `view`.
 
-Opens a dialog for the person, in place of the one that is open, or closes it. A person reviews and releases in "releases".
+Opens a dialog for the person, in place of the one that is open, or closes it. "search" is the search in the design; a program finds things with find. A person reviews and releases in "releases".
 
-- `dialog` (`"help"`, `"library"`, `"releases"`, `"package"`, `"pin-table"`, `"soldered-ends"`, `"route-fixes"`, `"none"`, needed): which; none to close
+- `dialog` (`"help"`, `"search"`, `"library"`, `"releases"`, `"package"`, `"pin-table"`, `"soldered-ends"`, `"route-fixes"`, `"none"`, needed): which; none to close
 
 ### view.find-part
 

@@ -37,18 +37,25 @@ export const deletes = (kind: Exclude<NonNullable<Sel>['kind'], 'pin'>, command:
   run: ({ doc }, a) => missing(doc, KINDS.find(k => k[1] === kind)![0], a.id) ?? take(doc, [{ kind, id: a.id }]),
 })
 
-const del: Edit<{ ids: string[] }, { gone: Gone }> = {
+/** One item: by its id, or by what it is as well, where a wire has the id of something else. */
+type Named = string | { kind: NonNullable<Sel>['kind']; id: string }
+const del: Edit<{ ids: Named[] }, { gone: Gone }> = {
   id: 'items.delete', title: 'Delete', kind: 'edit', destructive: true,
   args: {
     type: 'object', required: ['ids'], additionalProperties: false,
     description: 'Deletes items of any kind, with everything that cannot be without them: a connector takes its wires, runs, labels, mates and loads with it. The answer lists all that went, by section, in value.gone.',
-    properties: { ids: ids('connectors (J1), nodes (B1), segments (S1), splices (SP1), loose ends (LE1), wires (W1), or a pin (J1.3) for all the wires on it') },
+    properties: { ids: { type: 'array', minItems: 1, description: 'connectors (J1), nodes (B1), segments (S1), splices (SP1), loose ends (LE1), wires (W1), or a pin (J1.3) for all the wires on it. An id that two of them have means the first of these', items: { anyOf: [
+      { type: 'string', minLength: 1 },
+      { type: 'object', required: ['kind', 'id'], additionalProperties: false, properties: { kind: oneOf([...KINDS.map(k => k[1]), 'pin'], 'what it is'), id: id('its id') } },
+    ] } } },
   },
   run: ({ doc }, a) => {
     const sels: NonNullable<Sel>[] = []
-    for (const one of new Set(a.ids)) {
-      const kind = KINDS.find(([what]) => has(doc, what, one))?.[1]
+    for (const named of a.ids) {
+      const one = typeof named === 'string' ? named : named.id, said = typeof named === 'string' ? undefined : named.kind
+      const kind = said === 'pin' ? undefined : KINDS.find(([what, kind]) => (!said || said === kind) && has(doc, what, one))?.[1]
       if (kind) { sels.push({ kind, id: one }); continue }
+      if (said && said !== 'pin') return missing(doc, KINDS.find(k => k[1] === said)![0], one)!
       if (!pinConnector(one)) return refuse('not-found', `There is no connector, node, segment, splice, loose end or wire ${one}.`, one)
       const pin = endOf(doc, one)
       if (!pin.ok) return pin

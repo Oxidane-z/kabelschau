@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { type Page, expect, test } from '@playwright/test'
+import { openTable } from './dock'
 
 // A wire end that goes to no connector: made on the canvas, its finish said in the inspector, moved,
 // undone, saved and opened again, and written as WireViz, which has such ends but not their finish.
@@ -73,7 +74,7 @@ test('a wire let go over open canvas ends loose there; its finish, save, reload 
   // nothing is known of it until it is said, and it is no fault
   await loose(page, 'LE1').locator('.loose-dot').click()
   await expect(inspector(page).getByLabel('Finish')).toHaveValue('')
-  await page.getByRole('button', { name: /^Ends/ }).click()
+  await openTable(page, 'Ends')
   const row = page.locator('.bottom tbody tr', { hasText: 'LE1' })
   await expect(row).toContainText('no connector: finish not given', ENGINE)
   await inspector(page).getByLabel('Finish').selectOption('tinned')
@@ -117,7 +118,7 @@ test('a wire let go over open canvas ends loose there; its finish, save, reload 
 
 test('a wire is detached from a pin where it is, and a pin dragged onto its loose end joins it again', async ({ page }) => {
   await open(page)
-  await page.getByRole('button', { name: /^Cut list/ }).click()
+  await openTable(page, 'Cut list')
   await page.locator('.bottom tbody tr', { hasText: 'W1' }).click()
   await inspector(page).getByRole('button', { name: 'Detach from J2.1' }).click()
   await expect(inspector(page).getByRole('heading', { name: 'Loose end LE1' })).toBeVisible()

@@ -21,12 +21,14 @@ import { Bridges, Wires } from './canvas/Wires'
 export type { Target, Tool, View } from './canvas/types'
 
 export function Canvas(props: CanvasProps) {
-  const { unscaled, doc, report, loading, sel, multi, tool, panKey, showPins, focus, mates, view, covered } = props
+  const { unscaled, doc, report, loading, sel, multi, wires, tool, panKey, showPins, focus, mates, view, covered } = props
   const svg = useRef<SVGSVGElement>(null)
   const { bodies, folds, curves, blocked, rooms, lengths, ways, wirePaths, bridges, labelMarks, mateLines, wiresAt, shieldsAt, matedAt } = useDrawing(doc, report, loading)
-  const { drag, over, preview, on } = usePointer({ ...props, svg, bodies, curves })
+  const { drag, over, preview, on } = usePointer({ ...props, svg, bodies, curves, wirePaths })
   const { at, walking, label, hint, live, on: keys } = useWalk({ ...props, svg })
-  const hot = useMemo(() => litBy(doc, report, wiresAt, sel, focus, mates), [sel, focus, mates, doc.wires, wiresAt, report])
+  // wires selected together are lit in place of a way that is
+  const several = !!wires?.length, lit = several ? wires : focus, met = several ? null : mates
+  const hot = useMemo(() => litBy(doc, report, wiresAt, sel, lit, met), [sel, lit, met, doc.wires, wiresAt, report])
   const dim = hot.wires.size + hot.met.size > 0
   const tables = useMemo(() => placeTables(doc, curves, showPins, id => !!sel && ((sel.kind === 'connector' && sel.id === id) || (sel.kind === 'pin' && pinConnector(sel.id) === id)),
     view, svg.current?.clientWidth ?? 0, svg.current?.clientHeight ?? 0), [doc, curves, showPins, sel, view])
@@ -71,8 +73,8 @@ export function Canvas(props: CanvasProps) {
       <g transform={`translate(${view.tx},${view.ty}) scale(${view.k})`} aria-hidden="true">
         <Sleeves {...{ segments, curves, folds, loads, sel, hot }} />
         <Bodies {...{ doc, rooms, zoom, sel, multi, over }} />
-        <Wires paths={wirePaths} cables={doc.cables} {...{ sel, hot, dim }} />
-        <Bridges bridges={bridges} cables={doc.cables} {...{ sel, hot, dim }} />
+        <Wires paths={wirePaths} cables={doc.cables} picked={wires} {...{ sel, hot, dim }} />
+        <Bridges bridges={bridges} cables={doc.cables} picked={wires} {...{ sel, hot, dim }} />
         <Labels marks={labelMarks} {...{ sel, hot }} />
         <FoldGrips folds={folds} sel={sel} size={Math.min(25, Math.max(11, 10 / view.k))} />
         <RunLabels {...{ segments, curves, lengths, blocked, unscaled, loads, sel }} scale={Math.min(unscaled ? 4 : 1.45, Math.max(0.7, 1 / view.k))} />

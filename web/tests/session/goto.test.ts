@@ -27,7 +27,9 @@ const seen = (target: NonNullable<RevealTarget>, doc: Doc) => {
 }
 const SEEN = { inView: true, readable: true }
 const row = (text: string) => p.root.querySelectorAll('.bottom-body tr, .bottom-body li').find(r => r.textContent.includes(text) && r.listeners !== undefined)!
-const tab = (name: string) => { if (!p.root.querySelectorAll('.bottom nav button.on').some(b => b.textContent.startsWith(name))) p.click(p.button(name, p.root.querySelector('.bottom'))) }
+const press = (within: string, name: string) => { if (!p.root.querySelectorAll(`${within} button.on`).some(b => b.textContent.startsWith(name))) p.click(p.button(name, p.root.querySelector(within))) }
+/** Opens a table: its tab, and in it the view of that name. */
+const tab = (name: string) => { press('.bottom nav', name === 'Problems' ? name : 'Wires'); if (name !== 'Problems') press('.dock-views', name) }
 const inspector = (open: boolean) => { if (has('.right') !== open) p.key('i') }
 const harness = async (n: number) => { p.click(p.button('Harnesses')); p.click(p.root.querySelectorAll('.hl-pick')[n]); p.click(p.button('Harnesses')); await p.checked() }
 const everything = () => p.key('f')
@@ -53,10 +55,10 @@ describe('from a row of the tables', () => {
     tab('Nets'); p.click(row('CAN_H'))
     expect([seen({ kind: 'pin', id: 'J1.1' }, far), view().k]).toEqual([SEEN, 1])
   })
-  it('brings it out from under the tables', () => {
+  it('brings it back from below the edge of the canvas, where the tables begin', () => {
     tab('Nets'); p.click(row('CAN_H'))
     const { tx, ty, k } = view(), svg = p.root.querySelector('svg.canvas')
-    // the person moves it down, to where the open tables lie over the canvas
+    // the person moves it down, out of the canvas
     for (const [does, clientY] of [['down', 0], ['move', 330], ['up', 330]] as const) p.act(() => { fire(svg, `pointer${does}`, { button: 1, buttons: 4, clientX: 0, clientY }) })
     expect(view()).toEqual({ tx, ty: ty + 330, k })
     expect(seen({ kind: 'pin', id: 'J1.1' }, far).inView).toBe(false)
@@ -93,6 +95,8 @@ describe('from a row of the tables', () => {
     tab('Cut list'); p.click(row('CAN_H'))
     expect([has('.parts'), has('.right'), seen(W1, far)]).toEqual([false, true, SEEN])
     p.resize(size)
+    expect([has('.parts'), has('.right')]).toEqual([true, true])            // there is room for both again
+    p.click(p.button('Parts'))
   })
   it('in True length shows it there, and also in the view it comes back to', () => {
     p.click(p.button('True length'))

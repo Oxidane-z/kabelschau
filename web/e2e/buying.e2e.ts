@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { type Page, expect, test } from '@playwright/test'
+import { openTable } from './dock'
 
 // What is bought: a cable said to come finished, a part number given from the bill of materials, and a
 // one-pin connector made the soldered wire end it stands for. The rules are in web/tests/bought.test.ts
@@ -52,7 +53,7 @@ test('a cable said to be bought finished is one row, and its length is held agai
   await fill(page, 'Length (mm)', '305')
   await checked(page)
   await expect(inspector(page)).toContainText('is 305 mm long, and its run is 170 mm')
-  await page.getByRole('button', { name: /^BOM/ }).click()
+  await openTable(page, 'Parts list')
   await expect(row(page, 'finished cable')).toHaveCount(1)
   await expect(row(page, 'finished cable')).toContainText('ARC6-08-12.0-LU-LU-3-1')
   await expect(row(page, 'AWG 28 RD')).toHaveCount(0)
@@ -62,7 +63,7 @@ test('a cable said to be bought finished is one row, and its length is held agai
 })
 
 test('a row of the bill of materials without a part number is given one', async ({ page }) => {
-  await page.getByRole('button', { name: /^BOM/ }).click()
+  await openTable(page, 'Parts list')
   await expect(row(page, 'AWG 28 RD')).toContainText('no part number')
   await page.getByRole('button', { name: 'Give AWG 28 RD a part number' }).click()
   const form = page.getByRole('form', { name: 'Part number of AWG 28 RD' })

@@ -155,7 +155,7 @@ is an error; one with length left over is for you to confirm.
 loose end that is soldered. In a design that has a connector with one pin there instead, File > Soldered
 wire ends lists these connectors and makes the ones you tick loose ends.
 
-**Build status.** The **Build** tab at the bottom shows how far each run is (not started, arrived, to
+**Build status.** **Tests and build > Build status** at the bottom shows how far each run is (not started, arrived, to
 crimp, crimped on one side, crimped, installed), filters by it, sets it for all you tick, and counts
 each network. It records what has been done, so it changes no check, and
 [a review stays valid](https://github.com/Oxidane-z/kabelschau/blob/main/docs/format-v2.md#how-far-building-is).

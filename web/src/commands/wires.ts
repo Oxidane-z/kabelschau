@@ -14,7 +14,8 @@ import { FIELDS, type WireFields, doubts, shielded, twoSizes } from './wire'
 // The same said of many wires at once, and the ways to say which.
 
 const NONE = ['size', 'awg', 'mm2', 'od_mm', 'color', 'signal', 'cable', 'via', 'extra_mm', 'part'] as const
-export interface Where { all?: true; cable?: string; connector?: string; pin?: string; segment?: string; signal?: string; has_none?: typeof NONE[number][] }
+export type Lack = typeof NONE[number]
+export interface Where { all?: true; cable?: string; connector?: string; pin?: string; segment?: string; signal?: string; has_none?: Lack[] }
 const WHERE: Schema = {
   type: 'object', minProperties: 1, additionalProperties: false, description: 'which wires: those that all of these are true of',
   properties: {
@@ -42,18 +43,20 @@ function through(doc: Doc, segment: string): Set<string> | null {
   }).map(w => w.id))
 }
 
+/** Whether this is not given of a wire: what `has_none` picks by, and what the inspector says is missing. */
+export const lacks = (w: Wire, k: Lack): boolean => k === 'size' ? w.awg == null && w.mm2 == null : w[k] == null || w[k] === '' || (Array.isArray(w[k]) && !w[k].length)
+
 /** The wires `where` means, in the order of the design. `load` is what runs through each segment, where the engine has said. */
-function pick(doc: Doc, where: Where, load?: Report['segment_load']): { ok: true; wires: Wire[] } | Refusal {
+export function pick(doc: Doc, where: Where, load?: Report['segment_load']): { ok: true; wires: Wire[] } | Refusal {
   const { connector, segment, cable, signal } = where, pin = where.pin === undefined ? undefined : endOf(doc, where.pin)
   const none = (connector !== undefined && missing(doc, 'connector', connector)) || (segment !== undefined && missing(doc, 'segment', segment))
   if (none) return none
   if (pin && !pin.ok) return pin
   const on = segment === undefined ? undefined : load ? new Set(load[segment] ?? []) : through(doc, segment)
   if (on === null) return refuse('needs-route', `There is a way round ${segment}, so which wires take it depends on the lengths. Ask wires.find for them, and give their ids.`, 'where.segment')
-  const blank = (w: Wire, k: typeof NONE[number]) => k === 'size' ? w.awg == null && w.mm2 == null : w[k] == null || w[k] === '' || (Array.isArray(w[k]) && !w[k].length)
   const wires = doc.wires.filter(w => (cable === undefined || w.cable === cable) && (signal === undefined || w.signal === signal) && (!on || on.has(w.id))
     && (connector === undefined || pinConnector(w.from) === connector || pinConnector(w.to) === connector)
-    && (!pin || pinKey(doc, w.from) === pin.end || pinKey(doc, w.to) === pin.end) && (where.has_none ?? []).every(k => blank(w, k)))
+    && (!pin || pinKey(doc, w.from) === pin.end || pinKey(doc, w.to) === pin.end) && (where.has_none ?? []).every(k => lacks(w, k)))
   return wires.length ? { ok: true, wires } : refuse('no-match', doc.wires.length ? `None of the ${count(doc.wires.length, 'wire')} is like that.` : 'The design has no wires yet.', 'where')
 }
 

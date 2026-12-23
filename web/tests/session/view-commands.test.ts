@@ -6,16 +6,17 @@ import { DIALOGS, PANELS, type Screen } from '../../src/commands/view'
 import { type Doc, normalize } from '../../src/doc'
 
 const doc = normalize({ kabelschau: 3, name: 'Two', connectors: [{ id: 'J1', pincount: 2, pos: [0, 0] }, { id: 'J2', pincount: 2, pos: [400, 0] }],
+  labels: [{ id: 'L1', text: 'a', where: 'S1' }], loose_ends: [{ id: 'LE1', at: 'B1' }],
   topology: { nodes: [{ id: 'B1', pos: [200, 0] }], segments: [{ id: 'S1', between: ['J1', 'B1'] }, { id: 'S2', between: ['B1', 'J2'] }] },
-  wires: [{ id: 'W1', from: 'J1.1', to: 'J2.1' }] } as Partial<Doc>)
-const SCREEN: Screen = { view: 'harness', selected: null, lit: null, zoom: 1, tool: 'select', look: 'light', shown: ['inspector'], dialog: 'none' }
+  wires: [{ id: 'W1', from: 'J1.1', to: 'J2.1', cable: 'C1' }], cables: [{ id: 'C1' }, { id: 'C2' }] } as Partial<Doc>)
+const SCREEN: Screen = { view: 'harness', selected: null, lit: null, zoom: 1, tool: 'select', look: 'light', shown: ['inspector'], dock: { table: 'problems', height: 295 }, dialog: 'none' }
 
 /** Calls one command, on a screen as given: what it answered, and what the screen was told. */
 async function call(id: string, args: unknown = {}, { screen = {}, scale = true, whyNot }: { screen?: Partial<Screen>; scale?: boolean; whyNot?: string } = {}) {
   const told: unknown[] = [], tell = (what: string) => (...a: unknown[]) => { told.push([what, ...a]) }
   const view: Viewer = {
     now: () => ({ ...SCREEN, ...screen }), canScale: () => scale, locate: where => (where === 'J1.1' ? { kind: 'pin', id: 'J1.1' } : null), dialog: which => { told.push(['dialog', which]); return whyNot },
-    reveal: tell('reveal'), fit: tell('fit'), zoom: tell('zoom'), show: tell('show'), open: tell('open'), tool: tell('tool'), look: tell('look'), select: tell('select'), findPart: tell('findPart'), back: tell('back'),
+    reveal: tell('reveal'), fit: tell('fit'), zoom: tell('zoom'), show: tell('show'), dock: tell('dock'), open: tell('open'), tool: tell('tool'), look: tell('look'), select: tell('select'), findPart: tell('findPart'), back: tell('back'),
   }
   return { answer: await execute({ doc, view } as Context, id, args), told }
 }
@@ -24,7 +25,7 @@ const refused = (code: string, where?: string) => ({ ok: false, code, ...(where 
 describe('the view commands', () => {
   it('are all listed, and none of them changes the design', () => {
     const mine = catalogue().filter(c => c.id.startsWith('view.'))
-    expect(mine.map(c => c.id)).toEqual(['reveal', 'get', 'fit', 'zoom', 'show', 'open', 'tool', 'look', 'select', 'dialog', 'find-part', 'back'].map(x => `view.${x}`))
+    expect(mine.map(c => c.id)).toEqual(['reveal', 'get', 'fit', 'zoom', 'show', 'dock', 'open', 'tool', 'look', 'select', 'dialog', 'find-part', 'back'].map(x => `view.${x}`))
     expect(new Set(mine.map(c => c.kind))).toEqual(new Set(['view']))
   })
   it('are refused where there is no screen', async () => expect(await execute({ doc }, 'view.fit', {})).toMatchObject(refused('no-view')))
@@ -34,12 +35,24 @@ describe('the view commands', () => {
     ['goes to what a problem names', 'view.reveal', { target: 'J1.1', zoom: 'fit' }, ['reveal', { kind: 'pin', id: 'J1.1' }, { zoom: 'fit' }]],
     ['lights a way', 'view.reveal', { target: { wires: ['W1'] }, inspect: false }, ['reveal', { wires: ['W1'] }, { inspect: false }]],
     ['selects nothing', 'view.reveal', { target: null }, ['reveal', null, {}]],
+    ['selects wires', 'view.select', { wires: ['W1', 'W1'] }, ['select', [], ['W1']]],
+    ['selects wires with connectors', 'view.select', { ids: ['J1'], wires: ['W1'] }, ['select', ['J1'], ['W1']]],
+    ['puts the cursor in a field', 'view.reveal', { target: { kind: 'wire', id: 'W1' }, field: 'awg' }, ['reveal', { kind: 'wire', id: 'W1' }, { cursor: 'wire W1 awg' }]],
+    ['and leaves the view as it is, if told so', 'view.reveal', { target: { kind: 'segment', id: 'S1' }, field: 'length_mm', zoom: 'none' }, ['reveal', { kind: 'segment', id: 'S1' }, { zoom: 'none', cursor: 'segment S1 length_mm' }]],
+    ['in a field of a loose end, by either name', 'view.reveal', { target: { kind: 'loose', id: 'LE1' }, field: 'finish' }, ['reveal', { kind: 'loose', id: 'LE1' }, { cursor: 'loose_end LE1 finish' }]],
+    ['in a field of a cable, shown with its wire', 'view.reveal', { target: { kind: 'cable', id: 'C1' }, field: 'shield' }, ['reveal', { kind: 'wire', id: 'W1' }, { cursor: 'cable C1 shield' }]],
+    ['goes to a label, on its run', 'view.reveal', { target: { kind: 'label', id: 'L1' } }, ['reveal', { kind: 'segment', id: 'S1' }, {}]],
     ['shows everything', 'view.fit', {}, ['fit', 'all']],
     ['zooms to a value', 'view.zoom', { to: 1 }, ['zoom', { to: 1 }]],
     ['zooms by steps', 'view.zoom', { by: 1.25 }, ['zoom', { by: 1.25 }]],
     ['shows what is hidden', 'view.show', { what: 'parts' }, ['show', 'parts', true]],
     ['hides what is shown', 'view.show', { what: 'inspector' }, ['show', 'inspector', false]],
     ['leaves shown what is to be shown', 'view.show', { what: 'inspector', on: true }, ['show', 'inspector', true]],
+    ['opens the tables', 'view.show', { what: 'dock' }, ['show', 'dock', true]],
+    ['opens a table', 'view.dock', { table: 'nets' }, ['dock', { table: 'nets' }]],
+    ['opens a tab', 'view.dock', { table: 'wires' }, ['dock', { table: 'wires' }]],
+    ['makes the tables higher', 'view.dock', { height: 400 }, ['dock', { height: 400 }]],
+    ['opens a table at a height', 'view.dock', { table: 'ends', height: 400 }, ['dock', { table: 'ends', height: 400 }]],
     ['goes to the system', 'view.open', { view: 'system' }, ['open', 'system']],
     ['takes the hand', 'view.tool', { tool: 'hand' }, ['tool', 'hand']],
     ['turns the light off', 'view.look', { look: 'dark' }, ['look', 'dark']],
@@ -61,19 +74,34 @@ describe('the view commands', () => {
     ['a pin of no connector', 'view.reveal', { target: { kind: 'pin', id: 'J9.1' } }, refused('not-found', 'J9.1')],
     ['a wire that is not there', 'view.reveal', { target: { wires: ['W1', 'W9'] } }, refused('not-found', 'W9')],
     ['no target', 'view.reveal', {}, refused('bad-arguments', 'target')],
+    ['a cable with no wire in it', 'view.reveal', { target: { kind: 'cable', id: 'C2' } }, refused('not-found', 'C2')],
+    ['a field the inspector does not have', 'view.reveal', { target: { kind: 'segment', id: 'S1' }, field: 'between' }, { ...refused('no-field', 'between'), message: expect.stringMatching(/on the canvas/) }],
+    ['a field there is not', 'view.reveal', { target: 'J1.1', field: 'taste' }, refused('no-field', 'taste')],
+    ['a field of nothing', 'view.reveal', { target: null, field: 'awg' }, refused('bad-arguments', 'field')],
+    ['a field of a way', 'view.reveal', { target: { wires: ['W1'] }, field: 'awg' }, refused('bad-arguments', 'field')],
+    ['a field with the inspector closed', 'view.reveal', { target: { kind: 'wire', id: 'W1' }, field: 'awg', inspect: false }, refused('bad-arguments', 'field')],
     ['the group of nothing', 'view.fit', { group: true }, refused('nothing-selected')],
     ['two zooms', 'view.zoom', { to: 1, by: 2 }, refused('bad-arguments', 'to')],
     ['no zoom', 'view.zoom', {}, refused('bad-arguments', 'to')],
     ['a zoom of nothing', 'view.zoom', { to: 0 }, refused('bad-arguments', 'to')],
     ['true length without one', 'view.show', { what: 'true-length' }, refused('no-length'), { scale: false }],
     ['selecting a wire with others', 'view.select', { ids: ['J1', 'W1'] }, refused('not-found', 'W1')],
+    ['a wire that is not there', 'view.select', { ids: ['J1'], wires: ['W1', 'W9'] }, refused('not-found', 'W9')],
     ['both some and all', 'view.select', { ids: ['J1'], all: true }, refused('bad-arguments', 'ids')],
+    ['a table that is not there', 'view.dock', { table: 'toString' }, refused('bad-arguments', 'table')],
+    ['neither a table nor a height', 'view.dock', {}, refused('bad-arguments')],
+    ['a table of no height', 'view.dock', { height: 0 }, refused('bad-arguments', 'height')],
     ['a dialog that needs more', 'view.dialog', { dialog: 'import-report' }, refused('bad-arguments', 'dialog')],
   ])('refuses %s, and moves nothing', async (_, id, args, answer, how) => {
     const r = await call(id, args, how)
     expect(r.answer).toMatchObject(answer)
     expect(r.told).toEqual([])
   })
+  it.each([['issues', 'problems'], ['cut', 'cut-list'], ['bom', 'parts-list'], ['calc', 'calculations'], ['mfg', 'tests'], ['ends', 'ends'], ['labels', 'labels'], ['nets', 'nets'], ['build', 'build']])(
+    'a table by the name it had, %s, is %s', async (was, is) => {
+      const { answer, told } = await call('view.dock', { table: was })
+      expect([answer.ok, told]).toEqual([true, [['dock', { table: is }]]])
+    })
   it('says why a dialog cannot be opened now', async () => expect((await call('view.dialog', { dialog: 'route-fixes' }, { whyNot: 'Nothing to review.' })).answer).toEqual({ ok: false, code: 'not-now', message: 'Nothing to review.' }))
   it('names every panel and dialog in what it says of its arguments', () => {
     const args = (id: string) => catalogue().find(c => c.id === id)!.args.properties

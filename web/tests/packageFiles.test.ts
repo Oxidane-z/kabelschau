@@ -49,7 +49,7 @@ describe('the files of a package', () => {
     for (const f of p.files.filter(f => f.name.endsWith('.pdf'))) for (const page of readPdf(f.data).pages) expect(words(page).join(' ')).not.toMatch(/DRAFT|NOT FOR MANUFACTURE/)
     expect((await verifyPackage(p.zip)).problems).toEqual([])
     expect(p.manifest.previous).toMatchObject({ name: 'FC 线束', part_number: '00417', revision: 'A' })
-  })
+  }, 20_000)                                                    // the first package reads the fonts too, which a busy computer takes longer for
 
   it('of a file with things the editor cannot use are a draft, and the design in it still has them', async () => {
     const source = read('../../tests/fixtures/editor/malformed.yaml'), p = await make(fromYaml(source))

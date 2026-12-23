@@ -1,5 +1,6 @@
 import { asFile } from '../model/normalize'
 import type { Issue, Report } from '../model/report'
+import { type Found, KINDS, namedIn, search } from '../model/search'
 import type { Doc } from '../model/types'
 import { confirmable } from '../release'
 import { standing } from '../releases'
@@ -45,46 +46,16 @@ const issues: Command<{ level?: Issue['level']; code?: string; where?: string },
   },
 }
 
-const KINDS = ['connector', 'wire', 'cable', 'signal', 'part', 'segment', 'splice', 'board'] as const
-type Found = { kind: (typeof KINDS)[number]; id: string; text: string; item?: unknown; wires?: string[]; used_by?: string[] }
-/** Everything with a name in a design: what it is called by, first its id, and what else is written on it. */
-function named(doc: Doc): (Found & { by: unknown[] })[] {
-  const styles = new Map(doc.styles.map(s => [s.id, s])), signals = new Map<string, string[]>(), parts = new Map<string, { maker: string; used: string[]; model: string }>()
-  for (const w of doc.wires) if (w.signal) signals.set(w.signal, [...signals.get(w.signal) ?? [], w.id])
-  const part = (number: unknown, maker: unknown, used: string[], model: unknown = '') => {
-    if (!number) return
-    const had = parts.get(String(number)) ?? { maker: String(maker ?? ''), used: [], model: String(model ?? '') }
-    parts.set(String(number), { ...had, used: [...new Set([...had.used, ...used])] })
-  }
-  for (const s of doc.styles) {
-    const on = doc.connectors.filter(c => c.style === s.id).map(c => c.id)
-    part(s.part, s.maker, on, s.model)
-    for (const t of s.terminals ?? []) part(t.part, s.maker, on, `terminal of ${s.model ?? s.id}`)
-  }
-  for (const x of [...doc.wires, ...doc.cables ?? [], ...doc.finished_cables ?? []]) part(x.part, x.maker, [x.id])
-  for (const x of doc.parts ?? []) part(x.part, x.maker, [], x.item)
-  return [
-    ...doc.connectors.map(c => { const s = styles.get(c.style ?? ''); return { kind: 'connector' as const, id: c.id, text: [c.label, s?.model ?? c.style].filter(Boolean).join(' · '), item: c, by: [c.label, s?.model, s?.part, c.style] } }),
-    ...doc.wires.map(w => ({ kind: 'wire' as const, id: w.id, text: `${w.signal ? `${w.signal} · ` : ''}${w.from} – ${w.to}`, item: w, by: [w.signal, w.from, w.to, w.color, w.part] })),
-    ...(doc.cables ?? []).map(c => ({ kind: 'cable' as const, id: c.id, text: [c.type, c.maker, c.part].filter(Boolean).join(' '), item: c, wires: doc.wires.filter(w => w.cable === c.id).map(w => w.id), by: [c.type, c.part, c.maker] })),
-    ...[...signals].map(([id, wires]) => ({ kind: 'signal' as const, id, text: `on ${wires.join(', ')}`, wires, by: [] })),
-    ...[...parts].map(([id, p]) => ({ kind: 'part' as const, id, text: [p.maker, p.model].filter(Boolean).join(' · '), used_by: p.used, by: [p.maker, p.model] })),
-    ...doc.topology.segments.map(s => ({ kind: 'segment' as const, id: s.id, text: `${s.between.join(' – ')}${s.length_mm ? `, ${s.length_mm} mm` : ', no length'}`, item: s, by: [s.covering] })),
-    ...doc.splices.map(s => ({ kind: 'splice' as const, id: s.id, text: [s.label, `at ${s.at}`].filter(Boolean).join(' · '), item: s, by: [s.label] })),
-    ...(doc.devices ?? []).map(d => ({ kind: 'board' as const, id: d.id, text: [d.name, ...(d.interfaces ?? []).map(i => i.ref)].filter(Boolean).join(' · '), by: [d.name, ...(d.interfaces ?? []).map(i => i.ref)] })),
-  ]
-}
 const KIND: Schema = { enum: [...KINDS] }
-const find: Read<{ text: string; kinds?: Found['kind'][]; limit?: number }, { found: Found[]; total: number }> = {
+const find: Read<{ text: string; kinds?: (typeof KINDS)[number][]; limit?: number }, { found: Found[]; total: number }> = {
   id: 'find', title: 'Find', kind: 'read',
-  args: args('Finds connectors, wires, cables, signals, parts, runs ("segment"), splices and boards of the open design by a text: an id, a label, a signal, a pin, a model or a part number. Upper and lower case are the same. An id that is exactly the text comes first, then ids that start with it, then anything it is in. Each answer has the kind, the id and the item itself; the ids are what the other commands take.', {
+  args: args('Finds what has a name in the open design by a text: an id, a label, a signal, a pin, a model or a part number. It finds connectors, wires, cables, signals, parts, runs ("segment"), splices, boards, branch nodes, loose ends ("loose"), printed labels and finished cables. Upper and lower case are the same. '
+    + 'What is called exactly the text comes first, then what has exactly that written on it, then ids that start with it, then what has it in it: as a word, at the start of a word, anywhere. Each answer has the kind, the id and mostly the item itself; the ids are what the other commands take. The nets are not in the design: the engine works them out, and report.get answers them.', {
     text: { type: 'string', minLength: 1, description: 'what to look for' }, kinds: { type: 'array', minItems: 1, items: KIND, description: 'only these kinds; all if not given' },
     limit: { type: 'integer', minimum: 1, description: 'how many to answer at most, 50 if not given; "total" says how many there are' } }, ['text']),
   run: ({ doc }, { text, kinds, limit = 50 }) => {
-    const want = text.trim().toLowerCase(), has = (v: unknown) => String(v ?? '').toLowerCase()
-    const rank = (x: Found & { by: unknown[] }) => { const id = has(x.id); return id === want ? 0 : x.by.some(v => has(v) === want) ? 1 : id.startsWith(want) ? 2 : id.includes(want) || x.by.some(v => has(v).includes(want)) ? 3 : 4 }
-    const found = named(doc).filter(x => !kinds || kinds.includes(x.kind)).map(x => ({ x, r: rank(x) })).filter(({ r }) => r < 4).sort((p, q) => p.r - q.r)
-    return { ok: true, value: { found: found.slice(0, limit).map(({ x: { by: _, ...rest } }) => rest), total: found.length } }
+    const hits = search(namedIn(doc), text, kinds)
+    return { ok: true, value: { found: hits.slice(0, limit).map(h => h.found), total: hits.length } }
   },
 }
 

@@ -1,0 +1,22 @@
+/* The search in the design (Search.tsx), under the middle of the top bar. A click beside it closes it. */
+.search-back { position: fixed; inset: 0; z-index: 10; }
+.design-search { position: absolute; top: calc(var(--top) + 8px); left: 50%; transform: translateX(-50%); width: min(560px, calc(100vw - 16px)); max-height: min(580px, calc(100% - var(--top) - 16px));
+  display: flex; flex-direction: column; background: var(--card); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); overflow: hidden; }
+.search-bar { flex: none; display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 14px; border-bottom: 1px solid var(--line); color: var(--muted); }
+.search-bar:focus-within { border-color: var(--accent); }
+/* a phone magnifies the page for a field with smaller letters */
+.search-bar input { flex: 1; min-width: 0; padding: 7px 0; border: 0; outline: none; background: none; color: var(--ink); font-size: 16px; text-overflow: ellipsis; }
+.search-bar input::placeholder { color: var(--muted); opacity: 1; }
+.search-list { flex: 0 1 auto; min-height: 0; overflow: auto; padding: 0 6px; }
+.search-list h4 { margin: 0; padding: 9px 8px 3px; font-size: 11px; font-weight: 600; color: var(--muted); }
+.search-list h4 span { font: 11px var(--mono); }
+.search-list [role=option] { display: flex; align-items: baseline; gap: 10px; min-height: 30px; padding: 5px 8px; border-radius: 7px; cursor: pointer; }
+.search-list [role=option] b { flex: none; max-width: 50%; font-weight: 600; overflow-wrap: anywhere; }
+.search-list [role=option] span { min-width: 0; color: var(--muted); overflow-wrap: anywhere; }
+.search-list [role=option]:hover { background: var(--soft); }
+.search-list [role=option].on { background: var(--accent-soft); box-shadow: inset 2px 0 var(--accent); }
+.search-list [role=option].on span { color: var(--ink); }
+.search-list [role=option][aria-disabled=true] { cursor: default; }
+.search-list .more { color: var(--accent); }
+.search-note { flex: none; margin: 0; padding: 8px 14px 10px; color: var(--muted); font-size: 12px; }
+@media (pointer: coarse) { .search-list [role=option] { min-height: 40px; padding-block: 10px; } }

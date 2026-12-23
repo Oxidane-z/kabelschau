@@ -3,6 +3,7 @@ import { COMMANDS, execute, executeAll } from '../../src/commands'
 import type { Engine } from '../../src/commands/types'
 import { fromYaml } from '../../src/files'
 import { asFile } from '../../src/model/normalize'
+import { namedIn, search } from '../../src/model/search'
 import type { TestEngine } from '../engine'
 import { commandEngine, text } from './engine'
 
@@ -74,6 +75,22 @@ describe('find', () => {
     const cabled = { ...doc, cables: [{ id: 'C9', type: 'LiYCY' }], splices: [{ id: 'SP1', at: 'N1', label: 'ground' }] }
     expect((await run('find', { text: 'liycy' }, cabled)).value.found[0]).toMatchObject({ kind: 'cable', id: 'C9' })
     expect((await run('find', { text: 'ground', kinds: ['splice'] }, cabled)).value.found[0].id).toBe('SP1')
+  })
+  it('has a whole word before the start of one, and that before the middle of one', async () => {
+    const labelled = { ...doc, connectors: [['A', 'overcan'], ['B', 'main canbus'], ['C', 'main CAN']].map(([id, label]) => ({ ...doc.connectors[0], id, label })) }
+    expect((await run('find', { text: 'can', kinds: ['connector'] }, labelled)).value.found.map((f: any) => f.id)).toEqual(['C', 'B', 'A'])
+  })
+  it('knows branch nodes, loose ends, labels and finished cables too', async () => {
+    const more = { ...doc, topology: { ...doc.topology, nodes: [{ id: 'N9', pos: [0, 0] as [number, number] }] }, loose_ends: [{ id: 'LE1', at: 'N9', goes_to: 'chassis stud' }], labels: [{ id: 'L1', text: 'to the hub', where: doc.wires[0].id }], finished_cables: [{ id: 'FC1', ends: [doc.connectors[0].id, doc.connectors[1].id], part: 'PATCH-9' }] }
+    for (const [text, kind, id] of [['n9', 'node', 'N9'], ['stud', 'loose', 'LE1'], ['the hub', 'label', 'L1'], ['patch-9', 'finished-cable', 'FC1']])
+      expect((await run('find', { text, kinds: [kind] }, more)).value.found[0]).toMatchObject({ kind, id })
+  })
+  it('finds and orders as the search of the editor does: both ask the same function', async () => {
+    for (const text of ['j1', 'gnd', '1', '.', 'jst']) {
+      const { found, total } = await find(text, { limit: 1000 }), hits = search(namedIn(doc), text)
+      expect([total, found.map((f: any) => [f.kind, f.id])]).toEqual([hits.length, hits.map(h => [h.found.kind, h.found.id])])
+      expect(total).toBeGreaterThan(0)
+    }
   })
   it('answers as many as asked for, and says how many there are', async () => {
     const r = await find('.', { limit: 2 })

@@ -26,7 +26,7 @@ beforeAll(async () => {
     return {
       show: (doc, report, more = {}) => {
         flushSync(() => root.render(createElement(Canvas, { doc, report, loading: false, sel: null, setSel: no, multi: [], setMulti: no, tool: 'select', panKey: false,
-          onMenu: no, onOpen: no, showPins: false, view: { tx: 0, ty: 0, k: 1 }, setView: no, commit: no, live: no, checkpoint: no, say: no, ...more })))
+          onMenu: no, onOpen: no, showPins: false, view: { tx: 0, ty: 0, k: 1 }, setView: no, say: no, run: no as never, ...more })))
         return (el as unknown as FakeElement).html
       },
       close: () => { flushSync(() => root.unmount()); el.parentNode!.removeChild(el) },

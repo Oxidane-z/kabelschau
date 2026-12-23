@@ -46,16 +46,16 @@ export function useWalk({ svg, doc, report, sel, multi, wires = NONE, focus: lit
   const open = (thing: Thing) => {
     if (!isSel(thing)) opened.current = thing
     quiet.current = true                                     // the keyboard goes to it: that is said
-    void run?.('view.reveal', { target: thing })
+    void run('view.reveal', { target: thing })
     enter(n => n + 1)
   }
   useLayoutEffect(() => { if (entered) toInspector() }, [entered])
   const select = (thing: Thing, add: boolean) => {
     opened.current = null
     const { kind, id } = thing
-    if (add && (kind === 'connector' || kind === 'node' || kind === 'wire')) void run?.('view.select', { ...toggled(together, kind === 'wire' ? 'wire' : 'placed', id) })
-    else if (isSel(thing)) void run?.('view.reveal', { target: null })
-    else void run?.('view.reveal', { target: thing, inspect: false, zoom: 'none' })
+    if (add && (kind === 'connector' || kind === 'node' || kind === 'wire')) void run('view.select', { ...toggled(together, kind === 'wire' ? 'wire' : 'placed', id) })
+    else if (isSel(thing)) void run('view.reveal', { target: null })
+    else void run('view.reveal', { target: thing, inspect: false, zoom: 'none' })
   }
 
   const onKeyDown = (e: KeyboardEvent) => {
@@ -79,7 +79,7 @@ export function useWalk({ svg, doc, report, sel, multi, wires = NONE, focus: lit
     if (!byKey) return
     // what was selected only to open it is let go, or the next arrow would move it
     const release = !!was && isSel(was)
-    if (release) { quiet.current = true; void run?.('view.reveal', { target: null }) }
+    if (release) { quiet.current = true; void run('view.reveal', { target: null }) }
     go(at, release ? { picked: false } : {})
     const r = e.currentTarget.getBoundingClientRect(), place = at && placeOn(doc, at.thing, report)
     if (place && !inSight(view, [r.width, r.height], place.marks)) show?.(at.thing, 'if-hidden')

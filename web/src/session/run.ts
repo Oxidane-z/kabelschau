@@ -2,13 +2,25 @@ import { byPerson } from '../commands/run'
 import { type Commands, TABLE } from '../commands/table'
 import { refuse } from '../commands/refuse'
 import type { Context, Edit, Result } from '../commands/types'
-import type { Sel } from '../model/types'
+import type { Doc, Sel } from '../model/types'
 import type { useDocStore } from '../store'
 
 type Args<K extends keyof Commands> = Parameters<Commands[K]['run']>[1]
 type Answer<K extends keyof Commands> = Commands[K] extends Edit<any, any> ? ReturnType<Commands[K]['run']> : Promise<Awaited<ReturnType<Commands[K]['run']>>>
 /** `run('wire.set', { id, signal })`: how a component changes anything. An `edit` answers at once. */
 export type Run = <K extends keyof Commands>(id: K, args: Args<K>) => Answer<K>
+
+type Dragged = 'items.move' | 'segment.fold' | 'label.set'
+/** What a drag comes to if it is let go now: a command, not given yet. */
+export type Ask = { [K in Dragged]: { id: K; args: Args<K> } }[Dragged]
+/** The design as that command would leave it, to be drawn while the drag goes on. The command itself works it out,
+ *  so what is seen is what is done; one that would be refused changes nothing. */
+export function wouldBe(doc: Doc, ask: Ask | null | undefined): Doc {
+  const r = ask && (TABLE[ask.id] as Edit<any, unknown>).run({ doc }, ask.args)
+  return (r?.ok && r.doc) || doc
+}
+/** The end of the drag: the command is given, once. */
+export const give = (run: Run, ask: Ask | null | undefined): void => { if (ask) void run(ask.id, ask.args as never) }
 
 type Store = Pick<ReturnType<typeof useDocStore>, 'now' | 'commit' | 'ticket' | 'commitAt'>
 

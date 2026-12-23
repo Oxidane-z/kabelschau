@@ -8,7 +8,8 @@ import { looseAt, splicePos } from './places'
 
 /** Labels: a band across the run where each sits. One on a segment carries its text and can be
  *  dragged along; one on a wire end shows its text when the wire is picked out. */
-export const Labels = memo(function Labels({ marks, sel, hot }: { marks: LabelMark[]; sel: Sel; hot: Lit }) {
+/** `held` is the one being dragged: it says how far along its run it is. */
+export const Labels = memo(function Labels({ marks, sel, hot, held }: { marks: LabelMark[]; sel: Sel; hot: Lit; held?: string }) {
   const is = isSel(sel)
   return marks.map(m => {
     const r = m.half + (m.seg ? 5 : 4), shown = m.seg || is('wire', m.wire!) || hot.wires.has(m.wire!)
@@ -17,7 +18,7 @@ export const Labels = memo(function Labels({ marks, sel, hot }: { marks: LabelMa
       <g key={m.id} data-label={m.id} {...(m.seg ? { 'data-seg': m.seg } : { 'data-wire': m.wire })}
          className={`label-mark${m.seg ? ' on-seg' : ''}${m.seg ? (is('segment', m.seg) ? ' selected' : '') : (is('wire', m.wire!) ? ' selected' : '')}`}>
         <path d={`M${m.at[0] - m.n[0] * r},${m.at[1] - m.n[1] * r} L${m.at[0] + m.n[0] * r},${m.at[1] + m.n[1] * r}`} className="label-band" />
-        {shown && <text x={tx} y={ty + 3} textAnchor={Math.abs(m.n[0]) > 0.7 ? (m.n[0] > 0 ? 'start' : 'end') : 'middle'} className="tag">{m.text}</text>}
+        {shown && <text x={tx} y={ty + 3} textAnchor={Math.abs(m.n[0]) > 0.7 ? (m.n[0] > 0 ? 'start' : 'end') : 'middle'} className="tag">{m.text}{held === m.id && ` · ${m.mm} mm`}</text>}
         <title>{m.seg ? `Label ${m.id}: “${m.text}”. Drag to move it along the run.` : `Label ${m.id}: “${m.text}”`}</title>
       </g>
     )

@@ -206,8 +206,7 @@ export function App() {
         <Canvas key={preview ? 'preview' : 'edit'} unscaled={preview?.approximate} doc={displayed} report={report} loading={engine.state === 'loading'}
                 sel={sel} setSel={select} multi={multi} wires={wires} setMulti={selection.selectMany} tool={preview ? 'hand' : tool} panKey={panKey}
                 onMenu={onMenu} onOpen={edit} showPins={panels.tables} focus={focus?.wires} mates={focus?.mates}
-                view={canvas.view} setView={canvas.move} commit={store.commit} live={store.live} checkpoint={store.checkpoint} say={say}
-                run={run} show={canvas.show} covered={view === 'system'} />
+                view={canvas.view} setView={canvas.move} say={say} run={run} harness={store.current} show={canvas.show} covered={view === 'system'} />
         {preview && <ScaleNote preview={preview} zoom={canvas.view.k} exit={() => setTrueLength(false)} />}
         {blank && <Welcome key={store.current} choose={kinds => chooseFiles(file.current, kinds)} parts={() => run('view.find-part', {})}
                            demo={() => { store.commit(demoDoc()); select(null); canvas.fit() }} />}

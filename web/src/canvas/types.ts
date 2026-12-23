@@ -1,21 +1,21 @@
 import type { Doc, Pos, Report, Sel } from '../doc'
 import type { View } from '../model/types'
 import type { RevealTarget } from '../commands/types'
-import type { Run } from '../session/run'
+import type { Ask, Run } from '../session/run'
 
 export type { View }
 export type Tool = 'select' | 'hand'
 /** What was under the pointer when a menu was asked for. */
 export type Target = { kind: 'pin' | 'splice' | 'loose' | 'node' | 'seg' | 'wire' | 'handle'; id: string } | null
 
-/** What the pointer is doing between press and release. */
+/** What the pointer is doing between press and release. `ask` is what the design would be changed by if it were let
+ *  go now: until then only the drawing shows it, so one that is given up leaves nothing. */
 export type Drag =
   | { type: 'pan'; sx: number; sy: number; tx: number; ty: number; moved: boolean }
-  | { type: 'move'; id: string; ox: number; oy: number; moved: boolean }
-  | { type: 'group'; ids: string[]; base: Doc; start: Pos; moved: boolean }
+  | { type: 'move'; ids: string[]; start: Pos; ask?: Ask }
   | { type: 'marquee'; start: Pos; at: Pos; add: boolean }
-  | { type: 'fold'; id: string; ox: number; oy: number; moved: boolean }
-  | { type: 'label'; id: string; seg: string; moved: boolean }
+  | { type: 'fold'; id: string; ox: number; oy: number; ask?: Ask }
+  | { type: 'label'; id: string; seg: string; ask?: Ask }
   | { type: 'segment'; from: string; start: Pos; at: Pos; over?: string }   // `over`: what it would join if let go now
   | { type: 'wire'; from: string; start: Pos; at: Pos; moved: boolean; over?: string }
 
@@ -43,11 +43,9 @@ export interface CanvasProps {
   mates?: string[] | null
   view: View
   setView: (v: View) => void
-  commit: (d: Doc) => void
-  live: (d: Doc) => void
-  checkpoint: () => void
   say: (msg: string) => void
-  /** what the keys here do: opening and selecting a thing */ run?: Run
+  /** everything done here, by the pointer and by the keys */ run: Run
+  /** which harness is drawn: a drag ends where another one is opened under it */ harness?: string
   /** brings a thing into view */ show?: (to: NonNullable<RevealTarget>, zoom: 'fit' | 'if-hidden') => void
   /** something lies over all of it, as the System view does: the keyboard does not come here then */ covered?: boolean
 }

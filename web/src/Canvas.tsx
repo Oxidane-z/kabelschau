@@ -1,7 +1,7 @@
 // The drawing of the harness. What is drawn is in canvas/*.tsx, a layer to each part, and what the
 // pointer does is in canvas/usePointer.ts, what the keyboard does in canvas/useWalk.ts. A layer is drawn again only when what it shows has changed:
 // none of the wires on a pointer move, a pan or a zoom step.
-import { useMemo, useRef } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { type Pos, center, pinConnector } from './doc'
 import { Bodies, Pins } from './canvas/Connectors'
 import { drawingName } from './canvas/Keyboard'
@@ -12,20 +12,24 @@ import { endPoint } from './canvas/places'
 import { Labels, LooseEnds, Mates, Nodes, Splices } from './canvas/Points'
 import { AT, KEYS, Ring } from './canvas/Ring'
 import { FoldGrips, RunLabels, Sleeves } from './canvas/Runs'
-import type { CanvasProps } from './canvas/types'
+import type { CanvasProps, Drag } from './canvas/types'
 import { useDrawing } from './canvas/useDrawing'
 import { usePointer } from './canvas/usePointer'
 import { useWalk } from './canvas/useWalk'
 import { Bridges, Wires } from './canvas/Wires'
+import { wouldBe } from './session/run'
 
 export type { Target, Tool, View } from './canvas/types'
 
 export function Canvas(props: CanvasProps) {
-  const { unscaled, doc, report, loading, sel, multi, wires, tool, panKey, showPins, focus, mates, view, covered } = props
+  const { unscaled, report, loading, sel, multi, wires, tool, panKey, showPins, focus, mates, view, covered } = props
   const svg = useRef<SVGSVGElement>(null)
+  const [drag, setDrag] = useState<Drag | null>(null), ask = drag && 'ask' in drag ? drag.ask : undefined
+  /** what is drawn: the design, or as a drag would leave it */
+  const doc = useMemo(() => wouldBe(props.doc, ask), [props.doc, ask])
   const { bodies, folds, curves, blocked, rooms, lengths, ways, wirePaths, bridges, labelMarks, mateLines, wiresAt, shieldsAt, matedAt } = useDrawing(doc, report, loading)
-  const { drag, over, preview, on } = usePointer({ ...props, svg, bodies, curves, wirePaths })
-  const { at, walking, label, hint, live, on: keys } = useWalk({ ...props, svg })
+  const { over, preview, on } = usePointer({ ...props, svg, bodies, curves, wirePaths, drag, setDrag })
+  const { at, walking, label, hint, live, on: keys } = useWalk({ ...props, doc, svg })
   // wires selected together are lit in place of a way that is
   const several = !!wires?.length, lit = several ? wires : focus, met = several ? null : mates
   const hot = useMemo(() => litBy(doc, report, wiresAt, sel, lit, met), [sel, lit, met, doc.wires, wiresAt, report])
@@ -76,7 +80,7 @@ export function Canvas(props: CanvasProps) {
         <Bodies {...{ doc, rooms, zoom, sel, multi, over }} />
         <Wires paths={wirePaths} cables={doc.cables} picked={wires} {...{ sel, hot, dim }} />
         <Bridges bridges={bridges} cables={doc.cables} picked={wires} {...{ sel, hot, dim }} />
-        <Labels marks={labelMarks} {...{ sel, hot }} />
+        <Labels marks={labelMarks} {...{ sel, hot }} held={ask && drag?.type === 'label' ? drag.id : undefined} />
         <FoldGrips folds={folds} sel={sel} size={Math.min(25, Math.max(11, 10 / view.k))} />
       </g>
       {/* under the lengths and the pins, which can be read in it */}
@@ -96,7 +100,7 @@ export function Canvas(props: CanvasProps) {
           <line x1={drag.start[0]} y1={drag.start[1]} x2={rubberEnd()[0]} y2={rubberEnd()[1]}
                 className={`rubber ${drag.type}${over ? ' snapped' : ''}`} />
         )}
-        {segments.length >= 30 && (drag?.type === 'fold' || drag?.type === 'move' || drag?.type === 'group') &&
+        {segments.length >= 30 && (drag?.type === 'fold' || drag?.type === 'move') &&
           <path ref={preview} fill="none" stroke="var(--accent)" strokeWidth={3} strokeLinejoin="round"
                 vectorEffect="non-scaling-stroke" pointerEvents="none" />}
         {drag?.type === 'marquee' && (

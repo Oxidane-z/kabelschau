@@ -16,7 +16,7 @@ export const mateLinesOf = (doc: Doc) => (doc.mates ?? []).flatMap((m, i) => {
 })
 export type MateLine = ReturnType<typeof mateLinesOf>[number]
 
-export interface LabelMark { id: string; text: string; at: Pos; n: Pos; half: number; seg?: string; wire?: string }
+export interface LabelMark { id: string; text: string; at: Pos; n: Pos; half: number; seg?: string; wire?: string; /** how far along its run, on a run */ mm?: number }
 /** Where each label sits on the canvas: a point on its run, and the direction across the run there. */
 export function labelMarksOf(doc: Doc, report: Report | null, curves: Map<string, Pos[] | null>, wirePaths: WirePath[]): LabelMark[] {
   const out: LabelMark[] = []
@@ -36,7 +36,7 @@ export function labelMarksOf(doc: Doc, report: Report | null, curves: Map<string
       if (!path || path.length < 2) continue
       const at = l.at_mm ?? (s.length_mm ?? 0) / 2
       const [p, n] = mark(path, s.length_mm ? at / s.length_mm : 0.5)
-      out.push({ id: l.id, text: row?.text ?? l.text, at: p, n, half: Math.max(0, ((report?.segment_load[s.id]?.length ?? 1) - 1) * LANE / 2), seg: s.id })
+      out.push({ id: l.id, text: row?.text ?? l.text, at: p, n, half: Math.max(0, ((report?.segment_load[s.id]?.length ?? 1) - 1) * LANE / 2), seg: s.id, mm: at })
     } else {
       const path = wirePaths.find(x => x.w.id === target.wire.id)?.pts
       if (!path || path.length < 2 || row?.at_mm == null || !row.run_mm) continue

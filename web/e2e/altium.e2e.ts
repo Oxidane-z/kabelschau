@@ -70,5 +70,43 @@ test('a damaged board is refused with what is wrong, and one with a KiCad board 
   await expect(files(page).getByText('Board read')).toHaveCount(2)
   await files(page).getByRole('button', { name: 'Plan a harness between boards…' }).click()
   await expect(plan(page).getByRole('combobox', { name: 'Board' }).first().locator('option')).toHaveCount(2, ENGINE)
-  await expect(plan(page).getByText('same net name', { exact: true })).toHaveCount(3)          // +3V3 is no 3V3
+  await expect(plan(page).getByText('same net name', { exact: true })).toHaveCount(3)          // +3V3 and 3V3 are two names
+})
+
+test('nets of different names: proposed by rules that say so, switched off and on, for a new harness and an added board', async ({ page }) => {
+  const RULE = 'not the same name: both are named like a 3.3 V supply'
+  await choose(page, 'obc.PcbDoc', '../kicad/sensor.kicad_pcb')
+  await files(page).getByRole('button', { name: 'Plan a harness between boards…' }).click(ENGINE)
+  const d = plan(page), rules = d.getByRole('checkbox', { name: /nets of different names/ })
+  const supply = d.getByRole('combobox', { name: 'End 2 pin wired to end 1 pin 1' })          // 3V3 on one board, +3V3 on the other
+  await expect(supply).toHaveValue('1', ENGINE)
+  await expect(rules).toBeChecked()
+  await expect(d.getByText(RULE, { exact: true })).toHaveCount(1)
+  await expect(d.getByText('same net name', { exact: true })).toHaveCount(3)
+  await rules.uncheck()                                                                       // only that wire goes
+  await expect(supply).toHaveValue('')
+  await expect(d.getByText('same net name', { exact: true })).toHaveCount(3)
+  await rules.check()
+  await expect(supply).toHaveValue('1')
+  await d.getByRole('button', { name: 'Same net names' }).click()
+  await expect(supply).toHaveValue('')
+  await expect(rules).not.toBeChecked()
+  await supply.selectOption('1')                                                              // chosen: no longer the rule's
+  await expect(d.getByText('the nets are named differently', { exact: true })).toHaveCount(1)
+  await d.getByLabel('Length in mm').fill('200')
+  await d.getByRole('button', { name: 'Create harness' }).click()
+  await expect(page.getByLabel('Design name')).toHaveValue('obc J1 to sensor J1')
+  await expect.poll(async () => (await ends(page))?.length).toBe(4)
+
+  await choose(page, 'sensor.PcbDoc')
+  await files(page).getByRole('button', { name: 'Add to this harness…' }).click(ENGINE)
+  const add = page.getByRole('dialog', { name: 'Add a board' }), again = add.getByRole('checkbox', { name: /nets of different names/ })
+  await expect(add.getByRole('combobox', { name: 'Wired to', exact: true })).toHaveValue('obc-J1', ENGINE)   // which has 3V3
+  await add.getByRole('combobox', { name: 'Wired to', exact: true }).selectOption('sensor-J1')
+  const third = add.getByRole('combobox', { name: 'CAN 1 pin wired to sensor-J1 pin 1' })
+  await expect(third).toHaveValue('4', ENGINE)
+  await expect(add.getByText(RULE, { exact: true })).toHaveCount(1)
+  await again.uncheck()
+  await expect(third).toHaveValue('')
+  await expect(add.getByText('same net name', { exact: true })).toHaveCount(3)
 })

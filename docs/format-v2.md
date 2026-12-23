@@ -430,8 +430,9 @@ These ask no one: one name written two ways (without KiCad's sheet path, so `/I2
 without case, and without a leading `+`); a ground and a ground (`GND` and `AGND`); supplies whose names
 give the same voltage (`+5V`, `5V0`, `EPS_5V`); a transmit line and a receive line (`TX` or `TXD` with
 `RX` or `RXD`; `MOSI` goes to `MOSI`); and names that differ only by a prefix that names the bus or a
-board of the design (`I2C_SDA` and `SDA`, but not `I2C1_SDA` and `I2C2_SDA`). `VBUS` is not taken to be 5 V:
-name it `VBUS_5V`, or declare its `volts`.
+board of the design (`I2C_SDA` and `SDA`, but not `I2C1_SDA` and `I2C2_SDA`), or name the bus or its number
+after the line (`SDA_I2C7`, `SCLK_7`). `CAN_H` and `CAN_L` are written `CAN_P` and `CAN_N` as well. `VBUS` is
+not taken to be 5 V: name it `VBUS_5V`, or declare its `volts`.
 
 Names are hints, but what is declared about the pins (see
 [Electrical rules](#electrical-rules-what-each-pin-is-declared-as)) lifts a conflict of theirs only where

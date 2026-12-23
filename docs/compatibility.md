@@ -244,8 +244,17 @@ shows each board with its connectors, and **Plan a harness between boards…** o
    between pins on nets of the same name, after the sheet path (`/I2C_SDA` matches `I2C_SDA`), never
    from a net KiCad named itself (`Net-(…)`) or a pin marked not connected. **Pin to pin** and
    **None** start over. A wire on a pin the board marks not connected, or between nets of different
-   names, is marked. A net name only proposes a wire: nothing is inferred about voltage, direction
+   names, is marked. A net name only proposes a wire: it proves nothing about voltage, direction
    or what joins the two boards.
+
+   Nets left over are then matched **by rules**, though their names differ: a transmit line and a
+   receive line (`UART1_TX` and `DBG_RX`, on a serial line, not on CAN or USB), two supplies whose
+   names give one voltage (`+3V3` and `VDD_3V3`), two grounds, and one signal written two ways or named
+   with and without its bus (`I2C1_SDA` and `SDA`). A word that every signal of a connector has
+   (`MOSI_FLASH`, `MISO_FLASH`, …) may be left out. Each such wire says that the names differ and which
+   rule proposed it, and one switch takes them all out. Where a net fits more than one other, none is
+   chosen: the dialog lists them. A supply is never matched with a ground, another voltage, or a
+   supply whose name gives none.
 4. **The length**, which you measure. It is never taken from the boards.
 
 **Create harness** opens a new design: the two housings, one run, the wires (with the net name as
@@ -339,9 +348,10 @@ in one step.
 Open a board with **File > Open** while a harness is open, and the list of files offers **Add to
 this harness…**. Choose the board connector and its housing, which board it is on, the harness
 connector it is wired to, where its run starts (that connector, or a branch node) and the run's
-length; the wires are proposed by net name, as for a new harness, against what each harness pin
-carries (the net of the board pin it mates, or its wire's signal). A pin that has a wire already
-takes a second one, as a bus does.
+length; the wires are proposed by net name and by rules, as for a new harness, against what each
+harness pin carries (the net of the board pin it mates, or its wire's signal, which does not say which
+board transmits: no transmit line is matched by it). A pin that has a wire already takes a second one,
+as a bus does.
 
 - **Which board it is on.** By default a new board: a board of a design the harness has already is
   another physical board of it (`sensor-2` beside `sensor`, or the id you give), with its own
@@ -371,7 +381,7 @@ r = kicad.read_board_bytes(data, "obc.PcbDoc")   # the same, from a file's bytes
 both = kicad.combine([board, netlist])        # {boards, issues}: a board and its netlist as one
 kicad.housings(part, styles)                  # [{style, model, maker, part, pincount, basis, score}]
 kicad.mates(style, part)                      # (basis, score): why a housing mates a board part, or ("", 0)
-kicad.propose_wires(part_a, part_b)           # {pairs: [{a, b, net, basis}], unmatched: {a, b}}
+kicad.propose_wires(part_a, part_b)           # {pairs: [{a, b, net, other?, basis}], unclear: [{a, b, basis}], unmatched: {a, b}}
 kicad.board_harness(spec, styles)             # {format: "kabelschau-3", document, issues}
 kicad.add_board(doc, spec, styles)            # {format, document, added, issues}: one more board connector, wired to `to`
 kicad.compare(doc, boards, links, styles)     # {devices, interfaces, changes, issues, ready, token}: what a revised board changes

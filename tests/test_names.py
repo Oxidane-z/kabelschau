@@ -63,10 +63,12 @@ def test_a_signal_about_a_supply_is_not_a_supply(name):
 NO_ONE_ASKED = [("+5V", "5V0"), ("+5V", "EPS_5V"), ("5V_USB", "VBUS_5V"), ("3V3", "3.3V"), ("GND", "AGND"), ("PGND", "BAT-"),
                 ("UART_TX", "UART_RX"), ("TX", "RX"), ("TXD", "RXD"), ("UART1_TXD", "RX"), ("UART1_TX", "UART1_RX"), ("TX+", "RX+"),
                 ("I2C_SDA", "SDA"), ("I2C1_SCL", "SCL"), ("SPI_MOSI", "MOSI"), ("SPI_SCK", "SCLK"), ("CAN_H", "CANH"),
-                ("/bus/SDA", "I2C_SDA")]
+                ("/bus/SDA", "I2C_SDA"), ("CAN_H", "CAN_P"), ("CAN_7_N", "CANL"), ("SDA_I2C7", "SDA"), ("SDA_I2C7", "I2C7_SDA"),
+                ("SDA_EXT_7", "I2C_Ext_7.SDA"), ("SCLK_7", "SPI_SCK")]
 ASKED = [("CAN_H", "SPI_CLK"), ("SDA", "SCL"), ("I2C1_SDA", "I2C2_SDA"), ("UART1_TX", "UART2_RX"), ("MOSI", "MISO"), ("CAN_H", "CAN_L"),
          ("TX+", "RX-"), ("TX+", "TX-"), ("TX_EN", "RX_EN"), ("UART_TX", "I2C_SDA"), ("UART_TX", "CAN_RX"), ("RESET", "BOOT"),
-         ("UART_TX", "UART_TX"), ("TX", "TXD"), ("UART_RX", "UART_RX"), ("RX", "RXD"), ("VBUS", "+5V"), ("VIN", "VBAT"), ("PWR", "+12V")]
+         ("UART_TX", "UART_TX"), ("TX", "TXD"), ("UART_RX", "UART_RX"), ("RX", "RXD"), ("VBUS", "+5V"), ("VIN", "VBAT"), ("PWR", "+12V"),
+         ("CAN_H", "CAN_N"), ("SDA_7", "SDA_8"), ("SDA_I2C7", "SDA_I2C8"), ("SDA_I2C7", "I2C8_SDA"), ("TX_EN", "RX"), ("SDA_3V3", "SDA")]
 
 
 @pytest.mark.parametrize("a, b", NO_ONE_ASKED)

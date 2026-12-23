@@ -1958,7 +1958,7 @@ class Design:
 
     def report(self) -> dict:
         """Everything derived, as plain JSON-serialisable data (what an editor needs to show)."""
-        return {
+        out = {
             "issues": [dict({"level": i.level, "code": i.code, "where": i.where, "message": i.message},
                             **{k: v for k, v in (i.item or {}).items() if k in _FINDING}) for i in self.issues],
             "release": self.release(),
@@ -1982,9 +1982,10 @@ class Design:
             "labels": self.labels(),
             "system": self.system(),
             "calculations": calc.calculations(self),
-            "missing_for_quote": quote.missing(self),
             "build": progress.build(self.segments),
         }
+        out["missing_for_quote"] = quote.missing(self, out)
+        return out
 
     def system(self) -> dict:
         """The connectivity graph of boards, harness and wires as one (``system.py``)."""

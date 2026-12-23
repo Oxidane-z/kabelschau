@@ -8,11 +8,13 @@ from __future__ import annotations
 from .rules import INCOMPLETE_FINISHED, INCOMPLETE_WIRE, NO_LENGTH
 
 
-def missing(design) -> list:
+def missing(design, made: dict | None = None) -> list:
     """``[{need, code, where, message, confirmed}]``: ``need`` is what is missing (length, gauge, colour, part
     number, terminal, quantity, tolerance, workmanship, revision or wire), ``where`` the ids it is about, and
-    ``confirmed`` who settled it otherwise and how, where a person confirmed the finding ("" if nobody did)."""
+    ``confirmed`` who settled it otherwise and how, where a person confirmed the finding ("" if nobody did).
+    ``made`` is what ``Design.report()`` has worked out by then, so that an edit works no list out twice."""
     out = []
+    listed = lambda what: made[what] if made else getattr(design, what)()      # noqa: E731
 
     def add(need, code, where, message, confirmed=None):
         out.append({"need": need, "code": code, "where": [str(x) for x in where], "message": message,
@@ -35,7 +37,7 @@ def missing(design) -> list:
                 settled.setdefault(end, []).append(r.get("confirmed"))
     # What a row lacks to be ordered, the row says itself: ``missing`` of Design.bom.
     reel, totals = [], []                   # wire by gauge and colour, all of it without a number: said once
-    for b in design.bom():
+    for b in listed("bom"):
         lacks, refs, item = b.get("missing") or [], b.get("refs") or [], "%s (find %s)" % (b.get("item") or b.get("kind"), b.get("find"))
         who = [c for ref in refs for c in settled.get(ref, [None])]
         who = who[0] if b.get("finished") and who and all(who) else None
@@ -61,7 +63,7 @@ def missing(design) -> list:
         add("terminal", "no-terminal", pins, "No terminal is known for these pins of %s: %s." % (part, why.get(problem, "its model names none")))
 
     if totals:
-        no_length = ({r["wire"] for r in design.cut_list() if r["cut_mm"] is None} | {c["cable"] for c in design.cut_cables() if c["cut_mm"] is None}
+        no_length = ({r["wire"] for r in listed("cut_list") if r["cut_mm"] is None} | {c["cable"] for c in listed("cut_cables") if c["cut_mm"] is None}
                      | {s["id"] for s in design.segments if not s["length_mm"]})
         add("quantity", "open-quantity", dict.fromkeys(x for b in totals for x in b["refs"] if x in no_length),
             "Of unknown length, and not in the total to order (find %s)." % _spans([b.get("find") for b in totals]))

@@ -9,6 +9,7 @@ import pytest
 
 from kabelschau.design import Design
 from kabelschau.drawing import draw, revisions, sheets
+from kabelschau.quote import missing
 from kabelschau.sheets import BORDER, PAPERS, SMALL, width
 
 SVG = "{http://www.w3.org/2000/svg}"
@@ -573,3 +574,14 @@ def test_a_design_that_says_it_all_misses_only_how_many_to_make():
         less.meta.update(part_number="H-1", revision="A", length_tolerance="+5", workmanship="x")
         less.meta.pop(key)
         assert code in codes(less)
+
+
+def test_an_edit_works_out_no_list_twice_for_the_quote(monkeypatch, move):
+    (d, _), ran = move, []
+    for name in ("bom", "cut_list", "cut_cables"):
+        monkeypatch.setattr(Design, name, lambda self, name=name, real=getattr(Design, name): ran.append(name) or real(self))
+    made = d.report()
+    assert ran.count("bom") == 1
+    ran.clear()
+    assert missing(d, made) == made["missing_for_quote"] and ran == []
+    assert missing(d) == made["missing_for_quote"] and "bom" in ran                               # asked alone, it works them out

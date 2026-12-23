@@ -378,6 +378,27 @@ def test_a_seal_is_counted_with_and_without_a_terminal():
     assert {e["seal"] for e in d.ends()} == {"SEAL-1"} and "WIRE ENDS" in draw(d)
 
 
+def test_a_length_or_a_cut_of_0_mm_is_reported():
+    def one(mm, wire=(), allowance=None):
+        doc = {"kabelschau": 2, "connectors": [{"id": "A", "pincount": 2}, {"id": "B", "pincount": 2}],
+               "topology": {"segments": [{"id": "S1", "between": ["A", "B"], "length_mm": mm}]},
+               "wires": [dict({"id": "W1", "from": "A.1", "to": "B.1", "awg": 24, "color": "RD"}, **dict(wire))]}
+        return codes(Design(dict(doc, allowance=allowance) if allowance else doc), "zero-length", "zero-cut", "bad-length", "tight-segment")
+    assert one(100) == []
+    assert one(0) == [("error", "zero-cut", "W1"), ("warning", "zero-length", "S1")]
+    assert one(-5) == [("error", "bad-length", "S1")]
+    assert one(0, {"extra_mm": 30}) == [("warning", "zero-length", "S1")]
+    assert one(0, allowance={"per_end_mm": 3}) == [("warning", "zero-length", "S1"), ("warning", "zero-length", "W1")]
+    # a jumper from a pin to the next runs along nothing
+    jumper = {"to": "A.2"}
+    assert one(100, jumper) == [("error", "zero-cut", "W1")]
+    assert one(100, dict(jumper, extra_mm=25)) == []
+    # inside a finished assembly nothing is cut
+    pre = assemblies()
+    pre["wires"] += [{"id": "W7", "from": "A1.3", "to": "A1.4"}]
+    assert codes(Design(pre), "zero-cut", "zero-length") == []
+
+
 def test_the_totals_of_an_assembly_of_projects_leave_out_what_is_not_cut():
     doc = load(MOVE.read_text(encoding="utf-8"))
     parts = split_networks(doc)

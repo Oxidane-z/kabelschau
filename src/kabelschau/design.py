@@ -770,6 +770,9 @@ class Design:
             elif length is None:
                 self._issue("error", "bad-length", sid,
                             "length_mm must be a non-negative number (found %r)" % s.get("length_mm"))
+            elif length == 0:
+                self._issue("warning", "zero-length", sid, "is 0 mm long: %s and %s are drawn apart but are at one place. "
+                            "Give it its length if it has one" % (a, b))
             seg = dict(s, id=sid, between=[a, b], length_mm=length)
             self.segments.append(seg)
             self._adj.setdefault(a, []).append((b, seg))
@@ -1030,6 +1033,15 @@ class Design:
             if cid not in wired_connectors:
                 self._issue("warning", "unwired-connector", cid, "connector has no wires")
         self._assemblies()                      # says so where it cannot tell which two ends are one
+        for w in self.wires:                    # one made here; what is inside a bought assembly is as long as it comes
+            if self.wire_length(w) == 0 and not self._bought_made(w):
+                cut, at = self.cut_length(w), w["_from"]["node"]
+                why = "both its ends are at %s" % at if at == w["_to"]["node"] else "every run on its way is 0 mm"
+                if cut == 0:
+                    self._issue("error", "zero-cut", w["id"], "its cut length is 0 mm: %s. Give it an extra_mm" % why)
+                elif not _num(w.get("extra_mm")):
+                    self._issue("warning", "zero-length", w["id"], "is 0 mm long, and is cut to the allowance alone (%s mm): "
+                                "%s. Give it an extra_mm" % (_fmt_len(cut), why))
         load = self.segment_load()
         for seg in self.segments:
             if not load[seg["id"]]:
@@ -1037,7 +1049,7 @@ class Design:
         info = self.segment_info()
         for seg in self.segments:
             need = info[seg["id"]]["min_bend_mm"]
-            if seg["length_mm"] is not None and need and seg["length_mm"] < need:
+            if seg["length_mm"] and need and seg["length_mm"] < need:         # one of 0 mm is zero-length
                 self._issue("warning", "tight-segment", seg["id"],
                             "%s mm is shorter than the bundle's minimum bend radius (about %s mm); "
                             "the harness cannot change direction along it"

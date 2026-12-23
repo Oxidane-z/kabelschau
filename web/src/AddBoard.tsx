@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { type Doc, type Style, asFile, center } from './doc'
-import { type Board, type BoardPinState, type Housing, NotProposed, RulesSwitch, netText } from './BoardHarness'
+import { type Doc, type Style, asFile, center, wireCss } from './doc'
+import { BY_NAME, Before, type Board, type BoardPinState, type Housing, NotProposed, RulesSwitch, WireCells, WireFields, netText, pinoutColour, unfitGauges } from './BoardHarness'
 import { type EngineIssue, issueText } from './ImportReport'
 import type { Ticket } from './project'
-import { type Proposal, type Wires, latestOnly, withRules } from './requests'
+import { NO_LOOK, type Proposal, type Wires, gaugesFor, latestOnly, looksOf, pairsOf, stillMissing, withOwn, withRules } from './requests'
 import { baseName, freeId, harnessPins, idOf, likelyPartner, partOf, placeAdded, proposeOnto, sameDesign } from './boards'
+import './boardDialogs.css'
 
 // One more board connector in the open harness (kicad.add_board in src/kabelschau/kicad.py): a third
 // board, another board of a design the harness has already, or another connector of a board in it.
@@ -55,6 +56,7 @@ export function AddBoard({ boards, doc, library, task, resolve, ticket, apply, c
   const [proposals] = useState(latestOnly)
   const whole = useRef(false)          // the person set every wire at once: a late proposal adds nothing
   const [length, setLength] = useState('')
+  const [look, setLook] = useState(NO_LOOK)
   const [busy, setBusy] = useState(false)
   const [adds] = useState(latestOnly)
   useEffect(() => () => { adds.stop(); proposals.stop() }, [])
@@ -90,6 +92,7 @@ export function AddBoard({ boards, doc, library, task, resolve, ticket, apply, c
   useEffect(() => {
     const current = proposals.start()
     setProposal(null); whole.current = false
+    setLook(l => ({ ...l, own: {} }))
     setWires(part ? proposeOnto(pins, part.pins) : {})
     if (!part || !pins.length) return
     task<Proposal>('kicad', { action: 'propose', a: partOf(pins), b: part }).then(p => {
@@ -102,6 +105,15 @@ export function AddBoard({ boards, doc, library, task, resolve, ticket, apply, c
 
   const pairs = pins.flatMap(p => (wires[p.pin]?.to ? [[p.pin, wires[p.pin].to]] : []))
   const taken = new Set(pairs.map(([, x]) => x))
+  const finished = doc.finished_cables?.some(f => f.ends.includes(to))                // its terminals come with the cable
+  const models = [finished ? undefined : doc.styles.find(s => s.id === doc.connectors.find(c => c.id === to)?.style), library.find(s => s.id === housing)]
+  const offered = gaugesFor(models)
+  // a wire on the pin already is the same net: the new one takes its colour, where it is one the editor draws
+  const colourOn = (wires: string[]) => doc.wires.find(w => wires.includes(w.id) && w.color && wireCss(w.color) !== wireCss())?.color
+  const looks = looksOf(look, pins.map(p => ({ pin: p.pin, net: p.name,
+    color: colourOn(p.wires) ?? pinoutColour(models[0], p.pin) ?? pinoutColour(models[1], wires[p.pin]?.to) })), pairs.map(([pin]) => pin))
+  const missing = part && to ? stillMissing(Number(length) > 0, Object.values(looks), housing ? [] : [part.ref]) : []
+  const unfit = unfitGauges(looks, offered.sizes)
   const existing = device !== NEW ? (doc.devices ?? []).find(d => d.id === device) : undefined
   const already = existing && part && (existing.interfaces ?? []).some(i => i.ref === part.ref)
   const newId = idOf(id.trim(), '') || defaultId
@@ -114,7 +126,7 @@ export function AddBoard({ boards, doc, library, task, resolve, ticket, apply, c
       const styles = housing ? [await resolve(housing)].filter(Boolean) : []
       const end = { board: 0, ref: part.ref, ...(housing ? { housing } : {}),
                     device: existing ? existing.id : newId, ...(existing || !name.trim() ? {} : { name: name.trim() }) }
-      const spec = { boards: [b], end, to, at: at || to, length_mm: Number(length) > 0 ? Number(length) : undefined, pairs, last: from.doc.last }
+      const spec = { boards: [b], end, to, at: at || to, length_mm: Number(length) > 0 ? Number(length) : undefined, pairs: pairsOf(pairs, looks), last: from.doc.last }
       const r = await task<Added>('kicad', { action: 'add', doc: asFile(from.doc), spec, styles })
       if (!current()) return                                    // closed, or added again, since
       if (!r.document || !r.added) { setError(r.issues.filter(i => i.level === 'error').map(issueText).join(' ') || 'The board could not be added.'); return }
@@ -137,13 +149,13 @@ export function AddBoard({ boards, doc, library, task, resolve, ticket, apply, c
           <div className="bh-ends">
             <fieldset className="bh-end">
               <legend>Board connector</legend>
-              <label>Board <select value={board} onChange={ev => pick(Number(ev.target.value), plan)}>
+              <label className="field"><span>Board</span><select value={board} onChange={ev => pick(Number(ev.target.value), plan)}>
                 {plan.boards.map((x, k) => <option key={k} value={k}>{x.title ? `${x.title} (${sourcesOf(x)})` : sourcesOf(x)}</option>)}</select></label>
-              <label>Connector <select value={partIx} onChange={ev => { const k = Number(ev.target.value); setPartIx(k); setHousing(plan.parts[board][k]?.housings[0]?.style ?? '') }}>
+              <label className="field"><span>Connector</span><select value={partIx} onChange={ev => { const k = Number(ev.target.value); setPartIx(k); setHousing(plan.parts[board][k]?.housings[0]?.style ?? '') }}>
                 {!choices.some(c => c.i === partIx) && part && <option value={partIx}>{part.ref}</option>}
                 {choices.map(({ p: x, i: k }) => <option key={k} value={k}>{x.ref}{x.value ? ` · ${x.value}` : ''} · {x.pins.length} pins</option>)}</select></label>
               <label className="check"><input type="checkbox" checked={all} onChange={ev => setAll(ev.target.checked)} /> List every part, not only connectors</label>
-              {info && <label>Housing on the harness <select value={housing} onChange={ev => setHousing(ev.target.value)}>
+              {info && <label className="field"><span>Housing on the harness</span><select value={housing} onChange={ev => setHousing(ev.target.value)}>
                 {info.housings.length > 0 && <optgroup label="Mates this connector">
                   {info.housings.map(h => <option key={h.style} value={h.style}>{h.model}{h.part ? ` (${[h.maker, h.part].filter(Boolean).join(' ')})` : ''}</option>)}</optgroup>}
                 {otherModels.length > 0 && <optgroup label={`Other ${info.count}-pin models`}>
@@ -154,25 +166,26 @@ export function AddBoard({ boards, doc, library, task, resolve, ticket, apply, c
             </fieldset>
             <fieldset className="bh-end">
               <legend>Which board</legend>
-              <label>On <select aria-label="Which board" value={device} onChange={ev => setDevice(ev.target.value)}>
+              <label className="field"><span>On</span><select aria-label="Which board" value={device} onChange={ev => setDevice(ev.target.value)}>
                 <option value={NEW}>A new board of this design</option>
                 {mine.map(d => <option key={d} value={d}>{d}, a board in the harness</option>)}</select></label>
               {device === NEW ? <>
-                <label>Id <input aria-label="Id of the new board" value={id} placeholder={defaultId} onChange={ev => setId(ev.target.value)} /></label>
-                <label>Name <input aria-label="Name of the new board" value={name} placeholder={b.title || b.name} onChange={ev => setName(ev.target.value)} /></label>
+                <label className="field"><span>Id</span><input aria-label="Id of the new board" value={id} placeholder={defaultId} onChange={ev => setId(ev.target.value)} /></label>
+                <label className="field"><span>Name</span><input aria-label="Name of the new board" value={name} placeholder={b.title || b.name} onChange={ev => setName(ev.target.value)} /></label>
                 <p className="muted">{mine.length ? `The harness has ${count(mine.length, 'board')} of this design (${mine.join(', ')}); this is another one, with its own connector, wires and tests.`
                   : 'A board the harness does not reach yet.'}</p>
               </> : <p className={already ? 'doubt' : 'muted'}>{already ? `${part?.ref} of ${device} is in the harness already: choose another connector, or a new board.`
                 : `Another connector of ${device}, the same physical board.`}</p>}
-              <label>Wired to <select aria-label="Wired to" value={to} onChange={ev => { setTo(ev.target.value); setAt(ev.target.value) }}>
+              <label className="field"><span>Wired to</span><select aria-label="Wired to" value={to} onChange={ev => { setTo(ev.target.value); setAt(ev.target.value) }}>
                 {doc.connectors.map(c => <option key={c.id} value={c.id}>{c.id}</option>)}</select></label>
-              <label>The run starts at <select aria-label="The run starts at" value={at} onChange={ev => setAt(ev.target.value)}>
+              <label className="field"><span>The run starts at</span><select aria-label="The run starts at" value={at} onChange={ev => setAt(ev.target.value)}>
                 {places.map(x => <option key={x} value={x}>{x}</option>)}</select></label>
-              <label>Length <input type="number" min="1" step="1" inputMode="numeric" value={length} onChange={ev => setLength(ev.target.value)} aria-label="Length in mm" /> mm</label>
-              <span className="muted">Measure the new run: it is never taken from the board files.</span>
             </fieldset>
           </div>
           {part && to && <>
+            <h4>Length and wire</h4>
+            <WireFields length={length} setLength={setLength} measure="Measure the new run: it is never taken from the board files."
+                        look={look} setLook={setLook} offered={offered} wires={pairs.length} colours={`A wire on a pin that has one already takes its colour. ${BY_NAME}`} />
             <h4>Wires</h4>
             <div className="bh-tools"><span className="muted">Propose:</span>
               <button onClick={() => setEvery(proposeOnto(pins, part.pins))}>Same net names</button>
@@ -180,7 +193,7 @@ export function AddBoard({ boards, doc, library, task, resolve, ticket, apply, c
               <button onClick={() => setEvery({})}>None</button>
               <RulesSwitch on={rules} ready={!!proposal} set={on => { setRules(on); setWires(w => withRules(w, proposal!, on)) }} /></div>
             <table className="bh-wires">
-              <thead><tr><th>{to} pin</th><th>Carries</th><th>{part.ref} pin</th><th>On the board</th><th>Why</th></tr></thead>
+              <thead><tr><th>{to} pin</th><th>Carries</th><th>{part.ref} pin</th><th>On the board</th><th>Gauge</th><th>Colour</th><th>Why</th></tr></thead>
               <tbody>{pins.map(p => {
                 const w = wires[p.pin], q = w ? part.pins.find(x => x.pin === w.to) : undefined, odd = w?.rule ? w.basis : doubt(p.name, q)
                 return <tr key={p.pin}>
@@ -191,6 +204,7 @@ export function AddBoard({ boards, doc, library, task, resolve, ticket, apply, c
                     <option value="">no wire</option>
                     {part.pins.map(x => <option key={x.pin} value={x.pin} disabled={taken.has(x.pin) && x.pin !== w?.to}>{x.pin} · {netText(x)}</option>)}</select></td>
                   <td className={q ? `pin-${q.state}` : ''}>{netText(q)}</td>
+                  <WireCells on={`${to} pin ${p.pin}`} look={looks[p.pin]} sizes={offered.sizes} set={(what, v) => setLook(l => withOwn(l, p.pin, what, v))} />
                   <td className={odd ? 'doubt' : 'muted'}>{w?.to ? odd || w.basis : ''}</td>
                 </tr>
               })}</tbody>
@@ -203,8 +217,9 @@ export function AddBoard({ boards, doc, library, task, resolve, ticket, apply, c
         {plan && !b && <p>No board to add.</p>}
         {error && <p role="alert">{error}</p>}
       </div>
-      <footer><span className="muted">{count(pairs.length, 'wire')}. Adding the board is one step you can undo.</span>
-        <button className="primary" disabled={busy || !part || !to || !!already || !center(doc, at || to)} onClick={() => void add()}>Add board</button></footer>
+      <footer><div><Before missing={missing} unfit={unfit} />
+          <span className="muted">{count(pairs.length, 'wire')}. Adding the board is one step you can undo.</span></div>
+        <button className="primary" aria-describedby="bh-before" disabled={busy || unfit.length > 0 || !part || !to || !!already || !center(doc, at || to)} onClick={() => void add()}>Add board</button></footer>
     </section>
   </div>
 }

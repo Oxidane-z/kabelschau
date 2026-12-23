@@ -578,10 +578,41 @@ def _snapshot(part: dict, iid: str, board=None) -> dict:
     return out
 
 
+def _look(raw, k: int) -> tuple:
+    """``(fields, code, message)``: the gauge and colour that pair ``k`` gives for its wire, ``{awg or mm2, color}``,
+    by what the design's checks take. One that is left out, None or "" stays unset, for the checks to
+    ask for; anything else that is no gauge or colour is refused, with the code and why."""
+    from .design import _known_color, _num
+    if not isinstance(raw, dict) or set(raw) - {"color", "awg", "mm2"}:
+        return {}, "bad-spec", "Pair %d: a wire is given its awg or mm2 and its color, and nothing else (found %r)." % (k, raw)
+    given = {key: raw[key] for key in ("color", "awg", "mm2") if raw.get(key) not in (None, "")}
+    awg, mm2, color = given.get("awg"), given.get("mm2"), given.get("color")
+    if awg is not None and (_num(awg) is None or awg > 50):
+        return {}, "bad-awg", "Pair %d: awg is a wire gauge, a number from 0 to 50 (found %r)." % (k, awg)
+    if mm2 is not None and not (_num(mm2) and mm2 <= 500):
+        return {}, "bad-mm2", "Pair %d: mm2 is a cross-section in mm², a number above 0 and up to 500 (found %r)." % (k, mm2)
+    if awg is not None and mm2 is not None:
+        return {}, "bad-gauge", "Pair %d: give the wire's size as awg or as mm2, not both." % k
+    if color is not None and not (isinstance(color, str) and (
+            re.fullmatch(r"#(?:[0-9a-fA-F]{3}){1,2}", color) if color.startswith("#") else _known_color(color))):
+        return {}, "unknown-color", "Pair %d: %r is no colour code, such as RD or GN/YE, and no hex colour such as #ff8000." % (k, color)
+    return given, "", ""
+
+
+def _faulty(fault, words: str) -> tuple:
+    """``(code, message)`` for a result with an error in it: a gauge that no terminal takes is for the person to
+    change; any other is ours, and ``words`` say so."""
+    if fault.code == "no-terminal-for-gauge":
+        return fault.code, "At %s, %s. Choose another gauge or another housing, or leave the gauge open." % (fault.where, fault.message)
+    return "invalid-result", words % fault
+
+
 def board_harness(spec: dict, styles: list = ()) -> dict:
     """``{format, document, issues}``: a format 3 design joining two board connectors.
 
     ``spec``: ``{name, length_mm, boards, ends: [end, end], pairs: [[pin on end 0, pin on end 1], ...]}``.
+    A pair may have a third item, what its wire is: ``{awg or mm2, color}``. What is not given stays
+    unset, and the design's checks ask for it: a board says neither.
     ``boards`` lists the boards (from ``read_board``/``combine``) once each: the design of a board.
     Each end is ``{board, instance?, ref, device?, connector?, housing?}``: the index of its board in
     ``boards`` (or the board itself), which physical board of that design it is on, the reference of
@@ -670,8 +701,11 @@ def board_harness(spec: dict, styles: list = ()) -> dict:
     wires = []
     nets = [{p["pin"]: p for p in r["part"]["pins"]} for r in resolved]
     for k, pair in enumerate(pairs, 1):
-        if not (isinstance(pair, (list, tuple)) and len(pair) == 2):
+        if not (isinstance(pair, (list, tuple)) and len(pair) in (2, 3)):
             return fail("bad-spec", "Pair %d is not two pins." % k)
+        look, code, why = _look(pair[2] if len(pair) == 3 else {}, k)
+        if code:
+            return fail(code, why)
         a, b = str(pair[0]), str(pair[1])
         for side, pin in ((0, a), (1, b)):
             if pin not in nets[side]:
@@ -684,6 +718,7 @@ def board_harness(spec: dict, styles: list = ()) -> dict:
         na, nb = nets[0][a].get("net"), nets[1][b].get("net")
         if na and nb and nets[0][a]["state"] == nets[1][b]["state"] == "net" and base_name(na).upper() == base_name(nb).upper():
             w["signal"] = base_name(na)
+        w.update(look)
         for side, pin in ((0, a), (1, b)):
             if nets[side][pin]["state"] == "nc":
                 issues.append(_issue("nc-pin", "Pin %s of %s is marked not connected on the board, and wire %s ends on it."
@@ -729,8 +764,8 @@ def board_harness(spec: dict, styles: list = ()) -> dict:
     from .design import Design
     d = Design(doc)
     if d.faults:                    # what the harness joins is the person's choice; the checks then report it
-        return fail("invalid-result", "The harness made from these boards does not pass Kabelschau's checks: %s. "
-                    "Please report this." % d.faults[0])
+        return fail(*_faulty(d.faults[0], "The harness made from these boards does not pass Kabelschau's checks: %s. "
+                             "Please report this."))
     return {"format": "kabelschau-3", "document": doc, "issues": issues}
 
 
@@ -762,7 +797,8 @@ def add_board(doc: dict, spec: dict, styles: list = ()) -> dict:
     ``sensor``). ``name`` is what a new board is called (its title otherwise). ``to`` is the harness
     connector the new one is wired to, and ``at`` the node its run starts from (``to`` if not given),
     a new segment of ``length_mm``. ``pairs``: ``[[harness pin of to, pin of the board connector], ...]``,
-    a wire each, from ``to`` to the new connector. Each pin once in a request; a harness pin that has a
+    a wire each, from ``to`` to the new connector, with what the wire is as a third item where it is given
+    (``{awg or mm2, color}``, as for ``board_harness``). Each pin once in a request; a harness pin that has a
     wire already takes a second one, as a bus does. ``last``: the highest number an id had that is no
     longer in the design, by its prefix (``{"W": 12}``), for one that knows; no new item takes it again.
 
@@ -858,8 +894,11 @@ def add_board(doc: dict, spec: dict, styles: list = ()) -> dict:
     ids = before | {w["id"] for w in design.wires} | {
         str(w) for c in doc.get("confirmations") or [] if isinstance(c, dict) and isinstance(c.get("wires"), list) for w in c["wires"]}
     for k, pair in enumerate(spec.get("pairs") or [], 1):
-        if not (isinstance(pair, (list, tuple)) and len(pair) == 2):
+        if not (isinstance(pair, (list, tuple)) and len(pair) in (2, 3)):
             return fail("bad-spec", "Pair %d is not two pins." % k)
+        look, code, why = _look(pair[2] if len(pair) == 3 else {}, k)
+        if code:
+            return fail(code, why)
         hp, bp = str(pair[0]), str(pair[1])
         if not hp or (count_to and hp.isdigit() and not 1 <= int(hp) <= count_to):
             return fail("bad-spec", "%s has no pin %s." % (to, hp))
@@ -875,6 +914,7 @@ def add_board(doc: dict, spec: dict, styles: list = ()) -> dict:
         rec = board_pins[bp]
         if rec["state"] == "net" and names.get(hp) and base_name(rec["net"]).upper() == names[hp].upper():
             w["signal"] = names[hp]
+        w.update(look)
         if rec["state"] == "nc":
             issues.append(_issue("nc-pin", "Pin %s of %s is marked not connected on the board, and wire %s ends on it."
                                  % (bp, part["ref"], wid), wid, refs=[wid]))
@@ -917,10 +957,9 @@ def add_board(doc: dict, spec: dict, styles: list = ()) -> dict:
     from .design import format_version
     out["kabelschau"] = format_version(out)               # 3, or 4 if the design holds what format 4 adds
     known = {str(i) for i in design.faults}              # what the rules find is reported, not refused
-    after = [str(i) for i in Design(out).faults if str(i) not in known]
+    after = [i for i in Design(out).faults if str(i) not in known]
     if after:
-        return fail("invalid-result", "Adding this board would leave the design failing its checks: %s. Please report "
-                    "this." % after[0])
+        return fail(*_faulty(after[0], "Adding this board would leave the design failing its checks: %s. Please report this."))
     return {"format": "kabelschau-%d" % out["kabelschau"], "document": out, "issues": issues,
             "added": {"device": did, "interface": iid, "connector": cid, "segment": sid, "wires": [w["id"] for w in wires]}}
 

@@ -56,9 +56,7 @@ describe('a loose end', () => {
 describe('connectors that are soldered ends', () => {
   let real: TestEngine
   beforeAll(async () => { real = await startEngine() }, 60_000)
-  const engine = { task: async (op: string, d: unknown) => {
-    expect(op).toBe('soldered')
-    return real.call('(lambda s, p: s.candidates(p["doc"]) if p["action"] == "list" else s.convert(p["doc"], p["connectors"], p.get("at"), p.get("accept_loss") is True))(__import__("kabelschau.soldered", fromlist=["x"]), a[0])', d) as never } }
+  const engine = { task: async (op: string, d: unknown) => real.ask(op as 'soldered', d) as never }
   const one = harness({ connectors: [...doc.connectors, { id: 'CELL', pincount: 1, label: 'cell 1 +', pos: [900, 0] }], wires: [...doc.wires, { id: 'W9', from: 'J1.1', to: 'CELL.1' }] })
   it('are listed, and made so', async () => {
     expect((await did(one, 'loose.candidates', {}, { engine })).value.connectors).toMatchObject([{ connector: 'CELL', wires: ['W9'], blocked: '' }])

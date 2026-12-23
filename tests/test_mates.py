@@ -173,3 +173,38 @@ def test_a_pin_not_to_be_connected_mated_with_no_wire_is_found_through_the_mate(
     assert [(r["where"], r["wires"], r["path"].get("mates")) for r in found] == [
         ("W1", ["W1"], ["P.1=S.2"]), ("S.2", [], ["P.1=S.2"])]
     assert found[1]["message"].startswith("mate P.1=S.2 joins S pin 2, which is not to be connected (declared nc), to P pin 1")
+
+
+def boards(a, b, *mates):
+    """Boards x and y on connectors X and Y, their pins on the nets ``a`` and ``b``, with no wire."""
+    def dev(i, nets):
+        return {"id": i, "interfaces": [{"id": i + "-J1", "ref": "J1", "part": "P-2",
+                                         "pins": [{"pin": str(n), "net": net} for n, net in enumerate(nets, 1)]}]}
+    return {"kabelschau": 4, "name": "b", "styles": [{"id": "h", "pincount": 2}],
+            "connectors": [{"id": "X", "style": "h"}, {"id": "Y", "style": "h"}], "wires": [], "mates": list(mates),
+            "devices": [dev("x", a), dev("y", b)],
+            "bindings": [{"interface": i + "-J1", "connector": i.upper(), "pins": {"1": 1, "2": 2}} for i in "xy"]}
+
+
+STRAIGHT = {"from": "X", "to": "Y", "pins": {"1": "1", "2": "2"}}
+
+
+def test_boards_mated_with_no_wire_between_them_have_their_nets_compared():
+    d = Design(boards(("GND", "+5V"), ("+5V", "GND"), STRAIGHT))
+    found = [r for r in d.risks if r["rule"] == "power-conflict"]
+    assert [(r["where"], r["wires"]) for r in found] == [("X.1", []), ("X.2", [])]
+    assert found[0]["message"].startswith("mate X.1=Y.1 joins a ground and a supply: GND (x J1 pin 1) and +5V (y J1 pin 1).")
+    assert not d.release()["formal"] and "the wiring of X.1 and X.2 (power-conflict" in d.release()["message"]
+    named = [r for r in Design(boards(("SCL", "GND"), ("SDA", "GND"), STRAIGHT)).risks if r["rule"] == "net-mismatch"]
+    assert [(r["where"], r["severity"]) for r in named] == [("X.1", "review")]
+    # control: the same nets on the pins that meet, and no mate at all
+    assert not [r for r in Design(boards(("GND", "+5V"), ("GND", "+5V"), STRAIGHT)).risks if r.get("net")]
+    assert not [r for r in Design(boards(("GND", "+5V"), ("+5V", "GND"))).risks if r.get("net")]
+
+
+def test_check_prints_a_net_with_no_wire_in_it(tmp_path, capsys):
+    from kabelschau.cli import main
+    path = tmp_path / "b.yaml"
+    path.write_text(dump(boards(("GND", "+5V"), ("GND", "+5V"), STRAIGHT)), encoding="utf-8")
+    assert main(["check", str(path)]) == 0
+    assert "not enough data: [X.1] net net-1: x J1 pin 1 needs a role; y J1 pin 1 needs a role" in capsys.readouterr().out

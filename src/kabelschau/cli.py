@@ -107,7 +107,7 @@ def _cmd_check(args) -> int:
                                                   c["why"]))
     nets = d.nets()
     if d.erc:                       # the electrical rules (rules.states): what they could not decide, and a count
-        first = {n["name"]: n["wires"][0] for n in nets}
+        first = {n["name"]: (n["wires"] + n["pins"] + n["splices"])[0] for n in nets}
         for name, s in d.erc.items():
             if s["state"] == "not-enough-data":
                 print("not enough data: [%s] net %s: %s" % (first[name], name, "; ".join(

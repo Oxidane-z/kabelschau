@@ -51,6 +51,10 @@ def split_networks(doc: dict) -> list[dict]:
         if owners[m["from"]] != owners[m["to"]]:
             raise ValueError("Connectors %s and %s are mated across system networks." % (m["from"], m["to"]))
 
+    for ld in design.loads:
+        if len({owners[pin.rsplit(".", 1)[0]] for pin in ld["supply"] + ld["return"]}) > 1:
+            raise ValueError("Load %s runs across system networks." % ld["id"])
+
     assembly = {"id": uuid4().hex, "name": doc.get("name", "Assembly"), "networks": sorted(groups)}
     all_wires = {w["id"] for w in design.wires}
     bound_anywhere = {str(b.get("interface")) for b in doc.get("bindings") or [] if isinstance(b, dict)}
@@ -104,6 +108,11 @@ def split_networks(doc: dict) -> list[dict]:
             part["mates"] = [m for m in doc["mates"] if str(m.get("from")) in here]
             if not part["mates"]:
                 del part["mates"]
+        if doc.get("loads"):
+            here = {ld["id"] for ld in design.loads if owners[ld["supply"][0].rsplit(".", 1)[0]] == name}
+            part["loads"] = [dict(raw, id=lid) for raw, lid in zip(doc["loads"], (ld["id"] for ld in design.loads)) if lid in here]
+            if not part["loads"]:
+                del part["loads"]
         if "labels" in doc:
             # a label goes with the segment or wire it is on; numbered ones keep their number
             here = {str(s["id"]) for s in groups[name]} | {w["id"] for w in wires[name]}

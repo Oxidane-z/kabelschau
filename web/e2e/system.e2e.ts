@@ -54,7 +54,7 @@ async function addSensorB(page: Page) {
   await choose(page, 'sensor.kicad_pcb')
   await files(page).getByRole('button', { name: 'Add to this harness…' }).click(ENGINE)
   const d = adding(page)
-  await expect(d.getByRole('combobox', { name: 'Wired to' })).toHaveValue('fc-J1', ENGINE)
+  await expect(d.getByRole('combobox', { name: 'Wired to', exact: true })).toHaveValue('fc-J1', ENGINE)
   await expect(d.getByRole('combobox', { name: 'Which board' })).toHaveValue('')        // a new board, not the sensor there
   await expect(d.getByLabel('Id of the new board')).toHaveAttribute('placeholder', 'sensor-2')
   await expect(d.getByText('same net name', { exact: true })).toHaveCount(4)
@@ -94,7 +94,7 @@ test('a connector already in the harness is not added twice, and Cancel adds not
   await choose(page, 'sensor.kicad_pcb')
   await files(page).getByRole('button', { name: 'Add to this harness…' }).click(ENGINE)
   const d = adding(page)
-  await expect(d.getByRole('combobox', { name: 'Wired to' })).toHaveValue('fc-J1', ENGINE)
+  await expect(d.getByRole('combobox', { name: 'Wired to', exact: true })).toHaveValue('fc-J1', ENGINE)
   await d.getByRole('combobox', { name: 'Which board' }).selectOption('sensor')
   await expect(d).toContainText('J1 of sensor is in the harness already')
   await expect(d.getByRole('button', { name: 'Add board' })).toBeDisabled()

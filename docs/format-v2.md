@@ -766,6 +766,11 @@ ends, or two terminated ends (write the shield as a wire of the cable instead). 
 pin or splice is `bad-endpoint` or `pin-out-of-range`, as for a wire; an `at` that names no node is
 `unknown-node`. Warning `shield-off-end`: an end at a node where none of the cable's wires ends.
 
+The editor has a row for each end in the inspector of any wire of the cable: not given (the end is
+not in the file), insulated, or on a pin. A second end put on a pin makes the shield the wire it then
+is (`core: s`) and takes `shield_ends` away; turning the shield off takes its ends with it, and says
+so first. Each is one undo step.
+
 ### Pins named by their model
 
 A housing that names its pins (a phone plug's tip, ring and sleeve; the rows of a DIN 41612 header)
@@ -792,6 +797,12 @@ to two cavities, or more names than `pincount`. `ambiguous-pin` on a wire whose 
 style gives to two cavities: the end names neither, and the error says which cavities it could be.
 An end that names no cavity is `bad-endpoint`, which lists the style's names.
 
+The editor names the pins of a model in the connector library, for every connector of that model.
+Wire ends, bindings, shield ends, mates, loads and `electrical` rows stay on the cavity they were on:
+one that still finds it is left as written (`K.1` stays `K.1` when cavity 1 is named `T`), and one
+written by a name that changed takes the new name, or the number where the name is taken away.
+`pin_at` marks may be under a cavity's name or its number; the editor writes the number.
+
 ### Connectors mated with no wire
 
 A plug in its socket, or a ferrule put in a screw terminal, joins two connectors with no wire
@@ -815,6 +826,11 @@ Errors (`bad-mate`, on the `from` connector): a connector that is not one, a con
 itself, an unknown `direction`, `pins` that is not a mapping, or a pin mated twice. A pin that is not
 one of its connector's is `bad-endpoint` or `pin-out-of-range`, as for a wire. Splitting a design by
 networks keeps each mate with its connectors, and refuses one across two networks.
+
+The editor mates two connectors from the inspector of either: 1 to 1 by cavity over the pins the
+smaller one has, pin by pin, or as a whole. It writes each pin by the name of its cavity, and keeps no
+change that would mate a pin twice. A finding on a net with no wire in it (two boards mated directly)
+is on the first pin of the net, and names the mate.
 
 ## Calculations
 

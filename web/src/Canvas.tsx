@@ -42,6 +42,8 @@ interface Props {
   showPins: boolean
   /** Wires picked in the System view: lit, with the rest dimmed, while nothing is selected here. */
   focus?: string[] | null
+  /** Pins mated with no wire picked with them, as the engine names them (`P.1=S.2`). */
+  mates?: string[] | null
   view: View
   setView: (v: View) => void
   commit: (d: Doc) => void
@@ -79,7 +81,7 @@ function fan(from: Pos, to: Pos, dir: Pos, n = 12): Pos[] {
   return Array.from({ length: n }, (_, i) => bezier(c, i / n))
 }
 
-export function Canvas({ unscaled, doc, report, loading, sel, setSel, multi, setMulti, tool, panKey, onMenu, onOpen, showPins, focus, view, setView, commit, live, checkpoint, say }: Props) {
+export function Canvas({ unscaled, doc, report, loading, sel, setSel, multi, setMulti, tool, panKey, onMenu, onOpen, showPins, focus, mates, view, setView, commit, live, checkpoint, say }: Props) {
   const svg = useRef<SVGSVGElement>(null)
   const [drag, setDrag] = useState<Drag | null>(null)
   const preview = useRef<SVGPathElement>(null)
@@ -105,18 +107,18 @@ export function Canvas({ unscaled, doc, report, loading, sel, setSel, multi, set
     const a = doc.connectors.find(c => c.id === m.from), b = doc.connectors.find(c => c.id === m.to)
     if (!a || !b) return []
     const middle = (c: typeof a): Pos => { const { w, h } = bodyOf(doc, c), [x, y] = c.pos ?? [0, 0]; return [x + w / 2, y + h / 2] }
-    const pairs: [Pos | null, Pos | null][] = m.pins && Object.keys(m.pins).length
-      ? Object.entries(m.pins).map(([p, q]) => [pinWorld(doc, `${m.from}.${p}`), pinWorld(doc, `${m.to}.${q}`)])
-      : [[middle(a), middle(b)]]
-    return pairs.flatMap(([p, q], j) => p && q ? [{ key: `${i}:${j}`, mate: `${m.from}-${m.to}`, d: `M${p[0]},${p[1]} L${q[0]},${q[1]}`, whole: !m.pins }] : [])
+    const pairs: [Pos | null, Pos | null, string][] = m.pins && Object.keys(m.pins).length
+      ? Object.entries(m.pins).map(([p, q]) => [`${m.from}.${p}`, `${m.to}.${q}`]).map(([p, q]) => [pinWorld(doc, p), pinWorld(doc, q), `${pinKey(doc, p)}=${pinKey(doc, q)}`])
+      : [[middle(a), middle(b), '']]
+    return pairs.flatMap(([p, q, id], j) => p && q ? [{ key: `${i}:${j}`, id, mate: `${m.from}-${m.to}`, d: `M${p[0]},${p[1]} L${q[0]},${q[1]}`, whole: !m.pins }] : [])
   }), [doc])
 
   // Everything electrically or physically tied to the selection lights up.
   const hot = useMemo(() => {
-    const pins = new Set<string>(), segs = new Set<string>(), wires = new Set<string>()
-    if (!sel && !focus?.length) return { pins, segs, wires }
+    const pins = new Set<string>(), segs = new Set<string>(), wires = new Set<string>(), met = new Set<string>(sel ? [] : mates ?? [])
+    if (!sel && !focus?.length && !met.size) return { pins, segs, wires, met }
     let list: Wire[] = []
-    if (!sel) list = doc.wires.filter(w => focus!.includes(w.id))       // exactly these wires: no partner, no net
+    if (!sel) list = doc.wires.filter(w => focus?.includes(w.id))       // exactly these wires: no partner, no net
     else if (sel.kind === 'wire') {
       list = doc.wires.filter(w => w.id === sel.id)          // one wire: its own run, and its partner's in a differential pair
       list = [...list, ...pairMates(doc, sel.id)]
@@ -124,6 +126,7 @@ export function Canvas({ unscaled, doc, report, loading, sel, setSel, multi, set
       const seed = wiresAt.get(sel.id) ?? []
       const net = report?.nets.find(n => seed.some(w => n.wires.includes(w.id)))
       list = net ? doc.wires.filter(w => net.wires.includes(w.id)) : seed
+      for (const m of report?.system?.nets.find(n => n.nodes.includes(sel.id))?.mates ?? []) met.add(m)       // the net goes on through them
       list = [...new Set([...list, ...seed.flatMap(w => pairMates(doc, w.id))])]
     } else if (sel.kind === 'segment') {
       const ids = report?.segment_load[sel.id] ?? []
@@ -135,8 +138,9 @@ export function Canvas({ unscaled, doc, report, loading, sel, setSel, multi, set
       wires.add(w.id); pins.add(pinKey(doc, w.from)); pins.add(pinKey(doc, w.to))
       for (const s of report?.routes[w.id] ?? []) segs.add(s)
     }
-    return { pins, segs, wires }
-  }, [sel, focus, doc.wires, wiresAt, report])
+    for (const m of met) for (const pin of m.split('=')) pins.add(pin)
+    return { pins, segs, wires, met }
+  }, [sel, focus, mates, doc.wires, wiresAt, report])
 
   const bodies = useMemo(() => housings(doc), [doc])
   /** The folded runs: their two legs, and which way the cable turns at the fold. */
@@ -630,7 +634,7 @@ export function Canvas({ unscaled, doc, report, loading, sel, setSel, multi, set
   }, [doc.topology.segments])
 
   const is = (kind: NonNullable<Sel>['kind'], id: string) => sel?.kind === kind && sel.id === id
-  const dim = (sel != null || !!focus?.length) && hot.wires.size > 0
+  const dim = hot.wires.size + hot.met.size > 0
 
   // Place auto-opened pin tables only in clear, visible space. The inspector still
   // lists every pin when the entire viewport is occupied by the drawing.
@@ -849,8 +853,8 @@ export function Canvas({ unscaled, doc, report, loading, sel, setSel, multi, set
         })}
 
         {mateLines.length > 0 && (
-          <g className="mates">
-            {mateLines.map(l => <path key={l.key} d={l.d} data-mate={l.mate} className={l.whole ? 'mate whole' : 'mate'}><title>{`${l.mate.replace('-', ' mated with ')}: no wire`}</title></path>)}
+          <g className={`mates${dim ? ' dim' : ''}`}>
+            {mateLines.map(l => <path key={l.key} d={l.d} data-mate={l.mate} data-pins={l.id || undefined} className={`mate${l.whole ? ' whole' : ''}${hot.met.has(l.id) ? ' hot' : ''}`}><title>{`${l.mate.replace('-', ' mated with ')}: no wire`}</title></path>)}
           </g>
         )}
 

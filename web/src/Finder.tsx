@@ -129,14 +129,14 @@ export function familyMeta(items: FinderItem[]): string {
 /** As much of a connector model as the finder needs to know. */
 export interface ModelLike {
   id: string; model?: string; pincount?: number; maker?: string; part?: string; family?: unknown; category?: unknown
-  prebuilt?: boolean; exit?: string; pin_at?: Record<string, [number, number]>
+  prebuilt?: boolean; exit?: string; pin_at?: Record<string, [number, number]>; pins?: string[]
 }
 
 /** True if a design's copy of a model is no longer the model it was copied from. */
 export function differs(a: ModelLike, b: ModelLike): boolean {
   return (a.model ?? a.id) !== (b.model ?? b.id) || Number(a.pincount ?? 1) !== Number(b.pincount ?? 1)
     || (a.maker ?? '') !== (b.maker ?? '') || (a.part ?? '') !== (b.part ?? '') || (a.exit ?? '') !== (b.exit ?? '')
-    || JSON.stringify(a.pin_at ?? {}) !== JSON.stringify(b.pin_at ?? {})
+    || JSON.stringify(a.pin_at ?? {}) !== JSON.stringify(b.pin_at ?? {}) || JSON.stringify(a.pins ?? []) !== JSON.stringify(b.pins ?? [])
 }
 
 /** A model as a finder row. `scope` says which shelf it is on, and keeps keys apart. */

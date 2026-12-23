@@ -55,6 +55,8 @@ export function TopBar({ store, run, open, help, view, look, panels, opening, sa
         {View({ of: 'harness', title: 'The harness: its connectors, runs and wires', children: 'Harness' })}
         {View({ of: 'system', title: 'The system: the boards, and what joins them', children: 'System' })}
       </span>
+      <button className="ghost icon-only" onClick={() => run('view.dialog', { dialog: 'search' })} title={tip('Find in the design', 'view.dialog', { dialog: 'search' })}
+              aria-label="Find in the design"><Icon name="search" /></button>
       <span className="grow" />
       <a className="issue-link" href={`https://github.com/Oxidane-z/kabelschau/issues/new?body=Kabelschau%20v${version}%0A%0A`}
          target="_blank" rel="noopener noreferrer" title={`Report an issue on GitHub (v${version})`} aria-label="Report an issue on GitHub">

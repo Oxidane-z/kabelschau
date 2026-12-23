@@ -164,6 +164,10 @@ export function closedAtFirst(doc: Doc, g: SystemGraph): string[] {
   return all.length > MANY && g.networks.length > 1 ? g.networks.map(n => n.name).filter(n => !all.some(b => b.network === n && savedAt(doc, b))) : []
 }
 
+/** Which networks are closed now: as at first, but for those the person has opened (true) or closed. */
+export const closedNow = (doc: Doc, g: SystemGraph, choice: Record<string, boolean>): Set<string> =>
+  new Set([...closedAtFirst(doc, g).filter(n => !(n in choice)), ...Object.keys(choice).filter(n => !choice[n])])
+
 /** The view that shows everything, or the network named, in `width` by `height`; never larger than life. */
 export function fitted({ boxes, groups }: Layout, width: number, height: number, network = ''): View {
   const one = groups.find(x => x.name === network), all = one ? [one] : [...boxes.filter(b => !b.hidden), ...groups]

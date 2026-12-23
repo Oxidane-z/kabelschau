@@ -54,14 +54,14 @@ test('declaring a pin decides its net at once; a 5 V output on a 3.6 V input is 
   const ground = editor(page, 'sensor J1 pin 4')
   await expect(ground).toContainText('Not enough data: it needs a role.')
   await ground.getByRole('combobox', { name: 'Role' }).selectOption('ground')
-  await expect(net(page, 'GND')).toContainText('verified', ENGINE)
+  await expect(ground).toContainText('Its net is verified.', ENGINE)
   await expect(page.locator('p.erc-note')).toHaveCount(0)
   await expect.poll(async () => (await boardPin(page, 'sensor-J1', '4'))?.role).toBe('ground')      // kept in the draft
   await ground.getByRole('combobox', { name: 'Role' }).blur()
   await page.keyboard.press(`${mod}+z`)
-  await expect(net(page, 'GND')).toContainText('not enough data', ENGINE)
+  await expect(ground).toContainText('Not enough data: it needs a role.', ENGINE)
   await page.keyboard.press(`${mod}+y`)
-  await expect(net(page, 'GND')).toContainText('verified', ENGINE)
+  await expect(ground).toContainText('Its net is verified.', ENGINE)
 
   // FC's SCL made a 5 V push-pull output, on the sensor's SCL input rated -0.3 to 3.6 V
   await pick(page, 'device:fc', 'fc-J1', 'fc-J1.3')
@@ -74,13 +74,17 @@ test('declaring a pin decides its net at once; a 5 V output on a 3.6 V input is 
   await expect(over).toContainText('W4 joins fc J1 pin 3 (output, push-pull, 0 to 5 V) to sensor J1 pin 2 (input, -0.3 to 3.6 V): '
     + 'up to 5 V on a pin rated at most 3.6 V.')
   await expect(over.locator('code.rule')).toHaveText('over-voltage')                    // the rule id the command line prints
-  await expect(net(page, 'I2C_SCL')).toContainText('to fix')
+  await expect(scl).toContainText('Its net is to fix.')
   await expect(page.locator('p.release')).toContainText('fix the wiring of W4 (over-voltage, which cannot be confirmed)')
 
   await scl.getByLabel('Highest volts').fill('3.3')
   await scl.getByLabel('Highest volts').press('Enter')
   await expect(over).toHaveCount(0, ENGINE)
+  await expect(scl).toContainText('Its net is verified.')
+  await side(page).getByRole('button', { name: 'Back to fc' }).click()                  // the list says so of both
+  await side(page).getByRole('button', { name: 'Back to nets' }).click()
   await expect(net(page, 'I2C_SCL')).toContainText('verified')
+  await expect(net(page, 'GND')).toContainText('verified')
   await expect.poll(() => boardPin(page, 'fc-J1', '3'))                                 // the draft, as it is kept
     .toEqual({ pin: '3', net: '/I2C_SCL', type: 'passive', role: 'output', volts: [0, 3.3], drive: 'push-pull' })
 })
@@ -91,7 +95,7 @@ test('a supply declared a ground through a splice: the finding lights both wires
   const found = problems(page).filter({ hasText: 'supply-to-ground' })
   await expect(found).toHaveCount(2, ENGINE)
   await expect(found.first()).toContainText('W1 and W5 join a supply and a ground: fc J1 pin 1 (supply-out, 3.2 to 3.4 V, domain 3V3) and X1 pin 1')
-  await expect(net(page, '+3V3')).toContainText('to fix')
+  await expect(editor(page, 'X1 pin 1')).toContainText('Its net is to fix.')
   await expect(page.locator('p.release')).toHaveText('Not for manufacture: fix the wiring of W1, W5 and W2 (supply-to-ground, which cannot be confirmed).')
 
   await found.first().click()                                                            // the harness, its path lit

@@ -19,6 +19,7 @@ import revisionSource from '../../src/kabelschau/revision.py?raw'
 import changesSource from '../../src/kabelschau/changes.py?raw'
 import calcSource from '../../src/kabelschau/calc.py?raw'
 import namesSource from '../../src/kabelschau/names.py?raw'
+import progressSource from '../../src/kabelschau/progress.py?raw'
 import fieldsSource from '../../src/kabelschau/fields.json?raw'
 import pyodidePackage from 'pyodide/package.json'
 
@@ -41,7 +42,7 @@ const ready = (async () => {
   for (const [file, source] of Object.entries({ __init__: '', design: designSource, model: modelSource,
     convert: convertSource, assembly: assemblySource, wireviz: wirevizSource, reader: readerSource,
     sexpr: sexprSource, kicad: kicadSource, altium: altiumSource, file_format: formatSource, system: systemSource, rules: rulesSource, erc: ercSource,
-    revision: revisionSource, changes: changesSource, calc: calcSource, loose: looseSource, names: namesSource })) py.FS.writeFile(`kabelschau/${file}.py`, source)
+    revision: revisionSource, changes: changesSource, calc: calcSource, loose: looseSource, names: namesSource, progress: progressSource })) py.FS.writeFile(`kabelschau/${file}.py`, source)
   py.FS.writeFile('kabelschau/fields.json', fieldsSource)
   py.runPython(`
 from kabelschau.design import Design

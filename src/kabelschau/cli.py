@@ -13,6 +13,7 @@ from pathlib import Path
 
 from . import __version__, load, slug
 from .design import Design
+from .progress import count, line
 from .render import build_svg
 
 
@@ -132,6 +133,8 @@ def _cmd_check(args) -> int:
           "%d double-crimped pins"
           % (d.name, len(d.connectors), len(d.nodes) - len(d.connectors), len(d.segments),
              len(d.wires), len(nets), len(d.splices), len(d.double_crimps())))
+    if line(count(d.segments)):
+        print("built: " + line(count(d.segments)))
     print("%d error(s), %d warning(s)" % (len(d.errors), len(d.warnings)))
     seen, parent = release["reviewed"], release["parent"]
     if parent:
@@ -283,6 +286,9 @@ def _cmd_summary(args) -> int:
     print("%s: %d networks, %d wires, %g mm known, %d unknown"
           % (report["name"], len(networks), sum(r["wires"] for r in networks),
              sum(r["known_mm"] for r in networks), sum(r["unknown"] for r in networks)))
+    if any(line(r["build"]) for r in networks):             # how far building is, where a cable says so
+        for r in networks:
+            print("  %s: %s" % (r["network"], line(r["build"]) or "no status given"))
     if args.out and not report["formal"]:
         print("error: %s No combined cut list was written." % report["message"], file=sys.stderr)
         return 1

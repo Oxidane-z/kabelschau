@@ -12,7 +12,7 @@ import re
 from . import model
 from .design import FORMAT_VERSION
 
-_SEGMENT_KEYS = ("type", "twisted", "coax")
+_SEGMENT_KEYS = ("type", "twisted", "coax", "status")
 
 
 def _safe_id(s: str) -> str:

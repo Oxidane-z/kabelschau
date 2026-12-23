@@ -226,7 +226,7 @@ def test_report_is_json_serialisable():
     rep = json.loads(json.dumps(Design.load(DEMO).report()))
     assert rep["routes"]["W5"] == ["S3", "S4"] and rep["issues"] == []
     assert sorted(rep) == ["bom", "cables", "coverings", "cut_list", "cut_summary", "double_crimps", "ends",
-                           "issues", "labels", "nets", "release", "routes", "segment_load", "segments", "system", "test_table"]
+                           "isolation", "issues", "labels", "nets", "plugs", "release", "routes", "segment_load", "segments", "system", "test_table"]
     assert rep["release"]["formal"] is True
 
 
@@ -266,7 +266,7 @@ def test_cables_and_coverings():
     d = Design(doc)
     assert d.cable_list() == [{"cable": "C1", "type": "2-core shielded", "shield": True,
                                "twisted": False, "wires": ["W1", "W2"], "length_mm": 130,
-                               "cut_mm": 130}]
+                               "cut_mm": 130, "prebuilt": False}]
     assert d.coverings() == [{"covering": "braid", "segments": ["a", "b"], "total_mm": 130,
                               "unknown": 0}]
     doc["wires"][1]["to"] = "J3.1"             # one core now leaves by another branch
@@ -402,7 +402,7 @@ def test_each_pin_takes_the_terminal_for_its_gauge():
     assert len(ends) == 2 * len(d.wires)
     row = next(e for e in ends if e["wire"] == "W3" and e["end"] == "from")
     assert row == {"wire": "W3", "end": "from", "at": "A.2", "signal": "", "color": "", "awg": 28, "mm2": None,
-                   "gauge": "AWG 28", "terminal": "T-HEAVY", "seal": "SEAL-9", "strip_mm": 2, "shared": "W2"}
+                   "gauge": "AWG 28", "terminal": "T-HEAVY", "seal": "SEAL-9", "strip_mm": 2, "shared": "W2", "prebuilt": False}
     bom = {(r["kind"], r["item"]): r["qty"] for r in d.bom()}
     assert bom[("terminal", "T-FINE")] == 3 and bom[("terminal", "T-HEAVY")] == 2    # one to a pin
     assert bom[("seal", "SEAL-9")] == 2
@@ -444,8 +444,8 @@ def test_one_terminal_for_the_whole_style_still_works_and_prebuilt_ends_are_left
     path.write_text(yaml.safe_dump(_ends_doc()), encoding="utf-8")
     assert main(["ends", str(path)]) == 0
     out = capsys.readouterr().out.splitlines()
-    assert out[0] == "wire,end,at,signal,color,awg,mm2,terminal,seal,strip_mm,shared"
-    assert out[1] == "W1,from,A.1,,,28,,T-FINE,,1.5,"
+    assert out[0] == "wire,end,at,signal,color,awg,mm2,terminal,seal,strip_mm,shared,plug"
+    assert out[1] == "W1,from,A.1,,,28,,T-FINE,,1.5,,"
 
 
 def _label_doc(labels):

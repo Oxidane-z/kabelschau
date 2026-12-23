@@ -1322,7 +1322,8 @@ class Design:
 
     def cable_list(self) -> list:
         """One row per cable that has wires: ``[{cable, type, shield, twisted, wires, length_mm,
-        cut_mm}]``. A cable is cut once, to its longest wire."""
+        cut_mm, prebuilt}]``. A cable is cut once, to its longest wire; one inside a pre-built cable
+        assembly (``prebuilt``) comes with it and is not cut at all."""
         groups: dict = {}
         for w in self.wires:
             if w.get("cable") not in (None, ""):
@@ -1338,6 +1339,7 @@ class Design:
                 "wires": [w["id"] for w in ws],
                 "length_mm": _fmt_len(max(lengths)) if known else None,
                 "cut_mm": _fmt_len(max(cuts)) if known else None,
+                "prebuilt": all(self._bought_made(w) for w in ws),
             })
         return rows
 
@@ -1430,10 +1432,11 @@ class Design:
 
     def ends(self) -> list:
         """One row per wire end, what to do to it: ``[{wire, end, at, signal, color, awg, terminal,
-        seal, strip_mm, shared}]``. ``at`` is the pin or the splice; ``shared`` lists the other
+        seal, strip_mm, shared, prebuilt}]``. ``at`` is the pin or the splice; ``shared`` lists the other
         wires crimped into the same terminal. ``strip_mm`` is None where it is not given. A shield
         terminated on a pin or a splice has a row of its own: ``wire`` is ``W1.s`` and ``end`` is
-        "shield"."""
+        "shield". ``prebuilt`` marks the end of a wire that comes inside a finished cable assembly:
+        there is nothing to do to it."""
         pins = self.pin_terminals()
         rows = []
         for w, side, ep in self._held():
@@ -1445,7 +1448,20 @@ class Design:
                 "terminal": t.get("part", ""), "seal": t.get("seal", ""),
                 "strip_mm": None if t.get("strip_mm") is None else _fmt_len(t["strip_mm"]),
                 "shared": ", ".join(i for i in t.get("wires", []) if i != w["id"]),
+                "prebuilt": side != "shield" and self._bought_made(w),
             })
+        return rows
+
+    def plugs(self) -> list:
+        """One row per empty cavity to close: ``[{end, at, plug, maker}]``, with ``end`` "plug", so that
+        the rows stand after those of ``ends`` in one table. Only where the connector's style names
+        the plug it takes."""
+        rows, populated = [], self.populated()
+        for cid, c in self.connectors.items():
+            style = self.styles.get(str(c.get("style"))) or {}
+            if style.get("plug") and not style.get("prebuilt"):
+                rows += [{"end": "plug", "at": "%s.%s" % (cid, pin), "plug": str(style["plug"]), "maker": str(style.get("maker") or "")}
+                         for pin in dict.fromkeys(self.pin_names(cid)) if pin not in populated[cid]]
         return rows
 
     def labels(self) -> list:
@@ -1525,7 +1541,9 @@ class Design:
         return out
 
     def cut_list(self) -> list:
-        """One row per wire: what to cut and where it goes. ``length_mm`` is None when unknown."""
+        """One row per wire: what to cut and where it goes. ``length_mm`` is None when unknown.
+        ``prebuilt`` marks a wire that comes inside a finished cable assembly: it has its row, for its
+        ends and length, but it is not cut, and the tables to cut from leave it out."""
         rows, pins = [], self.pin_terminals()
         for w in self.wires:
             length, cut = self.wire_length(w), self.cut_length(w)
@@ -1542,6 +1560,7 @@ class Design:
                 "route": " > ".join(s["id"] for s in self.route(w) or []),
                 "from_terminal": (pins.get(w["_from"]["key"]) or {}).get("part", ""),
                 "to_terminal": (pins.get(w["_to"]["key"]) or {}).get("part", ""),
+                "prebuilt": self._bought_made(w),
             })
         return rows
 
@@ -1585,6 +1604,32 @@ class Design:
         on a pin or on a splice there (the shield joint of a cable of pairs, say)."""
         return self._in_assembly(w["_from"]["node"]) and self._in_assembly(w["_to"]["node"])
 
+    def assemblies(self) -> list:
+        """The finished cable assemblies, each one thing to buy: ``[{connectors, wires, length_mm}]``.
+        The pre-built ends that wires inside join are one assembly; an end that none joins to another
+        is one by itself. ``length_mm`` is its longest wire, None if one is unknown or there is none."""
+        parent = {cid: cid for cid in self.connectors if self._in_assembly(cid)}
+
+        def find(x):
+            while parent[x] != x:
+                x = parent[x]
+            return x
+
+        inside = [w for w in self.wires if self._bought_made(w)]
+        for w in inside:
+            parent[find(w["_to"]["node"])] = find(w["_from"]["node"])
+        groups: dict = {}
+        for cid in parent:
+            groups.setdefault(find(cid), {"connectors": [], "wires": []})["connectors"].append(cid)
+        for w in inside:
+            groups[find(w["_from"]["node"])]["wires"].append(w)
+        out = []
+        for g in groups.values():
+            lengths = [self.wire_length(w) for w in g["wires"]]
+            out.append({"connectors": g["connectors"], "wires": [w["id"] for w in g["wires"]],
+                        "length_mm": _fmt_len(max(lengths)) if lengths and None not in lengths else None})
+        return out
+
     def bom(self) -> list:
         """The bill of materials: ``[{find, kind, item, maker, part, qty, unit, note, refs}]``. ``find``
         numbers the rows from 1, as the drawing's balloons refer to them; ``refs`` lists where the
@@ -1593,9 +1638,9 @@ class Design:
         by model; a terminal (and seal) for every populated pin, chosen by the wire's gauge (see
         ``pin_terminals``), and a cavity plug for every empty one where the style names it; loose wire by gauge and
         colour and cable by part number, or by type and spec without one (``cable_spec``, noted on the row), as
-        cut; coverings; splices; and the design's own ``parts``. What runs
-        inside a pre-built cable assembly (its cores, its cables of pairs, the joints of its shield)
-        comes with the assembly and is not counted."""
+        cut; coverings; splices; and the design's own ``parts``. A
+        pre-built cable assembly is bought once, with all its ends (``assemblies``); what runs inside it
+        (its cores, its cables of pairs, the joints of its shield) comes with it and is not counted."""
         rows: dict = {}
         bought = {w["id"] for w in self.wires if self._bought_made(w)}
 
@@ -1607,15 +1652,27 @@ class Design:
             r["refs"] += [x for x in ([ref] if isinstance(ref, str) else ref) if x not in r["refs"]]
             r["notes"] += [n for n in ([note] if isinstance(note, str) else note) if n and n not in r["notes"]]
 
-        populated = self.populated()
-        for cid, c in self.connectors.items():
-            style = self.styles.get(str(c.get("style"))) or {}
-            model = str(style.get("model") or c.get("model") or "%d-pin connector" % self.pincount(cid))
-            add("connector", model, 1, maker=style.get("maker") or "", part=style.get("part") or "",
-                note="pre-built cable assembly, counted per end" if style.get("prebuilt") else "", ref=cid)
-            empty = len(set(self.pin_names(cid)) - set(populated[cid]))
-            if style.get("plug") and empty and not style.get("prebuilt"):
-                add("cavity plug", style["plug"], empty, maker=style.get("maker") or "", ref=cid)
+        def said(cid, key):
+            style = self.styles.get(str(self.connectors[cid].get("style"))) or {}
+            return str(style.get(key) or (self.connectors[cid].get("model") or "%d-pin connector" % self.pincount(cid)
+                                          if key == "model" else ""))
+
+        plugs: dict = {}
+        for p in self.plugs():
+            plugs.setdefault(p["at"].rsplit(".", 1)[0], []).append(p)
+        whole = {cid: a for a in self.assemblies() for cid in a["connectors"]}
+        for cid in self.connectors:
+            if cid not in whole:
+                add("connector", said(cid, "model"), 1, maker=said(cid, "maker"), part=said(cid, "part"), ref=cid)
+                for p in plugs.get(cid, []):
+                    add("cavity plug", p["plug"], 1, maker=p["maker"], ref=p["at"])
+            elif cid == whole[cid]["connectors"][0]:       # one assembly with all its ends, where the first of them is
+                ends, length = whole[cid]["connectors"], whole[cid]["length_mm"]
+                each = {k: [x for x in dict.fromkeys(said(e, k) for e in ends) if x] for k in ("model", "maker", "part")}
+                add("connector", " + ".join(each["model"]), 1, maker=" + ".join(each["maker"]), part=" + ".join(each["part"]), ref=ends,
+                    note=["pre-built cable assembly",
+                          "%s, %s" % (" to ".join(ends), "length not given" if length is None else "%s mm" % length) if len(ends) > 1 else "",
+                          "its ends name different part numbers" if len(each["part"]) > 1 else ""])
         for pin, t in self.pin_terminals().items():      # one terminal to a pin, however many wires
             if t["part"]:
                 add("terminal", t["part"], 1, maker=t["maker"], ref=pin)
@@ -1681,6 +1738,17 @@ class Design:
                     rows.append({"net": "", "from": "%s.%s" % (cid, pin), "to": "", "expect": "open"})
         return rows
 
+    def isolation(self) -> list:
+        """What must not be joined, from the same nets as ``test_table``: ``[{net, from, to, expect}]``,
+        one ``isolated`` row for each net of several pins. Its first pin must show no continuity to any
+        pin of another net. As ``test_table`` proves each net joined through that pin, one row does for
+        all of the net's pins; a net of one pin and an empty cavity are its ``open`` rows. So the pins
+        of the isolated and open rows, each against all the others, are every check there is to make,
+        and no pair needs a row. Connectors mated as a whole are tested apart: what meets what is not
+        given."""
+        return [{"net": n["name"], "from": n["pins"][0], "to": "", "expect": "isolated"}
+                for n in self.nets() if len(n["pins"]) > 1]
+
     def report(self) -> dict:
         """Everything derived, as plain JSON-serialisable data (what an editor needs to show)."""
         return {
@@ -1699,7 +1767,9 @@ class Design:
             "cables": self.cable_list(),
             "bom": self.bom(),
             "test_table": self.test_table(),
+            "isolation": self.isolation(),
             "ends": self.ends(),
+            "plugs": self.plugs(),
             "labels": self.labels(),
             "system": self.system(),
         }

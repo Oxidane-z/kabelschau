@@ -142,8 +142,8 @@ def summarize(docs: list[dict]) -> dict:
         release = d.release()
         rows[name] = dict(network=name, name=d.name, connectors=len(d.connectors),
                           segments=len(d.segments), wires=len(cuts),
-                          known_mm=round(sum(r["cut_mm"] or 0 for r in cuts), 4),
-                          unknown=sum(r["cut_mm"] is None for r in cuts), cuts=cuts,
+                          known_mm=round(sum(r["cut_mm"] or 0 for r in cuts if not r["prebuilt"]), 4),
+                          unknown=sum(r["cut_mm"] is None for r in cuts if not r["prebuilt"]), cuts=cuts,
                           release={k: release[k] for k in ("formal", "summary", "message")})
     networks = [rows[n] for n in sorted(rows)]
     return dict(name=meta["name"], networks=networks, missing=sorted(expected - rows.keys()),
@@ -202,7 +202,7 @@ def compare(original: dict, docs: list[dict]) -> dict:
                         "signal": (new or old)["signal"], "from": (new or old)["from"], "to": (new or old)["to"]})
 
     def total(rows):
-        return round(sum(r["cut_mm"] or 0 for r in rows), 4)
+        return round(sum(r["cut_mm"] or 0 for r in rows if not r["prebuilt"]), 4)
 
     return dict(name=report["name"], missing=report["missing"], changes=changes,
                 before_mm=total(before.values()), after_mm=total(after.values()),

@@ -382,7 +382,7 @@ def draw(d, date: str = "") -> str:
               ("CABLE", 70, "start"), ("FROM", 80, "start"), ("TO", 80, "start"), ("ROUTED mm", 80, "end"),
               ("CUT mm", 70, "end"), ("ROUTE", 300, "start")],
              [[r["wire"], r["signal"], ("color", r["color"]), _size(r), r["cable"], r["from"], r["to"],
-               _fmt(r["length_mm"]), _fmt(r["cut_mm"]), r["route"]] for r in d.cut_list()], y)
+               _fmt(r["length_mm"]), _fmt(r["cut_mm"]), r["route"]] for r in d.cut_list() if not r["prebuilt"]], y)
     y = full("WIRE TO CUT", [("SIZE", 56, "end"), ("COLOUR", 70, "start"), ("WIRES", 60, "end"),
                              ("TOTAL mm", 90, "end"), ("NOTE", 240, "start")],
              [[_size(t) or "?", ("color", t["color"]), str(t["wires"]), _fmt(t["total_mm"]),
@@ -390,14 +390,14 @@ def draw(d, date: str = "") -> str:
     y = full("CABLES", [("CABLE", 80, "start"), ("TYPE", 200, "start"), ("SHIELD", 60, "start"),
                         ("TWISTED", 66, "start"), ("CORES", 200, "start"), ("CUT mm", 70, "end")],
              [[c["cable"], c["type"], "yes" if c["shield"] else "", "yes" if c["twisted"] else "",
-               ", ".join(c["wires"]), _fmt(c["cut_mm"])] for c in d.cable_list()], y)
+               ", ".join(c["wires"]), _fmt(c["cut_mm"])] for c in d.cable_list() if not c["prebuilt"]], y)
     y = full("COVERINGS", [("COVERING", 200, "start"), ("ON RUNS", 240, "start"), ("TOTAL mm", 90, "end"),
                            ("NOTE", 200, "start")],
              [[c["covering"], ", ".join(c["segments"]), _fmt(c["total_mm"]),
                "+ %d run(s) of unknown length" % c["unknown"] if c["unknown"] else ""]
               for c in d.coverings()], y)
 
-    ends = d.ends()
+    ends = [e for e in d.ends() if not e["prebuilt"]]
     if any(e["terminal"] or e["strip_mm"] is not None for e in ends):
         y = full("WIRE ENDS",
                  [("WIRE", 60, "start"), ("END", 50, "start"), ("AT", 110, "start"), ("SIZE", 56, "start"),
@@ -429,7 +429,7 @@ def draw(d, date: str = "") -> str:
     if any(e["terminal"] for e in d.ends()):
         notes.append("Crimp every terminal with the tool, and to the crimp height, that its maker gives for the wire's gauge; "
                      "strip lengths are in WIRE ENDS.")
-    tests = d.test_table()
+    tests = d.test_table() + d.isolation()
     if tests:
         notes.append("Test every harness built: continuity along each net, and none between nets or to a pin "
                      "listed open (%d checks in the test table)." % len(tests))

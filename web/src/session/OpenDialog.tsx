@@ -36,13 +36,13 @@ interface Props {
 /** The one place that draws what is open over the page, and that it is busy. What had the keyboard gets it back after. */
 export function OpenDialog(props: Props) {
   const { busy, state: { dialog } } = props, help = dialog.kind === 'help'
-  useGivenBack(!!busy || dialog.kind !== 'none')
+  const toCanvas = useGivenBack(!!busy || dialog.kind !== 'none')
   useLayoutEffect(() => { if (help) give(document.querySelector('.helpcard button')) }, [help])      // it stands beside the canvas, which can be used meanwhile
-  return <>{busy && <Busy what={busy} />}{opened(props)}</>
+  return <>{busy && <Busy what={busy} />}{opened(props, toCanvas)}</>
 }
 
 /** The open dialog. Each closes by `state.close`, whatever it was opened by. */
-function opened({ state: { dialog, open, close: shut }, busy, say, run, store, engine, library, fixes, opening, saving, releasing, viewing, added }: Props): ReactNode {
+function opened({ state: { dialog, open, close: shut }, busy, say, run, store, engine, library, fixes, opening, saving, releasing, viewing, added }: Props, found: () => void): ReactNode {
   const { doc } = store, close = () => shut()
   /** What a dialog worked out goes in as one step, if the design is as it was when it started. */
   const put = (otherwise: string, after?: () => void) => (from: ReturnType<typeof store.ticket>, next: typeof doc, note: string) => {
@@ -55,7 +55,7 @@ function opened({ state: { dialog, open, close: shut }, busy, say, run, store, e
   switch (dialog.kind) {
     case 'none': return null
     case 'help': return <HelpCard close={close} />
-    case 'search': return <Search doc={doc} nets={engine.stale ? undefined : engine.report?.nets} run={run} close={close} />
+    case 'search': return <Search doc={doc} nets={engine.stale ? undefined : engine.report?.nets} run={run} close={close} found={found} />
     case 'library': return <Library doc={doc} commit={store.commit} onClose={close} say={say} mine={library.mine} setMine={library.setMine} />
     case 'releases': return busy ? null : <ReviewRelease doc={doc} release={engine.report?.release} stale={releasing.unchecked} standing={releasing.stands} kept={releasing.list}
       trouble={releasing.trouble} viewing={viewing?.info ?? null} close={close}

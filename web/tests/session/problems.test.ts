@@ -167,6 +167,20 @@ describe('a finding', () => {
     expect(text(p.root.querySelector('.focus-note'))).toMatch(/over-voltage on W1, W3/)
     p.key('Escape')
   })
+  it('its form gives the keyboard back to its button, and once it is confirmed the tables have it', async () => {
+    const waits = () => list().querySelectorAll('button.small').find(b => text(b) === 'Confirm…')!, holder = () => document.activeElement as unknown as FakeElement
+    p.click(waits())
+    expect(holder().getAttribute('aria-label')).toBe('Who confirms it')
+    p.click(p.button('Cancel', list().querySelector('form')))
+    expect(holder() === waits()).toBe(true)
+    p.click(waits())
+    const form = list().querySelector('form'), [by, why] = form.querySelectorAll('input')
+    p.act(() => type(by, 'A. Tester')); p.act(() => type(why, 'As built.')); p.act(() => fire(form, 'submit'))
+    await p.until(() => list().querySelector('ul[aria-label="Confirmed"]'), 'the confirmation')
+    expect(text(holder())).toMatch(/^Problems/)
+    p.click(p.button('Withdraw', list().querySelector('ul[aria-label="Confirmed"]')))
+    await p.until(() => !list().querySelector('ul[aria-label="Confirmed"]') && waits(), 'the finding again')
+  }, 20_000)
   it('is confirmed one at a time, by a person', async () => {
     const waits = list().querySelectorAll('button.small').filter(b => text(b) === 'Confirm…')
     expect(waits.length).toBeGreaterThan(0)

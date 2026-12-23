@@ -30,7 +30,7 @@ beforeEach(() => {
 describe('Ctrl+F', () => {
   it('opens the search with the cursor in it, and Escape gives the keyboard back', () => {
     const name = p.root.querySelector('input.docname')
-    for (const from of [document.body, name, p.button('Undo')] as FakeElement[]) {
+    for (const from of [document.body, name, p.button('Export')] as FakeElement[]) {      // one that can have it: Undo is disabled here
       p.act(() => from.focus())
       expect(p.key('f', { target: from, ...ctrl }).defaultPrevented).toBe(true)
       expect([has('.design-search'), active() === field()]).toEqual([true, true])
@@ -141,6 +141,24 @@ describe('the keys in it', () => {
     press('Enter')
     const wires = move.wires.filter(w => w.signal === 'COMMS data').length
     expect([has('.system-view'), p.root.querySelector('.focus-note').textContent.includes(`${wires} wires`)]).toEqual([false, true])
+  })
+  it('the keyboard goes to what was found, and it is named; closed without, it goes back', () => {
+    const canvas = () => p.root.querySelector('svg.canvas') as FakeElement, view = () => canvas().querySelector('g').getAttribute('transform')
+    const heard = () => p.root.querySelector('[role="treeitem"]')?.getAttribute('aria-label')
+    press('Escape'); p.act(() => p.button('Export').focus()); p.key('f', ctrl)
+    look('sba-1'); press('Enter')
+    expect([active() === canvas(), heard()?.startsWith('Connector SBA-1, ')]).toEqual([true, true])
+    // of a signal it is at the first of its wires, and what was brought into view stays there
+    p.key('Escape'); p.click(p.button('System')); p.key('f', ctrl); look('COMMS data')
+    press('Enter')
+    const first = move.wires.find(w => w.signal === 'COMMS data')!, there = view()
+    expect([active() === canvas(), heard()?.startsWith(`Wire ${first.id}, COMMS data, `)]).toEqual([true, true])
+    p.key('ArrowLeft', { target: canvas() })
+    expect(heard()).toMatch(/^(Connector|Branch node) /)
+    expect(view()).toBe(there)
+    p.key('Escape')
+    p.act(() => p.button('Export').focus()); p.key('f', ctrl); look('sba-1'); press('Escape')
+    expect(active() === p.button('Export')).toBe(true)
   })
   it('a click does as Enter does', () => {
     look('k03-1')

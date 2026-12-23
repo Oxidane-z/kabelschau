@@ -17,7 +17,7 @@
 .dock-sheet { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; border-bottom: 1px solid var(--line); }
 /* the upper edge, to drag */
 .dock-grip { position: absolute; z-index: 2; inset: -5px 0 auto; height: 10px; cursor: ns-resize; touch-action: none; outline: none; }
-.dock-grip::after { content: ''; position: absolute; left: 50%; top: 3px; width: 40px; height: 4px; margin-left: -20px; border-radius: 2px; background: var(--faint); opacity: .55; }
+.dock-grip::after { content: ''; position: absolute; left: 50%; top: 3px; width: 40px; height: 4px; margin-left: -20px; border-radius: 2px; background: var(--muted); opacity: .75; }
 .dock-grip:is(:hover, :active, :focus-visible)::after { background: var(--accent); opacity: 1; }
 .dock-grip:focus-visible { box-shadow: 0 0 0 2px var(--accent) inset; border-radius: 4px; }
 @media (pointer: coarse) { .dock-grip { inset: -12px 0 auto; height: 24px; } .dock-grip::after { top: 10px; } }
@@ -37,6 +37,7 @@
 .issues li { padding: 6px 14px; border-bottom: 1px solid var(--soft); cursor: pointer; display: flex; gap: 8px; align-items: baseline; }
 .issues li:hover, tbody tr:hover { background: var(--soft); }
 .bottom-body tbody tr.on { background: var(--accent-soft); }
+.bottom-body tbody tr.on td:first-child { box-shadow: inset 3px 0 var(--accent); }        /* not by the colour alone */
 .issues li.error b { color: var(--danger); }
 .issues li.warning b { color: var(--hot); }
 .issues li.confirmed b { color: var(--accent); }

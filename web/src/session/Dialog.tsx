@@ -21,7 +21,6 @@ export function useKept(box: RefObject<HTMLElement | null>) {
   }, [box])
 }
 
-
 export function Dialog({ name, className = '', close, children }: { name: string; className?: string; close: () => void; children: ReactNode }) {
   const box = useRef<HTMLElement>(null), beside = useRef(false)
   useKept(box)
@@ -33,9 +32,10 @@ export function Dialog({ name, className = '', close, children }: { name: string
 }
 
 /** What had the keyboard when something opened over the page gets it back once all of that is closed: also where one
- *  dialog led to another, or a menu opened it that is gone by then (Menu.tsx). If it is gone itself, the canvas does. */
-export function useGivenBack(open: boolean) {
-  const from = useRef<Element | null>(null), was = useRef(false)
+ *  dialog led to another, or a menu opened it that is gone by then (Menu.tsx). If it is gone itself, the canvas does,
+ *  and also where what was opened led there: that says so by what is given back here. */
+export function useGivenBack(open: boolean): () => void {
+  const from = useRef<Element | 'canvas' | null>(null), was = useRef(false)
   if (open && !was.current) from.current = document.activeElement              // while drawing: once a dialog is on the page its own field has it
   was.current = open
   useLayoutEffect(() => {
@@ -44,8 +44,9 @@ export function useGivenBack(open: boolean) {
     from.current = null
     // what was put on the page together with the closing may have asked for it
     if (document.activeElement && document.activeElement !== document.body) return
-    if (to === document.body || !give(to)) toCanvas()
+    if (to === 'canvas' || (to !== document.body && !give(to))) toCanvas()
   }, [open])
+  return () => { from.current = 'canvas' }
 }
 
 /** Over the page while something is being made: nothing on it can be used, and that is said. */

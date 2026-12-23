@@ -157,7 +157,13 @@ describe('a row, by the keyboard', () => {
 describe('several wires, picked in a table', () => {
   const rows = (label = 'Cut list') => table(label).querySelectorAll('tbody tr'), id = (r: FakeElement) => r.querySelector('td').textContent
   const click = (r: FakeElement, more = {}) => p.act(() => { fire(r, 'click', more) })
-  const marked = () => [...new Set($$('.bottom-body tr.on').map(id))]
+  const marked = () => {
+    const on = $$('.bottom-body tr.on')
+    // told to a screen reader as well, which hears it of the rows of a grid only
+    expect($$('.bottom-body tr[aria-selected="true"]').map(id)).toEqual(on.map(id))
+    expect([on[0]?.closest('table').getAttribute('role'), on[0]?.closest('table').getAttribute('aria-multiselectable')]).toEqual(on.length ? ['grid', 'true'] : [undefined, undefined])
+    return [...new Set(on.map(id))]
+  }
   const selected = async () => (await run('view.get', {}) as { value: { selected: unknown } }).value.selected
   beforeEach(() => open('Wires', 'Cut list'))
 
@@ -187,6 +193,7 @@ describe('several wires, picked in a table', () => {
     open('Wires', 'Ends')
     const ends = rows('Terminations'), one = id(ends[0]), other = ends.find(r => id(r) !== one)!
     click(ends[0]); click(other, { ctrlKey: true })
+    expect(marked().sort()).toEqual([one, id(other)].sort())
     expect($$('.bottom-body tr.on').map(id).sort()).toEqual([one, one, id(other), id(other)].sort())
   })
   it('a click without a key begins anew: the control', () => {

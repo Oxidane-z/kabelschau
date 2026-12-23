@@ -2,12 +2,13 @@
 // The steps are state of the canvas alone. What is selected stays as it is, so none of the drawing is made again.
 import { type FocusEvent, type KeyboardEvent, type MouseEvent, type RefObject, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { toInspector } from '../session/focus'
+import { togetherOf, toggled } from '../session/selection'
 import { placeOn } from '../session/view'
 import { type Shown, type Spot, type Thing, among, changeSaid, inSight, keyHint, keyOn, nameOf, settled, spotOf, walk } from './Keyboard'
 import type { CanvasProps, Target } from './types'
 import type { Sel } from '../doc'
 
-type Uses = Pick<CanvasProps, 'doc' | 'report' | 'sel' | 'multi' | 'unscaled' | 'view' | 'onMenu' | 'run' | 'show'> & { svg: RefObject<SVGSVGElement | null> }
+type Uses = Pick<CanvasProps, 'doc' | 'report' | 'sel' | 'multi' | 'wires' | 'focus' | 'unscaled' | 'view' | 'onMenu' | 'run' | 'show'> & { svg: RefObject<SVGSVGElement | null> }
 interface Now {
   at: Spot | null; /** which it was among those beside it */ nth: number
   /** the keyboard is used here: only then is anything drawn or said for it */ on: boolean
@@ -18,7 +19,9 @@ interface Now {
  *  length has a canvas of its own. */
 let left: Now | null = null
 
-export function useWalk({ svg, doc, report, sel, multi, unscaled, view, onMenu, run, show }: Uses) {
+const NONE: string[] = []
+
+export function useWalk({ svg, doc, report, sel, multi, wires = NONE, focus: lit, unscaled, view, onMenu, run, show }: Uses) {
   const [now, draw] = useState<Now>({ at: null, nth: 0, on: false, picked: false })
   const kept = useRef(now), put = (n: Now) => { kept.current = n; draw(n) }
   const [entered, enter] = useState(0)                       // asked to go into the inspector, once it shows the thing
@@ -26,16 +29,17 @@ export function useWalk({ svg, doc, report, sel, multi, unscaled, view, onMenu, 
   const menuKey = useRef(false)
   const live = useRef<HTMLDivElement>(null), quiet = useRef(false)
 
-  const group = multi.length > 1 ? multi : sel?.kind === 'connector' || sel?.kind === 'node' ? [sel.id] : []
-  const isSel = ({ kind, id }: Thing) => (sel ? sel.kind === kind && sel.id === id : (kind === 'connector' || kind === 'node') && multi.includes(id))
+  const together = togetherOf(sel, { ids: multi, wires }), group = together.ids
+  const isSel = ({ kind, id }: Thing) => (sel ? sel.kind === kind && sel.id === id : (kind === 'wire' ? wires : kind === 'connector' || kind === 'node' ? multi : NONE).includes(id))
   /** What the arrow keys move, in words: '' for nothing, as in True length. */
   const moves = unscaled ? '' : group.length > 1 ? `${group.length} items` : group[0] ?? ''
 
-  const seen = useRef<Sel>(null)                             // what was selected while the keyboard was here last
-  /** Where one is: where one was, or on what was selected since by something else than the keys here. */
+  const seen = useRef<{ sel: Sel; lit?: string[] | null }>({ sel: null })      // what was selected and lit while the keyboard was here last
+  /** Where one is: where one was, or on what was selected or lit since by something else than the keys here. */
   const here = (): Spot | null => {
-    const { at, nth, on } = kept.current, since = !on && sel && !(at && isSel(at.thing)) && !(seen.current && isSel(seen.current))
-    return settled(doc, since ? spotOf(doc, sel) ?? at : at, nth)
+    const { at, nth, on } = kept.current, was = seen.current
+    const since: Sel = on ? null : sel ? (at && isSel(at.thing)) || (was.sel && isSel(was.sel)) ? null : sel : lit?.length && lit !== was.lit ? { kind: 'wire', id: lit[0] } : null
+    return settled(doc, since ? spotOf(doc, since) ?? at : at, nth)
   }
   const go = (at: Spot | null, more: Partial<Now> = {}) => put({ at, nth: at ? among(doc, at).nth : 0, on: true, picked: !!at && isSel(at.thing), ...more })
 
@@ -49,7 +53,7 @@ export function useWalk({ svg, doc, report, sel, multi, unscaled, view, onMenu, 
   const select = (thing: Thing, add: boolean) => {
     opened.current = null
     const { kind, id } = thing
-    if (add && (kind === 'connector' || kind === 'node')) void run?.('view.select', { ids: group.includes(id) ? group.filter(x => x !== id) : [...group, id] })
+    if (add && (kind === 'connector' || kind === 'node' || kind === 'wire')) void run?.('view.select', { ...toggled(together, kind === 'wire' ? 'wire' : 'placed', id) })
     else if (isSel(thing)) void run?.('view.reveal', { target: null })
     else void run?.('view.reveal', { target: thing, inspect: false, zoom: 'none' })
   }
@@ -98,14 +102,14 @@ export function useWalk({ svg, doc, report, sel, multi, unscaled, view, onMenu, 
   // one goes with what is selected by something else than the keys here: a copy that was made, a problem gone to
   useLayoutEffect(() => { if (kept.current.on && sel && !isSel(kept.current.at?.thing ?? sel)) go(spotOf(doc, sel)) }, [sel])
   // what changed under the keyboard is said, once. The line is written here and not drawn, so nothing is drawn for it
-  const last = useRef<Shown>({ doc, sel, multi })
+  const last = useRef<Shown>({ doc, sel, multi, wires })
   useLayoutEffect(() => {
-    const was = last.current, said = now.on && !quiet.current ? changeSaid(was, { doc, sel, multi }) : ''
-    last.current = { doc, sel, multi }
-    if (now.on) seen.current = sel
+    const was = last.current, said = now.on && !quiet.current ? changeSaid(was, { doc, sel, multi, wires }) : ''
+    last.current = { doc, sel, multi, wires }
+    if (now.on) seen.current = { sel, lit }
     quiet.current = false
     if (live.current && (said || !now.on)) live.current.textContent = said
-  }, [doc, sel, multi, now.on])
+  }, [doc, sel, multi, wires, lit, now.on])
   useLayoutEffect(() => {
     const canvas = svg.current!
     if (left) { kept.current = left; left = null; canvas.focus({ preventScroll: true }) }
@@ -118,5 +122,5 @@ export function useWalk({ svg, doc, report, sel, multi, unscaled, view, onMenu, 
 
   const at = useMemo(() => (now.on ? settled(doc, now.at, now.nth) : null), [now, doc])
   const label = useMemo(() => (at ? nameOf(doc, report, at.thing) + (now.picked ? ', selected' : '') : ''), [at, now, doc, report])
-  return { at, walking: now.on, label, hint: keyHint(moves), live, on: { onKeyDown, onFocus, onBlur: stop, onPointerDownCapture: () => { opened.current = seen.current = null; stop() }, onContextMenuCapture } }
+  return { at, walking: now.on, label, hint: keyHint(moves), live, on: { onKeyDown, onFocus, onBlur: stop, onPointerDownCapture: () => { opened.current = null; seen.current = { ...seen.current, sel: null }; stop() }, onContextMenuCapture } }
 }

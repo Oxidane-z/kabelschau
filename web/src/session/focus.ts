@@ -16,6 +16,8 @@ export function give(to: Element | null | undefined): boolean {
   return document.activeElement === to
 }
 export const toCanvas = () => give(document.querySelector('svg.canvas'))
+/** To the tables, where what had it was in one of them: a finding that was confirmed is gone, and the next one is there. */
+export const toTables = () => give(document.querySelector('.bottom nav button.on'))
 
 /** To the first field of the inspector, else to its first button, else to the panel, as for a released revision. */
 export function toInspector(): boolean {

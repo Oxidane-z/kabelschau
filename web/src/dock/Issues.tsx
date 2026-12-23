@@ -65,6 +65,7 @@ export function Issues({ doc, report, issues, stale, run, light, confirming, set
 }) {
   // which causes are open, each as what it needed when it was opened. Its name is another once the first of that is given
   const [opened, setOpened] = useState<string[][]>([])
+  const [left, setLeft] = useState('')                       // the one whose confirming was cancelled: its button has the keyboard back
   const release = report?.release
   const unknown = report?.system?.nets.filter(n => n.erc?.state === 'not-enough-data') ?? []
 
@@ -84,9 +85,9 @@ export function Issues({ doc, report, issues, stale, run, light, confirming, set
   const action = (i: Issue) => {
     if (stale) return null
     if (confirmable(i)) return confirming === i.fingerprint
-      ? <ConfirmForm issue={i} cancel={() => setConfirming('')}
+      ? <ConfirmForm issue={i} cancel={() => { setLeft(i.fingerprint!); setConfirming('') }}
                      confirm={(by, why) => void run('finding.confirm', { fingerprint: i.fingerprint!, by, why }).then(r => { if (r.ok) setConfirming('') })} />
-      : <button type="button" className="small" onClick={e => { e.stopPropagation(); setConfirming(i.fingerprint!) }}>Confirm…</button>
+      : <button type="button" className="small" autoFocus={left === i.fingerprint} onClick={e => { e.stopPropagation(); setConfirming(i.fingerprint!) }}>Confirm…</button>
     if (i.code === 'confirmation-void' && i.fingerprint)
       return <button type="button" className="small" onClick={e => { e.stopPropagation(); run('finding.withdraw', { fingerprint: i.fingerprint! }) }}>Remove</button>
     return null

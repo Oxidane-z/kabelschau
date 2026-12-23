@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { type Spot, type Thing, type Way, among, changeSaid, drawingName, keyHint, keyOn, nameOf, placesOf, settled, spotOf, thingsAt, walk } from '../src/canvas/Keyboard'
+import { type Spot, type Thing, type Way, among, changeSaid, drawingName, inSight, keyHint, keyOn, nameOf, placesOf, settled, spotOf, thingsAt, walk } from '../src/canvas/Keyboard'
 import * as D from '../src/doc'
 import { KEYS, keyOf } from '../src/session/keys'
 import { load } from '../src/yamlRead'
@@ -150,7 +150,7 @@ describe('what a thing is called', () => {
 
 describe('what is said of a change', () => {
   const j1: Thing = { kind: 'connector', id: 'J1' }, w1: Thing = { kind: 'wire', id: 'W1' }
-  const said = (was: Partial<{ doc: D.Doc; sel: D.Sel; multi: string[] }>, now: typeof was) => { const d = design(); return changeSaid({ doc: d, sel: null, multi: [], ...was }, { doc: was.doc ?? d, sel: null, multi: [], ...now }) }
+  const said = (was: Partial<{ doc: D.Doc; sel: D.Sel; multi: string[]; wires: string[] }>, now: typeof was) => { const d = design(); return changeSaid({ doc: d, sel: null, multi: [], ...was }, { doc: was.doc ?? d, sel: null, multi: [], ...now }) }
   it('is what was selected, moved, turned or removed', () => {
     const doc = design()
     expect(said({ doc }, { doc, sel: w1 })).toBe('Wire W1 selected.')
@@ -161,11 +161,23 @@ describe('what is said of a change', () => {
     expect(said({ doc, sel: j1 }, { doc: D.rotate(doc, 'J1'), sel: j1 })).toMatch(/^J1 turned, wires leave (up|down|left|right)\.$/)
     expect(said({ doc, sel: w1 }, { doc: D.remove(doc, w1) })).toBe('Wire W1 removed.')
     expect(said({ doc, sel: j1 }, { doc: D.remove(doc, j1) })).toBe('Connector J1 removed.')
+    expect(said({ doc }, { doc, multi: ['J1'], wires: ['W1', 'W2'] })).toBe('J1, W1 and W2 selected.')
+    expect(said({ doc, wires: ['W1', 'W2'] }, { doc, wires: ['W1'] })).toBe('Wire W1 selected.')      // the last one of a list one picks from
   })
   it('is nothing where nothing of that happened', () => {
     const doc = design()
     expect(said({ doc, sel: w1 }, { doc, sel: w1 })).toBe('')
     expect(said({ doc, sel: w1 }, { doc: { ...doc, name: 'Other' }, sel: w1 })).toBe('')
     expect(said({ doc }, { doc: D.moveBy(doc, ['J1'], 10, 0) })).toBe('')
+  })
+})
+
+describe('whether a thing is in view', () => {
+  const view = { tx: 10, ty: 20, k: 2 }, size = [200, 100] as const
+  it('is so once one of the parts it is known by is all on the canvas', () => {
+    expect(inSight(view, size, [[0, 0, 95, 40]])).toBe(true)                    // to its very edges
+    for (const out of [[-6, 0, 10, 10], [0, -11, 10, 10], [0, 0, 96, 10], [0, 0, 10, 41]] as const) expect(inSight(view, size, [out]), String(out)).toBe(false)
+    expect(inSight(view, size, [[-60, 0, -50, 10], [0, 0, 10, 10]])).toBe(true)
+    expect(inSight(view, size, [])).toBe(false)
   })
 })

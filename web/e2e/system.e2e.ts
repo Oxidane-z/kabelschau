@@ -30,7 +30,8 @@ const lifeSize = async (page: Page) => { await zoom(page).filter({ hasText: '%' 
 const hot = (page: Page) => page.locator('g.wire.hot[data-wire]')
 const hotIds = async (page: Page) => (await hot(page).evaluateAll(gs => gs.map(g => g.getAttribute('data-wire')))).sort()
 const dock = (page: Page) => page.locator('section.bottom')
-const rows = (page: Page, table: string) => dock(page).getByRole('table', { name: table }).locator('tbody tr')
+/** A table whose rows can be selected is a grid. */
+const rows = (page: Page, table: string) => dock(page).getByRole(table === 'Terminations' ? 'grid' : 'table', { name: table }).locator('tbody tr')
 const cells = async (page: Page, table: string) => (await rows(page, table).evaluateAll(trs => trs.map(tr =>
   [...tr.querySelectorAll('td')].map(td => td.textContent?.trim() ?? '').join(' | '))))
 

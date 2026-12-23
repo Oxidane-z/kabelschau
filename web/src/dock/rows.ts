@@ -6,7 +6,8 @@ export type PickWire = (e: MouseEvent | KeyboardEvent, id: string, rows: string[
 /** Makes the rows of a table, or of a list, the way to what they are about, by a click and by the keyboard: `<tr {...row(i, go)}>`.
  *  Tab comes to one row of the table; the arrow keys, Home and End go on from there, and Enter does what a click
  *  does. Space stays the hand, for who clicked a row and goes on to move the canvas. What a row holds itself, a field
- *  or a button, keeps its own keys. */
+ *  or a button, keeps its own keys. A table whose rows can be selected is a `grid`: only there does a screen reader
+ *  say which are (`aria-selected`). */
 export function useRows(count: number) {
   const [at, setAt] = useState(0), first = Math.max(0, Math.min(at, count - 1))
   return (i: number, go: (e: MouseEvent | KeyboardEvent) => void) => ({

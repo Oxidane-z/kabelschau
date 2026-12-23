@@ -66,6 +66,18 @@ describe('by keys alone', () => {
     h.press('ArrowUp'); h.press('ArrowRight'); h.press('ArrowDown'); h.press('s'); h.press('Delete')
     expect([p.stored().wires.map(w => w.id), h.said(), heard()]).toEqual([['W2'], 'Wire W1 removed.', 'Wire W2, SCL, from J1.2 to J2.2, 28 AWG'])
   })
+  it('takes wires together too, and says which', () => {
+    h.press('ArrowRight'); h.press('ArrowDown'); h.press('S', { shiftKey: true })
+    expect([chosen(), h.said()]).toEqual([['W1'], 'Wire W1 selected.'])
+    h.press('ArrowDown'); h.press('S', { shiftKey: true })
+    expect([chosen(), h.said(), p.root.querySelector('.inspector h3').textContent]).toEqual([['W1', 'W2'], 'W1 and W2 selected.', '2 wires selected'])
+    h.press('ArrowUp'); expect(heard()).toBe('Wire W1, SDA, from J1.1 to J2.1, no gauge, selected')      // nothing that moves is selected: the arrows go on
+    h.press('ArrowLeft'); h.press('S', { shiftKey: true })
+    expect([chosen(), h.said()]).toEqual([['J1', 'W1', 'W2'], 'J1, W1 and W2 selected.'])
+    h.press('ArrowRight'); expect([place('J1'), h.said()]).toEqual([[1, 0], 'J1 moved to 1, 0.'])
+    h.press('S', { shiftKey: true }); expect(chosen()).toEqual(['W1', 'W2'])
+    h.press('Delete'); expect([p.stored().wires, h.said(), onCanvas()]).toEqual([[], 'W1 and W2 removed.', true])
+  })
   it('comes into view where it was not, and is left where it was', () => {
     const all = view()
     h.press('ArrowDown'); expect(heard()).toMatch(/^Connector J2/)

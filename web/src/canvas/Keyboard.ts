@@ -197,18 +197,18 @@ export const keyHint = (moves: string) => moves
   : '↓ ↑ next and previous · → into it or along a wire · ← back · Enter opens it in the inspector · S selects it, to move or delete'
 
 // ---- what is said of a change that leaves the keyboard where it is ----------------------------------------------
-export interface Shown { doc: Doc; sel: Sel; multi: string[] }
+export interface Shown { doc: Doc; sel: Sel; multi: string[]; /** wires among several things */ wires?: string[] }
 const some = (ids: string[]) => (ids.length > 3 ? `${ids.length} items` : ids.length > 1 ? `${ids.slice(0, -1).join(', ')} and ${ids.at(-1)}` : ids[0])
 
 /** What was selected, moved, turned or removed, in a few words; '' for nothing that is worth a word. */
 export function changeSaid(was: Shown, now: Shown): string {
-  const picked = ({ doc, sel, multi }: Shown): Thing[] => (multi.length > 1 ? multi.map(id => place(doc, id)) : sel ? [sel] : [])
+  const picked = ({ doc, sel, multi, wires = [] }: Shown): Thing[] => (sel ? [sel] : [...multi.map(id => place(doc, id)), ...wires.map((id): Thing => ({ kind: 'wire', id }))])
   const a = picked(was), b = picked(now), gone = a.filter(t => !isThere(now.doc, t))
   if (gone.length) return `${gone.length === 1 ? shortName(gone[0]) : some(gone.map(t => t.id))} removed.`
   if (a.length !== b.length || a.some((t, i) => !same(t, b[i])))
     return !b.length ? 'Nothing selected.' : b.length > 1 ? `${some(b.map(t => t.id))} selected.` : `${shortName(b[0])} selected.`
   if (was.doc === now.doc) return ''
-  const before = b.filter(t => center(was.doc, t.id))
+  const before = b.filter(t => t.kind !== 'wire' && center(was.doc, t.id))      // a wire may be called as a connector is
   // turned first: turning one about its middle puts its corner elsewhere too
   const exit = (d: Doc, id: string) => d.connectors.find(c => c.id === id)?.exit, turned = before.filter(t => exit(was.doc, t.id) !== exit(now.doc, t.id))
   if (turned.length) return `${some(turned.map(t => t.id))} turned, wires leave ${exit(now.doc, turned[0].id) ?? 'as the model says'}.`

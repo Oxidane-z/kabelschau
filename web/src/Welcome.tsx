@@ -5,9 +5,9 @@ import { BOARD_FILES, DESIGN_FILES } from './session/opening'
 // The first page: what lies on an empty canvas. It says the ways to start, and which files each takes.
 
 /** A way to start: what it is called, and what it takes or does. */
-function Way({ icon, name, run, children }: { icon: string; name: string; run: () => void; children: string }) {
+function Way({ icon, name, run, again, children }: { icon: string; name: string; run: () => void; /** it is there again, and has the keyboard */ again?: boolean; children: string }) {
   const id = useId()
-  return <button className="way" onClick={run} aria-labelledby={`${id}-name`} aria-describedby={`${id}-about`}>
+  return <button className="way" autoFocus={again} onClick={run} aria-labelledby={`${id}-name`} aria-describedby={`${id}-about`}>
     <Icon name={icon} size={22} /><strong id={`${id}-name`}>{name}</strong><span id={`${id}-about`}>{children}</span>
   </button>
 }
@@ -17,7 +17,7 @@ export function Welcome({ choose, parts, demo }: {
   /** asks for files, and shows these kinds of them */ choose: (kinds: string) => void
   /** opens the parts, with the cursor in their search */ parts: () => void; demo: () => void
 }) {
-  const [empty, setEmpty] = useState(false)
+  const [empty, setEmpty] = useState<boolean | null>(null)     // null until it is chosen
   if (empty) return <div className="start"><div className="begun">
     <p>Drag a connector from the parts onto the canvas, or choose one and press Enter.</p>
     <button className="link" onClick={() => setEmpty(false)}>Other ways to start</button>
@@ -40,7 +40,7 @@ export function Welcome({ choose, parts, demo }: {
         <h2>Start a harness</h2>
         <Way icon="plug" name="From boards" run={() => choose(BOARD_FILES)}>
           Choose the files of the boards it connects, two at once: KiCad (.kicad_pcb, or a netlist .net) or Altium (.PcbDoc). Housings and wires are proposed.</Way>
-        <Way icon="plus" name="Empty design" run={() => { setEmpty(true); parts() }}>Pick connectors from the parts and wire them yourself.</Way>
+        <Way icon="plus" name="Empty design" again={empty === false} run={() => { setEmpty(true); parts() }}>Pick connectors from the parts and wire them yourself.</Way>
         <Way icon="open" name="Open a file" run={() => choose(DESIGN_FILES)}>
           A Kabelschau design or package (.yaml, .zip), a WireViz file (.yml) or an Altium wiring diagram (.WirDoc).</Way>
         <p className="drop">Or drop any of these files anywhere on this page. They are read in this browser and sent nowhere.</p>

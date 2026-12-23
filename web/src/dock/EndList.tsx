@@ -12,10 +12,10 @@ export function EndList({ doc, report, focus, setSel, pick, picked }: { doc: Doc
   return <>
     {!report.ends.some(r => r.terminal || r.seal || r.strip_mm != null || r.kind === 'loose')
       && <p className="muted pad">No terminals yet. Open Manage… in the parts panel and list the crimp terminals each connector model takes, with the wire gauges they are for. Every wire end then shows its terminal and strip length here.</p>}
-    <table aria-label="Terminations">
+    <table role="grid" aria-multiselectable="true" aria-label="Terminations">
       <thead><tr><th>Wire</th><th>End</th><th>At</th><th>Size</th><th>Colour</th><th>Terminal</th><th>Seal</th><th>Strip</th><th>Same terminal as</th></tr></thead>
       <tbody>{ends.map((r, i) => (
-        <tr key={r.wire + r.end} className={r.end !== 'shield' && picked.includes(r.wire) ? 'on' : ''}
+        <tr key={r.wire + r.end} className={r.end !== 'shield' && picked.includes(r.wire) ? 'on' : ''} aria-selected={r.end === 'shield' ? undefined : picked.includes(r.wire)}
             {...row(i, e => { if (r.end === 'shield') setSel(endSel(doc, r.at)); else if (!pick(e, r.wire, wires)) setSel({ kind: 'wire', id: r.wire }) })}>
           <td>{r.wire}</td><td>{r.end}</td><td>{r.at}</td><td>{r.gauge}</td>
           <td><span className="chip-lg" style={{ background: wireCss(r.color) }} /> {r.color}</td>

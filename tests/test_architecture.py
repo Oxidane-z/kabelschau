@@ -33,7 +33,7 @@ LONG = {
     "altium_wiring": 730,
     "design": 1905,
     "erc": 740,
-    "kicad": 1701,
+    "kicad": 1704,
     "render": 1249,
     "rules": 831,
     "wireviz": 1599,

@@ -1,8 +1,8 @@
 // The system: the boards, the harness connectors that mate none, and what joins them, as the engine
 // derives it (src/kabelschau/system.py, `report.system`). Connectivity is never kept here: only where
 // the System view draws each box (`system_view` in the design), which changes nothing else.
-import type { View } from './Canvas'
 import type { Doc, EndRow, Pos, Report } from './doc'
+import type { View } from './model/types'
 import { type Bounds, around, crosses, distances, inside } from './routing'
 
 export interface SystemDevice { id: string; name: string; board: string; instances: string[]

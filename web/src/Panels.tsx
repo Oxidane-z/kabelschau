@@ -2,4 +2,3 @@
 // from here goes on working. New code imports from there.
 export { Inspector } from './inspector/Inspector'
 export { Dock as Bottom } from './dock/Dock'
-export { num } from './inspector/common'

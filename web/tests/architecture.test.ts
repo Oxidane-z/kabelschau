@@ -39,7 +39,6 @@ const UPWARD: Record<string, string> = {
   'session/dialogs.ts > BoardHarness.tsx (types)': READ,
   'session/dialogs.ts > ImportReport.tsx (types)': READ,
   'session/dialogs.ts > PackageDialog.tsx (types)': 'what a package said when it was checked is described where it is shown; it belongs in package.ts',
-  'system.ts > Canvas.tsx (types)': 'the part of a drawing that is in view is described in the canvas; it belongs in the model',
 }
 
 const LINES = 600

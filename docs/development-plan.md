@@ -6,22 +6,11 @@ something is the way it is. What each version brought is in [CHANGELOG.md](../CH
 
 ## 1. Release 0.3.0
 
-### Still to be merged
-
-Two pieces made at the same time as this plan. Each stays here until it is merged and checked. Then it moves to the
-changelog, and the README line named with it is put right.
-
-- **D. The drawing on sheets**: A4 or A3 with a border, title block, sheet numbers and a revision table, one set for each
-  network, and a list of what is missing for a quote. MOVE-IIIa makes one sheet 1140 by 33 267 units today, and its CDH
-  network (53 connectors) is the test. *README: "The drawing is one long sheet".*
-- **G. An engine that cannot load, redo, typing speed and the System view's layout.** The System view says what happened
-  when the engine cannot start. Focusing the design's name keeps what could be redone. A keystroke in MOVE-IIIa took
-  about 290 ms. The System view uses its width and has zoom, and its links do not pass behind boxes.
-
-### Merged, and what they left open
+### What the work for it left open
 
 Wires proposed by rules between nets of different names, Altium wiring diagrams, finished cables, part numbers, soldered
-ends, build status and pin tables are merged and in the changelog. Open from them:
+ends, build status, pin tables, the drawing on sheets, and faster edits with the System view by network are in the
+changelog. Open from them:
 
 - **The Altium readers against Altium itself.** No board was compared with a netlist exported by Altium: Altium asked
   for a sign-in, which only the user can do. After it: three boards, at least one of several sheets or channels, agree
@@ -31,11 +20,12 @@ ends, build status and pin tables are merged and in the changelog. Open from the
 - **MOVE-IIIa as an example of finished cables and soldered ends.** `examples/move-iiia/harness.yaml` still has six
   soldered ends as connectors with one pin, and no `finished_cables`. It is written by `tools/examples/move_iiia.py`, so
   that is what changes. It needs the lengths that are ordered; of K25 it is known (305 mm).
+- **The System view in a narrow window.** At 1024 pixels wide, with the panels on both sides open, little more than its list
+  of networks is left to see. Narrow windows are part of wave 2.
 
 ### Before tagging
 
-1. The two pieces are merged and settled, here, in the README and in the changelog, and CI has passed on `main`, the
-   browser tests included.
+1. CI has passed on `main`, the browser tests included.
 2. **The user prints one formboard sheet** at 100 % and measures the 100 mm scale and both diagonals. No sheet has been
    checked on paper. Afterwards the README line that says so goes.
 3. **The user opens `BOM.xlsx`** of a manufacturing package in Excel itself. Only openpyxl has read it.
@@ -166,6 +156,8 @@ matching nets with a language model.
   open, which is an error nobody can confirm, and a row of a pin table that could mean two things is not taken.
 - **A label's place is `where`, not `on`**, which YAML 1.1 reads as true. Files written by hand name wires by position, so
   a wire inserted above moves the labels below it; the editor writes ids.
+- **The drawing is made of sheets by the engine** (`sheets.py`), not cut from one long one: a table that does not fit goes on
+  to the next sheet and says where it came from, and each network has a set of its own.
 - **The formboard is made in the editor**, because only the editor has the routed shapes. Lengths run from the centre of a
   branch point to the face of the housing the wires enter by.
 - **Figures that are ours, not a standard's:** the length tolerance where none is stated (+3 mm or +2 %, whichever is more,
@@ -180,6 +172,11 @@ matching nets with a language model.
   the rule. Staying clear of housings comes second: where there is no room for both, the run is marked.
 - **The canvas is a picture.** Moving or turning a connector changes no length. Of two runs that cross, the later in the
   file lies on top.
+- **What has not changed is kept as the same object** (`keep.ts`), from the design and from each new report, so that an edit
+  draws only what it changes. In a browser an edit of the author or the cut allowance in MOVE-IIIa took about 390 ms, and
+  the report after it about 340 ms more. It is 17 ms now, and nothing after it takes 50 ms (published build, medians of 7).
+- **A large System view opens with its networks closed**: more than 30 boxes in several networks, and never a network with a
+  box someone has placed. Which are open is not saved.
 
 ### Publishing the editor
 

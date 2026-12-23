@@ -23,13 +23,13 @@ There is no server and no account: a design never leaves your machine.
 | **Wire ends** | Which terminal to crimp on each end, chosen by the wire's gauge from those the connector model lists, and how far to strip. |
 | **Bill of materials** | Housings, terminals and cavity plugs; wire, cables and coverings by part number, or by gauge, colour and type without one; cables bought finished; splices, labels and your own extra parts. A row that cannot be ordered yet says what it lacks. Rows are numbered; the drawing's balloons refer to them. |
 | **Test table** | The continuity checks to make on the finished harness, and the pins that must stay open. |
-| **Drawing** | The layout drawn square with every run dimensioned, a pin table and a row of cavities per connector, the tables above and numbered notes. SVG, or print to PDF. |
+| **Drawing** | The layout drawn square with every run dimensioned, a pin table and a row of cavities per connector, the tables above, numbered notes and what is missing for a quote, on A3 or A4 sheets with a title block, a set for each network. SVG and PDF. |
 | **Formboard 1:1** | The layout at full size on A4 or A3 sheets, to lay the wires on. |
 | **Calculations** | Loop resistance, voltage drop, loss, mass and bend radius, from figures you give. What is missing is named, not assumed. |
 | **From your boards** | A harness planned between two KiCad or Altium boards, and compared again when a board is revised. An Altium harness wiring diagram opens as a design to be completed. |
 | **Build status** | How far each run is, from not started to installed, counted for each network. |
 
-![Part of the drawing: the layout with dimensions and find numbers, and the pin tables](https://raw.githubusercontent.com/Oxidane-z/kabelschau/main/docs/img/drawing.png)
+![The first sheet of a drawing: the layout with dimensions and find numbers, the pin tables and the title block](https://raw.githubusercontent.com/Oxidane-z/kabelschau/main/docs/img/drawing.png)
 
 ![One sheet of the formboard: dimensions, nail and tie marks, a covering from start to stop](https://raw.githubusercontent.com/Oxidane-z/kabelschau/main/docs/img/formboard.png)
 
@@ -96,7 +96,6 @@ Read this before you send anything to a manufacturer.
 - **Shield termination is described only as where each end goes.** A shield end is terminated on a
   pin or a splice, or insulated, or not given ([format 4](https://github.com/Oxidane-z/kabelschau/blob/main/docs/format-v2.md#the-ends-of-a-cables-shield));
   how it is made (pigtail, ferrule, braid folded back) is not described.
-- **The drawing is one long sheet**, not paged A3 or A4 with a border and a revision table.
 - **No true connector views.** Housings on the formboard are outlines of nominal size, and the
   drawing's row of cavities says which wire goes where, not what the housing looks like. Find pin 1
   by the marking on the housing itself.

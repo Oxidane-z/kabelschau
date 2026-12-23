@@ -52,6 +52,12 @@ What changed for someone who uses the editor or the Python package. The number a
   lacks, and takes a number for all the wires in a row at once.
 - **Soldered wire ends**: File > Soldered wire ends makes connectors with one pin loose ends that are soldered, so they are
   no longer counted as housings to buy. It asks before a confirmation lapses.
+- **Large designs answer at once.** In MOVE-IIIa (99 connectors, 241 wires) an edit in the inspector took 0.4 s, and the
+  check after it held the page up as long again. Now neither can be noticed.
+- **The System view uses its width and shows a large system by network**, each of which opens and closes. It has zoom, and its
+  links no longer pass behind boxes.
+- **When the checking engine does not start**, the System view and Problems say why and start it again. If a newer editor was
+  published in the meantime, they save your work and load that.
 - **Build status**: the Build tab shows, filters and sets how far each run is, and counts each network; the assembly
   summary counts each project. It changes no check and no review.
 - **Manufacturing package**: one ZIP with the formboard and drawing as PDF, a list of every pin, `BOM.xlsx`, cut list,
@@ -70,6 +76,12 @@ What changed for someone who uses the editor or the Python package. The number a
 
 ### New in the drawing and the tables
 
+- **The drawing comes on sheets of A3 or A4**, with a border, title block, sheet numbers and a revision table, one set for
+  each network. A table that is too long goes on to the next sheet. Export > Drawing sheets saves each as an SVG file and all
+  as one PDF; on the command line it is `kabelschau draw --sheets FOLDER --paper A4`. Without `--sheets`, `-o` writes them
+  into one SVG, one below the other.
+- **What is missing for a quote** is listed on the last sheet: lengths, gauges, part numbers, quantities, tolerance and
+  workmanship.
 - Find numbers with balloons, numbered notes, a row of cavities under each pin table, and the length tolerance and
   workmanship you state.
 - Wire sizes in mm² as well as AWG, never converted from one to the other. [#3], [#4]

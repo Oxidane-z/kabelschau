@@ -1,5 +1,6 @@
 import { pinConnector } from '../model/geometry'
 import type { Doc, Sel } from '../model/types'
+import { itemOf, placeOf } from '../needs'
 import { notFound, refuse } from './refuse'
 import type { ArgSchema, Command, None, RevealHow, Schema, Viewer } from './types'
 
@@ -38,32 +39,46 @@ const KINDS: Record<NonNullable<Sel>['kind'], (d: Doc) => readonly { id: string 
   connector: d => d.connectors, node: d => d.topology.nodes, segment: d => d.topology.segments, wire: d => d.wires,
   splice: d => d.splices, loose: d => d.loose_ends ?? [], pin: d => d.connectors,
 }
+const shownOn = (item: Item): item is Extract<Item, { kind: keyof typeof SHOWN_ON }> => Object.hasOwn(SHOWN_ON, item.kind)
 const isThere = (d: Doc, { kind, id }: NonNullable<Sel>) => KINDS[kind](d).some(x => x.id === (kind === 'pin' ? pinConnector(id) : id))
 
-type Target = string | Sel | { wires: string[]; mates?: string[] }
-const reveal: Command<{ target: Target } & RevealHow, { selected: Sel }> = {
+/** What a problem names that is shown on something else: a cable on a wire in it, a label on its run (needs.ts). */
+const SHOWN_ON = { loose_end: 'loose end', cable: 'cable with a wire in it', finished_cable: 'finished cable', mate: 'mate', label: 'label' } as const
+type Item = NonNullable<Sel> | { kind: keyof typeof SHOWN_ON; id: string }
+export type Target = string | Item | null | { wires: string[]; mates?: string[] }
+type Reveal = { target: Target; field?: string } & Omit<RevealHow, 'cursor'>
+const NO_FIELD = 'A field is of one item, with the inspector open on it: give the item as target, and leave inspect out.'
+const reveal: Command<Reveal, { selected: Sel }> = {
   id: 'view.reveal', title: 'Go to', kind: 'view',
-  args: args<{ target: Target } & RevealHow>('Goes to something in the harness: selects it, opens the inspector on it, and brings it into view if it is out of view or too small to read. From the System view it goes to the harness.', {
+  args: args<Reveal>('Goes to something in the harness: selects it, opens the inspector on it, and brings it into view if it is out of view or too small to read. From the System view it goes to the harness. With field, a person can type there at once: call it with the kind, id and field of what a problem needs.', {
     target: { description: 'what to go to: an id as the problems name it; an item as {kind, id}; the way of some wires as {wires}; null to select nothing', anyOf: [
       { type: 'string', minLength: 1 }, { type: 'null' },
-      { type: 'object', required: ['kind', 'id'], additionalProperties: false, properties: { kind: oneOf(Object.keys(KINDS), 'what it is'), id: { type: 'string', description: 'as J1; a pin as J1.3' } } },
+      { type: 'object', required: ['kind', 'id'], additionalProperties: false, properties: { kind: oneOf([...Object.keys(KINDS), ...Object.keys(SHOWN_ON)], 'what it is, as needs of a problem names it too'), id: { type: 'string', description: 'as J1; a pin as J1.3; a mate as J1-J2' } } },
       { type: 'object', required: ['wires'], additionalProperties: false, properties: { wires: ids('the wires to light'), mates: ids('two pins mated without a wire, as J1.1=J2.1') } },
     ] },
+    field: { type: 'string', minLength: 1, description: 'the field of the item to put the cursor in, as needs of a problem names it: awg, length_mm. Refused with no-field where the inspector has none, and says why' },
     inspect: { type: 'boolean', description: 'false to leave the inspector closed if it is' },
     zoom: oneOf(['fit', 'if-hidden', 'none'], 'fit: as large as it goes; none: leave the view as it is; if-hidden if not given: only where it is needed'),
   }, ['target']),
-  run: ({ doc, view }, { target, ...how }) => {
+  run: ({ doc, view }, { target, field, ...how }) => {
     const v = view as Viewer
+    if (field !== undefined && (!target || how.inspect === false || (typeof target === 'object' && 'wires' in target))) return refuse('bad-arguments', NO_FIELD, 'field')
     if (target && typeof target === 'object' && 'wires' in target) {
       const gone = target.wires.find(id => !doc.wires.some(w => w.id === id))
       if (gone !== undefined) return notFound('wire', gone)
       v.reveal(target, how)
       return { ok: true, value: { selected: null } }
     }
-    const at = typeof target === 'string' ? v.locate(target) : target
-    if (typeof target === 'string' && !at) return refuse('not-found', `There is nothing called ${target} in the harness.`, target)
-    if (at && !isThere(doc, at)) return notFound(at.kind === 'loose' ? 'loose end' : at.kind, at.id)
-    v.reveal(at, how)
+    const item = typeof target === 'string' ? v.locate(target) : target
+    if (typeof target === 'string' && !item) return refuse('not-found', `There is nothing called ${target} in the harness.`, target)
+    const at = item && (shownOn(item) ? itemOf(doc, item.kind, item.id) : item)
+    if (item && (!at || !isThere(doc, at))) return notFound(shownOn(item) ? SHOWN_ON[item.kind] : item.kind === 'loose' ? 'loose end' : item.kind, item.id)
+    if (field === undefined) v.reveal(at, how)
+    else {
+      const place = placeOf(doc, { kind: item!.kind === 'loose' ? 'loose_end' : item!.kind, id: item!.id, field })
+      if ('none' in place) return refuse('no-field', place.none, field)
+      v.reveal(place.at, { ...how, cursor: place.mark })
+    }
     return { ok: true, value: { selected: at } }
   },
 }

@@ -29,7 +29,7 @@ export function Canvas(props: CanvasProps) {
   const doc = useMemo(() => wouldBe(props.doc, ask), [props.doc, ask])
   const { bodies, folds, curves, blocked, rooms, lengths, ways, wirePaths, bridges, labelMarks, mateLines, wiresAt, shieldsAt, matedAt } = useDrawing(doc, report, loading)
   const { over, preview, on } = usePointer({ ...props, svg, bodies, curves, wirePaths, drag, setDrag })
-  const { at, walking, label, hint, live, on: keys } = useWalk({ ...props, doc, svg })
+  const { at, walking, label, hint, says, on: keys } = useWalk({ ...props, doc, svg })
   // wires selected together are lit in place of a way that is
   const several = !!wires?.length, lit = several ? wires : focus, met = several ? null : mates
   const hot = useMemo(() => litBy(doc, report, wiresAt, sel, lit, met), [sel, lit, met, doc.wires, wiresAt, report])
@@ -110,6 +110,6 @@ export function Canvas(props: CanvasProps) {
       </g>
     </svg>
     <p id={KEYS} className="canvas-keys" hidden={!at}>{hint}</p>
-    <div ref={live} className="unseen" role="status" />
+    <div ref={says} className="unseen" role="status" />
   </>)
 }

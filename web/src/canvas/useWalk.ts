@@ -27,7 +27,7 @@ export function useWalk({ svg, doc, report, sel, multi, wires = NONE, focus: lit
   const [entered, enter] = useState(0)                       // asked to go into the inspector, once it shows the thing
   const opened = useRef<Thing | null>(null)                  // what a key selected only to open it
   const menuKey = useRef(false)
-  const live = useRef<HTMLDivElement>(null), quiet = useRef(false)
+  const says = useRef<HTMLDivElement>(null), quiet = useRef(false)
 
   const together = togetherOf(sel, { ids: multi, wires }), group = together.ids
   const isSel = ({ kind, id }: Thing) => (sel ? sel.kind === kind && sel.id === id : (kind === 'wire' ? wires : kind === 'connector' || kind === 'node' ? multi : NONE).includes(id))
@@ -108,7 +108,7 @@ export function useWalk({ svg, doc, report, sel, multi, wires = NONE, focus: lit
     last.current = { doc, sel, multi, wires }
     if (now.on) seen.current = { sel, lit }
     quiet.current = false
-    if (live.current && (said || !now.on)) live.current.textContent = said
+    if (says.current && (said || !now.on)) says.current.textContent = said
   }, [doc, sel, multi, wires, lit, now.on])
   useLayoutEffect(() => {
     const canvas = svg.current!
@@ -122,5 +122,5 @@ export function useWalk({ svg, doc, report, sel, multi, wires = NONE, focus: lit
 
   const at = useMemo(() => (now.on ? settled(doc, now.at, now.nth) : null), [now, doc])
   const label = useMemo(() => (at ? nameOf(doc, report, at.thing) + (now.picked ? ', selected' : '') : ''), [at, now, doc, report])
-  return { at, walking: now.on, label, hint: keyHint(moves), live, on: { onKeyDown, onFocus, onBlur: stop, onPointerDownCapture: () => { opened.current = null; seen.current = { ...seen.current, sel: null }; stop() }, onContextMenuCapture } }
+  return { at, walking: now.on, label, hint: keyHint(moves), says, on: { onKeyDown, onFocus, onBlur: stop, onPointerDownCapture: () => { opened.current = null; seen.current = { ...seen.current, sel: null }; stop() }, onContextMenuCapture } }
 }

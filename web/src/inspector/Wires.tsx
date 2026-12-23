@@ -2,6 +2,7 @@ import { Field } from '../Field'
 import { COLOR_NAMES, WIRE_COLORS, wireCss } from '../model/colors'
 import { remove } from '../model/edit'
 import type { Sel, Wire } from '../model/types'
+import { adds } from '../session/selection'
 import { type Common, num } from './common'
 
 /** Dark text on light colours, light on dark, so the code stays readable on its own colour. */
@@ -12,14 +13,14 @@ const inkOn = (css: string): string => {
   return 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255) > 140 ? '#1d232a' : '#fff'
 }
 
-/** Pick a wire colour from the colours themselves, each labelled with its code. */
-export function Swatches({ value, onPick }: { value: string | undefined; onPick: (c: string) => void }) {
+/** Pick a wire colour from the colours themselves, each labelled with its code. `mixed`: of several wires that differ, so that none is marked. */
+export function Swatches({ value, mixed = false, onPick }: { value: string | undefined; mixed?: boolean; onPick: (c: string) => void }) {
   const codes = [...Object.keys(WIRE_COLORS), ...(value && !(value in WIRE_COLORS) ? [value] : [])]
   return (
     <div className="field colours">
-      <span>Colour</span>
+      <span>Colour{mixed && <i> mixed</i>}</span>
       <div className="swatches" role="radiogroup" aria-label="Wire colour">
-        <button type="button" role="radio" aria-checked={!value} className={`swatch none${!value ? ' on' : ''}`}
+        <button type="button" role="radio" aria-checked={!value && !mixed} className={`swatch none${!value && !mixed ? ' on' : ''}`}
                 title="No colour" onClick={() => onPick('')}>–</button>
         {codes.map(c => (
           <button key={c} type="button" role="radio" aria-checked={value === c} className={`swatch${value === c ? ' on' : ''}`}
@@ -31,9 +32,10 @@ export function Swatches({ value, onPick }: { value: string | undefined; onPick:
   )
 }
 
-export function WireRow({ w, doc, run, commit, setSel, active }: Common & { w: Wire; active: boolean }) {
+/** `rows` are the wires of the list it is in: with Ctrl or Shift it is picked together with others of them. */
+export function WireRow({ w, doc, run, commit, setSel, active, rows = [] }: Common & { w: Wire; active: boolean; rows?: string[] }) {
   return (
-    <div className={`wire-row${active ? ' active' : ''}`} onClick={() => setSel({ kind: 'wire', id: w.id })}>
+    <div className={`wire-row${active ? ' active' : ''}`} onClick={e => setSel({ kind: 'wire', id: w.id }, adds(e) ? { rows, range: e.shiftKey } : undefined)}>
       <div className="wire-ends">
         <span className="chip-lg" style={{ background: wireCss(w.color) }} />
         <b>{w.id}</b> {w.from} → {w.to}
@@ -56,7 +58,7 @@ export function Wires({ wires, title, sel, ...c }: Common & { wires: Wire[]; tit
     <>
       <h4>{title} ({wires.length})</h4>
       {wires.length === 0 && <p className="muted">None yet. Drag from a pin to another pin or to a splice.</p>}
-      {wires.map(w => <WireRow key={w.id} w={w} active={sel?.kind === 'wire' && sel.id === w.id} {...c} />)}
+      {wires.map(w => <WireRow key={w.id} w={w} active={sel?.kind === 'wire' && sel.id === w.id} rows={wires.map(x => x.id)} {...c} />)}
     </>
   )
 }

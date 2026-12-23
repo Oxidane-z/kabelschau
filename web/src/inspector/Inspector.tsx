@@ -1,6 +1,6 @@
-import type { Align } from '../model/edit'
 import type { Report } from '../model/report'
 import type { Sel } from '../model/types'
+import { type Together, countOf } from '../session/selection'
 import { type Common, type Shown } from './common'
 import { ConnectorPanel } from './Connector'
 import { LoosePanel } from './Loose'
@@ -17,11 +17,11 @@ const PANELS: Record<NonNullable<Sel>['kind'], (p: Shown) => React.ReactNode> = 
 }
 
 /** What is selected, and what can be changed about it: one file here for each kind of selection. */
-export function Inspector({ sel, multi, onAlign, onDuplicate, onDelete, ...shown }: Common & {
-  sel: Sel; multi: string[]; report: Report | null; say: (m: string) => void
-  onAlign: (how: Align) => void; onDuplicate: () => void; onDelete: () => void
+export function Inspector({ sel, many, rows, ...shown }: Common & {
+  sel: Sel; /** several things, selected together */ many: Together; /** the list wires are being picked from, one or several */ rows: string[]
+  report: Report | null; say: (m: string) => void
 }) {
-  if (multi.length > 1) return <MultiPanel multi={multi} onAlign={onAlign} onDuplicate={onDuplicate} onDelete={onDelete} />
+  if (countOf(many) > 1 || rows.length) return <MultiPanel many={many} rows={rows} {...shown} />
   if (!sel) return <OverviewPanel {...shown} />
   const Panel = PANELS[sel.kind]
   return <Panel sel={sel} {...shown} />

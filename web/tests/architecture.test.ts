@@ -34,6 +34,7 @@ const LONG: Record<string, number> = {}
 // runner (session/run.ts). Whoever puts something in beside it, or works out a changed design in the page, is here.
 /** The ways into the store (store.ts), and those there were. */
 const WAYS = ['commit', 'commitAt', 'live', 'checkpoint', 'renew', 'place', 'addBatch']
+/** Where they are, and the one that calls them. persist.ts keeps the drafts of several windows together, which the store takes over. */
 const RUNNERS = ['store.ts', 'persist.ts', 'session/run.ts']
 /** Each with the reason why it is no command. */
 const PROGRAM = 'the runner of a program: what a command makes goes in here, and what only a person may do does not'
@@ -41,6 +42,7 @@ const SHOWN = 'what the command would do, shown before it is called. It is not p
 const RELEASED = 'the store while a release is looked at: it refuses each of them, or puts the release away', FILES = 'files that a person chose, after a look at what is in them. project.open is the command, for one that is given'
 const RENEWED = 'copies of the built-in models brought up to date: nobody asked for it, and it is no step to undo (session/library.ts)'
 const JUSTIFIED: Record<string, string> = {
+  'session/entrance.ts > project': 'the list of harnesses, handed to the commands, a person\'s and a program\'s',
   'commands/page.ts > commitAt': PROGRAM, 'session/entrance.ts > commitAt': PROGRAM,
   'Canvas.tsx > wouldBe': DRAGGED, 'canvas/usePointer.ts > wouldBe': DRAGGED, 'systemview/Diagram.tsx > wouldBe': DRAGGED,
   'Library.tsx > withCatalogueTerminals': SHOWN, 'PinNames.tsx > setPinNames': SHOWN, 'inspector/Figures.tsx > shareFigures': SHOWN, 'inspector/MapTo.tsx > wiring': SHOWN,
@@ -174,10 +176,12 @@ function beside(all: Sources): string[] {
     if (!isCode(file) || RUNNERS.includes(file)) continue
     const page = height(file) >= LAYERS.indexOf('session'), say = (name: string) => found.add(`${file} > ${name}`)
     const way = (n: ts.Node | undefined) => { if (n && (ts.isIdentifier(n) || ts.isStringLiteralLike(n)) && WAYS.includes(n.text)) say(n.text) }
+    /** The list of harnesses, with the way to change it (Harnesses in commands/types.ts). */
+    const list = (n: ts.Node) => { if (page && ts.isIdentifier(n) && n.text === 'project' && has(types.getNonNullableType(types.getTypeAtLocation(n)), 'update')) say('project') }
     const look = (n: ts.Node) => {
-      if (ts.isPropertyAccessExpression(n)) { way(n.name); if (page && edits(n.name)) say(n.name.text) }
+      if (ts.isPropertyAccessExpression(n)) { way(n.name); list(n.name); if (page && edits(n.name)) say(n.name.text) }
       else if (ts.isElementAccessExpression(n)) way(n.argumentExpression)
-      else if (ts.isBindingElement(n)) { if (!ts.isArrayBindingPattern(n.parent)) way(n.propertyName ?? n.name); if (page && ts.isIdentifier(n.name) && edits(n.name)) say((n.propertyName ?? n.name).getText()) }
+      else if (ts.isBindingElement(n)) { list(n.propertyName ?? n.name); if (!ts.isArrayBindingPattern(n.parent)) way(n.propertyName ?? n.name); if (page && ts.isIdentifier(n.name) && edits(n.name)) say((n.propertyName ?? n.name).getText()) }
       else if (ts.isJsxAttribute(n) || ts.isPropertyAssignment(n) || ts.isShorthandPropertyAssignment(n) || ts.isPropertySignature(n) || ts.isMethodDeclaration(n) || ts.isMethodSignature(n)) way(n.name)
       else if (page && ts.isImportSpecifier(n) && !n.isTypeOnly && !(n.parent.parent as ts.ImportClause).isTypeOnly && edits(n.name)) say((n.propertyName ?? n.name).text)
       ts.forEachChild(n, look)
@@ -300,6 +304,8 @@ describe('what would break them is found', () => {
       'session/later.ts': [`${doc}export const f = async (d: Doc) => { const { addWire } = await import('../model/edit'); return addWire(d) }`, 'addWire'],
       'dock/Handed.tsx': [`${doc}export const f = (p: { doc: Doc; change: (d: Doc) => Doc }) => p.change(p.doc)`, 'change'],
       'commands/page.ts': ['export const f = (page: any) => page.commitAt(1)', 'commitAt'],
+      'dock/List.tsx': ['export const f = (store: { project: { update: (f: (p: object) => object) => void } }) => store.project.update(p => p)', 'project'],
+      'dock/Listed.tsx': ['export const f = ({ project }: { project?: { update: () => void } }) => project!.update()', 'project'],
     }
     const all = new Map([...tiny, ...Object.entries(planted).map(([f, [text]]) => [f, text] as const)])
     expect(beside(all)).toEqual(Object.entries(planted).flatMap(([f, [, ...found]]) => found.map(x => `${f} > ${x}`)).sort())

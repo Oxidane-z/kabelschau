@@ -13,7 +13,7 @@ import type { Edit, Result } from './types'
 const KINDS: [What, NonNullable<Sel>['kind']][] = [['connector', 'connector'], ['node', 'node'], ['segment', 'segment'], ['splice', 'splice'], ['loose end', 'loose'], ['wire', 'wire']]
 
 /** The wires with no run left from one end to the other. */
-function stranded(doc: Doc): string[] {
+export function stranded(doc: Doc): string[] {
   const part = new Map(connectedGroups(doc).flatMap((ids, n) => ids.map(id => [id, n] as const))), at = (end: string) => part.get(placeOf(doc, end) ?? '')
   return doc.wires.filter(w => at(w.from) !== at(w.to)).map(w => w.id)
 }

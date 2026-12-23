@@ -9,6 +9,7 @@
 // lean the same way at an end keep the order they have in the neighbouring segment, and failing
 // that the order of the segment's other end, so a group stays in formation through a node.
 import { type Doc, type Pos, type Report, pinConnector, pinWorld } from './doc'
+import { placeOf } from './loose'
 
 const unit = (x: number, y: number): Pos => { const l = Math.hypot(x, y) || 1; return [x / l, y / l] }
 
@@ -16,7 +17,7 @@ export interface Lanes { a: string[]; b: string[] }      // the order at the seg
 
 export function laneOrder(doc: Doc, report: Report, curves: Map<string, Pos[] | null>): Map<string, Lanes> {
   const segs = new Map(doc.topology.segments.map(s => [s.id, s]))
-  const nodeOf = (end: string) => doc.splices.find(s => s.id === end)?.at ?? pinConnector(end)
+  const nodeOf = (end: string) => placeOf(doc, end)
   const cableOf = new Map(doc.wires.filter(w => w.cable).map(w => [w.id, w.cable!]))
 
   // every wire's passage through every segment of its route, in order
@@ -52,7 +53,7 @@ export function laneOrder(doc: Doc, report: Report, curves: Map<string, Pos[] | 
     let d: Pos
     if (typeof other === 'string') {
       const pin = pinConnector(other) ? pinWorld(doc, other) : null
-      if (!pin) return 0                               // a splice sits at the node itself
+      if (!pin) return 0                               // a splice or a loose end sits at the node itself
       const v: Pos = [pin[0] - here[0], pin[1] - here[1]]
       return Math.atan2(v[0] * n[0] + v[1] * n[1], Math.abs(v[0] * out[0] + v[1] * out[1]) + 20)
     } else {

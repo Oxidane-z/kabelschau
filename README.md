@@ -43,6 +43,7 @@ There is no server and no account: a design never leaves your machine.
 5. Look at **Problems** at the bottom. When it is empty, take what you need from **Export**.
 
 Add a **branch node** from Parts where the harness forks, and a splice on it where wires join.
+Let a wire go over open canvas to leave its end loose, and say in the inspector how it is finished.
 **File > Save as YAML** writes the file; open it again with **File > Open**. The browser also keeps
 your work between visits. **File > Open** also imports a WireViz harness, and **File > Save a
 WireViz copy…** writes one; both list what they leave out first ([docs/compatibility.md](docs/compatibility.md)).

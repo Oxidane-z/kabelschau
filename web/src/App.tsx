@@ -25,6 +25,7 @@ import {
   emptyDoc, addLabel, exitOf, footprint, housings, segPath, moveBy, remove, removeMany, rotate, normalize, connectedGroups, pinConnector, packComponents,
 } from './doc'
 import { type Paper, formboard } from './formboard'
+import { placeOf } from './loose'
 import { draftWords, refusal } from './release'
 import { archiveFiles, download, isBlank, projectStem, slug, toYaml, useDocStore, useEngine } from './store'
 import { zip } from './zip'
@@ -264,10 +265,10 @@ export function App() {
     setView({ k, tx: (width - (x0 + x1) * k) / 2, ty: (height - 26 - (y0 + y1) * k) / 2 })
   }
   const focusGroup = (s: Sel = sel) => {
-    const endpoint = (key?: string) => key && (pinConnector(key) ?? doc.splices.find(v => v.id === key)?.at)
+    const endpoint = (key?: string) => key && placeOf(doc, key)
     const root = !s ? multi[0] : s.kind === 'segment' ? doc.topology.segments.find(v => v.id === s.id)?.between[0]
       : s.kind === 'wire' ? endpoint(doc.wires.find(v => v.id === s.id)?.from)
-      : s.kind === 'pin' || s.kind === 'splice' ? endpoint(s.id) : s.id
+      : s.kind === 'pin' || s.kind === 'splice' || s.kind === 'loose' ? endpoint(s.id) : s.id
     const ids = connectedGroups(doc).find(group => root && group.includes(root))
     if (!ids) return say('Select a connector or wire to focus its group.')
     fit(displayed, false, new Set(ids))
@@ -277,7 +278,7 @@ export function App() {
     if (!wires?.length) return
     const ids = new Set<string>(), seg = new Map(doc.topology.segments.map(s => [s.id, s]))
     for (const w of doc.wires.filter(x => wires.includes(x.id))) {
-      for (const end of [w.from, w.to]) { const at = pinConnector(end) ?? doc.splices.find(v => v.id === end)?.at; if (at) ids.add(at) }
+      for (const end of [w.from, w.to]) { const at = placeOf(doc, end); if (at) ids.add(at) }
       for (const s of engine.report?.routes[w.id] ?? []) seg.get(s)?.between.forEach(n => ids.add(n))
     }
     requestAnimationFrame(() => fit(displayed, false, ids))
@@ -394,13 +395,13 @@ export function App() {
       items.push(null, { label: ids.length > 1 ? `Delete ${ids.length} items` : 'Delete', keys: 'Del', danger: true,
         run: () => { store.commit(removeMany(doc, ids)); setSel(null) } })
     } else if (at) {
-      const s: NonNullable<Sel> = { kind: at.kind === 'seg' ? 'segment' : (at.kind as 'wire' | 'splice' | 'pin'), id: at.id }
+      const s: NonNullable<Sel> = { kind: at.kind === 'seg' ? 'segment' : (at.kind as 'wire' | 'splice' | 'loose' | 'pin'), id: at.id }
       setSel(s)
       if (at.kind === 'seg') items.push({ label: 'Set length…', run: () => open(s) })
       if (at.kind === 'pin') items.push({ label: 'Name the signal…', run: () => open(s) })
       if (at.kind === 'seg') items.push({ label: 'Add a label', run: () => store.commit(addLabel(doc, at.id)[0]) })
       if (at.kind === 'wire') items.push({ label: 'Label both ends', run: () => store.commit(addLabel(addLabel(doc, at.id + '.from')[0], at.id + '.to')[0]) })
-      items.push({ label: at.kind === 'pin' ? 'Remove wires from pin' : 'Delete', keys: 'Del', danger: true, run: () => { store.commit(remove(doc, s)); setSel(null) } })
+      items.push({ label: at.kind === 'pin' ? 'Remove wires from pin' : at.kind === 'loose' ? 'Delete with its wire' : 'Delete', keys: 'Del', danger: true, run: () => { store.commit(remove(doc, s)); setSel(null) } })
     } else {
       items.push({ label: 'Paste', keys: 'Ctrl+V', run: () => dup(clip) }, { label: 'Select all', keys: 'Ctrl+A', run: selectAll },
         null, { label: 'Show everything', keys: 'F', run: () => fit() }, { label: 'Zoom to 100 %', keys: 'Ctrl+0', run: () => zoomTo(1) })
@@ -675,7 +676,8 @@ export function App() {
     : sel?.kind === 'connector' ? 'Drag ⊕ to run the harness from here · drag a pin onto another pin to wire · R turns it'
     : sel?.kind === 'node' ? 'Drag ⊕ to run another segment from this node'
     : sel?.kind === 'segment' ? 'Type the length on the right · double-click a segment to jump straight to it'
-    : sel?.kind === 'pin' ? 'Drag this pin onto another pin or a splice to add a wire'
+    : sel?.kind === 'pin' ? 'Drag this pin onto another pin or a splice to add a wire · let go over open canvas to leave the end loose'
+    : sel?.kind === 'loose' ? 'Drag a pin or a splice onto this end to join its wire there · drag the end to move its branch point'
     : 'Drag parts in from the left · drag ⊕ to run the harness · drag pin to pin to wire'
 
   return (
@@ -739,9 +741,9 @@ export function App() {
           { label: 'Formboard 1:1, A3 sheets (ZIP)', run: () => exportFormboard('A3') },
           { label: 'Cut list (CSV)', run: exportCsv },
           { label: 'Bill of materials (CSV)', run: () => exportTable('bom', ['find', 'kind', 'item', 'maker', 'part', 'qty', 'unit', 'note'], 'bom', 'bill of materials') },
-          { label: 'Wire ends: terminals and strip lengths (CSV)', run: () => exportTable('ends', ['wire', 'end', 'at', 'signal', 'color', 'awg', 'mm2', 'terminal', 'seal', 'strip_mm', 'shared'], 'ends', 'wire ends table') },
+          { label: 'Wire ends: terminals and strip lengths (CSV)', run: () => exportTable('ends', ['wire', 'end', 'at', 'signal', 'color', 'awg', 'mm2', 'terminal', 'seal', 'strip_mm', 'shared', 'kind', 'finish', 'goes_to'], 'ends', 'wire ends table') },
           { label: 'Labels to print (CSV)', run: () => exportTable('labels', ['label', 'text', 'kind', 'where', 'at_mm', 'part', 'maker'], 'labels', 'label list') },
-          { label: 'Continuity test table (CSV)', run: () => exportTable('test_table', ['net', 'from', 'to', 'expect'], 'testtable', 'test table') },
+          { label: 'Continuity test table (CSV)', run: () => exportTable('test_table', ['net', 'from', 'to', 'expect', 'probe'], 'testtable', 'test table') },
         ]} />
         <input ref={file} type="file" accept=".yaml,.yml,.kicad_pcb,.kicad_sch,.net" multiple hidden
                onChange={e => { void onImport([...(e.target.files ?? [])]); e.target.value = '' }} />

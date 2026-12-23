@@ -3,6 +3,7 @@
 // is cut into sheets of paper that overlap and say how they join.
 import { type Doc, type Pos, type Report, housings, pinWorld, pinsOf, segFold, segPath, styleOf } from './doc'
 import { lengthPreview, measured } from './lengthPreview'
+import { looseWords } from './loose'
 import { draftWords } from './release'
 import { distances, tightest } from './routing'
 
@@ -230,9 +231,10 @@ export function board(source: Doc, report: Report | null): Board | null {
     const p = ends.get(node.id)?.at ?? (node.pos ? mm(node.pos) : null)
     if (!p) continue
     reach.push(p)
-    const spliced = doc.splices.filter(s => s.at === node.id).map(s => s.id)
+    const spliced = doc.splices.filter(s => s.at === node.id).map(s => s.id), loose = (doc.loose_ends ?? []).filter(e => e.at === node.id)
     out.push(cross(p, 4), `<circle cx="${n2(p[0])}" cy="${n2(p[1])}" r="1.6" fill="none" stroke="#000" stroke-width="0.3"/>`,
-      text(p[0] + 5, p[1] + 8, node.id + (spliced.length ? `  splice ${spliced.join(', ')}` : ''), 2.6, 'font-weight="700"'))
+      text(p[0] + 5, p[1] + 8, node.id + (spliced.length ? `  splice ${spliced.join(', ')}` : '')
+        + (loose.length ? `  no connector: ${loose.map(e => `${e.id} ${looseWords(e)}`).join('; ')}` : ''), 2.6, 'font-weight="700"'))
   }
   // connectors: an outline behind the datum, the wires fanned out to their pins, and what goes in
   // every cavity

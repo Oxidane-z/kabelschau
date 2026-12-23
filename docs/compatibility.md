@@ -368,7 +368,7 @@ as a bus does.
 The **System** view (beside Harness in the top bar) shows the boards, the harness connectors that
 mate none, and a line for each two of them some net joins. Pick a network, a net, a connection, a
 board or a pin of a board (Ctrl-click adds) to see its wires; **Show in harness** lights exactly those
-wires, and **Terminations and tests** opens the Manufacturing tab with their ends and the continuity
+wires, and **Terminations and tests** opens **Wires > Ends** with their ends, and from there the continuity
 tests through them. Drag the boxes to lay the system out; where they are is saved with the design
 (`system_view`) and changes nothing else.
 

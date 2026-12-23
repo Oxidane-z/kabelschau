@@ -1,10 +1,8 @@
 /* The System view (SystemView.tsx): the diagram, and one panel beside it. Colours come from the app's
-   variables only, so the light and the dark look both follow. Its dock (Problems) opens over it, as over
-   the canvas. */
+   variables only, so the light and the dark look both follow. It ends where the dock begins, as the canvas does. */
 
 .system-view { position: absolute; inset: 0; z-index: 3; background: var(--bg); container: system / inline-size; }
 .sys-body { display: flex; flex: 1; min-width: 0; height: 100%; }
-.app:has(.bottom.open) .sys-body { padding-bottom: calc(min(295px, 44vh) - var(--dock)); }
 
 /* One panel at a time: what the harness has beside its canvas makes room, and its buttons with it. The
    list of harnesses stays, to change to another. */

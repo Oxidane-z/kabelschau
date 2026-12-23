@@ -1,23 +1,38 @@
-/* dock: a row of tabs that opens into a sheet */
+/* dock: a row of tabs that opens into a sheet. --dock is how high all of it is, set by dock/Dock.tsx (session/room.ts
+   works it out): the canvas ends where the dock begins, and is never under it. */
 .bottom { position: absolute; z-index: 3; inset: auto var(--inspector) 0 calc(var(--rail) + var(--parts)); background: var(--card);
-  border-top: 1px solid var(--line); display: flex; flex-direction: column-reverse; height: var(--dock); }
-.bottom.open { height: min(295px, 44%); box-shadow: 0 -6px 24px rgba(var(--tint), .08); }
-.bottom nav { display: flex; align-items: center; gap: 4px; padding: 0 8px; flex: none; height: calc(var(--dock) - 1px); }
-.bottom nav button { display: flex; align-items: center; gap: 7px; padding: 6px 9px; font-weight: 500; font-size: 12px; border: 0; background: none; }
+  border-top: 1px solid var(--line); display: flex; flex-direction: column-reverse; height: var(--dock); container: dock / inline-size; }
+.bottom nav { display: flex; align-items: center; gap: 4px; padding: 0 8px; flex: none; height: 43px; }
+/* how many tabs stand in the row, and whether with their icons, is worked out from its width; a tab that is wider than was reckoned is cut with "…" */
+.bottom nav button { flex: 0 1 auto; min-width: 0; display: flex; align-items: center; gap: 7px; padding: 6px 9px; font-weight: 500; font-size: 12px; border: 0; background: none; white-space: nowrap; }
+.bottom nav button > * { flex: none; }
+.bottom nav button > span:not(.dot) { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.bottom nav.plain button { gap: 5px; padding: 6px 7px; }
 .bottom nav button.on { background: var(--accent-soft); color: var(--accent); }
-/* between two open sidebars the tabs need the room of their icons; narrower still, they scroll and the status stays */
-.bottom { container: dock / inline-size; }
-.bottom nav { overflow-x: auto; scrollbar-width: thin; }
-.bottom nav button { flex: none; white-space: nowrap; }
-@container dock (max-width: 1000px) { .bottom nav button svg { display: none; } .bottom nav button { padding: 6px 7px; gap: 5px; } .bottom nav { gap: 1px; } }
-.bottom nav b { font: 11px var(--mono); background: var(--soft); border-radius: 5px; padding: 1px 4px; }
+.bottom nav b, .dock-views b { font: 11px var(--mono); background: var(--soft); border-radius: 5px; padding: 1px 4px; }
+.bottom nav > .menu { flex: none; }
+.bottom nav > .menu > button > .icon:first-child { display: none; }
+.bottom nav .popup { position: absolute; top: auto; bottom: calc(100% + 6px); right: 0; min-width: 180px; }
+.bottom nav .popup button { font-size: 13px; padding: 7px 10px; }
+.dock-sheet { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; border-bottom: 1px solid var(--line); }
+/* the upper edge, to drag */
+.dock-grip { position: absolute; z-index: 2; inset: -5px 0 auto; height: 10px; cursor: ns-resize; touch-action: none; outline: none; }
+.dock-grip::after { content: ''; position: absolute; left: 50%; top: 3px; width: 40px; height: 4px; margin-left: -20px; border-radius: 2px; background: var(--faint); opacity: .55; }
+.dock-grip:is(:hover, :active, :focus-visible)::after { background: var(--accent); opacity: 1; }
+.dock-grip:focus-visible { box-shadow: 0 0 0 2px var(--accent) inset; border-radius: 4px; }
+@media (pointer: coarse) { .dock-grip { inset: -12px 0 auto; height: 24px; } .dock-grip::after { top: 10px; } }
+/* the tables that share a tab */
+.dock-views { flex: none; align-self: flex-start; display: flex; flex-wrap: wrap; gap: 2px; margin: 9px 14px 5px; padding: 2px; border-radius: 9px; background: var(--soft); }
+.dock-views button { display: flex; align-items: center; gap: 6px; padding: 3px 9px; border: 0; border-radius: 7px; background: none; color: var(--muted); font-size: 12px; white-space: nowrap; }
+.dock-views button.on { background: var(--card); color: var(--ink); font-weight: 600; box-shadow: 0 1px 2px rgba(var(--tint), .14); }
 .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--danger); margin-left: 6px; }
-.engine { margin-left: auto; padding: 0 10px 0 16px; color: var(--muted); font-size: 11px; position: sticky; right: 0; background: var(--card); white-space: nowrap; }
+.engine { flex: none; margin-left: auto; padding: 0 10px 0 16px; color: var(--muted); font-size: 11px; white-space: nowrap; }
+.engine.dot-only { padding: 0 2px 0 8px; font-size: 0; }
 .engine::before { content: ''; display: inline-block; vertical-align: 1px; background: var(--muted); width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; }
 .engine.ready::before { background: var(--accent); }
 .engine.failed { color: var(--danger); }
 .engine.failed::before { background: currentColor; }
-.bottom-body { overflow: auto; flex: 1; min-height: 0; border-bottom: 1px solid var(--line); }
+.bottom-body { overflow: auto; flex: 1; min-height: 0; }
 .issues { list-style: none; margin: 0; padding: 0; }
 .issues li { padding: 6px 14px; border-bottom: 1px solid var(--soft); cursor: pointer; display: flex; gap: 8px; align-items: baseline; }
 .issues li:hover, tbody tr:hover { background: var(--soft); }
@@ -37,4 +52,6 @@ table { border-collapse: collapse; width: 100%; }
 th, td { text-align: left; padding: 5px 14px; border-bottom: 1px solid var(--soft); white-space: nowrap; }
 th { position: sticky; top: 0; background: var(--card); color: var(--muted); font-weight: 600; font-size: 11px; }
 tbody tr { cursor: pointer; }
+tbody tr:focus-visible { outline-offset: -2px; background: var(--soft); }
+.bottom-body tbody tr:not([tabindex]) { cursor: default; }
 td.warn { color: var(--hot); }

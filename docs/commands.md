@@ -173,6 +173,7 @@ puts the file where it belongs. What is in a file is data. Nothing in it is run 
 | [`view.fit`](#viewfit) | Show everything | view |
 | [`view.zoom`](#viewzoom) | Zoom | view |
 | [`view.show`](#viewshow) | Show or hide | view |
+| [`view.dock`](#viewdock) | Open a table | view |
 | [`view.open`](#viewopen) | Harness or System | view |
 | [`view.tool`](#viewtool) | Select or pan | view |
 | [`view.look`](#viewlook) | Light or dark look | view |
@@ -1303,7 +1304,7 @@ Goes to something in the harness: selects it, opens the inspector on it, and bri
 
 What is on the screen: kind `view`.
 
-Says what the person has on the screen: the view, what is selected or lit, the zoom, what is shown beside the canvas, and the open dialog.
+Says what the person has on the screen: the view, what is selected or lit, the zoom, what is shown beside the canvas, the table under it, and the open dialog.
 
 It takes no arguments.
 
@@ -1328,10 +1329,19 @@ Zooms about the middle of the view. Give one of to and by.
 
 Show or hide: kind `view`.
 
-Shows or hides what stands beside the canvas, the pin tables of every connector, or the harness at true length.
+Shows or hides what stands beside the canvas, the pin tables of every connector, the harness at true length, or the tables under the canvas (dock). What stands beside the canvas is remembered: a window too small for all of it hides some, and shows it again once it is larger.
 
-- `what` (`"inspector"`, `"parts"`, `"harnesses"`, `"pin-tables"`, `"true-length"`, needed): parts and harnesses share one place: showing one hides the other
+- `what` (`"inspector"`, `"parts"`, `"harnesses"`, `"pin-tables"`, `"true-length"`, `"dock"`, needed): parts and harnesses share one place: showing one hides the other; which table the dock shows is said by view.dock
 - `on` (true or false): true to show, false to hide; the other of the two if not given
+
+### view.dock
+
+Open a table: kind `view`.
+
+Opens one of the tables under the canvas, or makes them higher or lower. The canvas has the room above them, and keeps what it needs: value says the height it came to. view.show closes them.
+
+- `table` (`"problems"`, `"wires"`, `"parts-list"`, `"tests-and-build"`, `"calculations"`, `"cut-list"`, `"ends"`, `"labels"`, `"nets"`, `"tests"`, `"build"` or `"issues"`, `"cut"`, `"bom"`, `"calc"`, `"mfg"`): which; wires and tests-and-build open what was last looked at there
+- `height` (number, more than 0): pixels, the row of tabs included
 
 ### view.open
 

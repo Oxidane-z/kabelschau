@@ -22,6 +22,6 @@
 @import './styles/canvas-bridges.css';    /* one run over another */
 @import './styles/inspector-board.css';   /* the board a connector plugs into */
 @import './styles/system.css';            /* the System view */
-@import './styles/dock-issues.css';       /* the way and the rule of a finding, Manufacturing */
+@import './styles/dock-issues.css';       /* the way and the rule of a finding */
 @import './styles/dialogs-releases.css';  /* review and release */
 @import './styles/dock-calculations.css'; /* Calculations and Build */

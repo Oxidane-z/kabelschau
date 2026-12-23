@@ -28,7 +28,8 @@ export function viewerOf({ doc, at, reveal, selection, panels, canvas, system, .
     view: page.open, selected: sel ?? (multi.length ? { ids: multi } : null),
     lit: focus && { label: focus.label, wires: focus.wires, ...(focus.mates && { mates: focus.mates }) },
     zoom: canvas.view.k, tool: page.tool, look: page.look, dialog: page.dialog,
-    shown: PANELS.filter(p => (p === 'true-length' ? page.trueLength : p === 'pin-tables' ? panels.tables : panels[p])),
+    shown: PANELS.filter(p => (p === 'true-length' ? page.trueLength : p === 'pin-tables' ? panels.tables : p === 'dock' ? panels.dock.now().open : panels[p])),
+    dock: { table: panels.dock.now().table, height: panels.dock.height() },
   })
   const tool = (t: Screen['tool']) => { if (t === 'select') page.setTrueLength(false); page.setTool(t) }
   return {
@@ -43,6 +44,7 @@ export function viewerOf({ doc, at, reveal, selection, panels, canvas, system, .
       system.current?.('to' in how ? 'mod+0' : how.by > 1 ? 'mod+=' : 'mod+-')      // it has steps of its own
     },
     show: (panel, on) => (panel === 'true-length' ? page.setTrueLength(on) : panels.show(panel, on)),
+    dock: panels.dock.set,
     open: view => {
       if (view === 'system') { page.setTrueLength(false); selection.select(null) }
       page.setOpen(view)

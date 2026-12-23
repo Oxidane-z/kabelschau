@@ -308,7 +308,7 @@ it is cut, and a wire's own `extra_mm` adds to that wire only (a service loop, s
 | **Calculations** | `report()["calculations"]` (`calc.py`): resistance, voltage drop and loss of each load, wire mass, and bundle diameters and bend radii, each with its sources and what is missing. In the editor: the Calculations tab. See "Calculations" below. |
 | **Coverings, cables** | The length of each covering, and of each cable (its longest core), to order. |
 | **Bill of materials** | `kabelschau bom`: connectors by model, terminals, seals and cavity plugs, loose wire and cable by part number, or by gauge and colour and by type and spec without one (both as cut), coverings, splices and `parts`. A terminal, seal or plug has its part number as `item` and as `part`. `missing` says what a row still lacks to be ordered. The cores of a described cable are not counted again as loose wire. A finished cable (`finished: true`; of `finished_cables`, or its ends `prebuilt` and joined by the wires inside it) is one thing to buy, noted with its ends and length; those wires are in no cut list, wire ends table or total. `refs` lists where each row is used. |
-| **Labels** | One row per label with its text filled in, its kind, where it is and its distance. In the editor: the Labels tab and Export > Labels to print (CSV). |
+| **Labels** | One row per label with its text filled in, its kind, where it is and its distance. In the editor: **Wires > Labels** and Export > Labels to print (CSV). |
 | **Test table** | `kabelschau testtable`: per net, a continuity check from its first pin to each of its others; every numbered pin without a wire is listed as `open`. `probe` says how a loose end is reached, by hand. Then one `isolated` row per net of several pins: its first pin joins no pin of another net. With the `open` rows that is every check between nets, without a row for every two of them (`report()["isolation"]`). |
 | **Changes** | What a design changes against an earlier one (`changes.py`): wires, pins, parts and everything else that decides what is made, each field before and after, and the checks that are new, gone or to make again. |
 | **System** | One connectivity graph of the boards and the harness (`system.py`; `report()["system"]`): each board pin a harness pin meets, with its net on the board; each harness pin and splice, with the net it is on; each wire, with its route; the nets with every pin and wire in them; each continuity test with the wires it goes through; what joins each two boards; and the network projects the segments are labelled with. The editor's System view draws it. See "The system" below. |
@@ -1129,7 +1129,7 @@ It is what has been done, not what is to be made. So it is in no check, `Design.
 with any status, and it is left out of the fingerprint: a review stays valid while the harness is built.
 `Design.report()["build"]` (`progress.py`) has the status of each segment and the counts of each network;
 a split keeps them, and the assembly summary counts each project. `kabelschau check` and `summary` print
-the counts where a segment has a status. In the editor, the **Build** tab at the bottom shows, filters
+the counts where a segment has a status. In the editor, **Tests and build > Build status** at the bottom shows, filters
 and sets them, for one segment or all that are ticked. A run copied on the canvas starts without one.
 
 ## Not in the format yet

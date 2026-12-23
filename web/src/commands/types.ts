@@ -2,7 +2,7 @@ import type { Operation } from '../model/operations.generated'
 import type { Doc, Sel, Style } from '../model/types'
 import type { Project } from '../project'
 import type { ReleaseInfo } from '../releases'
-import type { Openable, Panel, Screen } from './view'
+import type { DockTab, DockTable, Openable, Panel, Screen } from './view'
 
 // The contract of the commands: everything the interface does, by name, so that a program or an AI can do
 // it too. Arguments and answers are plain JSON, and things are named by their ids. A call that cannot be done
@@ -58,6 +58,7 @@ export interface Viewer {
   /** everything, or what is joined to the selection */ fit(what: 'all' | 'group'): void
   zoom(how: { to: number } | { by: number }): void
   show(panel: Panel, on: boolean): void
+  /** opens a table under the canvas, or gives the tables this height */ dock(how: { table?: DockTab | DockTable; height?: number }): void
   open(view: Screen['view']): void
   tool(tool: Screen['tool']): void
   look(look: Screen['look']): void

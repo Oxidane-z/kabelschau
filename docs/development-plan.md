@@ -63,8 +63,9 @@ for each wave, and each is merged with the user's yes. The layers and the rules 
 - **Wave 2: what a person sees** (done, 2026-12-23). A first page that starts from boards, gauge and colour for many wires at once, problems
   grouped by cause that lead to the field, a search for connectors, wires and nets, fewer tabs, narrow windows, plain
   words, keyboard and screen reader, and the Python modules without import cycles.
-- **Wave 3: keep it so.** Every action of the interface goes through a command, and the whole is tried as a new user and
-  as an AI that has only the list of commands.
+- **Wave 3: keep it so** (done, 2026-12-23). Every change of a design in the interface goes through a command, and tests
+  fail for a menu entry, key or button without one. The whole was tried as a new user and as an AI that had only the list
+  of commands; what each met is in [section 9 of the review](architecture-and-ui-review.md#9-wave-3).
 
 ### The interface for programs
 
@@ -73,7 +74,7 @@ program or an AI can do what a person can (decided 2026-12-23). This replaces th
 operations into the Python API: they exist in TypeScript, and would have been written a second time.
 
 - **An edit is implemented once, in TypeScript** (`web/src/commands/`, on the pure functions of `web/src/model/`). A click
-  and a program call the same command. Wave 0 made the frame with two of them, wave 1 adds the others, and wave 3 moves
+  and a program call the same command. Wave 0 made the frame with two of them, wave 1 added the others, and wave 3 moved
   the last of the interface over to them.
 - **Python judges and derives**: `Design.report()`, imports and comparisons, dictionary in and dictionary out, every
   problem with a stable `code`.

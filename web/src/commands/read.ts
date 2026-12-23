@@ -1,7 +1,6 @@
 import { asFile } from '../model/normalize'
 import type { Issue, Report } from '../model/report'
 import { type Found, KINDS, namedIn, search } from '../model/search'
-import type { Doc } from '../model/types'
 import { confirmable } from '../release'
 import { standing } from '../releases'
 import { bare, releasesOf } from './bridge'

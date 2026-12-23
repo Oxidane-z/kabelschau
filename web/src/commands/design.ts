@@ -1,6 +1,5 @@
 import { patchAllowance, setMeta } from '../model/edit'
 import type { Report } from '../model/report'
-import type { Doc } from '../model/types'
 import { type RouteFix, applyRouteFixes, routeFixes } from '../routeFixes'
 import { setAside } from '../unread'
 import { id, ids, number, text, values } from './args'

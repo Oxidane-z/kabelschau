@@ -4,7 +4,7 @@ import { pinKey } from '../model/geometry'
 import { legOf } from '../ids'
 import type { Doc } from '../model/types'
 import { id, number, text, values } from './args'
-import { count, done, endOf, has, missing } from './done'
+import { done, endOf, has, missing } from './done'
 import { notFound, refuse } from './refuse'
 import type { Edit, Refusal, Schema } from './types'
 

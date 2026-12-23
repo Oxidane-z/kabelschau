@@ -1,6 +1,6 @@
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { type Doc, type Style, fitting, normalize, wireCss } from './doc'
-import { type Board, type BoardPart, type BoardPinState, type BoardPlan, issueText } from './model/answers'
+import { type Board, type BoardPinState, type BoardPlan, issueText } from './model/answers'
 import type { BoardHarnessMade, EngineIssue } from './model/operations.generated'
 import { baseName } from './boards'
 import { COLOURS, type Look, NO_LOOK, type Proposal, type WireLook, type Wires, fromProposal, gaugesFor, harnessEnds, insulationFor, latestOnly, looksOf, mergeProposal, pairsOf,

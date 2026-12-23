@@ -524,6 +524,21 @@ keeps decision 2 true in the future.
 3. What this review did not cover: touch, the Altium wizard, the look of exported drawings, the review
    and release flow.
 
+**Done, 2026-12-23.**
+
+- *As a person:* from two KiCad boards to a harness with no open problem in seven steps: choose the files, Plan a harness,
+  length, gauge, insulation diameter, Colour the wires, Create harness. The pairs of pins were right as proposed, also
+  where the two boards have SDA and SCL the other way round. The manufacturing package is two clicks more. At `26cb204`
+  the same way ended with 9 problems, as the dialog asked for neither gauge nor colour.
+- *As an AI:* 184 calls, 27 of them refused, and the harness was made with its remaining problems explained. It found one
+  fault in the checks (two supplies of one voltage were called verified) and one in the page (a deleted wire stayed
+  selected), both put right. The rest was descriptions that said too little, now completed: what a refusal lacks, what an
+  undo took back, how a wire is selected, which nets no rule can judge.
+- *Dragging and typing* in MOVE-IIIa, in the development build and without painting: 2.5 ms for each move of a drag, 0.3 s
+  when it is let go, 1 ms for each letter.
+- *Not covered:* touch, a real screen reader, and the Altium way through the dialogs by hand. The trial as an AI was not
+  repeated after the descriptions were completed.
+
 ## 10. After this, not part of it
 
 - **An MCP server** on top of the catalogue: a small Node program around `catalogue`, `execute` and

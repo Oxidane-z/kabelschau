@@ -90,6 +90,8 @@ def _touched(design, section: str, key: str) -> list:
         return [w["id"] for w in design.wires if str(w.get("cable") or "") == key]
     if section == "splices":
         return [w["id"] for w in design.wires if key in (w["_from"]["splice"], w["_to"]["splice"])]
+    if section == "loose_ends":
+        return [w["id"] for w in design.wires if key in (w["_from"].get("loose"), w["_to"].get("loose"))]
     if section == "labels":
         return [w["id"] for w in design.wires for l in design.label_defs
                 if l["id"] == key and str(l.get("where")).rsplit(".", 1)[0] == w["id"]]

@@ -181,7 +181,7 @@ def test_the_system_graph_and_the_electrical_rules_take_it_as_an_end_with_no_pin
     assert g["tests"][0]["to"] == "LE1" and g["tests"][0]["wires"] == ["W1"]
     assert [link["between"] for link in g["links"]] == [[{"connector": "J1"}, {"connector": "J2"}]]
     # one declared pin and an end with no pin: every rule is decided, and nothing is wanted of the end
-    assert net["erc"] == {"state": "verified", "rules": [], "missing": []}
+    assert (net["erc"]["state"], net["erc"]["rules"], net["erc"]["missing"]) == ("verified", [], [])
     assert codes(d) == []
 
 
@@ -309,6 +309,21 @@ def test_a_split_keeps_a_load_at_a_loose_end_with_its_network():
     data, power = sorted(split_networks(doc), key=lambda d: d["assembly"]["network"])
     assert power["loads"] == battery()["loads"] and not Design(power).errors
     assert "loads" not in data and "loose_ends" not in data
+
+
+def test_a_changed_finish_voids_a_review_and_is_listed_with_its_wire():
+    from kabelschau.changes import difference
+    from kabelschau.revision import fingerprint
+    old = lead()
+    new = lead({"id": "LE1", "at": "E", "finish": "soldered", "strip_mm": 5, "goes_to": "cell 1 +"})
+    assert fingerprint(old) != fingerprint(new) and fingerprint(old) == fingerprint(copy.deepcopy(old))
+    d = difference(old, new)
+    item, = d["items"]
+    assert (item["section"], item["id"], item["change"], item["wires"]) == ("loose_ends", "LE1", "changed", ["W1"])
+    assert item["values"] == [{"field": "finish", "before": "tinned", "after": "soldered"},
+                              {"field": "goes_to", "before": None, "after": "cell 1 +"}]
+    # the test that goes through that wire is to be done again, and the other wire's is not
+    assert [(t["change"], t["wires"]) for t in d["tests"]] == [("repeat", ["W1"])]
 
 
 # ---- WireViz: a connection set that names a wire at one end only --------------------------------------

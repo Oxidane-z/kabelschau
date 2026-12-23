@@ -21,6 +21,17 @@ interface Uses {
   /** the row of an Altium document, from what the engine says of its bytes (ImportReport.tsx) */ altiumRow: (name: string, read: any) => Row
 }
 
+/** The kinds of file that are shown to choose from. A schematic cannot be read, and is shown all the same: what is
+ *  said of it then is which file to take instead. */
+export const BOARD_FILES = '.kicad_pcb,.net,.PcbDoc,.kicad_sch,.SchDoc', DESIGN_FILES = '.yaml,.yml,.zip,.WirDoc'
+/** Asks for files by the page's one field for them, showing only these kinds. What is in a file decides, not this. */
+export function chooseFiles(field: HTMLInputElement | null, kinds: string) {
+  const all = field?.getAttribute('accept') ?? ''
+  field?.setAttribute('accept', kinds)
+  field?.click()
+  field?.setAttribute('accept', all)                         // the browser's window keeps what it was opened with
+}
+
 /** A manufacturing package, or null if these files are not one: a ZIP, or every file of one unpacked. */
 async function packageOf(files: File[]): Promise<Uint8Array | null> {
   if (files.some(f => f.name === MANIFEST))

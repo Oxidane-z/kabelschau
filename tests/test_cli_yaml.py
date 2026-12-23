@@ -192,6 +192,26 @@ def test_the_system_view_and_confirmations_follow_the_bindings_as_in_the_editor(
     assert dump(reader.load(LATER_SECTIONS)) == LATER_SECTIONS       # read and saved again: a pin number stays a number
 
 
+FINISHED_CABLES = """\
+cables:
+  - {id: K1, type: 2 x 28 AWG, maker: Lapp, part: '0035800'}
+finished_cables:
+  - {id: F1, ends: [J1, J2], maker: Samtec, part: ARC6-08-12.0-LU-LU-3-1, length_mm: 304.8}
+  - {id: F2, ends: [J3, B1], part: '0123'}
+parts:
+  - {item: cable tie, qty: 12, network: Power}
+wires:
+  - {id: W1, from: J1.1, to: J2.1}
+  - {id: W2, from: J2.2, to: J3.1, awg: 26, color: RD, maker: Acme, part: M22759/33-26}
+"""
+
+
+def test_finished_cables_follow_the_cables_as_in_the_editor():
+    """web/tests/layout.test.ts holds the editor to the same text; a part number keeps its zeros."""
+    assert dump(reader.load(FINISHED_CABLES)) == FINISHED_CABLES
+    assert reader.load(FINISHED_CABLES)["finished_cables"][1] == {"id": "F2", "ends": ["J3", "B1"], "part": "0123"}
+
+
 LOOSE_ENDS = """\
 splices: []
 loose_ends:

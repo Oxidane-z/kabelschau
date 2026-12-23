@@ -13,6 +13,7 @@ from pathlib import Path
 
 from . import __version__, load, slug
 from .design import Design
+from .progress import count, line
 from .render import build_svg
 
 
@@ -22,19 +23,22 @@ def _write_text(path: Path, text: str) -> None:
         out.write(text)
 
 
-_V1, _V2, _V3, _V4 = "kabelschau-1", "kabelschau-2", "kabelschau-3", "kabelschau-4"
+_V1, _V2, _V3, _V4, _V5 = "kabelschau-1", "kabelschau-2", "kabelschau-3", "kabelschau-4", "kabelschau-5"
 _OTHER = {_V1: "a format 1 cable list: convert it first with 'kabelschau convert'",
           "wireviz": "a WireViz harness: open it in the editor, which imports it "
                      "(from Python: kabelschau.wireviz.import_wireviz; export_wireviz writes one)",
           _V2: "a format 2 design, and this command reads format 1 cable lists",
           _V3: "a format 3 design, and this command reads format 1 cable lists",
           _V4: "a format 4 design, and this command reads format 1 cable lists",
+          _V5: "a format 5 design, and this command reads format 1 cable lists",
           "kicad-pcb": "a KiCad board: open it in the editor to plan a harness between two boards "
                        "(from Python: kabelschau.kicad.read_board)",
           "kicad-netlist": "a KiCad netlist: open it in the editor to plan a harness between two boards "
                            "(from Python: kabelschau.kicad.read_board)",
           "altium-pcb": "an Altium board: open it in the editor to plan a harness between two boards "
-                        "(from Python: kabelschau.kicad.read_board_bytes)"}
+                        "(from Python: kabelschau.kicad.read_board_bytes)",
+          "altium-wiring": "an Altium harness wiring diagram: open it in the editor, which imports it "
+                           "(from Python: kabelschau.altium_wiring.import_wiring)"}
 
 
 def _read(path, want: str):
@@ -42,7 +46,7 @@ def _read(path, want: str):
     else (the other format, WireViz, a board, an empty or broken file) stops the command."""
     from .file_format import detect_bytes
     found = detect_bytes(Path(path).read_bytes())
-    if found["format"] == want or (want == _V2 and found["format"] in (_V3, _V4)):   # format 2, and more
+    if found["format"] == want or (want == _V2 and found["format"] in (_V3, _V4, _V5)):   # format 2, and more
         return found["data"]
     if found["status"] == "supported":
         raise ValueError("%s is %s" % (path, _OTHER[found["format"]]))
@@ -132,6 +136,8 @@ def _cmd_check(args) -> int:
           "%d double-crimped pins"
           % (d.name, len(d.connectors), len(d.nodes) - len(d.connectors), len(d.segments),
              len(d.wires), len(nets), len(d.splices), len(d.double_crimps())))
+    if line(count(d.segments)):
+        print("built: " + line(count(d.segments)))
     print("%d error(s), %d warning(s)" % (len(d.errors), len(d.warnings)))
     seen, parent = release["reviewed"], release["parent"]
     if parent:
@@ -227,7 +233,10 @@ def _cmd_ends(args) -> int:
 
 def _cmd_draw(args) -> int:
     import datetime
-    from .drawing import draw
+    from .drawing import draw, sheets
+    if not args.out and not args.sheets:
+        print("Say where to write it: -o for one SVG file, --sheets for a folder with a file for each sheet.", file=sys.stderr)
+        return 2
     d = Design(_read(args.design, _V2))
     if not args.draft and not _released(d, "drawing"):
         print("Write a draft with --draft: it is stamped NOT FOR MANUFACTURE.", file=sys.stderr)
@@ -235,8 +244,18 @@ def _cmd_draw(args) -> int:
     for issue in d.errors:
         print(issue, file=sys.stderr)
     date = "" if args.no_date else datetime.date.today().isoformat()
-    _write_text(Path(args.out), draw(d, date))
-    print("wrote %s (%d error(s), %d warning(s) in the design)" % (args.out, len(d.errors), len(d.warnings)))
+    if args.sheets:
+        folder = Path(args.sheets)
+        if folder.exists() and any(folder.iterdir()):               # a sheet left from before would pass for one of these
+            raise ValueError("Choose an empty folder for the sheets.")
+        folder.mkdir(parents=True, exist_ok=True)
+        got, stem = sheets(d, date, args.paper), "drawing-%s%s" % (args.paper, "" if d.release()["formal"] else "-draft")
+        for g in got:
+            _write_text(folder / ("%s-%s.svg" % (stem, str(g["sheet"]).zfill(max(2, len(str(len(got))))))), g["svg"])
+        print("wrote %d %s sheet(s) to %s" % (len(got), args.paper, args.sheets))
+    if args.out:
+        _write_text(Path(args.out), draw(d, date, args.paper))
+        print("wrote %s (%d error(s), %d warning(s) in the design)" % (args.out, len(d.errors), len(d.warnings)))
     return 0
 
 
@@ -283,6 +302,9 @@ def _cmd_summary(args) -> int:
     print("%s: %d networks, %d wires, %g mm known, %d unknown"
           % (report["name"], len(networks), sum(r["wires"] for r in networks),
              sum(r["known_mm"] for r in networks), sum(r["unknown"] for r in networks)))
+    if any(line(r["build"]) for r in networks):             # how far building is, where a cable says so
+        for r in networks:
+            print("  %s: %s" % (r["network"], line(r["build"]) or "no status given"))
     if args.out and not report["formal"]:
         print("error: %s No combined cut list was written." % report["message"], file=sys.stderr)
         return 1
@@ -363,7 +385,9 @@ def main(argv: list[str] | None = None) -> int:
 
     g = sub.add_parser("draw", help="manufacturing drawing (SVG) of a branching design")
     g.add_argument("design", help="design YAML file")
-    g.add_argument("-o", "--out", required=True, help="SVG file to write")
+    g.add_argument("-o", "--out", help="SVG file to write, all sheets in it one below the other")
+    g.add_argument("--sheets", metavar="FOLDER", help="write each sheet as an SVG file of its own into this folder")
+    g.add_argument("--paper", choices=("A3", "A4"), default="A3", help="paper of the sheets, landscape (default: A3)")
     g.add_argument("--no-date", action="store_true", help="leave today's date off the sheet")
     g.add_argument("--draft", action="store_true", help="write it even if the design is not ready to be made, "
                                                         "stamped NOT FOR MANUFACTURE")

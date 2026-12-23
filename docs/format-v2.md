@@ -86,7 +86,12 @@ its own `exit` (the side of the picture the cable leaves), and a connector using
 `seal`, `plug` and `mates`, and `prebuilt: true` if it only comes as a finished cable assembly. The
 bill of materials counts one terminal and one seal for every pin that holds a wire and one
 `plug` for every numbered pin that holds none. A `seal` is counted whether or not a terminal is given.
-A cable described in `cables` may carry a `part` too.
+A cable described in `cables` may carry a `part` too, and so may a wire cut from a reel (`maker`, `part` on the
+wire) and a covering (`covering_maker`, `covering_part` on its segment). The bill of materials adds up the
+length of each part number, whatever its wires or runs are called; two colours of one number are two
+lines. A row that cannot be ordered yet says what it lacks in `missing`: its `part` number, or a `length`.
+Two sizes of wire under one number are an error (`wire-spec-conflict`). A number on a core of a cable, or on
+a wire inside something bought, orders nothing (`part-not-ordered`, warning).
 
 **Finished assemblies.** Two connectors of a `prebuilt` style, or of two with the same `maker` and
 `part`, are the ends of one bought assembly when wires join them; where there are more of them, those
@@ -94,6 +99,28 @@ with the most wires between them are paired first (`ambiguous-assembly`, a warni
 does not tell). The wires between its two ends (straight, or
 through splices at them) come with it: they are not bought or cut, and need no size or colour. A
 wire from one assembly to another is made here like any other.
+
+**Cables bought finished.** The same can be said of any connectors, with what the cable is ordered as (format 5):
+
+```yaml
+finished_cables:
+  - { id: FC1, ends: [K25A, K25B], maker: Samtec, part: ARC6-08-12.0-LU-LU-3-1, length_mm: 305 }
+```
+
+`ends` are the connectors on it, and the node where it ends in bare leads, if it does; two at least. It is one
+item with that part number: two of one length are quantity 2, two lengths are two lines. Its connectors, its
+wires and the splices only it is in are not counted, cut, stripped or crimped; a bare lead that is finished
+here still is. `length_mm` is the length it is ordered in, never worked out from its run. If that differs
+from its run by more than 1 mm the checks say so: `finished-short` (error, cannot be confirmed) for one that
+does not reach, `finished-length` (for review) for one with length left over. `incomplete-finished` (for
+review): it has no part number, or no length. `idle-finished-cable` (warning): no wire runs between its
+ends. For a cable known only by its `prebuilt` models the length is not given: where its part number is only
+a pattern (`ARC6-08-xx.x`) or missing, cables with runs of different lengths are different rows, each
+lacking a `length`.
+
+**What a wire is.** Every wire is one of three: `inside` a finished cable, a `core` of a cable in `cables`, or
+`loose`. `Design.wire_classes()` says which, and the bill of materials, the cut lists, the wire ends, the
+checks and the package all go by it (`class` in the rows of `report()["cut_list"]`).
 
 **Terminals by gauge.** Where a housing takes different crimp terminals for different wire, list them:
 
@@ -147,7 +174,8 @@ unless they carry an `id`.
 printed in the drawing's title block, and `meta.notes` (a list) above its standard notes.
 `meta.length_tolerance` (text, such as `+5/-0 mm`) is printed on the drawing and the formboard in
 place of the default, +3 mm or +2 %, whichever is more, and -0. `meta.workmanship` (text, such as
-`IPC/WHMA-A-620 Class 2`) is printed as a note; nothing is assumed where it is absent.
+`IPC/WHMA-A-620 Class 2`) is printed as a note; nothing is assumed where it is absent. The title block says
+"not given" for each of these that is.
 
 Every row of the bill of materials has a `find` number, which the drawing's balloons refer to, and
 `refs`, the connectors, pins, wires, cables, segments, splices or labels it is used for.
@@ -218,6 +246,14 @@ in or out at one (see "Calculations"); no contact is counted there. A reader fro
 `loose_ends` reports `bad-endpoint` for each wire on one and refuses to make anything from the design, so
 the format's number is not raised for it.
 
+Older designs have a connector with one pin where a wire is soldered on, and a housing is then counted for
+it. Nothing in the file tells such a one from a ring terminal, so none is changed by itself:
+`kabelschau.soldered.candidates(doc)` lists the one-pin connectors, with those that speak of solder first and why one
+cannot be a soldered end (it has a part number, it mates a board), and `convert(doc, connectors)` rewrites
+those chosen. Each becomes a node with its id, and each wire on it ends in a loose end there, `finish: soldered`,
+that `goes_to` what the connector's label said; runs, routes and lengths stay. If a confirmation would lapse by
+it, nothing is changed until `accept_loss` is given. In the editor: File > Soldered wire ends.
+
 **Cables.** Wires with the same `cable` are the cores of one multi-core cable, which the top-level
 `cables` list describes: `{id: C1, type: "2-core 26 AWG", shield: true, twisted: true}`. A `cable`
 may instead name a segment: these are loose wires, grouped by the run they were listed with, as a
@@ -232,7 +268,7 @@ never one line of their summed length. Cables with a `part` number are bought by
 the same `maker` and `part` must have the same spec, else `cable-spec-conflict` (error).
 
 **Coverings.** A segment may name what goes over the bundle there: `covering: braid`. The lengths
-are totalled per covering.
+are totalled per covering and part number.
 
 **Allowance.** Top-level `allowance: {per_end_mm: 10, percent: 3}` adds to every wire's length when
 it is cut, and a wire's own `extra_mm` adds to that wire only (a service loop, say):
@@ -248,17 +284,18 @@ it is cut, and a wire's own `extra_mm` adds to that wire only (a service loop, s
 | **Nets** | The groups of pins joined by wires and splices, named after the wires' `signal`. |
 | **Segment load** | Which wires run through each segment. |
 | **Cut list** | One row per wire: ends, colour, gauge, routed length, cut length, route, and the terminal at each end. The drawing and the CSV leave out the wires inside a finished assembly (`report()["prebuilt_wires"]`), which are not cut. |
-| **Wire to cut** | The loose wire by gauge and colour, as the bill of materials buys it: no core of a cable in `cables`, which is cut with its cable (the drawing's CABLES table), and no wire inside a finished assembly. |
+| **Wire to cut** | The loose wire by part number and colour, or by gauge and colour without one, as the bill of materials buys it: no core of a cable in `cables`, which is cut with its cable (the drawing's CABLES table), and no wire inside a finished assembly. |
 | **Wire ends** | `kabelschau ends`: one row per end of a wire made here with its pin, splice or loose end, terminal, seal, strip length, the other wires crimped into the same terminal, what the end is on (`kind`), and the `finish` and `goes_to` of a loose end. Then one row per empty cavity with the `plug` that closes it, where the model names one. |
 | **Bundle diameter** | Per segment, from the wires' and cables' `od_mm` where given, else estimated from the wires' AWG (typical insulated diameters, packed), and the minimum bend radius: the largest `min_bend_mm` given, or 6 diameters for what gives none. The estimates are a rule of thumb, not a measurement. |
 | **Calculations** | `report()["calculations"]` (`calc.py`): resistance, voltage drop and loss of each load, wire mass, and bundle diameters and bend radii, each with its sources and what is missing. In the editor: the Calculations tab. See "Calculations" below. |
 | **Coverings, cables** | The length of each covering, and of each cable (its longest core), to order. |
-| **Bill of materials** | `kabelschau bom`: connectors by model, terminals, seals and cavity plugs, loose wire by gauge and colour and cable by part number, or by type and spec (both as cut), coverings, splices and `parts`. The cores of a described cable are not counted again as loose wire. A finished cable assembly (its ends `prebuilt`, joined by the wires inside it) is one thing to buy, noted with its ends and length; those wires are in no cut list, wire ends table or total. `refs` lists where each row is used. |
+| **Bill of materials** | `kabelschau bom`: connectors by model, terminals, seals and cavity plugs, loose wire and cable by part number, or by gauge and colour and by type and spec without one (both as cut), coverings, splices and `parts`. `missing` says what a row still lacks to be ordered. The cores of a described cable are not counted again as loose wire. A finished cable (`finished: true`; of `finished_cables`, or its ends `prebuilt` and joined by the wires inside it) is one thing to buy, noted with its ends and length; those wires are in no cut list, wire ends table or total. `refs` lists where each row is used. |
 | **Labels** | One row per label with its text filled in, its kind, where it is and its distance. In the editor: the Labels tab and Export > Labels to print (CSV). |
 | **Test table** | `kabelschau testtable`: per net, a continuity check from its first pin to each of its others; every numbered pin without a wire is listed as `open`. `probe` says how a loose end is reached, by hand. Then one `isolated` row per net of several pins: its first pin joins no pin of another net. With the `open` rows that is every check between nets, without a row for every two of them (`report()["isolation"]`). |
 | **Changes** | What a design changes against an earlier one (`changes.py`): wires, pins, parts and everything else that decides what is made, each field before and after, and the checks that are new, gone or to make again. |
 | **System** | One connectivity graph of the boards and the harness (`system.py`; `report()["system"]`): each board pin a harness pin meets, with its net on the board; each harness pin and splice, with the net it is on; each wire, with its route; the nets with every pin and wire in them; each continuity test with the wires it goes through; what joins each two boards; and the network projects the segments are labelled with. The editor's System view draws it. See "The system" below. |
-| **Drawing** | `kabelschau draw` puts all of the above on one sheet, with the layout drawn square and dimensioned. Runs are drawn in proportion where the labels leave room, but the sheet is not to scale. A segment that closes a loop is drawn dashed. |
+| **Drawing** | `kabelschau draw`: all of the above on sheets of A3 or A4, with the layout drawn square and dimensioned. Runs are drawn in proportion where the labels leave room, but the sheets are not to scale. A segment that closes a loop is drawn dashed. See "The drawing" below. |
+| **Missing for a quote** | `report()["missing_for_quote"]` (`quote.py`), and on the drawing's last sheet: what a harness maker needs and the design does not say, `{need, code, where, message, confirmed}`. Lengths, gauges and colours come from the checks, and part numbers, order lengths and open totals from the bill of materials (`missing`); then the terminals of housings whose model names none, open quantities, tolerance, workmanship, part number, revision, and how many to make, which no design says. It stops nothing: whether a design may be made is `release` alone. |
 
 ## Checks
 
@@ -319,6 +356,8 @@ Each child carries `assembly` metadata with a shared `id`, assembly `name`, orig
 and expected `networks`. Keep that metadata when saving edits. Segments without an `id` are given the one
 they have by position in the whole design, so that `via` and labels name the same segment. Repeated splits receive separate
 assembly IDs. The editor detaches duplicates so they cannot silently increase the totals.
+An extra item of `parts` is bought once: it goes with the project of the `network` it names, or, naming none,
+into the first project with the note `for all of <assembly>`.
 
 Summaries use only the child designs. They recalculate routes and allowances within each
 network, then concatenate the cut lists with a leading `network` column. Unknown cut lengths
@@ -339,8 +378,10 @@ Networks with no project are left out.
 
 A design that records the boards its connectors mate is written `kabelschau: 3`: format 2 with two
 more sections. Everything else is as above. A design without them is still written as format 2, so
-an older Kabelschau opens it; a format 3 file it refuses (an unknown version) rather than opening it
-without its boards. Format 2 stays readable.
+an older Kabelschau opens it. A version that does not know a format refuses the file rather than opening it
+without its boards, with one exception: **0.2.0 does not refuse it.** Its editor opens the file without the sections
+it does not know and saves it without them, and its command line only warns. Do not open a file of format 3 or
+later in 0.2.0. Format 2 stays readable.
 
 ```yaml
 kabelschau: 3
@@ -430,8 +471,9 @@ These ask no one: one name written two ways (without KiCad's sheet path, so `/I2
 without case, and without a leading `+`); a ground and a ground (`GND` and `AGND`); supplies whose names
 give the same voltage (`+5V`, `5V0`, `EPS_5V`); a transmit line and a receive line (`TX` or `TXD` with
 `RX` or `RXD`; `MOSI` goes to `MOSI`); and names that differ only by a prefix that names the bus or a
-board of the design (`I2C_SDA` and `SDA`, but not `I2C1_SDA` and `I2C2_SDA`). `VBUS` is not taken to be 5 V:
-name it `VBUS_5V`, or declare its `volts`.
+board of the design (`I2C_SDA` and `SDA`, but not `I2C1_SDA` and `I2C2_SDA`), or name the bus or its number
+after the line (`SDA_I2C7`, `SCLK_7`). `CAN_H` and `CAN_L` are written `CAN_P` and `CAN_N` as well. `VBUS` is
+not taken to be 5 V: name it `VBUS_5V`, or declare its `volts`.
 
 Names are hints, but what is declared about the pins (see
 [Electrical rules](#electrical-rules-what-each-pin-is-declared-as)) lifts a conflict of theirs only where
@@ -525,10 +567,10 @@ and refuses `cannot-confirm`, `no-such-finding` and `bad-confirmation`.
 ### Ready to be made
 
 A design may be made when it has no error of its own (the checks above), no finding of a rule that
-blocks (`power-conflict`, `dnp-wired`, and the electrical rules marked block below), and no finding of
+blocks (`power-conflict`, `dnp-wired`, `finished-short`, and the electrical rules marked block below), and no finding of
 a rule for review (`net-mismatch`, `signal-conflict`, `dnp-conflict`, `pin-type-changed`,
 `mating-unverified`, `unbound-pin`, `domain-mismatch`, `declared-vs-board`,
-`no-pull-up`, `pull-up-conflict`, `logic-high`, `logic-low`, `bend-estimate`, and what is still to be given,
+`no-pull-up`, `pull-up-conflict`, `logic-high`, `logic-low`, `bend-estimate`, `finished-length`, `incomplete-finished`, and what is still to be given,
 `no-length` and `incomplete-wire`, see [Ready to build](#ready-to-build)) left unconfirmed. The MOVE-IIIa
 example is such a design: three of its runs have no length and eight coax wires no gauge or colour, so
 it gives no cut list until they are given or confirmed. A net with not enough data does not stop it:
@@ -542,14 +584,14 @@ be confirmed); confirm or fix W2 (net-mismatch)." Refused, nothing is written:
 | --- | --- |
 | `cutlist`, `bom`, `testtable`, `ends`; Export > Cut list, Bill of materials, Wire ends, Labels to print, Continuity test table | refused (exit 1) |
 | `summary -o`; the assembly's Combined CSV | refused while any project may not be made |
-| `draw`; Export > Manufacturing drawing, Print | `draw` refuses unless given `--draft`; the editor saves a draft (`…-drawing-draft.svg`). A draft is stamped NOT FOR MANUFACTURE with what stands in the way (`2 TO FIX, 1 TO CONFIRM`), and its notes say what to do |
+| `draw`; Export > Drawing sheets, Manufacturing drawing, Print | `draw` refuses unless given `--draft`; the editor saves a draft (`…-drawing-draft.svg`, `…-drawing-A4-draft.zip`). Every sheet of a draft is stamped NOT FOR MANUFACTURE with what stands in the way (`2 TO FIX, 1 TO CONFIRM`), and its notes say what to do |
 | Export > Formboard | a draft (`…-formboard-A4-draft.zip`), every sheet stamped |
 | Export > Manufacturing package | a draft (`…-package-draft.zip`): see below |
 | The design itself (Save, Save all, the YAML) | always saved, with its confirmations |
 | A WireViz copy | refused while the design has errors, a `power-conflict` among them |
 
 **The manufacturing package** is one ZIP made from one checked copy of the design: `Formboard.pdf` (1:1 on A4
-or A3), `Drawing.pdf`, `ICD.pdf` (every pin of every connector with its net, wire, far end and terminal),
+or A3), `Drawing.pdf` (its sheets on A3 or A4, and each as an SVG file too if asked), `ICD.pdf` (every pin of every connector with its net, wire, far end and terminal),
 `Changes.pdf` when an earlier design is given, `BOM.xlsx`, `Cutlist.csv`, `Cables.csv` (each cable to
 cut, once), `Termination.csv` (the wire ends),
 `Labels.csv`, `Continuity.csv` (the test table), `Source.yaml` and `manifest.json` with the SHA-256 of each.
@@ -594,8 +636,8 @@ three is another, it is void: `review-void` (warning) says which, and it has to 
 - `fingerprint` is of everything in the design that decides what is made: its wires, ends, terminals, the
   models its connectors use, lengths, boards and what was read from them, mates, labels, loads, name and
   title block, and every field Kabelschau does not know. Left out are where things are drawn (`pos`, `rot`,
-  `exit`, `flip`, `fold`, a model's pictures, `system_view`), the models no connector uses, the format's
-  number, and `confirmations`, `review` and `parent` themselves. Moving a part voids nothing.
+  `exit`, `flip`, `fold`, a model's pictures, `system_view`), how far building is (a segment's `status`), the
+  models no connector uses, the format's number, and `confirmations`, `review` and `parent` themselves. Moving a part voids nothing.
 - `rules` is of the code that checks a design and works out its tables, so it is another id whenever a
   rule is added, taken away or changed. A newer Kabelschau may ask for a review again for a change that
   judges nothing.
@@ -628,6 +670,28 @@ From Python: `kabelschau.revision.review(doc, by, why, date)` and `new_revision(
 A split into network projects keeps each binding with its connector and each device with the
 interfaces bound in that project; a device bound in none stays in every project. A WireViz copy
 leaves devices and bindings out, and says so (`not-written`).
+
+### The drawing
+
+`kabelschau draw design.yaml --sheets FOLDER [--paper A4]` and Export > Drawing sheets write an SVG file for each
+sheet (the editor one PDF of them as well); `-o` and Export > Manufacturing drawing write all of them in one SVG, one
+below the other. In code: `kabelschau.drawing.sheets(design, date, paper, releases)`, a list of `{sheet, of, network, svg}`,
+and `draw(...)` with the same arguments.
+
+- A sheet is landscape A3 (the default) or A4, with a border, a title block (name, part number, revision, date, author, length
+  tolerance, workmanship, sheet n of m) and no text smaller than 2.5 mm (7 pt). Print it at 100 %.
+- A design whose segments name a `network` has a set of sheets for each, then one for what is bought for all of them.
+- A set starts with its layout, separate runs side by side. What is too large for a sheet is cut at a node, and both
+  parts say on which sheet the other is. A connector names the sheet of its pin table, and that the sheet of its layout.
+- A table goes on in the next column and on the next sheet under the same headings, and says where it comes from and
+  goes. The bill of materials names the sheets each number in a circle is on, and the cut list the FIND number of each wire.
+- A cable bought ready-made has one number, at each of its ends. The pin table of a connector on it has the cable's part number,
+  not the housing's, and no row of cavities.
+- A text too long for its place ends in "…" there and is a note in full.
+- REVISIONS has what is recorded and nothing else: this revision and its state, with its review while that holds, and
+  the release it was made from (`parent`). With the `releases` kept in the editor it also has their dates, who
+  released them and why, and what each was made from.
+- MISSING FOR A QUOTE is last (see "What is derived").
 
 ### The system
 
@@ -685,8 +749,10 @@ tests and everything made are the harness's alone. Only the electrical rules go 
 
 `system_view` is where the editor's System view draws each board and each connector that mates no
 board, in its own units. It is layout, like a connector's `pos`: moving a box changes nothing else, and
-a design without it is drawn in a default arrangement. A split keeps with each project the places of
-its own boards and connectors; a WireViz copy leaves it out.
+a design without it is drawn in a default arrangement. With several system networks the view frames
+the boxes of each, and closes a network to one box; which are closed is not kept, and the boxes of a
+closed one get no place here. A split keeps with each project the places of its own boards and
+connectors; a WireViz copy leaves it out.
 
 ```yaml
 system_view:
@@ -804,7 +870,7 @@ resistor, a level shifter, a regulator) is not known.
 A design is written `kabelschau: 4` when it says something an older Kabelschau would read past
 without a word, losing what it means: today, the ends of a cable's shield, the names a style gives
 its pins, and connectors mated with no wire (`mates`). Everything else is as in format 3. A design without them is still written as format 2 or 3,
-so an older Kabelschau opens it; a format 4 file it refuses (an unknown version). Formats 2 and 3 stay
+so an older Kabelschau opens it; a format 4 file it refuses (an unknown version; 0.2.0 does not, see format 3). Formats 2 and 3 stay
 readable, and a file opened in one of them is saved in it again unless something of format 4 is
 added. A file that has either under an older number opens with the warning `format-version`, and is
 saved as 4. `confirmations`, `review`, `parent`, `system_view` and a board connector's `dnp` do not make a design format
@@ -812,6 +878,10 @@ saved as 4. `confirmations`, `review`, `parent`, `system_view` and a board conne
 finding again, without `system_view` it lays the boxes out itself, and without `dnp` it takes each
 board connector as fitted, as it did before `dnp` was read. Nor do `loads` and the figures under
 "Calculations", which change no wire, pin or net.
+
+**Format 5** is a design with `finished_cables`: an older Kabelschau would cut and crimp the wires of a cable
+that is bought, and buy its connectors. The part numbers of wires and coverings and the `network` of an extra
+item do not raise the number: without them the same is made, and the bill of materials says less.
 
 ### The ends of a cable's shield
 
@@ -956,6 +1026,26 @@ not a number from 0; `load-path` (warning), a load whose pins no wires join. `be
 be confirmed), a segment bent tighter than a given `min_bend_mm` allows; `bend-estimate` (for review,
 can be confirmed), one bent tighter than the estimate for what gives none. Both count in "Ready to be made".
 
+## How far building is
+
+A segment may say how far building it is, in `status`: `not-started`, `arrived`, `to-crimp`,
+`crimped-1side`, `crimped` or `installed`, in that order, as the cable list has them. `convert` carries
+them over. Any other word is kept, shown and counted as written, without a finding; a segment without
+one is counted as not given, not as not started.
+
+```yaml
+topology:
+  segments:
+    - {id: K01, between: [J1, J2], length_mm: 130, network: CDH, status: crimped}
+```
+
+It is what has been done, not what is to be made. So it is in no check, `Design.release()` is the same
+with any status, and it is left out of the fingerprint: a review stays valid while the harness is built.
+`Design.report()["build"]` (`progress.py`) has the status of each segment and the counts of each network;
+a split keeps them, and the assembly summary counts each project. `kabelschau check` and `summary` print
+the counts where a segment has a status. In the editor, the **Build** tab at the bottom shows, filters
+and sets them, for one segment or all that are ticked. A run copied on the canvas starts without one.
+
 ## Not in the format yet
 
 - How a current divides between wires that run side by side (see "Calculations").
@@ -963,11 +1053,8 @@ can be confirmed), one bent tighter than the estimate for what gives none. Both 
 - Connector pictures at any angle other than quarter turns.
 - What a soldered end is soldered to, as something the design knows (a pad of a board, say). `goes_to` holds
   it in words. The MOVE-IIIa example still writes its six soldered ends as one-pin connectors, which the bill
-  of materials counts; each can be a loose end instead (`tests/test_loose_ends.py` does it).
-- The length variant of a finished cable assembly as an order code of its own. The bill of materials
-  counts the assembly once and notes its length.
-- Build progress per cable. The MOVE-IIIa design keeps the cable list's `status` on each segment as
-  a key of its own, which the editor keeps but does not show.
+  of materials counts; File > Soldered wire ends makes them loose ends.
+- The part number of a finished cable worked out from its length: it is given with `part`, whole.
 
 ## Ready to build
 

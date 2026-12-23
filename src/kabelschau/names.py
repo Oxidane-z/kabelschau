@@ -6,6 +6,7 @@ imports none of them.
     alike(a, b, places)        two signal names of what is ordinarily one net: I2C_SDA and SDA, TX and RX
     direction(name)            ``TX`` or ``RX``, for a name of a transmit or a receive line
     known(name)                whether a name says what its net is at all
+    fitting(a, b)              which nets of two connectors belong together by rules, though not named the same
 
 A name is read word by word (``EPS_5V``, ``VBAT-RTN``, ``+3.3V``), from the usual ones only. A return is
 a ground whatever supply it is named after (``BAT-``, ``GND_5V``). A supply's name beside a word that
@@ -171,6 +172,7 @@ _BUS_KIND = {"USART": "UART", "LPUART": "UART", "SERIAL": "UART", "FDCAN": "CAN"
 _LINE = re.compile(r"(TXD?|RXD?|SDA|SCL|SCK|SCLK|MOSI|MISO|SDI|SDO|CS|NSS|CLK|CTS|RTS)([PN]?)(\d*)")
 _SAME = {"TXD": "TX", "RXD": "RX", "SCLK": "SCK", "POS": "P", "NEG": "N"}
 _OTHER_END = {"TX": "RX", "RX": "TX"}
+_CAN_SIDE = {"H": "P", "L": "N", "P": "P", "N": "N"}         # CAN_H is written CAN_P as well
 
 
 def _signal(name: str, places=()) -> dict:
@@ -186,19 +188,33 @@ def _signal(name: str, places=()) -> dict:
         m = _BUS.fullmatch(words.pop(0))
         if m:
             bus, number = _BUS_KIND.get(m.group(1), m.group(1)), m.group(2) or number
-    at = next((i for i, w in enumerate(words) if _LINE.fullmatch(w)), len(words))
-    head, line = words[:at], [_SAME.get(w, w) for w in words[at:]]
-    if line:
-        what, polarity, n = _LINE.fullmatch(words[at]).groups()
-        line[:1] = [_SAME.get(what, what)] + ([polarity] if polarity else [])
+    at = next((i for i, w in enumerate(words) if _LINE.fullmatch(w) or (bus == "CAN" and w in _CAN_SIDE)), len(words))
+    head, line = words[:at], []
+    if at < len(words):
+        what, polarity, n = _LINE.fullmatch(words[at]).groups() if _LINE.fullmatch(words[at]) else (_CAN_SIDE[words[at]], "", "")
+        line = [_SAME.get(what, what)] + ([polarity] if polarity else [])
         number = number or n or next((w for w in head if w.isdigit()), "")
         head = [w for w in head if w != number]
+        for w in words[at + 1:]:                                 # SDA_I2C7, SCLK_7 and SDA_EXT_7 name the bus after the line
+            m = _BUS.fullmatch(w)
+            if m and not bus:
+                bus, number = _BUS_KIND.get(m.group(1), m.group(1)), number or m.group(2)
+            elif w.isdigit() and not number:
+                number = w
+            elif w.isdigit() or w == "EXT":
+                head.append(w)
+            else:
+                line.append(_SAME.get(w, w))
     return {"bus": bus, "number": number, "head": tuple(_SAME.get(w, w) for w in head), "line": tuple(line)}
 
 
 def direction(name: str) -> str:
     """``TX`` or ``RX`` for a name of a transmit or a receive line (``UART_TX``, ``RXD``, ``TX+``), else ""."""
-    line = _signal(name)["line"]
+    return _sends(_signal(name))
+
+
+def _sends(signal: dict) -> str:
+    line = signal["line"]
     return line[0] if line[:1] in (("TX",), ("RX",)) and set(line[1:]) <= {"P", "N"} else ""
 
 
@@ -207,15 +223,21 @@ def alike(a: str, b: str, places=()) -> bool:
     prefix that names the bus or the board (``I2C_SDA`` and ``SDA``; ``places`` are the words the boards
     are named with), or one is the transmit line of the other's receive line. Two buses, or two numbers of
     one, are not: ``I2C1_SDA`` and ``I2C2_SDA``."""
-    x, y = _signal(a, places), _signal(b, places)
+    return bool(_joined(_signal(a, places), _signal(b, places)))
+
+
+def _joined(x: dict, y: dict) -> str:
+    """How two signals, as :func:`_signal` takes them apart, are ordinarily one net: ``same`` line, ``crossed``
+    (one transmits what the other receives), or ""."""
     if any(x[k] and y[k] and x[k] != y[k] for k in ("bus", "number")):
-        return False
+        return ""
     if not x["line"] or not y["line"]:
-        return x["head"] == y["head"] and x["line"] == y["line"]
+        return "same" if x["head"] == y["head"] and x["line"] == y["line"] else ""
     if x["head"] and y["head"] and x["head"] != y["head"]:      # one may name what it is on: FLASH_CS and CS
-        return False
-    crossed = direction(a) and direction(b) and (_OTHER_END[x["line"][0]],) + x["line"][1:]
-    return y["line"] in (x["line"], crossed)
+        return ""
+    if x["line"] == y["line"]:
+        return "same"
+    return "crossed" if _sends(x) and _sends(y) and y["line"] == (_OTHER_END[x["line"][0]],) + x["line"][1:] else ""
 
 
 def known(name: str) -> bool:
@@ -228,6 +250,120 @@ def places(design) -> set:
     """The words the boards of a design are named with, which a signal's name may start with."""
     return {w for did, d in design.devices.items() for text in (did, d.get("name")) for w in _words(str(text or ""))
             if len(w) > 1 and not known(w)}
+
+
+# ---- nets of different names that one wire may join ---------------------------------------------------
+
+_CROSSES = {"", "UART", "RS232", "RS422", "RS485"}           # where one board's transmit line is the other's receive line
+_BUS_OF = {**dict.fromkeys(("SDA", "SCL"), {"I2C", "SMBUS", "PMBUS"}),                       # the bus a line means where none is named
+           **dict.fromkeys(("SCK", "MOSI", "MISO", "SDI", "SDO"), {"SPI", "QSPI"}), **dict.fromkeys(("CS", "NSS", "CLK"), set())}
+_ELSEWHERE = re.compile(r"(M?PCIE?|HDMI|MIPI|CSI|DSI|SATA|SDIO|MMC|EMMC|LVDS|R?G?MII|MDIO|DDR\dL?|SODIMM|SMB)\d*")   # buses _BUS has no lines of
+
+
+def _plain(name: str) -> tuple:
+    """A name's words as one way of writing them: ``+3.3V`` and ``3V3``, ``CANH`` and ``CAN-H``. A name with an
+    overbar says so: a line that acts when low is not the one that acts when high."""
+    out = ["~"] if "~{" in name else []
+    for w in _words(base(name)):
+        v, m = _voltage(w), re.fullmatch(r"((?:FD)?CAN\d*)([HL])", w)
+        out += [_volts_text(v)] if v is not None else m.groups() if m else [{"POS": "P", "NEG": "N"}.get(w, w.lstrip("+"))]
+    return tuple(out)
+
+
+def _shared(nets: list) -> set:
+    """The words every signal of a connector has: they say where it goes, not which signal is which. None where
+    it has fewer than three, and never the name of a bus or a line, or a number."""
+    signals = [set(_words(base(n["name"]))) for n in nets if n["role"] == "other"]
+    return {w for w in set.intersection(*signals) if not (_BUS.fullmatch(w) or _LINE.fullmatch(w) or w.isdigit())} \
+        if len(signals) > 2 else set()
+
+
+def _fit(x: dict, y: dict) -> str:
+    """Why the nets ``x`` and ``y`` of two connectors, neither named as the other, may be one net, or ""."""
+    if x["role"] != y["role"] or x["role"] == "unknown":
+        return ""
+    if x["role"] == "ground":
+        return "both are named like a ground"
+    if x["role"] == "supply":
+        return "both are named like a %s supply" % _volts_text(x["volts"]) if x["volts"] is not None and x["volts"] == y["volts"] \
+            else "the same words, written another way" if x["plain"] == y["plain"] else ""
+    if ("~{" in x["name"]) != ("~{" in y["name"]):
+        return ""
+    for p, q, less, other in ((x["signal"], y["signal"], [], {}), (x["less"], y["signal"], x["shared"], y["signal"]),
+                              (x["signal"], y["less"], y["shared"], x["signal"])):
+        if not p or not q or not _one_thing(p, q, less, other):
+            continue
+        way, but = _joined(p, q), " (without %s, which every signal of its connector has)" % " ".join(less) if less else ""
+        if way == "crossed" and {p["bus"], q["bus"]} <= _CROSSES and not (x.get("wire") or y.get("wire")):
+            return "one transmits what the other receives, if each board names its own side" + but
+        if way == "same" and not (_sends(p) and _sends(q)):
+            return ("the same words, written another way" if x["plain"] == y["plain"] else "the same signal" + (
+                but or ", one with the name of its bus or of what it is on"))
+    return ""
+
+
+def _one_thing(p: dict, q: dict, less: list, other: dict) -> bool:
+    """Whether nothing in two signals says that they are of two devices or two buses, where :func:`_joined` lets a
+    word on one side only pass. A finding about a wire that is there may let it pass; a proposal should not.
+    ``less`` are the words left out of the one, ``other`` is the other."""
+    if less:                                                  # FLASH_CS and CS_MOTOR, MISO_7 and MISO_CAM9, HDMI_RESET and JTAG_RESET
+        numbers = {n for w in less for n in re.findall(r"\d+", w)}
+        if p["head"] != q["head"] or (numbers and other["number"] and other["number"] not in numbers) or (
+                other["bus"] and any(_ELSEWHERE.fullmatch(w) for w in less)):
+            return False
+    if {w for w in p["head"] if _ELSEWHERE.fullmatch(w)} != {w for w in q["head"] if _ELSEWHERE.fullmatch(w)}:
+        return False                                          # LVDS_TX_P and RS485_RX_P
+    if bool(p["bus"]) != bool(q["bus"]) and p["line"] and p["line"][0] in _BUS_OF:
+        named, plain = (p, q) if p["bus"] else (q, p)         # I2S_SCK and SCLK; CAM_CLK and SPI7_CLK, though CLK may be SPI7_CLK
+        return named["bus"] in _BUS_OF[p["line"][0]] or (not _BUS_OF[p["line"][0]] and not plain["head"])
+    return True
+
+
+def fitting(a: list, b: list) -> tuple:
+    """``(pairs, unclear)``: which nets of two connectors belong together though they are not named the same.
+    ``a`` and ``b`` list the nets of each, ``{name, role, volts}`` (as :func:`net_role` reads them), with
+    ``settled`` where the other connector has a net of that name, and ``wire`` where the name is a wire's and
+    not a board's, which does not say whose side it is named from.
+
+    ``pairs``: ``[(place in a, place in b, why)]``, only where each is the only one of its connector that fits
+    the other, the settled ones counted. ``unclear``: ``[([places in a], [places in b], why)]``, nets that fit
+    each other in more than one way. Nothing is chosen between those.
+    """
+    for nets in (a, b):
+        shared = _shared(nets)
+        for n in nets:
+            words = _words(base(n["name"]))
+            left = [w for w in words if w not in shared] if shared and n["role"] == "other" else []
+            n.update(plain=_plain(n["name"]), signal=_signal(n["name"]), less=_signal("_".join(left)) if left else None,
+                     shared=[w for w in words if w in shared])
+    fits = {(i, j): why for i, x in enumerate(a) for j, y in enumerate(b) for why in [_fit(x, y)] if why}
+    # names that differ only in how they are written come before the others: 5V0 is 5V rather than 5V_SW
+    alone: dict = {}
+    for i, j in fits:
+        if a[i]["plain"] == b[j]["plain"]:
+            alone.setdefault(("a", i), []).append(j)
+            alone.setdefault(("b", j), []).append(i)
+    written = {(i, j) for i, j in fits if a[i]["plain"] == b[j]["plain"] and len(alone["a", i]) == len(alone["b", j]) == 1
+               and not a[i].get("settled") and not b[j].get("settled")}
+    done = [{i for i, _ in written} | {i for i, n in enumerate(a) if n.get("settled")},
+            {j for _, j in written} | {j for j, n in enumerate(b) if n.get("settled")}]
+    ways = [{}, {}]
+    for i, j in fits:
+        ways[0].setdefault(i, []).append(j)
+        ways[1].setdefault(j, []).append(i)
+    pairs, open_ = [(i, j, fits[i, j]) for i, j in written], []
+    for i, j in fits:
+        if i not in done[0] and j not in done[1]:
+            if len(ways[0][i]) == len(ways[1][j]) == 1:
+                pairs.append((i, j, fits[i, j]))
+            else:
+                open_.append((i, j))
+    unclear: list = []
+    for i, j in open_:                                       # those that hang together are one question
+        mine = [u for u in unclear if i in u[0] or j in u[1]]
+        unclear = [u for u in unclear if u not in mine]
+        unclear.append((sorted({i}.union(*(u[0] for u in mine))), sorted({j}.union(*(u[1] for u in mine))), fits[i, j]))
+    return sorted(pairs), sorted(unclear)
 
 
 # ---- what every finding is made with -----------------------------------------------------------------

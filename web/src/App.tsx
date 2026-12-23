@@ -11,11 +11,14 @@ import { Canvas, type Target, type Tool, type View } from './Canvas'
 import { Bottom, Inspector } from './Panels'
 import { Library } from './Library'
 import { Review } from './Review'
+import { SolderedEnds } from './SolderedEnds'
+import { mayBeSoldered } from './bought'
 import { type Detection, detectText, isCompound } from './fileFormat'
-import { type EngineIssue, ImportReport, type ImportRow, type WirevizExport, type WirevizImport, WirevizCopy, issueText } from './ImportReport'
+import { type EngineIssue, ImportReport, type ImportRow, type WirevizExport, type WirevizImport, WirevizCopy, altiumRow, issueText } from './ImportReport'
 import { type Board, BoardHarness, type BoardRead } from './BoardHarness'
 import { UpdateFromBoards } from './UpdateFromBoards'
 import { AddBoard } from './AddBoard'
+import { ImportPinTable } from './ImportPinTable'
 import { SystemView } from './SystemView'
 import { ReviewRelease } from './ReviewRelease'
 import { type Difference, type ReleaseInfo, Taken, designOf, infoOf, keep, keptPackage, makeRelease, standing, useReleases } from './releases'
@@ -31,7 +34,8 @@ import {
 } from './doc'
 import { type Paper, formboard } from './formboard'
 import { placeOf } from './loose'
-import { MANIFEST, freeze, makePackage, sha256, verifyPackage } from './package'
+import { MANIFEST, type PackageOptions, freeze, makePackage, sha256, verifyPackage } from './package'
+import { STAMP, drawingFiles, isDraft, printPage } from './drawingSheets'
 import { type Checked, MakePackage, PackageCheck } from './PackageDialog'
 import { TABLES, type Table, csv, csvText } from './tables'
 import { draftWords, refusal } from './release'
@@ -109,7 +113,7 @@ export function App() {
   const [releasing, setReleasing] = useState(false)                    // the Review and release dialog
   const [trouble, setTrouble] = useState('')                           // a release this browser could not keep
   const { doc } = store
-  const engine = useEngine(doc)
+  const engine = useEngine(doc, store.save)
   const [trueLength, setTrueLength] = useState(false)
   const canScale = doc.topology.segments.some(measured)
   const preview = useMemo(() => trueLength && canScale ? lengthPreview(doc, engine.report?.segment_load) : null,
@@ -117,10 +121,12 @@ export function App() {
   const displayed = preview?.doc ?? doc
   const [summary, setSummary] = useState<Summary | null>(null)
   const [review, setReview] = useState(false)
+  const [soldering, setSoldering] = useState(false)                    // one-pin connectors to make soldered wire ends of
   const [imported, setImported] = useState<ImportRow[] | null>(null)   // chosen files, shown before any is opened
   const [planning, setPlanning] = useState<Board[] | null>(null)       // boards to plan a harness between
   const [updating, setUpdating] = useState<Board[] | null>(null)       // revised boards to compare with the design
   const [adding, setAdding] = useState<Board[] | null>(null)           // boards to add a connector of to the design
+  const [pinTable, setPinTable] = useState<string | null>(null)        // importing one: the connector it is of, '' for several
   const fixes = useMemo(() => (engine.stale || viewing ? [] : routeFixes(doc, engine.report)), [doc, engine.report, engine.stale, viewing])
   const [busy, setBusy] = useState('')
   // a WireViz copy of the design, written and waiting to be saved
@@ -318,6 +324,7 @@ export function App() {
     return () => resize.disconnect()
   }, [])
   const previousView = useRef<View | null>(null)
+  const systemKeys = useRef<((key: string) => boolean) | null>(null)      // the System view's own zoom keys, while it is open
   useLayoutEffect(() => {
     if (preview && !previousView.current) previousView.current = view
     if (!preview && previousView.current) {
@@ -474,10 +481,12 @@ export function App() {
       if (busy) return
       if (summary) { if (e.key === 'Escape') setSummary(null); return }
       if (review) { if (e.key === 'Escape') setReview(false); return }
+      if (soldering) { if (e.key === 'Escape') setSoldering(false); return }
       if (imported) { if (e.key === 'Escape') setImported(null); return }
       if (planning) { if (e.key === 'Escape') setPlanning(null); return }
       if (updating) { if (e.key === 'Escape') setUpdating(null); return }
       if (adding) { if (e.key === 'Escape') setAdding(null); return }
+      if (pinTable != null) { if (e.key === 'Escape') setPinTable(null); return }
       if (releasing) { if (e.key === 'Escape') setReleasing(false); return }
       if (wirevizCopy) { if (e.key === 'Escape') setWirevizCopy(null); return }
       if (checked) { if (e.key === 'Escape') setChecked(null); return }
@@ -490,7 +499,7 @@ export function App() {
       const mod = e.ctrlKey || e.metaKey, key = e.key.toLowerCase()
       if (typing && !(mod && ['s', 'o'].includes(key))) return
       // the System view: the canvas's own keys do nothing there, so nothing unseen is moved or deleted
-      if (mode === 'system' && !(mod && ['z', 'y', 's', 'o'].includes(key)) && e.key !== '?') { if (e.key === 'Escape') setFocus(null); return }
+      if (mode === 'system' && !(mod && ['z', 'y', 's', 'o'].includes(key)) && e.key !== '?') { if (e.key === 'Escape') setFocus(null); else if (systemKeys.current?.(mod ? `mod+${key}` : key)) e.preventDefault(); return }
       if (preview && key === 'escape') { setTrueLength(false); return }
       if (preview && e.key.startsWith('Arrow')) return
       if (mod && key === 'z') { e.preventDefault(); e.shiftKey ? store.redo() : store.undo() }
@@ -560,9 +569,9 @@ export function App() {
 
   /** A WireViz file is read by the engine, with PyYAML as WireViz reads it, into a design and what
    *  was left out or refused. Nothing in the file is fetched or run. */
-  const importWireviz = async (text: string, fileName: string): Promise<Pick<ImportRow, 'doc' | 'wireviz'>> => {
+  const importWireviz = async (text: string, fileName: string): Promise<Pick<ImportRow, 'doc' | 'imported'>> => {
     const result = await engine.task<WirevizImport>('import-wireviz', { text, name: fileName.replace(/\.ya?ml$/i, '') })
-    return { wireviz: result, ...(result.document ? { doc: normalize(result.document) } : {}) }
+    return { imported: result, ...(result.document ? { doc: normalize(result.document) } : {}) }
   }
 
   /** A manufacturing package, or null if these files are not one: a ZIP, or every file of one unpacked. */
@@ -588,8 +597,8 @@ export function App() {
   }
 
   /** Each file is recognised by its content first. One design that can be opened opens at once;
-   *  anything else, and every WireViz file, is listed file by file with what it holds, and nothing
-   *  is opened until that list is confirmed. */
+   *  anything else, and every WireViz file and Altium wiring diagram, is listed file by file with what it
+   *  holds, and nothing is opened until that list is confirmed. */
   const onImport = async (files: File[]) => {
     const rows: ImportRow[] = []
     setBusy('Opening designs…')
@@ -603,9 +612,8 @@ export function App() {
         let row: ImportRow, text = ''
         try {
           const bytes = new Uint8Array(await f.arrayBuffer())
-          if (isCompound(bytes)) {                                    // not text: the engine says which Altium document, and reads a board
-            const { detection, ...board } = await engine.task<BoardRead & { detection: Detection }>('kicad', { action: 'read', name: f.name }, bytes)
-            rows.push({ name: f.name, detection, ...(detection.status === 'supported' ? { board } : {}) })
+          if (isCompound(bytes)) {                                    // not text: the engine says which Altium document, and reads it
+            rows.push(altiumRow(f.name, await engine.task('kicad', { action: 'read', name: f.name }, bytes)))
             continue
           }
           text = new TextDecoder().decode(bytes)
@@ -625,7 +633,7 @@ export function App() {
         rows.push(row)
       }
     } finally { setBusy('') }
-    if (rows.length === 1 && rows[0].doc && rows[0].detection.format !== 'wireviz') openDocs([rows[0].doc])
+    if (rows.length === 1 && rows[0].doc && !rows[0].imported) openDocs([rows[0].doc])
     else if (rows.length) setImported(rows)
   }
 
@@ -682,12 +690,12 @@ export function App() {
     setPacking(true)
   }
   /** The whole package as one file, or why there is none. */
-  const savePackage = async (paper: Paper, previous: File | null): Promise<string> => {
+  const savePackage = async (options: PackageOptions, previous: File | null): Promise<string> => {
     try {
       if (!engine.report || engine.stale) return 'the wiring is still being checked. Try again when the check finishes.'
       setBusy('Making the package…')
       const frozen = freeze(doc, engine.report)                // what follows takes time, and an edit must not reach it
-      const made = await makePackage(frozen, engine, { paper, previous: previous ? await earlier(previous) : undefined })
+      const made = await makePackage(frozen, engine, { ...options, releases: releases.list, previous: previous ? await earlier(previous) : undefined })
       download(`${made.stem}.zip`, made.zip, 'application/zip')
       setPacking(false)
       say(`${made.formal ? 'Package' : 'A draft, not for manufacture'}: ${made.files.length} files and their checksums in ${made.stem}.zip.`
@@ -731,18 +739,29 @@ export function App() {
     }
   }
 
-  // The manufacturing drawing: saved as an SVG file, or opened in a new tab to print (or save as PDF).
+  /** The manufacturing drawing on sheets of paper: an SVG file for each, and one PDF of them all, as a ZIP. */
+  const exportDrawing = (paper: Paper) => attempt('Drawing the sheets…', async () => {
+    if (engine.state !== 'ready') return say(engine.state === 'failed' ? 'The drawing needs the checking engine, which could not start.' : 'The engine is still starting; try again in a moment.')
+    const from = structuredClone(doc), got = await engine.sheets(from, { paper, releases: releases.list })
+    const made = await drawingFiles(from, got, paper)
+    download(`${made.stem}.zip`, zip(made.files), 'application/zip')
+    say([`Drawing: ${got.length} ${paper} sheet${got.length === 1 ? '' : 's'}, each as an SVG file, and one PDF of them all. Not to scale: build from the dimensions.`,
+      made.missing.length ? `The PDF prints the codes of letters it could not draw: ${made.missing.join(', ')}.` : '',
+      made.draft ? 'A draft: every sheet is stamped NOT FOR MANUFACTURE. See Problems for what stands in the way.' : ''].filter(Boolean).join(' '))
+  })
+
+  // The manufacturing drawing: saved as one SVG file, or its sheets opened in a new tab to print (or save as PDF).
   const drawing = async (print: boolean) => {
     if (engine.state !== 'ready') return say(engine.state === 'failed' ? 'The drawing needs the checking engine, which could not start.' : 'The engine is still starting; try again in a moment.')
     const tab = print ? window.open('', '_blank') : null      // opened now, while the click still allows it
     try {
-      const svg = await engine.draw(doc)
+      const sheets = print ? await engine.sheets(doc, { paper: 'A4', releases: releases.list }) : [], svg = print ? '' : await engine.draw(doc, { releases: releases.list })
       // the engine stamps a design that may not be made; such a drawing is a draft, and named so
-      const draft = svg.includes('NOT FOR MANUFACTURE')
+      const draft = print ? isDraft(sheets) : svg.includes(STAMP)
       if (draft) say('A draft: the drawing is stamped NOT FOR MANUFACTURE. See Problems for what stands in the way.')
       if (!print) return download(`${projectStem(doc)}-drawing${draft ? '-draft' : ''}.svg`, svg, 'image/svg+xml')
       if (!tab) return say('The browser blocked the print window. Allow pop-ups for this page, or save the SVG instead.')
-      tab.document.write(`<!doctype html><title>${doc.name.replace(/[<&]/g, '')}</title><style>@page{margin:8mm}body{margin:0}svg{width:100%;height:auto}</style>${svg}`)
+      tab.document.write(printPage(doc, sheets, 'A4'))
       tab.document.close()
       tab.focus()
       tab.print()
@@ -772,7 +791,7 @@ export function App() {
   }
   const releaseIt = () => attempt('Making the release…', async () => {
     const previous = await parentOf()
-    const { info, zip: data } = await makeRelease(doc, d => engine.task<Report>('report', bare(d)), f => makePackage(f, engine, { previous }))
+    const { info, zip: data } = await makeRelease(doc, d => engine.task<Report>('report', bare(d)), f => makePackage(f, engine, { previous, releases: releases.list }))
     try { await keep(info, data); setTrouble('') } catch (e) {
       if (e instanceof Taken) { await releases.reload(); throw e }
       setTrouble(`This browser could not keep revision ${info.revision} of ${info.name}: ${(e as Error).message}. The package just downloaded, `
@@ -823,8 +842,7 @@ export function App() {
 
   const blank = doc.connectors.length + doc.topology.nodes.length === 0
   const scaleMark = preview ? 10 ** Math.floor(Math.log10(140 / (preview.scale * view.k))) : 1
-  const hint = mode === 'system' ? 'Drag a box to lay out the system · pick a network, net or board to find its wires · Ctrl-click adds'
-    : preview ? 'Preview only. Press Esc to return to the original layout.'
+  const hint = preview ? 'Preview only. Press Esc to return to the original layout.'
     : multi.length > 1 ? `${multi.length} selected · drag to move together · arrows nudge · right-click to line up`
     : sel?.kind === 'connector' ? 'Drag ⊕ to run the harness from here · drag a pin onto another pin to wire · R turns it'
     : sel?.kind === 'node' ? 'Drag ⊕ to run another segment from this node'
@@ -873,12 +891,14 @@ export function App() {
         <Menu label="File" icon="file" title="New, open, save" items={[
           { label: 'New harness', run: newHarness },
           { label: 'Open…', keys: 'Ctrl+O', run: () => file.current?.click() },
+          ...(doc.connectors.length && !viewing ? [{ label: 'Import a pin table (CSV)…', run: () => setPinTable(sel?.kind === 'connector' ? sel.id : sel?.kind === 'pin' ? pinConnector(sel.id) ?? '' : '') }] : []),
           { label: 'Save as YAML', keys: 'Ctrl+S', run: save },
           { label: `Save all ${store.all.length} harnesses (ZIP)`, run: saveAll },
           { label: 'Save a WireViz copy…', run: () => void exportWireviz() },
           { label: 'Review and release…', run: () => setReleasing(true) },
           ...(networkAction ? [{ label: networkAction, run: networks }] : []),
           ...(fixes.length ? [{ label: `Review ${fixes.length} cable route${fixes.length > 1 ? 's' : ''}…`, run: () => setReview(true) }] : []),
+          ...(!viewing && mayBeSoldered(doc) ? [{ label: 'Soldered wire ends…', run: () => setSoldering(true) }] : []),
           null,
           { label: 'Load the demo harness', run: () => openDoc(demoDoc()) },
           { label: 'Load MOVE-IIIa (a CubeSat’s whole harness)', run: () => {
@@ -897,6 +917,8 @@ export function App() {
         <button className={`ghost icon-only${help ? ' on' : ''}`} onClick={() => setHelp(!help)} title="How to, and shortcuts (?)" aria-label="Help"><Icon name="help" /></button>
         <Menu label="Export" icon="export" title="Package, drawing, print, cut list" items={[
           { label: 'Manufacturing package (ZIP)…', run: packageDialog },
+          { label: 'Drawing sheets, A4 (SVG and PDF, ZIP)', run: () => void exportDrawing('A4') },
+          { label: 'Drawing sheets, A3 (SVG and PDF, ZIP)', run: () => void exportDrawing('A3') },
           { label: 'Manufacturing drawing (SVG)', run: () => void drawing(false) },
           { label: 'Print, or save as PDF…', run: () => void drawing(true) },
           { label: 'Formboard 1:1, A4 sheets (ZIP)', run: () => exportFormboard('A4') },
@@ -907,7 +929,7 @@ export function App() {
           { label: 'Labels to print (CSV)', run: () => exportTable(TABLES.labels) },
           { label: 'Continuity test table (CSV)', run: () => exportTable(TABLES.test_table) },
         ]} />
-        <input ref={file} type="file" accept=".yaml,.yml,.zip,.kicad_pcb,.kicad_sch,.net,.PcbDoc,.SchDoc" multiple hidden
+        <input ref={file} type="file" accept=".yaml,.yml,.zip,.kicad_pcb,.kicad_sch,.net,.PcbDoc,.SchDoc,.WirDoc" multiple hidden
                onChange={e => { void onImport([...(e.target.files ?? [])]); e.target.value = '' }} />
       </header>
 
@@ -972,7 +994,7 @@ export function App() {
           <button className="ghost" onClick={() => { setSel(null); setMode('system') }}>System</button>
           <button className="ghost icon-only" onClick={() => setFocus(null)} title="Clear (Esc)" aria-label="Clear"><Icon name="close" size={14} /></button>
         </div>}
-        {mode === 'system' && <SystemView key={store.current} doc={doc} report={engine.report} engine={engine} focus={focus} setFocus={setFocus} live={store.live} checkpoint={store.checkpoint}
+        {mode === 'system' && <SystemView key={store.current} id={store.current} keys={systemKeys} doc={doc} report={engine.report} engine={engine} focus={focus} setFocus={setFocus} live={store.live} checkpoint={store.checkpoint}
           commit={store.commit} harness={() => { setSel(null); setMode('harness'); showFocus() }} manufacture={() => setShowRows(n => n + 1)} />}
         <Kept store={store} />
         {toast && <div className="toast" role="status">{toast}</div>}
@@ -991,7 +1013,7 @@ export function App() {
       <Bottom doc={doc} report={engine.report} setSel={setSel} engine={engine} stale={engine.stale} commit={store.commit}
               focus={focus} show={showRows} clearFocus={() => setFocus(null)}
               light={(label, key, wires, mates = []) => { setSel(null); setFocus({ label, keys: [key], wires, ...(mates.length ? { mates } : {}) }); setMode('harness'); showFocus(wires, mates) }} />
-      <div className="status">
+      {mode !== 'system' && <div className="status">
         {!blank && <span className="hintline">{hint}</span>}
         <div className="zoom" role="group" aria-label="Zoom">
           <button className={`ghost${preview ? ' on' : ''}`} aria-pressed={!!preview} disabled={!canScale}
@@ -1003,7 +1025,7 @@ export function App() {
           <button className="ghost icon-only" onClick={() => zoomTo(view.k * 1.25)} title="Zoom in (Ctrl +)" aria-label="Zoom in"><Icon name="plus" size={16} /></button>
           <button className="ghost icon-only" onClick={() => fit()} title="Show everything (F)" aria-label="Show everything"><Icon name="fit" size={16} /></button>
         </div>
-      </div>
+      </div>}
 
       {menu && (
         <div className="popup context" role="menu" onPointerDown={e => e.stopPropagation()}
@@ -1038,6 +1060,11 @@ export function App() {
         store.commit(applyRouteFixes(doc, chosen)); setReview(false)
         say(`${chosen.length} cable${chosen.length > 1 ? 's' : ''} now follow${chosen.length > 1 ? '' : 's'} their own run. Check the cut list.`)
       }} />}
+      {soldering && <SolderedEnds doc={doc} task={engine.task} ticket={store.ticket} close={() => setSoldering(false)}
+        apply={(from, next, note) => {
+          setSoldering(false)
+          say(store.commitAt(from, next) ? note : 'Not changed: the harness changed while this was being worked out. Open it again.')
+        }} />}
       {imported && <ImportReport rows={imported} close={() => setImported(null)}
         open={docs => { setImported(null); openDocs(docs) }} plan={boards => { setImported(null); setPlanning(boards) }}
         update={doc.devices?.length && !viewing ? boards => { setImported(null); setUpdating(boards) } : undefined}
@@ -1048,6 +1075,11 @@ export function App() {
           const added = store.commitAt(from, next)
           say(added ? note : 'Not added: the harness changed while the board was being added. Add it again.')
           if (added) requestAnimationFrame(() => fit(next, false))      // the new connector in view, with the rest
+        }} />}
+      {pinTable != null && <ImportPinTable doc={doc} connector={pinTable} task={engine.task} ticket={store.ticket} close={() => setPinTable(null)}
+        apply={(from, next, note) => {
+          setPinTable(null)
+          say(store.commitAt(from, next) ? note : 'Not imported: the harness changed while the table was being read. Import it again.')
         }} />}
       {updating && <UpdateFromBoards boards={updating} doc={doc} library={housingLibrary} task={engine.task} ticket={store.ticket}
         close={() => setUpdating(null)} apply={(from, next, note) => {

@@ -220,7 +220,8 @@ def test_the_drawing_is_refused_unless_asked_for_as_a_draft_which_says_so(tmp_pa
     assert not out.exists() and "Write a draft with --draft" in capsys.readouterr().err
     assert main(["draw", str(design), "-o", str(out), "--no-date", "--draft"]) == 0
     svg = out.read_text(encoding="utf-8")
-    assert "NOT FOR MANUFACTURE  \u00b7  2 TO FIX" in svg and "fix the wiring of W1 and W4" in svg
+    assert "NOT FOR MANUFACTURE  \u00b7  2 TO FIX" in svg
+    assert "Not for manufacture: fix the wiring of W1 and W4 (power-conflict, which cannot be confirmed)." in svg      # on one line
     fine = save(tmp_path, harness()["document"], "fine.yaml")
     assert main(["draw", str(fine), "-o", str(out), "--no-date"]) == 0
     assert "NOT FOR MANUFACTURE" not in out.read_text(encoding="utf-8")

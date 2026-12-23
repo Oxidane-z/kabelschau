@@ -41,7 +41,7 @@ test('two connectors of one board, on one board: one device with both', async ({
   const d = await ends(page, 'J2', 'J3')
   const one = d.getByRole('checkbox', { name: /Both connectors are on one board/ })
   await expect(one).toBeChecked()
-  await expect(d.getByLabel('Name')).toHaveAttribute('placeholder', 'fc J2 to fc J3')
+  await expect(d.getByLabel('Name', { exact: true })).toHaveAttribute('placeholder', 'fc J2 to fc J3')
   await d.getByRole('button', { name: 'None' }).click()
   await d.getByRole('combobox', { name: 'End 2 pin wired to end 1 pin 3' }).selectOption('2')
   await d.getByRole('button', { name: 'Create harness' }).click()
@@ -55,7 +55,7 @@ test('two connectors of one board, on one board: one device with both', async ({
 test('two connectors of one design on two boards of it: two devices', async ({ page }) => {
   const d = await ends(page, 'J2', 'J3')
   await d.getByRole('checkbox', { name: /Both connectors are on one board/ }).uncheck()
-  await expect(d.getByLabel('Name')).toHaveAttribute('placeholder', 'fc J2 to fc-2 J3')
+  await expect(d.getByLabel('Name', { exact: true })).toHaveAttribute('placeholder', 'fc J2 to fc-2 J3')
   await d.getByRole('button', { name: 'Pin to pin' }).click()
   await d.getByRole('button', { name: 'Create harness' }).click()
   await expect(plan(page)).toHaveCount(0, ENGINE)

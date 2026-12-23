@@ -10,7 +10,7 @@ other programs:
     read_board_bytes(data, n) any of these, or a .PcbDoc, from the bytes of the file
     combine(boards)           the board and the netlist of one design, read as one board
     housings(part, styles)    wire-side housings from a library that mate a board connector
-    propose_wires(a, b)       pins of two board connectors whose nets have the same name
+    propose_wires(a, b)       pins of two board connectors whose nets have one name, or belong together by rules
     board_harness(spec, ...)  a format 3 design: the two housings, the wires, and what they mate
     compare(doc, boards)      how revised boards differ from what a design recorded about them
     apply_update(doc, ...)    the design with the differences chosen taken, as a new document
@@ -28,6 +28,7 @@ import re
 
 from . import sexpr
 from .erc import ATTRIBUTES
+from .names import fitting, net_role
 from .rules import dnp_state
 
 TESTED = {"20241229": "KiCad 9", "20260206": "KiCad 10"}       # .kicad_pcb versions read in tests
@@ -489,26 +490,46 @@ def housings(part: dict, styles: list, limit: int = 6) -> list:
 
 
 def propose_wires(a: dict, b: dict) -> dict:
-    """``{pairs, unmatched}``: pins of connector ``a`` and of connector ``b`` whose nets have the same
-    name (after the sheet path, ignoring case). Several pins on one net pair up in pin order. A pin
-    not connected, on no net, or on a net no person named is never paired. These are suggestions:
+    """``{pairs, unclear, unmatched}``: pins of connector ``a`` and of connector ``b`` whose nets have the same
+    name (after the sheet path, ignoring case), then those whose nets belong together by rules
+    (``names.fitting``): a transmit line and a receive line, supplies of one voltage, grounds, and a signal
+    named with and without its bus. Such a pair has ``other``, the name on ``b``, and its ``basis`` says
+    that the names differ. Several pins on one net pair up in pin order. ``unclear`` lists nets that fit each
+    other in more than one way, ``{a: [{net, pins}], b: [{net, pins}], basis}``: they are never chosen between.
+    A pin not connected, on no net, or on a net no person named is never paired. These are suggestions:
     a name says nothing certain about voltage, direction or what the other board expects."""
     def by_net(part):
         nets: dict = {}
         for p in part["pins"]:
-            if p.get("state") == "net":
+            if p.get("state") == "net" and base_name(p["net"]):
                 nets.setdefault(base_name(p["net"]).upper(), []).append(p)
         return nets
+
+    def roles(nets, theirs):
+        out = []
+        for k, pins in nets.items():
+            read = [net_role(p["net"], p.get("type")) for p in pins]
+            one = read[0] if all(r["role"] == read[0]["role"] for r in read) else {"role": "unknown", "volts": None}
+            out.append({"name": base_name(pins[0]["net"]), "role": one["role"], "volts": one["volts"], "settled": k in theirs,
+                        "wire": any(p.get("wire") for p in pins)})
+        return out
     na, nb = by_net(a), by_net(b)
     pairs = []
-    for key in sorted(na.keys() & nb.keys(), key=lambda k: _natural(na[k][0]["pin"])):
-        for x, y in zip(na[key], nb[key]):
-            pairs.append({"a": x["pin"], "b": y["pin"], "net": base_name(x["net"]),
-                          "basis": "same net name" if len(na[key]) == len(nb[key]) == 1
-                          else "same net name, in pin order (%d and %d pins on it)" % (len(na[key]), len(nb[key]))})
+
+    def pair(mine, theirs, basis, **more):
+        for x, y in zip(mine, theirs):
+            pairs.append({"a": x["pin"], "b": y["pin"], "net": base_name(x["net"]), **more, "basis": basis if len(mine) == len(theirs) == 1
+                          else "%s, in pin order (%d and %d pins on it)" % (basis, len(mine), len(theirs))})
+    for key in na.keys() & nb.keys():
+        pair(na[key], nb[key], "same net name")
+    fits, open_ = fitting(roles(na, nb), roles(nb, na))
+    pins_a, pins_b = list(na.values()), list(nb.values())
+    for i, j, why in fits:
+        pair(pins_a[i], pins_b[j], "not the same name: " + why, other=base_name(pins_b[j][0]["net"]))
+    listed = lambda nets, places: [{"net": base_name(nets[i][0]["net"]), "pins": [p["pin"] for p in nets[i]]} for i in places]  # noqa: E731
     paired_a, paired_b = {p["a"] for p in pairs}, {p["b"] for p in pairs}
     pairs.sort(key=lambda p: _natural(p["a"]))
-    return {"pairs": pairs,
+    return {"pairs": pairs, "unclear": [{"a": listed(pins_a, i), "b": listed(pins_b, j), "basis": why} for i, j, why in open_],
             "unmatched": {"a": [p["pin"] for p in a["pins"] if p["pin"] not in paired_a],
                           "b": [p["pin"] for p in b["pins"] if p["pin"] not in paired_b]}}
 

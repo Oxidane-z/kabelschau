@@ -184,6 +184,9 @@ button.link { border: 0; padding: 2px 0; color: var(--accent); display: block; b
 .issues form.confirm { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
 .issues form.confirm input { font: inherit; font-size: 12px; padding: 2px 6px; min-width: 160px; }
 .issues form.confirm input + input { flex: 1; }
+.bottom-body td form.confirm { display: flex; gap: 6px; }
+.bottom-body td .small { font-size: 11px; padding: 1px 8px; }
+.bottom-body td .doubt, .assembly .doubt { color: var(--hot); }
 p.release { margin: 0; padding: 6px 14px; color: var(--danger); font-weight: 600; border-bottom: 1px solid var(--soft); }
 code { background: var(--soft); padding: 0 5px; border-radius: 4px; font-family: var(--mono); font-size: 12px; }
 table { border-collapse: collapse; width: 100%; }
@@ -597,9 +600,19 @@ details.more h4 { display: none; }
    the dock (Problems) opens over it, as over the canvas */
 .views { display: inline-flex; gap: 2px; }
 .system-view { position: absolute; inset: 0; z-index: 3; display: flex; background: var(--bg); }
-.app:has(.bottom.open) .system-list, .app:has(.bottom.open) .system-sheet { padding-bottom: 300px; }   /* scrolls clear of it */
-.system-sheet { flex: 1; min-width: 0; overflow: auto; }
-.system-svg { display: block; user-select: none; touch-action: none; }
+.app:has(.bottom.open) .system-list, .app:has(.bottom.open) .system-sheet { padding-bottom: 300px; }   /* clear of it */
+.system-sheet { position: relative; flex: 1; min-width: 0; overflow: hidden; }
+.system-sheet .status { left: 12px; right: 12px; bottom: 12px; }
+.app:has(.bottom.open) .system-sheet .status { bottom: 312px; }
+.system-svg { display: block; width: 100%; height: 100%; user-select: none; touch-action: none; cursor: grab; }
+.sys-net rect { fill: var(--card); stroke: var(--line); stroke-width: 1.5; }
+.sys-net.open > rect { fill: color-mix(in srgb, var(--card) 45%, transparent); }
+.sys-net.selected rect { stroke: var(--accent); stroke-width: 2.5; }
+.sys-net.hot:not(.open) rect { fill: var(--hot-soft); stroke: var(--hot); }
+.sys-net .sys-net-name, .sys-net .sys-net-fold { cursor: pointer; outline: none; }
+.sys-net rect.hit, .sys-net.hot:not(.open) rect.hit { fill: transparent; stroke: none; }
+.sys-net g:focus-visible > rect { stroke: var(--accent); stroke-width: 2.5; }
+.sys-net-fold path { fill: none; stroke: var(--muted); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .sys-box rect { fill: var(--card); stroke: var(--line); stroke-width: 1.5; }
 .sys-box { cursor: grab; outline: none; }
 .sys-box.device rect { stroke: var(--ink); }
@@ -608,10 +621,10 @@ details.more h4 { display: none; }
 .sys-box.hot rect { fill: var(--hot-soft); stroke: var(--hot); }
 .sys-title { font-weight: 600; font-size: 13px; fill: var(--ink); pointer-events: none; }
 .sys-sub, .sys-row { font: 11px var(--mono); fill: var(--muted); pointer-events: none; }
-.sys-link line { stroke: var(--faint); stroke-width: 2; }
-.sys-link line.hit { stroke: transparent; stroke-width: 14; cursor: pointer; }
-.sys-link.hot line:not(.hit) { stroke: var(--hot); stroke-width: 3.5; }
-.sys-link.selected line:not(.hit) { stroke: var(--accent); }
+.sys-link path { fill: none; stroke: var(--faint); stroke-width: 2; stroke-linejoin: round; }
+.sys-link path.hit { stroke: transparent; stroke-width: 14; cursor: pointer; }
+.sys-link.hot path:not(.hit) { stroke: var(--hot); stroke-width: 3.5; }
+.sys-link.selected path:not(.hit) { stroke: var(--accent); }
 .sys-link text { font: 11px var(--mono); fill: var(--muted); paint-order: stroke; stroke: var(--bg); stroke-width: 3px; pointer-events: none; }
 .system-list { width: 330px; flex: none; overflow: auto; border-left: 1px solid var(--line); background: var(--card); padding: 10px 14px 20px; }
 .system-list h4 { margin: 16px 0 6px; font-size: 10.5px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); }
@@ -672,6 +685,8 @@ fieldset.plain { display: contents; }
 fieldset.plain:disabled input, fieldset.plain:disabled select, fieldset.plain:disabled textarea { opacity: .6; }
 
 .calc h4 { margin: 0; padding: 10px 14px 4px; font-size: 10.5px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); }
+.build-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 8px 14px; border-bottom: 1px solid var(--line); }
+.build-tools label { display: flex; align-items: center; gap: 6px; }
 .calc-load { border-bottom: 1px solid var(--line); padding-bottom: 6px; }
 .calc-inputs { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 6px 14px; }
 .calc-inputs .field { margin: 0; }

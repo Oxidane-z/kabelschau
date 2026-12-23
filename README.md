@@ -11,23 +11,27 @@ There is no server and no account: a design never leaves your machine.
 
 **[Open the editor](https://oxidane-z.github.io/kabelschau/)** and choose **Load the demo**.
 
-![The editor with the demo harness: parts on the left, the canvas, and the list of wire ends](docs/img/editor.png)
+![The editor with the demo harness: parts on the left, the canvas, and the list of wire ends](https://raw.githubusercontent.com/Oxidane-z/kabelschau/main/docs/img/editor.png)
 
 ## What you get
 
 | | |
 |---|---|
 | **Checks as you draw** | A pin that does not exist, a wire with no way through, a gauge no terminal of the connector takes, two wires too thick for one terminal, a wire with no gauge or colour, a misspelt field. Each says where it is. |
+| **Electrical checks** | A supply on a ground, 5 V on a 3.6 V input, two outputs on one net, a swapped pair, from the boards' nets and from what you say a pin is. |
 | **Cut list** | Every wire with its route and length, plus the allowance you set. |
 | **Wire ends** | Which terminal to crimp on each end, chosen by the wire's gauge from those the connector model lists, and how far to strip. |
-| **Bill of materials** | Housings and terminals by part number, cavity plugs, wire by gauge and colour, cables, coverings, splices, labels and your own extra parts. Rows are numbered; the drawing's balloons refer to them. |
+| **Bill of materials** | Housings, terminals and cavity plugs; wire, cables and coverings by part number, or by gauge, colour and type without one; cables bought finished; splices, labels and your own extra parts. A row that cannot be ordered yet says what it lacks. Rows are numbered; the drawing's balloons refer to them. |
 | **Test table** | The continuity checks to make on the finished harness, and the pins that must stay open. |
-| **Drawing** | The layout drawn square with every run dimensioned, a pin table and a row of cavities per connector, the tables above and numbered notes. SVG, or print to PDF. |
+| **Drawing** | The layout drawn square with every run dimensioned, a pin table and a row of cavities per connector, the tables above, numbered notes and what is missing for a quote, on A3 or A4 sheets with a title block, a set for each network. SVG and PDF. |
 | **Formboard 1:1** | The layout at full size on A4 or A3 sheets, to lay the wires on. |
+| **Calculations** | Loop resistance, voltage drop, loss, mass and bend radius, from figures you give. What is missing is named, not assumed. |
+| **From your boards** | A harness planned between two KiCad or Altium boards, and compared again when a board is revised. An Altium harness wiring diagram opens as a design to be completed. |
+| **Build status** | How far each run is, from not started to installed, counted for each network. |
 
-![Part of the drawing: the layout with dimensions and find numbers, and the pin tables](docs/img/drawing.png)
+![The first sheet of a drawing: the layout with dimensions and find numbers, the pin tables and the title block](https://raw.githubusercontent.com/Oxidane-z/kabelschau/main/docs/img/drawing.png)
 
-![One sheet of the formboard: dimensions, nail and tie marks, a covering from start to stop](docs/img/formboard.png)
+![One sheet of the formboard: dimensions, nail and tie marks, a covering from start to stop](https://raw.githubusercontent.com/Oxidane-z/kabelschau/main/docs/img/formboard.png)
 
 ## Start
 
@@ -40,25 +44,36 @@ There is no server and no account: a design never leaves your machine.
    segment between the two connectors.
 4. Double-click the segment's label and give its length in millimetres. Select the wire and give it
    a gauge and a colour.
-5. Look at **Problems** at the bottom. When it is empty, take what you need from **Export**.
+5. Look at **Problems** at the bottom. When it is empty, take what you need from **Export**:
+   **Manufacturing package** is everything at once.
 
 Add a **branch node** from Parts where the harness forks, and a splice on it where wires join.
 Let a wire go over open canvas to leave its end loose, and say in the inspector how it is finished.
 **File > Save as YAML** writes the file; open it again with **File > Open**. The browser also keeps
 your work between visits. **File > Open** also imports a WireViz harness, and **File > Save a
-WireViz copy…** writes one; both list what they leave out first ([docs/compatibility.md](docs/compatibility.md)).
+WireViz copy…** writes one; both list what they leave out first ([docs/compatibility.md](https://github.com/Oxidane-z/kabelschau/blob/main/docs/compatibility.md)).
 
 Two tabs share what the browser keeps: each takes in what the other changed, and a harness changed in
 both is kept twice, the second as "… (conflicting copy)". A harness that could not be saved, or that
 can no longer be read, is reported until that is put right, and can be downloaded.
 
 **File > Open** also reads KiCad 9 and 10 boards (`.kicad_pcb`) and netlists (`.net`), and Altium
-boards (`.PcbDoc`, [what is read](docs/compatibility.md#altium)). Choose two, of either, or one twice, and **Plan a harness between boards…**: pick the connector on each, take a recommended
-housing from the library (each says why it mates), check the wires proposed between nets of the same
-name, and give the length you measured. The harness opens as a new design that keeps what each board
-said about its connector. When a board is revised, open it the same way and choose **Update from
-boards…**: it lists each difference with the wires and continuity tests it touches, and takes only
-what you choose, as one step you can undo.
+boards (`.PcbDoc`, [what is read](https://github.com/Oxidane-z/kabelschau/blob/main/docs/compatibility.md#altium)). Choose two, of either, or one twice,
+and **Plan a harness between boards…**: pick the connector on each, take a recommended
+housing from the library (each says why it mates), check the wires it proposes, and give the length you
+measured. The harness opens as a new design that keeps what each board said about its connector.
+When a board is revised, open it the same way and choose **Update from boards…**: it lists each
+difference with the wires and continuity tests it touches, and takes only what you choose, as one step
+you can undo.
+
+Wires are proposed between nets of one name, and by fixed rules between nets whose names differ: a serial
+line that transmits with one that receives, `+3V3` with `VDD_3V3`, two grounds, `I2C1_SDA` with `SDA`. Each of
+those says why, and one switch takes them all out. Where more than one net fits, none is chosen.
+
+An Altium harness wiring diagram (`.WirDoc`) opens too, after a list of what it holds, what is in doubt and
+what is left out. It has no lengths, so the design is there
+[to be completed](https://github.com/Oxidane-z/kabelschau/blob/main/docs/compatibility.md#a-harness-wiring-diagram). A wire end the file does not place
+clearly stays open until you join it.
 
 The checking engine is Python run in the browser (Pyodide, about 11 MB, served with the editor: it
 fetches nothing from any other site). The first load takes a moment; drawing, opening and saving work
@@ -69,14 +84,18 @@ engine also work offline. Pyodide is MPL-2.0, PyYAML MIT.
 
 Read this before you send anything to a manufacturer.
 
-- **Status: 0.2.0, early.** The format ([docs/format-v2.md](docs/format-v2.md)) is a draft and may
-  change. The project is young and has one maintainer.
-- **Wire, coverings and splices have no part numbers.** The BOM says "AWG 28 RD", not an insulation
-  type or a maker's part. Add what your shop needs as extra `parts`, or finish the BOM by hand.
+- **It is early.** The format ([docs/format-v2.md](https://github.com/Oxidane-z/kabelschau/blob/main/docs/format-v2.md)) is a draft and may change, though
+  each version so far opens the files of those before it. The project is young and has one maintainer.
+  [CHANGELOG.md](https://github.com/Oxidane-z/kabelschau/blob/main/CHANGELOG.md) says what changed.
+- **Part numbers of wire, cables and coverings are yours to give.** None are built in. Until you give one the
+  BOM says "AWG 28 RD", not an insulation type, and that a part number is missing. How a splice is made
+  is not described: add what your shop uses for it as extra `parts`.
+- **What is read from Altium has not been compared with Altium's own lists**: no board with a netlist it
+  exported, no wiring diagram with its wiring list
+  ([what was checked](https://github.com/Oxidane-z/kabelschau/blob/main/docs/compatibility.md#altium)). Compare the pins with your schematic before you build.
 - **Shield termination is described only as where each end goes.** A shield end is terminated on a
-  pin or a splice, or insulated, or not given ([format 4](docs/format-v2.md#the-ends-of-a-cables-shield));
+  pin or a splice, or insulated, or not given ([format 4](https://github.com/Oxidane-z/kabelschau/blob/main/docs/format-v2.md#the-ends-of-a-cables-shield));
   how it is made (pigtail, ferrule, braid folded back) is not described.
-- **The drawing is one long sheet**, not paged A3 or A4 with a border and a revision table.
 - **No true connector views.** Housings on the formboard are outlines of nominal size, and the
   drawing's row of cavities says which wire goes where, not what the housing looks like. Find pin 1
   by the marking on the housing itself.
@@ -85,17 +104,17 @@ Read this before you send anything to a manufacturer.
 - **The formboard has not been checked on paper** by the maintainers. Print at 100 % and measure
   the 100 mm scale and the two diagonals it gives before you build on it.
 - Terminal data comes from makers' pages and distributors;
-  [what was not verified](tools/connectors/research/terminals.md) is listed.
+  [what was not verified](https://github.com/Oxidane-z/kabelschau/blob/main/tools/connectors/research/terminals.md) is listed.
 
 A design that may not be made yet (an error, a wire that joins a ground and a supply, or a net
 mismatch, a missing length or a missing gauge nobody has confirmed) gives no cut list or other manufacturing table; its drawing and
 formboard are drafts, to look at, stamped NOT FOR MANUFACTURE (on the command line, `draw --draft`).
-See [Ready to be made](docs/format-v2.md#ready-to-be-made).
+See [Ready to be made](https://github.com/Oxidane-z/kabelschau/blob/main/docs/format-v2.md#ready-to-be-made).
 
 **File > Review and release…** keeps a record of what was sent: a person reviews the design as it is,
 and the release freezes it with its package and checksums. A later change starts a new revision,
 which lists the wires and tests it changed. The review is a name and a reason typed in, not a
-signature. See [Reviewed, released, and the next revision](docs/format-v2.md#reviewed-released-and-the-next-revision).
+signature. See [Reviewed, released, and the next revision](https://github.com/Oxidane-z/kabelschau/blob/main/docs/format-v2.md#reviewed-released-and-the-next-revision).
 
 ## Working in the editor
 
@@ -104,7 +123,7 @@ fit the group of the selected wire or connector · `I` inspector · `T` all pin 
 of harnesses · `Esc` leave a mode.
 
 **Parts.** A set of common connectors is built in, drawn from the makers' CAD models with their
-part numbers and terminals (see [tools/connectors](tools/connectors/README.md)). You can add your
+part numbers and terminals (see [tools/connectors](https://github.com/Oxidane-z/kabelschau/blob/main/tools/connectors/README.md)). You can add your
 own models, with a photo or render on which each pin is marked, keep them in a library that every
 design in the browser shares, and export the library to a file.
 
@@ -121,6 +140,25 @@ override the clearance to housings, double-click the diamond to place it again.
 **True length.** The button beside the zoom controls redraws the layout so that every run is as
 long on screen as its segment says, at one scale. Runs marked **NTS** cannot be shown to length, or
 have none. `Esc` returns to your own layout. Nothing in the file changes.
+
+**Pin tables.** File > Import a pin table reads a CSV with a row for each pin: the pin, and any of its
+signal, colour, size and where the wire goes. The columns are recognised by English or German headings,
+and you can correct them. It shows what each row would do, lists every row it does not take with the
+reason, and is one step you can undo ([what a table may hold](https://github.com/Oxidane-z/kabelschau/blob/main/docs/compatibility.md#pin-tables-csv)).
+
+**Cables bought finished.** For a cable that comes with its connectors on, select one of them, pick its
+other end under **Bought finished** in the inspector, and give the part number and the length you order. It
+is one item in the bill of materials, and nothing of it is cut or crimped. A cable too short for its run
+is an error; one with length left over is for you to confirm.
+
+**Soldered wire ends.** A wire soldered to a cell, an antenna or a pad has no connector to buy: draw it as a
+loose end that is soldered. In a design that has a connector with one pin there instead, File > Soldered
+wire ends lists these connectors and makes the ones you tick loose ends.
+
+**Build status.** The **Build** tab at the bottom shows how far each run is (not started, arrived, to
+crimp, crimped on one side, crimped, installed), filters by it, sets it for all you tick, and counts
+each network. It records what has been done, so it changes no check, and
+[a review stays valid](https://github.com/Oxidane-z/kabelschau/blob/main/docs/format-v2.md#how-far-building-is).
 
 **Labels.** A printed label goes on a segment or on a wire end: add one from the inspector or the
 right-click menu, drag a segment's label along its run, or put one on every wire end in one step
@@ -167,7 +205,7 @@ projects of an assembly in one folder that `kabelschau summary` reads once unpac
 
 Use an empty output directory. You can open all seven network files together in the editor.
 Save edited networks back to their respective files before running the CLI summary again.
-See [network membership and totals](docs/format-v2.md#network-projects).
+See [network membership and totals](https://github.com/Oxidane-z/kabelschau/blob/main/docs/format-v2.md#network-projects).
 
 ## The file
 
@@ -187,7 +225,7 @@ wires:
   - { id: W2, from: J1.2, to: J2.2, signal: GND, color: BK, awg: 28 }
 ```
 
-[docs/format-v2.md](docs/format-v2.md) describes every field and every check.
+[docs/format-v2.md](https://github.com/Oxidane-z/kabelschau/blob/main/docs/format-v2.md) describes every field and every check.
 
 ## The engine, for scripts and for AI tools
 
@@ -203,7 +241,15 @@ for issue in report["issues"]:
     print(issue["level"], issue["code"], issue["where"], issue["message"])
 ```
 
-From a checkout (`pip install -e .`; it is not on PyPI yet) the same is on the command line:
+It needs Python 3.9 or newer, and is not on PyPI yet, so install it from a copy of this repository:
+
+```
+git clone https://github.com/Oxidane-z/kabelschau
+cd kabelschau
+pip install -e .
+```
+
+The same is then on the command line. Without `-o file.csv` a table is printed:
 
 ```
 kabelschau check     examples/picolock-demo/harness.yaml
@@ -214,9 +260,12 @@ kabelschau ends      examples/picolock-demo/harness.yaml
 kabelschau draw      examples/picolock-demo/harness.yaml -o harness.svg
 ```
 
-The editor is where new work goes; the formboard and the label list are exports of the editor only.
+The editor is where new work goes; the formboard, the label list and the manufacturing package are
+exports of the editor only.
 
 ## Run the editor yourself
+
+It needs Node 22.12 or newer. From a copy of this repository:
 
 ```
 cd web
@@ -224,7 +273,8 @@ npm install
 npm run dev
 ```
 
-It is a static site: `npm run build` puts it in `web/dist`.
+Then open http://localhost:5174. The first start fetches one file of the engine (PyYAML, 0.5 MB) from
+Pyodide's release and checks it. It is a static site: `npm run build` puts it in `web/dist`.
 
 ## Cable diagrams (the first tool)
 
@@ -320,8 +370,8 @@ SVG is displayed or converted; otherwise the viewer substitutes one and labels m
   points, three splices, labels.
 - `examples/branch-demo/harness.yaml`: a smaller branching design.
 - `examples/move-iiia/` is the harness of MOVE-IIIa, a student CubeSat: 54 cables in 7 networks, the
-largest a hub with 31 cables. It is also the test fixture — `tests/snapshots/` holds its expected
-output.
+  largest a hub with 31 cables. It is also the test fixture: `tests/snapshots/` holds its expected
+  output.
 
 `examples/move-iiia/harness.yaml` is the same harness as one complete branching design, built from
 the cable list by `python tools/examples/move_iiia.py`: connector ids a shop can read (`CDH-4.17`),
@@ -332,7 +382,8 @@ one rule: black is the return, red the supply, I2C is SDA blue and SCL yellow, a
 takes brown, orange, yellow, green, blue, violet, grey, white in pin order, so no two wires of a
 cable share a colour. What the builder assumes rather than reads is listed at the top of the file.
 Three runs have no length and eight coax wires no gauge or colour, as in the cable list, so it is not ready
-to be made until those are given or confirmed.
+to be made until those are given or confirmed. The wires soldered to the antennas and the battery are still
+written as connectors with one pin, and the Samtec cables do not say which length is ordered.
 
 ## Development
 
@@ -341,6 +392,7 @@ pip install -e ".[dev]"
 pytest
 
 cd web
+npm install
 npm test          # the editor's own tests
 npm run build     # type check and build the static site into web/dist
 npm run e2e       # browser checks of the built editor (Playwright)
@@ -349,10 +401,11 @@ npm run e2e       # browser checks of the built editor (Playwright)
 `npm run e2e` needs a browser once: `npx playwright install chromium`, or set `PW_CHANNEL=chrome`
 to use an installed Chrome. Each test runs in a browser context of its own.
 
-See the [editor development plan](docs/development-plan.md) for the latest checks and open work.
-CI tests Python 3.9 and 3.13 and builds the editor. The Pages workflow publishes `web/dist`
-when the repository has Pages enabled with GitHub Actions as its source. Otherwise it reports
-the skipped deployment in the workflow summary.
+See the [development plan](https://github.com/Oxidane-z/kabelschau/blob/main/docs/development-plan.md) for what is open and in which order.
+CI tests Python 3.9 and 3.13, compares the WireViz and KiCad readers with those programs, and tests and
+builds the editor. When it has passed on `main`, the Pages workflow publishes the editor, if the
+repository has Pages enabled with GitHub Actions as its source; it can also be started by hand, and then
+publishes the newest commit that passed.
 
 The snapshot tests compare the example's output byte-for-byte. After an intended rendering change,
 refresh them with `KABELSCHAU_UPDATE_SNAPSHOTS=1 pytest` and review the SVG diff.
@@ -361,4 +414,4 @@ Questions and problems: [open an issue](https://github.com/Oxidane-z/kabelschau/
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT — see [LICENSE](https://github.com/Oxidane-z/kabelschau/blob/main/LICENSE).

@@ -582,3 +582,32 @@ or a connector turned over. How a file has these is not known: the reader is wri
 leave such an end in doubt, but this is tried on made-up records only. Altium itself was not used: no design was compared with Altium's own wiring
 list, and Altium has not opened the diagrams the tests make (`tests/altium_diagram.py`). No diagram made in Altium is
 in this repository.
+
+## Pin tables (CSV)
+
+**File > Import a pin table** reads a CSV file with a row for each pin into the open harness: the pin, and
+any of its signal, colour, size and where the wire goes. A row says more of the wire its pins have, or
+adds one. The dialog shows what each row would do before anything changes, and the import is one undo step.
+
+- **The file.** Comma, semicolon or tab, found out or chosen; a first line `sep=;`; UTF-8 with or
+  without a byte order mark, UTF-16 as Excel's "Unicode text", else Windows-1252, which it says. Quoted
+  cells may hold the delimiter, quotes and line breaks. A workbook (`.xlsx`) is not a table: save it as CSV.
+- **The columns** are recognised by English and German headings (`Pin`, `Net`, `Farbe`, `Querschnitt`,
+  `Ziel`) in the first ten lines, and can be corrected. A column that is not recognised is not read.
+- **The pins** are of the connector chosen, or of the one a row names, by its id or label. Where a wire goes
+  is a pin (`J2.1`, also `J2:1` or `J2-1`, or a connector and a pin in two columns), a splice or a loose end.
+- **A size** has its unit in the cell or the heading, `AWG 26` or `0,5 mm²`; for one without, the person
+  says which. A size in one unit takes the place of one in the other.
+- **An empty cell**, or one with only a dash, changes nothing.
+
+A row is not taken, and is listed with its reason, if it names a pin, connector, colour or size that is
+none or could be two (`bl` is blue or black); if its pin has a wire to somewhere else that the table does
+not list; if several wires join its two pins; if it is another row's wire over again; or if it has more
+cells than the heading, as with a decimal comma that is not in quotes. No connector is made. Where a wire
+goes to a place no run reaches yet, a run without a length is added, and said.
+
+A cell is text: a formula is kept as it is written and nothing in it is run or fetched.
+
+From Python, `kabelschau.pintable.pin_table(doc, data, choices)` returns the table as read, what each row
+is and the `edits`, as plain data. It changes nothing; the edit itself is `takePinTable(doc, edits)` in
+`web/src/pinTable.ts`, which needs no interface.

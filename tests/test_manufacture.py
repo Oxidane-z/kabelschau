@@ -87,7 +87,7 @@ def designs():
     for path in sorted([*(ROOT / "tests" / "fixtures").rglob("*.y*ml"), *(ROOT / "examples").rglob("*.yaml")]):
         text = path.read_text(encoding="utf-8")
         found, doc = detect(text), None                          # one kept to be refused has no data
-        if found.get("data") and found["format"] in ("kabelschau-2", "kabelschau-3", "kabelschau-4"):
+        if found.get("data") and found["format"] in ("kabelschau-2", "kabelschau-3", "kabelschau-4", "kabelschau-5"):
             doc = found["data"]
         elif found.get("data") and found["format"] == "wireviz":
             doc = import_wireviz(text, "t")["document"]
@@ -105,6 +105,7 @@ ROUTED = {
     "examples/move-iiia/cables.yaml": 25182.8,
     "examples/move-iiia/harness.yaml": 25352.8,
     "examples/picolock-demo/harness.yaml": 2720,
+    "tests/fixtures/confirmed.yaml": 480,
     "tests/fixtures/editor/board-review.yaml": 500,
     "tests/fixtures/editor/erc-declared.yaml": 1160,
     "tests/fixtures/editor/erc-through.yaml": 500,
@@ -125,6 +126,7 @@ ROUTED = {
     "tests/fixtures/formats/v2.yaml": 240,
     "tests/fixtures/formats/v3-boards.yaml": 300,
     "tests/fixtures/formats/v4.yaml": 600,
+    "tests/fixtures/formats/v5.yaml": 710,
     "tests/fixtures/formats/wireviz.yml": 1200,
     "tests/fixtures/release-0.2.0/demo.yaml": 3325,         # as in the cut list 0.2.0 wrote beside it
     "tests/fixtures/wireviz/fan-out.yml": 6000,

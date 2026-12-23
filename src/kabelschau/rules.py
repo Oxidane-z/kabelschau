@@ -34,7 +34,9 @@ below a least radius that is given, ``bend-estimate`` (review) below one that is
 
 And what is still to be given before the wires can be cut and bought (:func:`unfinished`): ``no-length``
 (review) for a run with no length that wires pass through, ``incomplete-wire`` (review) for the wires
-with no gauge or no colour, one finding for all that lack the same.
+with no gauge or no colour, one finding for all that lack the same. A cable bought finished whose length
+is not that of its run, or is not given, is found by bought.py: ``finished-short`` (block),
+``finished-length`` and ``incomplete-finished`` (review).
 
 Nothing here is stored. The findings are worked out from the design each time it is checked, so they
 follow every change to it. They are read off the design's connectivity graph (system.py), the one the
@@ -62,7 +64,10 @@ NO_LENGTH, INCOMPLETE_WIRE = "no-length", "incomplete-wire"
 BLOCK, REVIEW = "block", "review"
 RULES = dict({POWER_CONFLICT: BLOCK, NET_MISMATCH: REVIEW, SIGNAL_CONFLICT: REVIEW, NO_LENGTH: REVIEW,
               INCOMPLETE_WIRE: REVIEW}, **erc.RULES)
-MAKING = (NO_LENGTH, INCOMPLETE_WIRE)        # about cutting and buying the wires, not about what they join
+FINISHED_LENGTH, FINISHED_SHORT, INCOMPLETE_FINISHED = "finished-length", "finished-short", "incomplete-finished"     # bought.py
+RULES.update({FINISHED_LENGTH: REVIEW, FINISHED_SHORT: BLOCK, INCOMPLETE_FINISHED: REVIEW})
+# about cutting and buying the wires, not about what they join
+MAKING = (NO_LENGTH, INCOMPLETE_WIRE, FINISHED_LENGTH, FINISHED_SHORT, INCOMPLETE_FINISHED)
 BEND_RADIUS, BEND_ESTIMATE = "bend-radius", "bend-estimate"      # of a segment, worked out in calc.py
 BENDS = {BEND_RADIUS: BLOCK, BEND_ESTIMATE: REVIEW}
 RULES.update(BENDS)
@@ -461,10 +466,12 @@ _SIZE = re.compile(r"\d\s*AWG|AWG\s*#?\d|\d\s*mm(?:2|\u00b2)", re.IGNORECASE)   
 
 def lengths_needed(design) -> dict:
     """``{segment: [wire, ...]}``: each run with no length given, with the wires that pass through it. A
-    pre-built assembly is ordered to a length too, unless its cable has a part number, which fixes it."""
+    pre-built assembly is ordered to a length too, unless its cable has a part number, which fixes it, or
+    the design says which length is ordered (``finished_cables``)."""
     load = design.segment_load()
     fixed = {w["id"] for w in design.wires if design._bought_made(w)
              and str((design.cables.get(str(w.get("cable"))) or {}).get("part") or "").strip()}
+    fixed |= {w for a in design.assemblies() if a["given_mm"] is not None for w in a["wires"]}
     need = {sid: [w for w in load[sid] if w not in fixed] for sid in design.unmeasured}
     return {sid: wires for sid, wires in need.items() if wires}
 
@@ -473,13 +480,15 @@ def _missing(design, w: dict, by_gauge: bool) -> tuple:
     """What a wire lacks before it can be cut and bought: ``gauge``, ``colour``. Nothing, for a wire
     inside a pre-built assembly or the shield of a cable; and not what the cable it is a core of gives:
     both, by its part number; its gauge, by a type that names one (``by_gauge``: unless a terminal is to be
-    chosen by it); its colour, by the number of the core."""
+    chosen by it); its colour, by the number of the core. The part number of a loose wire gives its gauge
+    as well, but not its colour: one number may come in several."""
     cable = design.cables.get(str(w.get("cable"))) or {}
     core, part = w.get("core"), str(cable.get("part") or "").strip()
     if design._bought_made(w) or (cable and core == "s"):
         return ()
     empty = lambda *keys: all(w.get(k) in (None, "") for k in keys)                       # noqa: E731
-    gauge = empty("awg", "mm2") and (by_gauge or not (part or _SIZE.search(str(cable.get("type") or ""))))
+    own = not cable and str(w.get("part") or "").strip()
+    gauge = empty("awg", "mm2") and (by_gauge or not (part or own or _SIZE.search(str(cable.get("type") or ""))))
     colour = empty("color") and not part and not (cable and core not in (None, ""))
     return (("gauge",) if gauge else ()) + (("colour",) if colour else ())
 
@@ -543,7 +552,8 @@ def settle(design, raw) -> list:
             it.update(state="bad", reason="it has no %s" % " and no ".join(missing))
         elif RULES.get(it["rule"]) == BLOCK:
             it.update(state="void", reason="a %s cannot be confirmed: fix the %s" % (it["rule"].replace("-", " "),
-                                                                                     "bend" if it["rule"] in BENDS else "wiring"))
+                                                                                     "bend" if it["rule"] in BENDS else
+                                                                                     "cable or its run" if it["rule"] == FINISHED_SHORT else "wiring"))
         elif it["rule"] not in RULES:
             it.update(state="void", reason="there is no rule %s" % it["rule"])
         elif found is None:

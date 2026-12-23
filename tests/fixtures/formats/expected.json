@@ -7,6 +7,7 @@
   "v2-bom.yaml": { "format": "kabelschau-2", "status": "supported", "codes": [] },
   "v3-boards.yaml": { "format": "kabelschau-3", "status": "supported", "codes": [] },
   "v4.yaml": { "format": "kabelschau-4", "status": "supported", "codes": [] },
+  "v5.yaml": { "format": "kabelschau-5", "status": "supported", "codes": [] },
   "v2-wrong-extension.txt": { "format": "kabelschau-2", "status": "supported", "codes": [] },
   "v1.yaml": { "format": "kabelschau-1", "status": "supported", "codes": [] },
   "wireviz.yml": { "format": "wireviz", "status": "supported", "codes": [] },

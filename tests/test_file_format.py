@@ -45,7 +45,7 @@ def test_issues_are_complete(name):
         assert set(issue) == {"level", "code", "where", "message"}
         assert issue["level"] in ("error", "warning") and issue["message"]
     assert got["label"]
-    assert (got["status"] == "supported") == (got["format"] in ("kabelschau-1", "kabelschau-2", "kabelschau-3", "kabelschau-4", "wireviz",
+    assert (got["status"] == "supported") == (got["format"] in ("kabelschau-1", "kabelschau-2", "kabelschau-3", "kabelschau-4", "kabelschau-5", "wireviz",
                                                                  "kicad-pcb", "kicad-netlist") and not any(
         i["level"] == "error" for i in got["issues"]))
     assert got["status"] == "supported" or any(i["level"] == "error" for i in got["issues"])
@@ -141,4 +141,4 @@ def test_messages_match_the_editor():
     assert detect(_text("mixed-v1-v2.yaml"))["issues"][0]["message"] == \
         "It matches more than one format: Kabelschau format 2 (topology), Kabelschau format 1 (cables)."
     assert detect(_text("unknown-version.yaml"))["issues"][0]["message"] == \
-        "'kabelschau: 5' is not a version this Kabelschau reads (it reads 2, 3 and 4)."
+        "'kabelschau: 99' is not a version this Kabelschau reads (it reads 2, 3, 4 and 5)."

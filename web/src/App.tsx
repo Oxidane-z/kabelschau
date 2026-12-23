@@ -11,6 +11,8 @@ import { Canvas, type Target, type Tool, type View } from './Canvas'
 import { Bottom, Inspector } from './Panels'
 import { Library } from './Library'
 import { Review } from './Review'
+import { SolderedEnds } from './SolderedEnds'
+import { mayBeSoldered } from './bought'
 import { type Detection, detectText, isCompound } from './fileFormat'
 import { type EngineIssue, ImportReport, type ImportRow, type WirevizExport, type WirevizImport, WirevizCopy, altiumRow, issueText } from './ImportReport'
 import { type Board, BoardHarness, type BoardRead } from './BoardHarness'
@@ -118,6 +120,7 @@ export function App() {
   const displayed = preview?.doc ?? doc
   const [summary, setSummary] = useState<Summary | null>(null)
   const [review, setReview] = useState(false)
+  const [soldering, setSoldering] = useState(false)                    // one-pin connectors to make soldered wire ends of
   const [imported, setImported] = useState<ImportRow[] | null>(null)   // chosen files, shown before any is opened
   const [planning, setPlanning] = useState<Board[] | null>(null)       // boards to plan a harness between
   const [updating, setUpdating] = useState<Board[] | null>(null)       // revised boards to compare with the design
@@ -476,6 +479,7 @@ export function App() {
       if (busy) return
       if (summary) { if (e.key === 'Escape') setSummary(null); return }
       if (review) { if (e.key === 'Escape') setReview(false); return }
+      if (soldering) { if (e.key === 'Escape') setSoldering(false); return }
       if (imported) { if (e.key === 'Escape') setImported(null); return }
       if (planning) { if (e.key === 'Escape') setPlanning(null); return }
       if (updating) { if (e.key === 'Escape') setUpdating(null); return }
@@ -882,6 +886,7 @@ export function App() {
           { label: 'Review and release…', run: () => setReleasing(true) },
           ...(networkAction ? [{ label: networkAction, run: networks }] : []),
           ...(fixes.length ? [{ label: `Review ${fixes.length} cable route${fixes.length > 1 ? 's' : ''}…`, run: () => setReview(true) }] : []),
+          ...(!viewing && mayBeSoldered(doc) ? [{ label: 'Soldered wire ends…', run: () => setSoldering(true) }] : []),
           null,
           { label: 'Load the demo harness', run: () => openDoc(demoDoc()) },
           { label: 'Load MOVE-IIIa (a CubeSat’s whole harness)', run: () => {
@@ -1041,6 +1046,11 @@ export function App() {
         store.commit(applyRouteFixes(doc, chosen)); setReview(false)
         say(`${chosen.length} cable${chosen.length > 1 ? 's' : ''} now follow${chosen.length > 1 ? '' : 's'} their own run. Check the cut list.`)
       }} />}
+      {soldering && <SolderedEnds doc={doc} task={engine.task} ticket={store.ticket} close={() => setSoldering(false)}
+        apply={(from, next, note) => {
+          setSoldering(false)
+          say(store.commitAt(from, next) ? note : 'Not changed: the harness changed while this was being worked out. Open it again.')
+        }} />}
       {imported && <ImportReport rows={imported} close={() => setImported(null)}
         open={docs => { setImported(null); openDocs(docs) }} plan={boards => { setImported(null); setPlanning(boards) }}
         update={doc.devices?.length && !viewing ? boards => { setImported(null); setUpdating(boards) } : undefined}

@@ -3,65 +3,15 @@ import { type Doc, type Report, asFile, formatOf, normalize } from './doc'
 import { load } from './yamlRead'
 import { dump } from './yamlWrite'
 import { putBack } from './unread'
-import { watchFields } from './Field'
+import { commitFields, watchFields } from './Field'
+import { keeper, storage } from './persist'
 import type { WirevizExport } from './ImportReport'
-import { type Change, type Project, type Ticket, addDoc, checkpointDoc, commitDoc, duplicateDoc, edit, holds, moveDoc,
-         newId, projectOf, redoDoc, removeDoc, renameDoc, selectDoc, ticketOf, undoDoc } from './project'
+import { type Change, type Project, type Ticket, addDoc, checkpointDoc, commitDoc, duplicateDoc, edit, holds, moveDoc, redoDoc, removeDoc, renameDoc, selectDoc, ticketOf, undoDoc } from './project'
 
-// The project was first called KabelPlot: carry over what a browser kept under that name
-// (the old copy is left where it is).
-for (const k of ['design.v2', 'library.v1', 'theme', 'pintables', 'parts']) {
-  try {
-    const old = localStorage.getItem(`kabelplot.${k}`)
-    if (old != null && localStorage.getItem(`kabelschau.${k}`) == null) localStorage.setItem(`kabelschau.${k}`, old)
-  } catch { /* storage unavailable */ }
-}
+export { draftOf, fromDraft } from './persist'
 
-const LEGACY = 'kabelschau.design.v2'          // the one design the editor kept before it held several
-const PROJECT = 'kabelschau.project.v1'       // which harnesses there are, in order, and the one that is open
-const docKey = (id: string) => `kabelschau.harness.${id}`
-const DRAFT = '$draft'        // marks a draft kept as the design's file is
-const LAST = '$last'          // the numbers ids had that are no longer there (Doc.last), which no file has
-
-const plain = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v)
-/** A harness as the browser keeps it: as its file has it (see `asFile`), so that reading it back
- *  puts every section where it was, and marked as such. */
-export const draftOf = (doc: Doc): string =>
-  JSON.stringify({ [DRAFT]: 1, ...(doc.last ? { [LAST]: doc.last } : {}), ...asFile(doc) })
-/** A harness from what the browser kept. A draft kept before drafts were files has the editor's own
- *  shape, the sections it does not know under `extra`, and one level further down for every time it
- *  was read back: they are put back at the top. (Limit: a file whose only such section was itself
- *  called `extra` and held a mapping comes back with that mapping's keys at the top.) */
-export function fromDraft(text: string): Doc {
-  const raw = JSON.parse(text) as unknown
-  if (!plain(raw)) return normalize(raw)
-  const { [DRAFT]: mark, [LAST]: last, ...kept } = raw
-  if (plain(last)) return { ...normalize(kept), last: last as Doc['last'] }
-  if (mark != null || !plain(kept.extra)) return normalize(kept)
-  const { extra: own, ...known } = kept
-  let extra = own as Record<string, unknown>
-  while (Object.keys(extra).length === 1 && plain(extra.extra)) extra = extra.extra
-  return normalize({ ...extra, ...known })
-}
-
-function initial(): Project {
-  const read = (key: string): Doc | null => {
-    try {
-      const saved = localStorage.getItem(key)
-      return saved ? fromDraft(saved) : null
-    } catch { return null }     // a corrupt autosave is not worth failing to start over
-  }
-  try {
-    const saved = JSON.parse(localStorage.getItem(PROJECT) ?? 'null') as { order?: unknown; current?: unknown } | null
-    const ids = Array.isArray(saved?.order) ? saved.order.map(String) : []
-    const docs = ids.map(id => [id, read(docKey(id))] as const).filter((e): e is [string, Doc] => !!e[1])
-    if (docs.length) return projectOf(docs, String(saved?.current ?? ''))
-  } catch { /* start from the single design, or empty */ }
-  const old = read(LEGACY)
-  return projectOf(old ? [[newId(), old]] : [])
-}
-
-export interface HarnessInfo { id: string; name: string; connectors: number; wires: number }
+/** `unsaved`: the browser could not write it. */
+export interface HarnessInfo { id: string; name: string; connectors: number; wires: number; unsaved?: boolean }
 
 /** A design with nothing in it yet: opening a file puts the file in its place. */
 export const isBlank = (d: Doc) => !d.connectors.length && !d.topology.nodes.length && !d.wires.length && !d.unread
@@ -75,7 +25,8 @@ export const isBlank = (d: Doc) => !d.connectors.length && !d.topology.nodes.len
  *  a change made in a callback, such as an engine's reply, always starts from the latest state,
  *  and can say whether it was made. */
 export function useDocStore() {
-  const [project, setProject] = useState(initial)
+  const [kept] = useState(() => keeper(storage('localStorage'), storage('sessionStorage')))
+  const [project, setProject] = useState(kept.start)
   const latest = useRef(project)
   const update = useCallback((change: (p: Project) => Project): Project => {
     const next = change(latest.current)
@@ -84,26 +35,42 @@ export function useDocStore() {
   }, [])
   const hist = project.hists[project.current]
 
-  const [saveState, setSaveState] = useState<'saving' | 'saved' | 'failed'>('saving')
-  const write = (id: string, doc: Doc): boolean => {
-    try { localStorage.setItem(docKey(id), draftOf(doc)); return true } catch { return false }
-  }
+  // The browser's storage, shared with other tabs (persist.ts): shortly after a change, at once when
+  // another harness is opened, made or deleted, when another tab has written, and when the page goes.
+  const [trouble, setTrouble] = useState(kept.trouble)
+  const settle = useCallback((leaving?: boolean) => {
+    // what is typed and not in the design yet was changed here too
+    if (leaving || kept.news(latest.current.current)) commitFields()
+    update(p => kept.settle(p, leaving))
+    setTrouble(kept.trouble())
+  }, [kept, update])
+  useEffect(() => { const t = setTimeout(settle, 300); return () => clearTimeout(t) }, [project, settle])
+  useEffect(() => settle(), [project.order, project.current, settle])
   useEffect(() => {
-    setSaveState('saving')
-    const id = project.current
-    const save = () => setSaveState(write(id, hist.doc) ? 'saved' : 'failed')
-    const t = setTimeout(save, 300)
-    window.addEventListener('pagehide', save)
-    return () => { clearTimeout(t); window.removeEventListener('pagehide', save) }
-  }, [project.current, hist.doc])
-  // going over to another harness: what was open is written at once, not left to the timer above
+    const leave = () => settle(true), look = () => settle()
+    const changed = (e: StorageEvent) => { if (e.storageArea === storage('localStorage')) settle() }
+    window.addEventListener('pagehide', leave)
+    window.addEventListener('pageshow', look)
+    window.addEventListener('storage', changed)
+    document.addEventListener('visibilitychange', look)
+    return () => {
+      window.removeEventListener('pagehide', leave)
+      window.removeEventListener('pageshow', look)
+      window.removeEventListener('storage', changed)
+      document.removeEventListener('visibilitychange', look)
+    }
+  }, [settle])
+  // what could not be written is lost with the page: the browser asks first
+  const unsaved = trouble.failed.length > 0
   useEffect(() => {
-    const id = project.current
-    return () => { const h = latest.current.hists[id]; if (h) write(id, h.doc) }
-  }, [project.current])
-  useEffect(() => {
-    try { localStorage.setItem(PROJECT, JSON.stringify({ order: project.order, current: project.current })) } catch { /* shown by the save state */ }
-  }, [project.order, project.current])
+    if (!unsaved) return
+    const ask = (e: BeforeUnloadEvent) => e.preventDefault()
+    window.addEventListener('beforeunload', ask)
+    return () => window.removeEventListener('beforeunload', ask)
+  }, [unsaved])
+  const saveState = trouble.failed.includes(project.current) ? 'failed' : kept.saved(project.current, hist.doc) ? 'saved' : 'saving'
+  const dismiss = (id: number) => { kept.dismiss(id); setTrouble(kept.trouble()) }
+  const destroy = (key: string) => { kept.destroy(key); setTrouble(kept.trouble()) }
 
   /** One step in the open harness. Given how to change it, that is done to the harness that was open when
    *  `commit` was taken: what was typed into a field goes to its own harness, open by then or not. */
@@ -140,29 +107,17 @@ export function useDocStore() {
 
   const harnesses: HarnessInfo[] = project.order.map(id => {
     const d = project.hists[id].doc
-    return { id, name: d.name, connectors: d.connectors.length, wires: d.wires.length }
+    return { id, name: d.name, connectors: d.connectors.length, wires: d.wires.length, unsaved: trouble.failed.includes(id) }
   })
   const select = useCallback((id: string) => { update(p => selectDoc(p, id)) }, [update])
   const add = useCallback((doc: Doc) => { update(p => addDoc(p, doc)) }, [update])
-  // Persist every child, including projects never selected. Roll back an incomplete batch.
+  /** Several designs at once, all written or none added. */
   const addBatch = (docs: Doc[]) => {
+    if (!docs.length) return
     let next = latest.current
-    const ids: string[] = []
-    try {
-      for (const doc of docs) {
-        next = addDoc(next, doc)
-        const id = next.current
-        if (!write(id, next.hists[id].doc)) throw new Error('Insufficient browser storage for these networks.')
-        ids.push(id)
-      }
-      if (!ids.length) return
-      next = selectDoc(next, ids[0])
-      localStorage.setItem(PROJECT, JSON.stringify({ order: next.order, current: next.current }))
-    } catch (error) {
-      for (const id of ids) localStorage.removeItem(docKey(id))
-      throw error
-    }
-    update(() => next)
+    const ids = docs.map(doc => (next = addDoc(next, doc)).current)
+    if (!kept.putAll(ids.map(id => [id, next.hists[id].doc]))) throw new Error('Insufficient browser storage for these networks.')
+    update(() => selectDoc(next, ids[0]))
   }
   const members = hist.doc.assembly ? project.order.flatMap(id => {
     const doc = project.hists[id].doc
@@ -171,12 +126,9 @@ export function useDocStore() {
   const duplicate = useCallback((id: string) => { update(p => duplicateDoc(p, id)) }, [update])
   const move = useCallback((id: string, to: string) => { update(p => moveDoc(p, id, to)) }, [update])
   const rename = useCallback((id: string, name: string) => { update(p => renameDoc(p, id, name)) }, [update])
-  const discard = useCallback((id: string) => {
-    update(p => removeDoc(p, id))
-    try { localStorage.removeItem(docKey(id)) } catch { /* nothing to remove */ }
-  }, [update])
+  const discard = useCallback((id: string) => { update(p => removeDoc(p, id)) }, [update])
 
-  return { doc: hist.doc, now, saveState, commit, checkpoint, live, undo, redo, canUndo: hist.past.length > 0, canRedo: hist.future.length > 0,
+  return { doc: hist.doc, now, saveState, trouble, dismiss, destroy, get: (id: string): Doc | undefined => project.hists[id]?.doc, commit, checkpoint, live, undo, redo, canUndo: hist.past.length > 0, canRedo: hist.future.length > 0,
            ticket, commitAt, place,
            harnesses, all: project.order.map(id => project.hists[id].doc), current: project.current, select, add, addBatch, members, duplicate, move, rename, discard }
 }

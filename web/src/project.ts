@@ -96,6 +96,27 @@ export const redoDoc = (p: Project): Project => edit(p, h =>
 export const renameDoc = (p: Project, id: string, name: string): Project => edit(p, h =>
   (name === h.doc.name ? h : { past: [...h.past, h.doc].slice(-LIMIT), doc: { ...h.doc, name }, future: [] }), id)
 
+// ---- what another tab did (persist.ts) ----
+/** A harness made in another tab: as it is there, and not gone to. */
+export const joinDoc = (p: Project, id: string, doc: Doc): Project =>
+  ({ ...p, order: [...p.order, id], hists: { ...p.hists, [id]: fresh(doc) } })
+/** A harness as another tab changed it, as one step; `again` if the last step came from there too, whose
+ *  place this one takes: undo goes back to what was here before. */
+export const takeDoc = (p: Project, id: string, doc: Doc, again: boolean): Project =>
+  commitDoc(again && p.hists[id].past.length ? edit(p, h => ({ past: h.past.slice(0, -1), doc: h.past[h.past.length - 1], future: [] }), id) : p, doc, id)
+/** A harness changed here and in another tab: `theirs` keeps its id, by which other tabs know it, and
+ *  what is here goes on under an id of its own, given too, with its history and, beside theirs, another
+ *  name. It is the one that stays open. Without `theirs` nothing is put under the old id. */
+export function splitDoc(p: Project, id: string, theirs: Doc | null, own = newId()): [Project, string] {
+  const { [id]: h, ...others } = p.hists, was = h.doc.name
+  const hists = theirs ? { ...others, [id]: fresh(theirs) } : others
+  const order = p.order.flatMap(x => (x !== id ? [x] : theirs ? [id, own] : [own]))
+  const name = theirs ? uniqueName({ ...p, order: order.filter(x => x !== own), hists }, `${was.replace(/ \(conflicting copy\)( \d+)?$/, '')} (conflicting copy)`) : was
+  const named = (d: Doc): Doc => (d.name === was ? { ...d, name } : d)
+  return [{ order, current: p.current === id ? own : p.current, opened: (p.opened ?? 0) + 1,
+            hists: { ...hists, [own]: { ...h, past: h.past.map(named), doc: named(h.doc), future: h.future.map(named) } } }, own]
+}
+
 /** The open harness as it is when work on it is handed to the engine. */
 export interface Ticket { harness: string; rev: number; opened: number; doc: Doc }
 export const ticketOf = (p: Project): Ticket =>

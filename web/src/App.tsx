@@ -5,6 +5,7 @@ import mark from './mark.svg'
 import { demoDoc, moveDoc } from './demo'
 import { TypedInput } from './Field'
 import { Harnesses } from './Harnesses'
+import { Kept } from './Kept'
 import { Assembly, type Diff, type Summary } from './Assembly'
 import { Canvas, type Target, type Tool, type View } from './Canvas'
 import { Bottom, Inspector } from './Panels'
@@ -806,6 +807,7 @@ export function App() {
         </div>}
         {mode === 'system' && <SystemView key={store.current} doc={doc} report={engine.report} engine={engine} focus={focus} setFocus={setFocus} live={store.live} checkpoint={store.checkpoint}
           commit={store.commit} harness={() => { setSel(null); setMode('harness'); showFocus() }} manufacture={() => setShowRows(n => n + 1)} />}
+        <Kept store={store} />
         {toast && <div className="toast" role="status">{toast}</div>}
       </div>
 

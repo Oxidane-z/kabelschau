@@ -47,6 +47,10 @@ Add a **branch node** from Parts where the harness forks, and a splice on it whe
 your work between visits. **File > Open** also imports a WireViz harness, and **File > Save a
 WireViz copy…** writes one; both list what they leave out first ([docs/compatibility.md](docs/compatibility.md)).
 
+Two tabs share what the browser keeps: each takes in what the other changed, and a harness changed in
+both is kept twice, the second as "… (conflicting copy)". A harness that could not be saved, or that
+can no longer be read, is reported until that is put right, and can be downloaded.
+
 **File > Open** also reads KiCad 9 and 10 boards (`.kicad_pcb`) and netlists (`.net`). Choose two,
 or one twice, and **Plan a harness between boards…**: pick the connector on each, take a recommended
 housing from the library (each says why it mates), check the wires proposed between nets of the same

@@ -86,12 +86,14 @@ def _lengths(sources, known):
 
 def test_no_new_circle_of_imports():
     found, known = _circles(SOURCES), {(a, b) for a, bs in CIRCLES.items() for b in bs}
-    assert not found - known, "these imports lead back to where they are: move what both need into a module below them"
-    assert not known - found, "these are mended: take them off CIRCLES"
+    new, mended = (", ".join("%s imports %s" % x for x in sorted(y)) for y in (found - known, known - found))
+    assert not new, "part of a circle now, move what both need into a module below them: " + new
+    assert not mended, "part of no circle any more, take them off CIRCLES: " + mended
 
 
 def test_no_file_grows_without_end():
-    assert _lengths(SOURCES, LONG) == []
+    said = _lengths(SOURCES, LONG)
+    assert not said, "\n".join(said)
 
 
 # The same rules on a small package made up here, so that a rule that finds nothing is known to look.

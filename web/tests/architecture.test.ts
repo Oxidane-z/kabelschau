@@ -112,23 +112,24 @@ const height = (file: string) => LAYERS.indexOf(layerOf(file)!)
 const upward = (all: Sources): string[] => [...graph(all)].flatMap(([file, to]) =>
   [...to].filter(([t]) => height(t) > height(file)).map(([t, types]) => `${file} > ${t}${types ? ' (types)' : ''}`)).sort()
 
-/** The circles of imports: for each file the shortest way back to itself, each circle once. Only of what is there
- *  when it runs. Types that name each other are no harm to the order in which files start, and `Doc` and its parts do. */
+/** The circles of imports, the shortest first, and none that shares a file with one before it: one import can close
+ *  dozens. Only of what is there when it runs: `Doc` and its parts name each other as types, which harms nothing. */
 function circles(all: Sources): string[] {
-  const to = graph(all, true), found = new Set<string>()
+  const to = graph(all, true), found: string[][] = []
   for (const start of to.keys()) {
     const ways: string[][] = [[start]], seen = new Set<string>()
     for (let way = ways.shift(); way; way = ways.shift()) {
       const next = [...to.get(way.at(-1)!)!.keys()]
       if (next.includes(start)) {
-        const at = way.indexOf([...way].sort()[0])
-        found.add([...way.slice(at), ...way.slice(0, at), way[at]].join(' > '))
+        found.push(way)
         break
       }
       for (const n of next) if (!seen.has(n)) { seen.add(n); ways.push([...way, n]) }
     }
   }
-  return [...found].sort()
+  const shown: string[][] = []
+  for (const way of found.sort((a, b) => a.length - b.length)) if (!shown.some(s => s.some(f => way.includes(f)))) shown.push(way)
+  return shown.map(way => [...way, way[0]].join(' > '))
 }
 
 /** React below the page: in the model, and in the commands, which have to work without one. */

@@ -153,9 +153,14 @@ button.link { border: 0; padding: 2px 0; color: var(--accent); display: block; b
 .bottom nav { display: flex; align-items: center; gap: 4px; padding: 0 8px; flex: none; height: calc(var(--dock) - 1px); }
 .bottom nav button { display: flex; align-items: center; gap: 7px; padding: 6px 9px; font-weight: 500; font-size: 12px; border: 0; background: none; }
 .bottom nav button.on { background: var(--accent-soft); color: var(--accent); }
+/* between two open sidebars the tabs need the room of their icons; narrower still, they scroll and the status stays */
+.bottom { container: dock / inline-size; }
+.bottom nav { overflow-x: auto; scrollbar-width: thin; }
+.bottom nav button { flex: none; white-space: nowrap; }
+@container dock (max-width: 1000px) { .bottom nav button svg { display: none; } .bottom nav button { padding: 6px 7px; gap: 5px; } .bottom nav { gap: 1px; } }
 .bottom nav b { font: 11px var(--mono); background: var(--soft); border-radius: 5px; padding: 1px 4px; }
 .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--danger); margin-left: 6px; }
-.engine { margin-left: auto; padding: 0 10px 0 16px; color: var(--muted); font-size: 11px; }
+.engine { margin-left: auto; padding: 0 10px 0 16px; color: var(--muted); font-size: 11px; position: sticky; right: 0; background: var(--card); white-space: nowrap; }
 .engine::before { content: ''; display: inline-block; vertical-align: 1px; background: var(--muted); width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; }
 .engine.ready::before { background: var(--accent); }
 .engine.failed { color: var(--danger); }
@@ -597,3 +602,20 @@ p.erc-note { margin: 0; padding: 6px 14px; border-bottom: 1px solid var(--soft);
 .mfg h4 { margin: 4px 0 0; font-size: 10.5px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); }
 .mfg h4.pad { padding: 8px 14px 4px; }
 button.link.inline { display: inline; }
+.calc h4 { margin: 0; padding: 10px 14px 4px; font-size: 10.5px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); }
+.calc-load { border-bottom: 1px solid var(--line); padding-bottom: 6px; }
+.calc-inputs { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 6px 14px; }
+.calc-inputs .field { margin: 0; }
+.calc-inputs .field span { width: auto; }
+.calc-inputs .field input { width: 92px; flex: none; }
+.calc-values { display: flex; flex-wrap: wrap; gap: 4px 28px; margin: 0; padding: 4px 14px 6px; }
+.calc-values div { display: flex; gap: 8px; align-items: baseline; }
+.calc-values dt { color: var(--muted); }
+.calc-values dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+.calc-values dd.warn, .calc-missing { color: var(--hot); }
+.calc-missing { padding: 2px 14px 6px; }
+.calc-missing ul, .calc-assumes { margin: 2px 0; padding-left: 18px; }
+.calc-assumes { padding: 4px 14px 4px 32px; }
+.calc tr.note { cursor: default; }
+.calc tr.note td { white-space: normal; padding-top: 0; color: var(--muted); font-size: 12px; }
+.calc tr:has(+ .note) td { border-bottom: 0; }

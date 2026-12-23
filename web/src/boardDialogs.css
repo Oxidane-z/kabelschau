@@ -13,14 +13,15 @@
 .board-harness .bh-look .field > span { width: auto; }
 .board-harness .bh-look input[type=number] { flex: none; width: 84px; }
 .board-harness .bh-look .field select { flex: none; }
-.board-harness .bh-look label:nth-child(n+4) { flex: 1 1 240px; }
+.board-harness .bh-look .bh-name { flex: 1 1 240px; }
 
 /* one wire's colour, beside its name */
 .board-harness .bh-colour { display: flex; align-items: center; gap: 6px; }
 .board-harness .bh-colour .chip-lg { flex: none; }
 .board-harness .bh-colour .chip-lg.none { border-style: dashed; border-color: var(--faint); }
 
-/* what will still be missing, before the button */
+/* what will still be missing, or why it was not made, before the button */
 .board-harness footer > button { flex: none; }
+.board-harness footer [role=alert] { margin: 0 0 4px; }
 .board-harness .bh-missing, .board-harness .bh-unfit { margin: 0 0 4px; color: var(--hot); }
 .board-harness .bh-unfit { font-weight: 600; }

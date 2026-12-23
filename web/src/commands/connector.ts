@@ -45,7 +45,7 @@ const add: Edit<{ style?: string; pins?: number; label?: string; exit?: Exit; at
 }
 
 /** The wires on pins a connector had and has no more. */
-const offPins = (before: Doc, after: Doc, id: string): string[] => {
+export const offPins = (before: Doc, after: Doc, id: string): string[] => {
   const on = (doc: Doc) => { const c = doc.connectors.find(k => k.id === id)!, names = cavityNames(doc, c)
     return doc.wires.filter(w => [w.from, w.to].some(e => pinConnector(e) === id && !names.includes(pinName(pinKey(doc, e))))).map(w => w.id) }
   const were = on(before)

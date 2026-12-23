@@ -288,10 +288,10 @@ export function addLabel(doc: Doc, where: string, p: Partial<Label> = {}): [Doc,
 }
 export const patchLabel = (d: Doc, id: string, p: Patch<Label>): Doc => withLabels(d, patchIn(d.labels ?? [], id, p))
 export const removeLabel = (d: Doc, id: string): Doc => withLabels(d, (d.labels ?? []).filter(l => l.id !== id))
-/** A label on both ends of every wire that has none there yet. Returns how many were added. */
-export function labelWireEnds(doc: Doc): [Doc, number] {
+/** A label on both ends of every wire (or of these) that has none there yet. Returns how many were added. */
+export function labelWireEnds(doc: Doc, only?: string[]): [Doc, number] {
   const have = new Set((doc.labels ?? []).map(l => l.where)), first = Number(nextId(doc, 'L').slice(1))
-  const labels = doc.wires.flatMap(w => [`${w.id}.from`, `${w.id}.to`]).filter(where => !have.has(where))
+  const labels = doc.wires.filter(w => !only || only.includes(w.id)).flatMap(w => [`${w.id}.from`, `${w.id}.to`]).filter(where => !have.has(where))
     .map((where, i): Label => ({ id: `L${first + i}`, text: '{wire} {here}', where }))
   return [withLabels(doc, [...(doc.labels ?? []), ...labels]), labels.length]
 }

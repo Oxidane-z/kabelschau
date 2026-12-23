@@ -1,0 +1,90 @@
+import { placeOf } from '../loose'
+import { setWires } from '../model/edit'
+import { pinConnector, pinKey } from '../model/geometry'
+import { connectedGroups } from '../model/layout'
+import { asFile } from '../model/normalize'
+import type { Report } from '../model/report'
+import type { Doc, Wire } from '../model/types'
+import { id, ids, values } from './args'
+import { already, count, done, endOf, missing, some } from './done'
+import { refuse } from './refuse'
+import type { Command, Edit, Refusal, Schema } from './types'
+import { FIELDS, type WireFields, doubts, twoSizes } from './wire'
+
+// The same said of many wires at once, and the ways to say which.
+
+const NONE = ['size', 'awg', 'mm2', 'color', 'signal', 'cable', 'via', 'extra_mm', 'part'] as const
+export interface Where { all?: true; cable?: string; connector?: string; pin?: string; segment?: string; signal?: string; has_none?: typeof NONE[number][] }
+const WHERE: Schema = {
+  type: 'object', minProperties: 1, additionalProperties: false, description: 'which wires: those that all of these are true of',
+  properties: {
+    all: { enum: [true], description: 'true for every wire of the design' },
+    cable: id('the wires in this cable, as C1'), connector: id('those with an end on this connector, as J1'), pin: id('those on this pin, as J1.3'),
+    segment: id('those that run through this segment, as S1'), signal: id('those with exactly this signal'),
+    has_none: { type: 'array', minItems: 1, items: { enum: [...NONE] }, description: 'those where none of these is given; size is awg and mm2 together' },
+  },
+}
+
+/** The wires that run through a segment, as far as the design alone tells: null where there is a way round it,
+ *  so that the lengths decide, which the engine works out. */
+function through(doc: Doc, segment: string): Set<string> | null {
+  const s = doc.topology.segments.find(x => x.id === segment)!, bare = { ...doc, topology: { ...doc.topology, segments: doc.topology.segments.filter(x => x !== s) } }
+  const groups = connectedGroups(bare), [a, b] = s.between.map(end => groups.find(g => g.includes(end)))
+  if (!a || !b || a === b) return null
+  const side = (at: string | null) => (at == null ? 0 : a.includes(at) ? 1 : b.includes(at) ? 2 : 0)
+  // over there and back is through it too: a node of the other side in via, or a segment that ends there
+  const by = (v: string) => (v === segment ? [1, 2] : bare.topology.segments.find(x => x.id === v)?.between.map(side) ?? [side(v)])
+  return new Set(doc.wires.filter(w => {
+    const at = [side(placeOf(doc, w.from)), side(placeOf(doc, w.to))]
+    if (at.includes(0)) return false                                      // no way between its ends
+    const sides = new Set([...at, ...(w.via ?? []).flatMap(by)])
+    return sides.has(1) && sides.has(2)
+  }).map(w => w.id))
+}
+
+/** The wires `where` means, in the order of the design. `load` is what runs through each segment, where the engine has said. */
+function pick(doc: Doc, where: Where, load?: Report['segment_load']): { ok: true; wires: Wire[] } | Refusal {
+  const { connector, segment, cable, signal } = where, pin = where.pin === undefined ? undefined : endOf(doc, where.pin)
+  const none = (connector !== undefined && missing(doc, 'connector', connector)) || (segment !== undefined && missing(doc, 'segment', segment))
+  if (none) return none
+  if (pin && !pin.ok) return pin
+  const on = segment === undefined ? undefined : load ? new Set(load[segment] ?? []) : through(doc, segment)
+  if (on === null) return refuse('needs-route', `There is a way round ${segment}, so which wires take it depends on the lengths. Ask wires.find for them, and give their ids.`, 'where.segment')
+  const blank = (w: Wire, k: typeof NONE[number]) => k === 'size' ? w.awg == null && w.mm2 == null : w[k] == null || w[k] === '' || (Array.isArray(w[k]) && !w[k].length)
+  const wires = doc.wires.filter(w => (cable === undefined || w.cable === cable) && (signal === undefined || w.signal === signal) && (!on || on.has(w.id))
+    && (connector === undefined || pinConnector(w.from) === connector || pinConnector(w.to) === connector)
+    && (!pin || pinKey(doc, w.from) === pin.end || pinKey(doc, w.to) === pin.end) && (where.has_none ?? []).every(k => blank(w, k)))
+  return wires.length ? { ok: true, wires } : refuse('no-match', doc.wires.length ? `None of the ${count(doc.wires.length, 'wire')} is like that.` : 'The design has no wires yet.', 'where')
+}
+
+const set: Edit<{ ids?: string[]; where?: Where } & WireFields, { wires: string[]; changed: string[] }> = {
+  id: 'wires.set', title: 'Change several wires', kind: 'edit',
+  args: {
+    type: 'object', minProperties: 2, additionalProperties: false,
+    description: 'Changes the same thing of several wires, in one step, and leaves the rest of each. Say which by ids, or by where. null, or an empty text, takes a value away. value.wires are the wires meant, value.changed those that were not like that already. If no wire is meant it is refused.',
+    properties: { ids: ids('the wires, as W1'), where: WHERE, ...FIELDS },
+  },
+  run: ({ doc }, { ids: named, where, ...given }) => {
+    if (!named === !where) return refuse('bad-arguments', 'Say which wires, either by ids or by where.', named ? 'where' : 'ids')
+    if (!Object.keys(given).length) return refuse('bad-arguments', `Say what to change: ${Object.keys(FIELDS).join(', ')}.`)
+    const wrong = twoSizes(given) ?? (named ? missing(doc, 'wire', ...named) : null), found = where && pick(doc, where)
+    if (wrong) return wrong
+    if (found && !found.ok) return found
+    const meant = found ? found.wires.map(w => w.id) : [...new Set(named)], [next, resized] = setWires(doc, meant, values(given))
+    const was = new Map(doc.wires.map(w => [w.id, w])), differs = (w: Wire) => { const old = was.get(w.id)!; return w !== old && [...new Set([...Object.keys(w), ...Object.keys(old)])].some(k => JSON.stringify(w[k]) !== JSON.stringify(old[k])) }
+    const changed = next.wires.filter(differs).map(w => w.id), value = { wires: meant, changed }
+    if (!changed.length) return already(`${count(meant.length, 'wire')} ${meant.length === 1 ? 'is' : 'are'} like that already.`, value)
+    return done(doc, next, { value, notes: [`Changed ${count(changed.length, 'wire')}: ${some(changed)}.`, resized.length > 0 && `The size ${some(resized)} had before is gone, since a wire has one size.`, ...doubts(doc, given)] })
+  },
+}
+
+const find: Command<{ where: Where }, { wires: string[] }> = {
+  id: 'wires.find', title: 'Find wires', kind: 'engine',
+  args: { type: 'object', required: ['where'], additionalProperties: false, description: 'Lists the wires that something is true of, by their ids in value.wires, for wires.set and other commands that take ids. It knows the way of every wire, by its length. Changes nothing.', properties: { where: WHERE } },
+  run: async ({ doc, engine }, { where }) => {
+    const load = where.segment === undefined ? undefined : (await engine!.task<Report>('report', asFile(doc))).segment_load, found = pick(doc, where, load)
+    return found.ok ? { ok: true, value: { wires: found.wires.map(w => w.id) } } : found
+  },
+}
+
+export const wires = { 'wires.set': set, 'wires.find': find }

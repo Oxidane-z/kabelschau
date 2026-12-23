@@ -1,37 +1,152 @@
-import { patchWire } from '../model/edit'
-import { notFound } from './refuse'
-import type { Edit, Schema } from './types'
+import { detachEnd, joinEnd, looseEnd } from '../loose'
+import { addWire, joinLooseParts, setWires } from '../model/edit'
+import { pinConnector, pinKey } from '../model/geometry'
+import { pairMates, pairable, setPair } from '../model/rewire'
+import type { Doc, Wire } from '../model/types'
+import { ACCEPT, id, number, oneOf, text, values } from './args'
+import { already, done, endOf, has, missing, some } from './done'
+import { deletes } from './items'
+import { notFound, refuse } from './refuse'
+import type { Edit, Refusal, Schema } from './types'
 
-interface WireSet {
-  id: string; signal?: string | null; color?: string | null; awg?: number | null; mm2?: number | null; cable?: string | null
-  via?: string[] | null; extra_mm?: number | null; from_terminal?: string | null; to_terminal?: string | null
+/** What can be given of one wire or of many, and is the same thing for each. */
+export interface WireFields {
+  signal?: string | null; color?: string | null; awg?: number | null; mm2?: number | null; cable?: string | null; via?: string[] | null; extra_mm?: number | null
 }
-const text = (description: string): Schema => ({ type: ['string', 'null'], description })
-const number = (description: string): Schema => ({ type: ['number', 'null'], description })
+export const FIELDS: { [K in keyof WireFields]-?: Schema } = {
+  signal: text('the name of its signal'),
+  color: text('a colour code, as RD or GNYE'),
+  awg: number('its size as AWG, from 0 to 50. A wire has one size: this takes mm2 away'),
+  mm2: number('its size as a cross-section in mm², in place of awg, which this takes away'),
+  cable: text('the id of the cable it is a core of, as C1. A name no cable has yet makes one: say what it is with cable.set'),
+  via: { type: ['array', 'null'], items: { type: 'string' }, description: 'ids of the nodes and segments it has to pass, in order; none for the shortest way' },
+  extra_mm: number('length added to the way it takes, in mm'),
+}
+interface Terminals { from_terminal?: string | null; to_terminal?: string | null }
+const TERMINALS: { [K in keyof Terminals]-?: Schema } = {
+  from_terminal: text('part number of the terminal at its first end, in place of the one chosen by size'), to_terminal: text('the same at its other end'),
+}
 
-const set: Edit<WireSet> = {
+export const twoSizes = (a: WireFields): Refusal | null =>
+  a.awg != null && a.mm2 != null ? refuse('bad-gauge', "Give the wire's size as awg or as mm2, not both.", 'mm2') : null
+/** What to say of the values just given, if anything: a place or a cable the design does not have (yet). */
+export const doubts = (doc: Doc, a: WireFields): (string | false)[] => {
+  const away = (a.via ?? []).filter(v => !has(doc, 'connector', v) && !has(doc, 'node', v) && !has(doc, 'segment', v))
+  const fresh = !!a.cable && !has(doc, 'cable', a.cable) && !has(doc, 'segment', a.cable) && !doc.wires.some(w => w.cable === a.cable)
+  return [away.length > 0 && `via names ${some(away)}, which the design does not have.`, fresh && `Cable ${a.cable} is new: say what it is by its type or part number.`]
+}
+/** Where a terminal is named for an end that is on no pin. */
+const noPin = (w: Pick<Wire, 'from' | 'to'>, a: Terminals): Refusal | null => {
+  const side = (['from', 'to'] as const).find(s => a[`${s}_terminal`] && !pinConnector(w[s]))
+  return side ? refuse('no-pin', `${w[side]} is no pin: a terminal is crimped on a wire only where it goes into a connector.`, `${side}_terminal`) : null
+}
+
+const add: Edit<{ from: string; to: string } & WireFields & Terminals, { wire: string; segment?: string; joined?: string }> = {
+  id: 'wire.add', title: 'Add a wire', kind: 'edit',
+  args: {
+    type: 'object', required: ['from', 'to'], additionalProperties: false,
+    description: 'Joins two ends by a wire. What is not given it takes from a wire on the same pin, or from the pinout of the connector\'s model. Two connectors with no segment yet get one between them (value.segment). An end that is a loose end is joined instead: the wire that ended there goes on to the other end, and value.joined names the loose end that is gone.',
+    properties: { from: id('a pin (J1.3), a splice (SP1) or a loose end (LE1)'), to: id('the other end, written the same way'), ...FIELDS, ...TERMINALS },
+  },
+  run: ({ doc }, { from: a, to: b, ...given }) => {
+    const from = endOf(doc, a), to = endOf(doc, b), two = twoSizes(given)
+    if (!from.ok) return from
+    if (!to.ok) return to
+    if (two) return two
+    if (from.end === to.end) return refuse('same-place', 'A wire cannot start and end at one place.', b)
+    const wired = (end: string) => !!looseEnd(doc, end) && doc.wires.some(w => w.from === end || w.to === end)
+    const same = doc.wires.find(w => { const ends = [pinKey(doc, w.from), pinKey(doc, w.to)]; return ends.includes(from.end) && ends.includes(to.end) })
+    if (same) return refuse('already-joined', `Those two ends are already joined, by wire ${same.id}.`, same.id)
+    const loose = [to.end, from.end].find(wired), other = loose === to.end ? from.end : to.end
+    if (loose && looseEnd(doc, other)) return refuse('loose', `${from.end} and ${to.end} are both loose ends. Two wires are joined at a splice.`, b)
+    const base = loose ? doc : joinLooseParts(doc, pinConnector(from.end) ?? '', pinConnector(to.end) ?? '')
+    const [made, wire] = loose ? joinEnd(doc, loose, other)! : addWire(base, from.end, to.end), w = made.wires.find(x => x.id === wire)!
+    const bad = noPin(loose ? w : { from: from.end, to: to.end }, given)
+    if (bad) return bad
+    const segment = made.topology.segments.length > doc.topology.segments.length ? made.topology.segments.at(-1)!.id : undefined
+    const [next] = setWires(made, [wire], values(given))
+    return done(doc, next, { value: { wire, ...(segment && { segment }), ...(loose && { joined: loose }) }, select: { kind: 'wire', id: wire },
+      notes: [loose && `${wire} now ends at ${other}, and is loose there no more.`, segment && `Added segment ${segment}: set its length.`, ...doubts(doc, given)] })
+  },
+}
+
+const set: Edit<{ id: string } & WireFields & Terminals> = {
   id: 'wire.set', title: 'Change a wire', kind: 'edit',
   args: {
     type: 'object', required: ['id'], minProperties: 2, additionalProperties: false,
     description: 'Changes what is given of one wire and leaves the rest. null, or an empty text, takes a value away.',
-    properties: {
-      id: { type: 'string', description: 'the wire, as W1' },
-      signal: text('the name of its signal'),
-      color: text('a colour code, as RD or GNYE'),
-      awg: number('its size as AWG; a wire has this or mm2, not both'),
-      mm2: number('its size as a cross-section in mm²'),
-      cable: text('the id of the cable it is a core of'),
-      via: { type: ['array', 'null'], items: { type: 'string' }, description: 'ids of the nodes and segments it has to pass, in order; none for the shortest way' },
-      extra_mm: number('length added to the way it takes, in mm'),
-      from_terminal: text('part number of the terminal at its first end, in place of the one chosen by size'),
-      to_terminal: text('the same at its other end'),
-    },
+    properties: { id: { type: 'string', description: 'the wire, as W1' }, ...FIELDS, ...TERMINALS },
   },
   run: ({ doc }, { id, ...given }) => {
-    if (!doc.wires.some(w => w.id === id)) return notFound('wire', id)
-    const none = (v: unknown) => v === null || (Array.isArray(v) && !v.length)
-    return { ok: true, doc: patchWire(doc, id, Object.fromEntries(Object.entries(given).map(([k, v]) => [k, none(v) ? undefined : v]))) }
+    const w = doc.wires.find(x => x.id === id)
+    if (!w) return notFound('wire', id)
+    const bad = twoSizes(given) ?? noPin(w, given)
+    if (bad) return bad
+    const [next, resized] = setWires(doc, [id], values(given))
+    return done(doc, next, { notes: [resized.length > 0 && `${id} was ${given.awg != null ? `${w.mm2} mm²` : `AWG ${w.awg}`}: that is gone, since a wire has one size.`, ...doubts(doc, given)] })
   },
 }
 
-export const wire = { 'wire.set': set }
+const detach: Edit<{ id: string; end: 'from' | 'to' }, { loose: string }> = {
+  id: 'wire.detach', title: 'Detach an end of a wire', kind: 'edit',
+  args: {
+    type: 'object', required: ['id', 'end'], additionalProperties: false,
+    description: 'Takes one end of a wire off its pin or splice and leaves it loose where it was, so that the wire keeps its length. A terminal named for that end goes. value.loose is the loose end.',
+    properties: { id: id('the wire, as W1'), end: oneOf(['from', 'to'], 'which end of it') },
+  },
+  run: ({ doc }, a) => {
+    const w = doc.wires.find(x => x.id === a.id)
+    if (!w) return notFound('wire', a.id)
+    if (looseEnd(doc, w[a.end])) return already(`${a.id} ends loose there already, as ${w[a.end]}.`, { loose: w[a.end] })
+    const made = detachEnd(doc, a.id, a.end), terminal = w[`${a.end}_terminal`]
+    if (!made) return refuse('no-place', `${w[a.end]} is at no connector or node.`, a.id)
+    return done(doc, made[0], { value: { loose: made[1] }, select: { kind: 'loose', id: made[1] }, notes: [!!terminal && `The terminal ${String(terminal)} named for that end is gone.`] })
+  },
+}
+
+/** What making or breaking a pair takes from cables that say more than that they are one, in words: the
+ *  description of a pair that is no more, and the place of these wires in a cable of more cores. */
+function lostByPairing(before: Doc, after: Doc): string {
+  const left = before.wires.filter(w => w.cable && after.wires.find(x => x.id === w.id)?.cable !== w.cable)
+  return [...new Set(left.map(w => w.cable!))].flatMap(id => {
+    const c = before.cables?.find(x => x.id === id)
+    if (!c?.pair) return [`${some(left.filter(w => w.cable === id).map(w => w.id))} would leave cable ${id}`]
+    const says = Object.keys(c).filter(k => k !== 'id' && k !== 'pair' && !(k === 'type' && c.type === 'differential pair'))
+    return says.length ? [`what is said of cable ${id} (${says.join(', ')}) would go`] : []
+  }).join(', and ')
+}
+const pair: Edit<{ id: string; with: string; accept_loss?: boolean }, { cable: string }> = {
+  id: 'wire.pair', title: 'Pair two wires', kind: 'edit',
+  args: {
+    type: 'object', required: ['id', 'with'], additionalProperties: false,
+    description: 'Makes two wires a differential pair: a cable of their own, whose id is value.cable. A pair either was in is no longer one. They have to run between the same two places.',
+    properties: { id: id('one wire, as W1'), with: id('the wire that carries the other half of the signal, as W2'), accept_loss: ACCEPT },
+  },
+  run: ({ doc }, a) => {
+    const none = missing(doc, 'wire', a.id, a.with)
+    if (none) return none
+    if (a.id === a.with) return refuse('same-place', 'A wire cannot be paired with itself.', a.with)
+    const mates = pairMates(doc, a.id), now = doc.wires.find(w => w.id === a.id)!.cable!
+    if (mates.length === 1 && mates[0].id === a.with) return already(`${a.id} and ${a.with} are a pair already.`, { cable: now })
+    const may = pairable(doc, a.id).map(w => w.id)
+    if (!may.includes(a.with)) return refuse('not-beside', `${a.with} does not run between the same two places as ${a.id}. ${may.length ? `These do: ${some(may)}.` : 'No wire does.'}`, a.with)
+    const next = setPair(doc, a.id, a.with), lost = lostByPairing(doc, next)
+    if (lost && !a.accept_loss) return refuse('would-lose', `To pair them, ${lost}. Call it with accept_loss: true to do it.`, 'accept_loss')
+    const single = [...mates, ...pairMates(doc, a.with)].map(w => w.id).filter(x => x !== a.id && x !== a.with)
+    return done(doc, next, { value: { cable: next.wires.find(w => w.id === a.id)!.cable! }, notes: [single.length > 0 && `${some(single)} ${single.length > 1 ? 'are' : 'is'} no longer paired.`] })
+  },
+}
+const unpair: Edit<{ id: string; accept_loss?: boolean }> = {
+  id: 'wire.unpair', title: 'Take a wire out of its pair', kind: 'edit',
+  args: { type: 'object', required: ['id'], additionalProperties: false, description: 'Makes the two wires of a pair single wires again.', properties: { id: id('either wire of the pair, as W1'), accept_loss: ACCEPT } },
+  run: ({ doc }, a) => {
+    const w = doc.wires.find(x => x.id === a.id)
+    if (!w) return notFound('wire', a.id)
+    if (!doc.cables?.some(c => c.id === w.cable && c.pair)) return already(`${a.id} is in no pair.`)
+    const next = setPair(doc, a.id), lost = lostByPairing(doc, next)
+    return lost && !a.accept_loss ? refuse('would-lose', `With the pair, ${lost}. Call it with accept_loss: true to do it.`, 'accept_loss') : done(doc, next)
+  },
+}
+
+export const wire = { 'wire.add': add, 'wire.set': set, 'wire.detach': detach, 'wire.pair': pair, 'wire.unpair': unpair,
+  'wire.delete': deletes('wire', 'wire.delete', 'Delete wire', 'the wire, as W1', 'Deletes a wire, with its labels, its loose ends, and a cable no other wire is in.') }

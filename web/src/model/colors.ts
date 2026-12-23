@@ -1,0 +1,16 @@
+// Wire colours (DIN/IEC two-letter codes, as the Python renderer reads them).
+export const WIRE_COLORS: Record<string, string> = {
+  BK: '#000000', WH: '#ffffff', GY: '#999999', PK: '#ff66cc', RD: '#ff0000', OG: '#ff8000',
+  YE: '#ffff00', GN: '#00c000', TQ: '#00ffff', BU: '#0066ff', VT: '#8000ff', BN: '#895956',
+}
+/** Codes a file may use that the colour picker does not offer: drawn as the Python renderer draws them. */
+const MORE_COLORS: Record<string, string> = {
+  OL: '#708000', LB: '#a0dfff', BG: '#ceb673', IV: '#f5f0d0', SL: '#708090', CU: '#d6775e',
+  SN: '#aaaaaa', SR: '#84878c', GD: '#ffcf80',
+}
+export const wireCss = (color?: string): string => {
+  if (!color) return '#b8c2c9'
+  if (color.startsWith('#')) return color.split(':')[0]
+  const code = color.slice(0, 2).toUpperCase()
+  return WIRE_COLORS[code] ?? MORE_COLORS[code] ?? '#b8c2c9'
+}

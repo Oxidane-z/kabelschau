@@ -673,7 +673,10 @@ Delete: kind `edit`, takes something away.
 
 Deletes items of any kind, with everything that cannot be without them: a connector takes its wires, runs, labels, mates and loads with it. The answer lists all that went, by section, in value.gone.
 
-- `ids` (list of text, needed): connectors (J1), nodes (B1), segments (S1), splices (SP1), loose ends (LE1), wires (W1), or a pin (J1.3) for all the wires on it
+- `ids` (list of text or object, needed): connectors (J1), nodes (B1), segments (S1), splices (SP1), loose ends (LE1), wires (W1), or a pin (J1.3) for all the wires on it. An id that two of them have means the first of these
+  - either:
+    - `kind` (`"connector"`, `"node"`, `"segment"`, `"splice"`, `"loose"`, `"wire"`, `"pin"`, needed): what it is
+    - `id` (text, needed): its id
 
 ### items.duplicate
 

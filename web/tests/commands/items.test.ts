@@ -17,6 +17,12 @@ describe('items.delete', () => {
     expect((await did(doc, 'items.delete', { ids: ['J1.01'] })).value).toEqual({ gone: { wires: ['W1'], labels: ['L1'] } })
     expect((await did(doc, 'items.delete', { ids: ['LE1', 'SP1', 'S2'] })).value).toEqual({ gone: { segments: ['S2'], splices: ['SP1'], loose_ends: ['LE1'], wires: ['W4', 'W5'], labels: ['L2'] } })
   })
+  it('takes the wire or the connector where both have the id, as it is told', async () => {
+    const twins = { ...doc, wires: doc.wires.map(w => (w.id === 'W1' ? { ...w, id: 'J3' } : w)) }, gone = async (ids: unknown[]) => (await did(twins, 'items.delete', { ids })).value
+    expect(await gone([{ kind: 'wire', id: 'J3' }])).toEqual({ gone: { wires: ['J3'] } })
+    expect(await gone(['J3'])).toEqual(await gone([{ kind: 'connector', id: 'J3' }]))
+    expect(await gone([{ kind: 'pin', id: 'J1.01' }, { kind: 'wire', id: 'W3' }])).toEqual({ gone: { wires: ['J3', 'W3'] } })
+  })
   it('says which wires it leaves without a way, and only those it does', async () => {
     const r = await did(doc, 'segment.delete', { id: 'S3' })
     expect(r.notes).toEqual(['W3 and W5 have no run from one end to the other any more.'])
@@ -25,6 +31,7 @@ describe('items.delete', () => {
     expect((await did(ring, 'segment.delete', { id: 'S3' })).notes).toEqual([])             // they go by S4 now
   })
   refuses('items.delete', { ...doc, wires: doc.wires.slice(1) }, [
+    ['a wire by the id of a connector', { ids: [{ kind: 'wire', id: 'J3' }] }, 'not-found', 'J3'], ['a kind it does not know', { ids: [{ kind: 'label', id: 'L1' }] }, 'bad-arguments'],
     ['one that is not there, and takes none', { ids: ['J3', 'J9'] }, 'not-found', 'J9'], ['a pin that is not there', { ids: ['J3.9'] }, 'not-found', 'J3.9'], ['a label, which has a command of its own', { ids: ['L1'] }, 'not-found', 'L1'], ['a pin without a wire', { ids: ['J1.1'] }, 'no-match', 'J1.1'], ['nothing', { ids: [] }, 'bad-arguments', 'ids']])
 })
 

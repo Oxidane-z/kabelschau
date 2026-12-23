@@ -644,7 +644,7 @@ is no confirming all of them at once. `wires` is for the reader, and for a split
 confirmation with the project of its wires (one naming no wire of any project stays in each).
 
 In the editor, Problems has **Confirm…** on each finding that may be confirmed: who, and why, both
-needed. What is confirmed is listed below the problems, with **Withdraw**; a void confirmation has
+needed. Findings of one cause are in one line, which opens to them; each is still confirmed by itself. What is confirmed is listed below the problems, with **Withdraw**; a void confirmation has
 **Remove**. Each is one step that can be undone. From Python,
 `kabelschau.rules.confirm(doc, fingerprint, by, why, date)` returns the design with the confirmation,
 and refuses `cannot-confirm`, `no-such-finding` and `bad-confirmation`.
@@ -943,8 +943,9 @@ reported twice.
 
 In the editor, the System view's pin table of a board (or of a connector on no board) shows each pin's
 declaration and its net's verdict; picking a pin opens its fields, and each change is checked again at
-once. Problems shows each finding with its rule id, the same as `kabelschau check`; clicking one shows
-the harness with the wires of its path lit, and one that goes through a board says its way.
+once. Problems shows each finding with its rule id, the same as `kabelschau check`; clicking one goes to
+the field it needs, if it names one, or else shows the harness with the wires of its path lit. One that
+goes through a board says its way.
 
 Limits: the name rules read each net of the harness on its own, not through a board. A split's projects
 are each checked with the connectors they have, so a way through a board into another project is found

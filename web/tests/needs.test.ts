@@ -64,13 +64,13 @@ describe('what a problem needs', () => {
 describe('what is needed, in a line', () => {
   const wires = (field: string, ...ids: string[]) => ids.map(id => need('wire', id, field))
   it.each<[string, Need[], string]>([
-    ['one field of one wire', wires('awg', 'W1'), 'Gauge of W1'],
-    ['two fields of the same wires', [...wires('awg', 'W1', 'W2', 'W3'), ...wires('color', 'W1', 'W2', 'W3')], 'Gauge and colour of W1, W2 and W3'],
-    ['each once', [...wires('awg', 'W1', 'W2'), ...wires('awg', 'W1'), ...wires('mm2', 'W2')], 'Gauge of W1 and W2'],
-    ['not of the same wires', [...wires('awg', 'W1', 'W2'), ...wires('color', 'W1')], 'Gauge of W1 and W2; colour of W1'],
-    ['many', wires('od_mm', ...Array.from({ length: 169 }, (_, n) => `K${n}`)), 'Insulation diameter of 169 wires'],
-    ['what is not known by its id alone', [need('cable', 'C1', 'min_bend_mm'), need('cable', 'C2', 'min_bend_mm')], 'Least bend radius of cables C1 and C2'],
-    ['several kinds', [need('segment', 'S1', 'length_mm'), ...wires('awg', 'W1')], 'Length of S1; gauge of W1'],
+    ['one field of one wire', wires('awg', 'W1'), 'gauge of W1'],
+    ['two fields of the same wires', [...wires('awg', 'W1', 'W2', 'W3'), ...wires('color', 'W1', 'W2', 'W3')], 'gauge and colour of W1, W2 and W3'],
+    ['each once', [...wires('awg', 'W1', 'W2'), ...wires('awg', 'W1'), ...wires('mm2', 'W2')], 'gauge of W1 and W2'],
+    ['not of the same wires', [...wires('awg', 'W1', 'W2'), ...wires('color', 'W1')], 'gauge of W1 and W2; colour of W1'],
+    ['many', wires('od_mm', ...Array.from({ length: 169 }, (_, n) => `K${n}`)), 'insulation diameter of 169 wires'],
+    ['what is not known by its id alone', [need('cable', 'C1', 'min_bend_mm'), need('cable', 'C2', 'min_bend_mm')], 'least bend radius of cables C1 and C2'],
+    ['several kinds', [need('segment', 'S1', 'length_mm'), ...wires('awg', 'W1')], 'length of S1; gauge of W1'],
     ['one that is not known here', [...wires('awg', 'W1'), need('wire', 'W1', 'twist')], ''],
     ['one without a name', [need('wire', '', 'id')], ''],
   ])('%s', (_, needs, text) => expect(needText(needs)).toBe(text))

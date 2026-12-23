@@ -99,7 +99,7 @@ const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 /** What it is called, as "Insulation diameter"; "" for a field not known here. */
 export const called = (need: Need) => { const s = said(need); return s ? capital(typeof s === 'string' ? s : s[0]) : '' }
 
-/** What is needed, in a line: "Gauge and colour of W1, W2 and W3". Of more than `most` it says how many they are.
+/** What is needed, in a line: "gauge and colour of W1, W2 and W3". Of more than `most` it says how many they are.
  *  "" where one of them is not known here: half of what is needed would mislead. */
 export function needText(needs: readonly Need[], most = 6): string {
   const of = new Map<string, Set<string>>()                        // "wire gauge" -> the wires
@@ -115,5 +115,5 @@ export function needText(needs: readonly Need[], most = 6): string {
     const who = all.length > most ? `${all.length} ${many}` : byId ? join(all) : `${all.length > 1 ? many : one} ${join(all)}`
     lines.set(who, [...lines.get(who) ?? [], key.slice(kind.length + 1).toLowerCase()])
   }
-  return capital([...lines].map(([who, what]) => `${join(what)} of ${who}`).join('; '))
+  return [...lines].map(([who, what]) => `${join(what)} of ${who}`).join('; ')
 }

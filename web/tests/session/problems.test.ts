@@ -1,0 +1,205 @@
+// The list of problems, on the page with the real checking engine: problems of one cause are one line, what keeps the
+// harness from being made comes first, and each leads to the field where what is missing is given.
+import { readFileSync } from 'node:fs'
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { type Doc, normalize } from '../../src/doc'
+import { FIELDS, sets } from '../../src/needs'
+import { load } from '../../src/yamlRead'
+import { type FakeElement, fire, type } from '../dom'
+import { type Page, fixture, openEditor } from './page'
+
+const TERMINALS = [{ part: 'T-28', awg: [28, 26] }, { part: 'T-24', awg: [24, 22] }]
+/** What a new harness between two boards is like: four wires with neither gauge nor colour, whose terminals wait for the
+ *  gauge, and a run without a length. Nine problems are of one cause. */
+const fresh = normalize({
+  kabelschau: 4, name: 'Fresh', styles: [{ id: 'cs1', model: 'Housing', pincount: 4, terminals: TERMINALS }],
+  connectors: [{ id: 'J1', style: 'cs1', pos: [0, 0] }, { id: 'J2', style: 'cs1', pos: [600, 0] }],
+  topology: { nodes: [], segments: [{ id: 'S1', between: ['J1', 'J2'] }] },
+  wires: [1, 2, 3, 4].map(n => ({ id: `W${n}`, from: `J1.${n}`, to: `J2.${n}` })),
+} as unknown as Partial<Doc>)
+/** One problem, and nothing else. */
+const one = normalize({ ...fresh, name: 'One', wires: fresh.wires.map(w => ({ ...w, awg: 26, color: 'RD' })) })
+/** Every kind of thing the inspector shows, each with all it can have. */
+const all = normalize({
+  kabelschau: 5, name: 'All', styles: [{ id: 'cs1', model: 'Housing', pincount: 4, terminals: TERMINALS }],
+  connectors: [{ id: 'J1', style: 'cs1', pos: [0, 0] }, { id: 'J2', style: 'cs1', pos: [600, 0] }, { id: 'J3', pincount: 2, pos: [0, 400] }, { id: 'J4', pincount: 2, pos: [600, 400] }, { id: 'J5', pincount: 2, pos: [900, 400] }],
+  topology: { nodes: [{ id: 'N1', pos: [300, 0] }], segments: [{ id: 'S1', between: ['J1', 'N1'], length_mm: 100 }, { id: 'S2', between: ['N1', 'J2'], length_mm: 100 }, { id: 'S3', between: ['J3', 'J4'], length_mm: 100 }, { id: 'S4', between: ['J3', 'J5'], length_mm: 100 }] },
+  splices: [{ id: 'SP1', at: 'N1' }], loose_ends: [{ id: 'LE1', at: 'N1', finish: 'stripped' }],
+  wires: [{ id: 'W1', from: 'J1.1', to: 'J2.1', awg: 26, color: 'RD' }, { id: 'W2', from: 'J1.2', to: 'J2.2', mm2: 0.14, cable: 'C1', color: 'BK' }, { id: 'W3', from: 'J1.3', to: 'LE1', awg: 26 },
+    { id: 'W4', from: 'J1.4', to: 'SP1', awg: 26 }, { id: 'W5', from: 'J2.4', to: 'SP1', awg: 26 }, { id: 'W6', from: 'J3.1', to: 'J4.1', awg: 26 }, { id: 'W7', from: 'J3.2', to: 'J5.1', awg: 26 }],
+  cables: [{ id: 'C1', shield: true }], finished_cables: [{ id: 'FC1', ends: ['J3', 'J4'] }], labels: [{ id: 'L1', text: 'a', where: 'S1' }], mates: [{ from: 'J3', to: 'J1', pins: {} }],
+} as unknown as Partial<Doc>)
+/** Its terminals take only some insulation, and that of the wires is not given. */
+const bare = normalize({ ...one, name: 'Bare', styles: [{ id: 'cs1', model: 'Housing', pincount: 4, terminals: [{ part: 'T', awg: [26, 24], od_mm: [0.5, 0.9] }] }],
+  wires: one.wires.map((w, n) => ({ ...w, awg: n < 2 ? 26 : 24 })) } as unknown as Partial<Doc>)
+const mated = normalize(load(fixture('tests/fixtures/editor/mate-finding.yaml')) as Partial<Doc>)
+
+let p: Page
+beforeAll(async () => { p = await openEditor([fresh, one, all, mated, bare]); await p.checked(); p.click(p.button('Problems', p.root.querySelector('.bottom'))) }, 90_000)
+const list = () => p.root.querySelector('.bottom-body'), text = (e: FakeElement | null) => e?.textContent.replace(/\s+/g, ' ').trim() ?? ''
+/** The parts of a line, one after the other. */
+const parts = (e: FakeElement) => [text(e.querySelector('b')), text(e.querySelector('.go')), text(e.querySelector('.says')), text(e.querySelector('code.rule'))]
+const heads = () => list().querySelectorAll('.cause button[aria-expanded]')
+const entries = () => list().querySelectorAll('ul.issues li')
+const entry = (words: string) => entries().find(e => text(e).includes(words))!
+const go = (words: string) => entry(words).querySelector('button.go')
+const cursor = () => (document.activeElement as unknown as FakeElement).getAttribute('data-sets')
+const harness = async (n: number) => { p.click(p.button('Harnesses')); p.click(p.root.querySelectorAll('.hl-pick')[n]); p.click(p.button('Harnesses')); await p.checked() }
+const undo = async () => { p.key('z', { ctrlKey: true }); await p.checked() }
+const inspector = (open: boolean) => { if (!!p.root.querySelector('.right') !== open) p.key('i') }
+const kabelschau = () => (window as unknown as { kabelschau: { execute: (id: string, args: unknown) => Promise<{ ok: boolean; code?: string; message?: string }> } }).kabelschau
+
+describe('a new harness, with ten problems', () => {
+  beforeEach(async () => { await harness(0); p.key('Escape') })
+
+  it('says them in two lines, each with what is missing', () => {
+    expect(heads().map(text)).toEqual(['Needed: gauge and colour of W1, W2, W3 and W4 9 problems'])
+    expect(entries().map(parts)).toEqual([['warning', 'S1 Length is missing', expect.stringMatching(/^S1 has no length .* Confirm…$/), 'no-length']])
+    expect(p.engine.report(fresh).issues.length).toBe(10)
+    expect(list().querySelectorAll('h4').map(text), 'both keep it from being made, so there is nothing to tell apart').toEqual([])
+  })
+  it('opens a line to its problems, what keeps the harness from being made first, and closes it', () => {
+    expect(heads()[0].getAttribute('aria-expanded')).toBe('false')
+    p.click(heads()[0])
+    expect(heads()[0].getAttribute('aria-expanded')).toBe('true')
+    const mine = list().querySelectorAll('.cause ul.issues li')
+    expect(mine.length).toBe(9)
+    expect(parts(mine[0])).toEqual(['warning', 'W1 Gauge or colour is missing', expect.stringMatching(/^W1, W2, W3 and W4 have no gauge .* Confirm…$/), 'incomplete-wire'])
+    expect(parts(mine[1])).toEqual(['warning', 'J1.1 Terminal cannot be chosen without the gauge', expect.stringMatching(/^the connector has several terminals/), 'terminal-needs-gauge'])
+    p.click(heads()[0])
+    expect(list().querySelectorAll('.cause li').length).toBe(0)
+  })
+  it('leads from a problem to the field that is missing, with the inspector open', () => {
+    inspector(false)
+    p.click(go('Length is missing'))
+    expect([!!p.root.querySelector('.right'), cursor()]).toEqual([true, 'segment S1 length_mm'])
+    p.click(heads()[0])
+    p.click(go('J1.3'))
+    expect(cursor()).toBe('wire W3 awg')
+    p.click(entry('J2.4'))                                                       // anywhere on the line, as before
+    expect(cursor()).toBe('wire W4 awg')
+    p.click(heads()[0])
+  })
+  it('can be used with the keys: the lines are buttons, and none of them submits anything', () => {
+    const all = [...heads(), ...entries().map(e => e.querySelector('button.go'))]
+    expect(all.map(b => [b.nodeName, b.getAttribute('type')])).toEqual(all.map(() => ['BUTTON', 'button']))
+  })
+  it('stays open while one after the other is given, although the cause has another name then', async () => {
+    p.click(heads()[0])
+    p.click(go('J1.1'))
+    const field = document.activeElement as unknown as FakeElement
+    p.act(() => type(field, '26')); p.act(() => fire(field, 'keydown', { key: 'Enter' }))
+    await p.until(() => entries().length === 9, 'the two terminals of W1 to be chosen')       // seven of the cause, the colour of W1, and S1
+    expect(heads().map(h => [text(h), h.getAttribute('aria-expanded')])).toEqual([['Needed: gauge and colour of W2, W3 and W4 7 problems', 'true']])
+    await undo()
+    p.click(heads()[0])
+  }, 20_000)
+})
+
+describe('one value for all', () => {
+  beforeEach(async () => { await harness(0) })
+  const form = () => list().querySelector('form'), fill = (i: number, value: string) => p.act(() => type(form().querySelectorAll('input')[i], value))
+
+  it('is offered for what each problem of the cause needs, and comes with no value of its own', () => {
+    expect(list().querySelectorAll('.cause button.small').map(text)).toEqual(['Give all 4 one gauge…'])        // the pins do not need a colour
+    p.click(p.button('Give all 4 one gauge…'))
+    expect([form().getAttribute('aria-label'), form().querySelector('input').value, form().querySelector('input').getAttribute('placeholder'), form().querySelector('button').hasAttribute('disabled')])
+      .toEqual(['Gauge of 4 wires', '', null, true])
+    p.click(p.button('Cancel', form()))
+    expect([form(), text(document.activeElement as unknown as FakeElement)], 'the keyboard is where it was').toEqual([null, 'Give all 4 one gauge…'])
+  })
+  it('is given in one step', async () => {
+    p.click(p.button('Give all 4 one gauge…')); fill(0, '26')
+    p.act(() => fire(form(), 'submit'))
+    expect(p.stored().wires.map(w => w.awg)).toEqual([26, 26, 26, 26])
+    await p.until(() => heads().length === 0, 'the terminals to be chosen')
+    expect(entries().map(e => text(e.querySelector('strong')))).toEqual(['Length is missing', 'Gauge or colour is missing'].sort((a, b) => text(entries()[0]).includes(a) ? -1 : 1))
+    await undo()
+    expect(p.stored().wires.map(w => w.awg)).toEqual([undefined, undefined, undefined, undefined])
+  }, 20_000)
+  it('takes a cross-section too', async () => {
+    p.click(p.button('Give all 4 one gauge…'))
+    const unit = form().querySelector('select')
+    p.act(() => { unit.value = 'mm2'; fire(unit, 'change') }); fill(0, '0.14')
+    p.act(() => fire(form(), 'submit'))
+    expect(p.stored().wires.map(w => [w.awg, w.mm2])).toEqual(Array(4).fill([undefined, 0.14]))
+    await undo()
+  }, 20_000)
+  it('says so where the wires are of different gauges, for one insulation is seldom right for them all', async () => {
+    p.click(p.button('Give all 4 one gauge…'))
+    expect(text(form())).not.toMatch(/different/)                                // the control
+    p.click(p.button('Cancel', form()))
+    await harness(4)
+    expect(heads().length).toBe(0)                                               // one problem that is of all four: offered on its line
+    p.click(p.button('Give all 4 one insulation diameter…'))
+    expect(text(form())).toMatch(/These wires are of different gauges: AWG 26, AWG 24\./)
+    fill(0, '0.6')
+    p.act(() => fire(form(), 'submit'))
+    expect(p.stored().wires.map(w => w.od_mm)).toEqual([0.6, 0.6, 0.6, 0.6])
+    await undo()
+  }, 20_000)
+})
+
+describe('a design with one problem', () => {
+  it('has it at once: no line to open, and no heading', async () => {
+    await harness(1)
+    expect(entries().map(e => text(e.querySelector('strong')))).toEqual(['Length is missing'])
+    expect([list().querySelectorAll('.cause, h4').length, list().querySelectorAll('ul').length]).toEqual([0, 1])
+    expect(list().querySelectorAll('button').map(text)).toEqual(['S1 Length is missing', 'Confirm…'])
+  }, 20_000)
+})
+
+describe('a finding', () => {
+  beforeAll(() => harness(3), 30_000)
+
+  it('of two connectors that contradict each other lights its way, as before', () => {
+    p.click(go('over-voltage'))
+    expect(text(p.root.querySelector('.focus-note'))).toMatch(/over-voltage on W1, W3/)
+    p.key('Escape')
+  })
+  it('is confirmed one at a time, by a person', async () => {
+    const waits = list().querySelectorAll('button.small').filter(b => text(b) === 'Confirm…')
+    expect(waits.length).toBeGreaterThan(0)
+    const was = p.stored().confirmations?.length ?? 0
+    p.click(waits[0])
+    const form = list().querySelector('form'), [by, why] = form.querySelectorAll('input')
+    expect(list().querySelectorAll('form').length).toBe(1)
+    p.act(() => type(by, 'A. Tester')); p.act(() => type(why, 'As built.'))
+    p.act(() => fire(form, 'submit'))
+    await p.until(() => list().querySelector('ul[aria-label="Confirmed"]'), 'the confirmation')
+    expect(p.stored().confirmations?.length).toBe(was + 1)
+    expect(text(list().querySelector('ul[aria-label="Confirmed"] .says'))).toMatch(/Confirmed by A\. Tester on [0-9-]{10}: As built\. Withdraw$/)
+    p.click(p.button('Withdraw', list().querySelector('ul[aria-label="Confirmed"]')))
+    expect(p.stored().confirmations?.length ?? 0).toBe(was)
+    await p.checked()
+  }, 20_000)
+})
+
+describe('every field a problem can lead to', () => {
+  const ID: Record<string, string> = { wire: 'W1', segment: 'S1', connector: 'J1', cable: 'C1', finished_cable: 'FC1', mate: 'J3-J1', splice: 'SP1', loose_end: 'LE1', label: 'L1' }
+  const fields = Object.entries(FIELDS).flatMap(([kind, all]) => Object.entries(all).map(([field, said]) => [kind, field, typeof said === 'string'] as const))
+  beforeAll(() => harness(2), 30_000)
+  const reveal = (kind: string, field: string, id = ID[kind]) => kabelschau().execute('view.reveal', { target: { kind, id }, field })
+
+  it.each(fields.filter(f => f[2] && f[1] !== 'mm2'))('%s %s is in the inspector, and the cursor goes there', async (kind, field) => {
+    expect(ID[kind], 'the design of this test has one').toBeTruthy()
+    expect(await reveal(kind, field)).toMatchObject({ ok: true })
+    expect(cursor()).toBe(sets(kind, ID[kind], field))
+  })
+  it('a wire that says its size in mm² has the cursor there', async () => {
+    expect(await reveal('wire', 'awg', 'W2')).toMatchObject({ ok: true })
+    expect(cursor()).toBe('wire W2 mm2')
+  })
+  it.each(fields.filter(f => !f[2] && ID[f[0]]))('%s %s is not, and the command says why', async (kind, field) => {
+    expect(await reveal(kind, field)).toMatchObject({ ok: false, code: 'no-field', message: expect.stringMatching(/\.$/) })
+  })
+  it('the control: a mark that is nowhere moves no cursor', async () => {
+    await reveal('wire', 'awg')
+    expect(p.root.querySelectorAll('[data-sets]').some(e => e.getAttribute('data-sets') === 'wire W1 between')).toBe(false)
+  })
+})
+
+it('the list has no message of the engine that it changes', () => {
+  // the list is text for a person; programs and saved confirmations go by the code, the message and the fingerprint
+  expect(readFileSync(new URL('../../src/dock/Issues.tsx', import.meta.url), 'utf-8')).not.toMatch(/\.message\.(replace|slice|split)/)
+})

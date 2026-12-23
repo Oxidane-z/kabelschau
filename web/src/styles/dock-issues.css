@@ -1,5 +1,25 @@
 .issues small.way { display: block; color: var(--muted); font-family: var(--mono); }
-.issues code.rule { color: var(--muted); white-space: nowrap; }
+.issues code.rule { color: var(--muted); white-space: nowrap; margin-left: auto; font-size: 11px; }
+/* a problem: its kind is a button that leads to it, then what the checks say. In a narrow dock that goes below */
+button.go, button.go:hover:not(:disabled) { border: 0; padding: 0; border-radius: 3px; background: none; text-align: left; }
+.issues .go { flex: none; max-width: 45%; }
+.issues .go strong, .cause-head strong { font-weight: 600; }
+.issues li:hover button.go strong { text-decoration: underline; }
+.issues li.still { cursor: default; }
+.issues .says { flex: 1; min-width: 0; }
+@container dock (max-width: 1000px) { .issues li:has(.says) { flex-wrap: wrap; } .issues .go { max-width: 75%; } .issues .says { order: 1; flex-basis: 100%; } }
+/* problems of one cause: what is missing, and how many wait for it */
+.cause-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; padding: 6px 14px; border-bottom: 1px solid var(--soft); }
+.cause-head .go::before { content: '▸'; content: '▸' / ''; display: inline-block; width: 1.2em; color: var(--hot); }
+.cause-head .go[aria-expanded="true"]::before { content: '▾'; content: '▾' / ''; }
+.cause.error .cause-head .go::before { color: var(--danger); }
+.cause-head small { color: var(--muted); margin-left: 6px; }
+.cause-head button.small { font-size: 11px; padding: 1px 8px; }
+.cause .issues li { padding-left: 30px; }
+.cause-head form.confirm { display: flex; flex-wrap: wrap; gap: 6px; flex-basis: 100%; align-items: baseline; }
+.cause-head form.confirm input, .issues form.confirm select, .cause-head form.confirm select { font-size: 12px; padding: 2px 6px; }
+.issues form.confirm .doubt, .cause-head .doubt { color: var(--hot); }
+.bottom-body > h4.pad { margin: 0; padding: 8px 14px 4px; font-size: 10.5px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); }
 p.erc-note { margin: 0; padding: 6px 14px; border-bottom: 1px solid var(--soft); }
 .focus-note { color: var(--hot); z-index: 2; flex-wrap: nowrap; }
 .mfg h4 { margin: 4px 0 0; font-size: 10.5px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); }

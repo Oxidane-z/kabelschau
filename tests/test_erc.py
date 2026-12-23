@@ -21,14 +21,15 @@ from test_kicad import board, harness
 ROOT = Path(__file__).resolve().parents[1]
 
 ERC = ("nc-wired", "supply-to-ground", "supply-conflict", "over-voltage", "under-voltage", "drive-conflict",
-       "pair-polarity", "domain-mismatch", "declared-vs-board")
+       "pair-polarity", "domain-mismatch", "declared-vs-board", "no-pull-up", "pull-up-conflict", "logic-high", "logic-low")
 SAID = {("fc-J1", "1"): {"role": "supply-out", "volts": [3.2, 3.4], "domain": "3V3"},
         ("fc-J1", "2"): {"role": "bidirectional", "drive": "open-drain", "volts": [0, 3.6]},           # SDA
         ("fc-J1", "3"): {"role": "output", "drive": "open-drain", "volts": [0, 3.6]},                  # SCL
         ("fc-J1", "4"): {"role": "ground"},
         ("sensor-J1", "1"): {"role": "supply-in", "volts": [1.7, 3.6], "domain": "3V3"},
-        ("sensor-J1", "2"): {"role": "input", "volts": [-0.3, 3.6]},                                  # SCL
-        ("sensor-J1", "3"): {"role": "bidirectional", "drive": "open-drain", "volts": [-0.3, 3.6]},   # SDA
+        ("sensor-J1", "2"): {"role": "input", "volts": [-0.3, 3.6], "pull_up": {"volts": [3.2, 3.4]}},              # SCL
+        ("sensor-J1", "3"): {"role": "bidirectional", "drive": "open-drain", "volts": [-0.3, 3.6],                 # SDA
+                             "pull_up": {"volts": [3.2, 3.4]}},
         ("sensor-J1", "4"): {"role": "ground"}}
 
 

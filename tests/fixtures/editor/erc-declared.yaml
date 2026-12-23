@@ -1,6 +1,6 @@
 # FC's J1 to the sensor's J1, an I2C bus and its supply, with a fan module (X1, a connector on no board)
 # hung off the supply and ground at a branch point. Every pin but the sensor's ground (J1 pin 4) is
-# declared (role, voltages, domain, drive): every net but GND is verified, and GND has not enough data.
+# declared (role, voltages, domain, drive, the sensor's pull-ups): every net but GND is verified, and GND has not enough data.
 # Both board connectors are SM04B-SRSS-TB, which the housing says it mates. Used by tests/test_erc.py
 # and web/e2e/erc.e2e.ts: declaring X1's supply pin a ground is a supply-to-ground along W1 and W5,
 # through the splice SP1.
@@ -57,8 +57,8 @@ devices:
         part: SM04B-SRSS-TB
         pins:
           - {pin: '1', net: +3V3, type: passive, role: supply-in, volts: [1.7, 3.6], domain: 3V3}
-          - {pin: '2', net: I2C_SCL, type: passive, role: input, volts: [-0.3, 3.6]}
-          - {pin: '3', net: I2C_SDA, type: passive, role: bidirectional, drive: open-drain, volts: [-0.3, 3.6]}
+          - {pin: '2', net: I2C_SCL, type: passive, role: input, volts: [-0.3, 3.6], pull_up: {volts: [3.2, 3.4], domain: 3V3}}
+          - {pin: '3', net: I2C_SDA, type: passive, role: bidirectional, volts: [-0.3, 3.6], drive: open-drain, pull_up: {volts: [3.2, 3.4], domain: 3V3}}
           - {pin: '4', net: GND, type: passive}
 bindings:
   - {interface: fc-J1, connector: fc-J1, pins: {'1': 1, '2': 2, '3': 3, '4': 4}}

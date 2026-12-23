@@ -1,5 +1,6 @@
 // What the keyboard is at on the canvas: a ring round it, and what a screen reader hears of it. It is the one part of
 // the drawing that has a name, so nothing is added to each wire and connector.
+import { memo } from 'react'
 import { type Doc, type Pos, bodyOf } from '../doc'
 import { LANE, offsetPath } from '../routing'
 import { type Spot, type Thing, among, thingsAt } from './Keyboard'
@@ -27,11 +28,13 @@ function outline(doc: Doc, { kind, id }: Thing, carries: number, { curves, lengt
   return at && round(at, kind === 'pin' ? (ways.radius.get(id.slice(0, id.lastIndexOf('.'))) ?? 6.6) + 4 : kind === 'splice' ? 14 : 10)
 }
 
-export function Ring({ doc, at, label, carries, zoom, ...drawn }: Drawn & { doc: Doc; at: Spot; label: string; /** the wires in it, if it is a run */ carries: number; zoom: number }) {
+export const Ring = memo(function Ring({ doc, at, label, carries, zoom, ...drawn }: Drawn & {
+  doc: Doc; at: Spot; label: string; /** the wires in it, if it is a run */ carries: number; /** for a wire */ zoom?: number
+}) {
   const { thing, of } = at, d = outline(doc, thing, carries, drawn), { list, nth } = among(doc, at)
   const wire = thing.kind === 'wire' ? doc.wires.find(w => w.id === thing.id) : undefined
   // a wire is drawn once more on top of its ring, which is as wide on the screen at every zoom
-  const wide = (px: number) => (wire ? { strokeWidth: 3.4 + px / zoom } : undefined)
+  const wide = (px: number) => (wire ? { strokeWidth: 3.4 + px / (zoom ?? 1) } : undefined)
   return (
     <g id={AT} className={wire ? 'ring along' : 'ring'} role="treeitem" aria-label={label} aria-level={of === null ? 1 : 2} aria-posinset={nth + 1} aria-setsize={list.length}
        aria-expanded={of === null && thingsAt(doc, thing.id).length > 0 ? true : undefined}>
@@ -39,4 +42,4 @@ export function Ring({ doc, at, label, carries, zoom, ...drawn }: Drawn & { doc:
       {d && wire && <><path d={d} className="wire-case" /><path d={d} className="wire-core" stroke={inkOf(wire, doc.cables)} /></>}
     </g>
   )
-}
+})

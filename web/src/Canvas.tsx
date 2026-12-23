@@ -96,7 +96,7 @@ export function Canvas(props: CanvasProps) {
         )}
       </g>
       {at && <g transform={`translate(${view.tx},${view.ty}) scale(${view.k})`}>
-        <Ring {...{ doc, at, label, curves, lengths, wirePaths, ways }} carries={loads?.[at.thing.id]?.length ?? 0} zoom={view.k} />
+        <Ring {...{ doc, at, label, curves, lengths, wirePaths, ways }} carries={loads?.[at.thing.id]?.length ?? 0} zoom={at.thing.kind === 'wire' ? view.k : undefined} />
       </g>}
     </svg>
     <p id={KEYS} className="canvas-keys" hidden={!at}>{hint}</p>

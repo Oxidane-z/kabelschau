@@ -116,7 +116,7 @@ export function useWalk({ svg, doc, report, sel, multi, unscaled, view, onMenu, 
     }
   }, [])
 
-  const at = now.on ? settled(doc, now.at, now.nth) : null
-  const label = useMemo(() => (at ? nameOf(doc, report, at.thing) + (now.picked ? ', selected' : '') : ''), [at?.thing.kind, at?.thing.id, now, doc, report])
+  const at = useMemo(() => (now.on ? settled(doc, now.at, now.nth) : null), [now, doc])
+  const label = useMemo(() => (at ? nameOf(doc, report, at.thing) + (now.picked ? ', selected' : '') : ''), [at, now, doc, report])
   return { at, walking: now.on, label, hint: keyHint(moves), live, on: { onKeyDown, onFocus, onBlur: stop, onPointerDownCapture: () => { opened.current = seen.current = null; stop() }, onContextMenuCapture } }
 }

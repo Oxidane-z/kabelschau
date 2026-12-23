@@ -41,7 +41,7 @@ export function addFinished(doc: Doc, p: { ends: string[]; maker?: string; part?
   const bad = badEnds(doc, p.ends) ?? badLength(p.length_mm)
   if (bad) return bad
   const id = nextId(doc, 'FC')
-  return { ok: true, id, doc: withFinished(doc, [...doc.finished_cables ?? [], given({ ...p, id, ends: [...new Set(p.ends)] })]) }
+  return { ok: true, id, doc: withFinished(doc, [...doc.finished_cables ?? [], given({ id, ...p, ends: [...new Set(p.ends)] })]) }
 }
 
 /** Its maker, part number, length or ends, as given here; a blank takes one away. */

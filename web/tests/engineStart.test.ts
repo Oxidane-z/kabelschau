@@ -25,7 +25,8 @@ beforeAll(async () => {
     return { ok: true, text: async () => (String(url) === 'http://localhost/?newest' ? served : '') }
   })
   act = (await import('react-dom')).flushSync
-})
+  await import('../src/App')                               // loaded here, so that no test's time holds it
+}, 60_000)
 /** The editor opened anew on its System view. */
 async function open(how: typeof start, page: string | null) {
   start = how; served = page; starts = 0; asked.length = 0

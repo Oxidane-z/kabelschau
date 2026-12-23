@@ -73,6 +73,7 @@ describe('a finished cable is made and changed', () => {
     const made = addFinished(d, { ends: ['J1', 'B1'], part: ' ', length_mm: 100 })
     expect(made.ok && made.id).toBe('FC1')
     expect(done(addFinished(d, { ends: ['J1', 'B1'], part: '', length_mm: 100 })).finished_cables).toEqual([{ id: 'FC1', ends: ['J1', 'B1'], length_mm: 100 }])
+    expect(toYaml(done(addFinished(d, { ends: ['J1', 'B1'], length_mm: 100 })))).toContain('finished_cables:\n  - {id: FC1, ends: [J1, B1], length_mm: 100}\n')      // the id first, as in every list
     expect(done(setFinished(read(), 'FC1', { maker: '', length_mm: undefined })).finished_cables)
       .toEqual([{ id: 'FC1', ends: ['J1', 'J2'], part: 'ARC6-08-12.0-LU-LU-3-1', x_note: 'kept' }])
   })

@@ -11,7 +11,7 @@ import type { ArgSchema, Command, None, RevealHow, Schema, Viewer } from './type
 export const PANELS = ['inspector', 'parts', 'harnesses', 'pin-tables', 'true-length'] as const
 export type Panel = typeof PANELS[number]
 /** The dialogs that need nothing more to open (session/dialogs.ts has them all). */
-export const DIALOGS = ['help', 'library', 'releases', 'package', 'pin-table', 'soldered-ends', 'route-fixes'] as const
+export const DIALOGS = ['help', 'search', 'library', 'releases', 'package', 'pin-table', 'soldered-ends', 'route-fixes'] as const
 export type Openable = typeof DIALOGS[number]
 
 /** What is on the screen, as plain JSON. */
@@ -121,7 +121,7 @@ const select = moves<{ ids?: string[]; all?: boolean }>('view.select', 'Select',
   })
 
 const dialog = moves<{ dialog: Openable | 'none' }>('view.dialog', 'Open a dialog',
-  args('Opens a dialog for the person, in place of the one that is open, or closes it. A person reviews and releases in "releases".', { dialog: oneOf([...DIALOGS, 'none'], 'which; none to close') }, ['dialog']),
+  args('Opens a dialog for the person, in place of the one that is open, or closes it. "search" is the search in the design; a program finds things with find. A person reviews and releases in "releases".', { dialog: oneOf([...DIALOGS, 'none'], 'which; none to close') }, ['dialog']),
   ({ view }, a) => { const why = view!.dialog(a.dialog); return why ? refuse('not-now', why) : { ok: true } })
 
 const findPart = moves<None>('view.find-part', 'Find a part', args('Opens the parts, with the cursor in their search.', {}), ({ view }) => does(view!.findPart()))

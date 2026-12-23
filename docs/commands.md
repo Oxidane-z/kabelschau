@@ -1370,9 +1370,9 @@ Selects connectors and nodes together, to be moved, lined up, copied or deleted.
 
 Open a dialog: kind `view`.
 
-Opens a dialog for the person, in place of the one that is open, or closes it. A person reviews and releases in "releases".
+Opens a dialog for the person, in place of the one that is open, or closes it. "search" is the search in the design; a program finds things with find. A person reviews and releases in "releases".
 
-- `dialog` (`"help"`, `"library"`, `"releases"`, `"package"`, `"pin-table"`, `"soldered-ends"`, `"route-fixes"`, `"none"`, needed): which; none to close
+- `dialog` (`"help"`, `"search"`, `"library"`, `"releases"`, `"package"`, `"pin-table"`, `"soldered-ends"`, `"route-fixes"`, `"none"`, needed): which; none to close
 
 ### view.find-part
 

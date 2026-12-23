@@ -1,0 +1,8 @@
+# A wire to a pin its connector does not have (written for Kabelschau's tests).
+connectors:
+  X1: {pincount: 2}
+  X2: {pincount: 2}
+cables:
+  W1: {wirecount: 1}
+connections:
+  - [{X1: [5]}, {W1: [1]}, {X2: [1]}]

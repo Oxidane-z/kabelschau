@@ -11,6 +11,7 @@ import pytest
 from kabelschau.assembly import split_networks
 from kabelschau.design import Design, format_version
 from kabelschau.reader import load
+from kabelschau.wireviz import export_wireviz, import_wireviz
 from kabelschau.writer import dump
 
 
@@ -265,3 +266,85 @@ def test_the_soldered_ends_of_a_real_harness_fit_with_no_other_concept():
     assert gone == {("connector", "Soldered, no connector", ""): (6, "pcs")} and set(before) - set(after) == set(gone)
     row = next(r for r in d.ends() if r["at"] == "CELL-1")
     assert (row["wire"], row["kind"], row["finish"], row["goes_to"], row["terminal"]) == ("K24-1", "loose", "soldered", "Battery cells", "")
+
+
+# ---- WireViz: a connection set that names a wire at one end only --------------------------------------
+
+def read(text):
+    r = import_wireviz(text, "w")
+    assert r["document"] is not None, r["issues"]
+    return r["document"], {i["code"]: i for i in r["issues"]}
+
+
+LEAD = """
+connectors:
+  A: {pincount: 2, pinlabels: [P, N]}
+cables:
+  W1: {wirecount: 2, colors: [RD, BK], gauge: 0.5 mm2, length: 0.3}
+connections:
+  - [{A: [1, 2]}, {W1: [1, 2]}]
+"""
+
+
+def test_a_wire_wireviz_joins_at_one_end_only_is_kept_with_a_loose_end_of_unknown_finish():
+    doc, issues = read(LEAD)
+    assert doc["loose_ends"] == [{"id": "W1-1-B", "at": "W1-B"}, {"id": "W1-2-B", "at": "W1-B"}]
+    assert [(w["from"], w["to"], w["signal"]) for w in doc["wires"]] == [("A.1", "W1-1-B", "P"), ("A.2", "W1-2-B", "N")]
+    assert issues["loose-end"]["refs"] == ["W1:1", "W1:2"]
+    d = Design(doc)
+    assert not d.errors and {d.wire_length(w) for w in d.wires} == {300}
+    assert {(r["finish"], r["strip_mm"]) for r in d.ends() if r["kind"] == "loose"} == {("not given", None)}
+    copy = export_wireviz(doc, strict=True)
+    assert copy["data"]["connections"] == [[{"A": [1, 2]}, {"W1": [1, 2]}]]
+    assert read(copy["text"])[0] == dict(doc, name="w")
+    # control: with both ends joined there is no loose end, and nothing is said of one
+    doc, issues = read(LEAD.replace("{W1: [1, 2]}]", "{W1: [1, 2]}, {B: [1, 2]}]").replace("cables:", "  B: {pincount: 2}\ncables:"))
+    assert "loose_ends" not in doc and "loose-end" not in issues
+
+
+@pytest.mark.parametrize("sets, ends", [
+    # from nowhere: the loose end is at the cable's first end
+    (["[{W1: [1, 2]}, {A: [1, 2]}]"], [("W1-1-A", "A.1"), ("W1-2-A", "A.2")]),
+    # one core goes on to another connector, the other is left at that end of the cable
+    (["[{A: 1}, {W1: 1}, {B: 1}]", "[{A: 2}, {W1: 2}]"], [("A.1", "B.1"), ("A.2", "W1-2-B")]),
+    # and a core joined at neither end, which WireViz lists too, has two
+    (["[{A: 1}, {W1: 1}]", "[{W1: 2}]"], [("A.1", "W1-1-B"), ("W1-2-A", "W1-2-B")]),
+])
+def test_which_end_of_the_cable_is_loose_is_kept_both_ways(sets, ends):
+    text = LEAD.replace("  - [{A: [1, 2]}, {W1: [1, 2]}]", "\n".join("  - " + x for x in sets))
+    text = text.replace("cables:", "  B: {pincount: 2}\ncables:")
+    doc, _ = read(text)
+    assert [(w["from"], w["to"]) for w in doc["wires"]] == ends
+    d = Design(doc)
+    assert not d.errors and {d.wire_length(w) for w in d.wires} == {300}
+    # where a connector is at that end of the cable the loose end is there with it, with no branch point
+    assert ("B" in {e["at"] for e in doc["loose_ends"]}) == ("B.1" in dict(ends).values())
+    copy = export_wireviz(doc, strict=True)
+    back = read(copy["text"])[0]
+    assert (back["wires"], back["loose_ends"]) == (doc["wires"], doc["loose_ends"])
+
+
+def test_what_wireviz_cannot_say_of_a_loose_end_is_named_and_strict_refuses():
+    doc = lead(cables=[{"id": "C1", "type": "2x0.25", "shield": True, "shield_ends": [{"to": "LE2"}]}], kabelschau=4)
+    doc["loose_ends"] = [{"id": "LE1", "at": "E", "finish": "soldered", "strip_mm": 3, "goes_to": "cell 1 +"},
+                         {"id": "LE2", "at": "E"}, {"id": "LE3", "at": "E"}]
+    doc["wires"][0].update(cable="C1", core=1)
+    r = export_wireviz(doc)
+    where = {i["where"]: i["refs"] for i in r["issues"] if i["code"] == "not-written"}
+    assert where["loose_ends.finish"] == where["loose_ends.strip_mm"] == where["loose_ends.goes_to"] == ["LE1"]
+    assert where["loose_ends"] == ["LE3"] and where["cables.shield_ends"] == ["C1.s"]
+    assert [{"J1": [1]}, {"C1": [1]}] in r["data"]["connections"] and "LE2" not in r["text"]
+    strict = export_wireviz(doc, strict=True)
+    assert strict["text"] is None and "loose_ends.finish" in strict["issues"][-1]["message"]
+
+
+def test_a_cable_of_which_no_length_is_known_loses_none_in_a_copy():
+    doc, _ = read(LEAD.replace(", length: 0.3", ""))
+    copy = export_wireviz(doc, strict=True)
+    assert copy["complete"] and "length" not in copy["data"]["cables"]["W1"]
+    # control: a run with a length before one without is a length the copy does not give
+    doc["topology"]["nodes"].append({"id": "M"})
+    doc["topology"]["segments"] = [{"id": "W1", "between": ["A", "M"], "length_mm": 200}, {"id": "S2", "between": ["M", "W1-B"]}]
+    for w in doc["wires"]:
+        w["via"] = ["W1", "S2"]
+    assert "length" in {i["code"] for i in export_wireviz(doc)["issues"]}

@@ -163,7 +163,11 @@ def test_lengths_one_cable_cannot_hold():
                         {"id": "W3", "from": "A.3", "to": "B.3", "awg": 24, "color": "BU", "via": ["S3"]}])
     r = written(doc)
     assert r["data"]["cables"]["C1"]["gauge"] == "24 AWG" and r["data"]["cables"]["C1"]["length"] == 0.3
-    assert "length" in codes(r) and "gauge" not in codes(r) and "length" not in r["data"]["cables"]["S3"]
+    assert "gauge" not in codes(r) and "length" not in r["data"]["cables"]["S3"]
+    assert "length" not in codes(r)              # S3 has none to lose; C1 does once a run on its way has none
+    del doc["topology"]["segments"][1]["length_mm"]
+    r = written(doc)
+    assert [i["refs"] for i in r["issues"] if i["code"] == "length"] == [["C1"]] and "length" not in r["data"]["cables"]["C1"]
 
 
 # one core each of 22 and 24 AWG in one cable

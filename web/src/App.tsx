@@ -34,7 +34,9 @@ import { revealOn } from './session/reveal'
 import { runner } from './session/run'
 import { saving as savingOf } from './session/saving'
 import { placed, useSelection } from './session/selection'
+import { Skip } from './session/Skip'
 import { StatusBar } from './session/StatusBar'
+import { Toast } from './session/Toast'
 import { Rail, TopBar } from './session/TopBar'
 import { useKeys } from './session/useKeys'
 import { useView } from './session/useView'
@@ -187,6 +189,7 @@ export function App() {
            e.preventDefault()
            if (!e.currentTarget.querySelector('.modal-back')) void opening.files([...e.dataTransfer.files])
          }}>
+      <Skip />
       <TopBar {...{ store, run, view, look, panels, opening, saving, releasing, file, newHarness, attempt }} open={dialogs.open} help={dialog.kind === 'help'} viewing={!!viewing}
               listHarnesses={() => panels.show('harnesses', true)} pinTable={doc.connectors.length && !viewing ? askPinTable : undefined} more={[
                 ...(networks.action ? [{ label: networks.action, run: networks.run }] : []),
@@ -211,7 +214,8 @@ export function App() {
         <Canvas key={preview ? 'preview' : 'edit'} unscaled={preview?.approximate} doc={displayed} report={report} loading={engine.state === 'loading'}
                 sel={sel} setSel={select} multi={multi} setMulti={selection.selectMany} tool={preview ? 'hand' : tool} panKey={panKey}
                 onMenu={onMenu} onOpen={edit} showPins={panels.tables} focus={focus?.wires} mates={focus?.mates}
-                view={canvas.view} setView={canvas.move} commit={store.commit} live={store.live} checkpoint={store.checkpoint} say={say} />
+                view={canvas.view} setView={canvas.move} commit={store.commit} live={store.live} checkpoint={store.checkpoint} say={say}
+                run={run} show={canvas.show} covered={view === 'system'} />
         {preview && <ScaleNote preview={preview} zoom={canvas.view.k} exit={() => setTrueLength(false)} />}
         {blank && <Welcome browse={parts ? undefined : panels.findPart} demo={() => { store.commit(demoDoc()); select(null); canvas.fit() }} open={() => file.current?.click()} />}
         {viewing && !preview && <ReleaseNote revision={viewing.info.revision} revise={() => void releasing.revise(viewing.info)} close={() => setViewing(null)} />}
@@ -221,10 +225,10 @@ export function App() {
           live={store.live} checkpoint={store.checkpoint} commit={store.commit} addBoard={viewing ? undefined : () => file.current?.click()}
           harness={() => (focus ? reveal(focus, { inspect: false, zoom: 'fit' }) : setView('harness'))} manufacture={() => setShowRows(n => n + 1)} />}
         <Kept store={store} />
-        {notices.toast && <div className="toast" role="status">{notices.toast}</div>}
+        <Toast>{notices.toast}</Toast>
       </div>
 
-      {inspector && <div className="right">
+      {inspector && <div className="right" role="region" aria-label="Inspector" tabIndex={-1}>
         <div className="inspector-head"><Icon name="inspector" size={16} /> Inspector<span className="grow" />
           <button className="ghost icon-only" onClick={() => panels.show('inspector', false)} title="Hide inspector (I)" aria-label="Hide inspector"><Icon name="close" size={16} /></button>
         </div>
@@ -242,7 +246,6 @@ export function App() {
       {view === 'harness' && <StatusBar run={run} zoom={canvas.view.k} trueLength={!!preview} canScale={canScale} blank={blank} sel={sel} multi={multi} />}
 
       {menu && <CanvasMenu menu={menu} close={() => setMenu(null)} />}
-      {busy && <div className="modal-back"><div className="toast" role="status">{busy}</div></div>}
       <OpenDialog state={dialogs} added={canvas.fit} {...{ busy, say, store, engine, library, fixes, opening, saving, releasing, viewing }} />
     </div>
   )

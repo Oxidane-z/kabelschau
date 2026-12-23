@@ -1,10 +1,10 @@
-import { setStatus, statusOf } from '../build'
+import { statusOf } from '../build'
 import { StatusPick } from '../BuildStatus'
-import type { Doc, Segment } from '../doc'
-import type { Change } from '../project'
+import type { Doc, Segment } from '../model/types'
+import type { Run } from '../session/run'
 
 /** The status of one segment, in the inspector. */
-export function BuildField({ doc, s, commit }: { doc: Doc; s: Segment; commit: (d: Change) => void }) {
+export function BuildField({ doc, s, run }: { doc: Doc; s: Segment; run: Run }) {
   return <label className="field"><span>Build status</span>
-    <StatusPick doc={doc} label={`Build status of ${s.id}`} value={statusOf(s)} set={v => commit(d => setStatus(d, { segments: [s.id], status: v }))} /></label>
+    <StatusPick doc={doc} label={`Build status of ${s.id}`} value={statusOf(s)} set={v => run('segment.set', { id: s.id, status: v || null })} /></label>
 }

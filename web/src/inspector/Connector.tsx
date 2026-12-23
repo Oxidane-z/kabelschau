@@ -1,19 +1,17 @@
-import { FinishedCables } from './Buying'
 import { Field } from '../Field'
 import { Mates } from '../MateEditor'
-import { patchConnector } from '../model/edit'
 import { exitOf, pinConnector, pinCount } from '../model/geometry'
 import { sets } from '../needs'
 import { isoFor, partOf } from '../shelf'
 import { BoardMate } from './BoardMate'
 import { DeleteButton, SpliceButton } from './Buttons'
-import { type Common, type Shown, num } from './common'
+import { FinishedCables } from './Buying'
+import { type Shown, num } from './common'
 import { MapTo } from './MapTo'
 import { PinGrid } from './PinGrid'
 import { Wires } from './Wires'
 
-export function ConnectorPanel({ doc, sel, report, run, commit, setSel, say }: Shown) {
-  const c: Common = { doc, run, commit, setSel }
+export function ConnectorPanel({ doc, sel, report, run, setSel }: Shown) {
   const k = doc.connectors.find(x => x.id === sel.id)
   if (!k) return <aside className="inspector" />
   const wires = doc.wires.filter(w => pinConnector(w.from) === k.id || pinConnector(w.to) === k.id)
@@ -40,21 +38,21 @@ export function ConnectorPanel({ doc, sel, report, run, commit, setSel, say }: S
       <BoardMate doc={doc} id={k.id} />
       {!k.style && (
         <Field label="Pins" type="number" value={pinCount(doc, k)}
-               onCommit={v => { const n = num(v); if (n && n >= 1) commit(d => patchConnector(d, k.id, { pincount: Math.floor(n) })) }} />
+               onCommit={v => { const pins = num(v); if (pins !== undefined) run('connector.set', { id: k.id, pins }) }} />
       )}
       <div className="row">
         <button onClick={() => run('connector.rotate', { id: k.id, back: true })} title="Turn a quarter turn anticlockwise (Shift+R)">⟲ Rotate</button>
         <button onClick={() => run('connector.rotate', { id: k.id })} title="Turn a quarter turn clockwise (R)">Rotate ⟳</button>
         <span className="muted">wires leave {({ up: 'upwards', right: 'to the right', down: 'downwards', left: 'to the left' })[exitOf(doc, k)]}</span>
       </div>
-      <div className="row"><SpliceButton at={k.id} {...c} /><DeleteButton sel={sel} label="Delete connector" {...c} /></div>
+      <div className="row"><SpliceButton at={k.id} run={run} /><DeleteButton sel={sel} label="Delete connector" run={run} /></div>
       <h4>Pins</h4>
-      <PinGrid id={k.id} sel={sel} {...c} />
-      <MapTo doc={doc} from={k.id} commit={commit} say={say} />
-      <Mates doc={doc} id={k.id} report={report} commit={commit} say={say} />
-      <FinishedCables doc={doc} id={k.id} report={report} commit={commit} say={say} />
+      <PinGrid doc={doc} id={k.id} run={run} setSel={setSel} />
+      <MapTo doc={doc} from={k.id} run={run} />
+      <Mates doc={doc} id={k.id} report={report} run={run} />
+      <FinishedCables doc={doc} id={k.id} report={report} run={run} />
       <details className="more"><summary>Wires ({wires.length}): gauge, delete</summary>
-        <Wires wires={wires} title="Wires" sel={sel} {...c} /></details>
+        <Wires wires={wires} title="Wires" run={run} setSel={setSel} /></details>
     </aside>
   )
 }

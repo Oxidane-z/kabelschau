@@ -72,7 +72,7 @@ function SharedFields({ wires, run }: { wires: Wire[]; run: Run }) {
 function Picks({ wires, on, setSel }: { wires: Wire[]; on: Set<string>; setSel: Select }) {
   const rows = wires.map(w => w.id)
   return <div className="wire-picks" role="group" aria-label="Wires selected">{wires.map(w => (
-    <button key={w.id} type="button" role="checkbox" aria-checked={on.has(w.id)} className="wire-pick"
+    <button key={w.id} type="button" role="checkbox" aria-checked={on.has(w.id)} data-wire={w.id} className="wire-pick"
             onClick={e => setSel({ kind: 'wire', id: w.id }, { rows, range: e.shiftKey })}>
       <span className="chip-lg" style={{ background: wireCss(w.color) }} /><b>{w.id}</b> {w.from} → {w.to}
       <span className="muted">{[w.signal, sizeOf(w)].filter(Boolean).join(' · ')}</span>

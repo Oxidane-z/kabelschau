@@ -1,15 +1,16 @@
 import { useState } from 'react'
-import { type Doc, type Mate, type Report, mateOf, matesOf, pinKey, pinName, pinsOf } from './doc'
-import { directPins, mateKind, mateProblems, setMate, withPins } from './mates'
+import { directPins, mateKind, mateProblems } from './mates'
+import { matesOf, pinKey, pinName, pinsOf } from './model/geometry'
+import type { Report } from './model/report'
+import { type Doc, type Mate, mateOf } from './model/types'
 import { sets } from './needs'
+import type { Run } from './session/run'
 
 type Pins = Record<string, string>
 
 /** The connectors this one is mated with, with no wire between them: which pin meets which, and the
  *  way to mate it with another. The pins are joined by cavity unless the person says otherwise. */
-export function Mates({ doc, id, report, commit, say }: {
-  doc: Doc; id: string; report: Report | null; commit: (d: Doc) => void; say: (m: string) => void
-}) {
+export function Mates({ doc, id, report, run }: { doc: Doc; id: string; report: Report | null; run: Run }) {
   const mine = matesOf(doc, id), list = doc.mates ?? []
   const [to, setTo] = useState('')
   const others = doc.connectors.filter(c => c.id !== id && !mine.some(m => m.other === c.id))
@@ -18,13 +19,14 @@ export function Mates({ doc, id, report, commit, say }: {
   return (
     <>
       {mine.map(({ other, mate }) => {
-        const at = list.indexOf(mate)
+        const at = list.indexOf(mate), twins = mine.filter(m => m.other === other)
+        const it = { from: id, to: other, ...(twins.length > 1 && { nth: twins.findIndex(m => m.mate === mate) + 1 }) }
         return <div key={at} className="mate-edit" role="group" aria-label={`Mated with ${other}`}>
           <h4>Mated with {other}, no wire</h4>
-          <PinMap doc={doc} id={id} other={other} mate={mate} at={at} onChange={m => commit(setMate(doc, at, m))} />
+          <PinMap doc={doc} id={id} other={other} mate={mate} at={at} onChange={pins => run('mate.set', { ...it, pins })} />
           {mate.direction && mate.direction !== 'none' ? <p className="muted">Its arrow in a WireViz copy: {mate.direction === 'both' ? 'both ways'
             : mate.direction === 'forward' ? `from ${mate.from} to ${mate.to}` : `from ${mate.to} to ${mate.from}`}.</p> : null}
-          <div className="row"><button className="danger" onClick={() => commit(setMate(doc, at, null))}>Remove the mate</button></div>
+          <div className="row"><button className="danger" onClick={() => run('mate.delete', it)}>Remove the mate</button></div>
         </div>
       })}
       {found.map((i, n) => <p key={n} className={`found ${i.level}`} role="status">{i.message}</p>)}
@@ -38,7 +40,7 @@ export function Mates({ doc, id, report, commit, say }: {
                 return <option key={c.id} value={c.id}>{c.label ? `${c.id} · ${c.label}` : c.id}{b ? ` (plugs into ${b.device.name ?? b.device.id})` : ''}</option> })}
             </select></label>
           {target && <PinMap key={target.id} doc={doc} id={id} other={target.id} mate={{ from: id, to: target.id, pins: directPins(doc, id, target.id) }} at={-1} adding
-                             onChange={m => { commit(setMate(doc, null, m)); setTo(''); say(`${id} is mated with ${target.id}, with no wire.`) }} />}
+                             onChange={pins => { if (run('mate.set', { from: id, to: target.id, pins }).ok) setTo('') }} />}
         </details>
       )}
     </>
@@ -49,7 +51,7 @@ export function Mates({ doc, id, report, commit, say }: {
  *  that would mate a pin twice is shown and held back until it is put right, so that two pins can be
  *  swapped; `adding`, nothing is made before the button is pressed. */
 function PinMap({ doc, id, other, mate, at, adding, onChange }: {
-  doc: Doc; id: string; other: string; mate: Mate; at: number; adding?: boolean; onChange: (m: Mate) => void
+  doc: Doc; id: string; other: string; mate: Mate; at: number; adding?: boolean; onChange: (pins: Pins | null) => void
 }) {
   const here = doc.connectors.find(c => c.id === id), there = doc.connectors.find(c => c.id === other)
   const [draft, setDraft] = useState<{ base: Doc; pins: Pins | null } | null>(null)       // only while the design is as it was
@@ -63,7 +65,7 @@ function PinMap({ doc, id, other, mate, at, adding, onChange }: {
   const problems = adding || held ? mateProblems(doc, seen, at) : []                   // of the mate as it is, the engine says
   if (!here || !there) return <p className="muted">{other} is not a connector of this design.</p>
   const set = (next: Pins | null) => {
-    if (!adding && !mateProblems(doc, { from: id, to: other, ...(next ? { pins: next } : {}) }, at).length) { setDraft(null); onChange(withPins(mate, id, next)) }
+    if (!adding && !mateProblems(doc, { from: id, to: other, ...(next ? { pins: next } : {}) }, at).length) { setDraft(null); onChange(next) }
     else setDraft({ base: doc, pins: next })
   }
   const pairs = Object.entries(pins ?? {}), theirs = pinsOf(doc, there), map = kind === 'map' || open
@@ -96,7 +98,7 @@ function PinMap({ doc, id, other, mate, at, adding, onChange }: {
         {problems.map(p => <p key={p} className="found error">{p}</p>)}
         {problems.length > 0 && !adding && <p className="muted">The change is kept once this is put right.</p>}
       </div>
-      {adding && <div className="row"><button className="primary" disabled={problems.length > 0} onClick={() => onChange(withPins(mate, id, pins))}>Mate {id} with {other}</button></div>}
+      {adding && <div className="row"><button className="primary" disabled={problems.length > 0} onClick={() => onChange(pins)}>Mate {id} with {other}</button></div>}
     </>
   )
 }

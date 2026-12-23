@@ -2,11 +2,10 @@ import { Field } from '../Field'
 import { COVERED, FINISHES, looseEnd } from '../loose'
 import { sets } from '../needs'
 import { DeleteButton } from './Buttons'
-import { type Common, type Shown, num } from './common'
+import { type Shown, num } from './common'
 import { Wires } from './Wires'
 
-export function LoosePanel({ doc, sel, run, commit, setSel }: Shown) {
-  const c: Common = { doc, run, commit, setSel }
+export function LoosePanel({ doc, sel, run, setSel }: Shown) {
   const e = looseEnd(doc, sel.id)
   if (!e) return <aside className="inspector" />
   const covered = COVERED.includes(e.finish ?? '')
@@ -26,8 +25,8 @@ export function LoosePanel({ doc, sel, run, commit, setSel }: Shown) {
       <Field label={e.finish === 'soldered' ? 'Soldered to' : 'Goes to'} sets={sets('loose_end', e.id, 'goes_to')} value={e.goes_to} placeholder="not given, e.g. cell 1 +"
              onCommit={goes_to => run('loose.set', { id: e.id, goes_to })} />
       <p className="muted">To put it in a connector, drag the pin onto this end. A continuity tester reaches it by hand, as {e.id}.</p>
-      <div className="row"><DeleteButton sel={sel} label="Delete with its wire" {...c} /></div>
-      <Wires wires={doc.wires.filter(w => w.from === e.id || w.to === e.id)} title="Wire ending here" sel={sel} {...c} />
+      <div className="row"><DeleteButton sel={sel} label="Delete with its wire" run={run} /></div>
+      <Wires wires={doc.wires.filter(w => w.from === e.id || w.to === e.id)} title="Wire ending here" run={run} setSel={setSel} />
     </aside>
   )
 }

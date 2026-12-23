@@ -79,8 +79,7 @@ describe('from a row of the tables', () => {
     expect(view().k).toBeLessThan(READABLE)                                 // everything again, as before
     p.resize(size)
   })
-  it('everything in view stays everything, as the inspector opens, where that can be read', async () => {
-    await harness(1); await harness(0)
+  it('everything in view stays everything, as the inspector opens', () => {
     p.click(p.root.querySelector('.bottom nav button.on'))
     inspector(false); everything()
     const wide = view()

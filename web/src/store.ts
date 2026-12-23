@@ -259,6 +259,7 @@ export function toYaml(doc: Doc): string {
           ...(doc.parts?.length ? [part('parts', 2)] : []), part('wires', 2),
           ...(doc.mates?.length ? [part('mates', 2)] : []),
           ...(doc.labels?.length ? [part('labels', 2)] : []),
+          ...(doc.loads?.length ? [part('loads', 2)] : []),
           // one line per board pin and per binding
           ...(doc.devices?.length ? [part('devices', 6)] : []), ...(doc.bindings?.length ? [part('bindings', 2)] : []),
           // one line per box of the System view

@@ -144,6 +144,8 @@ wires:
 mates:
   - {from: J2, to: J3, direction: forward, pins: {'1': 2, '2': 1}}
   - {from: J4, to: J5, direction: both}
+loads:
+  - {id: LD1, supply: [J1.1, J2.1], return: [J2.2, J1.2], amps: 2}
 bindings:
   - {interface: fc/J1, connector: J1, pins: {'1': 1}}
 system_view:
@@ -183,6 +185,7 @@ def test_the_system_view_and_confirmations_follow_the_bindings_as_in_the_editor(
            "bindings": [{"interface": "fc/J1", "connector": "J1", "pins": {"1": 1}}],
            "mates": [{"from": "J2", "to": "J3", "direction": "forward", "pins": {"1": 2, "2": 1}},
                      {"from": "J4", "to": "J5", "direction": "both"}],
+           "loads": [{"id": "LD1", "supply": ["J1.1", "J2.1"], "return": ["J2.2", "J1.2"], "amps": 2}],
            "wires": [{"id": "W1", "from": "J1.1", "to": "J2.1"}], "kabelschau": 4}
     assert dump(doc) == LATER_SECTIONS
     assert dump(reader.load(LATER_SECTIONS)) == LATER_SECTIONS       # read and saved again: a pin number stays a number

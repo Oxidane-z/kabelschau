@@ -170,6 +170,26 @@ def test_the_system_view_and_confirmations_follow_the_bindings_as_in_the_editor(
     assert dump(doc) == LATER_SECTIONS
     assert dump(reader.load(LATER_SECTIONS)) == LATER_SECTIONS       # read and saved again: a pin number stays a number
 
+
+LOOSE_ENDS = """\
+splices: []
+loose_ends:
+  - {id: LE1, at: B1, finish: soldered, strip_mm: 2.5, goes_to: cell 1 +}
+  - {id: LE2, at: B1}
+cables:
+  - {id: K1, shield: true}
+wires:
+  - {id: W1, from: J1.1, to: LE1, cable: K1, core: 1}
+  - {id: W2, from: J1.2, to: LE2, cable: K1, core: 2}
+"""
+
+
+def test_loose_ends_are_written_after_the_splices():
+    """The same text as web/tests/layout.test.ts holds toYaml to, whatever order they were given in."""
+    doc = reader.load("kabelschau: 2\n" + LOOSE_ENDS)
+    assert dump(dict(reversed(list(doc.items())))) == "kabelschau: 2\n" + LOOSE_ENDS
+
+
 def test_text_that_looks_like_something_else_stays_text():
     doc = {"kabelschau": 2, "name": "ON",
            "connectors": [{"id": "NO", "part": "001", "pincount": 2, "family": "1.10", "maker": "yes", "label": ""}],

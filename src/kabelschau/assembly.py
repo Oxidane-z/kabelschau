@@ -32,6 +32,8 @@ def split_networks(doc: dict) -> list[dict]:
         raise ValueError("Assign all connectors and branch nodes to a network before splitting.")
     for s in doc.get("splices", []):
         claim(str(s["id"]), owners[str(s["at"])])
+    for e in design.loose_ends.values():
+        claim(e["id"], owners[e["at"]])
 
     wires = {name: [] for name in groups}
     cable_owner = {}
@@ -64,6 +66,10 @@ def split_networks(doc: dict) -> list[dict]:
                     connectors=connectors, styles=[s for s in doc.get("styles", []) if s["id"] in styles],
                     topology=dict(doc["topology"], nodes=members(doc["topology"].get("nodes", [])), segments=groups[name]),
                     splices=members(doc.get("splices", [])), wires=wires[name])
+        if "loose_ends" in doc:
+            part["loose_ends"] = members(doc["loose_ends"] or [])
+            if not part["loose_ends"]:
+                del part["loose_ends"]
         if "cables" in doc:
             part["cables"] = [c for c in doc["cables"] if cable_owner[str(c["id"])] == name]
         if doc.get("devices") or doc.get("bindings"):

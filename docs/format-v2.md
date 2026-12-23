@@ -31,6 +31,8 @@ topology:
 # 3. connectivity: what is joined to what ---------------------------------------------------------
 splices:                                  # a joint inside the harness, located at a node
   - { id: SP1, at: B1, label: GND splice }
+# loose_ends:                             # optional: wire ends in no connector, see below
+#   - { id: LE1, at: B1, finish: tinned, strip_mm: 5 }
 
 wires:
   - { from: J1.1, to: J2.1, signal: 5V,  color: RD, awg: 26 }
@@ -133,7 +135,7 @@ ignores them.
 **Other keys** on any item are kept as they are, so a design can carry its own bookkeeping, such as
 a `status` or a `note` on a segment.
 
-**Ids.** Connector, node and splice ids share one namespace and may not contain `.` or spaces.
+**Ids.** Connector, node, splice and loose end ids share one namespace and may not contain `.` or spaces.
 Segment and wire ids are optional (`S1`, `S2`, … and `W1`, `W2`, … by position).
 
 **Topology is a graph.** Loops and parallel segments are allowed: anything you can build, you can
@@ -142,7 +144,7 @@ split a segment into two lengths. A wire takes the **shortest** path between its
 then by fewest segments), unless it has `via`: a list of node or segment ids it must pass, in
 order. It then takes the shortest path from each to the next.
 
-**Wire ends** are `CONNECTOR.PIN` or a splice id. Pins are numbers or names (`J1.A1`). A numbered
+**Wire ends** are `CONNECTOR.PIN`, a splice id or the id of a loose end. Pins are numbers or names (`J1.A1`). A numbered
 pin beyond the connector's `pincount` is an error. A number is a cavity however it is written:
 `J1.01`, `J1.001` and `J1.1` are cavity 1, so wires there count as sharing it (a double crimp, a
 crowded pin, one terminal), and the cut list, test table and bill of materials name it `J1.1`. A
@@ -157,6 +159,37 @@ pins in a binding are read the same way.
 - a **double crimp** — two wires in one terminal. Write two wires that share a pin.
 
 More than two wires on one pin is a warning.
+
+**Loose ends.** A wire end that goes to no connector is declared in `loose_ends`, and the wire names it by
+its id. An end that is missing, misspelt or only names a node stays an error, so none is taken for loose by
+mistake. This is the one way to write a wire end without a housing, left free or soldered to something:
+
+```yaml
+topology:
+  nodes: [{ id: B1 }]                     # where it is, so that its run has a length
+  segments: [{ id: S1, between: [J1, B1], length_mm: 200 }]
+loose_ends:
+  - { id: LE1, at: B1, finish: tinned, strip_mm: 5 }
+  - { id: LE2, at: B1, finish: soldered, strip_mm: 2, goes_to: cell 1 + }
+  - { id: LE3, at: B1 }                   # nothing more is known of it
+wires:
+  - { from: J1.1, to: LE1 }
+  - { from: J1.2, to: LE2 }
+  - { from: J1.3, to: LE3 }
+```
+
+`at` is the node or connector it hangs at. `finish` is `cut`, `stripped`, `tinned`, `soldered` or
+`insulated`; `strip_mm` the length of conductor bared (not with `cut` or `insulated`, and not added to the
+cut length: the allowance is, as at any end); `goes_to` what it is joined to outside the harness, in
+words. What is left out is shown as not given, never worked out. Loose ends at one node are not joined;
+each is the end of one wire (or of one cable's shield, `shield_ends: [{to: LE1}]`). Two wires soldered to
+one pad are two ends with the same `goes_to`: the pad joins them, not the harness.
+
+A loose end takes no terminal, seal or housing and the bill of materials counts nothing for it. It is in the
+wire ends table (`kind: loose`, with its `finish` and `goes_to`), in a table of its own on the drawing, and
+in the test table under its id, with how a tester reaches it by hand (`probe`). A reader from before
+`loose_ends` reports `bad-endpoint` for each wire on one and refuses to make anything from the design, so
+the format's number is not raised for it.
 
 **Cables.** Wires with the same `cable` are the cores of one multi-core cable. An optional top-level
 `cables` list describes them: `{id: C1, type: "2-core 26 AWG", shield: true, twisted: true}`. The
@@ -186,26 +219,28 @@ it is cut, and a wire's own `extra_mm` adds to that wire only (a service loop, s
 | **Nets** | The groups of pins joined by wires and splices, named after the wires' `signal`. |
 | **Segment load** | Which wires run through each segment. |
 | **Cut list** | One row per wire: ends, colour, gauge, routed length, cut length, route, and the terminal at each end. |
-| **Wire ends** | `kabelschau ends`: one row per wire end with its pin or splice, terminal, seal, strip length and the other wires crimped into the same terminal. |
+| **Wire ends** | `kabelschau ends`: one row per wire end with its pin, splice or loose end, terminal, seal, strip length, the other wires crimped into the same terminal, what the end is on (`kind`), and the `finish` and `goes_to` of a loose end. |
 | **Bundle diameter** | Per segment, estimated from the wires' AWG (typical insulated diameters, packed), and the minimum bend radius that follows from it: 6 diameters. A rule of thumb, not a measurement. |
 | **Coverings, cables** | The length of each covering, and of each cable (its longest core), to order. |
 | **Bill of materials** | `kabelschau bom`: connectors by model, terminals, seals and cavity plugs, loose wire by gauge and colour and cable by part number, or by type and spec (both as cut), coverings, splices and `parts`. The cores of a described cable are not counted again as loose wire. |
 | **Labels** | One row per label with its text filled in, its kind, where it is and its distance. In the editor: the Labels tab and Export > Labels to print (CSV). |
-| **Test table** | `kabelschau testtable`: per net, a continuity check from its first pin to each of its others; every numbered pin without a wire is listed as `open`. |
+| **Test table** | `kabelschau testtable`: per net, a continuity check from its first pin to each of its others; every numbered pin without a wire is listed as `open`. `probe` says how a loose end is reached, by hand. |
 | **System** | One connectivity graph of the boards and the harness (`system.py`; `report()["system"]`): each board pin a harness pin meets, with its net on the board; each harness pin and splice, with the net it is on; each wire, with its route; the nets with every pin and wire in them; each continuity test with the wires it goes through; what joins each two boards; and the network projects the segments are labelled with. The editor's System view draws it. See "The system" below. |
 | **Drawing** | `kabelschau draw` puts all of the above on one sheet, with the layout drawn square and dimensioned. Runs are drawn in proportion where the labels leave room, but the sheet is not to scale. A segment that closes a loop is drawn dashed. |
 
 ## Checks
 
 Errors (the affected wire or segment is dropped from the results): duplicate or malformed ids,
-unknown style, segment end or splice location; a wire end that is not a pin or splice; a
+unknown style, segment end or splice location; a wire end that is not a pin, splice or loose end; a
+loose end with an unknown finish, a strip length where nothing is bared, or two wires (`bad-loose-end`); a
 pin out of range; a wire with no route between its ends; a `via` that names nothing; an allowance
 that is not a number; a malformed terminal (`bad-terminal`); a label that names no segment or wire end, has no text, an
 unknown kind or an unknown word in braces (`bad-label`); a wire of a gauge none of its
 connector's listed terminals takes (`no-terminal-for-gauge`).
 
 Warnings: segment without a length; more than two wires on a pin; a splice joining fewer than two
-wires; a connector with no wires; a segment no wire runs through; one net carrying several signal
+wires; a loose end no wire is on (`idle-loose-end`); a connector with no wires; a segment no wire runs
+through; one net carrying several signal
 names; a segment shorter than its bundle's minimum bend radius; a cable whose cores take different
 routes; wires whose `cable` names a run joining their two ends but which are routed another way
 (`cable-off-run`, see below); a wire without `awg` on a connector with several terminals to choose
@@ -682,8 +717,9 @@ networks keeps each mate with its connectors, and refuses one across two network
 ## Not in the format yet
 
 - Connector pictures at any angle other than quarter turns.
-- A wire end soldered to a board or a cell, with no housing. It is written as a one-pin connector
-  today, and the bill of materials lists it as one.
+- What a soldered end is soldered to, as something the design knows (a pad of a board, say). `goes_to` holds
+  it in words. The MOVE-IIIa example still writes its six soldered ends as one-pin connectors, which the bill
+  of materials counts; each can be a loose end instead (`tests/test_loose_ends.py` does it).
 - A finished cable assembly as one thing to order with its length variant. Its ends are counted
   per end; what runs inside it (its cores, its pairs, the joints of its shield) is not counted.
 - Build progress per cable. The MOVE-IIIa design keeps the cable list's `status` on each segment as

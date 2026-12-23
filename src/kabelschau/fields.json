@@ -42,6 +42,7 @@
                     "fold_hint": "text", "network": "text"}]
     },
     "splices": [{"id": "text", "at": "text", "label": "text"}],
+    "loose_ends": [{"id": "text", "at": "text", "finish": "text", "strip_mm": "number", "goes_to": "text"}],
     "cables": [{"id": "text", "type": "text", "shield": "flag", "twisted": "flag", "pair": "flag", "part": "text",
                 "maker": "text", "cores": "number",
                 "shield_ends": [{"to": "text", "at": "text", "insulated": "flag", "terminal": "text"}]}],

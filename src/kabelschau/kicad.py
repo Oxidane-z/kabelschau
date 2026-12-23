@@ -781,7 +781,7 @@ def add_board(doc: dict, spec: dict, styles: list = ()) -> dict:
     else:
         did = wanted or _free(_id(board.get("name"), "BOARD"), devices)
     iid = _free(_id("%s-%s" % (did, part["ref"]), "IF"), {str(i) for i in design.interfaces})
-    taken = set(design.nodes) | set(design.splices)
+    taken = set(design.nodes) | set(design.splices) | set(design.loose_ends)
     cid = _free(_id(end.get("connector") or iid, "X"), taken)
 
     # board pin -> harness pin, as board_harness numbers them

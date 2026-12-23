@@ -19,8 +19,9 @@ The graph is ``{devices, connectors, nodes, edges, nets, tests, links, networks,
 - ``connectors``: every harness connector, ``{id, device, interface, network}``; ``device`` and
   ``interface`` are None for a connector that mates no board connector.
 - ``nodes``: each harness pin that holds a wire or the end of a shield, is mated pin to pin, or meets a
-  board pin, and each splice. ``{id, kind: "pin" | "splice", connector, pin, device, interface,
-  board_pin, board_net, splice, at, network, net, wires, shields, mates}``. ``id`` is the pin as wire ends name it (``fc-J1.1``) or the splice's id.
+  board pin, each splice, and each loose end. ``{id, kind: "pin" | "splice" | "loose", connector, pin, device, interface,
+  board_pin, board_net, splice, at, network, net, wires, shields, mates}``. ``id`` is the pin as wire ends name it (``fc-J1.1``) or the splice's id,
+  or the loose end's, which has no connector, pin or device: an end with no pin, and no fault.
   ``board_pin`` is the board pin it meets as the design recorded it, every key kept (``pin``, ``net``,
   ``nc``, ``nets``, ``function``, ``type``, and whatever else the record holds); ``board_net`` is its
   net's name. ``net`` is the name of the harness net it is on (as in ``Design.nets()`` and the test
@@ -35,8 +36,8 @@ The graph is ``{devices, connectors, nodes, edges, nets, tests, links, networks,
   (``X2-X3``) and ``direction`` say which mate it is. Connectors mated as a whole join no pins, so
   they make no edge.
 - ``nets``: the groups of nodes the wires and mates join, named as ``Design.nets()`` names them (a net
-  through a mate is one net, which the rules check as one), with every node, pin, splice, wire and
-  mate in them, the shields terminated in them, the devices they reach and the board pins they meet. ``erc``, for a
+  through a mate is one net, which the rules check as one), with every node, pin, splice, loose end, wire
+  and mate in them, the shields terminated in them, the devices they reach and the board pins they meet. ``erc``, for a
   design with boards or declared pins, is the electrical rules' verdict on the net (``rules.states``):
   ``{state, rules, missing}``.
 - ``tests``: the test table (``Design.test_table()``), each check with the ``wires`` it goes through
@@ -157,11 +158,12 @@ def _core(design: Design) -> dict:
                           "shields": [], "mates": []}
         return nodes[key]
 
-    def splice_node(sid: str) -> dict:
-        at = design.splices[sid]["at"]
+    def splice_node(sid: str, kind: str = "splice") -> dict:
+        """A node with no pin: a splice, or a loose end."""
+        at = (design.splices if kind == "splice" else design.loose_ends)[sid]["at"]
         return nodes.setdefault(sid, {
-            "id": sid, "kind": "splice", "connector": None, "pin": None, "device": None, "interface": None,
-            "board_pin": None, "board_net": None, "splice": sid, "at": at, "network": owner.get(at), "net": None,
+            "id": sid, "kind": kind, "connector": None, "pin": None, "device": None, "interface": None,
+            "board_pin": None, "board_net": None, "splice": sid if kind == "splice" else None, "at": at, "network": owner.get(at), "net": None,
             "wires": [], "shields": [], "mates": []})
 
     # every pin a binding puts against a board pin, wired or not, in the order of the board's pins
@@ -169,14 +171,16 @@ def _core(design: Design) -> dict:
         for bp in design.interfaces[b["interface"]]["_pins"]:
             if bp in b["_pins"]:
                 pin_node(b["connector"], b["_pins"][bp])
+
+    def end_node(ep: dict) -> dict:
+        return splice_node(ep["splice"]) if ep["splice"] else splice_node(ep["loose"], "loose") if ep.get("loose") \
+            else pin_node(ep["connector"], ep["pin"])
+
     edges = []
     for w in design.wires:
         ends = []
         for ep in (w["_from"], w["_to"]):
-            if ep["splice"]:
-                n = splice_node(ep["splice"])
-            else:
-                n = pin_node(ep["connector"], ep["pin"])
+            n = end_node(ep)
             n["wires"].append(w["id"])
             ends.append(n["id"])
         route = design.route(w)
@@ -190,8 +194,7 @@ def _core(design: Design) -> dict:
     # a shield terminated at one end is held in its pin or splice, and joins nothing else
     for e in design.shield_ends:
         if e["_to"]:
-            n = splice_node(e["_to"]["splice"]) if e["_to"]["splice"] else pin_node(e["_to"]["connector"], e["_to"]["pin"])
-            n["shields"].append(e["ref"])
+            end_node(e["_to"])["shields"].append(e["ref"])
     # two pins mated pin to pin are joined with no wire: an edge of its own kind
     for m in design.mates:
         for x, y in m["_pairs"]:
@@ -216,7 +219,7 @@ def _core(design: Design) -> dict:
             for k in (edge_of[wid]["from"], edge_of[wid]["to"]):
                 if k not in members:
                     members.append(k)
-        for k in list(n["pins"]) + list(n["splices"]):    # mated, or holding a shield, with no wire of its own
+        for k in list(n["pins"]) + list(n["splices"]) + list(n["loose"]):    # mated, or holding a shield, with no wire of its own
             if k not in members and k in nodes:
                 members.append(k)
         mates = [eid for k in members for eid in mates_at.get(k, [])]
@@ -228,7 +231,7 @@ def _core(design: Design) -> dict:
         for k in members:
             if nodes[k]["device"] and nodes[k]["device"] not in reached:
                 reached.append(nodes[k]["device"])
-        nets.append({"name": n["name"], "nodes": members, "pins": list(n["pins"]), "splices": list(n["splices"]),
+        nets.append({"name": n["name"], "nodes": members, "pins": list(n["pins"]), "splices": list(n["splices"]), "loose": list(n["loose"]),
                      "wires": list(n["wires"]), "mates": mates, "shields": list(n.get("shields") or []),
                      "signals": list(n["signals"]), "devices": reached,
                      "board_pins": [{"node": k, "device": nodes[k]["device"], "interface": nodes[k]["interface"],

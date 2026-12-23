@@ -186,8 +186,9 @@ def _table(args, cols, rows_of, what, title) -> int:
 
 
 _BOM_COLS = ("kind", "item", "maker", "part", "qty", "unit", "note")
-_TEST_COLS = ("net", "from", "to", "expect")
-_END_COLS = ("wire", "end", "at", "signal", "color", "awg", "mm2", "terminal", "seal", "strip_mm", "shared")
+_TEST_COLS = ("net", "from", "to", "expect", "probe")
+_END_COLS = ("wire", "end", "at", "signal", "color", "awg", "mm2", "terminal", "seal", "strip_mm", "shared",
+             "kind", "finish", "goes_to")
 
 
 def _cmd_bom(args) -> int:

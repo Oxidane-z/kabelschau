@@ -356,8 +356,8 @@ def test_bom_counts_terminals_plugs_wire_and_extra_parts():
 
 def test_test_table_chains_each_net_and_lists_open_pins():
     rows = Design(_bom_doc()).test_table()
-    assert {"net": "GND", "from": "A.3", "to": "B.3", "expect": "continuity"} in rows
-    assert {"net": "GND", "from": "A.3", "to": "C.1", "expect": "continuity"} in rows
+    assert {"net": "GND", "from": "A.3", "to": "B.3", "expect": "continuity", "probe": ""} in rows
+    assert {"net": "GND", "from": "A.3", "to": "C.1", "expect": "continuity", "probe": ""} in rows
     assert [r["from"] for r in rows if r["expect"] == "open"] == ["A.4", "B.4", "C.2"]
     assert sum(r["expect"] == "continuity" for r in rows) == 4
 
@@ -374,7 +374,7 @@ def test_title_block_bom_and_cli_tables(tmp_path, capsys):
     assert "terminal,T-1,Acme,,6,pcs," in capsys.readouterr().out
     out = tmp_path / "t.csv"
     assert main(["testtable", str(path), "-o", str(out)]) == 0
-    assert out.read_text(encoding="utf-8").splitlines()[0] == "net,from,to,expect"
+    assert out.read_text(encoding="utf-8").splitlines()[0] == "net,from,to,expect,probe"
 
 
 
@@ -402,7 +402,8 @@ def test_each_pin_takes_the_terminal_for_its_gauge():
     assert len(ends) == 2 * len(d.wires)
     row = next(e for e in ends if e["wire"] == "W3" and e["end"] == "from")
     assert row == {"wire": "W3", "end": "from", "at": "A.2", "signal": "", "color": "", "awg": 28, "mm2": None,
-                   "gauge": "AWG 28", "terminal": "T-HEAVY", "seal": "SEAL-9", "strip_mm": 2, "shared": "W2"}
+                   "gauge": "AWG 28", "terminal": "T-HEAVY", "seal": "SEAL-9", "strip_mm": 2, "shared": "W2",
+                   "kind": "pin", "finish": "", "goes_to": ""}
     bom = {(r["kind"], r["item"]): r["qty"] for r in d.bom()}
     assert bom[("terminal", "T-FINE")] == 3 and bom[("terminal", "T-HEAVY")] == 2    # one to a pin
     assert bom[("seal", "SEAL-9")] == 2
@@ -444,8 +445,8 @@ def test_one_terminal_for_the_whole_style_still_works_and_prebuilt_ends_are_left
     path.write_text(yaml.safe_dump(_ends_doc()), encoding="utf-8")
     assert main(["ends", str(path)]) == 0
     out = capsys.readouterr().out.splitlines()
-    assert out[0] == "wire,end,at,signal,color,awg,mm2,terminal,seal,strip_mm,shared"
-    assert out[1] == "W1,from,A.1,,,28,,T-FINE,,1.5,"
+    assert out[0] == "wire,end,at,signal,color,awg,mm2,terminal,seal,strip_mm,shared,kind,finish,goes_to"
+    assert out[1] == "W1,from,A.1,,,28,,T-FINE,,1.5,,pin,,"
 
 
 def _label_doc(labels):

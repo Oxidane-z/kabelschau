@@ -160,12 +160,16 @@ def test_what_cannot_be_added(change, words):
     assert r["document"] is None and r["added"] is None and words in r["issues"][-1]["message"]
 
 
-def test_the_new_wires_take_the_gauge_and_colours_given():
+def test_the_new_wires_take_the_gauge_the_insulation_and_colours_given():
     before = complete(fc_and_sensor_a())
-    r = with_sensor_b(before, pairs=[p + [{"awg": 28, "color": c}] for p, c in zip(I2C, ("RD", "BU", "YE", "BK"))])
+    r = with_sensor_b(before, pairs=[p + [{"awg": 28, "od_mm": 0.6, "color": c}] for p, c in zip(I2C, ("RD", "BU", "YE", "BK"))])
     assert r["issues"] == [] and ungiven(r["document"]) == [] and Design(r["document"]).errors == []
     assert r["document"]["wires"][:4] == before["wires"]
-    assert [(w["awg"], w["color"]) for w in r["document"]["wires"][4:]] == [(28, "RD"), (28, "BU"), (28, "YE"), (28, "BK")]
+    assert [(w["awg"], w["od_mm"], w["color"]) for w in r["document"]["wires"][4:]] == [(28, 0.6, "RD"), (28, 0.6, "BU"), (28, 0.6, "YE"), (28, 0.6, "BK")]
+    unknown = lambda doc: [i.item["wires"] for i in Design(doc).issues if i.code == "terminal-diameter-unknown"]          # noqa: E731
+    assert unknown(r["document"]) == [["W1", "W2", "W3", "W4"]]          # those the harness had, of which nothing was said
+    without = with_sensor_b(before, pairs=[p + [{"awg": 28}] for p in I2C])["document"]
+    assert unknown(without) == [["W1", "W5", "W2", "W6", "W3", "W7", "W4", "W8"]]
 
 
 def test_with_no_gauge_or_colour_given_the_new_wires_have_none():
@@ -175,7 +179,7 @@ def test_with_no_gauge_or_colour_given_the_new_wires_have_none():
         {"id": "W5", "from": "fc-J1.1", "to": "sensor-b-J1.1", "signal": "+3V3"}, {"id": "W6", "from": "fc-J1.2", "to": "sensor-b-J1.3", "signal": "I2C_SDA"},
         {"id": "W7", "from": "fc-J1.3", "to": "sensor-b-J1.2", "signal": "I2C_SCL"}, {"id": "W8", "from": "fc-J1.4", "to": "sensor-b-J1.4", "signal": "GND"}]
     assert set(ungiven(doc)) == {"terminal-needs-gauge", "incomplete-wire", "no-length"}
-    assert with_sensor_b(length_mm=None, pairs=[p + [{}] for p in I2C])["document"] == doc
+    assert with_sensor_b(length_mm=None, pairs=[p + [{"od_mm": None}] for p in I2C])["document"] == doc
 
 
 @pytest.mark.parametrize("look, code", BAD_LOOKS)
@@ -189,6 +193,8 @@ def test_a_gauge_is_refused_for_the_connector_it_is_wired_to_as_well():
     """The new end is a plain connector; the harness connector's terminals take AWG 28 to 32."""
     r = with_sensor_b(end={"board": 0, "ref": "J1", "device": "sensor-b"}, pairs=[["1", "1", {"awg": 22}]])
     assert r["document"] is None and r["issues"][-1]["code"] == "no-terminal-for-gauge" and "fc-J1.1" in r["issues"][-1]["message"]
+    thick = with_sensor_b(complete(fc_and_sensor_a()), end={"board": 0, "ref": "J1", "device": "sensor-b"}, pairs=[["1", "1", {"awg": 28, "od_mm": 0.9}]])
+    assert thick["document"] is None and thick["issues"][-1]["code"] == "no-terminal-for-diameter" and "fc-J1.1" in thick["issues"][-1]["message"]
 
 
 def test_a_design_with_errors_gets_no_board():

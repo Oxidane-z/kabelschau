@@ -130,6 +130,11 @@ What changed for someone who uses the editor or the Python package. The number a
 - `Design.report()` also carries the wire ends, labels, system, electrical verdicts, calculations and whether the design
   may be made, and how far each run is built. `kabelschau.wireviz`, `kabelschau.kicad`, `kabelschau.altium_wiring`,
   `kabelschau.pintable`, `kabelschau.soldered`, `kabelschau.changes` and `kabelschau.revision` take and return plain data.
+- `report.schema.json` in the package describes the report, and a test holds the two together. `kabelschau.bridge` has all
+  that the editor asks of the engine, as data in and data out. [#19]
+- Each problem in the report says whether it keeps the design from being made (`blocks`) and, where something is missing,
+  what has to be given (`needs`) and which problems come of the same lack (`cause`). Codes, messages and confirmations
+  stay as they were. [#19]
 - No command was added. `kabelschau check` and `kabelschau summary` also count the build status, where a design has one.
 
 ## 0.2.0 (2026-12-18)

@@ -51,10 +51,26 @@ gauges, pin counts) is a number when it reads as one; a flag (`shield`, `twisted
 same as a number, true/false or null. A key given twice in one mapping is refused; `<<: *anchor`
 merges another mapping in. A wire end that is not text (data handed in as JSON) is `bad-endpoint`.
 
+**How they are written.** The command line and the editor write the same text: one line per item, and
+in quotes whatever another YAML reader would take for something else (`'01'`, `'1e3'`, `'ON'`,
+`'2026-12-22'`, `'a?b'` inside braces), whether that reader follows YAML 1.1 or 1.2. A text with a line
+break stays on its line, in double quotes: `"first\nsecond"`.
+
+**Ids of new items.** The editor numbers a new item one above the highest number of its kind that the
+design has, still names anywhere, or had before something was deleted (remembered in the browser, not
+in the file). Deleting an item takes along what cannot be without it: its wires, labels, binding,
+mates and shield ends, and a cable with its last wire. A wire's `via` that named it stays and is an
+error (`bad-via`), because without it the wire would take another way and be cut to another length.
+
 **Your own fields and sections.** Fields the format does not know are kept on every item, and
 sections it does not know (a revision log, notes) are kept too: the editor writes them back after
 the known sections, at the top where the file had them, and keeps them so in the copy the browser
 holds between visits. Start them with `x-` to be safe from the `unknown-key` check.
+
+**What the editor cannot use.** A section that is not a list, a wire with no far end or a connector
+with no id cannot be drawn. The editor lists it in Problems and keeps it: it is saved where it was and
+as it was, and the checks report the same errors in the saved file. A field that could not be used and
+has been given a value since keeps what it was in the item's `x-unread`.
 
 **Positions.** The editor stores where each connector and node sits on its canvas as `pos: [x, y]`.
 It is layout only; nothing is computed from it, and a file without positions is laid out on opening.

@@ -99,7 +99,7 @@ export function AddBoard({ boards, doc, library, task, resolve, ticket, apply, c
       const styles = housing ? [await resolve(housing)].filter(Boolean) : []
       const end = { board: 0, ref: part.ref, ...(housing ? { housing } : {}),
                     device: existing ? existing.id : newId, ...(existing || !name.trim() ? {} : { name: name.trim() }) }
-      const spec = { boards: [b], end, to, at: at || to, length_mm: Number(length) > 0 ? Number(length) : undefined, pairs }
+      const spec = { boards: [b], end, to, at: at || to, length_mm: Number(length) > 0 ? Number(length) : undefined, pairs, last: from.doc.last }
       const r = await task<Added>('kicad', { action: 'add', doc: asFile(from.doc), spec, styles })
       if (!current()) return                                    // closed, or added again, since
       if (!r.document || !r.added) { setError(r.issues.filter(i => i.level === 'error').map(issueText).join(' ') || 'The board could not be added.'); return }

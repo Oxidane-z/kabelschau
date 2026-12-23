@@ -1,0 +1,46 @@
+# A design with something wrong in every section, to show that the editor neither drops nor invents
+# anything when it opens and saves it. malformed-saved.yaml is what it saves: web/tests/unread.test.ts
+# holds the editor to that text, and tests/test_unread.py finds the same errors in both.
+kabelschau: 4
+name: Malformed
+meta: [revision B]
+allowance: 10 %
+assembly: {id: A1, name: Whole, network: N1}
+styles:
+  - {id: two, model: 2-pin, pincount: 2, terminals: {part: T-1}}
+  - {model: no id, pincount: 4}
+connectors:
+  - {id: J1, style: two, pos: [0, 0], exit: right}
+  - {label: this one has no id, pincount: 2}
+  - {id: J2, style: two, pos: left}
+  - J3
+topology:
+  nodes: {B1: {pos: [200, 0]}}
+  segments:
+    - {between: [J1], length_mm: 50}
+    - {between: [J1, J2], length_mm: 100}
+splices: SP1 at J1
+cables:
+  - {type: no id, shield: true}
+parts:
+  - {item: Tie, qty: 2}
+  - Tape
+wires:
+  - {from: J1.1, to: J2.1, signal: A, color: RD, awg: 24}
+  - {from: J1.2, signal: B, color: BK, awg: 24}
+  -
+  - {from: J1.2, to: J2.2, signal: C, color: BU, awg: 24, via: {S2: true}}
+mates:
+  - {from: J1}
+labels:
+  - {text: no place}
+  - {text: 'on {segment}', where: S2}
+devices:
+  - {name: no id}
+  - {id: fc, interfaces: [{id: fc/J1, pins: [{pin: '1', net: GND}]}, {ref: J9}]}
+bindings:
+  - {interface: fc/J1}
+system_view:
+  devices: {fc: [40, 40], old: here}
+confirmations: none
+x-notes: kept too

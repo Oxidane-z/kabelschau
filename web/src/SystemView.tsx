@@ -1,4 +1,6 @@
 import { useMemo, useRef, useState } from 'react'
+import { TypedInput } from './Field'
+import type { Change } from './project'
 import { type Doc, type PinData, type PinPlace, type Pos, type Report, type Sel, PIN_DRIVES, PIN_ROLES, declarePin, pinData, wireCss } from './doc'
 import { type Box, type Focus, type Pick, type SystemGraph, type SystemLink, type SystemNode, CHECK_WORDS, boxes, manufacturing, pickInto,
          placeBox, placeKey } from './system'
@@ -17,24 +19,27 @@ const ends = (l: SystemLink) => l.between.map(p => ('device' in p ? p.device : p
 const centre = (b: Box): Pos => [b.pos[0] + b.w / 2, b.pos[1] + b.h / 2]
 const HEAD = 50          // the first interface row of a board's box
 
-export function SystemView({ doc, report, focus, setFocus, live, checkpoint, commit, harness, manufacture }: {
-  doc: Doc; report: Report | null; focus: Focus | null; setFocus: (f: Focus | null) => void
-  live: (d: Doc) => void; checkpoint: () => void; commit: (d: Doc) => void
+export function SystemView({ doc, report, engine, focus, setFocus, live, checkpoint, commit, harness, manufacture }: {
+  doc: Doc; report: Report | null; engine: { state: string; error: string }; focus: Focus | null; setFocus: (f: Focus | null) => void
+  live: (d: Doc) => void; checkpoint: () => void; commit: (d: Change) => void
   /** go to the Harness view with the focus */ harness: () => void; /** open the focus's manufacturing rows */ manufacture: () => void
 }) {
   const g = report?.system
-  if (!g) return <div className="system-view"><p className="muted pad" role="status">Working out the system…</p></div>
+  if (!g) return <div className="system-view"><p className="muted pad" role="status">{engine.state === 'failed' || engine.error
+    ? `The System view cannot be shown: the checking engine ${engine.state === 'failed' ? 'did not start' : 'could not check this design'} (${engine.error}). The harness can still be edited and saved in the Harness view; reload the page to try again.`
+    : 'Working out the system…'}</p></div>
   return <Drawn doc={doc} g={g} focus={focus} setFocus={setFocus} live={live} checkpoint={checkpoint} commit={commit} harness={harness} manufacture={manufacture} />
 }
 
 function Drawn({ doc, g, focus, setFocus, live, checkpoint, commit, harness, manufacture }: {
   doc: Doc; g: SystemGraph; focus: Focus | null; setFocus: (f: Focus | null) => void
-  live: (d: Doc) => void; checkpoint: () => void; commit: (d: Doc) => void; harness: () => void; manufacture: () => void
+  live: (d: Doc) => void; checkpoint: () => void; commit: (d: Change) => void; harness: () => void; manufacture: () => void
 }) {
   const all = useMemo(() => boxes(doc, g), [doc, g])
   const byKey = useMemo(() => new Map(all.map(b => [b.key, b])), [all])
   const [picked, setPicked] = useState<string | null>(null)        // the box whose details are shown
   const [editing, setEditing] = useState<string | null>(null)      // the pin whose electrical data is shown
+  const [half, setHalf] = useState<Record<string, [string, string] | undefined>>({})   // voltage ranges not complete yet, by pin
   const [filter, setFilter] = useState('')
   const drag = useRef<{ key: string; start: Pos; from: Pos; moved: boolean } | null>(null)
   const order = useMemo(() => doc.wires.map(w => w.id), [doc.wires])
@@ -96,7 +101,8 @@ function Drawn({ doc, g, focus, setFocus, live, checkpoint, commit, harness, man
     ? `${n.device} ${g.devices.find(d => d.id === n.device)?.interfaces.find(i => i.id === n.interface)?.ref ?? n.interface} pin ${String(n.board_pin.pin)}`
     : `${n.connector} pin ${n.pin}`)
   const editor = (inside: (n: SystemNode) => boolean) => edited && inside(edited) &&
-    <PinEditor key={edited.id} doc={doc} node={edited} name={pinName(edited)} check={check(edited)} commit={commit} />
+    <PinEditor key={edited.id} doc={doc} node={edited} name={pinName(edited)} check={check(edited)} commit={commit}
+               half={half[edited.id]} setHalf={range => setHalf(all => ({ ...all, [edited.id]: range }))} />
   const boxHot = (b: Box) => g.nodes.some(n => (b.kind === 'device' ? n.device === b.id : n.connector === b.id) && n.wires.some(w => lit.has(w)))
 
   return <div className="system-view">
@@ -198,26 +204,28 @@ function said(d: PinData): string {
   return [d.role, d.drive, v, d.domain && `domain ${d.domain}`, d.pair && `${d.polarity ?? '?'} of ${d.pair}`].filter(Boolean).join(', ')
 }
 
-/** A text the person types and that is kept when they leave the field or press Enter: a number half
- *  typed is never written. */
-function Field({ label, value, onCommit, width }: { label: string; value: string; onCommit: (text: string) => void; width?: number }) {
-  const [text, setText] = useState(value)
-  const done = () => { if (text.trim() !== value) onCommit(text.trim()) }
-  return <input aria-label={label} value={text} style={width ? { width } : undefined} onChange={e => setText(e.target.value)} onBlur={done}
-                onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }} />
+/** What keeps a voltage range from being one, as typed; "" if it is one, or if both ends are blank. */
+function wrongRange([lo, hi]: [string, string]): string {
+  const bad = [lo, hi].find(t => !Number.isFinite(Number(t)))
+  return bad != null ? `“${bad}” is not a number of volts.`
+    : (lo === '') !== (hi === '') ? `The range is incomplete: give its ${lo === '' ? 'lowest' : 'highest'} volts too.`
+    : Number(lo) > Number(hi) ? `The lowest volts, ${lo}, are above the highest, ${hi}.` : ''
 }
 
 /** What is declared about one pin for the electrical rules (src/kabelschau/erc.py), to change, with
- *  what its board says beside it and what the rules still need from it. Each change is one step. */
-function PinEditor({ doc, node, name, check, commit }: { doc: Doc; node: SystemNode; name: string; check?: SystemGraph['nets'][number]['erc']; commit: (d: Doc) => void }) {
+ *  what its board says beside it and what the rules still need from it. Each change is one step. A
+ *  voltage range is one value typed in two fields: until it is one, it waits in `half`, not in the design. */
+function PinEditor({ doc, node, name, check, commit, half, setHalf }: { half?: [string, string]; setHalf: (range?: [string, string]) => void; doc: Doc; node: SystemNode; name: string; check?: SystemGraph['nets'][number]['erc']; commit: (d: Change) => void }) {
   const at: PinPlace = node.board_pin ? { interface: node.interface!, pin: String(node.board_pin.pin) } : { connector: node.connector!, pin: node.pin! }
   const d = pinData(doc, at)
-  const set = (patch: Partial<PinData>) => commit(declarePin(doc, at, patch))
-  const volts: [string, string] = Array.isArray(d.volts) ? [String(d.volts[0]), String(d.volts[1])] : d.volts != null ? [String(d.volts), String(d.volts)] : ['', '']
-  const setVolts = (lo: string, hi: string) => {
-    const [a, b] = [Number(lo), Number(hi)]
-    set({ volts: lo !== '' && hi !== '' && Number.isFinite(a) && Number.isFinite(b) ? [a, b] : undefined })
+  const set = (patch: Partial<PinData>) => commit(d => declarePin(d, at, patch))
+  const [lo, hi] = half ?? (Array.isArray(d.volts) ? d.volts.map(String) : d.volts != null ? [String(d.volts), String(d.volts)] : ['', ''])
+  const setVolts = (range: [string, string]) => {
+    const wrong = wrongRange(range)
+    setHalf(wrong ? range : undefined)
+    if (!wrong) set({ volts: range[0] === '' ? undefined : [Number(range[0]), Number(range[1])] })
   }
+  const wrong = half && wrongRange(half)
   const board = node.board_pin ? [node.board_net ? `net ${node.board_net}` : node.board_pin.nc ? 'not connected' : 'on no net',
     node.board_pin.type ? `KiCad type ${String(node.board_pin.type)}` : ''].filter(Boolean).join(', ') : ''
   const needs = check?.missing.filter(m => m.at === node.id).map(m => m.needs) ?? []
@@ -226,12 +234,13 @@ function PinEditor({ doc, node, name, check, commit }: { doc: Doc; node: SystemN
     {board && <p className="muted">The board says: {board}. A name is only a hint; what is declared here is checked.</p>}
     <label>Role <select aria-label="Role" value={d.role ?? ''} onChange={e => set({ role: (e.target.value || undefined) as PinData['role'] })}>
       <option value="">not declared</option>{PIN_ROLES.map(r => <option key={r} value={r}>{r}</option>)}</select></label>
-    <label>Volts <Field key={`lo${volts[0]}`} label="Lowest volts" value={volts[0]} width={64} onCommit={t => setVolts(t, volts[1])} />
-      to <Field key={`hi${volts[1]}`} label="Highest volts" value={volts[1]} width={64} onCommit={t => setVolts(volts[0], t)} /></label>
-    <label>Domain <Field key={`dom${d.domain ?? ''}`} label="Domain" value={d.domain ?? ''} width={90} onCommit={t => set({ domain: t || undefined })} /></label>
+    <label>Volts <TypedInput aria-label="Lowest volts" value={lo} style={{ width: 64 }} onCommit={t => setVolts([t, hi])} />
+      to <TypedInput aria-label="Highest volts" value={hi} style={{ width: 64 }} onCommit={t => setVolts([lo, t])} /></label>
+    {wrong && <p className="doubt" role="alert">{wrong} Until then {d.volts != null ? `the pin stays declared ${said({ volts: d.volts })}` : 'no volts are declared'}.</p>}
+    <label>Domain <TypedInput aria-label="Domain" value={d.domain ?? ''} style={{ width: 90 }} onCommit={t => set({ domain: t || undefined })} /></label>
     <label>Drive <select aria-label="Drive" value={d.drive ?? ''} onChange={e => set({ drive: (e.target.value || undefined) as PinData['drive'] })}>
       <option value="">not declared</option>{PIN_DRIVES.map(r => <option key={r} value={r}>{r}</option>)}</select></label>
-    <label>Pair <Field key={`pair${d.pair ?? ''}`} label="Pair" value={d.pair ?? ''} width={80} onCommit={t => set({ pair: t || undefined })} />
+    <label>Pair <TypedInput aria-label="Pair" value={d.pair ?? ''} style={{ width: 80 }} onCommit={t => set({ pair: t || undefined })} />
       <select aria-label="Polarity" value={d.polarity ?? ''} onChange={e => set({ polarity: (e.target.value || undefined) as PinData['polarity'] })}>
         <option value="">–</option><option value="P">P</option><option value="N">N</option></select></label>
     <p className="muted" role="status">{!node.net ? 'No wire on this pin: nothing to check.'

@@ -109,6 +109,8 @@ ROUTED = {
     "tests/fixtures/editor/erc-declared.yaml": 1160,
     "tests/fixtures/editor/finished-cable.yaml": 1310,
     "tests/fixtures/editor/kept-sections.yaml": 240,
+    "tests/fixtures/editor/malformed-saved.yaml": 200,
+    "tests/fixtures/editor/malformed.yaml": 200,
     "tests/fixtures/editor/rewire-forward.yaml": 940,
     "tests/fixtures/editor/rewire-reversed.yaml": 940,
     "tests/fixtures/editor/rewire-shield.yaml": 400,

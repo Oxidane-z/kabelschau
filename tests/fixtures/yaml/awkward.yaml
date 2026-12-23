@@ -1,0 +1,226 @@
+x_block:
+  - '1'
+  - '12'
+  - ''
+  - ' '
+  - a?b
+  - '?'
+  - what? yes
+  - a:b
+  - 'a: b'
+  - 'end:'
+  - ':'
+  - http://example.com/a?b=1&c=2#top
+  - '#1'
+  - 'a #b'
+  - a#b
+  - it's
+  - '"quoted"'
+  - '''quoted'''
+  - say "hi"
+  - ' leading'
+  - 'trailing '
+  - 'yes'
+  - 'no'
+  - 'on'
+  - 'off'
+  - 'ON'
+  - 'Off'
+  - 'y'
+  - 'N'
+  - 'true'
+  - 'False'
+  - '01'
+  - '007'
+  - '0050579404'
+  - '1e3'
+  - '1E-3'
+  - '-5'
+  - '+5'
+  - +3V3
+  - '-5V'
+  - '1.10'
+  - '1.'
+  - '.5'
+  - '1_000'
+  - '0x1F'
+  - '0o17'
+  - '0b11'
+  - '1:30'
+  - '12:30:45.5'
+  - '.inf'
+  - '-.INF'
+  - '.nan'
+  - '2026-12-22'
+  - '2026-1-2'
+  - '2026-12-22T10:00:00Z'
+  - '2026-12-22 10:00:00'
+  - 2026-12-22-A
+  - 0123abcd0123abcd
+  - '~'
+  - 'null'
+  - 'NULL'
+  - '='
+  - '<<'
+  - '=1'
+  - '- item'
+  - '-'
+  - '--'
+  - '---'
+  - '...'
+  - '! bang'
+  - '!tag'
+  - '&anchor'
+  - '*alias'
+  - '%dir'
+  - '@at'
+  - '`tick`'
+  - '|'
+  - '>'
+  - a, b
+  - '[x]'
+  - '{x}'
+  - a[0]
+  - a{0}
+  - a]
+  - /I2C_SDA
+  - \
+  - C:\temp
+  - "tab\there"
+  - "two\nlines"
+  - "ends with a break\n"
+  - "\n"
+  - "carriage\rreturn"
+  - "a\n  - b: c"
+  - "\xA0"
+  - "nb\xA0sp"
+  - "nel\x85"
+  - "ls\u2028ps\u2029"
+  - "\uFEFFbom"
+  - "bell\x07"
+  - "nul\x00"
+  - "del\x7F"
+  - µΩ °C
+  - 线束
+  - '　wide'
+  - 🔌 plug
+  - "🔌\nplug"
+  - é
+  - 'Ünïcode: ja'
+  - xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  - long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words end
+x_inline:
+  deep:
+    each: ['1', '12', '', ' ', 'a?b', '?', 'what? yes', 'a:b', 'a: b', 'end:', ':', 'http://example.com/a?b=1&c=2#top', '#1', 'a #b', a#b, it's, '"quoted"', '''quoted''', say "hi", ' leading', 'trailing ', 'yes', 'no', 'on', 'off', 'ON', 'Off', 'y', 'N', 'true', 'False', '01', '007', '0050579404', '1e3', '1E-3', '-5', '+5', +3V3, '-5V', '1.10', '1.', '.5', '1_000', '0x1F', '0o17', '0b11', '1:30', '12:30:45.5', '.inf', '-.INF', '.nan', '2026-12-22', '2026-1-2', '2026-12-22T10:00:00Z', '2026-12-22 10:00:00', 2026-12-22-A, 0123abcd0123abcd, '~', 'null', 'NULL', '=', '<<', '=1', '- item', '-', '--', '---', '...', '! bang', '!tag', '&anchor', '*alias', '%dir', '@at', '`tick`', '|', '>', 'a, b', '[x]', '{x}', 'a[0]', 'a{0}', 'a]', /I2C_SDA, \, 'C:\temp', "tab\there", "two\nlines", "ends with a break\n", "\n", "carriage\rreturn", "a\n  - b: c", "\xA0", "nb\xA0sp", "nel\x85", "ls\u2028ps\u2029", "\uFEFFbom", "bell\x07", "nul\x00", "del\x7F", µΩ °C, 线束, '　wide', 🔌 plug, "🔌\nplug", é, 'Ünïcode: ja', xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx, long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words end]
+    keys: {'1': '1', '12': '12', '': '', ' ': ' ', 'a?b': 'a?b', '?': '?', 'what? yes': 'what? yes', 'a:b': 'a:b', 'a: b': 'a: b', 'end:': 'end:', ':': ':', 'http://example.com/a?b=1&c=2#top': 'http://example.com/a?b=1&c=2#top', '#1': '#1', 'a #b': 'a #b', a#b: a#b, it's: it's, '"quoted"': '"quoted"', '''quoted''': '''quoted''', say "hi": say "hi", ' leading': ' leading', 'trailing ': 'trailing ', 'yes': 'yes', 'no': 'no', 'on': 'on', 'off': 'off', 'ON': 'ON', 'Off': 'Off', 'y': 'y', 'N': 'N', 'true': 'true', 'False': 'False', '01': '01', '007': '007', '0050579404': '0050579404', '1e3': '1e3', '1E-3': '1E-3', '-5': '-5', '+5': '+5', +3V3: +3V3, '-5V': '-5V', '1.10': '1.10', '1.': '1.', '.5': '.5', '1_000': '1_000', '0x1F': '0x1F', '0o17': '0o17', '0b11': '0b11', '1:30': '1:30', '12:30:45.5': '12:30:45.5', '.inf': '.inf', '-.INF': '-.INF', '.nan': '.nan', '2026-12-22': '2026-12-22', '2026-1-2': '2026-1-2', '2026-12-22T10:00:00Z': '2026-12-22T10:00:00Z', '2026-12-22 10:00:00': '2026-12-22 10:00:00', 2026-12-22-A: 2026-12-22-A, 0123abcd0123abcd: 0123abcd0123abcd, '~': '~', 'null': 'null', 'NULL': 'NULL', '=': '=', '<<': '<<', '=1': '=1', '- item': '- item', '-': '-', '--': '--', '---': '---', '...': '...', '! bang': '! bang', '!tag': '!tag', '&anchor': '&anchor', '*alias': '*alias', '%dir': '%dir', '@at': '@at', '`tick`': '`tick`', '|': '|', '>': '>', 'a, b': 'a, b', '[x]': '[x]', '{x}': '{x}', 'a[0]': 'a[0]', 'a{0}': 'a{0}', 'a]': 'a]', /I2C_SDA: /I2C_SDA, \: \, 'C:\temp': 'C:\temp', "tab\there": "tab\there", "two\nlines": "two\nlines", "ends with a break\n": "ends with a break\n", "\n": "\n", "carriage\rreturn": "carriage\rreturn", "a\n  - b: c": "a\n  - b: c", "\xA0": "\xA0", "nb\xA0sp": "nb\xA0sp", "nel\x85": "nel\x85", "ls\u2028ps\u2029": "ls\u2028ps\u2029", "\uFEFFbom": "\uFEFFbom", "bell\x07": "bell\x07", "nul\x00": "nul\x00", "del\x7F": "del\x7F", µΩ °C: µΩ °C, 线束: 线束, '　wide': '　wide', 🔌 plug: 🔌 plug, "🔌\nplug": "🔌\nplug", é: é, 'Ünïcode: ja': 'Ünïcode: ja', xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx, long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words end: long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words end}
+x_keys:
+  '1': 0
+  '12': 1
+  '': 2
+  ' ': 3
+  a?b: 4
+  '?': 5
+  what? yes: 6
+  a:b: 7
+  'a: b': 8
+  'end:': 9
+  ':': 10
+  http://example.com/a?b=1&c=2#top: 11
+  '#1': 12
+  'a #b': 13
+  a#b: 14
+  it's: 15
+  '"quoted"': 16
+  '''quoted''': 17
+  say "hi": 18
+  ' leading': 19
+  'trailing ': 20
+  'yes': 21
+  'no': 22
+  'on': 23
+  'off': 24
+  'ON': 25
+  'Off': 26
+  'y': 27
+  'N': 28
+  'true': 29
+  'False': 30
+  '01': 31
+  '007': 32
+  '0050579404': 33
+  '1e3': 34
+  '1E-3': 35
+  '-5': 36
+  '+5': 37
+  +3V3: 38
+  '-5V': 39
+  '1.10': 40
+  '1.': 41
+  '.5': 42
+  '1_000': 43
+  '0x1F': 44
+  '0o17': 45
+  '0b11': 46
+  '1:30': 47
+  '12:30:45.5': 48
+  '.inf': 49
+  '-.INF': 50
+  '.nan': 51
+  '2026-12-22': 52
+  '2026-1-2': 53
+  '2026-12-22T10:00:00Z': 54
+  '2026-12-22 10:00:00': 55
+  2026-12-22-A: 56
+  0123abcd0123abcd: 57
+  '~': 58
+  'null': 59
+  'NULL': 60
+  '=': 61
+  '<<': 62
+  '=1': 63
+  '- item': 64
+  '-': 65
+  '--': 66
+  '---': 67
+  '...': 68
+  '! bang': 69
+  '!tag': 70
+  '&anchor': 71
+  '*alias': 72
+  '%dir': 73
+  '@at': 74
+  '`tick`': 75
+  '|': 76
+  '>': 77
+  a, b: 78
+  '[x]': 79
+  '{x}': 80
+  a[0]: 81
+  a{0}: 82
+  a]: 83
+  /I2C_SDA: 84
+  \: 85
+  C:\temp: 86
+  "tab\there": 87
+  "two\nlines": 88
+  "ends with a break\n": 89
+  "\n": 90
+  "carriage\rreturn": 91
+  "a\n  - b: c": 92
+  "\xA0": 93
+  "nb\xA0sp": 94
+  "nel\x85": 95
+  "ls\u2028ps\u2029": 96
+  "\uFEFFbom": 97
+  "bell\x07": 98
+  "nul\x00": 99
+  "del\x7F": 100
+  µΩ °C: 101
+  线束: 102
+  '　wide': 103
+  🔌 plug: 104
+  "🔌\nplug": 105
+  é: 106
+  'Ünïcode: ja': 107
+  xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx: 108
+  long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words end: 109

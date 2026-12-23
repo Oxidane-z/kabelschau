@@ -624,7 +624,7 @@ export function Bottom({ doc, report, setSel, engine, stale, commit, focus = nul
       </table>
     )
   } else if (tab === 'ends') {
-    body = !report.ends.some(r => r.terminal || r.strip_mm != null)
+    body = !report.ends.some(r => r.terminal || r.seal || r.strip_mm != null)
       ? <p className="muted pad">No terminals yet. Open Manage… in the parts panel and list the crimp terminals each connector model takes, with the wire gauges they are for. Every wire end then shows its terminal and strip length here.</p>
       : (
       <table>

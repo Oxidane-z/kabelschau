@@ -432,7 +432,7 @@ def draw(d, date: str = "") -> str:
               for c in d.coverings()], y)
 
     ends = d.ends()
-    if any(e["terminal"] or e["strip_mm"] is not None for e in ends):
+    if any(e["terminal"] or e["seal"] or e["strip_mm"] is not None for e in ends):
         y = full("WIRE ENDS",
                  [("WIRE", 60, "start"), ("END", 50, "start"), ("AT", 110, "start"), ("SIZE", 60, "start"),
                   ("COLOUR", 90, "start"), ("TERMINAL", 170, "start"), ("SEAL", 130, "start"),

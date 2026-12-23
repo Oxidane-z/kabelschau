@@ -365,6 +365,19 @@ def plugs(**style):
                              {"id": "W2", "from": "A.2", "to": "B.2", "awg": 18, "color": "RD", "from_terminal": "T-BIG"}]})
 
 
+def test_a_seal_is_counted_with_and_without_a_terminal():
+    seals = lambda d: [(r["item"], r["maker"], r["qty"], r["refs"]) for r in d.bom() if r["kind"] == "seal"]    # noqa: E731
+    pins = ["A.1", "B.1", "A.2", "B.2"]
+    assert seals(plugs(seal="SEAL-1")) == [("SEAL-1", "Acme", 4, pins)]
+    assert seals(plugs(seal="SEAL-1", terminal="T-1")) == [("SEAL-1", "Acme", 4, pins)]
+    assert seals(plugs(terminal="T-1")) == [] == seals(plugs(seal="SEAL-1", prebuilt=True))
+    # a terminal that has a seal of its own goes in with that one
+    assert seals(plugs(seal="SEAL-1", terminals=[{"part": "T-1", "awg": [22, 26], "seal": "SEAL-2"}, {"part": "T-2", "awg": 18}])) == [
+        ("SEAL-2", "Acme", 2, ["A.1", "B.1"]), ("SEAL-1", "Acme", 2, ["A.2", "B.2"])]
+    d = plugs(seal="SEAL-1")
+    assert {e["seal"] for e in d.ends()} == {"SEAL-1"} and "WIRE ENDS" in draw(d)
+
+
 def test_the_totals_of_an_assembly_of_projects_leave_out_what_is_not_cut():
     doc = load(MOVE.read_text(encoding="utf-8"))
     parts = split_networks(doc)

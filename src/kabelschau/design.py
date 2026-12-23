@@ -1420,14 +1420,15 @@ class Design:
             awg = min(sizes) if sizes else None          # the thickest wire in the pin, by AWG
             areas = [wire_area(w) for w, _ in ends]
             thick = max((a for a in areas if a is not None), default=None)   # by cross-section
-            row = {"part": "", "seal": "", "strip_mm": None, "maker": "", "problem": "",
+            seal = str(style.get("seal") or "")          # the housing's, whatever terminal goes in with it
+            row = {"part": "", "seal": seal, "strip_mm": None, "maker": "", "problem": "",
                    "wires": [w["id"] for w, _ in ends], "awg": awg,
                    "offered": [t["part"] for t in offered]}
             named = [str(w[side + "_terminal"]) for w, side in ends if w.get(side + "_terminal") not in (None, "")]
             pick = None
             if named:
                 pick = next((t for t in offered if t["part"] == named[0]), None) or \
-                    {"part": named[0], "lo": None, "hi": None, "strip_mm": None, "seal": "", "maker": ""}
+                    {"part": named[0], "lo": None, "hi": None, "strip_mm": None, "seal": seal, "maker": ""}
             elif offered:
                 # a terminal for AWG lo..hi takes a wire whose cross-section lies between theirs, so a
                 # wire sized in mm² is matched as well as one sized in AWG
@@ -1691,7 +1692,8 @@ class Design:
             if t["part"]:
                 add("terminal", t["part"], 1, maker=t["maker"], ref=pin)
             if t["seal"]:
-                add("seal", t["seal"], 1, maker=t["maker"], ref=pin)
+                style = self.styles.get(str(self.connectors[pin.rsplit(".", 1)[0]].get("style"))) or {}
+                add("seal", t["seal"], 1, maker=t["maker"] or style.get("maker") or "", ref=pin)
         for row in self.cut_cables():
             spec = self.cables[row["cable"]]
             name = str(spec.get("type") or "cable %s" % row["cable"])

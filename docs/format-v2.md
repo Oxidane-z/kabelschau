@@ -67,7 +67,7 @@ its own `exit` (the side of the picture the cable leaves), and a connector using
 **What to order.** A style may carry `maker` and `part` (the manufacturer's part number), `terminal`,
 `seal`, `plug` and `mates`, and `prebuilt: true` if it only comes as a finished cable assembly. The
 bill of materials counts one terminal and one seal for every pin that holds a wire and one
-`plug` for every numbered pin that holds none.
+`plug` for every numbered pin that holds none. A `seal` is counted whether or not a terminal is given.
 A cable described in `cables` may carry a `part` too.
 
 **Finished assemblies.** Two connectors of a `prebuilt` style, or of two with the same `maker` and

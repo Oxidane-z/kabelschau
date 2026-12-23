@@ -86,7 +86,12 @@ its own `exit` (the side of the picture the cable leaves), and a connector using
 `seal`, `plug` and `mates`, and `prebuilt: true` if it only comes as a finished cable assembly. The
 bill of materials counts one terminal and one seal for every pin that holds a wire and one
 `plug` for every numbered pin that holds none. A `seal` is counted whether or not a terminal is given.
-A cable described in `cables` may carry a `part` too.
+A cable described in `cables` may carry a `part` too, and so may a wire cut from a reel (`maker`, `part` on the
+wire) and a covering (`covering_maker`, `covering_part` on its segment). The bill of materials adds up the
+length of each part number, whatever its wires or runs are called; two colours of one number are two
+lines. A row that cannot be ordered yet says what it lacks in `missing`: its `part` number, or a `length`.
+Two sizes of wire under one number are an error (`wire-spec-conflict`). A number on a core of a cable, or on
+a wire inside something bought, orders nothing (`part-not-ordered`, warning).
 
 **Finished assemblies.** Two connectors of a `prebuilt` style, or of two with the same `maker` and
 `part`, are the ends of one bought assembly when wires join them; where there are more of them, those
@@ -94,6 +99,28 @@ with the most wires between them are paired first (`ambiguous-assembly`, a warni
 does not tell). The wires between its two ends (straight, or
 through splices at them) come with it: they are not bought or cut, and need no size or colour. A
 wire from one assembly to another is made here like any other.
+
+**Cables bought finished.** The same can be said of any connectors, with what the cable is ordered as (format 5):
+
+```yaml
+finished_cables:
+  - { id: FC1, ends: [K25A, K25B], maker: Samtec, part: ARC6-08-12.0-LU-LU-3-1, length_mm: 305 }
+```
+
+`ends` are the connectors on it, and the node where it ends in bare leads, if it does; two at least. It is one
+item with that part number: two of one length are quantity 2, two lengths are two lines. Its connectors, its
+wires and the splices only it is in are not counted, cut, stripped or crimped; a bare lead that is finished
+here still is. `length_mm` is the length it is ordered in, never worked out from its run. If that differs
+from its run by more than 1 mm the checks say so: `finished-short` (error, cannot be confirmed) for one that
+does not reach, `finished-length` (for review) for one with length left over. `incomplete-finished` (for
+review): it has no part number, or no length. `idle-finished-cable` (warning): no wire runs between its
+ends. For a cable known only by its `prebuilt` models the length is not given: where its part number is only
+a pattern (`ARC6-08-xx.x`) or missing, cables with runs of different lengths are different rows, each
+lacking a `length`.
+
+**What a wire is.** Every wire is one of three: `inside` a finished cable, a `core` of a cable in `cables`, or
+`loose`. `Design.wire_classes()` says which, and the bill of materials, the cut lists, the wire ends, the
+checks and the package all go by it (`class` in the rows of `report()["cut_list"]`).
 
 **Terminals by gauge.** Where a housing takes different crimp terminals for different wire, list them:
 
@@ -218,6 +245,14 @@ in or out at one (see "Calculations"); no contact is counted there. A reader fro
 `loose_ends` reports `bad-endpoint` for each wire on one and refuses to make anything from the design, so
 the format's number is not raised for it.
 
+Older designs have a connector with one pin where a wire is soldered on, and a housing is then counted for
+it. Nothing in the file tells such a one from a ring terminal, so none is changed by itself:
+`kabelschau.soldered.candidates(doc)` lists the one-pin connectors, with those that speak of solder first and why one
+cannot be a soldered end (it has a part number, it mates a board), and `convert(doc, connectors)` rewrites
+those chosen. Each becomes a node with its id, and each wire on it ends in a loose end there, `finish: soldered`,
+that `goes_to` what the connector's label said; runs, routes and lengths stay. If a confirmation would lapse by
+it, nothing is changed until `accept_loss` is given. In the editor: File > Soldered wire ends.
+
 **Cables.** Wires with the same `cable` are the cores of one multi-core cable, which the top-level
 `cables` list describes: `{id: C1, type: "2-core 26 AWG", shield: true, twisted: true}`. A `cable`
 may instead name a segment: these are loose wires, grouped by the run they were listed with, as a
@@ -232,7 +267,7 @@ never one line of their summed length. Cables with a `part` number are bought by
 the same `maker` and `part` must have the same spec, else `cable-spec-conflict` (error).
 
 **Coverings.** A segment may name what goes over the bundle there: `covering: braid`. The lengths
-are totalled per covering.
+are totalled per covering and part number.
 
 **Allowance.** Top-level `allowance: {per_end_mm: 10, percent: 3}` adds to every wire's length when
 it is cut, and a wire's own `extra_mm` adds to that wire only (a service loop, say):
@@ -248,12 +283,12 @@ it is cut, and a wire's own `extra_mm` adds to that wire only (a service loop, s
 | **Nets** | The groups of pins joined by wires and splices, named after the wires' `signal`. |
 | **Segment load** | Which wires run through each segment. |
 | **Cut list** | One row per wire: ends, colour, gauge, routed length, cut length, route, and the terminal at each end. The drawing and the CSV leave out the wires inside a finished assembly (`report()["prebuilt_wires"]`), which are not cut. |
-| **Wire to cut** | The loose wire by gauge and colour, as the bill of materials buys it: no core of a cable in `cables`, which is cut with its cable (the drawing's CABLES table), and no wire inside a finished assembly. |
+| **Wire to cut** | The loose wire by part number and colour, or by gauge and colour without one, as the bill of materials buys it: no core of a cable in `cables`, which is cut with its cable (the drawing's CABLES table), and no wire inside a finished assembly. |
 | **Wire ends** | `kabelschau ends`: one row per end of a wire made here with its pin, splice or loose end, terminal, seal, strip length, the other wires crimped into the same terminal, what the end is on (`kind`), and the `finish` and `goes_to` of a loose end. Then one row per empty cavity with the `plug` that closes it, where the model names one. |
 | **Bundle diameter** | Per segment, from the wires' and cables' `od_mm` where given, else estimated from the wires' AWG (typical insulated diameters, packed), and the minimum bend radius: the largest `min_bend_mm` given, or 6 diameters for what gives none. The estimates are a rule of thumb, not a measurement. |
 | **Calculations** | `report()["calculations"]` (`calc.py`): resistance, voltage drop and loss of each load, wire mass, and bundle diameters and bend radii, each with its sources and what is missing. In the editor: the Calculations tab. See "Calculations" below. |
 | **Coverings, cables** | The length of each covering, and of each cable (its longest core), to order. |
-| **Bill of materials** | `kabelschau bom`: connectors by model, terminals, seals and cavity plugs, loose wire by gauge and colour and cable by part number, or by type and spec (both as cut), coverings, splices and `parts`. The cores of a described cable are not counted again as loose wire. A finished cable assembly (its ends `prebuilt`, joined by the wires inside it) is one thing to buy, noted with its ends and length; those wires are in no cut list, wire ends table or total. `refs` lists where each row is used. |
+| **Bill of materials** | `kabelschau bom`: connectors by model, terminals, seals and cavity plugs, loose wire and cable by part number, or by gauge and colour and by type and spec without one (both as cut), coverings, splices and `parts`. `missing` says what a row still lacks to be ordered. The cores of a described cable are not counted again as loose wire. A finished cable (`finished: true`; of `finished_cables`, or its ends `prebuilt` and joined by the wires inside it) is one thing to buy, noted with its ends and length; those wires are in no cut list, wire ends table or total. `refs` lists where each row is used. |
 | **Labels** | One row per label with its text filled in, its kind, where it is and its distance. In the editor: the Labels tab and Export > Labels to print (CSV). |
 | **Test table** | `kabelschau testtable`: per net, a continuity check from its first pin to each of its others; every numbered pin without a wire is listed as `open`. `probe` says how a loose end is reached, by hand. Then one `isolated` row per net of several pins: its first pin joins no pin of another net. With the `open` rows that is every check between nets, without a row for every two of them (`report()["isolation"]`). |
 | **Changes** | What a design changes against an earlier one (`changes.py`): wires, pins, parts and everything else that decides what is made, each field before and after, and the checks that are new, gone or to make again. |
@@ -319,6 +354,8 @@ Each child carries `assembly` metadata with a shared `id`, assembly `name`, orig
 and expected `networks`. Keep that metadata when saving edits. Segments without an `id` are given the one
 they have by position in the whole design, so that `via` and labels name the same segment. Repeated splits receive separate
 assembly IDs. The editor detaches duplicates so they cannot silently increase the totals.
+An extra item of `parts` is bought once: it goes with the project of the `network` it names, or, naming none,
+into the first project with the note `for all of <assembly>`.
 
 Summaries use only the child designs. They recalculate routes and allowances within each
 network, then concatenate the cut lists with a leading `network` column. Unknown cut lengths
@@ -525,10 +562,10 @@ and refuses `cannot-confirm`, `no-such-finding` and `bad-confirmation`.
 ### Ready to be made
 
 A design may be made when it has no error of its own (the checks above), no finding of a rule that
-blocks (`power-conflict`, `dnp-wired`, and the electrical rules marked block below), and no finding of
+blocks (`power-conflict`, `dnp-wired`, `finished-short`, and the electrical rules marked block below), and no finding of
 a rule for review (`net-mismatch`, `signal-conflict`, `dnp-conflict`, `pin-type-changed`,
 `mating-unverified`, `unbound-pin`, `domain-mismatch`, `declared-vs-board`,
-`no-pull-up`, `pull-up-conflict`, `logic-high`, `logic-low`, `bend-estimate`, and what is still to be given,
+`no-pull-up`, `pull-up-conflict`, `logic-high`, `logic-low`, `bend-estimate`, `finished-length`, `incomplete-finished`, and what is still to be given,
 `no-length` and `incomplete-wire`, see [Ready to build](#ready-to-build)) left unconfirmed. The MOVE-IIIa
 example is such a design: three of its runs have no length and eight coax wires no gauge or colour, so
 it gives no cut list until they are given or confirmed. A net with not enough data does not stop it:
@@ -813,6 +850,10 @@ finding again, without `system_view` it lays the boxes out itself, and without `
 board connector as fitted, as it did before `dnp` was read. Nor do `loads` and the figures under
 "Calculations", which change no wire, pin or net.
 
+**Format 5** is a design with `finished_cables`: an older Kabelschau would cut and crimp the wires of a cable
+that is bought, and buy its connectors. The part numbers of wires and coverings and the `network` of an extra
+item do not raise the number: without them the same is made, and the bill of materials says less.
+
 ### The ends of a cable's shield
 
 A shield joined at both ends is a wire of its cable, `core: s`, from one end to the other (above).
@@ -963,9 +1004,8 @@ can be confirmed), one bent tighter than the estimate for what gives none. Both 
 - Connector pictures at any angle other than quarter turns.
 - What a soldered end is soldered to, as something the design knows (a pad of a board, say). `goes_to` holds
   it in words. The MOVE-IIIa example still writes its six soldered ends as one-pin connectors, which the bill
-  of materials counts; each can be a loose end instead (`tests/test_loose_ends.py` does it).
-- The length variant of a finished cable assembly as an order code of its own. The bill of materials
-  counts the assembly once and notes its length.
+  of materials counts; File > Soldered wire ends makes them loose ends.
+- The part number of a finished cable worked out from its length: it is given with `part`, whole.
 - Build progress per cable. The MOVE-IIIa design keeps the cable list's `status` on each segment as
   a key of its own, which the editor keeps but does not show.
 

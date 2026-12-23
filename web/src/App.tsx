@@ -11,7 +11,7 @@ import { Icon } from './Icons'
 import { altiumRow } from './ImportReport'
 import { Kept } from './Kept'
 import { lengthPreview, measured } from './lengthPreview'
-import { type Align, addLabel, addSplice, align, duplicate, moveBy, remove, removeMany } from './model/edit'
+import { addLabel, addSplice } from './model/edit'
 import { pinConnector } from './model/geometry'
 import { type Doc, type Pos, type Sel, emptyDoc } from './model/types'
 import { Bottom, Inspector } from './Panels'
@@ -33,7 +33,8 @@ import { type Viewing, released, useReleasing } from './session/releasing'
 import { revealOn } from './session/reveal'
 import { runner } from './session/run'
 import { saving as savingOf } from './session/saving'
-import { placed, useSelection } from './session/selection'
+import { useSelection } from './session/selection'
+import { duplicate, remove } from './session/several'
 import { StatusBar } from './session/StatusBar'
 import { Rail, TopBar } from './session/TopBar'
 import { useKeys } from './session/useKeys'
@@ -57,7 +58,7 @@ export function App() {
   const fixes = useMemo(() => (engine.stale || viewing ? [] : routeFixes(doc, report)), [doc, report, engine.stale, viewing])
 
   // ---- what is on the screen ----
-  const selection = useSelection(doc), { sel, multi, group, focus, select, setFocus } = selection
+  const selection = useSelection(doc), { sel, multi, wires, group, focus, select, setFocus } = selection
   const panels = usePanels()
   const [look, setLook] = useLook()
   const [view, setView] = useState<Screen['view']>('harness')
@@ -95,7 +96,7 @@ export function App() {
     dialogs.open({ kind: which })
   }
   const at: At = { busy: !!busy, dialog: dialog.kind !== 'none', system: view === 'system', trueLength: !!preview, menu: !!menu, lit: !!focus,
-    connector: sel?.kind === 'connector' ? sel.id : undefined, items: group, selection: !!sel || multi.length > 0 }
+    connector: sel?.kind === 'connector' ? sel.id : undefined, items: group, selection: selection.all.length > 0 || selection.rows.length > 0 }
   const viewer = viewerOf({ doc, at, reveal, selection, panels, canvas, system: systemKeys, open: view, setOpen: setView, tool, setTool, look, setLook,
     trueLength: !!preview, setTrueLength, canScale, dialog: dialog.kind, closeDialog: () => dialogs.close(), openDialog, closeMenu: () => setMenu(null) })
   const reach = reachOf({ store, engine, releases, library: library.mine, viewer, released: viewing?.info.revision, leave: () => setViewing(null) })
@@ -118,33 +119,24 @@ export function App() {
   // ---- what is not done by a command yet: each has the name of the one it is or will be (keys.ts) ----
   /** One step in the design, after which this is selected. */
   const step = (next: Doc, then: Sel) => { store.commit(next); select(then) }
-  const removeIt = (what: string[] | NonNullable<Sel>) => step(Array.isArray(what) ? removeMany(doc, what) : remove(doc, what), null)
-  const deleteSel = () => { if (multi.length > 1) removeIt(multi); else if (sel) removeIt(sel) }
-  const dup = (ids: string[] = group) => {
-    const live = ids.filter(id => [...doc.connectors, ...doc.topology.nodes].some(x => x.id === id))
-    if (!live.length) return
-    if (viewing) return readOnly()
-    const [d, made] = duplicate(doc, live)
-    if (made.length === 1) return step(d, placed(d, made[0]))
-    store.commit(d)
-    selection.selectMany(made)
-  }
-  const lineUp = (how: Align) => store.commit(align(doc, multi, how))
+  /** What was copied, as far as it is still there. */
+  const paste = () => duplicate(run, clip.filter(id => [...doc.connectors, ...doc.topology.nodes].some(x => x.id === id)))
   const local: Record<Local, (args: { ids?: string[]; dx?: number; dy?: number }) => void> = {
     'project.undo': store.undo, 'project.redo': store.redo, 'project.open': () => file.current?.click(), 'file.write-yaml': saving.yaml,
-    'items.delete': deleteSel, 'items.duplicate': () => dup(), 'items.paste': () => dup(clip),
+    'items.delete': () => remove(run, selection.all), 'items.duplicate': () => duplicate(run, group), 'items.paste': paste,
     'items.copy': ({ ids = [] }) => { setClip(ids); say(`Copied ${ids.length} item${ids.length > 1 ? 's' : ''}.`) },
-    'items.move': ({ ids = [], dx = 0, dy = 0 }) => store.commit(moveBy(doc, ids, dx, dy)),
+    'items.move': ({ ids = [], dx = 0, dy = 0 }) => { run('items.move', { ids, dx, dy }) },
     'view.hold-hand': () => setPanKey(true),
   }
   useKeys(at, (does: Does, args) => { if (Object.hasOwn(local, does)) local[does as Local](args); else run(does as Exclude<Does, Local>, args as never) }, () => setPanKey(false))
 
   const onMenu = (x: number, y: number, target: Target) => {
-    const { items, select: about } = menuFor(target, doc, group, {
-      rotate: (id, back) => run('connector.rotate', { id, ...(back && { back }) }), duplicate: dup, align: lineUp, remove: removeIt, edit,
+    const { items, select: about } = menuFor(target, doc, report, { ids: multi, wires }, {
+      rotate: (id, back) => run('connector.rotate', { id, ...(back && { back }) }), duplicate: ids => duplicate(run, ids), align: (ids, how) => run('items.align', { ids, how }),
+      remove: what => remove(run, what ? [what] : selection.all), wires: wires => run('view.select', { wires }), edit,
       splice: on => { const [d, id] = addSplice(doc, on); step(d, { kind: 'splice', id }) },
       label: (...on) => store.commit(on.reduce((d, target) => addLabel(d, target)[0], doc)),
-      paste: () => dup(clip), selectAll: () => run('view.select', { all: true }), fit: () => run('view.fit', {}), fullSize: () => run('view.zoom', { to: 1 }),
+      paste, selectAll: () => run('view.select', { all: true }), fit: () => run('view.fit', {}), fullSize: () => run('view.zoom', { to: 1 }),
       fitGroup: s => { const ids = groupOf(doc, s); if (ids) canvas.fitGroup(ids) },
     })
     if (about) select(about)
@@ -209,7 +201,7 @@ export function App() {
            }}
            onDragOver={e => { if (e.dataTransfer.types.includes(PART_MIME)) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy' } }}>
         <Canvas key={preview ? 'preview' : 'edit'} unscaled={preview?.approximate} doc={displayed} report={report} loading={engine.state === 'loading'}
-                sel={sel} setSel={select} multi={multi} setMulti={selection.selectMany} tool={preview ? 'hand' : tool} panKey={panKey}
+                sel={sel} setSel={select} multi={multi} wires={wires} setMulti={selection.selectMany} tool={preview ? 'hand' : tool} panKey={panKey}
                 onMenu={onMenu} onOpen={edit} showPins={panels.tables} focus={focus?.wires} mates={focus?.mates}
                 view={canvas.view} setView={canvas.move} commit={store.commit} live={store.live} checkpoint={store.checkpoint} say={say} />
         {preview && <ScaleNote preview={preview} zoom={canvas.view.k} exit={() => setTrueLength(false)} />}
@@ -229,8 +221,7 @@ export function App() {
           <button className="ghost icon-only" onClick={() => panels.show('inspector', false)} title="Hide inspector (I)" aria-label="Hide inspector"><Icon name="close" size={16} /></button>
         </div>
         <fieldset className="plain" disabled={!!viewing}>
-          <Inspector key={store.current + (sel ? sel.kind + sel.id : 'design')} doc={doc} sel={sel} multi={multi} report={report} run={run} commit={store.commit} setSel={select} say={say}
-                     onAlign={lineUp} onDuplicate={() => dup()} onDelete={deleteSel} />
+          <Inspector key={store.current + (sel ? sel.kind + sel.id : 'design')} doc={doc} sel={sel} many={{ ids: multi, wires }} rows={selection.rows} report={report} run={run} commit={store.commit} setSel={select} say={say} />
         </fieldset>
       </div>}
 
@@ -239,7 +230,7 @@ export function App() {
                 setFocus({ label, keys: [key], wires, ...(mates.length ? { mates } : {}) })
                 reveal({ wires, mates }, { inspect: false, zoom: 'fit' })
               }} />
-      {view === 'harness' && <StatusBar run={run} zoom={canvas.view.k} trueLength={!!preview} canScale={canScale} blank={blank} sel={sel} multi={multi} />}
+      {view === 'harness' && <StatusBar run={run} zoom={canvas.view.k} trueLength={!!preview} canScale={canScale} blank={blank} sel={sel} multi={multi} wires={wires} />}
 
       {menu && <CanvasMenu menu={menu} close={() => setMenu(null)} />}
       {busy && <div className="modal-back"><div className="toast" role="status">{busy}</div></div>}

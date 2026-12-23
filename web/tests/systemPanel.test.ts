@@ -170,7 +170,7 @@ describe('the side panel on the page', () => {
     expect(panel().querySelector('.sys-picked').textContent).toContain('fc pin 4')
     click(button('Back to fc'))
     expect(form()).toBe(null)
-    expect(doc.document.activeElement.getAttribute('aria-label')).toBe('Pin 4')      // on the pin it was
+    expect(doc.document.activeElement.getAttribute('data-node')).toBe('fc-J1.4')      // on the pin it was
     click(button('Back to nets'))
     expect(lists()).toEqual(['Nets'])
     expect(panel().querySelector('.sys-picked').textContent).toContain('fc pin 4')     // still picked, to add to
@@ -229,7 +229,7 @@ describe('the side panel on the page', () => {
     const shown = (system: SystemGraph) => {
       const at = root.ownerDocument.createElement('div'), none = () => {}
       act(() => createRoot(at).render(createElement(SystemView, { id: 'other', keys: { current: null }, doc: normalize({ kabelschau: 3, name: 'x' }), report: { system } as never, engine: {} as never,
-        focus: null, setFocus: none, live: none, checkpoint: none, commit: none, harness: none, manufacture: none, addBoard: () => { asked++ } })))
+        focus: null, setFocus: none, run: none as never, harness: none, manufacture: none, addBoard: () => { asked++ } })))
       return at.querySelectorAll('button').find((b: FakeElement) => b.textContent === 'Add a board…')
     }
     act(() => { fire(shown(bare({ A: '', B: '' })), 'click') })

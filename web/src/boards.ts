@@ -2,7 +2,7 @@
 // the dialog needs to know about the open design, and where the new connector goes on the canvas.
 // Nothing here talks to the engine.
 import { type Connector, type Doc, type Pos, bodyOf, center, footprint, mateOf, move, normalize, pinName, pinConnector, pinsOf } from './doc'
-import type { Board, BoardPinState } from './BoardHarness'
+import type { Board, BoardPinState } from './model/answers'
 import type { Wires } from './requests'
 
 /** A net's name without the sheet path KiCad puts before it, which starts with a slash (kicad.base_name). */
@@ -84,7 +84,7 @@ const crosses = (p: Pos, q: Pos, b: number[]) => Array.from({ length: 25 }, (_, 
 /** The design the engine made, with the connector it added put on the canvas beside where its run
  *  starts: across from the runs already there, clear of every connector and run. Everything else
  *  keeps its place. */
-export function placeAdded(raw: Record<string, unknown>, connector: string, near: string, before: Doc): Doc {
+export function placeAdded(raw: { connectors?: unknown }, connector: string, near: string, before: Doc): Doc {
   const at = center(before, near) ?? [0, 0]
   const tryAt = (pos: Pos) => {
     const r = { ...raw, connectors: (raw.connectors as Record<string, unknown>[]).map(c => (c.id === connector ? { ...c, pos } : c)) }

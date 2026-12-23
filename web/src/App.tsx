@@ -5,17 +5,15 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Canvas, type Target, type Tool } from './Canvas'
 import { mayBeSoldered } from './bought'
 import type { Openable, Screen } from './commands/view'
-import { demoDoc } from './demo'
 import { Harnesses } from './Harnesses'
 import { Icon } from './Icons'
-import { altiumRow } from './ImportReport'
 import { Kept } from './Kept'
 import { lengthPreview, measured } from './lengthPreview'
-import { addLabel, addSplice } from './model/edit'
 import { pinConnector } from './model/geometry'
-import { type Doc, type Pos, type Sel, emptyDoc } from './model/types'
+import type { Pos, Sel } from './model/types'
 import { Bottom, Inspector } from './Panels'
 import { PART_MIME, type Part, Parts } from './Parts'
+import { isBlank } from './project'
 import { routeFixes } from './routeFixes'
 import { CanvasMenu, type Open, menuFor } from './session/CanvasMenu'
 import { useCursor } from './session/cursor'
@@ -28,7 +26,7 @@ import { LitNote, ReleaseNote, ScaleNote } from './session/OnStage'
 import { OpenDialog } from './session/OpenDialog'
 import { chooseFiles, opening as openingOf } from './session/opening'
 import { useLook, usePanels } from './session/panels'
-import { withPart } from './session/placing'
+import { placePart } from './session/placing'
 import { useReleases } from './session/releases'
 import { type Viewing, released, useReleasing } from './session/releasing'
 import { revealOn } from './session/reveal'
@@ -50,7 +48,7 @@ import { Welcome } from './Welcome'
 
 export function App() {
   // ---- the design, and what checks it ----
-  const own = useDocStore(), notices = useNotices(), { say, busy, attempt } = notices
+  const own = useDocStore(), notices = useNotices(), { say, busy } = notices
   const [viewing, setViewing] = useState<Viewing | null>(null)
   const readOnly = () => say(`Revision ${viewing?.info.revision} is released and cannot be changed. Make a new revision of it.`)
   const store = viewing ? released(own, viewing, readOnly, () => setViewing(null)) : own
@@ -58,7 +56,7 @@ export function App() {
   const engine = useEngine(doc, store.save), report = engine.report
   const releases = useReleases()
   const library = useLibrary(say)
-  useFreshModels(doc, !!viewing, store.live, say)
+  useFreshModels(doc, !!viewing, store.renew, say)
   const fixes = useMemo(() => (engine.stale || viewing ? [] : routeFixes(doc, report)), [doc, report, engine.stale, viewing])
 
   // ---- what is on the screen ----
@@ -107,28 +105,24 @@ export function App() {
   useEntrance(store, reach)                                            // for a program: `window.kabelschau`
 
   // ---- files, dialogs and releases ----
-  const opening = openingOf({ store, engine, notices, dialog: dialogs.open, altiumRow, opened: () => { select(null); canvas.fit() }, list: () => panels.show('harnesses', true) })
+  const opening = openingOf({ store, run, engine, notices, dialog: dialogs.open, opened: () => { select(null); canvas.fit() }, list: () => panels.show('harnesses', true) })
   const saving = savingOf({ store, engine, notices, releases: releases.list, released: viewing?.source, dialog: dialogs.open, close: () => dialogs.close(), earlier: opening.earlier })
-  const releasing = useReleasing({ store, engine, notices, releases, view: setViewing, close: () => dialogs.close() })
+  const releasing = useReleasing({ store, run, engine, notices, releases, view: setViewing, close: () => dialogs.close() })
   const networks = { action: viewing ? '' : opening.networks.action, run: () => void opening.networks.run() }
-  const newHarness = () => store.add({ ...emptyDoc(), styles: doc.styles })
-  const removeHarness = (id: string) => {
-    const h = store.harnesses.find(x => x.id === id)
-    if (!h || ((h.connectors || h.wires) && !window.confirm(`Delete the harness "${h.name}"? It is removed from this browser and cannot be brought back.`))) return
-    store.discard(id)
-    say(`Deleted "${h.name}".`)
+  const newHarness = () => run('project.new', {})
+  const removeHarness = async (id: string) => {
+    const d = store.get(id)
+    if (!d || (!isBlank(d) && !window.confirm(`Delete the harness "${d.name}"? It is removed from this browser and cannot be brought back.`))) return
+    if ((await run('project.delete', { id, accept_loss: true })).ok) say(`Deleted "${d.name}".`)
   }
 
-  // ---- what is not done by a command yet: each has the name of the one it is or will be (keys.ts) ----
-  /** One step in the design, after which this is selected. */
-  const step = (next: Doc, then: Sel) => { store.commit(next); select(then) }
+  // ---- what the page does itself for a key: why, is said in keys.ts ----
   /** What was copied, as far as it is still there. */
   const paste = () => duplicate(run, clip.filter(id => [...doc.connectors, ...doc.topology.nodes].some(x => x.id === id)))
-  const local: Record<Local, (args: { ids?: string[]; dx?: number; dy?: number }) => void> = {
-    'project.undo': store.undo, 'project.redo': store.redo, 'project.open': () => file.current?.click(), 'file.write-yaml': saving.yaml,
+  const local: Record<Local, (args: { ids?: string[] }) => void> = {
+    'project.open': () => file.current?.click(), 'file.write-yaml': saving.yaml,
     'items.delete': () => remove(run, selection.all), 'items.duplicate': () => duplicate(run, group), 'items.paste': paste,
     'items.copy': ({ ids = [] }) => { setClip(ids); say(`Copied ${ids.length} item${ids.length > 1 ? 's' : ''}.`) },
-    'items.move': ({ ids = [], dx = 0, dy = 0 }) => { run('items.move', { ids, dx, dy }) },
     'view.hold-hand': () => setPanKey(true),
   }
   useKeys(at, (does: Does, args) => { if (Object.hasOwn(local, does)) local[does as Local](args); else run(does as Exclude<Does, Local>, args as never) }, () => setPanKey(false))
@@ -137,8 +131,7 @@ export function App() {
     const { items, select: about } = menuFor(target, doc, report, { ids: multi, wires }, {
       rotate: (id, back) => run('connector.rotate', { id, ...(back && { back }) }), duplicate: ids => duplicate(run, ids), align: (ids, how) => run('items.align', { ids, how }),
       remove: what => remove(run, what ? [what] : selection.all), wires: wires => run('view.select', { wires }), edit,
-      splice: on => { const [d, id] = addSplice(doc, on); step(d, { kind: 'splice', id }) },
-      label: (...on) => store.commit(on.reduce((d, target) => addLabel(d, target)[0], doc)),
+      splice: at => run('splice.add', { at }), label: where => run('label.add', { where }), labelEnds: wire => run('label.wire-ends', { wires: [wire] }),
       paste, selectAll: () => run('view.select', { all: true }), fit: () => run('view.fit', {}), fullSize: () => run('view.zoom', { to: 1 }),
       fitGroup: s => { const ids = groupOf(doc, s); if (ids) canvas.fitGroup(ids) },
     })
@@ -146,14 +139,13 @@ export function App() {
     setMenu({ x, y, items })
   }
   /** Put a part on the canvas: where it was dropped (`to`, its middle), or at the nearest free spot. */
-  const place = async (part: Part, to?: Pos) => {
+  const place = (part: Part, to?: Pos) => {
     if (preview) return say('Turn off True length to place parts.')
-    if (viewing) return readOnly()
-    const made = await withPart(store.now, part, library.mine, to, canvas.spot)
+    const [x, y] = to ?? canvas.middle(), made = placePart(run, part, library.mine, to ? { at: { x, y } } : { near: { x, y } })
     if (!made) return say('That model could not be loaded.')
-    step(made.doc, made.sel)
+    if (!made.ok) return
     panels.putAway()
-    if (made.sel.kind === 'connector' && (!to || made.pair)) canvas.fit()
+    if (made.select?.kind === 'connector' && (!to || 'far' in made.value!)) canvas.fit()
   }
 
   // another harness on the canvas: nothing of the last one stays selected, and it is brought into view
@@ -183,40 +175,39 @@ export function App() {
            if (!e.currentTarget.querySelector('.modal-back')) void opening.files([...e.dataTransfer.files])
          }}>
       <Skip />
-      <TopBar {...{ store, run, view, look, panels, opening, saving, releasing, file, newHarness, attempt }} open={dialogs.open} help={dialog.kind === 'help'} viewing={!!viewing}
-              listHarnesses={() => panels.show('harnesses', true)} pinTable={doc.connectors.length && !viewing ? askPinTable : undefined} more={[
+      <TopBar {...{ store, run, view, look, panels, opening, saving, releasing, file, newHarness }} help={dialog.kind === 'help'} viewing={!!viewing}
+              pinTable={doc.connectors.length > 0 && !viewing} more={[
                 ...(networks.action ? [{ label: networks.action, run: networks.run }] : []),
-                ...(fixes.length ? [{ label: `Review ${fixes.length} cable route${fixes.length > 1 ? 's' : ''}…`, run: () => dialogs.open({ kind: 'route-fixes' }) }] : []),
-                ...(!viewing && mayBeSoldered(doc) ? [{ label: 'Soldered wire ends…', run: () => dialogs.open({ kind: 'soldered-ends' }) }] : []),
+                ...(fixes.length ? [{ label: `Review ${fixes.length} cable route${fixes.length > 1 ? 's' : ''}…`, run: () => run('view.dialog', { dialog: 'route-fixes' }) }] : []),
+                ...(!viewing && mayBeSoldered(doc) ? [{ label: 'Soldered wire ends…', run: () => run('view.dialog', { dialog: 'soldered-ends' }) }] : []),
               ]} />
       <Rail run={run} tool={preview || panKey ? 'hand' : tool} panels={panels} />
-      {harnesses && <Harnesses items={store.harnesses} current={store.current} onSelect={store.select} onNew={newHarness}
+      {harnesses && <Harnesses items={store.harnesses} current={store.current} onSelect={id => run('project.select', { id })} onNew={newHarness}
                                action={networks.action} onAction={networks.run}
-                               onOpen={() => file.current?.click()} onRename={store.rename} onDuplicate={store.duplicate}
-                               onRemove={removeHarness} onMove={store.move} onClose={() => panels.show('harnesses', false)} />}
-      {parts && <Parts doc={doc} mine={library.mine} onAdd={p => void place(p)} onManage={() => dialogs.open({ kind: 'library' })} onClose={() => panels.show('parts', false)} />}
+                               onOpen={() => file.current?.click()} onRename={(id, name) => run('project.rename', { id, name })} onDuplicate={id => run('project.duplicate', { id })}
+                               onRemove={id => void removeHarness(id)} onMove={(id, to) => run('project.move', { id, to })} onClose={() => panels.show('harnesses', false)} />}
+      {parts && <Parts doc={doc} mine={library.mine} onAdd={place} onManage={() => run('view.dialog', { dialog: 'library' })} onClose={() => panels.show('parts', false)} />}
 
       <div className="stage" ref={stage}
            onDrop={e => {
              const raw = e.dataTransfer.getData(PART_MIME)
              if (!raw) return
              e.preventDefault()
-             void place(JSON.parse(raw) as Part, canvas.at(e.clientX, e.clientY))
+             place(JSON.parse(raw) as Part, canvas.at(e.clientX, e.clientY))
            }}
            onDragOver={e => { if (e.dataTransfer.types.includes(PART_MIME)) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy' } }}>
         <Canvas key={preview ? 'preview' : 'edit'} unscaled={preview?.approximate} doc={displayed} report={report} loading={engine.state === 'loading'}
                 sel={sel} setSel={select} multi={multi} wires={wires} setMulti={selection.selectMany} tool={preview ? 'hand' : tool} panKey={panKey}
                 onMenu={onMenu} onOpen={edit} showPins={panels.tables} focus={focus?.wires} mates={focus?.mates}
-                view={canvas.view} setView={canvas.move} commit={store.commit} live={store.live} checkpoint={store.checkpoint} say={say}
-                run={run} show={canvas.show} covered={view === 'system'} />
-        {preview && <ScaleNote preview={preview} zoom={canvas.view.k} exit={() => setTrueLength(false)} />}
+                view={canvas.view} setView={canvas.move} say={say} run={run} harness={store.current} show={canvas.show} covered={view === 'system'} />
+        {preview && <ScaleNote preview={preview} zoom={canvas.view.k} exit={() => run('view.show', { what: 'true-length', on: false })} />}
         {blank && <Welcome key={store.current} choose={kinds => chooseFiles(file.current, kinds)} parts={() => run('view.find-part', {})}
-                           demo={() => { store.commit(demoDoc()); select(null); canvas.fit() }} />}
+                           demo={() => void opening.demo()} />}
         {viewing && !preview && <ReleaseNote revision={viewing.info.revision} revise={() => void releasing.revise(viewing.info)} close={() => setViewing(null)} />}
         {view === 'harness' && focus && !preview && <LitNote focus={focus} rows={() => run('view.dock', { table: 'ends' })}
                   system={() => run('view.open', { view: 'system' })} clear={() => setFocus(null)} />}
         {view === 'system' && <SystemView key={store.current} id={store.current} keys={systemKeys} doc={doc} report={report} engine={engine} focus={focus} setFocus={setFocus}
-          live={store.live} checkpoint={store.checkpoint} commit={store.commit} addBoard={viewing ? undefined : () => file.current?.click()}
+          run={run} addBoard={viewing ? undefined : () => file.current?.click()}
           harness={() => (focus ? reveal(focus, { inspect: false, zoom: 'fit' }) : setView('harness'))} manufacture={() => run('view.dock', { table: 'ends' })} />}
         <Kept store={store} />
         <Toast>{notices.toast}</Toast>
@@ -227,16 +218,12 @@ export function App() {
           <button className="ghost icon-only" onClick={() => panels.show('inspector', false)} title="Hide inspector (I)" aria-label="Hide inspector"><Icon name="close" size={16} /></button>
         </div>
         <fieldset className="plain" disabled={!!viewing}>
-          <Inspector key={store.current + (sel ? sel.kind + sel.id : 'design')} doc={doc} sel={sel} many={{ ids: multi, wires }} rows={selection.rows} report={report} run={run} commit={store.commit} setSel={select} say={say} />
+          <Inspector key={store.current + (sel ? sel.kind + sel.id : 'design')} doc={doc} sel={sel} many={{ ids: multi, wires }} rows={selection.rows} report={report} run={run} setSel={select} />
         </fieldset>
       </div>}
 
-      <Bottom doc={doc} report={report} setSel={reveal} engine={engine} stale={engine.stale} commit={store.commit} run={run} dock={panels.dock} focus={focus} clearFocus={() => setFocus(null)}
-              select={select} picked={sel?.kind === 'wire' ? [sel.id] : wires}
-              light={(label, key, wires, mates = []) => {
-                setFocus({ label, keys: [key], wires, ...(mates.length ? { mates } : {}) })
-                reveal({ wires, mates }, { inspect: false, zoom: 'fit' })
-              }} />
+      <Bottom doc={doc} report={report} setSel={reveal} engine={engine} stale={engine.stale} run={run} dock={panels.dock} focus={focus} clearFocus={() => setFocus(null)}
+              select={select} picked={sel?.kind === 'wire' ? [sel.id] : wires} />
       {view === 'harness' && <StatusBar run={run} zoom={canvas.view.k} trueLength={!!preview} canScale={canScale} blank={blank} sel={sel} multi={multi} wires={wires} />}
 
       {menu && <CanvasMenu menu={menu} close={() => setMenu(null)} />}

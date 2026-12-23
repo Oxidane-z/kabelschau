@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { type Doc, type Style, asFile, center, wireCss } from './doc'
-import { BY_NAME, Before, type Board, type BoardPinState, type Housing, NotProposed, RulesSwitch, WireCells, WireFields, netText, pinoutColour, unfitGauges } from './BoardHarness'
-import { type EngineIssue, issueText } from './ImportReport'
-import type { Ticket } from './project'
-import { NO_LOOK, type Proposal, type Wires, gaugesFor, insulationFor, latestOnly, looksOf, pairsOf, stillMissing, withOwn, withRules } from './requests'
-import { baseName, freeId, harnessPins, idOf, likelyPartner, partOf, placeAdded, proposeOnto, sameDesign } from './boards'
+import { type Doc, type Style, center, wireCss } from './doc'
+import { BY_NAME, Before, NotProposed, RulesSwitch, WireCells, WireFields, netText, pinoutColour, unfitGauges } from './BoardHarness'
+import type { Board, BoardPinState, BoardPlan } from './model/answers'
+import { NO_LOOK, type Proposal, type Wires, gaugesFor, insulationFor, latestOnly, looksOf, stillMissing, withOwn, withRules } from './requests'
+import { baseName, freeId, harnessPins, idOf, likelyPartner, partOf, proposeOnto, sameDesign } from './boards'
 import { Dialog } from './session/Dialog'
+import { type Asking, useAsk } from './session/useAsk'
 import './boardDialogs.css'
 
 // One more board connector in the open harness (kicad.add_board in src/kabelschau/kicad.py): a third
@@ -13,12 +13,9 @@ import './boardDialogs.css'
 // The person chooses the connector, its housing, which board it is on, the harness connector it is
 // wired to and every wire; a net name only proposes a wire. Adding is one step that can be undone.
 //
-// Replies count only while the dialog is open, and only for the latest request; the result goes to
-// the harness it was worked out from only if that is still open as it was.
+// Replies count only while the dialog is open, and only for the latest request; the board is added by the
+// command for it (board.add), to the harness it was worked out from only if that is still open as it was.
 
-interface Plan { boards: Board[]; issues: EngineIssue[]; parts: { count: number; housings: Housing[] }[][] }
-interface Added { format: string | null; document: Record<string, unknown> | null; issues: EngineIssue[]
-  added: { device: string; interface: string; connector: string; segment: string; wires: string[] } | null }
 type Task = <T>(op: 'kicad', data: unknown) => Promise<T>
 
 const NEW = ''
@@ -34,14 +31,12 @@ function doubt(name: string, q: BoardPinState | undefined): string {
   return ''
 }
 
-export function AddBoard({ boards, doc, library, task, resolve, ticket, apply, close }: {
+export function AddBoard({ boards, doc, library, task, added, ...asking }: Asking & {
   boards: Board[]; doc: Doc; /** models to look for a mating housing in, without pictures */ library: Style[]; task: Task
-  /** a model in full, with its picture, to put in the design */ resolve: (id: string) => Promise<Style | undefined>
-  /** the open harness, as the board is added to it */ ticket: () => Ticket
-  apply: (from: Ticket, doc: Doc, note: string) => void; close: () => void
+  /** the board's connector is in the harness now */ added: () => void
 }) {
-  const [plan, setPlan] = useState<Plan | null>(null)
-  const [error, setError] = useState('')
+  const { close } = asking, { ask, busy, error, setError } = useAsk(asking)
+  const [plan, setPlan] = useState<BoardPlan | null>(null)
   const [board, setBoard] = useState(0)
   const [partIx, setPartIx] = useState(-1)
   const [all, setAll] = useState(false)
@@ -58,13 +53,11 @@ export function AddBoard({ boards, doc, library, task, resolve, ticket, apply, c
   const whole = useRef(false)          // the person set every wire at once: a late proposal adds nothing
   const [length, setLength] = useState('')
   const [look, setLook] = useState(NO_LOOK)
-  const [busy, setBusy] = useState(false)
-  const [adds] = useState(latestOnly)
-  useEffect(() => () => { adds.stop(); proposals.stop() }, [])
+  useEffect(() => () => proposals.stop(), [])
 
   useEffect(() => {
     let live = true
-    task<Plan>('kicad', { action: 'plan', boards, styles: library }).then(p => { if (live) setPlan(p) }, e => live && setError(String(e)))
+    task<BoardPlan>('kicad', { action: 'plan', boards, styles: library }).then(p => { if (live) setPlan(p) }, e => live && setError(String(e)))
     return () => { live = false }
   }, [])
 
@@ -77,7 +70,7 @@ export function AddBoard({ boards, doc, library, task, resolve, ticket, apply, c
   const places = [...doc.connectors.map(c => c.id), ...doc.topology.nodes.map(n => n.id)]
 
   // a board chosen: its first connector, the housing that mates it best, a new board of it
-  const pick = (k: number, p: Plan, everything = all) => {
+  const pick = (k: number, p: BoardPlan, everything = all) => {
     const first = connectorsOf(p.boards[k], everything)[0] ?? connectorsOf(p.boards[k], true)[0]
     setBoard(k); setPartIx(first?.i ?? -1); setDevice(NEW)
     setHousing(first ? p.parts[k][first.i]?.housings[0]?.style ?? '' : '')
@@ -120,22 +113,16 @@ export function AddBoard({ boards, doc, library, task, resolve, ticket, apply, c
   const already = existing && part && (existing.interfaces ?? []).some(i => i.ref === part.ref)
   const newId = idOf(id.trim(), '') || defaultId
 
-  const add = async () => {
-    if (!plan || !b || !part || !to) return
-    const from = ticket(), current = adds.start()
-    setBusy(true); setError('')
-    try {
-      const styles = housing ? [await resolve(housing)].filter(Boolean) : []
-      const end = { board: 0, ref: part.ref, ...(housing ? { housing } : {}),
-                    device: existing ? existing.id : newId, ...(existing || !name.trim() ? {} : { name: name.trim() }) }
-      const spec = { boards: [b], end, to, at: at || to, length_mm: Number(length) > 0 ? Number(length) : undefined, pairs: pairsOf(pairs, looks, look.od), last: from.doc.last }
-      const r = await task<Added>('kicad', { action: 'add', doc: asFile(from.doc), spec, styles })
-      if (!current()) return                                    // closed, or added again, since
-      if (!r.document || !r.added) { setError(r.issues.filter(i => i.level === 'error').map(issueText).join(' ') || 'The board could not be added.'); return }
-      const next = placeAdded(r.document, r.added.connector, at || to, from.doc)
-      apply(from, next, `Added ${r.added.connector} on ${r.added.device}, ${count(r.added.wires.length, 'wire')}.`
-        + (r.issues.length ? ` To check: ${r.issues.slice(0, 2).map(issueText).join(' ')}` : ''))
-    } catch (e) { if (current()) setError(String(e)) } finally { if (current()) setBusy(false) }
+  const add = () => {
+    if (!b || !part || !to) return
+    void ask('board.add', {
+      boards: [{ board: b }], to, at: at || to, ...(Number(length) > 0 && { length_mm: Number(length) }), ...(look.od && { od_mm: Number(look.od) }),
+      end: { board: 0, ref: part.ref, housing, device: existing ? existing.id : newId, ...(!existing && name.trim() && { name: name.trim() }) },
+      wires: pairs.map(([pin, onBoard]) => ({ from: pin, to: onBoard, ...(looks[pin].color && { color: looks[pin].color }), ...(looks[pin].gauge && { awg: Number(looks[pin].gauge) }) })),
+    }, ({ value, notes }) => {
+      added()
+      return `Added ${value!.connector} on ${value!.device}, ${count(value!.wires.length, 'wire')}.${notes ? ` To check: ${notes.slice(0, 2).join(' ')}` : ''}`
+    })
   }
 
   const choices = b ? connectorsOf(b, all) : []
@@ -219,6 +206,6 @@ export function AddBoard({ boards, doc, library, task, resolve, ticket, apply, c
       </div>
       <footer><div>{error && <p role="alert">{error}</p>}<Before missing={missing} unfit={unfit} />
           <span className="muted">{count(pairs.length, 'wire')}. Adding the board is one step you can undo.</span></div>
-        <button className="primary" aria-describedby="bh-before" disabled={busy || unfit.length > 0 || !part || !to || !!already || !center(doc, at || to)} onClick={() => void add()}>Add board</button></footer>
+        <button className="primary" aria-describedby="bh-before" disabled={busy || unfit.length > 0 || !pairs.length || !part || !to || !!already || !center(doc, at || to)} onClick={add}>Add board</button></footer>
   </Dialog>
 }

@@ -40,7 +40,7 @@ export type ArgSchema<A = any> = Omit<Schema, 'type' | 'properties' | 'required'
 export type None = Record<string, never>
 
 /** What to go to, and how (session/reveal.ts). */
-export type RevealTarget = Sel | { wires: string[]; mates?: string[] }
+export type RevealTarget = Sel | { wires: string[]; mates?: string[]; /** what it is called on the page */ label?: string }
 export interface RevealHow { inspect?: boolean; zoom?: 'fit' | 'if-hidden' | 'none'; /** the mark of the field of the inspector to put the cursor in (needs.ts) */ cursor?: string }
 
 /** The checking engine, as a command asks it (`task` of engine.ts). */
@@ -95,11 +95,13 @@ export interface Context {
 }
 
 /** What a command answers. It puts nothing in itself: who called puts `doc` in, as one step.
+ *  `select` is what a person finds selected after it (`null`: nothing). The interface selects it (session/run.ts);
+ *  for a program it is only said, as nothing is taken out of a person's hands by it: `view.reveal` and `view.select` select.
  *  `code` is stable: `unknown-command`, `bad-arguments` (`where` is the argument), `not-found` (`where` is the
  *  id), `released`, `needs-person`, `no-engine`, `no-view`, `no-project`, `no-releases`, `not-in-batch`, `changed`,
  *  `not-open`, `would-lose` (say `accept_loss` to do it all the same), `failed`, or one of the command's own.
  *  `details` is what it is about, as data: what would be lost, what there is to choose from. `call` is which call
- *  of an `executeAll` it was, from 0. */
+ *  of an `executeAll` it was, from 0, as `calls[0]` in the message is. */
 export type Result<R> =
   | { ok: true; doc?: Doc; value?: R; select?: Sel; notes?: string[] }
   | Refusal
@@ -110,7 +112,7 @@ export interface Command<A, R = void> {
   /** as a menu says it */ title: string
   kind: Kind
   /** checks a call, and describes the command to an AI */ args: ArgSchema<A>
-  /** a statement signed by a person: only the interface can make it */ person?: true
+  /** a statement signed by a person: only the interface can make it */ person?: true; /** then: what a program can do in place of it, as a sentence for the refusal */ instead?: string
   destructive?: true
   run: (ctx: Context, args: A) => Result<R> | Promise<Result<R>>
 }

@@ -1,50 +1,49 @@
 import { useEffect, useState } from 'react'
+import { toBase64 } from './commands/content'
 import type { Doc } from './doc'
-import { issueText } from './ImportReport'
-import { type PinTableChoices, type PinTablePlan, type Role, ROLES, assign, setText, takePinTable } from './pinTable'
-import type { Ticket } from './project'
+import { issueText } from './model/answers'
+import { type PinTableChoices, type PinTablePlan, type Role, ROLES, assign, setText } from './pinTable'
 import { latestOnly } from './requests'
 import { Dialog } from './session/Dialog'
+import { type Asking, useAsk } from './session/useAsk'
 import { forEngine } from './store'
 
 // A pin table (CSV) into the open harness. The engine reads the file and says what each row is; this shows
 // it, every row that is not taken with its reason too, and the person can correct how the file is read.
-// Nothing changes until it is imported, which is one step that can be undone.
+// Nothing changes until it is imported (pins.import-table), which is one step that can be undone.
 
 type Task = <T>(op: 'pin-table', data: unknown, file: Uint8Array) => Promise<T>
 const count = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
 const DOES = { add: 'new wire', change: 'change', same: 'as it is' }
 
-export function ImportPinTable({ doc, connector, task, ticket, apply, close }: {
-  doc: Doc; /** the connector the pins are of, to start with */ connector: string; task: Task; ticket: () => Ticket
-  apply: (from: Ticket, doc: Doc, note: string) => void; close: () => void
+export function ImportPinTable({ doc, connector, task, ...asking }: Asking & {
+  doc: Doc; /** the connector the pins are of, to start with */ connector: string; task: Task
 }) {
+  const { close } = asking, { ask, busy, error, setError } = useAsk(asking)
   const [file, setFile] = useState<{ name: string; data: Uint8Array } | null>(null)
   const [choices, setChoices] = useState<PinTableChoices>({ connector })
-  const [read, setRead] = useState<{ got: PinTablePlan; from: Ticket; file: unknown; choices: unknown } | null>(null)
-  const [error, setError] = useState('')
+  const [read, setRead] = useState<{ got: PinTablePlan; doc: Doc; file: unknown; choices: unknown } | null>(null)
   const [reads] = useState(latestOnly)
   useEffect(() => () => reads.stop(), [])
 
   useEffect(() => {
     if (!file) return
-    const current = reads.start(), from = ticket()
-    task<PinTablePlan>('pin-table', { doc: JSON.parse(forEngine(from.doc)), choices }, file.data)
-      .then(got => { if (current()) { setRead({ got, from, file, choices }); setError('') } }, e => { if (current()) { setRead(null); setError(String(e)) } })
+    const current = reads.start()
+    task<PinTablePlan>('pin-table', { doc: JSON.parse(forEngine(doc)), choices }, file.data)
+      .then(got => { if (current()) { setRead({ got, doc, file, choices }); setError('') } }, e => { if (current()) { setRead(null); setError(String(e)) } })
   }, [file, choices, doc])
 
-  const now = read?.file === file && read?.choices === choices       // not what was read before the last choice
+  const now = read?.file === file && read?.choices === choices && read?.doc === doc       // not what was read before the last choice, or change
   const got = read?.got, plan = got?.plan, table = got?.table
   const issues = [...table?.issues ?? [], ...plan?.issues ?? []]
   const adds = plan?.edits.add.length ?? 0, changes = plan?.edits.change.length ?? 0
   const first = table?.rows.find(r => r.line > table.heading)
   const say = (c: Partial<PinTableChoices>) => setChoices(was => ({ ...was, ...c }))
   const take = () => {
-    if (!read || !plan) return
-    const next = takePinTable(read.from.doc, plan.edits)
-    if (!next) { setError('The harness changed while the table was being read. Choose the file again.'); return }
-    apply(read.from, next, `Imported ${file?.name}: ${count(adds, 'new wire')}, ${changes} changed`
-      + `${plan.skipped.length ? `, ${count(plan.skipped.length, 'row')} not taken` : ''}.`)
+    if (!file) return
+    // what was not chosen is found out again
+    const chosen = Object.fromEntries(Object.entries(choices).filter(([, v]) => v !== undefined && v !== '')) as Omit<PinTableChoices, 'unit'> & { unit?: 'awg' | 'mm2' }
+    void ask('pins.import-table', { base64: toBase64(file.data), ...chosen }, r => `Imported ${file.name}: ${r.notes!.join(' ')}`)
   }
   return <Dialog name="Import a pin table" className="assembly board-harness pin-table" close={close}>
       <header><div><span className="muted">{doc.name}</span><h3>Import a pin table</h3></div>
@@ -105,6 +104,6 @@ export function ImportPinTable({ doc, connector, task, ticket, apply, close }: {
         </>}
       </div>
       <footer><span className="muted">{plan ? `${count(adds, 'new wire')}, ${changes} changed. ` : ''}Importing is one step you can undo. An empty cell changes nothing.</span>
-        <button className="primary" disabled={!plan || !now || !(adds + changes)} onClick={take}>Import</button></footer>
+        <button className="primary" disabled={busy || !plan || !now || !(adds + changes)} onClick={take}>Import</button></footer>
   </Dialog>
 }

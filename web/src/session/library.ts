@@ -25,8 +25,9 @@ export function useLibrary(say: (what: string) => void) {
 export type Shelf = ReturnType<typeof useLibrary>
 
 /** A design carries its own copy of each model: bring the copies of built-in ones up to date with the library.
+ *  That is no command and no step to undo: nobody asked for it, and it says nothing new of the harness (project.ts).
  *  Not in a release, which keeps the models it was made with. */
-export function useFreshModels(doc: Doc, released: boolean, live: (d: Doc) => void, say: (what: string) => void) {
+export function useFreshModels(doc: Doc, released: boolean, renew: (fresh: ReadonlyMap<Style, Style>) => void, say: (what: string) => void) {
   const latest = useRef(doc)
   latest.current = doc
   useEffect(() => {
@@ -37,11 +38,11 @@ export function useFreshModels(doc: Doc, released: boolean, live: (d: Doc) => vo
       if (stop || !d) return
       // a model changed meanwhile stays as it is by now
       const fresh = new Map(d.styles.flatMap((x, i) => (x !== from.styles[i] ? [[from.styles[i], x] as const] : [])))
-      const was = latest.current.styles, styles = was.map(x => fresh.get(x) ?? x), changed = styles.filter((x, i) => x !== was[i])
+      const changed = latest.current.styles.filter(x => fresh.has(x))
       if (!changed.length) return
-      live({ ...latest.current, styles })
+      renew(fresh)
       // a picture that was only missing is no news
-      const n = styles.filter((x, i) => x !== was[i] && JSON.stringify({ ...x, image: 0 }) !== JSON.stringify({ ...was[i], image: 0 })).length
+      const n = changed.filter(x => JSON.stringify({ ...fresh.get(x), image: 0 }) !== JSON.stringify({ ...x, image: 0 })).length
       if (n) say(`Updated ${n} built-in connector${n > 1 ? 's' : ''} in this design to the current library.`)
     })
     return () => { stop = true }

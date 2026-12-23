@@ -8,7 +8,7 @@ import { gapsOf, shared } from '../../src/inspector/Multi'
 import type { Report } from '../../src/model/report'
 import type { Wire } from '../../src/model/types'
 import { type Does, menuFor } from '../../src/session/CanvasMenu'
-import { type Held, picked, pickedFrom, present, toggled, togetherOf } from '../../src/session/selection'
+import { type Held, litNow, picked, pickedFrom, present, toggled, togetherOf } from '../../src/session/selection'
 
 const doc = normalize({ kabelschau: 3, name: 'Two', connectors: [{ id: 'J1', pincount: 2, pos: [0, 0] }, { id: 'J2', pincount: 2, pos: [400, 0] }],
   topology: { nodes: [{ id: 'B1', pos: [200, 200] }], segments: [] },
@@ -52,6 +52,24 @@ describe('what is selected and is gone from the design', () => {
   it('ends a list that none of is left', () => {
     expect(present(doc, held({ many: { ids: [], wires: ['W8'] }, rows: ['W8', 'W9'] }))).toEqual(held({}))
     expect(present(doc, held({ many: { ids: [], wires: ['W1'] }, rows: ['W1', 'W9'] }))).toMatchObject({ sel: null, many: { wires: ['W1'] }, rows: ['W1'] })
+  })
+})
+
+describe('one thing that is selected, and what is lit', () => {
+  const met = { ...doc, mates: [{ from: 'J1', to: 'J2', pins: { 1: 2 } }] } as Doc
+  it('is the same object while it is there, so that nothing is drawn again, and nothing once it is gone', () => {
+    for (const sel of [{ kind: 'connector', id: 'J1' }, { kind: 'pin', id: 'J1.2' }, { kind: 'wire', id: 'W1' }, { kind: 'node', id: 'B1' }] as const) { const h = held({ sel }); expect(present(doc, h)).toBe(h) }
+    for (const sel of [{ kind: 'connector', id: 'B1' }, { kind: 'pin', id: 'J1.3' }, { kind: 'pin', id: 'J9.1' }, { kind: 'segment', id: 'S1' }] as const) expect(present(doc, held({ sel }))).toEqual(held({}))
+  })
+  it('is lit as far as it is there', () => {
+    const f = { label: 'x', keys: ['k'], wires: ['W1', 'W2'], mates: ['J2.2=J1.1'] }
+    expect(litNow(met, f)).toBe(f)
+    expect(litNow(doc, { label: 'x', keys: [], wires: ['W1'] })).toMatchObject({ wires: ['W1'] })
+    expect(litNow(doc, f)).toEqual({ ...f, mates: [] })
+    expect(litNow(met, { ...f, wires: ['W1', 'W9'] })).toEqual({ ...f, wires: ['W1'] })
+    expect([litNow(doc, { ...f, wires: ['W9'] }), litNow(doc, null)]).toEqual([null, null])
+    const none = { label: 'a board that meets no wire', keys: ['device:b'], wires: [] }
+    expect(litNow(doc, none)).toBe(none)
   })
 })
 

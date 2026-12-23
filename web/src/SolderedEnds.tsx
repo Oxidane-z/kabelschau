@@ -1,19 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
-import { type Candidate, type Soldered, middles } from './bought'
-import { type Doc, asFile, normalize } from './doc'
-import type { Ticket } from './project'
+import type { Candidate } from './bought'
+import { type Doc, asFile } from './doc'
 import { Dialog } from './session/Dialog'
+import { type Asking, useAsk } from './session/useAsk'
 
 /** The connectors with one pin, for a person to say which are wires soldered to something: those are made
  *  loose ends that say so, and are no longer bought. None is ticked beforehand, as nothing in the file
  *  tells a solder pad from a ring terminal. */
-export function SolderedEnds({ doc, task, ticket, apply, close }: {
-  doc: Doc; task: <T>(op: 'soldered', data: unknown) => Promise<T>
-  /** the open harness, as the change is worked out from it */ ticket: () => Ticket
-  apply: (from: Ticket, next: Doc, note: string) => void; close: () => void
-}) {
-  const [found, setFound] = useState<Candidate[] | null>(null), [error, setError] = useState('')
-  const [chosen, setChosen] = useState<string[]>([]), [lapse, setLapse] = useState<string[]>([]), [busy, setBusy] = useState(false)
+export function SolderedEnds({ doc, task, ...asking }: Asking & { doc: Doc; task: <T>(op: 'soldered', data: unknown) => Promise<T> }) {
+  const { close } = asking, { ask, busy, error, setError } = useAsk(asking), [found, setFound] = useState<Candidate[] | null>(null)
+  const [chosen, setChosen] = useState<string[]>([]), [lapse, setLapse] = useState<string[]>([])
   const open = useRef(true)
   useEffect(() => {
     open.current = true
@@ -21,20 +17,10 @@ export function SolderedEnds({ doc, task, ticket, apply, close }: {
     return () => { open.current = false }
   }, [])   // eslint-disable-line react-hooks/exhaustive-deps
   const toggle = (id: string) => { setLapse([]); setChosen(chosen.includes(id) ? chosen.filter(x => x !== id) : [...chosen, id]) }
-  const convert = async () => {
-    const from = ticket()
-    setBusy(true); setError('')
-    try {
-      const r = await task<Soldered>('soldered', { action: 'convert', doc: asFile(from.doc), connectors: chosen, at: middles(from.doc, chosen), accept_loss: lapse.length > 0 })
-      if (!open.current) return
-      const says = r.issues.map(i => i.message)
-      if (r.document) apply(from, normalize(r.document), `${chosen.length === 1 ? `${chosen[0]} is a soldered wire end now` : `${chosen.length} connectors are soldered wire ends now`}, and no longer in the bill of materials.`
-        + (says.length ? ` ${says.length === 1 ? 'One confirmation' : `${says.length} confirmations`} lapsed: see Problems.` : ''))
-      else if (r.issues.some(i => i.level === 'error')) setError(says.join(' '))
-      else setLapse(says)
-    } catch (e) { if (open.current) setError(e instanceof Error ? e.message : String(e)) }
-    finally { if (open.current) setBusy(false) }
-  }
+  // what would lapse is shown first, and done when it is asked for again
+  const convert = () => ask('loose.from-connectors', { connectors: chosen, accept_loss: lapse.length > 0 },
+    r => r.notes![0] + (lapse.length ? ` ${lapse.length === 1 ? 'One confirmation' : `${lapse.length} confirmations`} lapsed: see Problems.` : ''),
+    r => { if (r.code !== 'would-lose') return false; setLapse((r.details as { lapses: string[] }).lapses); return true })
   return <Dialog name="Soldered wire ends" className="assembly import-report" close={close}>
       <header><div><span className="muted">Connectors with one pin</span><h3>Which are soldered wire ends?</h3></div>
         <button onClick={close}>Keep them all</button></header>

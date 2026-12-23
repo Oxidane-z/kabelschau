@@ -73,6 +73,11 @@ What changed for someone who uses the editor or the Python package. The number a
 - **By keyboard and with a screen reader.** Tab goes to the canvas, the arrow keys go from thing to thing, Enter opens it in
   the inspector and Esc comes back. Each thing is named with what it joins and what it lacks. Dialogs, menus and tables
   keep the keyboard and give it back to where it was. [#20]
+- The wires and pins in the inspector, the table of pins, and the boards, lines and networks of the System view can be used
+  by keyboard too. A pin's place on the picture of a connector can be given in numbers. [#21]
+- **Pairing two wires says first what a cable would lose**, and does it only when you say so. [#21]
+- **What is deleted is no longer selected or lit**, and a drag that is given up leaves the design as it was. A field in the
+  connector library is one step to undo, not one for each letter. [#21]
 - The help card also names the keys for Select (V) and Harnesses (L). [#19]
 - In a window 960 to 1300 pixels wide the name of the design has room again, and Export is not cut off. [#19]
 - **Electrical checks.** Say what a pin is (supply, ground, voltage, drive, pair) and the checks find a supply on a
@@ -139,6 +144,8 @@ What changed for someone who uses the editor or the Python package. The number a
 - Cables that differ only in gauge are separate lines of the bill of materials. [#10]
 - Extra items of a design split into its networks are counted once, not once in each project. An item can name its
   `network`; one that names none goes into the first project, which says what it is for.
+- Two supplies of the same voltage on one net are no longer called verified until it is said which supply each is, as two
+  that are not the same one may fight each other. [#21]
 - `CAN_H` joined to `CAN_P`, or a line to one with the name of its bus written after it (`SDA` and `SDA_I2C1`), is no
   longer asked about. [#15]
 - Rewiring two connectors keeps each wire's cable, core, terminals, route and labels where only the far ends move. [#10]
@@ -156,6 +163,12 @@ What changed for someone who uses the editor or the Python package. The number a
   every file it exports. An answer says what was made, what else went with it, and why something was refused.
   `docs/commands.md` lists the commands with their arguments. Each change is one step that a person sees and can undo.
   Nothing outside the page can reach it. [#19]
+- **Everything the editor does to a design is a command now**, also placing a part, a drag, the places in the System view, pin
+  tables and the examples. Tests compare the menus, keys and bars with the list. [#21]
+- **More is said in the answers**: `project.undo` and `project.redo` say what is different now, so that it can be seen whose
+  step it was. `issues.list` says how many nets the electrical rules can say nothing of. A file that is refused lists what
+  stands in its way, and `executeAll` names the call that was refused, as `calls[1]`, counted from 0. A colour code
+  that is not known, or an insulation diameter the terminals do not take, is noted when it is given. [#21]
 - **The same said of many wires in one step**, with `wires.set`: gauge, insulation diameter, colour and more, for wires
   by their ids, for all of a cable, connector, pin, run or signal, or for all that have none yet. [#19]
 - **A program cannot sign.** Confirming a finding, recording a review and making a release are refused with
@@ -204,3 +217,4 @@ What changed for someone who uses the editor or the Python package. The number a
 [#16]: https://github.com/Oxidane-z/kabelschau/pull/16
 [#19]: https://github.com/Oxidane-z/kabelschau/pull/19
 [#20]: https://github.com/Oxidane-z/kabelschau/pull/20
+[#21]: https://github.com/Oxidane-z/kabelschau/pull/21

@@ -1,9 +1,13 @@
+import { EXAMPLES, type Example, exampleDoc } from '../examples'
 import { type Doc, emptyDoc } from '../model/types'
 import { asFile, normalize } from '../model/normalize'
+import type { Networks } from '../model/answers'
+import type { Diff } from '../model/operations.generated'
 import { packComponents } from '../model/layout'
 import { type Project, addDoc, commitDoc, duplicateDoc, isBlank, moveDoc, redoDoc, removeDoc, renameDoc, selectDoc, undoDoc } from '../project'
 import { bare, noEngine } from './bridge'
 import { args } from './check'
+import { type Changes, changesOf } from './done'
 import { CONTENT, type Content, type Read, readContent, readDesign } from './content'
 import { notFound, refuse } from './refuse'
 import type { Command, Context, None, Read as Reading, Refusal, Result, Schema } from './types'
@@ -26,7 +30,8 @@ export interface Opened { /** its id in project.list; none where there is no lis
 export function put<V extends object>(ctx: Context, design: Doc, value: V, notes: string[] = []): Result<V & Opened> {
   const more = notes.length ? { notes } : {}
   if (ctx.project) {
-    const p = ctx.project.update(p => (isBlank(p.hists[p.current].doc) ? commitDoc(p, design) : addDoc(p, design)))
+    // in the place of an empty one it is another harness that is opened, too: a release that is looked at is put away
+    const p = ctx.project.update(p => (isBlank(p.hists[p.current].doc) ? { ...commitDoc(p, design), opened: (p.opened ?? 0) + 1 } : addDoc(p, design)))
     return { ok: true, value: { ...value, harness: p.current, name: p.hists[p.current].doc.name }, ...more }
   }
   if (isBlank(ctx.doc)) return { ok: true, doc: design, value: { ...value, name: design.name }, ...more }
@@ -81,10 +86,18 @@ function openRead(ctx: Context, read: Read, accept: boolean, unsigned: boolean):
   return put(ctx, unsigned ? rest : read.design, { format: read.format, left_out }, unsigned && had ? ['The review and the confirmed findings in it were left out.'] : [])
 }
 
+const example: Command<{ example: Example }, Opened> = {
+  id: 'project.example', title: 'Load an example', kind: 'file',
+  args: args('Opens one of the designs that come with the editor, to look at or to try things on. It takes the place of the open harness if that is empty, and otherwise becomes a new one beside it.',
+    { example: { type: 'string', enum: [...EXAMPLES], description: 'demo: a sensor node with 7 connectors, branches, a splice, a shielded pair and a fold; move-iiia: the whole harness of a student satellite, 99 connectors and 54 cables in 7 networks' } }, ['example']),
+  run: (ctx, { example }) => { const d = exampleDoc(example); return d instanceof Promise ? d.then(d => put(ctx, d, {})) : put(ctx, d, {}) },
+}
+
 const select: Command<{ id: string }, Opened> = {
   id: 'project.select', title: 'Open harness', kind: 'file',
   args: args('Opens another harness of the list. The commands called after it work on that one.', { id: ID }, ['id']),
-  run: (ctx, { id }) => change(ctx, id, p => selectDoc(p, id)),
+  // the one under a release that is looked at is opened again: that puts the release away
+  run: (ctx, { id }) => change(ctx, id, p => (ctx.released !== undefined && p.current === id ? { ...p, opened: (p.opened ?? 0) + 1 } : selectDoc(p, id))),
 }
 const rename: Command<{ id: string; name: string }, Opened> = {
   id: 'project.rename', title: 'Rename', kind: 'file',
@@ -116,14 +129,16 @@ const remove: Command<{ id: string; accept_loss?: boolean }, Opened> = {
   },
 }
 
-const step = (which: 'undo' | 'redo', f: (p: Project) => Project): Command<None, Opened> => ({
+const step = (which: 'undo' | 'redo', f: (p: Project) => Project): Command<None, Opened & Changes> => ({
   id: `project.${which}`, title: which === 'undo' ? 'Undo' : 'Redo', kind: 'file',
-  args: args(which === 'undo' ? 'Takes back the last step made in the open harness, whoever made it, a person or a program.' : 'Makes again the step that undo took back last in the open harness.', {}),
+  args: args((which === 'undo' ? 'Takes back the last step made in the open harness, whoever made it, a person or a program.' : 'Makes again the step that undo took back last in the open harness.')
+    + ' It answers what is different now, so that it can be seen whose step it was: the ids that came, went and changed, as {"came": {"wires": ["W3"]}}, and in "other" the names of further sections of the design, as design.get has them.', {}),
   run: ctx => {
     if (ctx.released !== undefined) return refuse('released', `Revision ${ctx.released} is released and cannot be changed. Make a new revision of it.`)
     const p = ctx.project?.now(), h = p?.hists[p.current]
     if (h && !(which === 'undo' ? h.past : h.future).length) return refuse(`nothing-to-${which}`, `There is nothing to ${which} in "${h.doc.name}".`)
-    return change(ctx, undefined, f)
+    const r = change(ctx, undefined, f)
+    return r.ok && h ? { ...r, value: { ...r.value!, ...changesOf(h.doc, ctx.project!.now().hists[p.current].doc) } } : r
   },
 })
 
@@ -146,32 +161,29 @@ const split: Command<None, { harnesses: Listed[] }> = {
   },
 }
 
-/** What the engine sums up of the networks of one system (src/kabelschau/assembly.py). */
-export interface Summary { name: string; formal?: boolean; message?: string; missing: string[]; diff?: unknown
-  networks: { network: string; cuts: ({ wire: string } & Record<string, unknown>)[]; prebuilt_wires?: string[]; [k: string]: unknown }[]; [k: string]: unknown }
 /** The networks of the system the open design is one of, summed up; and against the design they were split from, where that is still there. */
-export async function summarize({ doc, engine, project }: Context): Promise<Summary | Refusal> {
+export async function summarize({ doc, engine, project }: Context): Promise<Networks | Refusal> {
   if (!project) return none()
   const a = doc.assembly
   if (!a) return refuse('no-networks', `"${doc.name}" is not one network of a system. Split a design into networks first (project.split).`)
   const p = project.now(), all = p.order.map(id => p.hists[id].doc)
   const members = all.filter(d => d.assembly?.id === a.id).map(d => bare(engine!, d))
-  const report = await engine!.task<Summary>('summary', members)
+  const report = await engine!.task<Networks>('summary', members)
   // several revisions of the design they were split from may be there: the one of this revision, if it is
   const from = all.filter(d => !d.assembly && d.name === a.name && d.topology.segments.some(s => s.network))
   const original = from.find(d => d.meta?.revision === doc.meta?.revision) ?? from[0]
-  const diff = original && await engine!.task('compare', { members, original: bare(engine!, original) }).catch(() => undefined)
+  const diff = original && await engine!.task<Diff>('compare', { members, original: bare(engine!, original) }).catch(() => undefined)
   return { ...report, ...(diff ? { diff } : {}) }
 }
-export const refusedSummary = (s: Summary | Refusal): s is Refusal => s.ok === false
-const summary: Command<None, Summary> = {
+export const refusedSummary = (s: Networks | Refusal): s is Refusal => 'ok' in s
+const summary: Command<None, Networks> = {
   id: 'project.summary', title: 'Assembly summary', kind: 'engine',
   args: args('Sums up all networks of the system the open design is one of: connectors, runs, wires and length of each, the wires to cut, what is missing, whether all may be made, and, if the design they were split from is still in the list, what has changed against it.', {}),
   run: async ctx => { const s = await summarize(ctx); return refusedSummary(s) ? s : { ok: true, value: s } },
 }
 
 export const project = {
-  'project.list': list, 'project.new': make, 'project.open': open, 'project.select': select, 'project.rename': rename, 'project.duplicate': duplicate,
+  'project.list': list, 'project.new': make, 'project.open': open, 'project.example': example, 'project.select': select, 'project.rename': rename, 'project.duplicate': duplicate,
   'project.move': move, 'project.delete': remove, 'project.undo': step('undo', undoDoc), 'project.redo': step('redo', redoDoc),
   'project.split': split, 'project.summary': summary,
 }

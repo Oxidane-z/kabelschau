@@ -1,16 +1,13 @@
 import type { RefObject } from 'react'
 import { version } from '../../package.json'
 import type { Screen } from '../commands/view'
-import { demoDoc, moveDoc } from '../demo'
 import { TypedInput } from '../Field'
 import { Icon } from '../Icons'
 import mark from '../mark.svg'
 import type { useDocStore } from '../store'
 import { TABLES } from '../tables'
-import type { Dialog } from './dialogs'
 import { type Does, keyFor } from './keys'
 import { Menu, type MenuItem } from './Menu'
-import { message } from './notices'
 import type { Opening } from './opening'
 import type { Panels } from './panels'
 import { type BarPart, barAt, barKey } from './room'
@@ -23,19 +20,18 @@ import { useWindow } from './useWindow'
 export const tip = (says: string, does: Does, args?: object) => `${says} (${keyFor(does, args)})`
 
 interface Props {
-  store: ReturnType<typeof useDocStore>; run: Run; open: (d: Dialog) => void; help: boolean
+  store: ReturnType<typeof useDocStore>; run: Run; help: boolean
   view: Screen['view']; look: Screen['look']; panels: Panels
   opening: Opening; saving: Saving; releasing: Releasing; /** a release is open, read-only */ viewing: boolean
   /** the field that chooses files */ file: RefObject<HTMLInputElement | null>
-  /** what the File menu offers for the design as it is */ more: MenuItem[]; pinTable?: () => void; newHarness: () => void; listHarnesses: () => void
-  attempt: (what: string, work: () => Promise<unknown>) => Promise<void>
+  /** what the File menu offers for the design as it is */ more: MenuItem[]; /** there is a connector to read a pin table for */ pinTable: boolean; newHarness: () => void
 }
 
 const ISSUES = `https://github.com/Oxidane-z/kabelschau/issues/new?body=Kabelschau%20v${version}%0A%0A`
 
 /** The bar along the top: the design and where it stands, the two views, the menus. The name of the design and Export
  *  are there in every window; what has no room (room.ts) is in the File menu. */
-export function TopBar({ store, run, open, help, view, look, panels, opening, saving, releasing, viewing, file, more, pinTable, newHarness, listHarnesses, attempt }: Props) {
+export function TopBar({ store, run, help, view, look, panels, opening, saving, releasing, viewing, file, more, pinTable, newHarness }: Props) {
   const { doc, saveState } = store, { stands, unchecked } = releasing
   const revision = doc.meta?.revision ? `Rev. ${doc.meta.revision}` : 'No revision', about = { revision, failed: saveState === 'failed' }
   const bar = useWindow(w => barKey(barAt(w, about))).split(' '), has = (part: BarPart) => bar.includes(part)
@@ -63,12 +59,12 @@ export function TopBar({ store, run, open, help, view, look, panels, opening, sa
                               aria-label={has('save-words') ? undefined : saved}>
         <Icon name={saveState === 'failed' ? 'warning' : 'save'} size={15} />{has('save-words') && <span>{saved}</span>}
       </button>}
-      {has('revision') && doc.connectors.length + doc.topology.nodes.length > 0 && <button className={`ghost rev-state ${stands.state}`} onClick={() => open({ kind: 'releases' })}
+      {has('revision') && doc.connectors.length + doc.topology.nodes.length > 0 && <button className={`ghost rev-state ${stands.state}`} onClick={() => run('view.dialog', { dialog: 'releases' })}
         title="Review and release: where this design stands, and what is in the way">
         {revision} · {unchecked && !viewing ? 'checking' : viewing ? 'released' : stands.state}</button>}
       <span className="sep" />
-      <button className="ghost icon-only" disabled={!store.canUndo} onClick={store.undo} title={tip('Undo', 'project.undo')} aria-label="Undo"><Icon name="undo" /></button>
-      <button className="ghost icon-only" disabled={!store.canRedo} onClick={store.redo} title={tip('Redo', 'project.redo')} aria-label="Redo"><Icon name="redo" /></button>
+      <button className="ghost icon-only" disabled={!store.canUndo} onClick={() => run('project.undo', {})} title={tip('Undo', 'project.undo')} aria-label="Undo"><Icon name="undo" /></button>
+      <button className="ghost icon-only" disabled={!store.canRedo} onClick={() => run('project.redo', {})} title={tip('Redo', 'project.redo')} aria-label="Redo"><Icon name="redo" /></button>
       <span className="sep" />
       <span className="views" role="group" aria-label="View">
         {has('both-views') && View({ of: 'harness', title: 'The harness: its connectors, runs and wires', children: 'Harness' })}
@@ -89,19 +85,15 @@ export function TopBar({ store, run, open, help, view, look, panels, opening, sa
       <Menu label="File" icon="file" title="New, open, save" items={[
         { label: 'New harness', run: newHarness },
         { label: 'Open…', keys: keyFor('project.open'), run: () => file.current?.click() },
-        ...(pinTable ? [{ label: 'Import a pin table (CSV)…', run: pinTable }] : []),
+        ...(pinTable ? [{ label: 'Import a pin table (CSV)…', run: () => run('view.dialog', { dialog: 'pin-table' }) }] : []),
         { label: 'Save as YAML', keys: keyFor('file.write-yaml'), run: saving.yaml },
         { label: `Save all ${store.all.length} harnesses (ZIP)`, run: saving.all },
         { label: 'Save a WireViz copy…', run: () => void saving.wireviz() },
-        { label: 'Review and release…', run: () => open({ kind: 'releases' }) },
+        { label: 'Review and release…', run: () => run('view.dialog', { dialog: 'releases' }) },
         ...more,
         null,
-        { label: 'Load the demo harness', run: () => opening.openDoc(demoDoc()) },
-        { label: 'Load MOVE-IIIa (a CubeSat’s whole harness)', run: () => void attempt('Opening MOVE-IIIa…', async () => {
-          const d = await moveDoc().catch((e: unknown) => { throw new Error(`Could not open MOVE-IIIa: ${message(e)}`) })
-          opening.openDoc(d)
-          listHarnesses()
-        }) },
+        { label: 'Load the demo harness', run: () => void opening.demo() },
+        { label: 'Load MOVE-IIIa (a CubeSat’s whole harness)', run: () => void opening.move() },
         ...(away.length ? [null, ...away] : []),
       ]} />
       <button className={`ghost icon-only${panels.inspector ? ' on' : ''}`} aria-pressed={panels.inspector} onClick={() => run('view.show', { what: 'inspector' })}
@@ -115,7 +107,7 @@ export function TopBar({ store, run, open, help, view, look, panels, opening, sa
       {has('help') && <button className={`ghost icon-only${help ? ' on' : ''}`} onClick={askHelp}
               title={tip('How to, and shortcuts', 'view.dialog', { dialog: 'help' })} aria-label="Help"><Icon name="help" /></button>}
       <Menu label="Export" icon="export" title="Package, drawing, print, cut list" items={[
-        { label: 'Manufacturing package (ZIP)…', run: saving.askPackage },
+        { label: 'Manufacturing package (ZIP)…', run: () => run('view.dialog', { dialog: 'package' }) },
         { label: 'Drawing sheets, A4 (SVG and PDF, ZIP)', run: () => void saving.sheets('A4') },
         { label: 'Drawing sheets, A3 (SVG and PDF, ZIP)', run: () => void saving.sheets('A3') },
         { label: 'Manufacturing drawing (SVG)', run: () => void saving.drawing(false) },

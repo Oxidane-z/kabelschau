@@ -1,6 +1,7 @@
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { type Doc, type Style, fitting, normalize, wireCss } from './doc'
-import { type EngineIssue, issueText } from './ImportReport'
+import { type Board, type BoardPinState, type BoardPlan, issueText } from './model/answers'
+import type { BoardHarnessMade, EngineIssue } from './model/operations.generated'
 import { baseName } from './boards'
 import { COLOURS, type Look, NO_LOOK, type Proposal, type WireLook, type Wires, fromProposal, gaugesFor, harnessEnds, insulationFor, latestOnly, looksOf, mergeProposal, pairsOf,
   stillMissing, unclearText, withOwn, withRules } from './requests'
@@ -17,19 +18,6 @@ import './boardDialogs.css'
 // connectors chosen before is dropped, and one that comes after the person chose some wires fills only
 // the pins left. A harness the engine makes after Cancel is not opened.
 
-export interface BoardPinState { pin: string; state: 'net' | 'unnamed' | 'nc' | 'none' | 'conflict'; net?: string; function?: string
-  type?: string; /** the net reaches nothing else on the board */ alone?: boolean; conflict?: { net: string; source: string }[] }
-export interface BoardPart { ref: string; value: string; footprint: string; part: string; maker: string; uuid: string
-  connector: boolean; /** why it was taken for a connector */ why: string[]; pins: BoardPinState[]; mechanical: string[]
-  /** not fitted (true), fitted (false), or not known: the file cannot say, or the board and its netlist disagree */ dnp: boolean | null
-  /** what each file says: {"kicad-pcb": false} */ dnp_by?: Record<string, boolean> }
-export interface BoardSource { file: string; format: string; version: string; tool: string }
-export interface Board { name: string; title: string; source: BoardSource; sources?: BoardSource[]; parts: BoardPart[] }
-/** One board file as read: the board, or why there is none. */
-export interface BoardRead { format: string | null; board: Board | null; issues: EngineIssue[]; summary?: { parts: number; connectors: number; nets: number } }
-export interface Housing { style: string; model: string; maker: string; part: string; pincount: number; basis: string[]; score: number }
-interface Plan { boards: Board[]; issues: EngineIssue[]; parts: { count: number; housings: Housing[] }[][] }
-interface Made { format: string | null; document: unknown | null; issues: EngineIssue[] }
 type Task = <T>(op: 'kicad', data: unknown) => Promise<T>
 interface End { board: number; part: number; housing: string; all: boolean }
 
@@ -149,7 +137,7 @@ export function BoardHarness({ boards, library, task, resolve, create, close }: 
   /** a model in full, with its picture, to put in the design */ resolve: (id: string) => Promise<Style | undefined>
   create: (doc: Doc, issues: EngineIssue[]) => void; close: () => void
 }) {
-  const [plan, setPlan] = useState<Plan | null>(null)
+  const [plan, setPlan] = useState<BoardPlan | null>(null)
   const [error, setError] = useState('')
   const [ends, setEnds] = useState<End[]>([])
   const [oneBoard, setOneBoard] = useState(true)
@@ -167,7 +155,7 @@ export function BoardHarness({ boards, library, task, resolve, create, close }: 
 
   useEffect(() => {
     let live = true
-    task<Plan>('kicad', { action: 'plan', boards, styles: library }).then(p => {
+    task<BoardPlan>('kicad', { action: 'plan', boards, styles: library }).then(p => {
       if (!live) return
       const first = (b: number) => (wanted(p.boards[b], false)[0] ?? wanted(p.boards[b], true)[0])?.i ?? -1
       const end = (b: number): End => ({ board: b, part: first(b), housing: p.parts[b][first(b)]?.housings[0]?.style ?? '', all: false })
@@ -237,7 +225,7 @@ export function BoardHarness({ boards, library, task, resolve, create, close }: 
       const styles = (await Promise.all(ends.map(e => (e.housing ? resolve(e.housing) : undefined)))).filter(Boolean)
       const spec = { name: name.trim() || undefined, length_mm: Number(length) > 0 ? Number(length) : undefined, pairs: pairsOf(pairs, looks, look.od),
                      boards: request.boards, ends: request.ends }
-      const made = await task<Made>('kicad', { action: 'harness', spec, styles })
+      const made = await task<BoardHarnessMade>('kicad', { action: 'harness', spec, styles })
       if (!current()) return                                    // cancelled since
       if (!made.document) setError(made.issues.filter(i => i.level === 'error').map(issueText).join(' ') || 'The harness could not be made.')
       else create(normalize(made.document), made.issues)

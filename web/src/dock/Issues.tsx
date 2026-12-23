@@ -8,14 +8,10 @@ import { COLOR_NAMES, WIRE_COLORS } from '../model/colors'
 import { type Issue, type Report, pathText } from '../model/report'
 import type { Doc } from '../model/types'
 import { called, needText, placeOf, sets } from '../needs'
-import type { Change } from '../project'
 import { confirmable } from '../release'
 import { locate } from '../session/locate'
 import type { Run } from '../session/run'
 import { setAside } from '../unread'
-
-/** Light these wires in the harness, as the System view's Show in harness does: the path of a finding. */
-export type Light = (label: string, key: string, wires: string[], mates?: string[]) => void
 
 /** A person's confirmation of one review finding: who and why, both needed. One finding at a time. */
 function ConfirmForm({ issue, confirm, cancel }: { issue: Issue; confirm: (by: string, why: string) => void; cancel: () => void }) {
@@ -59,9 +55,9 @@ function GiveAll({ doc, field, ids, stale, run }: { doc: Doc; field: keyof WireF
 
 /** What the checks find, and what a person confirmed. `confirming` is the fingerprint of the finding being
  *  confirmed: the dock keeps it, so that it is still there after a look at another tab. */
-export function Issues({ doc, report, issues, stale, run, light, confirming, setConfirming }: {
+export function Issues({ doc, report, issues, stale, run, confirming, setConfirming }: {
   doc: Doc; report: Report; issues: Issue[]; stale: boolean; run: Run
-  light?: Light; confirming: string; setConfirming: (fingerprint: string) => void
+  confirming: string; setConfirming: (fingerprint: string) => void
 }) {
   // which causes are open, each as what it needed when it was opened. Its name is another once the first of that is given
   const [opened, setOpened] = useState<string[][]>([])
@@ -77,8 +73,8 @@ export function Issues({ doc, report, issues, stale, run, light, confirming, set
     // one about the names on a net has no path: the whole net, its mates too. Of a bend it is the segment, where the radius is
     const wires = i.wires ?? [], mates = i.path ? i.path.mates ?? [] : report?.system?.nets.find(n => n.name === i.net)?.mates ?? []
     const lit = wires.length ? wires : mates
-    if (i.rule && lit.length && light && !i.rule.startsWith('bend-'))
-      return () => light(`${i.rule} on ${lit.length > 8 ? `${lit.length} wires` : lit.join(', ')}`, `finding:${i.fingerprint}`, wires, mates)
+    if (i.rule && lit.length && !i.rule.startsWith('bend-'))
+      return () => void run('view.reveal', { target: { wires, mates, label: `${i.rule} on ${lit.length > 8 ? `${lit.length} wires` : lit.join(', ')}` }, inspect: false, zoom: 'fit' })
     return locate(doc, i.where) ? () => void run('view.reveal', { target: i.where }) : undefined
   }
   // a confirmation is made only from a report of the design as it is now, so it names what the checks find now
@@ -154,12 +150,12 @@ function Line({ level, where, title, code, go, children }: { level: string; wher
 }
 
 /** What the editor cannot use of the file. */
-export function SetAside({ doc, commit }: { doc: Doc; commit: (d: Change) => void }) {
+export function SetAside({ doc, run }: { doc: Doc; run: Run }) {
   const aside = setAside(doc)
   return aside.length > 0 && <>
     <p className="muted pad">The editor cannot use {aside.length === 1 ? 'this part' : 'these parts'} of the file, and does not show {aside.length === 1 ? 'it' : 'them'}.
       {' '}{aside.length === 1 ? 'It is' : 'They are'} kept as written, and saved with the design.</p>
     <ul className="issues aside" aria-label="Kept, not shown">{aside.map((x, i) => (
-      <li key={i}><b>kept</b><code>{x.where}</code><span>{x.says} <button className="small" onClick={() => commit(x.without)}>Remove</button></span></li>))}</ul>
+      <li key={i}><b>kept</b><code>{x.where}</code><span>{x.says} <button className="small" onClick={() => run('design.remove-unread', { where: x.where, says: x.whole, nth: x.nth })}>Remove</button></span></li>))}</ul>
   </>
 }

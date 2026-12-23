@@ -2,7 +2,8 @@
 // the way of the next state, what it changed against the release it was made from, and the releases kept.
 import { useEffect, useRef, useState } from 'react'
 import type { Doc, Release } from './doc'
-import type { Difference, ReleaseInfo, State } from './releases'
+import type { Difference } from './model/operations.generated'
+import type { ReleaseInfo, State } from './releases'
 import { reviewable } from './releases'
 import { Dialog } from './session/Dialog'
 

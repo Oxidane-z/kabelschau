@@ -2,7 +2,8 @@
 import { describe, expect, it } from 'vitest'
 import { type Doc, footprint, normalize } from '../../src/doc'
 import type { View } from '../../src/model/types'
-import { type Box, LEAST_TRUE, READABLE, boxesOf, bring, fit, freeSpot, groupOf, placeOn, roomOf, wayOf, zoomed } from '../../src/session/view'
+import { freeSpot } from '../../src/model/layout'
+import { type Box, LEAST_TRUE, READABLE, boxesOf, bring, fit, groupOf, placeOn, roomOf, wayOf, zoomed } from '../../src/session/view'
 import { load } from '../../src/yamlRead'
 import { fixture } from './page'
 
@@ -50,12 +51,11 @@ it('zooms about the middle, within its limits', () => {
   expect([zoomed(v, 9, size).k, zoomed(v, 0, size).k, zoomed(v, 0, size, LEAST_TRUE).k]).toEqual([3, 0.02, 0.001])
 })
 
-it('finds a free place for a new part, nearest the middle of the screen', () => {
-  const v = { k: 1, tx: 450, ty: 350 }                                           // J1 is in the middle
-  const [x, y] = freeSpot(doc, 100, 60, v, size), [l, t, r, b] = boxesOf(doc, { tables: true })[0]
+it('finds a free place for a new part, nearest to a point, as the middle of the screen', () => {                  // J1 is there
+  const [x, y] = freeSpot(doc, [0, 0], 100, 60), [l, t, r, b] = boxesOf(doc, { tables: true })[0]
   expect(x + 124 <= l || x >= r + 24 || y + 84 <= t || y >= b + 24).toBe(true)
   expect(Math.hypot(x, y)).toBeLessThan(600)
-  expect(freeSpot(doc, 100, 60, { ...v, tx: -9000 }, size)).toEqual([9400, -30])  // nothing there: the very middle
+  expect(freeSpot(doc, [9450, 0], 100, 60)).toEqual([9400, -30])  // nothing there: the very middle
 })
 
 it('knows what is joined to what is selected', () => {

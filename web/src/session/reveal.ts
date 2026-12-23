@@ -10,7 +10,7 @@ export type Reveal = (target: RevealTarget, how?: RevealHow) => void
 export interface Stage {
   /** from the System view to the harness, where the thing is drawn */ harness: () => void
   select: (s: Sel) => void
-  light: (wires: string[], mates: string[]) => void
+  light: (wires: string[], mates: string[], label?: string) => void
   /** open the inspector, if it is closed */ inspect: () => void
   /** the cursor into the field of the inspector with this mark (cursor.ts) */ field: (mark: string) => void
   /** `fit` always, `if-hidden` only if it is out of view or too small to read */ show: (target: NonNullable<RevealTarget>, zoom: 'fit' | 'if-hidden') => void
@@ -19,7 +19,7 @@ export interface Stage {
 export const revealOn = (stage: Stage): Reveal => (target, { inspect = true, zoom = 'if-hidden', cursor } = {}) => {
   if (!target) return stage.select(null)
   stage.harness()
-  if ('wires' in target) stage.light(target.wires, target.mates ?? [])
+  if ('wires' in target) stage.light(target.wires, target.mates ?? [], target.label)
   else stage.select(target)
   if (inspect) stage.inspect()
   if (inspect && cursor) stage.field(cursor)

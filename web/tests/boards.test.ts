@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { type Doc, center, footprint, normalize } from '../src/doc'
-import type { Board, BoardPinState } from '../src/BoardHarness'
+import type { Board, BoardPinState } from '../src/model/answers'
 import { baseName, freeId, harnessPins, idOf, likelyPartner, partOf, placeAdded, proposeOnto, sameDesign } from '../src/boards'
 
 // A board added to a harness that has two: what the dialog proposes before the engine is asked, and

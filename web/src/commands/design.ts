@@ -1,6 +1,5 @@
 import { patchAllowance, setMeta } from '../model/edit'
 import type { Report } from '../model/report'
-import type { Doc } from '../model/types'
 import { type RouteFix, applyRouteFixes, routeFixes } from '../routeFixes'
 import { setAside } from '../unread'
 import { id, ids, number, text, values } from './args'
@@ -61,18 +60,21 @@ const fix: Command<{ runs?: string[] }, { wires: string[] }> = {
   },
 }
 
-const drop: Edit<{ where: string; says?: string }> = {
+const drop: Edit<{ where: string; says?: string; nth?: number }, { alike: number }> = {
   id: 'design.remove-unread', title: 'Remove what was kept and not used', kind: 'edit', destructive: true,
   args: {
     type: 'object', required: ['where'], additionalProperties: false,
-    description: 'Removes one thing the file has that the editor cannot use, and has kept to write it back as it was: a wire with no far end, a field of the wrong kind. It is then gone from the file too.',
-    properties: { where: id('where it is, as wires[3] or W1: awg. A call with a place that has none answers with all there are'), says: { type: 'string', description: 'what stands there, where several are at one place' } },
+    description: 'Removes one thing the file has that the editor cannot use, and has kept to write it back as it was: a wire with no far end, a field of the wrong kind. It is then gone from the file too. value.alike is how many more there say the very same: two connectors with one id can. Call it again for each.',
+    properties: { where: id('where it is, as wires[3] or W1: awg. A call with a place that has none answers with all there are'), says: { type: 'string', description: 'what stands there, where several that differ are at one place' },
+      nth: { type: 'integer', minimum: 1, description: 'which of those that say the very same, in the order of the file; the first if not given' } },
   },
-  run: ({ doc }, { where, says }) => {
-    const all = setAside(doc), at = all.filter(x => x.where === where && (says === undefined || x.says === says))
-    const list = (l: typeof all) => l.map(x => `${x.where} (${x.says})`).join('; ')
+  run: ({ doc }, { where, says, nth = 1 }) => {
+    const all = setAside(doc), at = all.filter(x => x.where === where && (says === undefined || x.says === says || x.whole === says))
+    // in full where what is shown of two that differ is the same
+    const list = (l: typeof all) => l.map(x => `${x.where} (${l.some(y => y.says === x.says && y.whole !== x.whole) ? x.whole : x.says})`).join('; ')
     if (!at.length) return refuse('not-found', all.length ? `Nothing is kept there. What is kept: ${list(all)}.` : 'Nothing is kept: the editor uses all that the file has.', where)
-    return at.length > 1 ? refuse('ambiguous', `Several are kept there; say which with says: ${list(at)}.`, where) : done<void>(doc, at[0].without(doc) as Doc)
+    if (at.some(x => x.whole !== at[0].whole)) return refuse('ambiguous', `Several are kept there; say which with says: ${list(at)}.`, where)
+    return at[nth - 1] ? done(doc, at[nth - 1].without(doc), { value: { alike: at.length - 1 } }) : refuse('not-found', `Only ${at.length} there ${at.length === 1 ? 'says' : 'say'} that.`, where)
   },
 }
 

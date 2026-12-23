@@ -1,11 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { type Doc, formatOf } from './model/types'
-import type { Operation, WirevizExport } from './model/operations.generated'
+import type { Changes, Operation, WirevizExport } from './model/operations.generated'
 import type { Report } from './model/report'
 import { putBack } from './unread'
 import { carry } from './keep'
 import { outdated } from './newer'
-import type { Changes } from './documents'
 import type { DrawingOptions, DrawingSheet } from './drawingSheets'
 
 // The editor's way to the Python engine: the worker it runs in, and what is sent to it.

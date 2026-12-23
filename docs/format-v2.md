@@ -908,7 +908,7 @@ covered only for the rules that read them, so declaring one voids no confirmatio
 | --- | --- | --- |
 | `nc-wired` | block | a wire is on a pin declared `nc` (or KiCad `no_connect`); it replaces the `nc-pin` warning for that pin |
 | `supply-to-ground` | block | a supply pin (out or in) and a ground are on one net |
-| `supply-conflict` | block | two `supply-out` pins whose voltages do not overlap, or whose domains differ |
+| `supply-conflict` | block | two `supply-out` pins whose voltages do not overlap, or whose domains differ. Of two with voltages that overlap and a domain not given, the net is `not-enough-data`: they may be two supplies that fight |
 | `over-voltage` | block | a pin puts more on the net than another is rated for (`5 V on a pin rated at most 3.6 V`) |
 | `under-voltage` | block | a pin puts less on the net than another is rated for |
 | `drive-conflict` | block | a push-pull output with another pin that drives the net: an output or bidirectional pin, push-pull or open-drain, a supply or a ground. Open-drain pins on one net are a legal bus |

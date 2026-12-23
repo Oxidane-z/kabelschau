@@ -18,7 +18,7 @@ export interface Does {
   /** all that is selected, or only this */ remove: (what?: NonNullable<Sel>) => void
   /** select these together */ wires: (ids: string[]) => void
   /** select it, with the cursor in the field most likely wanted */ edit: (s: NonNullable<Sel>) => void
-  label: (...targets: string[]) => void
+  /** a label on this run */ label: (segment: string) => void; /** and on both ends of this wire */ labelEnds: (wire: string) => void
   paste: () => void; selectAll: () => void; fit: () => void; fitGroup: (s: NonNullable<Sel>) => void; fullSize: () => void
 }
 
@@ -69,7 +69,7 @@ export function menuFor(at: Target, doc: Doc, report: Report | null, held: Toget
   if (among) return { items: [...items, ...select(wiresOf(s, [id], doc, report), does), null, { label: `Delete ${all}`, keys: Del, danger: true, run: () => does.remove() }] }
   if (kind === 'segment') items.push({ label: 'Set length…', run: () => does.edit(s) }, { label: 'Add a label', run: () => does.label(id) })
   if (kind === 'pin') items.push({ label: 'Name the signal…', run: () => does.edit(s) })
-  if (kind === 'wire') items.push({ label: 'Label both ends', run: () => does.label(`${id}.from`, `${id}.to`) })
+  if (kind === 'wire') items.push({ label: 'Label both ends', run: () => does.labelEnds(id) })
   items.push(...select(wiresOf(s, [id], doc, report), does))
   items.push({ label: kind === 'pin' ? 'Remove wires from pin' : kind === 'loose' ? 'Delete with its wire' : 'Delete', keys: Del, danger: true, run: () => does.remove(s) })
   return { items, select: s }

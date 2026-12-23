@@ -5,7 +5,7 @@ import type { Table } from '../../src/commands/types'
 import { addConnector, addSegment, addWire, rotate } from '../../src/model/edit'
 import { type Doc, emptyDoc } from '../../src/model/types'
 import * as P from '../../src/project'
-import { runner } from '../../src/session/run'
+import { type How, runner } from '../../src/session/run'
 import { type FakeElement, fire, openPage, type } from '../dom'
 
 const calls: [string, unknown][] = []
@@ -39,7 +39,7 @@ describe('what a command answers', () => {
       commit: (c: P.Change) => { if (p.hists[at]) p = P.commitDoc(p, typeof c === 'function' ? c(p.hists[at].doc) : c, at) },
       commitAt: (t: P.Ticket, d: Doc) => { const holds = P.holds(p, t); p = P.commitAt(p, t, d); return holds },
     }
-    const run = runner(store, { say: s => said.push(s), select: s => selected.push(s) }, { engine: { task: async () => null as never }, ...more }, table as never) as unknown as (id: string, args: object) => unknown
+    const run = runner(store, { say: s => said.push(s), select: s => selected.push(s) }, { engine: { task: async () => null as never }, ...more }, table as never) as unknown as (id: string, args: object, how?: How) => unknown
     return { run, said, selected, doc: store.now, steps: () => p.hists.a?.past.length, change: (f: (p: P.Project) => P.Project) => { p = f(p) } }
   }
   it('is put in as one step, selected and said, at once', () => {
@@ -68,6 +68,23 @@ describe('what a command answers', () => {
     answer()
     expect(await second).toMatchObject({ ok: false, code: 'changed' })
     expect([o.steps(), o.said[1]]).toEqual([2, 'Not changed: the harness changed while this was being worked out. Do it again.'])
+  })
+  it('is not put in once what asked for it is gone, as a dialog that was closed', async () => {
+    let there = true
+    const o = open(), before = o.doc(), late = () => o.run('x.late', {}, { still: () => there }) as Promise<unknown>
+    const first = late()
+    there = false; answer()
+    expect(await first).toMatchObject({ ok: false, code: 'changed' })
+    expect([o.doc() === before, o.steps(), o.said]).toEqual([true, 0, []])
+    there = true
+    const second = late()
+    answer(); await second
+    expect(o.doc().name).toBe('late')
+  })
+  it('is said by the one who asked, if that is wished: it is put in and selected all the same', () => {
+    const o = open()
+    o.run('x.new', { a: 1 }, { quiet: true }); o.run('x.new', {}, { quiet: true })
+    expect([o.said, o.steps(), o.selected.length]).toEqual([[], 1, 1])
   })
   it('changes no released revision, and no harness that is gone', () => {
     const o = open({ released: 'B' })

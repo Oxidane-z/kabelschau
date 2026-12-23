@@ -1,24 +1,21 @@
 import type { useEngine } from '../engine'
 import { type Detection, detectText, isCompound } from '../fileFormat'
-import { packComponents } from '../model/layout'
-import { asFile, normalize } from '../model/normalize'
+import { type ImportRow as Row, altiumRow } from '../model/answers'
+import { normalize } from '../model/normalize'
 import { type Doc, emptyDoc } from '../model/types'
 import { MANIFEST, sha256, verifyPackage } from '../package'
 import { BUILTIN, refreshBuiltins } from '../shelf'
 import type { useDocStore } from '../store'
 import { zip } from '../zip'
-import type { Dialog, Of } from './dialogs'
+import type { Dialog } from './dialogs'
 import { type Notices, message } from './notices'
-
-type Row = Of<'import-report'>['rows'][number]
-type Summary = Of<'summary'>['summary']
+import type { Run } from './run'
 
 interface Uses {
-  store: ReturnType<typeof useDocStore>; engine: ReturnType<typeof useEngine>; notices: Notices
+  store: ReturnType<typeof useDocStore>; run: Run; engine: ReturnType<typeof useEngine>; notices: Notices
   dialog: (d: Dialog) => void
   /** a design took the place of the empty one: nothing is selected, and all of it is in view */ opened: () => void
   /** the list of harnesses, where several came */ list: () => void
-  /** the row of an Altium document, from what the engine says of its bytes (ImportReport.tsx) */ altiumRow: (name: string, read: any) => Row
 }
 
 /** The kinds of file that are shown to choose from. A schematic cannot be read, and is shown all the same: what is
@@ -42,7 +39,7 @@ async function packageOf(files: File[]): Promise<Uint8Array | null> {
 }
 
 /** Everything that brings a design in: files, packages, and the networks of an assembly. */
-export function opening({ store, engine, notices: { say, attempt }, dialog, opened, list, altiumRow }: Uses) {
+export function opening({ store, run, engine, notices: { say, attempt }, dialog, opened, list }: Uses) {
   /** A design from outside: it takes the place of an empty harness, and otherwise joins the list.
    *  Which harness is open is read when it arrives, not when it was asked for. */
   const openDoc = (next: Doc) => { if (store.place(next)) opened() }
@@ -135,23 +132,18 @@ export function opening({ store, engine, notices: { say, attempt }, dialog, open
     action: store.doc.assembly ? 'Assembly summary' : networkCount > 1 ? `Split into ${networkCount} networks` : '',
     run: () => attempt(store.doc.assembly ? 'Checking all networks…' : 'Creating independent projects…', store.doc.assembly ? sum : split),
   }
-  const bare = (d: Doc) => ({ ...asFile(d), styles: d.styles.map(({ image, ...s }) => s) })
-  const sum = async () => {
-    const { doc } = store, members = store.members.map(({ doc }) => bare(doc))
-    const report = await engine.task<Summary>('summary', members)
-    // the design these were split from stays in the list as a snapshot: say what has changed since
-    // (several revisions of it may be: the one of this revision, if it is there)
-    const originals = store.all.filter(d => !d.assembly && d.name === doc.assembly!.name && d.topology.segments.some(s => s.network))
-    const original = originals.find(d => d.meta?.revision === doc.meta?.revision) ?? originals[0]
-    const diff = original && await engine.task<NonNullable<Summary['diff']>>('compare', { members, original: bare(original) }).catch(() => undefined)
-    dialog({ kind: 'summary', summary: { ...report, diff } })
-  }
-  const split = async () => {
-    const children = await engine.task<Doc[]>('split', asFile(store.doc))
-    store.addBatch(children.map(d => packComponents(normalize(d))))
-    list()
-    say(`Created ${children.length} projects. The original remains a separate snapshot.`)
-  }
-  return { files, openDoc, openDocs, prepare, earlier, networks }
+  /** `attempt` says what goes wrong. */
+  const sure = <T,>(r: { ok: true; value?: T; notes?: string[] } | { ok: false; message: string }) => { if (!r.ok) throw new Error(r.message); return r }
+  const sum = async () => dialog({ kind: 'summary', summary: sure(await run('project.summary', {}, { quiet: true })).value! })
+  const split = async () => { const { notes } = sure(await run('project.split', {}, { quiet: true })); list(); say(notes!.join(' ')) }
+
+  /** A design that comes with the editor. */
+  const demo = async () => { if ((await run('project.example', { example: 'demo' })).ok) opened() }
+  const move = () => attempt('Opening MOVE-IIIa…', async () => {
+    const r = await run('project.example', { example: 'move-iiia' }, { quiet: true })
+    if (!r.ok) throw new Error(`Could not open MOVE-IIIa: ${r.message}`)
+    opened(); list()
+  })
+  return { files, openDocs, prepare, earlier, networks, demo, move }
 }
 export type Opening = ReturnType<typeof opening>

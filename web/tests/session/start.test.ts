@@ -64,7 +64,7 @@ describe('the first page', () => {
     expect([has('.start section'), document.activeElement === way('Empty design') as unknown]).toEqual([true, true])      // what was pressed is gone: the keyboard is where it began
     p.key('c')
   })
-  it('loads the example', () => { p.click(way('Load the demo')); expect([has('.start'), p.stored().connectors.length]).toEqual([false, 7]) })
+  it('loads the example', async () => { p.click(way('Load the demo')); expect([has('.start'), p.stored().connectors.length]).toEqual([false, 7]) })
 })
 
 describe('a file that is dropped does what a chosen one does', () => {

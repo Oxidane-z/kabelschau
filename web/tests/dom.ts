@@ -170,7 +170,8 @@ export function openPage(worker: (message: Any, reply: (data: unknown) => void) 
   doc.defaultView = win
   put({
     window: win, document: doc, self: win, localStorage: storage, sessionStorage: new Store(), innerWidth: 1440, innerHeight: 900, devicePixelRatio: 1, event: undefined,
-    HTMLElement: FakeElement, HTMLInputElement: FakeElement, HTMLIFrameElement: class {}, Element: FakeElement, Node: FakeNode,
+    HTMLElement: class { static [Symbol.hasInstance](x: unknown) { return x instanceof FakeElement && !x.namespaceURI.endsWith('svg') } },       // what is drawn is none
+    HTMLInputElement: FakeElement, HTMLIFrameElement: class {}, Element: FakeElement, Node: FakeNode,
     location: { href: 'http://localhost/' }, getSelection: () => null, confirm: () => true,
     matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }),
     requestAnimationFrame: (f: () => void) => setTimeout(f, 0), cancelAnimationFrame: clearTimeout,

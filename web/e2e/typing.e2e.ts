@@ -135,7 +135,7 @@ test.describe('in the System view', () => {
   const side = (page: Page) => page.getByRole('complementary', { name: 'System' })
   const pin = async (page: Page, n: number) => (await draft(page))?.devices.flatMap(d => d.interfaces).find(i => i.id === 'fc-J1')?.pins.find(p => p.pin === String(n))
   const form = (page: Page, n: number) => page.getByRole('form', { name: `Electrical data of fc J1 pin ${n}` })
-  const row = (page: Page, n: number) => side(page).getByRole('table', { name: 'Pins of fc-J1' }).locator(`tbody tr[data-node="fc-J1.${n}"]`)
+  const row = (page: Page, n: number) => side(page).getByRole('grid', { name: 'Pins of fc-J1' }).locator(`tbody tr[data-node="fc-J1.${n}"]`)
   /** Another pin of the board: back from the one that is shown, if one is, and on to it. */
   const show = async (page: Page, n: number) => {
     const back = side(page).getByRole('button', { name: 'Back to fc' })

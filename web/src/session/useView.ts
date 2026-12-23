@@ -2,7 +2,7 @@ import { type RefObject, useLayoutEffect, useRef, useState } from 'react'
 import type { RevealTarget } from '../commands/types'
 import type { Report } from '../model/report'
 import type { Doc, Pos, View } from '../model/types'
-import { type Box, LEAST, LEAST_TRUE, boxesOf, bring, fit, freeSpot, placeOn, roomOf, zoomed } from './view'
+import { type Box, LEAST, LEAST_TRUE, boxesOf, bring, fit, placeOn, roomOf, zoomed } from './view'
 
 type Going = { to: NonNullable<RevealTarget>; zoom: 'fit' | 'if-hidden' }
 type Ask = 'all' | { group: ReadonlySet<string> } | Going
@@ -85,7 +85,7 @@ export function useView({ stage, doc, report, tables, preview, holds }: Uses) {
     show: (to: NonNullable<RevealTarget>, zoom: Going['zoom']) => ask({ what: { to, zoom } }),
     /** another design is on the canvas: there is no view of this one to come back to */
     restart: () => { before.current = null; ask({ what: 'all' }) },
-    /** the free place nearest the middle of the screen for something this large */ spot: (w: number, h: number): Pos => freeSpot(doc, w, h, view, size()),
+    /** the middle of the screen, on the drawing */ middle: (): Pos => { const [w, h] = size(); return [(w / 2 - view.tx) / view.k, (h / 2 - view.ty) / view.k] },
     /** a point of the page on the drawing */ at: (x: number, y: number): Pos => {
       const r = stage.current!.getBoundingClientRect()
       return [(x - r.left - view.tx) / view.k, (y - r.top - view.ty) / view.k]

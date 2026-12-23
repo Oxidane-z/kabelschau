@@ -9,11 +9,14 @@ import { items } from './items'
 import { label } from './label'
 import { mate } from './mate'
 import { node } from './node'
+import { pinTable } from './pinTable'
+import { placing } from './place'
 import { project } from './project'
 import { read } from './read'
 import { review } from './review'
 import { splice } from './splice'
 import { style } from './style'
+import { system } from './system'
 import type { Table } from './types'
 import { view } from './view'
 import { wire } from './wire'
@@ -29,10 +32,13 @@ export const TABLE = {
   ...splice,
   ...wire,
   ...wires,
+  ...pinTable,
   ...cable,
   ...label,
   ...mate,
   ...style,
+  ...placing,
+  ...system,
   ...calculation,
   ...buying,
   ...board,

@@ -17,23 +17,26 @@
 .sys-net rect { fill: var(--card); stroke: var(--line); stroke-width: 1.5; }
 .sys-net.open > rect { fill: color-mix(in srgb, var(--card) 45%, transparent); }
 .sys-net.selected rect { stroke: var(--accent); stroke-width: 2.5; }
-.sys-net.hot:not(.open) rect { fill: var(--hot-soft); stroke: var(--hot); }
+.sys-net.hot:where(:not(.open)) rect:where(:not(.hit)) { fill: var(--hot-soft); stroke: var(--hot); }
 .sys-net .sys-net-name, .sys-net .sys-net-fold { cursor: pointer; outline: none; }
-.sys-net rect.hit, .sys-net.hot:not(.open) rect.hit { fill: transparent; stroke: none; }
-.sys-net g:focus-visible > rect { stroke: var(--accent); stroke-width: 2.5; }
+.sys-net rect.hit { fill: transparent; stroke: none; }
+.sys-net g:focus-visible > rect { stroke: var(--accent); stroke-width: 3.5; }
 .sys-net-fold path { fill: none; stroke: var(--muted); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .sys-box rect { fill: var(--card); stroke: var(--line); stroke-width: 1.5; }
-.sys-box { cursor: grab; outline: none; }
+.sys-box { cursor: grab; }
+/* their own lines show the keyboard, not a frame around them: named so that it wins over the rule in base.css, whichever comes first */
+.sys-box:focus-visible, .sys-link:focus-visible { outline: none; }
 .sys-box.device rect { stroke: var(--ink); }
-.sys-box:focus-visible rect { stroke: var(--accent); stroke-width: 2.5; }
 .sys-box.selected rect { stroke: var(--accent); stroke-width: 2.5; }
 .sys-box.hot rect { fill: var(--hot-soft); stroke: var(--hot); }
+.sys-box:focus-visible rect { stroke: var(--accent); stroke-width: 3.5; }
 .sys-title { font-weight: 600; font-size: 13px; fill: var(--ink); pointer-events: none; }
 .sys-sub, .sys-row { font: 11px var(--mono); fill: var(--muted); pointer-events: none; }
 .sys-link path { fill: none; stroke: var(--faint); stroke-width: 2; stroke-linejoin: round; }
 .sys-link path.hit { stroke: transparent; stroke-width: 14; cursor: pointer; }
 .sys-link.hot path:not(.hit) { stroke: var(--hot); stroke-width: 3.5; }
 .sys-link.selected path:not(.hit) { stroke: var(--accent); }
+.sys-link:focus-visible path.hit { stroke: var(--accent); stroke-width: 8; }
 .sys-link text { font: 11px var(--mono); fill: var(--muted); paint-order: stroke; stroke: var(--bg); stroke-width: 3px; pointer-events: none; }
 
 /* ---- the panel: a page that scrolls, and what is picked below it ---- */
@@ -71,7 +74,7 @@
 .sys-panel .sys-pins tbody tr { cursor: pointer; }
 .sys-panel .sys-pins tbody tr:hover td { background: var(--soft); }
 .sys-panel .sys-pins tr.on td { background: var(--hot-soft); }
-.sys-panel .sys-pins button.link { font-family: var(--mono); text-align: left; }
+.sys-panel .sys-pins td:first-child { font-family: var(--mono); color: var(--accent); }
 
 .sys-pin { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
 .sys-pin p { margin: 0; font-size: 12px; }

@@ -48,7 +48,7 @@ const end: Edit<{ id: string; at: string; on?: string; insulated?: true; not_giv
     type: 'object', required: ['id', 'at'], minProperties: 3, additionalProperties: false,
     description: 'Says what the shield of a cable does where the cable ends: on a pin or splice, insulated and left floating, or not given. A shield that is on a pin at both ends is a wire of the cable (core s): with the second end that wire is made, and value.wire is its id.',
     properties: {
-      id: CABLE, at: id('the end of the cable: the connector or node its wires end at, as J1'), on: id('the pin or splice it is on, as J1.3 or SP1'),
+      id: CABLE, at: { type: 'string', description: 'the end of the cable: the connector or node its wires end at, as J1. An empty text for an end that a file gives no place' }, on: id('the pin or splice it is on, as J1.3 or SP1'),
       insulated: { enum: [true], description: 'true if it is cut back and insulated there' }, not_given: { enum: [true], description: 'true to take away what is said of this end' },
       terminal: text('part number of the terminal crimped on it, where it is on a pin'),
     },
@@ -60,8 +60,9 @@ const end: Edit<{ id: string; at: string; on?: string; insulated?: true; not_giv
     const ends = shieldEndsOf(doc, a.id), here = ends.find(e => e.at === a.at), core = shieldWire(doc, a.id), said = ends.some(e => e.how !== 'none')
     if (given > 1) return refuse('bad-arguments', 'Give one of on, insulated and not_given.', 'on')
     if (!spec?.shield && !said) return refuse('no-shield', `${a.id} is not marked as shielded. Say so first, with cable.shield.`, a.id)
-    if (!here) return refuse('not-found', `${a.id} does not end at ${a.at}. It ends at ${some(ends.map(e => e.at))}.`, a.at)
+    if (!here) return refuse('not-found', `${a.at ? `${a.id} does not end at ${a.at}` : `Every end of ${a.id} has a place`}. It ends at ${some(ends.map(e => e.at))}.`, a.at)
     if (core && !said) return refuse('is-wire', `The shield of ${a.id} is wire ${core.id}, from ${core.from} to ${core.to}: joined at both ends. Delete that wire to connect one end only.`, core.id)
+    if (a.insulated && !a.at) return refuse('bad-arguments', 'An end with no place cannot be insulated. Say what it is on, or take it away with not_given.', 'at')
     if (a.insulated || a.not_given) {
       if (a.terminal) return refuse('no-pin', 'A terminal is crimped on a shield only where it is on a pin.', 'terminal')
       return done(doc, setShieldEnd(doc, a.id, a.at, a.insulated ? 'insulated' : null))
@@ -82,7 +83,7 @@ const end: Edit<{ id: string; at: string; on?: string; insulated?: true; not_giv
         notes: [`The shield of ${a.id} is joined at both ends: it is wire ${wire} of the cable now, core s.`] })
     }
     const terminal = !place ? undefined : a.terminal === undefined ? here.terminal : a.terminal || undefined
-    return done(doc, setShieldEnd(doc, a.id, a.at, { on: to.end, terminal }))
+    return done(doc, setShieldEnd(doc, a.id, a.at, { on: to.end, terminal }), { notes: [!place && !!here.terminal && `The terminal ${here.terminal} named for that end is gone.`] })
   },
 }
 

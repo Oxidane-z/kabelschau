@@ -17,6 +17,12 @@ describe('items.delete', () => {
     expect((await did(doc, 'items.delete', { ids: ['J1.01'] })).value).toEqual({ gone: { wires: ['W1'], labels: ['L1'] } })
     expect((await did(doc, 'items.delete', { ids: ['LE1', 'SP1', 'S2'] })).value).toEqual({ gone: { segments: ['S2'], splices: ['SP1'], loose_ends: ['LE1'], wires: ['W4', 'W5'], labels: ['L2'] } })
   })
+  it('takes a shield off a pin, with the wires there or alone, and says so', async () => {
+    const on = (to: string) => ({ ...doc, cables: [{ id: 'C1', shield: true, shield_ends: [{ to }] }], wires: doc.wires.map(w => (w.id === 'W1' || w.id === 'W2' ? { ...w, cable: 'C1' } : w)) })
+    const alone = await did({ ...on('J3.1'), wires: on('J3.1').wires.filter(w => w.id !== 'W3') }, 'items.delete', { ids: ['J3.1'] })
+    expect([alone.doc.cables, alone.value, alone.notes]).toEqual([[{ id: 'C1', shield: true }], { gone: {} }, ['The shield of C1 is on J3.1 no more: what it does at that end is not given now.']])
+    expect((await did(on('J1.3'), 'items.delete', { ids: ['J1.3'] })).value).toEqual({ gone: { wires: ['W3'] } })
+  })
   it('takes the wire or the connector where both have the id, as it is told', async () => {
     const twins = { ...doc, wires: doc.wires.map(w => (w.id === 'W1' ? { ...w, id: 'J3' } : w)) }, gone = async (ids: unknown[]) => (await did(twins, 'items.delete', { ids })).value
     expect(await gone([{ kind: 'wire', id: 'J3' }])).toEqual({ gone: { wires: ['J3'] } })

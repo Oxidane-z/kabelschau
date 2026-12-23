@@ -37,9 +37,12 @@ const answer = await execute({ doc, engine }, 'wire.set', { id: 'W1', color: 'RD
 ## Answers
 
 `{ ok: true, value, notes, select }`: what the command says of itself in `value`, and what a person should know in
-`notes`. `{ ok: false, code, message, where, details, call }`: nothing was changed. `code` stays the same from version to
+`notes`. `select` is what the editor selects when a person gives the command, mostly what was made; `null` is nothing.
+For a program it only says so, and what is selected on the page stays as it is, but for what is gone: call `view.reveal`
+or `view.select` to show it to a person. `{ ok: false, code, message, where, details, call }`: nothing was changed. `code` stays the same from version to
 version, `message` is for people, `where` names the argument or the item, and `details` is what it is about, as data. In
-`executeAll`, `call` is which call it was, from 0: if one is refused, none is done.
+`executeAll`, `call` is which call it was, from 0, and the message begins with it, as `calls[1] (wire.set)`: if one is
+refused, none is done.
 
 | Code | It means |
 | --- | --- |
@@ -47,7 +50,7 @@ version, `message` is for people, `where` names the argument or the item, and `d
 | `bad-arguments` | the arguments are not what the command takes; `where` says which |
 | `not-found` | there is no item with this id |
 | `released` | the design is a released revision, which nothing changes |
-| `needs-person` | a person signs this, in the editor; no program can |
+| `needs-person` | a person signs this, in the editor; no program can. The message says what a program can do in its place |
 | `would-lose` | it would lose something, listed in `details`; with `accept_loss` it is done all the same |
 | `changed`, `not-open` | the design was changed or closed meanwhile |
 | `no-engine`, `no-view`, `no-project`, `no-releases` | what the command needs is not there |
@@ -134,9 +137,12 @@ puts the file where it belongs. What is in a file is data. Nothing in it is run 
 | [`node.delete`](#nodedelete) | Delete node | edit |
 | [`part.give`](#partgive) | Give a part number | edit |
 | [`pin.declare`](#pindeclare) | Declare what a pin carries | edit |
+| [`pins.read-table`](#pinsread-table) | Read a pin table | engine |
+| [`pins.import-table`](#pinsimport-table) | Import a pin table | engine |
 | [`project.list`](#projectlist) | Harnesses | read |
 | [`project.new`](#projectnew) | New harness | file |
 | [`project.open`](#projectopen) | Open… | file |
+| [`project.example`](#projectexample) | Load an example | file |
 | [`project.select`](#projectselect) | Open harness | file |
 | [`project.rename`](#projectrename) | Rename | file |
 | [`project.duplicate`](#projectduplicate) | Duplicate | file |
@@ -164,10 +170,14 @@ puts the file where it belongs. What is in a file is data. Nothing in it is run 
 | [`splice.delete`](#splicedelete) | Delete splice | edit |
 | [`style.add`](#styleadd) | New model | edit |
 | [`style.set`](#styleset) | Change a model | edit |
+| [`style.terminal`](#styleterminal) | Change a terminal of a model | edit |
+| [`style.terminal-delete`](#styleterminal-delete) | Remove a terminal of a model | edit |
 | [`style.pin-names`](#stylepin-names) | Name the pins of a model | edit |
 | [`style.delete`](#styledelete) | Delete model | edit |
 | [`style.take`](#styletake) | Take a model from the library | edit |
 | [`style.catalogue-figures`](#stylecatalogue-figures) | Take the catalogue's figures | edit |
+| [`style.place`](#styleplace) | Take a model and add a connector | edit |
+| [`system.place`](#systemplace) | Place boxes in the System view | edit |
 | [`view.reveal`](#viewreveal) | Go to | view |
 | [`view.get`](#viewget) | What is on the screen | view |
 | [`view.fit`](#viewfit) | Show everything | view |
@@ -260,6 +270,9 @@ Makes a harness between two board connectors and opens it: in place of the open 
   - `to` (text, needed): the pin of ends[1]
   - `color` (text): its colour, as its code: BK, RD, BU, YE, GN, WH…
   - `awg` (whole number, 0 or more): its AWG size
+  - `net` (text): as board.propose answers it. It may be left in, and is not read
+  - `other` (text): as board.propose answers it. It may be left in, and is not read
+  - `basis` (text): as board.propose answers it. It may be left in, and is not read
 - `rules` (true or false): false to propose wires only between nets of one name, and not between nets of different names that belong together by a rule, as TX to RX. Only counts where wires are not given; true if not given
 - `awg` (whole number, 0 or more): the AWG size of every wire that has none of its own
 - `od_mm` (number, more than 0): the diameter over the insulation of every wire, in mm, measured or from its data sheet. A terminal takes only some: board.propose answers which in "insulation_mm", and the engine refuses another. If it is not given, whether the terminals take the wires stays open
@@ -292,6 +305,9 @@ Adds one more board connector to the open harness, on a run of its own, and wire
   - `to` (text, needed): the pin of the board connector
   - `color` (text): its colour, as its code: BK, RD, BU, YE, GN, WH…
   - `awg` (whole number, 0 or more): its AWG size
+  - `net` (text): as board.propose answers it. It may be left in, and is not read
+  - `other` (text): as board.propose answers it. It may be left in, and is not read
+  - `basis` (text): as board.propose answers it. It may be left in, and is not read
 - `rules` (true or false): false to propose wires only between nets of one name, and not between nets of different names that belong together by a rule, as TX to RX. Only counts where wires are not given; true if not given
 - `awg` (whole number, 0 or more): the AWG size of every wire that has none of its own
 - `od_mm` (number, more than 0): the diameter over the insulation of every wire, in mm, measured or from its data sheet. A terminal takes only some: board.propose answers which in "insulation_mm", and the engine refuses another. If it is not given, whether the terminals take the wires stays open
@@ -362,7 +378,7 @@ Say what a shield does at one end: kind `edit`.
 Says what the shield of a cable does where the cable ends: on a pin or splice, insulated and left floating, or not given. A shield that is on a pin at both ends is a wire of the cable (core s): with the second end that wire is made, and value.wire is its id.
 
 - `id` (text, needed): the cable, as C1
-- `at` (text, needed): the end of the cable: the connector or node its wires end at, as J1
+- `at` (text, needed): the end of the cable: the connector or node its wires end at, as J1. An empty text for an end that a file gives no place
 - `on` (text): the pin or splice it is on, as J1.3 or SP1
 - `insulated` (`true`): true if it is cut back and insulated there
 - `not_given` (`true`): true to take away what is said of this end
@@ -424,7 +440,7 @@ Turns a connector a quarter turn clockwise on the canvas, about its middle.
 
 Wire to another connector: kind `edit`.
 
-Wires two connectors pin by pin, by a mapping, over the pins the smaller one has. Where they are wired otherwise, it is wired anew: a wire that only moves to another pin of `to` keeps its id and all it has. value says what is added, moved, removed and changed. Two connectors with no segment yet get one between them.
+Wires two connectors pin by pin, by a mapping, over the pins the smaller one has. Where they are wired otherwise, it is wired anew: a wire that only moves to another pin of `to` keeps its id and all it has. value says what is added, moved, removed and changed. A segment is made between them only if neither has one yet (value.segment). If either has one, none is made, even where nothing leads from one to the other: a note then says which wires have no way, and segment.add makes them one.
 
 - `from` (text, needed): the first connector, as J1
 - `to` (text, needed): the second, as J2; only wire ends at this one are moved
@@ -491,10 +507,11 @@ Sends the wires that design.route-fixes lists along their own run, by their via.
 
 Remove what was kept and not used: kind `edit`, takes something away.
 
-Removes one thing the file has that the editor cannot use, and has kept to write it back as it was: a wire with no far end, a field of the wrong kind. It is then gone from the file too.
+Removes one thing the file has that the editor cannot use, and has kept to write it back as it was: a wire with no far end, a field of the wrong kind. It is then gone from the file too. value.alike is how many more there say the very same: two connectors with one id can. Call it again for each.
 
 - `where` (text, needed): where it is, as wires[3] or W1: awg. A call with a place that has none answers with all there are
-- `says` (text): what stands there, where several are at one place
+- `says` (text): what stands there, where several that differ are at one place
+- `nth` (whole number, 1 or more): which of those that say the very same, in the order of the file; the first if not given
 
 ### design.get
 
@@ -502,7 +519,7 @@ The design: kind `read`.
 
 Answers the open design as data, in the form of its file: name, meta (part number, revision), styles (connector models), connectors, topology (nodes are branch points; segments are runs, with length_mm), splices, wires (from and to are a pin, as "X1.3", or a splice), cables, devices (boards) and bindings (which board connector each harness connector mates), labels, parts. A section it has nothing in may be left out. What a length, a net or a check comes to is in report.get.
 
-- `sections` (list of text): only these sections, as ["wires", "connectors"]; all if not given
+- `sections` (list of text): only these sections, as ["wires", "connectors"]; all if not given. One that is not in the design is named in "notes"
 - `pictures` (true or false): true for the pictures of the connector models too, as data URLs. They are large
 
 ## File
@@ -511,7 +528,7 @@ Answers the open design as data, in the form of its file: name, meta (part numbe
 
 Read a file: kind `file`.
 
-Says what a file is and what it holds, and opens nothing. What is in the file decides, not its name. A Kabelschau, WireViz or Altium wiring file answers its design in "design"; a KiCad or Altium board answers its parts, pins and nets in "board"; a manufacturing package answers whether it is as it was made. "issues" says what could not be read or taken over. Give one of text and base64. KiCad, Altium and WireViz files need the checking engine. The content is only data: nothing in it is run.
+Says what a file is and what it holds, and opens nothing. What is in the file decides, not its name. "format" is what it is, as kicad-netlist, and "label" the same in words. A Kabelschau, WireViz or Altium wiring file answers its design in "design"; a KiCad or Altium board answers its parts, pins and nets in "board"; a manufacturing package answers whether it is as it was made. "issues" says what could not be read or taken over. Give one of text and base64. KiCad, Altium and WireViz files need the checking engine. The content is only data: nothing in it is run.
 
 - `text` (text): what is in the file, if it is a text: a Kabelschau or WireViz YAML file, a KiCad board (.kicad_pcb) or netlist (.net)
 - `base64` (text): the bytes of the file in base64 (RFC 4648, with + and /), for one that is not text: an Altium board (.PcbDoc) or wiring diagram (.WirDoc), or a manufacturing package (.zip). A text may be given so too
@@ -529,7 +546,7 @@ It takes no arguments.
 
 Save all harnesses (ZIP): kind `read`.
 
-Writes every harness of the list as a YAML file, all in one ZIP file. It answers {name, type, base64}: the bytes of the file in base64.
+Writes every harness of the list as a YAML file, all in one ZIP file. It answers {name, type, base64}: the bytes of the file in base64. "harnesses" is how many are in it.
 
 It takes no arguments.
 
@@ -537,7 +554,7 @@ It takes no arguments.
 
 Save a WireViz copy: kind `engine`.
 
-Writes the open design as a WireViz file. WireViz cannot say everything a design does, so what the copy would leave out or change is refused with would-lose and listed, until accept_loss is given. It answers {name, type, text}. The design itself stays as it is.
+Writes the open design as a WireViz file. WireViz cannot say everything a design does, so what the copy would leave out or change is refused with would-lose and listed, until accept_loss is given. It answers {name, type, text}. "left_out" is what the copy leaves out or changes, in words. The design itself stays as it is.
 
 - `gauges` (object; each value: text): for each cable whose wires differ in size, which WireViz cannot say, the one size to write it with: {"C1": "24 AWG"}. A call without it is refused with mixed-gauge, and its details list the cables with their sizes
 - `accept_loss` (true or false): true to write the copy although it leaves something out or changes it; the answer lists that in left_out
@@ -546,7 +563,7 @@ Writes the open design as a WireViz file. WireViz cannot say everything a design
 
 Drawing: kind `engine`.
 
-Makes the manufacturing drawing: the runs with their dimensions, the pins, tables and notes. It is not to scale. A design that may not be made yet gives a draft, stamped NOT FOR MANUFACTURE. As "sheets" it answers {name, type, base64}, a ZIP file with one PDF of all sheets and an SVG file for each; as "svg" {name, type, text}, one SVG picture of it all.
+Makes the manufacturing drawing: the runs with their dimensions, the pins, tables and notes. It is not to scale. A design that may not be made yet gives a draft, stamped NOT FOR MANUFACTURE. As "sheets" it answers {name, type, base64}, a ZIP file with one PDF of all sheets and an SVG file for each; as "svg" {name, type, text}, one SVG picture of it all. "draft" is true for a draft, and "sheets" is how many sheets there are.
 
 - `form` (`"sheets"`, `"svg"`): on sheets of paper, or in one SVG picture; "sheets" if not given
 - `paper` (`"A4"`, `"A3"`): the paper of the sheets; A3 if not given
@@ -555,7 +572,7 @@ Makes the manufacturing drawing: the runs with their dimensions, the pins, table
 
 Table (CSV): kind `engine`.
 
-Writes one of the tables a harness is made from as a CSV file. Refused with not-ready while the design may not be made: issues.list says what stands in the way. It answers {name, type, text}.
+Writes one of the tables a harness is made from as a CSV file. Refused with not-ready while the design may not be made: "issues" in the details of the refusal is what stands in the way and what each lacks, as in issues.list. For a draft too, report.get answers what is in the tables as data: cut_list, bom, ends, labels, test_table. It answers {name, type, text}. "rows" is how many lines the table has, without the heading.
 
 - `table` (`"bom"`, `"cut_list"`, `"cables"`, `"ends"`, `"labels"`, `"test_table"`, needed): which one: bom (bill of materials), cut_list (cut list), cables (list of cables to cut), ends (wire ends table), labels (label list), test_table (test table)
 
@@ -563,7 +580,7 @@ Writes one of the tables a harness is made from as a CSV file. Refused with not-
 
 Cut list of all networks (CSV): kind `engine`.
 
-Writes the cut lists of all networks of a system as one CSV file, with the network in the first column. For a design that was split into networks. It answers {name, type, text}.
+Writes the cut lists of all networks of a system as one CSV file, with the network in the first column. For a design that was split into networks. Refused with not-ready while one of the networks may not be made: "networks" in the details of the refusal is which, and why. It answers {name, type, text}.
 
 It takes no arguments.
 
@@ -571,7 +588,7 @@ It takes no arguments.
 
 Formboard: kind `engine`.
 
-Makes the formboard: the layout at full size, cut into sheets of paper to print at 100 % and build on. It answers {name, type, base64}: the bytes of the file in base64. The ZIP file has an SVG file for each sheet and one of the whole board. A run without a length is drawn dashed and listed in not_to_scale. A design that may not be made yet gives a draft.
+Makes the formboard: the layout at full size, cut into sheets of paper to print at 100 % and build on. It answers {name, type, base64}: the bytes of the file in base64. The ZIP file has an SVG file for each sheet and one of the whole board. A run without a length is drawn dashed and listed in "not_to_scale", and "sheets" is how many sheets there are. A design that may not be made yet gives a draft, and a note says so.
 
 - `paper` (`"A4"`, `"A3"`): the paper of the sheets; A4 if not given
 
@@ -579,7 +596,7 @@ Makes the formboard: the layout at full size, cut into sheets of paper to print 
 
 Manufacturing package: kind `engine`.
 
-Makes the whole manufacturing package as one ZIP file: the formboard, the drawing, the interfaces, the bill of materials, the cut list, wire ends, labels and tests, the design itself, and a list of their checksums. It answers {name, type, base64}: the bytes of the file in base64. A design that may not be made yet gives a draft (formal is false), and every file in it says so. A package is not a release: a person makes that.
+Makes the whole manufacturing package as one ZIP file: the formboard, the drawing, the interfaces, the bill of materials, the cut list, wire ends, labels and tests, the design itself, and a list of their checksums. It answers {name, type, base64}: the bytes of the file in base64. A design that may not be made yet gives a draft ("formal" is false), and every file in it says so. "sha256" is the checksum of the ZIP file, and "files" lists what is in it: name, bytes and about, what it is for. A package is not a release: a person makes that.
 
 - `paper` (`"A4"`, `"A3"`): the paper of the formboard; A4 if not given
 - `drawing_paper` (`"A4"`, `"A3"`): the paper of the drawing; A3 if not given
@@ -607,7 +624,7 @@ Finds what has a name in the open design by a text: an id, a label, a signal, a 
 
 Confirm a finding: kind `engine`, **a person signs this**.
 
-Only a person can do this, in the editor: a program is refused with needs-person. Records that a person looked at one finding that needs a review and says why it is right. It holds only while the checks find exactly that. A program can say which findings wait for it (issues.list), or change the design so that there is none.
+Only a person can do this, in the editor: a program is refused with needs-person. Records that a person looked at one finding that needs a review and says why it is right. It holds only while the checks find exactly that. A program can change the design so that the checks do not find it any more. issues.list says which findings wait for a person (person_can_confirm), and view.dock {"table": "problems"} shows them where a person confirms them.
 
 - `fingerprint` (text, needed): the finding, by its fingerprint in issues.list
 - `by` (text, needed): the name of the person who signs
@@ -660,7 +677,7 @@ Says that a cable is made here after all. Its connectors and wires stay, and eac
 
 Problems: kind `engine`.
 
-Has the open design checked and lists what is wrong or missing. "state" is how far it is: draft, checked, reviewed or released; "needs" says what the next step takes, and "may_be_made" whether manufacturing files are formal. An issue has a level, a code, where it is and a message. One with person_can_confirm waits for a person: a program can change the design so that it goes, but cannot confirm it. "confirmed" are the findings a person confirmed. The counts are of all issues, whatever is asked for.
+Has the open design checked and lists what is wrong or missing. "state" is how far it is: draft, checked, reviewed or released; "needs" says what the next step takes, and "may_be_made" whether manufacturing files are formal. An issue has a level, a code, where it is and a message. One with person_can_confirm waits for a person: a program can change the design so that it goes, but cannot confirm it. "confirmed" are the findings a person confirmed. "nets_not_judged" is how many nets the electrical rules can say nothing of, because what their pins are is not declared: that is no issue and holds nothing up, but such a net was not checked. pin.declare says what a pin is, and report.get has in its section system what each net needs. The counts are of all issues and nets, whatever is asked for.
 
 - `level` (`"error"`, `"warning"`): only these
 - `code` (text): only those with this code
@@ -674,7 +691,7 @@ Delete: kind `edit`, takes something away.
 
 Deletes items of any kind, with everything that cannot be without them: a connector takes its wires, runs, labels, mates and loads with it. The answer lists all that went, by section, in value.gone.
 
-- `ids` (list of text or object, needed): connectors (J1), nodes (B1), segments (S1), splices (SP1), loose ends (LE1), wires (W1), or a pin (J1.3) for all the wires on it. An id that two of them have means the first of these
+- `ids` (list of text or object, needed): connectors (J1), nodes (B1), segments (S1), splices (SP1), loose ends (LE1), wires (W1), or a pin (J1.3) for all the wires and shields on it. An id that two of them have means the first of these
   - either:
     - `kind` (`"connector"`, `"node"`, `"segment"`, `"splice"`, `"loose"`, `"wire"`, `"pin"`, needed): what it is
     - `id` (text, needed): its id
@@ -778,7 +795,7 @@ Adds a direct current through known pins, for the voltage drop and the loss in t
 
 Change a load: kind `edit`.
 
-Changes what is given of one load and leaves the rest. null takes a value away.
+Changes what is given of one load and leaves the rest. null takes a value away. supply and return are given whole; an end that is given as it is now may be one without a wire.
 
 - `id` (text, needed): the load, as LD1
 - `supply` (list of text): the way out, from the source to the load: two pins with a wire on them, or loose ends, as ["J1.1", "J2.1"]
@@ -863,6 +880,7 @@ Says that two connectors of the harness are plugged together, with no wire betwe
 - `from` (text, needed): one connector, as J1
 - `to` (text, needed): the other, as J2
 - `pins` (`"direct"`, `null` or object): direct: 1 on 1, 2 on 2, over the pins the smaller one has (so if not given, for two that are not mated yet); an object, as {"1": "3"}: the pin of from with the pin of to it meets, in place of all said before; null: they are mated, and which pin meets which is not known
+- `nth` (whole number, 1 or more): which of their mates, from 1 in the order of the design, where a file has several between the same two
 
 ### mate.delete
 
@@ -872,6 +890,7 @@ Says that two connectors are not plugged together after all. Both stay.
 
 - `from` (text, needed): one connector, as J1
 - `to` (text, needed): the other, as J2
+- `nth` (whole number, 1 or more): which of their mates, from 1 in the order of the design, where a file has several between the same two
 
 ## Node
 
@@ -915,7 +934,7 @@ Gives one maker and part number to several wires, cables, coverings or finished 
 
 Declare what a pin carries: kind `edit`.
 
-Says what a pin is, for the electrical rules, and leaves the rest; null takes a value away. It is a statement about the part or the board, from its datasheet or schematic: what is not known is left out, and shown as missing. value says where it is kept: with the pin of the board this one plugs into, or with the connector.
+Says what a pin is, for the electrical rules, and leaves the rest; null takes a value away. It is a statement about the part or the board, from its datasheet or schematic: what is not known is left out, never guessed. What the rules still need is then in report.get with sections ["system"]: nets[].erc.missing lists each pin and what it needs. value says where it is kept: with the pin of the board this one plugs into, or with the connector.
 
 - `pin` (text, needed): the pin, as J1.3
 - `role` (`"supply-out"`, `"supply-in"`, `"ground"`, `"output"`, `"input"`, `"bidirectional"`, `"passive"`, `"nc"`, `null`): what it is, as seen from the board or part: supply-out feeds the harness, supply-in is fed by it
@@ -932,6 +951,50 @@ Says what a pin is, for the electrical rules, and leaves the rest; null takes a 
 - `vol` (number or null): the highest low it drives, in volts
 - `vih` (number or null): the level it reads as a high from, in volts
 - `vil` (number or null): the level it reads as a low up to, in volts
+
+## Pins
+
+### pins.read-table
+
+Read a pin table: kind `engine`.
+
+Reads a pin table (CSV) and says what pins.import-table would do with it, and changes nothing. value.rows are the rows taken: does is add (a new wire), change or same, sets is what it sets. value.skipped are those not taken, with the reason. value.columns are the columns as they were read, in their order.
+
+- `text` (text): the table as text, a row for each pin: the pin, and any of its signal, colour, size and where the wire goes (J2.1)
+- `base64` (text): instead: the bytes of the file in base64, for one that is not in UTF-8
+- `connector` (text): the connector the pins are of, as J1, where the table does not say
+- `delimiter` (text): what stands between two cells: "," or ";" or a tab. Found out if not given
+- `heading` (whole number, 0 or more): the line with the headings, from 1; 0 for none. Found out if not given
+- `unit` (`"awg"`, `"mm2"`): the unit of a size that has none in the table
+- `columns` (object): which column has what, counted from 0: {"pin": 0, "signal": 2}. As the headings say if not given; a column that is not named is not read
+  - `connector` (whole number, 0 or more): connector
+  - `pin` (whole number, 0 or more): pin
+  - `signal` (whole number, 0 or more): signal
+  - `color` (whole number, 0 or more): colour
+  - `gauge` (whole number, 0 or more): size
+  - `to_connector` (whole number, 0 or more): goes to: connector
+  - `to` (whole number, 0 or more): goes to: pin
+
+### pins.import-table
+
+Import a pin table: kind `engine`.
+
+Takes a pin table (CSV) into the design: a new wire for each row that joins two pins with none between them, and the signal, colour and size it gives for one that is there. An empty cell changes nothing, and no wire is removed. Call pins.read-table with the same arguments first to see it. value.added and value.changed are the wires, value.runs the segments added for wires to a place none reached, which have no length yet, value.skipped the rows not taken, with the reason.
+
+- `text` (text): the table as text, a row for each pin: the pin, and any of its signal, colour, size and where the wire goes (J2.1)
+- `base64` (text): instead: the bytes of the file in base64, for one that is not in UTF-8
+- `connector` (text): the connector the pins are of, as J1, where the table does not say
+- `delimiter` (text): what stands between two cells: "," or ";" or a tab. Found out if not given
+- `heading` (whole number, 0 or more): the line with the headings, from 1; 0 for none. Found out if not given
+- `unit` (`"awg"`, `"mm2"`): the unit of a size that has none in the table
+- `columns` (object): which column has what, counted from 0: {"pin": 0, "signal": 2}. As the headings say if not given; a column that is not named is not read
+  - `connector` (whole number, 0 or more): connector
+  - `pin` (whole number, 0 or more): pin
+  - `signal` (whole number, 0 or more): signal
+  - `color` (whole number, 0 or more): colour
+  - `gauge` (whole number, 0 or more): size
+  - `to_connector` (whole number, 0 or more): goes to: connector
+  - `to` (whole number, 0 or more): goes to: pin
 
 ## Project
 
@@ -963,6 +1026,14 @@ Opens a design from the content of a file, or from data. It takes the place of t
 - `name` (text): its file name, as main-board.kicad_pcb. Only what is in the file says what it is; the name is what a board, or a design with no name of its own, is called by
 - `accept_loss` (true or false): true to open a WireViz file or an Altium wiring diagram although not all of it can be taken over. Without it the call is refused with would-lose, which lists what is left out or changed
 - `without_signatures` (true or false): true to leave out the review and the confirmed findings in the file. Only a person can bring those in, so a program is refused with needs-person if there are any and this is not given
+
+### project.example
+
+Load an example: kind `file`.
+
+Opens one of the designs that come with the editor, to look at or to try things on. It takes the place of the open harness if that is empty, and otherwise becomes a new one beside it.
+
+- `example` (`"demo"`, `"move-iiia"`, needed): demo: a sensor node with 7 connectors, branches, a splice, a shielded pair and a fold; move-iiia: the whole harness of a student satellite, 99 connectors and 54 cables in 7 networks
 
 ### project.select
 
@@ -1011,7 +1082,7 @@ Deletes a harness from the list, with its undo. It cannot be brought back. The e
 
 Undo: kind `file`.
 
-Takes back the last step made in the open harness, whoever made it, a person or a program.
+Takes back the last step made in the open harness, whoever made it, a person or a program. It answers what is different now, so that it can be seen whose step it was: the ids that came, went and changed, as {"came": {"wires": ["W3"]}}, and in "other" the names of further sections of the design, as design.get has them.
 
 It takes no arguments.
 
@@ -1019,7 +1090,7 @@ It takes no arguments.
 
 Redo: kind `file`.
 
-Makes again the step that undo took back last in the open harness.
+Makes again the step that undo took back last in the open harness. It answers what is different now, so that it can be seen whose step it was: the ids that came, went and changed, as {"came": {"wires": ["W3"]}}, and in "other" the names of further sections of the design, as design.get has them.
 
 It takes no arguments.
 
@@ -1045,7 +1116,7 @@ It takes no arguments.
 
 Release: kind `file`, **a person signs this**.
 
-Only a person can do this, in the editor: a program is refused with needs-person. Freezes the open design, which has to be reviewed, with its manufacturing package, and keeps both. A release is never changed or written over. It answers the package as {name, type, base64}, a ZIP file: that is the copy to rely on.
+Only a person can do this, in the editor: a program is refused with needs-person. Freezes the open design, which has to be reviewed, with its manufacturing package, and keeps both. A release is never changed or written over. It answers the package as {name, type, base64}, a ZIP file: that is the copy to rely on. A program can see in "state" and "needs" of issues.list what is missing before a release. view.dialog {"dialog": "releases"} opens the dialog in which a person releases, and file.write-package makes a package that is no release.
 
 It takes no arguments.
 
@@ -1080,7 +1151,7 @@ It takes no arguments.
 
 The report: kind `engine`.
 
-Has the open design checked and worked out, and answers that: issues, release (whether it may be made), nets, cut_list (the length of each wire), bom (what to buy), test_table (continuity), ends (what to crimp), segments (bundle diameters), calculations (voltage drop, mass) and more. It is large: ask for the sections needed. For the issues alone, issues.list says more.
+Has the open design checked and worked out, and answers that: issues, release (whether it may be made), nets, cut_list (the length of each wire), bom (what to buy), test_table (continuity), ends (what to crimp), segments (bundle diameters), calculations (voltage drop, mass), system (the boards and what joins them; in each of its nets "erc" says what the electrical rules make of it, and what they still need) and more. It answers cut_list and bom for a draft too, of which file.write-table gives no file. It is large: ask for the sections needed. For the issues alone, issues.list says more.
 
 - `sections` (list of `"issues"`, `"release"`, `"nets"`, `"routes"`, `"segment_load"`, `"double_crimps"`, `"cut_list"`, `"prebuilt_wires"`, `"cut_cables"`, `"cut_summary"`, `"segments"`, `"coverings"`, `"cables"`, `"bom"`, `"test_table"`, `"isolation"`, `"ends"`, `"plugs"`, `"labels"`, `"system"`, `"calculations"`, `"missing_for_quote"`, `"build"`): only these sections; all if not given
 
@@ -1090,7 +1161,7 @@ Has the open design checked and worked out, and answers that: issues, release (w
 
 Review this design: kind `engine`, **a person signs this**.
 
-Only a person can do this, in the editor: a program is refused with needs-person. Records that a person reviewed the open design as it is now, in place of a review before. It has to be free of errors, with every finding confirmed and a revision of its own; "needs" in issues.list says what is missing. The review holds only while the design stays as it is.
+Only a person can do this, in the editor: a program is refused with needs-person. Records that a person reviewed the open design as it is now, in place of a review before. It has to be free of errors, with every finding confirmed and a revision of its own. The review holds only while the design stays as it is. A program can see in "needs" of issues.list what is missing before a review, and put that right. view.dialog {"dialog": "releases"} opens the dialog in which a person reviews.
 
 - `by` (text, needed): the name of the person who signs
 - `why` (text, needed): what was reviewed, and why it is right
@@ -1220,7 +1291,7 @@ Adds a connector model to the design, for connector.add. Look in the catalogue f
   - `data` (text, needed): a PNG or JPEG as a data URL: data:image/png;base64,…
   - `width` (whole number, 1 or more, needed): in pixels, up to 640
   - `height` (whole number, 1 or more, needed): in pixels, up to 640
-- `pin_marks` (object; each value: object or null): where pins are on the picture, by pin: {"1": {"x": 0.25, "y": 0.5}} is a quarter from the left and half way down; null takes a mark away
+- `pin_marks` (object or null; each value: object or null): where pins are on the picture, by pin: {"1": {"x": 0.25, "y": 0.5}} is a quarter from the left and half way down; null takes a mark away, and null in place of them all takes every mark away
 
 ### style.set
 
@@ -1246,7 +1317,31 @@ Changes what is given of one model and leaves the rest, for every connector of t
   - `data` (text, needed): a PNG or JPEG as a data URL: data:image/png;base64,…
   - `width` (whole number, 1 or more, needed): in pixels, up to 640
   - `height` (whole number, 1 or more, needed): in pixels, up to 640
-- `pin_marks` (object; each value: object or null): where pins are on the picture, by pin: {"1": {"x": 0.25, "y": 0.5}} is a quarter from the left and half way down; null takes a mark away
+- `pin_marks` (object or null; each value: object or null): where pins are on the picture, by pin: {"1": {"x": 0.25, "y": 0.5}} is a quarter from the left and half way down; null takes a mark away, and null in place of them all takes every mark away
+
+### style.terminal
+
+Change a terminal of a model: kind `edit`.
+
+Changes what is given of one crimp terminal a model lists, and leaves the rest of it and the other terminals. Without nth it lists one more, which needs its part number. null takes a value away. value.nth is its place in the list.
+
+- `id` (text, needed): the model, by its id in the design, as cs1
+- `nth` (whole number, 1 or more): which of the terminals listed, from 1; one more if not given
+- `part` (text): its part number
+- `maker` (text or null): who makes it, if not the maker of the housing
+- `seal` (text or null): part number of the wire seal
+- `awg` (number or list of number or null): the wire it is for: one AWG size, or two for a range, as [22, 26]
+- `od_mm` (list of number, 0 or more or null): the diameters over the insulation it takes, in mm, as [0.8, 1.4]; [0, 1.4] where only the largest is known
+- `strip_mm` (number or null, 0 or more): how much of the wire is bared for it, in mm
+
+### style.terminal-delete
+
+Remove a terminal of a model: kind `edit`, takes something away.
+
+Takes one crimp terminal from those a model lists. The ones after it are then one place further up.
+
+- `id` (text, needed): the model, by its id in the design, as cs1
+- `nth` (whole number, 1 or more, needed): which of the terminals listed, from 1
 
 ### style.pin-names
 
@@ -1285,13 +1380,42 @@ Takes the wire sizes, insulation diameters and strip lengths of the terminals of
 
 It takes no arguments.
 
+### style.place
+
+Take a model and add a connector: kind `edit`.
+
+Puts a connector model into the design and adds a connector of it, as one step: style.take and connector.add in one. A model of the catalogue that is in the design already is used as it is there. One that is bought as a finished cable comes with both its ends, the segment between them and its wires. value.style and value.connector are their ids, value.far that of the other end.
+
+- `catalogue` (text): a model of the catalogue, by its part number (503764-0401) or its id
+- `style` (object): instead: a whole model, as another design or a library file has it under styles
+  - `id` (text, needed): its id; a model of the design with the same id is replaced
+- `keep_names` (true or false): true to keep the names the design gives its pins, where the new one names none
+- `accept_loss` (true or false): true to go ahead although something is lost or in doubt. Without it such a call is refused with would-lose, and says what
+- `at` (object): where the middle of the connector goes, whatever is there. The canvas is measured in its own units, x to the right and y down; a connector is about 180 wide
+  - `x` (number, needed): to the right
+  - `y` (number, needed): down
+- `near` (object): it goes to the free place nearest to this; to the middle of the drawing if neither is given. The canvas is measured in its own units, x to the right and y down; a connector is about 180 wide
+  - `x` (number, needed): to the right
+  - `y` (number, needed): down
+
+## System
+
+### system.place
+
+Place boxes in the System view: kind `edit`.
+
+Says where the System view draws boards and connectors. It changes that drawing only, and nothing that is made. What is not given stays where it was put before; what was never put anywhere is laid out by the view, clear of the rest. A box is about 200 wide and 60 high.
+
+- `boards` (object; each value: object): boards, each by its id in the design (devices): {"x": 340, "y": 40} is the top left corner of its box, x to the right and y down
+- `connectors` (object; each value: object): connectors that mate with no board, each by its id: {"x": 340, "y": 40} is the top left corner of its box, x to the right and y down
+
 ## View
 
 ### view.reveal
 
 Go to: kind `view`.
 
-Goes to something in the harness: selects it, opens the inspector on it, and brings it into view if it is out of view or too small to read. From the System view it goes to the harness. With field, a person can type there at once: call it with the kind, id and field of what a problem needs.
+Goes to something in the harness: selects it, opens the inspector on it, and brings it into view if it is out of view or too small to read. From the System view it goes to the harness. With field, a person can type there at once: call it with the kind, id and field of what a problem needs. A way is lit, not selected, and stays lit until view.back or another way: value.selected is what is selected then, value.lit what was lit.
 
 - `target` (text or null or object, needed): what to go to: an id as the problems name it; an item as {kind, id}; the way of some wires as {wires}; null to select nothing
   - either:
@@ -1300,6 +1424,7 @@ Goes to something in the harness: selects it, opens the inspector on it, and bri
   - either:
     - `wires` (list of text, needed): the wires to light
     - `mates` (list of text): two pins mated without a wire, as J1.1=J2.1
+    - `label` (text): what the page calls it, as the net or the problem it is of; "Shown" if not given
 - `field` (text): the field of the item to put the cursor in, as needs of a problem names it: awg, length_mm. Refused with no-field where the inspector has none, and says why
 - `inspect` (true or false): false to leave the inspector closed if it is
 - `zoom` (`"fit"`, `"if-hidden"`, `"none"`): fit: as large as it goes; none: leave the view as it is; if-hidden if not given: only where it is needed
@@ -1308,7 +1433,7 @@ Goes to something in the harness: selects it, opens the inspector on it, and bri
 
 What is on the screen: kind `view`.
 
-Says what the person has on the screen: the view, what is selected or lit, the zoom, what is shown beside the canvas, the table under it, and the open dialog.
+Says what the person has on the screen: the view, what is selected or lit, the zoom, what is shown beside the canvas, the table under it, and the open dialog. dock names the table and the height they have when the tables are open: they are open only if shown has dock.
 
 It takes no arguments.
 
@@ -1411,12 +1536,12 @@ It takes no arguments.
 
 Add a wire: kind `edit`.
 
-Joins two ends by a wire. What is not given it takes from a wire on the same pin, or from the pinout of the connector's model. Two connectors with no segment yet get one between them (value.segment). An end that is a loose end is joined instead: the wire that ended there goes on to the other end, and value.joined names the loose end that is gone.
+Joins two ends by a wire. What is not given it takes from a wire on the same pin, or from the pinout of the connector's model. A segment is made between two connectors only if neither of them has one yet (value.segment). If either has one, none is made, even where nothing leads from one to the other: a note then says that the wire has no way, and segment.add makes it one. An end that is a loose end is joined instead: the wire that ended there goes on to the other end, and value.joined names the loose end that is gone; a connector there with no segment yet gets one to where the loose end was.
 
 - `from` (text, needed): a pin (J1.3), a splice (SP1) or a loose end (LE1)
 - `to` (text, needed): the other end, written the same way
 - `signal` (text or null): the name of its signal
-- `color` (text or null): a colour code, as RD or GNYE
+- `color` (text or null): its colour as a code: BK black, WH white, GY grey, PK pink, RD red, OG orange, YE yellow, GN green, TQ turquoise, BU blue, VT violet, BN brown, OL olive, LB light blue, BG beige, IV ivory, SL slate, CU copper, SN tin, SR silver, GD gold. Two with a stroke between them where it has a stripe, as GN/YE. A hex colour, as #ff8000, is taken too
 - `awg` (number or null): its size as AWG, from 0 to 50. A wire has one size: this takes mm2 away
 - `mm2` (number or null): its size as a cross-section in mm², in place of awg, which this takes away
 - `od_mm` (number or null, more than 0): its diameter over the insulation in mm, measured or from its data sheet. With the size it decides which terminal fits
@@ -1434,7 +1559,7 @@ Changes what is given of one wire and leaves the rest. null, or an empty text, t
 
 - `id` (text, needed): the wire, as W1
 - `signal` (text or null): the name of its signal
-- `color` (text or null): a colour code, as RD or GNYE
+- `color` (text or null): its colour as a code: BK black, WH white, GY grey, PK pink, RD red, OG orange, YE yellow, GN green, TQ turquoise, BU blue, VT violet, BN brown, OL olive, LB light blue, BG beige, IV ivory, SL slate, CU copper, SN tin, SR silver, GD gold. Two with a stroke between them where it has a stripe, as GN/YE. A hex colour, as #ff8000, is taken too
 - `awg` (number or null): its size as AWG, from 0 to 50. A wire has one size: this takes mm2 away
 - `mm2` (number or null): its size as a cross-section in mm², in place of awg, which this takes away
 - `od_mm` (number or null, more than 0): its diameter over the insulation in mm, measured or from its data sheet. With the size it decides which terminal fits
@@ -1516,9 +1641,10 @@ Changes the same thing of several wires, in one step, and leaves the rest of eac
   - `pin` (text): those on this pin, as J1.3
   - `segment` (text): those that run through this segment, as S1
   - `signal` (text): those with exactly this signal
+  - `net` (text): those on this net, which is all that is electrically joined: its name, as GND, or a pin on it, as J1.3. Only wires.find works that out: ask it, and give the ids to the other
   - `has_none` (list of `"size"`, `"awg"`, `"mm2"`, `"od_mm"`, `"color"`, `"signal"`, `"cable"`, `"via"`, `"extra_mm"`, `"part"`): those where none of these is given; size is awg and mm2 together
 - `signal` (text or null): the name of its signal
-- `color` (text or null): a colour code, as RD or GNYE
+- `color` (text or null): its colour as a code: BK black, WH white, GY grey, PK pink, RD red, OG orange, YE yellow, GN green, TQ turquoise, BU blue, VT violet, BN brown, OL olive, LB light blue, BG beige, IV ivory, SL slate, CU copper, SN tin, SR silver, GD gold. Two with a stroke between them where it has a stripe, as GN/YE. A hex colour, as #ff8000, is taken too
 - `awg` (number or null): its size as AWG, from 0 to 50. A wire has one size: this takes mm2 away
 - `mm2` (number or null): its size as a cross-section in mm², in place of awg, which this takes away
 - `od_mm` (number or null, more than 0): its diameter over the insulation in mm, measured or from its data sheet. With the size it decides which terminal fits
@@ -1530,7 +1656,7 @@ Changes the same thing of several wires, in one step, and leaves the rest of eac
 
 Find wires: kind `engine`.
 
-Lists the wires that something is true of, by their ids in value.wires, for wires.set and other commands that take ids. It knows the way of every wire, by its length. Changes nothing.
+Lists the wires that something is true of, by their ids in value.wires, for wires.set and other commands that take ids. It knows the way of every wire, by its length, and the nets. Changes nothing.
 
 - `where` (object, needed): which wires: those that all of these are true of
   - `all` (`true`): true for every wire of the design
@@ -1539,4 +1665,5 @@ Lists the wires that something is true of, by their ids in value.wires, for wire
   - `pin` (text): those on this pin, as J1.3
   - `segment` (text): those that run through this segment, as S1
   - `signal` (text): those with exactly this signal
+  - `net` (text): those on this net, which is all that is electrically joined: its name, as GND, or a pin on it, as J1.3. Only wires.find works that out: ask it, and give the ids to the other
   - `has_none` (list of `"size"`, `"awg"`, `"mm2"`, `"od_mm"`, `"color"`, `"signal"`, `"cable"`, `"via"`, `"extra_mm"`, `"part"`): those where none of these is given; size is awg and mm2 together

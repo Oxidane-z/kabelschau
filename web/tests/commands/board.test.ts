@@ -64,6 +64,8 @@ describe('a harness between boards', () => {
     const { value: { wires: [w], sizes } } = await run('board.propose', { boards: pcb, a: ends[0], b: ends[1] })
     const r = await run('board.harness', { boards: pcb, ends, awg: sizes[0], wires: [{ from: w.from, to: w.to, color: 'VT', awg: sizes.at(-1) }] })
     expect(r.doc!.wires).toMatchObject([{ color: 'VT', awg: sizes.at(-1) }])
+    // what was proposed can be given back as it is
+    expect((await run('board.harness', { boards: pcb, ends, wires: [{ ...w, color: 'VT' }] })).doc!.wires).toMatchObject([{ color: 'VT' }])
     expect(await run('board.harness', { boards: pcb, ends, wires: [{ from: '99', to: w.to }] })).toMatchObject({ code: 'not-found', where: 'wires[0].from' })
     expect(await run('board.harness', { boards: pcb, ends, wires: [w, w].map(({ from, to }) => ({ from, to })) })).toMatchObject({ code: 'pin-taken', where: 'wires[1]' })
     expect(await run('board.harness', { boards: pcb, ends, awg: 4 })).toMatchObject({ code: 'unfit-gauge', details: { sizes } })

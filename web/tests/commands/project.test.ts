@@ -6,6 +6,7 @@ import { fromYaml, toYaml } from '../../src/files'
 import { emptyDoc } from '../../src/model/types'
 import { type Project, addDoc, commitDoc, projectOf } from '../../src/project'
 import { commandEngine, text } from './engine'
+import { harness } from './help'
 
 let engine: Engine, p: Project
 const cable = fromYaml(text('tests/fixtures/editor/finished-cable.yaml')), joints = fromYaml(text('tests/fixtures/editor/joints.yaml'))
@@ -45,6 +46,23 @@ describe('the list of harnesses', () => {
     expect(await run('project.redo', {}, { released: 'A' })).toMatchObject({ code: 'released' })
     expect((await run('project.redo')).value.name).toBe('Changed')
     expect(await run('project.redo')).toMatchObject({ code: 'nothing-to-redo' })
+  })
+  it('says what a step back or on made different, and no more than that', async () => {
+    const edit = async (id: string, args: object) => { const r = await execute({ doc: p.hists[p.current].doc }, id, args); if (!r.ok) throw new Error(r.message); p = commitDoc(p, r.doc!) }
+    p = projectOf([['a', harness()]])
+    await edit('wire.set', { id: 'W1', signal: 'NEW' })
+    await edit('items.delete', { ids: [{ kind: 'segment', id: 'S3' }] })
+    await edit('connector.add', { pins: 2, at: { x: 50, y: 900 } })
+    await edit('design.set', { revision: 'B' })
+    const back = async () => { const { harness: _h, name: _n, ...what } = (await run('project.undo')).value; return what }, on = async () => { const { harness: _h, name: _n, ...what } = (await run('project.redo')).value; return what }
+    expect(await back()).toEqual({ other: ['meta'] })
+    const added = p.hists.a.doc.connectors.at(-1)!.id
+    expect(await back()).toEqual({ went: { connectors: [added] } })
+    expect((await back()).came).toMatchObject({ segments: ['S3'] })
+    expect(await back()).toEqual({ changed: { wires: ['W1'] } })
+    expect(await on()).toEqual({ changed: { wires: ['W1'] } })
+    expect((await on()).went).toMatchObject({ segments: ['S3'] })
+    expect(await on()).toEqual({ came: { connectors: [added] } })
   })
   it('refuses a harness that is not there, and all of it where there is only one design', async () => {
     const calls: [string, object][] = [['project.select', { id: 'z' }], ['project.rename', { id: 'z', name: 'n' }], ['project.duplicate', { id: 'z' }], ['project.move', { id: 'a', to: 'z' }], ['project.delete', { id: 'z' }]]
@@ -138,6 +156,8 @@ describe('a system split into its networks', () => {
     expect(rows[0]).toMatch(/^network,wire,/)
     expect(rows.slice(1).map((r: string) => r.split(',').slice(0, 2))).toEqual([['N1', 'W1'], ['N2', 'W1']])     // W2 comes inside a finished cable
     expect(await run('file.write-assembly-cut-list', {}, { doc, engine: fake({ formal: false, message: 'Not yet.' }) })).toMatchObject({ code: 'not-ready', message: expect.stringContaining('Not yet.') })
+    const wrong = { networks: [{ network: 'N1', name: 'The first', cuts: [], release: { formal: true, summary: '', message: '' } }, { network: 'N2', name: 'The second', cuts: [], release: { formal: false, summary: '1 to fix', message: 'Fix W1.' } }] }
+    expect((await run('file.write-assembly-cut-list', {}, { doc, engine: fake({ formal: false, message: 'Not yet.', ...wrong }) })).details).toEqual({ networks: [{ network: 'N2', name: 'The second', message: 'Fix W1.' }], missing: [] })
   })
   it('is refused where there is one network', async () => {
     expect(await run('project.split')).toMatchObject({ code: 'one-network' })
@@ -155,4 +175,23 @@ describe('a system split into its networks', () => {
 
 it('no command that moves between harnesses is one of several calls', async () => {
   for (const id of ['project.undo', 'project.new', 'file.read']) expect(await executeAll({ doc: cable, engine, project }, [{ id, args: id === 'file.read' ? { text: 'x' } : {} }]), id).toMatchObject({ code: 'not-in-batch' })
+})
+
+describe('the examples', () => {
+  it('open as a file does: in place of an empty harness, else beside the open one', async () => {
+    p = projectOf([['e', emptyDoc()]])
+    const demo = await run('project.example', { example: 'demo' })
+    expect(demo).toMatchObject({ ok: true, value: { harness: 'e' } })
+    expect([p.hists.e.doc.connectors.length, p.hists.e.past.length]).toEqual([7, 1])
+    const move = await run('project.example', { example: 'move-iiia' })
+    expect([p.order.length, p.current, p.hists[move.value.harness].doc.connectors.length]).toEqual([2, move.value.harness, 99])
+    expect(await run('project.example', { example: 'none' })).toMatchObject({ code: 'bad-arguments' })
+  }, 20_000)
+})
+it('the harness under a release that is looked at is opened again by its id', async () => {
+  const before = p.opened ?? 0
+  await run('project.select', { id: 'a' }, { released: 'A' })
+  expect(p.opened).toBe(before + 1)                                                        // so that the editor puts the release away
+  await run('project.select', { id: 'a' })
+  expect(p.opened).toBe(before + 1)
 })

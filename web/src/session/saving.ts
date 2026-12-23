@@ -24,12 +24,11 @@ const zipped = (name: string, files: Parameters<typeof zip>[0]) => download(`${n
 /** Everything that is written to a file or printed. What may be made, and what is a draft, the engine says. */
 export function saving({ store, engine, notices: { say, attempt }, releases, released, dialog, close, earlier }: Uses) {
   const { doc } = store
-  /** The report of the design as it is now, or null once it was said why there is none. */
-  const checked = (what: string): Report | null => {
-    if (engine.error || engine.state === 'failed') return say(`The ${what} is unavailable. Check Problems for details.`), null
-    if (!engine.report || engine.stale) return say('Still checking the wiring. Try again when the check finishes.'), null
-    return engine.report
-  }
+  /** Why there is no report of the design as it is now, or ''. */
+  const unchecked = (what: string): string => engine.error || engine.state === 'failed' ? `The ${what} is unavailable. Check Problems for details.`
+    : !engine.report || engine.stale ? 'Still checking the wiring. Try again when the check finishes.' : ''
+  /** That report, or null once it was said why there is none. */
+  const checked = (what: string): Report | null => { const why = unchecked(what); return why ? (say(why), null) : engine.report }
   const started = (what: string): boolean => {
     if (engine.state !== 'ready') say(engine.state === 'failed' ? `${what} needs the checking engine, which could not start.` : 'The engine is still starting; try again in a moment.')
     return engine.state === 'ready'
@@ -60,7 +59,8 @@ export function saving({ store, engine, notices: { say, attempt }, releases, rel
     download(`${slug(sum.name)}-assembly.csv`, csvText(['network', ...cols], rows), 'text/csv')
   }
 
-  const askPackage = () => { if (checked('package')) dialog({ kind: 'package' }) }
+  /** Opens the dialog of the package, or answers why not. */
+  const askPackage = (): string | void => unchecked('package') || dialog({ kind: 'package' })
   /** The whole package as one file, or why there is none. */
   const makeIt = async (options: PackageOptions, previous: File | null): Promise<string> => {
     let why = ''

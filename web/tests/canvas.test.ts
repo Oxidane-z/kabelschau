@@ -5,6 +5,9 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import * as D from '../src/doc'
 import type { View } from '../src/Canvas'
 import { mono, sans } from '../src/canvas/cut'
+import { TABLE } from '../src/commands/table'
+import { same } from '../src/project'
+import { type Run, runner } from '../src/session/run'
 import { load } from '../src/yamlRead'
 import { type FakeElement, fire, openPage } from './dom'
 import { type TestEngine, startEngine } from './engine'
@@ -13,7 +16,7 @@ interface State { doc: D.Doc; report: D.Report | null; sel: D.Sel; multi: string
 let engine: TestEngine
 let open: (doc: D.Doc, more?: Partial<State>) => ReturnType<typeof stage>
 let stage: (doc: D.Doc, more: Partial<State>) => {
-  now: State; said: string[]; el: FakeElement
+  now: State; said: string[]; el: FakeElement; /** the commands given, and how many steps of undo there are */ asked: [string, unknown][]; steps: () => number
   put: (more: Partial<State>) => void
   send: (type: string, on: string | null, x?: number, y?: number, more?: object) => void
   drag: (from: string | null, to: [number, number], onto?: string | null, more?: object) => void
@@ -26,14 +29,18 @@ beforeAll(async () => {
   const { createRoot } = await import('react-dom/client')
   const { Canvas } = await import('../src/Canvas')
   stage = (doc, more) => {
-    const el = document.createElement('div') as unknown as FakeElement, said: string[] = []
+    const el = document.createElement('div') as unknown as FakeElement, said: string[] = [], asked: [string, unknown][] = []
     document.body.appendChild(el as unknown as Node)
     const root = createRoot(el as unknown as Element), no = () => {}
     const now: State = { doc, report: engine.report(doc), sel: null, multi: [], view: { tx: 0, ty: 0, k: 1 }, tool: 'select', ...more }
+    // the store, as far as the canvas has to do with it: each new design is one step
+    let steps = 0
+    const store = { now: () => now.doc, ticket: () => ({ harness: 'h1', rev: steps, opened: 0, doc: now.doc }), commitAt: () => false,
+      commit: (change: D.Doc | ((d: D.Doc) => D.Doc)) => { const doc = typeof change === 'function' ? change(now.doc) : change; if (!same(doc, now.doc)) { steps++; put({ doc, report: engine.report(doc) }) } } }
+    const does = runner(store, { say: m => said.push(m), select: sel => put({ sel, multi: [] }) }), run = ((id: never, args: never) => { asked.push([id, args]); return does(id, args) }) as Run
     const draw = () => act(() => root.render(createElement(Canvas, {
-      loading: false, panKey: false, showPins: false, ...now, onMenu: no, onOpen: no, checkpoint: no, say: m => said.push(m),
+      loading: false, panKey: false, showPins: false, ...now, onMenu: no, onOpen: no, run, say: m => said.push(m),
       setSel: sel => put({ sel, multi: [] }), setMulti: multi => put({ multi, sel: null }), setView: view => put({ view }),
-      commit: doc => put({ doc, report: engine.report(doc) }), live: doc => put({ doc }),
     })))
     // what a listener asks for is drawn once it is done, as React does
     let waiting: Partial<State> | null = null, busy = false
@@ -49,7 +56,7 @@ beforeAll(async () => {
     }
     draw()
     return {
-      now, said, el, put, send,
+      now, said, el, asked, steps: () => steps, put, send,
       drag: (from, [x, y], onto = null, more = {}) => {
         send('pointerdown', from, 100, 100, more)
         send('pointermove', onto, (100 + x) / 2, (100 + y) / 2, more)
@@ -153,7 +160,7 @@ describe('the pointer', () => {
     expect(s.now.sel).toEqual({ kind: 'wire', id: s.now.doc.wires.at(-1)!.id })
     s.drag(pin(a), [200, 200], pin(b))
     expect(s.now.doc.wires.length).toBe(had + 1)
-    expect(s.said).toContain('Those two ends are already joined by a wire.')
+    expect(s.said).toContain(`Those two ends are already joined, by wire ${s.now.doc.wires.at(-1)!.id}.`)
   })
   it('leaves a wire let go on open canvas loose there', () => {
     const doc = demo(), a = `${doc.connectors[0].id}.${D.pinsOf(doc, doc.connectors[0])[0]}`, s = open(doc)
@@ -178,6 +185,76 @@ describe('the pointer', () => {
     const { tx, ty, k } = s.now.view
     expect(k).toBeCloseTo(1.1)
     expect([(230 - tx) / k, (180 - ty) / k].map(Math.round)).toEqual([200, 200])
+  })
+})
+
+// While something is dragged only the drawing shows it where it would be, as the command would put it. The design
+// is changed when it is let go: by that command, once.
+describe('a drag', () => {
+  /** The demo with a fold in a run and a label on it; and one with so many runs that only outlines move with the pointer. */
+  const small = () => { const d = demo(), s = d.topology.segments[0].id; return D.addLabel(D.setFold(d, s), s)[0] }
+  const large = () => { const d = small(); return { ...d, topology: { ...d.topology, nodes: [...d.topology.nodes, { id: 'X1', pos: [2000, 2000] as D.Pos }, { id: 'X2', pos: [2400, 2000] as D.Pos }],
+    segments: [...d.topology.segments, ...Array.from({ length: 30 }, (_, i) => ({ id: `SX${i}`, between: ['X1', 'X2'] as [string, string], length_mm: 100 + i }))] } } }
+  const on = (d: D.Doc) => ({ run: d.topology.segments[0].id, label: d.labels!.at(-1)!.id, a: d.connectors[0].id, b: d.connectors[1].id })
+  const DRAGS: [string, (d: D.Doc) => string, string, ((d: D.Doc) => string[])?][] = [
+    ['a part', d => conn(on(d).a), 'items.move'],
+    ['parts picked together', d => conn(on(d).a), 'items.move', d => [on(d).a, on(d).b]],
+    ['a fold', d => `[data-fold="${on(d).run}"]`, 'segment.fold'],
+    ['a label', d => `[data-label="${on(d).label}"]`, 'label.set'],
+  ]
+  const all = [['few runs', small], ['many runs', large]].flatMap(([size, make]) => DRAGS.map(([what, ...rest]) => [`${what}, ${size}`, make, ...rest] as [string, () => D.Doc, ...typeof rest]))
+  /** What is drawn of the harness: with many runs the outlines, else all of it. */
+  const drawn = (s: ReturnType<typeof open>) => s.el.querySelector('svg.canvas').html
+
+  it.each(all)('of %s is one command and one step, on what it was let go at', (_, make, from, command, multi) => {
+    const doc = make(), s = open(doc, multi ? { multi: multi(doc) } : {})
+    s.send('pointerdown', from(doc), 100, 100)
+    const rest = drawn(s)
+    s.send('pointermove', null, 130, 140); s.send('pointermove', null, 180, 170)
+    expect(drawn(s), 'it is seen to move').not.toBe(rest)
+    expect(s.now.doc, 'and is not in the design yet').toBe(doc)
+    s.send('pointerup', null, 180, 170)
+    expect(s.asked.map(a => a[0])).toEqual([command])
+    expect(s.steps()).toBe(1)
+    const r = TABLE[command as 'items.move'].run({ doc }, s.asked[0][1] as never)
+    expect(r.ok && r.doc).toEqual(s.now.doc)
+    expect(s.now.doc).not.toEqual(doc)
+  })
+  it.each(all)('of %s given up leaves nothing', (_, make, from, _command, multi) => {
+    const doc = make(), s = open(doc, multi ? { multi: multi(doc) } : {})
+    s.send('pointerdown', from(doc), 100, 100)
+    const rest = drawn(s)
+    s.send('pointermove', null, 180, 170)
+    s.send('pointercancel', null, 180, 170)
+    expect(drawn(s)).toBe(rest.replace(/<path[^>]*stroke="var\(--accent\)"[^>]*>(<\/path>)?/, ''))
+    s.send('pointermove', null, 300, 300); s.send('pointerup', null, 300, 300)
+    expect([s.now.doc === doc, s.steps(), s.asked]).toEqual([true, 0, []])
+  })
+  it('that comes back to where it began is no step, and says nothing', () => {
+    const doc = small(), s = open(doc)
+    s.send('pointerdown', conn(on(doc).a), 100, 100); s.send('pointermove', null, 180, 170); s.send('pointermove', null, 100, 100); s.send('pointerup', null, 100, 100)
+    expect([s.steps(), s.said]).toEqual([0, []])
+  })
+  it('of a label says how far along it is', () => {
+    const doc = small(), s = open(doc), tag = () => s.el.querySelector(`[data-label="${on(doc).label}"] .tag`).textContent as string, text = tag()
+    s.send('pointerdown', `[data-label="${on(doc).label}"]`, 100, 100); s.send('pointermove', null, 180, 170)
+    expect(tag()).toMatch(/ · \d+ mm$/)
+    const mm = Number(/(\d+) mm$/.exec(tag())![1])
+    s.send('pointerup', null, 180, 170)
+    expect([tag(), s.now.doc.labels!.at(-1)!.at_mm]).toEqual([text, mm])
+  })
+  it('goes on over what a program changes meanwhile, and another harness ends it', () => {
+    const doc = small(), { a } = on(doc), s = open(doc, { harness: 'h1' }), at = (d: D.Doc) => d.connectors.find(c => c.id === a)!.pos!
+    s.send('pointerdown', conn(a), 100, 100); s.send('pointermove', null, 130, 120)
+    s.put({ doc: D.patchWire(doc, doc.wires[0].id, { signal: 'NEW' }) })
+    s.send('pointermove', null, 140, 120); s.send('pointerup', null, 140, 120)
+    expect(s.now.doc.wires[0].signal).toBe('NEW')
+    expect(at(s.now.doc)).toEqual([at(doc)[0] + 40, at(doc)[1] + 20])
+    s.send('pointerdown', conn(a), 100, 100); s.send('pointermove', null, 130, 120)
+    const other = small()
+    s.put({ harness: 'h2', doc: other })
+    s.send('pointermove', null, 150, 120); s.send('pointerup', null, 150, 120)
+    expect(s.now.doc).toBe(other)
   })
 })
 

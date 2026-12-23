@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { emptyDoc } from '../src/model/types'
 import type { Doc, Style } from '../src/model/types'
+import { commitDoc, projectOf, renewModels, undoDoc } from '../src/project'
 import { BUILTIN, refreshBuiltins } from '../src/shelf'
 
 const { url: _, iso: __, ...model } = BUILTIN.find(b => b.url && b.terminals && b.pincount === 4)!
@@ -29,4 +30,15 @@ it('has nothing to do for one that has a picture, for a model of your own, and w
 it('still brings a model up to date whose pins were moved in the library', async () => {
   const old = { ...model, image: 'data:old', pin_at: { 1: { x: 0.01, y: 0.01 } } } as Style
   expect((await refreshBuiltins(design(old)))!.styles[0]).toMatchObject({ image: 'data:image/png;base64,AA', pin_at: model.pin_at })
+})
+it('is no step to undo, and no step back or on leads to the old copy', () => {
+  const old = { ...model, id: 'm' } as Style, now = { ...old, image: 'data:now' }, other = { id: 'own', pincount: 2 } as Style
+  let p = projectOf([['a', design()], ['b', design(old)]], 'a')
+  p = commitDoc(p, design(old, other)); p = commitDoc(p, { ...design(old, other), name: 'Later' }); p = undoDoc(p)
+  const next = renewModels(p, new Map([[old, now]])), { past, doc, future } = next.hists.a
+  expect([past.map(d => d.styles), doc.styles, future.map(d => d.styles)]).toEqual([[[]], [now, other], [[now, other]]])
+  expect([past.length, future.length]).toEqual([p.hists.a.past.length, p.hists.a.future.length])
+  expect([past[0], doc.styles[1]].map((x, i) => x === [p.hists.a.past[0], other][i])).toEqual([true, true])      // what has none of them is the same object
+  expect(next.hists.b).toBe(p.hists.b)
+  expect(renewModels(next, new Map([[old, now]]))).toBe(next)
 })

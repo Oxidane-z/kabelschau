@@ -1,18 +1,20 @@
 import { useState } from 'react'
-import { joinLooseParts } from '../model/edit'
+import { wiring } from '../commands/connector'
 import { pinCount } from '../model/geometry'
-import { type Rewiring, mappingOf, mappingsFor, rewire, wiresBetween } from '../model/rewire'
+import { mappingOf, mappingsFor, wiresBetween } from '../model/rewire'
 import type { Doc, Wire } from '../model/types'
-import { plural } from './common'
+import type { Run } from '../session/run'
+
+type Plan = ReturnType<typeof wiring>
 
 /** Wire a whole connector to another in one go, with a standard pin mapping. Changing a wiring
  *  that is there already is shown first, and made only when applied. */
-export function MapTo({ doc, from, commit, say }: { doc: Doc; from: string; commit: (d: Doc) => void; say: (m: string) => void }) {
+export function MapTo({ doc, from, run }: { doc: Doc; from: string; run: Run }) {
   const others = doc.connectors.filter(c => c.id !== from)
   const [to, setTo] = useState('')
   const [picked, setMode] = useState<string | null>(null)
   // a rewiring waiting to be applied: only while the design, the two connectors and the mapping are as they were
-  const [review, setReview] = useState<{ base: Doc; from: string; to: string; key: string; plan: Rewiring } | null>(null)
+  const [review, setReview] = useState<{ base: Doc; from: string; to: string; key: string; plan: Plan } | null>(null)
   const target = others.some(c => c.id === to) ? to : others[0]?.id ?? ''
   if (!others.length) return null
   const a = doc.connectors.find(c => c.id === from)!, b = doc.connectors.find(c => c.id === target)!
@@ -23,15 +25,11 @@ export function MapTo({ doc, from, commit, say }: { doc: Doc; from: string; comm
   const mode = modes.find(m => m.key === (picked ?? now)) ?? modes[0]
   const name = mode.name
   const shown = review && review.base === doc && review.from === from && review.to === target && review.key === mode.key ? review.plan : null
-  const done = (plan: Rewiring) => {
-    commit(plan.doc)
+  /** With what it takes away once that was shown, and else only where it takes nothing. */
+  const make = (seen: boolean) => {
+    if (!run('connector.connect', { from, to: target, mapping: mode.key, ...(seen && { accept_loss: true }) }).ok) return
     setReview(null)
     setMode(null)
-    const { moved, added, removed } = plan
-    say(plan.kind === 'add' ? `Added ${plural(added.length, 'wire')} to ${target}.`
-      : plan.kind === 'remap' ? `${from} to ${target} is now wired ${name}: ${plural(moved.length, 'wire end')} moved at ${target}.`
-      : `${from} to ${target} is now wired ${name}: ${[moved.length && `${plural(moved.length, 'wire end')} moved`,
-          added.length && `${plural(added.length, 'wire')} added`, removed.length && `${plural(removed.length, 'wire')} taken away`].filter(Boolean).join(', ')}.`)
   }
   return (
     <>
@@ -46,23 +44,23 @@ export function MapTo({ doc, from, commit, say }: { doc: Doc; from: string; comm
         </select></label>
       <div className="row">
         <button disabled={now === mode.key || !!shown} onClick={() => {
-          const plan = rewire(joinLooseParts(doc, from, target), from, target, mode)
-          if (plan.kind === 'add' && !plan.doubts.length) done(plan)
+          const plan = wiring(doc, from, target, mode)
+          if (plan.kind === 'add' && !plan.doubts.length) make(false)
           else setReview({ base: doc, from, to: target, key: mode.key, plan })
         }}>{now === mode.key ? `Wired ${name}` : had ? `Rewire ${name}` : `Add ${n} wire${n > 1 ? 's' : ''}`}</button>
       </div>
-      {shown ? <RewirePreview plan={shown} from={from} to={target} onApply={() => done(shown)} onCancel={() => setReview(null)} />
+      {shown ? <RewirePreview plan={shown} from={from} to={target} onApply={() => make(true)} onCancel={() => setReview(null)} />
         : had > 0 && now !== mode.key && <p className="muted">Shows what changes before it is made. Where only the pins at {target} change, each wire keeps its id, cable, route, terminals and labels.</p>}
     </>
   )
 }
 
 /** What a rewiring will do, to read before it is made. */
-function RewirePreview({ plan, from, to, onApply, onCancel }: { plan: Rewiring; from: string; to: string; onApply: () => void; onCancel: () => void }) {
+function RewirePreview({ plan, from, to, onApply, onCancel }: { plan: Plan; from: string; to: string; onApply: () => void; onCancel: () => void }) {
   const ends = (w: Wire) => `${w.id}: ${w.from} → ${w.to}${w.cable ? ` (cable ${w.cable})` : ''}`
   const lists: [string, string[]][] = [
     ['Moved', [...plan.moved.map(m => `${m.wire}: ${m.was} → ${m.now}`), ...plan.shields.map(s => `shield ${s.shield}: ${s.was} → ${s.now}`)]],
-    ['Added', plan.added.map(ends)],
+    ['Added', [...(plan.segment ? [`segment ${plan.segment}`] : []), ...plan.added.map(ends)]],
     ['Taken away', plan.removed.map(ends)],
     ['Changed', plan.changed.map(c => `${c.wire} ${c.field}: ${c.was ?? 'none'} → ${c.now ?? 'none'}`)],
     ['Also taken away', [...plan.gone.splices.map(s => `splice ${s}`), ...plan.gone.cables.map(c => `cable ${c}`), ...plan.gone.labels.map(l => `label ${l}`)]],

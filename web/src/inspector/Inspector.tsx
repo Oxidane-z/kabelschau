@@ -19,7 +19,7 @@ const PANELS: Record<NonNullable<Sel>['kind'], (p: Shown) => React.ReactNode> = 
 /** What is selected, and what can be changed about it: one file here for each kind of selection. */
 export function Inspector({ sel, many, rows, ...shown }: Common & {
   sel: Sel; /** several things, selected together */ many: Together; /** the list wires are being picked from, one or several */ rows: string[]
-  report: Report | null; say: (m: string) => void
+  report: Report | null
 }) {
   if (countOf(many) > 1 || rows.length) return <MultiPanel many={many} rows={rows} {...shown} />
   if (!sel) return <OverviewPanel {...shown} />

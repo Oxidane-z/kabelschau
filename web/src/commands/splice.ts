@@ -114,7 +114,7 @@ const solder: Command<{ connectors: string[]; accept_loss?: boolean }, { convert
       return done(doc, normalize(r.document), { value: { converted: r.converted }, select: null,
         notes: [`${chosen.length === 1 ? `${chosen[0]} is a soldered wire end now` : `${count(chosen.length, 'connector')} are soldered wire ends now`}, and no longer in the bill of materials.`, ...says] })
     }
-    return wrong ? refuse(wrong.code, says.join(' '), wrong.where) : refuse('would-lose', `${says.join(' ')} Call it with accept_loss: true to do it.`, 'accept_loss')
+    return wrong ? refuse(wrong.code, says.join(' '), wrong.where) : refuse('would-lose', `${says.join(' ')} Call it with accept_loss: true to do it.`, 'accept_loss', { lapses: says })
   },
 }
 

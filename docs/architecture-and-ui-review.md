@@ -106,8 +106,9 @@ Rules:
 - Commands that wait for the engine use the store's `ticket` and `commitAt`, so a late reply is
   refused if the design changed.
 - A released revision stays read-only for commands too: same refusal, `code: 'released'`.
-- Dragging keeps `checkpoint` and `live` for the frames in between, and uses the same pure function
-  as the command.
+- A drag changes nothing in the design until it ends. What is shown meanwhile is what the command would
+  make of it (`wouldBe` in `session/run.ts`), and the end of the drag is one call of that command. So a
+  drag that is given up leaves nothing.
 - **`person: true`**: confirming a finding, recording a review and releasing a revision are statements
   signed by a person. They are in the catalogue, but every caller that is not the interface gets
   `code: 'needs-person'`: through `window.kabelschau`, in Node, and inside `executeAll`. A caller cannot
@@ -522,6 +523,21 @@ keeps decision 2 true in the future.
    where it got stuck; that is the list of what is wrong with the command descriptions.
 3. What this review did not cover: touch, the Altium wizard, the look of exported drawings, the review
    and release flow.
+
+**Done, 2026-12-23.**
+
+- *As a person:* from two KiCad boards to a harness with no open problem in seven steps: choose the files, Plan a harness,
+  length, gauge, insulation diameter, Colour the wires, Create harness. The pairs of pins were right as proposed, also
+  where the two boards have SDA and SCL the other way round. The manufacturing package is two clicks more. At `26cb204`
+  the same way ended with 9 problems, as the dialog asked for neither gauge nor colour.
+- *As an AI:* 184 calls, 27 of them refused, and the harness was made with its remaining problems explained. It found one
+  fault in the checks (two supplies of one voltage were called verified) and one in the page (a deleted wire stayed
+  selected), both put right. The rest was descriptions that said too little, now completed: what a refusal lacks, what an
+  undo took back, how a wire is selected, which nets no rule can judge.
+- *Dragging and typing* in MOVE-IIIa, in the development build and without painting: 2.5 ms for each move of a drag, 0.3 s
+  when it is let go, 1 ms for each letter.
+- *Not covered:* touch, a real screen reader, and the Altium way through the dialogs by hand. The trial as an AI was not
+  repeated after the descriptions were completed.
 
 ## 10. After this, not part of it
 

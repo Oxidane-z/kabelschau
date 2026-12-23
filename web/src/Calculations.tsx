@@ -1,61 +1,18 @@
 import { Fragment, useState } from 'react'
-import { type Doc, type Report, type Sel, type Wire, matedPins, patchCable, patchWire, pinKey } from './doc'
-import { type Figures, type Load, type Need, FIGURES, addLoad, coreOf, patchLoad, removeLoad, shareFigures, sizeOf } from './calc'
+import type { Doc, Report, Sel } from './doc'
+import type { Load, Need } from './calc'
 import { useRows } from './dock/rows'
 import { Field } from './Field'
 import { legOf } from './ids'
 import { num } from './inspector/common'
-import { looseEnd } from './loose'
-import { sets } from './needs'
-import type { Change } from './project'
+import { wiredPins } from './model/edit'
+import type { Run } from './session/run'
 
-// The inputs of the harness calculations, and the tab that shows what the engine makes of them. A value
-// it cannot work out is "unknown", with what is missing beside it; an estimate says it is one.
+// The tab that shows what the engine makes of the harness calculations. A value it cannot work out is
+// "unknown", with what is missing beside it; an estimate says it is one. What it reads of a wire or a cable
+// is given in the inspector (inspector/Figures.tsx).
 
-const LABEL: Record<typeof FIGURES[number], string> = { ohm_per_m: 'Ω per m', g_per_m: 'g per m', od_mm: 'Outer ⌀ (mm)', min_bend_mm: 'Min. bend (mm)' }
 export const shown = (v: number | null | undefined, unit: string) => v == null ? 'unknown' : `${Number(v.toPrecision(6))} ${unit}`
-
-function FigureFields({ kind, id, it, keys, hint, set }: { kind: 'wire' | 'cable'; id: string; it: Figures; keys: readonly (typeof FIGURES[number])[]
-  hint?: string; set: (p: Partial<Figures>) => void }) {
-  return <div role="group" aria-label={`Figures of ${kind} ${id}`}>{keys.map(k =>
-    <Field key={k} sets={sets(kind, id, k)} label={LABEL[k]} type="number" value={it[k]} placeholder={k === 'ohm_per_m' && hint ? hint : 'not given'} onCommit={v => set({ [k]: num(v) })} />)}</div>
-}
-
-/** What a wire's datasheet says, for the calculations. A core of a cable has only its resistance. */
-export function WireFigures({ doc, w, commit, say }: { doc: Doc; w: Wire; commit: (d: Change) => void; say: (m: string) => void }) {
-  const cable = coreOf(doc, w), [shared, n] = shareFigures(doc, w.id), size = sizeOf(w)
-  // a core's own mass or bend, from a file, is shown so that it can be read and taken away
-  const keys = cable ? FIGURES.filter(k => k === 'ohm_per_m' || (k === 'od_mm' && w.core !== 's') || w[k] != null) : FIGURES
-  return <>
-    <h4>For calculations</h4>
-    <FigureFields kind="wire" id={w.id} it={w} keys={keys} hint={cable?.ohm_per_m != null && String(w.core) !== 's' ? `${cable.ohm_per_m}, of the cable` : undefined}
-                  set={p => commit(d => patchWire(d, w.id, p))} />
-    <p className="muted">{cable ? `Its mass and least bend radius are those of cable ${cable.id}, below. The diameter is that of this core, over its own insulation: whether a terminal takes it is judged by it.`
-      : 'From the datasheet. Whether a terminal takes the wire is judged by its diameter. Left empty, a diameter or bend radius is estimated for the bundle and says so; a resistance or a mass is unknown.'}</p>
-    {n > 0 && <div className="row"><button onClick={() => { commit(shared); say(`Gave ${n} more ${size || 'unsized'} wire${n > 1 ? 's' : ''} these figures, where they had none.`) }}>
-      Give the other {size || 'unsized'} wires these ({n})</button></div>}
-  </>
-}
-
-export function CableFigures({ doc, id, commit }: { doc: Doc; id: string; commit: (d: Change) => void }) {
-  return <>
-    <FigureFields kind="cable" id={id} it={doc.cables?.find(c => c.id === id) ?? {}} keys={FIGURES} set={p => commit(d => patchCable(d, id, p))} />
-    <p className="muted">Ω per m is of each core (not the shield); the others are of the whole cable, and are counted once.</p>
-  </>
-}
-
-/** Where a current can come in or go out: the pins with a wire, or mated pin to pin, and the loose ends,
- *  as of a wire soldered to a cell. */
-function wiredPins(doc: Doc): { key: string; signal: string }[] {
-  const found = new Map<string, string>()
-  for (const w of doc.wires) for (const end of [w.from, w.to]) {
-    if (!end.includes('.') && !looseEnd(doc, end)) continue
-    const k = pinKey(doc, end)
-    found.set(k, found.get(k) || w.signal || '')
-  }
-  for (const k of matedPins(doc).keys()) if (!found.has(k)) found.set(k, '')
-  return [...found].map(([key, signal]) => ({ key, signal })).sort((a, b) => a.key.localeCompare(b.key, undefined, { numeric: true }))
-}
 
 function PinPick({ label, value, pins, set }: { label: string; value: string; pins: { key: string; signal: string }[]; set: (v: string) => void }) {
   return <label className="field"><span>{label}</span>
@@ -68,7 +25,7 @@ function PinPick({ label, value, pins, set }: { label: string; value: string; pi
 
 const PLACES = [['supply', 0, 'Supply from'], ['supply', 1, 'to the load'], ['return', 0, 'Return from'], ['return', 1, 'to the source']] as const
 
-function NewLoad({ doc, commit }: { doc: Doc; commit: (d: Change) => void }) {
+function NewLoad({ doc, run }: { doc: Doc; run: Run }) {
   const [at, setAt] = useState(['', '', '', '']), [amps, setAmps] = useState('')
   const pins = wiredPins(doc)
   if (!pins.length) return <p className="muted pad">Add wires first: a load is a current that goes out by one and comes back by another.</p>
@@ -76,8 +33,7 @@ function NewLoad({ doc, commit }: { doc: Doc; commit: (d: Change) => void }) {
   return <form className="calc-inputs" aria-label="New load" onSubmit={e => {
     e.preventDefault()
     if (chosen.some(p => !p)) return
-    commit(addLoad(doc, { supply: chosen.slice(0, 2), return: chosen.slice(2), amps: num(amps) })[0])
-    setAt(['', '', '', '']); setAmps('')
+    if (run('load.add', { supply: chosen.slice(0, 2), return: chosen.slice(2), amps: num(amps) ?? null }).ok) { setAt(['', '', '', '']); setAmps('') }
   }}>
     <b>New load</b>
     {PLACES.map(([, , label], i) => <PinPick key={label} label={label} value={chosen[i]} pins={pins} set={v => setAt(chosen.map((p, k) => k === i ? v : p))} />)}
@@ -95,17 +51,26 @@ const Assumes = ({ of, items }: { of: string; items: string[] }) => items.length
 const Values = ({ of, rows }: { of: string; rows: [string, string][] }) =>
   <dl className="calc-values" aria-label={`Results of ${of}`}>{rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd className={v.startsWith('unknown') ? 'warn' : ''}>{v}</dd></div>)}</dl>
 
-function LoadCard({ doc, load, report, commit, setSel }: { doc: Doc; load: Load; report: Report; commit: (d: Change) => void; setSel: (s: Sel) => void }) {
+type Leg = 'supply' | 'return'
+function LoadCard({ doc, load, report, run, setSel }: { doc: Doc; load: Load; report: Report; run: Run; setSel: (s: Sel) => void }) {
   const row = report.calculations?.loads.find(r => r.id === load.id), pins = wiredPins(doc), tr = useRows(row?.wires.length ?? 0)
-  const put = (leg: 'supply' | 'return', i: number, v: string) => { const ends = [...legOf(load, leg)]; ends[i] = v; commit(patchLoad(doc, load.id, { [leg]: ends })) }
+  // a leg is given whole: until it has two different pins it waits here, for as long as the design's own is what it was
+  const [half, setHalf] = useState<{ [L in Leg]?: { of: string; ends: string[] } }>({})
+  const waits = (leg: Leg) => half[leg]?.of === String(legOf(load, leg)) ? half[leg]!.ends : undefined
+  const put = (leg: Leg, i: number, v: string) => {
+    const now = waits(leg) ?? legOf(load, leg), ends = [0, 1].map(k => (k === i ? v : now[k] ?? '')), whole = ends.every(Boolean) && ends[0] !== ends[1]
+    setHalf({ ...half, [leg]: whole ? undefined : { of: String(legOf(load, leg)), ends } })
+    if (whole) run('load.set', { id: load.id, [leg]: ends })
+  }
   return <section className="calc-load" aria-label={`Load ${load.id}`}>
     <div className="calc-inputs">
       <b>{load.id}</b>
-      <Field label="Name" value={load.name} onCommit={v => commit(d => patchLoad(d, load.id, { name: v }))} />
-      {PLACES.map(([leg, i, label]) => <PinPick key={label} label={label} value={legOf(load, leg)[i] ?? ''} pins={pins} set={v => put(leg, i, v)} />)}
-      <Field label="Current (A)" type="number" value={load.amps} placeholder="not given" onCommit={v => commit(d => patchLoad(d, load.id, { amps: num(v) }))} />
-      <Field label="Ω per contact" type="number" value={load.contact_ohm} placeholder="left out" onCommit={v => commit(d => patchLoad(d, load.id, { contact_ohm: num(v) }))} />
-      <button className="danger" onClick={() => commit(removeLoad(doc, load.id))}>Remove load {load.id}</button>
+      <Field label="Name" value={load.name} onCommit={name => run('load.set', { id: load.id, name })} />
+      {PLACES.map(([leg, i, label]) => <PinPick key={label} label={label} value={(waits(leg) ?? legOf(load, leg))[i] ?? ''} pins={pins} set={v => put(leg, i, v)} />)}
+      <Field label="Current (A)" type="number" value={load.amps} placeholder="not given" onCommit={v => run('load.set', { id: load.id, amps: num(v) ?? null })} />
+      <Field label="Ω per contact" type="number" value={load.contact_ohm} placeholder="left out" onCommit={v => run('load.set', { id: load.id, contact_ohm: num(v) ?? null })} />
+      <button className="danger" onClick={() => run('load.delete', { id: load.id })}>Remove load {load.id}</button>
+      {(['supply', 'return'] as const).filter(waits).map(leg => <p key={leg} className="doubt" role="alert">The {leg} needs two different pins. Until then {load.id} stays as it was.</p>)}
     </div>
     {!row ? <p className="muted">Not worked out: see Problems.</p> : <div>
       <Values of={load.id} rows={[['Loop resistance', shown(row.loop_ohm, 'Ω')], ['Voltage drop', shown(row.drop_v, 'V')], ['Loss', shown(row.loss_w, 'W')]]} />
@@ -122,15 +87,15 @@ function LoadCard({ doc, load, report, commit, setSel }: { doc: Doc; load: Load;
 
 const VERDICT = { pass: 'fits', 'too-tight': 'too tight', 'below-estimate': 'below the estimate: to confirm', '': '' }
 
-export function CalculationsTab({ doc, report, commit, setSel }: { doc: Doc; report: Report; commit: (d: Change) => void; setSel: (s: Sel) => void }) {
+export function CalculationsTab({ doc, report, run, setSel }: { doc: Doc; report: Report; run: Run; setSel: (s: Sel) => void }) {
   const c = report.calculations, runs = c?.bundles.filter(b => b.wires) ?? []
   const massRow = useRows(c?.mass.rows.length ?? 0), runRow = useRows(runs.length)
   if (!c) return <p className="muted pad">Checking…</p>
   const { mass } = c
   return <div className="calc">
     <h4>Loads: resistance, voltage drop and loss</h4>
-    {(doc.loads ?? []).map(l => <LoadCard key={l.id} doc={doc} load={l} report={report} commit={commit} setSel={setSel} />)}
-    <NewLoad doc={doc} commit={commit} />
+    {(doc.loads ?? []).map(l => <LoadCard key={l.id} doc={doc} load={l} report={report} run={run} setSel={setSel} />)}
+    <NewLoad doc={doc} run={run} />
     {mass.rows.length > 0 && <>
       <h4>Wire mass</h4>
       <Values of="wire mass" rows={[['Wires and cables', mass.complete ? shown(mass.total_g, 'g') : `unknown; ${shown(mass.known_g, 'g')} without what is missing`]]} />

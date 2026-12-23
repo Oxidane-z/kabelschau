@@ -1,7 +1,7 @@
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { WireFigures } from '../src/Calculations'
+import { WireFigures } from '../src/inspector/Figures'
 import { patchStyle, patchWire } from '../src/doc'
 import { Library, diameters } from '../src/Library'
 import { BUILTIN, catalogueTerminals, withCatalogueTerminals } from '../src/shelf'
@@ -33,7 +33,7 @@ describe('the insulation a terminal takes', () => {
   })
 
   it('is shown in the table of the model, an upper limit alone with no lower one', () => {
-    const page = renderToStaticMarkup(createElement(Library, { doc, commit: () => {}, onClose: () => {}, say: () => {}, mine: [], setMine: () => {} }))
+    const page = renderToStaticMarkup(createElement(Library, { doc, run: (() => {}) as never, onClose: () => {}, say: () => {}, mine: [], setMine: () => {} }))
     const values = (label: string) => [...page.matchAll(new RegExp(`<input[^>]*aria-label="${label}"[^>]*>`, 'g'))].map(m => / value="([^"]*)"/.exec(m[0])?.[1])
     expect(values('Thinnest insulation, mm')).toEqual(['0.8', ''])
     expect(values('Thickest insulation, mm')).toEqual(['1.1', '0.9'])
@@ -47,7 +47,7 @@ describe('the insulation a terminal takes', () => {
   })
 
   it('can be given for a core of a cable, over its own insulation, and not for the shield', () => {
-    const fields = (n: number) => renderToStaticMarkup(createElement(WireFigures, { doc, w: doc.wires[n], commit: () => {}, say: () => {} }))
+    const fields = (n: number) => renderToStaticMarkup(createElement(WireFigures, { doc, w: doc.wires[n], run: () => ({ ok: true }) }))
     expect(fields(0)).toContain('Outer ⌀')
     expect(fields(1)).not.toContain('Outer ⌀')
   })

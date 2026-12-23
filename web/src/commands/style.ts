@@ -82,7 +82,7 @@ const set: Edit<{ id: string } & Given> = {
 
 const names: Edit<{ id: string; pins: string[] | null }> = {
   id: 'style.pin_names', title: 'Name the pins of a model', kind: 'edit',
-  args: { type: 'object', required: ['id', 'pins'], additionalProperties: false, description: 'Names the pins of a model as its housing does, such as T, R, S. What is on a pin stays on its cavity: a wire on J1.1 is then on J1.T.',
+  args: { type: 'object', required: ['id', 'pins'], additionalProperties: false, description: 'Names the pins of a model as its housing does, such as T, R, S. What is on a pin stays on its cavity: J1.1 and J1.T are then the same pin.',
     properties: { id: MODEL, pins: { type: ['array', 'null'], items: { type: 'string' }, description: 'the names, pin 1 first; an empty one goes by its number. null for all by number' } } },
   run: ({ doc }, a) => {
     const none = missing(doc, 'model', a.id)
@@ -117,7 +117,7 @@ const take: Edit<{ catalogue?: string; style?: Style; keep_names?: boolean; acce
   run: ({ doc }, a) => {
     if ((a.catalogue === undefined) === (a.style === undefined)) return refuse('bad-arguments', 'Give either catalogue or style.', a.style === undefined ? 'catalogue' : 'style')
     if (a.catalogue !== undefined) {
-      const wanted = a.catalogue.trim().toLowerCase(), found = BUILTIN.filter(b => b.id === a.catalogue || String(b.part ?? '').toLowerCase() === wanted)
+      const wanted = a.catalogue.trim().toLowerCase(), found = BUILTIN.filter(b => b.id === a.catalogue || (wanted && String(b.part ?? '').toLowerCase() === wanted))
       if (!found.length) {
         const near = BUILTIN.filter(b => `${b.model} ${b.maker ?? ''} ${b.part ?? ''}`.toLowerCase().includes(wanted)).map(b => `${b.model} (${b.part ?? b.id})`)
         return refuse('not-found', `The catalogue has no ${a.catalogue}.${near.length ? ` It has ${some(near, 8)}.` : ''}`, a.catalogue)

@@ -475,8 +475,8 @@ A review is of exactly one design, one set of rules and the exceptions confirmed
 three is another, it is void: `review-void` (warning) says which, and it has to be reviewed again.
 
 - `fingerprint` is of everything in the design that decides what is made: its wires, ends, terminals, the
-  models its connectors use, lengths, boards and what was read from them, mates, labels, name and title
-  block, and every field Kabelschau does not know. Left out are where things are drawn (`pos`, `rot`,
+  models its connectors use, lengths, boards and what was read from them, mates, labels, loads, name and
+  title block, and every field Kabelschau does not know. Left out are where things are drawn (`pos`, `rot`,
   `exit`, `flip`, `fold`, a model's pictures, `system_view`), the models no connector uses, the format's
   number, and `confirmations`, `review` and `parent` themselves. Moving a part voids nothing.
 - `rules` is of the code that checks a design and works out its tables, so it is another id whenever a

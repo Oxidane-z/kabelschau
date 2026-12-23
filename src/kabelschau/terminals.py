@@ -8,6 +8,7 @@ against it: it is said to be unknown.
 """
 from __future__ import annotations
 
+from .graph import core
 from .names import join
 from .problems import Issue, need
 from .values import _fmt_len, _num, _number, _size, meant, wire_area, wire_area_mm2, wire_gauge, wire_od
@@ -211,7 +212,6 @@ def findings(design) -> list:
     * ``terminal-misfit``: a wire names one that does not take its gauge, or its insulation.
     * ``terminal-choice``: several in the list take the wire, and nothing says which."""
     from . import rules
-    from .system import core
     network, groups = {c["id"]: c["network"] or "" for c in core(design)["connectors"]}, {}
     for pin, t in design.pin_terminals().items():
         cid = pin.rsplit(".", 1)[0]

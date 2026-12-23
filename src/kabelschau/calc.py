@@ -29,6 +29,7 @@ one ``maker`` and ``part`` that give different ones contradict each other (``cab
 from __future__ import annotations
 
 from . import names, rules
+from .graph import _adjacency, _tree, _walk, core
 from .problems import need
 from .values import _DEFAULT_OD_MM, _number, BEND_FACTOR, wire_area, wire_gauge, wire_od
 
@@ -198,7 +199,7 @@ def loads(design) -> list:
     """What each load loses on its way out and back: ``{id, name, state, supply, return, amps, loop_ohm,
     drop_v, loss_w, wires, contacts, contact_ohm, splices, assumes, missing}``.
 
-    The way of each leg is that of the connectivity graph (system.py), through splices and mated pins.
+    The way of each leg is that of the connectivity graph (graph.py), through splices and mated pins.
     The current in a wire is what is drawn beyond it, as the loads say: each other pin or loose end
     there must have a load too (one of 0 A where it draws nothing), else its current is ``missing``, and is not guessed.
     Wires side by side share a current in a way the design does not say, so theirs is missing as well.
@@ -208,7 +209,6 @@ def loads(design) -> list:
     ``drop_v`` and ``loss_w`` what the currents in them make of it."""
     if not design.loads:
         return []
-    from .system import _adjacency, _tree, _walk, core
     g = core(design)
     adj, nodes, edges = _adjacency(g), {n["id"]: n for n in g["nodes"]}, {e["id"]: e for e in g["edges"]}
     by_id = {w["id"]: w for w in design.wires}

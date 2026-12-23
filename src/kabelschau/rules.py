@@ -39,7 +39,7 @@ is not that of its run, or is not given, is found by bought.py: ``finished-short
 ``finished-length`` and ``incomplete-finished`` (review).
 
 Nothing here is stored. The findings are worked out from the design each time it is checked, so they
-follow every change to it. They are read off the design's connectivity graph (system.py), the one the
+follow every change to it. They are read off the design's connectivity graph (graph.py), the one the
 system view draws: which board pin each wire end meets, and which pins and splices make a net. Each says
 where each name came from (``evidence``) and has a ``fingerprint`` of exactly what was found. A finding
 may be about no wire at all (two connectors mated pin to pin): its ``wires`` are then empty, and
@@ -57,6 +57,7 @@ import re
 
 from . import erc
 from .boards import _board_count, _said, dnp_state, dnp_words, mates
+from .graph import core
 from .names import alike, base as _base, direction, fingerprint as _fingerprint, join as _join, key as _key, known, made_up, \
     net_role, places as _places, source as _source
 from .problems import refused
@@ -81,8 +82,7 @@ _MODEL = ("connector", "unbound")            # names a pin has from what it is p
 
 
 def _graph(design) -> tuple:
-    """The design's connectivity graph (system.core), and its nodes by id."""
-    from .system import core
+    """The design's connectivity graph (graph.core), and its nodes by id."""
     g = core(design)
     return g, {n["id"]: n for n in g["nodes"]}
 
@@ -174,7 +174,6 @@ def states(design) -> dict:
     no board and nothing declared, which these rules do not apply to."""
     if not design.bindings and not erc.applies(design):
         return {}
-    from .system import core
     about = {n["name"]: set(n["wires"]) | {p.rsplit(".", 1)[0] for p in n["pins"]} for n in core(design)["nets"]}
     out = {}
     for net, said in erc.verdicts(design).items():
@@ -512,7 +511,6 @@ def unfinished(design) -> list:
                    "or confirm how it is settled." % (sid, _join(wires, 8), "runs" if len(wires) == 1 else "run"))
         ev = {"basis": "segment", "segment": sid, "between": list(seg["between"])}
         out.append(_finding(NO_LENGTH, sid, message, wires, [sid] + wires, [ev], dict(ev, wires=sorted(wires))))
-    from .system import core
     network = {e["id"]: e["network"] or "" for e in core(design)["edges"]}
     choose = {w for t in design.pin_terminals().values() if t["problem"] == "unknown" for w in t["wires"]}
     groups = {}

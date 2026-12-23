@@ -29,6 +29,7 @@ from pathlib import Path
 
 from . import bought, calc, erc, loose, names, problems, progress, quote, revision, rules, terminals
 from .formats import BOARD_FORMAT_VERSION, END_FORMAT_VERSION, FINISHED_FORMAT_VERSION, FORMAT_VERSION, format_version
+from .graph import graph
 from .problems import Issue, need
 from .reader import section_keys
 from .values import _count, _fmt_len, _known_color, _num, _NUMBER, _pin_count, _size, COLOR_CODES, gauge_cells, meant, spec_text
@@ -73,7 +74,7 @@ class Design:
         self.risks: list = []          # what the electrical rules found (rules.py), worked out on each check
         self.confirmations: list = []  # a person's confirmations of those, each matched with what is found now
         self.erc: dict = {}            # each net's verdict of the electrical rules, and what they still need (rules.states)
-        self._graph = None             # the connectivity graph the rules read (system.core), worked out once
+        self._graph = None             # the connectivity graph the rules read (graph.core), worked out once
         self.shield_ends: list = []    # an end of a cable's shield each, as its cable lists it (format 4)
         self.mates: list = []          # connectors mated to each other, with no wire (format 4)
         self.fingerprint: str = ""     # an id of what in the design decides what is made (revision.py)
@@ -1745,6 +1746,5 @@ class Design:
         return out
 
     def system(self) -> dict:
-        """The connectivity graph of boards, harness and wires as one (``system.py``)."""
-        from .system import graph
+        """The connectivity graph of boards, harness and wires as one (``graph.py``)."""
         return graph(self)

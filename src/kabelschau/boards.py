@@ -1,6 +1,6 @@
 """What is known of a board's connectors, whichever program the board was read from: which part it is, which net each of
 its pins is on, whether it is fitted, and which housings mate it. kicad.py and altium.py read a board into this form, and
-the rules (rules.py) and the graph (system.py) judge a harness by it.
+the rules (rules.py) and the graph (graph.py) judge a harness by it.
 """
 from __future__ import annotations
 

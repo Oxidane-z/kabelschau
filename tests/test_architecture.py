@@ -13,14 +13,12 @@ SOURCES = {p.stem: p.read_text(encoding="utf-8")
 # another circle. Task A7 of docs/architecture-and-ui-review.md takes them apart.
 CIRCLES = {
     "bought": ["rules"],
-    "calc": ["rules", "system"],
-    "design": ["bought", "calc", "erc", "quote", "revision", "rules", "system", "terminals"],
-    "erc": ["system"],
+    "calc": ["rules"],
+    "design": ["bought", "calc", "quote", "revision", "rules", "terminals"],
     "quote": ["rules"],
     "revision": ["design"],
-    "rules": ["design", "erc", "system"],
-    "system": ["design"],
-    "terminals": ["rules", "system"],
+    "rules": ["design"],
+    "terminals": ["rules"],
 }
 
 LINES = 600
@@ -28,10 +26,10 @@ LINES = 600
 LONG = {
     "altium_wiring": 730,
     "design": 1750,
-    "erc": 740,
+    "erc": 738,
     "kicad": 1598,
     "render": 1249,
-    "rules": 791,
+    "rules": 789,
     "wireviz": 1598,
 }
 

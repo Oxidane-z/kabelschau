@@ -72,15 +72,3 @@ export async function designOf(zip: Uint8Array): Promise<{ doc: Doc; source: str
 
 /** The revision is released already: what is kept stays as it is. */
 export class Taken extends Error {}
-
-// ---- what a revision changed (src/kabelschau/changes.py difference) ----------------------------------
-export interface Value { field: string; before: unknown; after: unknown }
-export interface Difference {
-  name: string; before: { revision: string; fingerprint: string }; after: { revision: string; fingerprint: string }; same: boolean
-  wires: { wire: string; change: 'added' | 'removed' | 'changed'; fields: string[]; values: Value[]; signal: string; from: string; to: string
-    before_mm: number | null; after_mm: number | null }[]
-  tests: { change: 'added' | 'removed' | 'repeat'; net: string; from: string; to: string; expect: string; wires: string[] }[]
-  items: { section: string; id: string; change: 'added' | 'removed' | 'changed' | 'reordered'; values: Value[]; wires: string[] }[]
-  bom: { kind: string; item: string; maker: string; part: string; unit: string; note: string; before: number; after: number }[]
-  before_mm: number; after_mm: number; issues: { message: string }[]
-}

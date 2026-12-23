@@ -2,7 +2,8 @@ import { type Paper, formboard } from '../formboard'
 import { drawingFiles } from '../drawingSheets'
 import { archiveFiles, projectStem, slug, toYaml } from '../files'
 import { asFile } from '../model/normalize'
-import type { Report } from '../model/report'
+import type { WirevizExport } from '../model/operations.generated'
+import type { CutRow, Report } from '../model/report'
 import type { Doc } from '../model/types'
 import { freeze, makePackage } from '../package'
 import { draftWords, refusal } from '../release'
@@ -56,8 +57,6 @@ const all: Reading<None, Written & { harnesses: number }> = {
   },
 }
 
-/** What the engine's WireViz export answers (src/kabelschau/wireviz.py). */
-interface Copy { text: string | null; complete: boolean; issues: EngineIssue[]; mixed: { cable: string; sizes: { gauge: string; wires: string[] }[] }[] }
 const wireviz: Command<{ gauges?: Record<string, string>; accept_loss?: boolean }, Written & { left_out: string[] }> = {
   id: 'file.write-wireviz', title: 'Save a WireViz copy', kind: 'engine',
   args: args(`Writes the open design as a WireViz file. WireViz cannot say everything a design does, so what the copy would leave out or change is refused with would-lose and listed, until accept_loss is given. ${AS_TEXT} The design itself stays as it is.`, {
@@ -67,7 +66,7 @@ const wireviz: Command<{ gauges?: Record<string, string>; accept_loss?: boolean 
   run: async (ctx, { gauges, accept_loss }) => {
     const wrong = (await reported(ctx)).issues.filter(i => i.level === 'error')
     if (wrong.length) return refuse('has-errors', `Resolve the errors before writing a WireViz copy: ${wrong[0].message}${wrong.length > 1 ? ` And ${wrong.length - 1} more: see issues.list.` : ''}`)
-    const got = await ctx.engine!.task<Copy>('export-wireviz', { doc: bare(ctx.engine!, ctx.doc), ...(gauges && { gauges, accept_loss: !!accept_loss }) })
+    const got = await ctx.engine!.task<WirevizExport>('export-wireviz', { doc: bare(ctx.engine!, ctx.doc), ...(gauges && { gauges, accept_loss: !!accept_loss }) })
     if (got.text == null) return { ...refused(got.issues, 'The design could not be written as WireViz.'), ...(got.mixed.length && { details: { mixed: got.mixed } }) }
     const left_out = got.issues.map(i => i.message)
     if (!got.complete && !accept_loss) return refuse('would-lose', `A WireViz copy leaves out or changes: ${left_out.join(' ')} Say accept_loss to write it all the same.`, undefined, { left_out: got.issues })
@@ -111,7 +110,7 @@ const cuts: Command<None, Written> = {
     if (refusedSummary(s)) return s
     if (s.formal === false) return refuse('not-ready', `${s.message} The cut list of all networks is not written until then.`)
     const { cols } = TABLES.cut_list
-    const rows = s.networks.flatMap(n => n.cuts.filter(r => !n.prebuilt_wires?.includes(r.wire)).map(r => [n.network, ...cols.map(k => r[k])]))
+    const rows = s.networks.flatMap(n => n.cuts.filter(r => !n.prebuilt_wires?.includes(r.wire)).map(r => [n.network, ...cols.map(k => r[k as keyof CutRow])]))
     return { ok: true, value: text(`${slug(s.name)}-assembly.csv`, csvText(['network', ...cols], rows), 'text/csv') }
   },
 }

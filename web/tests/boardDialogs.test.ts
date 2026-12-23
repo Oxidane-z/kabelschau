@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { beforeAll, describe, expect, it } from 'vitest'
-import type { Board } from '../src/BoardHarness'
+import type { Board } from '../src/model/answers'
 import { type Doc, type Report, type Style, WIRE_COLORS, normalize } from '../src/doc'
 import { projectOf, ticketOf } from '../src/project'
 import { COLOURS, NO_LOOK, type Look, gaugesFor, insulationFor, looksOf, pairsOf, stillMissing, wireColours, withOwn } from '../src/requests'

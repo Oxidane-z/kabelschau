@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { Doc } from './doc'
-import { issueText } from './ImportReport'
+import { issueText } from './model/answers'
 import { type PinTableChoices, type PinTablePlan, type Role, ROLES, assign, setText, takePinTable } from './pinTable'
 import type { Ticket } from './project'
 import { latestOnly } from './requests'

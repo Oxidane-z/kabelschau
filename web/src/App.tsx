@@ -8,7 +8,6 @@ import type { Openable, Screen } from './commands/view'
 import { demoDoc } from './demo'
 import { Harnesses } from './Harnesses'
 import { Icon } from './Icons'
-import { altiumRow } from './ImportReport'
 import { Kept } from './Kept'
 import { lengthPreview, measured } from './lengthPreview'
 import { addLabel, addSplice } from './model/edit'
@@ -107,7 +106,7 @@ export function App() {
   useEntrance(store, reach)                                            // for a program: `window.kabelschau`
 
   // ---- files, dialogs and releases ----
-  const opening = openingOf({ store, engine, notices, dialog: dialogs.open, altiumRow, opened: () => { select(null); canvas.fit() }, list: () => panels.show('harnesses', true) })
+  const opening = openingOf({ store, engine, notices, dialog: dialogs.open, opened: () => { select(null); canvas.fit() }, list: () => panels.show('harnesses', true) })
   const saving = savingOf({ store, engine, notices, releases: releases.list, released: viewing?.source, dialog: dialogs.open, close: () => dialogs.close(), earlier: opening.earlier })
   const releasing = useReleasing({ store, engine, notices, releases, view: setViewing, close: () => dialogs.close() })
   const networks = { action: viewing ? '' : opening.networks.action, run: () => void opening.networks.run() }

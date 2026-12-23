@@ -1,51 +1,11 @@
 import { useState } from 'react'
-import type { Board, BoardRead } from './BoardHarness'
-import { type Doc, normalize } from './doc'
-import type { Detection } from './fileFormat'
+import type { Doc } from './doc'
+import { type Board, type ImportRow, issueText } from './model/answers'
+import type { WirevizExport } from './model/operations.generated'
 import { Dialog } from './session/Dialog'
-
-/** A finding of the engine's readers: what it is about, in `where` and `refs`. */
-export interface EngineIssue { level: 'error' | 'warning'; code: string; where: string; message: string; refs: string[] }
-
-/** What the engine's WireViz import returns (src/kabelschau/wireviz.py). */
-export interface WirevizImport {
-  format: 'wireviz'; version: string; document: unknown | null
-  issues: EngineIssue[]
-  summary: { connectors: number; cables: number; wires: number }
-}
-
-/** What the engine's import of an Altium wiring diagram returns (src/kabelschau/altium_wiring.py). */
-export type WiringImport = Omit<WirevizImport, 'format'> & { format: 'altium-wiring' }
-
-/** What the engine's WireViz export returns: the file, and what it leaves out or changes. */
-export interface WirevizExport {
-  format: 'wireviz'; version: string; data: unknown | null; text: string | null; complete: boolean
-  issues: WirevizImport['issues']
-  summary: { connectors: number; cables: number; bundles: number; wires: number }
-  /** cables whose wires differ in size, which a WireViz cable cannot: each size ("" for none) and its wires */
-  mixed: { cable: string; sizes: { gauge: string; wires: string[] }[] }[]
-}
-
-/** One chosen file: what its content was recognised as, and the design made of it if it can be opened,
- *  or the board read from it. */
-export interface ImportRow { name: string; detection: Detection; doc?: Doc; error?: string; imported?: WirevizImport | WiringImport; board?: BoardRead }
-
-/** The row of an Altium document, from what the engine says of its bytes: a wiring diagram is a design, a board is a board. */
-export const altiumRow = (name: string, { detection, ...read }: (BoardRead | WiringImport) & { detection: Detection }): ImportRow =>
-  detection.status !== 'supported' ? { name, detection } : 'board' in read ? { name, detection, board: read }
-    : { name, detection, imported: read, ...(read.document ? { doc: normalize(read.document) } : {}) }
 
 const kind = (label: string) => { const s = label.replace(/^an? /, ''); return s[0].toUpperCase() + s.slice(1) }
 const count = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
-const MAX_REFS = 8
-
-/** An issue as a line: its message, and the items it is about. */
-export const issueText = (i: EngineIssue) => {
-  const refs = i.refs.some(r => !i.message.includes(r))
-    ? ` (${i.refs.slice(0, MAX_REFS).join(', ')}${i.refs.length > MAX_REFS ? ` and ${i.refs.length - MAX_REFS} more` : ''})` : ''
-  return i.message + refs
-}
-
 /** What a row says under its result: why it cannot be opened, or what opening it leaves out. */
 function notes(r: ImportRow): string[] {
   if (r.error) return [r.error]

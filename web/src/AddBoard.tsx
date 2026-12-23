@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { type Doc, type Style, asFile, center, wireCss } from './doc'
-import { BY_NAME, Before, type Board, type BoardPinState, type Housing, NotProposed, RulesSwitch, WireCells, WireFields, netText, pinoutColour, unfitGauges } from './BoardHarness'
-import { type EngineIssue, issueText } from './ImportReport'
+import { BY_NAME, Before, NotProposed, RulesSwitch, WireCells, WireFields, netText, pinoutColour, unfitGauges } from './BoardHarness'
+import { type Board, type BoardPinState, type BoardPlan, issueText } from './model/answers'
+import type { Added } from './model/operations.generated'
 import type { Ticket } from './project'
 import { NO_LOOK, type Proposal, type Wires, gaugesFor, insulationFor, latestOnly, looksOf, pairsOf, stillMissing, withOwn, withRules } from './requests'
 import { baseName, freeId, harnessPins, idOf, likelyPartner, partOf, placeAdded, proposeOnto, sameDesign } from './boards'
@@ -16,9 +17,6 @@ import './boardDialogs.css'
 // Replies count only while the dialog is open, and only for the latest request; the result goes to
 // the harness it was worked out from only if that is still open as it was.
 
-interface Plan { boards: Board[]; issues: EngineIssue[]; parts: { count: number; housings: Housing[] }[][] }
-interface Added { format: string | null; document: Record<string, unknown> | null; issues: EngineIssue[]
-  added: { device: string; interface: string; connector: string; segment: string; wires: string[] } | null }
 type Task = <T>(op: 'kicad', data: unknown) => Promise<T>
 
 const NEW = ''
@@ -40,7 +38,7 @@ export function AddBoard({ boards, doc, library, task, resolve, ticket, apply, c
   /** the open harness, as the board is added to it */ ticket: () => Ticket
   apply: (from: Ticket, doc: Doc, note: string) => void; close: () => void
 }) {
-  const [plan, setPlan] = useState<Plan | null>(null)
+  const [plan, setPlan] = useState<BoardPlan | null>(null)
   const [error, setError] = useState('')
   const [board, setBoard] = useState(0)
   const [partIx, setPartIx] = useState(-1)
@@ -64,7 +62,7 @@ export function AddBoard({ boards, doc, library, task, resolve, ticket, apply, c
 
   useEffect(() => {
     let live = true
-    task<Plan>('kicad', { action: 'plan', boards, styles: library }).then(p => { if (live) setPlan(p) }, e => live && setError(String(e)))
+    task<BoardPlan>('kicad', { action: 'plan', boards, styles: library }).then(p => { if (live) setPlan(p) }, e => live && setError(String(e)))
     return () => { live = false }
   }, [])
 
@@ -77,7 +75,7 @@ export function AddBoard({ boards, doc, library, task, resolve, ticket, apply, c
   const places = [...doc.connectors.map(c => c.id), ...doc.topology.nodes.map(n => n.id)]
 
   // a board chosen: its first connector, the housing that mates it best, a new board of it
-  const pick = (k: number, p: Plan, everything = all) => {
+  const pick = (k: number, p: BoardPlan, everything = all) => {
     const first = connectorsOf(p.boards[k], everything)[0] ?? connectorsOf(p.boards[k], true)[0]
     setBoard(k); setPartIx(first?.i ?? -1); setDevice(NEW)
     setHousing(first ? p.parts[k][first.i]?.housings[0]?.style ?? '' : '')

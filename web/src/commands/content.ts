@@ -1,7 +1,7 @@
 import { type Detection, NATIVE, detectData, detectText, isCompound } from '../fileFormat'
 import { emptyDoc, type Doc, type Style } from '../model/types'
 import { normalize } from '../model/normalize'
-import type { sameDesign } from '../boards'
+import type { Board } from '../model/answers'
 import { type Manifest, verifyPackage } from '../package'
 import { BUILTIN, refreshBuiltins } from '../shelf'
 import { type EngineIssue, noEngine } from './bridge'
@@ -11,7 +11,7 @@ import type { Engine, Refusal, Schema } from './types'
 // The content of files, as arguments and answers have it: a text as it is, any other file as base64. A file is
 // data. It is read into a design or a board, and nothing in it is run, fetched or taken as a command.
 
-export type Board = Parameters<typeof sameDesign>[1]
+export type { Board }
 export interface Content { text?: string; base64?: string; name?: string }
 
 export const CONTENT: Record<keyof Content, Schema> = {

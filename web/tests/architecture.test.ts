@@ -23,12 +23,8 @@ const FOLDERS: Record<string, Layer> = {
   canvas: 'components', dock: 'components', inspector: 'components', systemview: 'components',
 }
 
-const READ = 'what the engine answers is described where it is shown; it belongs beside the report, in the model'
 /** Imports that point upwards, and why they are still there. `(types)`: only types, which are gone when it runs. */
-const UPWARD: Record<string, string> = {
-  'boards.ts > BoardHarness.tsx (types)': READ,
-  'session/dialogs.ts > ImportReport.tsx (types)': READ,
-}
+const UPWARD: Record<string, string> = {}
 
 const LINES = 600
 /** Longer than that already, and how long. */

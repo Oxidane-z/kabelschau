@@ -1,6 +1,7 @@
 import type { Doc, Report } from './doc'
 import { version } from '../package.json'
-import { type Changes, type Named, changesPaper, icd, named } from './documents'
+import { type Named, changesPaper, icd, named } from './documents'
+import type { Changes } from './model/operations.generated'
 import { type DrawingOptions, type DrawingSheet, type PastRelease, isDraft, sheetFiles } from './drawingSheets'
 import { type Paper, board, sheet, tiling } from './formboard'
 import { pdf } from './pdf'

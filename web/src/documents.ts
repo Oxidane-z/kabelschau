@@ -2,20 +2,15 @@ import { type Doc, type Interface, type Report, pinsOf, styleOf } from './doc'
 import { textWidth } from './pdf'
 import { finishedAt } from './bought'
 import { wireEnds } from './tables'
-import type { Difference, Value } from './releases'
+import type { Changes, Value } from './model/operations.generated'
 
 // The papers of a manufacturing package that are read rather than laid wires on: the interface control
 // document and what changed. Each is a list of tables, set on landscape A4 pages as SVG, which pdf.ts
 // makes a PDF of. A cell too long for its column goes on in the next line and a table too long for its
 // page on the next page, under its own head: nothing is cut off.
 
-/** What a design changed against an earlier one: the comparison of a revision with the release before it, and
- *  what each pin was and is (src/kabelschau/changes.py changes). */
-export interface Named { name: string; part_number: string; revision: string; /** of what decides what is made (standing.py) */ fingerprint?: string }
-export interface Changes extends Omit<Difference, 'before' | 'after'> {
-  before: Named; after: Named
-  pins: { pin: string; change: 'added' | 'removed' | 'changed'; fields: string[]; values: Value[]; wires: string[] }[]
-}
+/** A design as the head of a paper names it. */
+export type Named = Omit<Changes['before'], 'fingerprint'>
 
 interface Column { head: string; /** its share of the width */ share: number; /** set in letters of one width */ mono?: boolean }
 interface Section { title: string; about?: string[]; cols?: Column[]; rows?: string[][] }

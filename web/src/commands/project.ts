@@ -1,5 +1,7 @@
 import { type Doc, emptyDoc } from '../model/types'
 import { asFile, normalize } from '../model/normalize'
+import type { Networks } from '../model/answers'
+import type { Diff } from '../model/operations.generated'
 import { packComponents } from '../model/layout'
 import { type Project, addDoc, commitDoc, duplicateDoc, isBlank, moveDoc, redoDoc, removeDoc, renameDoc, selectDoc, undoDoc } from '../project'
 import { bare, noEngine } from './bridge'
@@ -146,25 +148,22 @@ const split: Command<None, { harnesses: Listed[] }> = {
   },
 }
 
-/** What the engine sums up of the networks of one system (src/kabelschau/assembly.py). */
-export interface Summary { name: string; formal?: boolean; message?: string; missing: string[]; diff?: unknown
-  networks: { network: string; cuts: ({ wire: string } & Record<string, unknown>)[]; prebuilt_wires?: string[]; [k: string]: unknown }[]; [k: string]: unknown }
 /** The networks of the system the open design is one of, summed up; and against the design they were split from, where that is still there. */
-export async function summarize({ doc, engine, project }: Context): Promise<Summary | Refusal> {
+export async function summarize({ doc, engine, project }: Context): Promise<Networks | Refusal> {
   if (!project) return none()
   const a = doc.assembly
   if (!a) return refuse('no-networks', `"${doc.name}" is not one network of a system. Split a design into networks first (project.split).`)
   const p = project.now(), all = p.order.map(id => p.hists[id].doc)
   const members = all.filter(d => d.assembly?.id === a.id).map(d => bare(engine!, d))
-  const report = await engine!.task<Summary>('summary', members)
+  const report = await engine!.task<Networks>('summary', members)
   // several revisions of the design they were split from may be there: the one of this revision, if it is
   const from = all.filter(d => !d.assembly && d.name === a.name && d.topology.segments.some(s => s.network))
   const original = from.find(d => d.meta?.revision === doc.meta?.revision) ?? from[0]
-  const diff = original && await engine!.task('compare', { members, original: bare(engine!, original) }).catch(() => undefined)
+  const diff = original && await engine!.task<Diff>('compare', { members, original: bare(engine!, original) }).catch(() => undefined)
   return { ...report, ...(diff ? { diff } : {}) }
 }
-export const refusedSummary = (s: Summary | Refusal): s is Refusal => s.ok === false
-const summary: Command<None, Summary> = {
+export const refusedSummary = (s: Networks | Refusal): s is Refusal => 'ok' in s
+const summary: Command<None, Networks> = {
   id: 'project.summary', title: 'Assembly summary', kind: 'engine',
   args: args('Sums up all networks of the system the open design is one of: connectors, runs, wires and length of each, the wires to cut, what is missing, whether all may be made, and, if the design they were split from is still in the list, what has changed against it.', {}),
   run: async ctx => { const s = await summarize(ctx); return refusedSummary(s) ? s : { ok: true, value: s } },

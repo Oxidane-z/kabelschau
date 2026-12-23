@@ -1,29 +1,11 @@
-import { type BuildCount, countsText } from './build'
-import type { CutRow } from './doc'
+import { countsText } from './build'
+import type { Networks } from './model/answers'
 import { Dialog } from './session/Dialog'
-
-export interface Summary {
-  name: string
-  missing: string[]
-  networks: { network: string; name: string; connectors: number; segments: number; wires: number
-    known_mm: number; unknown: number; cuts: CutRow[]; prebuilt_wires?: string[]; /** how far building is */ build?: BuildCount }[]
-  /** What the projects changed against the design they were split from, when that is still here. */
-  diff?: Diff
-  /** whether every project may be made (Design.release), and if not, what stands in the way */
-  formal?: boolean; message?: string
-}
-export interface Diff {
-  before_mm: number; after_mm: number; wires_before: number; wires_after: number
-  changes: { network: string; wire: string; change: 'added' | 'removed' | 'changed'; fields: string[]
-    /** what each of those fields was and is (src/kabelschau/assembly.py compare, as `kabelschau summary --against` prints it) */
-    values: { field: string; before: unknown; after: unknown }[]
-    before_mm: number | null; after_mm: number | null; signal: string; from: string; to: string }[]
-}
 
 const shown = (v: unknown) => (v == null || v === '' ? 'none' : String(v))
 
 export function Assembly({ report, open, close, download }: {
-  report: Summary; open: (network: string) => void; close: () => void; download: () => void
+  report: Networks; open: (network: string) => void; close: () => void; download: () => void
 }) {
   const rows = report.networks, diff = report.diff
   const sum = (key: 'connectors' | 'segments' | 'wires' | 'known_mm' | 'unknown') =>

@@ -1,12 +1,8 @@
 import { useState } from 'react'
-import type { ImportRow } from '../ImportReport'
-import type { Diff, Summary, WireChange, WirevizExport } from '../model/operations.generated'
+import type { Board, ImportRow, Networks } from '../model/answers'
+import type { WirevizExport } from '../model/operations.generated'
 import type { verifyPackage } from '../package'
 
-/** The networks added up, and what changed in each against the design they were split from, if that is here. */
-type Networks = Summary & { diff?: Diff & { changes: (WireChange & { network: string })[] } }
-/** A board that was read from a file. */
-type Board = NonNullable<NonNullable<ImportRow['board']>['board']>
 /** A package that was opened: what was chosen, and what checking it said (package.ts). */
 interface Checked extends Awaited<ReturnType<typeof verifyPackage>> { name: string; sha256: string; /** its design can be read */ readable: boolean }
 

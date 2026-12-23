@@ -25,3 +25,4 @@
 @import './styles/dock-issues.css';       /* the way and the rule of a finding, Manufacturing */
 @import './styles/dialogs-releases.css';  /* review and release */
 @import './styles/dock-calculations.css'; /* Calculations and Build */
+@import './styles/canvas-keyboard.css';   /* the canvas while it has the keyboard */

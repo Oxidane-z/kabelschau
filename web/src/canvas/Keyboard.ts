@@ -7,6 +7,7 @@
 import { type Doc, type Pos, type Report, type Sel, bodyOf, center, matedPins, pinConnector, pinKey, pinsOf, shieldEnds } from '../doc'
 import { looseEnd, looseWords, placeOf } from '../loose'
 import { COLOR_NAMES } from '../model/colors'
+import type { View } from '../model/types'
 import { locate } from '../session/locate'
 
 export type Thing = NonNullable<Sel>
@@ -215,3 +216,8 @@ export function changeSaid(was: Shown, now: Shown): string {
   const moved = before.filter(t => String(at(was.doc, t.id)) !== String(at(now.doc, t.id)))
   return !moved.length ? '' : moved.length > 1 ? `${some(moved.map(t => t.id))} moved.` : `${moved[0].id} moved to ${at(now.doc, moved[0].id).map(Math.round).join(', ')}.`
 }
+
+// ---- whether it is in view --------------------------------------------------------------------------------------
+/** Whether one of the parts a thing is known by (session/view.ts) is on a canvas of this size, however small. */
+export const inSight = ({ tx, ty, k }: View, [w, h]: readonly [number, number], marks: readonly (readonly [number, number, number, number])[]) =>
+  marks.some(([l, t, r, b]) => l * k + tx >= 0 && t * k + ty >= 0 && r * k + tx <= w && b * k + ty <= h)

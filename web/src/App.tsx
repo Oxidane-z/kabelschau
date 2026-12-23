@@ -11,10 +11,10 @@ import { Canvas, type Target, type Tool, type View } from './Canvas'
 import { Bottom, Inspector } from './Panels'
 import { Library } from './Library'
 import { Review } from './Review'
-import { type Detection, detectText } from './fileFormat'
+import { type Detection, detectText, isCompound } from './fileFormat'
 import { type EngineIssue, ImportReport, type ImportRow, type WirevizExport, type WirevizImport, WirevizCopy, issueText } from './ImportReport'
 import { type Board, BoardHarness, type BoardRead } from './BoardHarness'
-import { UpdateFromKicad } from './UpdateFromKicad'
+import { UpdateFromBoards } from './UpdateFromBoards'
 import { AddBoard } from './AddBoard'
 import { SystemView } from './SystemView'
 import { ReviewRelease } from './ReviewRelease'
@@ -601,7 +601,16 @@ export function App() {
       }
       for (const f of files) {
         let row: ImportRow, text = ''
-        try { text = await f.text(); row = { name: f.name, detection: detectText(text) } }
+        try {
+          const bytes = new Uint8Array(await f.arrayBuffer())
+          if (isCompound(bytes)) {                                    // not text: the engine says which Altium document, and reads a board
+            const { detection, ...board } = await engine.task<BoardRead & { detection: Detection }>('kicad', { action: 'read', name: f.name }, bytes)
+            rows.push({ name: f.name, detection, ...(detection.status === 'supported' ? { board } : {}) })
+            continue
+          }
+          text = new TextDecoder().decode(bytes)
+          row = { name: f.name, detection: detectText(text) }
+        }
         catch (err) {
           row = { name: f.name, detection: { format: null, status: 'refused', label: 'an unreadable file', issues: [] }, error: message(err) }
         }
@@ -898,7 +907,7 @@ export function App() {
           { label: 'Labels to print (CSV)', run: () => exportTable(TABLES.labels) },
           { label: 'Continuity test table (CSV)', run: () => exportTable(TABLES.test_table) },
         ]} />
-        <input ref={file} type="file" accept=".yaml,.yml,.zip,.kicad_pcb,.kicad_sch,.net" multiple hidden
+        <input ref={file} type="file" accept=".yaml,.yml,.zip,.kicad_pcb,.kicad_sch,.net,.PcbDoc,.SchDoc" multiple hidden
                onChange={e => { void onImport([...(e.target.files ?? [])]); e.target.value = '' }} />
       </header>
 
@@ -1040,7 +1049,7 @@ export function App() {
           say(added ? note : 'Not added: the harness changed while the board was being added. Add it again.')
           if (added) requestAnimationFrame(() => fit(next, false))      // the new connector in view, with the rest
         }} />}
-      {updating && <UpdateFromKicad boards={updating} doc={doc} library={housingLibrary} task={engine.task} ticket={store.ticket}
+      {updating && <UpdateFromBoards boards={updating} doc={doc} library={housingLibrary} task={engine.task} ticket={store.ticket}
         close={() => setUpdating(null)} apply={(from, next, note) => {
           setUpdating(null)
           say(store.commitAt(from, next) ? note : 'Not updated: the harness changed while the update was being worked out. Open the board again to compare.')

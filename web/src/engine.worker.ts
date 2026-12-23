@@ -9,6 +9,8 @@ import wirevizSource from '../../src/kabelschau/wireviz.py?raw'
 import readerSource from '../../src/kabelschau/reader.py?raw'
 import sexprSource from '../../src/kabelschau/sexpr.py?raw'
 import kicadSource from '../../src/kabelschau/kicad.py?raw'
+import altiumSource from '../../src/kabelschau/altium.py?raw'
+import formatSource from '../../src/kabelschau/file_format.py?raw'
 import systemSource from '../../src/kabelschau/system.py?raw'
 import rulesSource from '../../src/kabelschau/rules.py?raw'
 import ercSource from '../../src/kabelschau/erc.py?raw'
@@ -26,7 +28,7 @@ const PYODIDE = new URL(`../pyodide/${pyodidePackage.version}/`, self.location.h
 
 let analyze: ((doc: string) => string) | null = null
 let drawSheet: ((doc: string, date: string) => string) | null = null
-let projectTask: ((op: string, data: string) => string) | null = null
+let projectTask: ((op: string, data: string, file?: Uint8Array) => string) | null = null
 // PyYAML, which reads and writes a WireViz file as WireViz does, is loaded the first time it is needed.
 let py: any = null
 let yamlReady: Promise<unknown> | null = null
@@ -38,12 +40,12 @@ const ready = (async () => {
   py.FS.mkdir('kabelschau')
   for (const [file, source] of Object.entries({ __init__: '', design: designSource, model: modelSource,
     convert: convertSource, assembly: assemblySource, wireviz: wirevizSource, reader: readerSource,
-    sexpr: sexprSource, kicad: kicadSource, system: systemSource, rules: rulesSource, erc: ercSource,
+    sexpr: sexprSource, kicad: kicadSource, altium: altiumSource, file_format: formatSource, system: systemSource, rules: rulesSource, erc: ercSource,
     revision: revisionSource, changes: changesSource, calc: calcSource, loose: looseSource, names: namesSource })) py.FS.writeFile(`kabelschau/${file}.py`, source)
   py.FS.writeFile('kabelschau/fields.json', fieldsSource)
   py.runPython(`
 from kabelschau.design import Design
-def _kp_project(op, data):
+def _kp_project(op, data, file=None):
     from kabelschau.assembly import compare, split_networks, summarize
     from kabelschau.convert import v1_to_v2
     payload = json.loads(data)
@@ -56,7 +58,7 @@ def _kp_project(op, data):
         from kabelschau.wireviz import export_wireviz
         return json.dumps(export_wireviz(payload["doc"], payload.get("gauges"), payload.get("accept_loss") is True))
     if op == "kicad":
-        return json.dumps(_kp_kicad(payload))
+        return json.dumps(_kp_kicad(payload, file))
     if op == "split":
         return json.dumps(split_networks(payload))
     if op == "changes":            # what a design changes against an earlier one, by wire, pin and check
@@ -74,12 +76,17 @@ def _kp_project(op, data):
         return json.dumps(compare(payload["original"], payload["members"]))
     return json.dumps(summarize(payload))
 
-def _kp_kicad(p):
-    # boards from KiCad (src/kabelschau/kicad.py): read one file; put the files of one board together and
+def _kp_kicad(p, file=None):
+    # boards (src/kabelschau/kicad.py): read one file, a text or, for an Altium document, its bytes, which
+    # says as well what the file is; put the files of one board together and
     # say, for each part, how many pins it has and which housings mate it; propose wires; make the harness;
     # add a board to a harness; compare revised boards with a design and make the changes chosen
     from kabelschau import kicad
     act = p["action"]
+    if act == "read" and file is not None:
+        from kabelschau import altium
+        file = file.to_bytes()
+        return dict(altium.read_board(file, p["name"]), detection=altium.detect(file))
     if act == "read":
         return kicad.read_board(p["text"], p["name"])
     if act == "plan":
@@ -112,12 +119,12 @@ def _kp_kicad(p):
 })()
 ready.catch(err => postMessage({ fatal: String(err) }))
 
-onmessage = async (e: MessageEvent<{ seq: number; doc: string; draw?: string; op?: string }>) => {
-  const { seq, doc, draw, op } = e.data
+onmessage = async (e: MessageEvent<{ seq: number; doc: string; draw?: string; op?: string; file?: Uint8Array }>) => {
+  const { seq, doc, draw, op, file } = e.data
   try {
     await ready
     if (op === 'import-wireviz' || op === 'export-wireviz') await (yamlReady ??= py.loadPackage('pyyaml'))
-    if (op) postMessage({ result: seq, data: projectTask!(op, doc) })
+    if (op) postMessage({ result: seq, data: file ? projectTask!(op, doc, file) : projectTask!(op, doc) })
     else if (draw !== undefined) postMessage({ result: seq, data: drawSheet!(doc, draw) })
     else postMessage({ seq, report: JSON.parse(analyze!(doc)) })
   } catch (err) {

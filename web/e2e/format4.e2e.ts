@@ -115,8 +115,8 @@ test('following a revised board moves a shield end with its pin, says so first, 
   await expect.poll(async () => (await stored())?.name).toBe('Shield on the ground pin')
 
   await page.locator('input[type=file]').setInputFiles(fixture('kicad/fc-rev-c.kicad_pcb'))   // +3V3 and GND swapped on J1
-  await dialog(page).getByRole('button', { name: 'Update from KiCad…' }).click(ENGINE)
-  const d = page.getByRole('dialog', { name: 'Update from KiCad' })
+  await dialog(page).getByRole('button', { name: 'Update from boards…' }).click(ENGINE)
+  const d = page.getByRole('dialog', { name: 'Update from boards' })
   await d.getByLabel('Nets moved, fc-J1').selectOption('follow', ENGINE)
   await expect(d).toContainText('Re-pin fc-J1: the wire on pin 1 to pin 4, the wire and the shield C1.s on pin 4 to pin 1.')
   await d.getByRole('button', { name: 'Apply 2 changes' }).click()

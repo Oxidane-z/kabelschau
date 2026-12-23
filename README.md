@@ -52,12 +52,12 @@ Two tabs share what the browser keeps: each takes in what the other changed, and
 both is kept twice, the second as "… (conflicting copy)". A harness that could not be saved, or that
 can no longer be read, is reported until that is put right, and can be downloaded.
 
-**File > Open** also reads KiCad 9 and 10 boards (`.kicad_pcb`) and netlists (`.net`). Choose two,
-or one twice, and **Plan a harness between boards…**: pick the connector on each, take a recommended
+**File > Open** also reads KiCad 9 and 10 boards (`.kicad_pcb`) and netlists (`.net`), and Altium
+boards (`.PcbDoc`, [what is read](docs/compatibility.md#altium)). Choose two, of either, or one twice, and **Plan a harness between boards…**: pick the connector on each, take a recommended
 housing from the library (each says why it mates), check the wires proposed between nets of the same
 name, and give the length you measured. The harness opens as a new design that keeps what each board
 said about its connector. When a board is revised, open it the same way and choose **Update from
-KiCad…**: it lists each difference with the wires and continuity tests it touches, and takes only
+boards…**: it lists each difference with the wires and continuity tests it touches, and takes only
 what you choose, as one step you can undo.
 
 The checking engine is Python run in the browser (Pyodide, about 11 MB, served with the editor: it

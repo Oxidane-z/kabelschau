@@ -45,7 +45,7 @@ _POWER_TYPES = {"power_in", "power_out"}
 
 def base(net: str) -> str:
     """A net's name without the sheet path KiCad puts before a local label (as kicad.base_name)."""
-    return net.rsplit("/", 1)[-1] if net else ""
+    return net.rsplit("/", 1)[-1] if net and net.startswith("/") else net or ""
 
 
 def key(name: str) -> str:
@@ -134,15 +134,22 @@ def _volts_text(v) -> str:
     return "%s V" % (int(v) if float(v).is_integer() else v)
 
 
-def net_role(name, pin_type="") -> dict:
+def made_up(net, auto=False) -> bool:
+    """A net's name that a board program made from a pin: KiCad's say so themselves, and the record of a pin
+    says it of others (``auto``)."""
+    return auto is True or str(net or "").startswith(("Net-(", "unconnected-("))
+
+
+def net_role(name, pin_type="", auto=False) -> dict:
     """``{role, volts, why}``: ``ground``, ``supply`` (with its voltage where the name gives one),
-    ``other`` (a name not read as either) or ``unknown`` (no name to read, a name KiCad made up from
-    a pin, or a name and a pin type that disagree)."""
+    ``other`` (a name not read as either) or ``unknown`` (no name to read, a name the board program made up
+    from a pin (:func:`made_up`), or a name and a pin type that disagree)."""
     name, kind = str(name or "").strip(), str(pin_type or "").strip().lower()
     if not name:
         return {"role": "unknown", "volts": None, "why": "no net"}
-    if name.startswith(("Net-(", "unconnected-(")):
-        return {"role": "unknown", "volts": None, "why": "a name KiCad made from a pin, not one a person gave"}
+    if made_up(name, auto):
+        return {"role": "unknown", "volts": None, "why": "a name %s made from a pin, not one a person gave" % (
+            "KiCad" if name.startswith(("Net-(", "unconnected-(")) else "the board's program")}
     role, volts = _read(base(name))
     if kind == "no_connect":
         return {"role": "unknown", "volts": None, "why": "the board says the pin is not to be connected"}

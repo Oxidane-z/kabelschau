@@ -184,16 +184,16 @@ export function useEngine(doc: Doc) {
     return () => clearTimeout(t)
   }, [input])
 
-  const request = (doc: string, op?: string, date = new Date().toISOString().slice(0, 10)) => new Promise<string>((ok, fail) => {
+  const request = (doc: string, op?: string, date = new Date().toISOString().slice(0, 10), file?: Uint8Array) => new Promise<string>((ok, fail) => {
     if (!worker.current || state === 'failed') return fail(new Error('Engine unavailable'))
     const id = --requestId.current
     pending.current.set(id, { ok, fail })
-    worker.current.postMessage({ seq: id, doc, op, draw: op ? undefined : date })
+    worker.current.postMessage({ seq: id, doc, op, draw: op ? undefined : date, file })
   })
   const draw = (d: Doc, date?: string) => request(forEngine(d), undefined, date)
   const task = async <T>(op: 'convert' | 'split' | 'summary' | 'compare' | 'import-wireviz' | 'kicad'
-    | 'report' | 'review' | 'new-revision' | 'difference', data: unknown): Promise<T> =>
-    JSON.parse(await request(JSON.stringify(data), op))
+    | 'report' | 'review' | 'new-revision' | 'difference', data: unknown, /** a file that is not text, as it is */ file?: Uint8Array): Promise<T> =>
+    JSON.parse(await request(JSON.stringify(data), op, undefined, file))
   /** The design as a WireViz file (src/kabelschau/wireviz.py export_wireviz), with what it leaves out. A cable
    *  whose wires differ in size is written only with a size chosen for it in `gauges`, and the loss accepted. */
   const exportWireviz = async (d: Doc, gauges?: Record<string, string>): Promise<WirevizExport> =>

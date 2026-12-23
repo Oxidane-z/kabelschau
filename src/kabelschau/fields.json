@@ -10,7 +10,7 @@
     "point": ["number"],
     "terminal": {"part": "text", "awg": "number", "strip_mm": "number", "seal": "text", "maker": "text"},
     "source": {"file": "text", "format": "text", "version": "text", "tool": "text"},
-    "board_pin": {"pin": "text", "net": "text", "nc": "flag", "nets": ["text"], "function": "text", "type": "text",
+    "board_pin": {"pin": "text", "net": "text", "auto": "flag", "nc": "flag", "nets": ["text"], "function": "text", "type": "text",
                   "was": {"function": "text", "type": "text"}, "role": "text", "volts": ["number"], "domain": "text",
                   "drive": "text", "pair": "text", "polarity": "text", "pull_up": "pull_up", "voh": "number",
                   "vol": "number", "vih": "number", "vil": "number"},

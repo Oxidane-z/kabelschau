@@ -32,14 +32,16 @@ _OTHER = {_V1: "a format 1 cable list: convert it first with 'kabelschau convert
           "kicad-pcb": "a KiCad board: open it in the editor to plan a harness between two boards "
                        "(from Python: kabelschau.kicad.read_board)",
           "kicad-netlist": "a KiCad netlist: open it in the editor to plan a harness between two boards "
-                           "(from Python: kabelschau.kicad.read_board)"}
+                           "(from Python: kabelschau.kicad.read_board)",
+          "altium-pcb": "an Altium board: open it in the editor to plan a harness between two boards "
+                        "(from Python: kabelschau.kicad.read_board_bytes)"}
 
 
 def _read(path, want: str):
     """The parsed YAML of an input file, once its content shows it is format ``want``. Anything
-    else (the other format, WireViz, KiCad, an empty or broken file) stops the command."""
-    from .file_format import detect
-    found = detect(Path(path).read_text(encoding="utf-8"))
+    else (the other format, WireViz, a board, an empty or broken file) stops the command."""
+    from .file_format import detect_bytes
+    found = detect_bytes(Path(path).read_bytes())
     if found["format"] == want or (want == _V2 and found["format"] in (_V3, _V4)):   # format 2, and more
         return found["data"]
     if found["status"] == "supported":

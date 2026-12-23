@@ -28,5 +28,7 @@
   "empty.yaml": { "format": null, "status": "refused", "codes": ["empty-file"] },
   "comments-only.yaml": { "format": null, "status": "refused", "codes": ["empty-file"] },
   "empty-mapping.yaml": { "format": null, "status": "refused", "codes": ["empty-file"] },
+  "altium-board-as-text.PcbDoc": { "format": "altium-text", "status": "unsupported", "codes": ["unsupported-format"] },
+  "altium-schematic-as-text.SchDoc": { "format": "altium-text", "status": "unsupported", "codes": ["unsupported-format"] },
   "broken.yaml": { "format": null, "status": "refused", "codes": ["parse-error"] }
 }

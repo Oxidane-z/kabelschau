@@ -138,7 +138,7 @@ of the commercial products are taken from their own pages and were not tested.
 | Electrical checks: gauge against current, voltage drop | Arcadia, Capital, EPLAN, wire-agent | planned for 0.3 |
 | Mating connectors and devices carrying several connectors | WireViz (`==`), WireViz issue 325 | partly: a harness connector records the board connector it mates (format 3) |
 | Jumpers between pins of one connector, bussed pins | WireViz (`loops`), WireViz issue 286 | open; a double crimp covers two wires |
-| Import from WireViz YAML, CSV wire lists, KiCad | Loomo, Splice, RapidHarness | WireViz imported and written in the editor; KiCad boards and netlists read to plan a harness between two boards ([compatibility.md](compatibility.md)); CSV open |
+| Import from WireViz YAML, CSV wire lists, KiCad | Loomo, Splice, RapidHarness | WireViz imported and written in the editor; KiCad boards and netlists and Altium boards read to plan a harness between two boards ([compatibility.md](compatibility.md)); CSV open |
 | Shared connector library files | WireViz issue 220 | partly: the editor's library exports to a file |
 | Distributor lookup, costing, cutting-machine output, 3D routing | Splice, Zuken, Capital, SOLIDWORKS | out of scope |
 
@@ -357,11 +357,12 @@ Open before this starts: where the model runs (in the browser beside Pyodide, or
 CLI), how large a download is acceptable for an editor that needs no install, and how much the
 rules alone already match on real boards. The last should be measured first, on MOVE-IIIa.
 
-Done so far (KiCad only): the editor reads KiCad 9 and 10 boards and netlists, recommends the
+Done so far: the editor reads KiCad 9 and 10 boards and netlists and Altium boards (`.PcbDoc`,
+[compatibility.md](compatibility.md#altium)), recommends the
 housing that mates each board connector, proposes wires between nets of the same name only, and
 makes the harness, which keeps each board's connector as read (format 3,
-[compatibility.md](compatibility.md#kicad)). When a board is revised, Update from KiCad matches its
-connectors by their KiCad uuids, lists each difference with the wires and continuity tests it
+[compatibility.md](compatibility.md#kicad)). When a board is revised, Update from boards matches its
+connectors by their paths in the schematic, lists each difference with the wires and continuity tests it
 touches, and takes only what is chosen. Each wire a difference meets is shown end to end, with
 what it would join on the revised board, and the design's checks say, on every check, where a net
 of the harness joins a ground and a supply (`power-conflict`) or names that do not match
@@ -371,14 +372,15 @@ never saved. A mismatch a person has checked is confirmed in the design, with wh
 confirmation is void once what it confirmed changes; a power conflict can only be fixed. Until a
 design may be made, the command line and the editor refuse its manufacturing outputs alike, and
 draw only drafts ([format-v2.md](format-v2.md#ready-to-be-made)). The same findings and
-confirmations are where later electrical rules (ERC) go. Matching nets by meaning, and Altium, are
-still to come.
+confirmations are where later electrical rules (ERC) go. Matching nets by meaning, comparing the
+Altium reader with netlists Altium exported, and Altium's harness wiring diagrams (`.WirDoc`) are still
+to come.
 Designs stay YAML: a native S-expression format was measured and is not worth a switch
 ([format-evaluation.md](format-evaluation.md)).
 
 #### One design for the system, the harness and its manufacturing
 
-A harness is no longer limited to the two boards it was made between. Boards read from KiCad can be
+A harness is no longer limited to the two boards it was made between. Boards read from KiCad or Altium can be
 added to the open harness (Add to this harness…): a third board, another physical board of a design
 it has already (two sensors from one file, each with its own connector, wires and tests), or another
 connector of a board in it. The engine (`kicad.add_board`) copies the design and adds the connector,

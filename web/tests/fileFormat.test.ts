@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import yaml from 'js-yaml'
-import { detectData, detectText } from '../src/fileFormat'
+import { detectData, detectText, isCompound } from '../src/fileFormat'
 import { normalize } from '../src/doc'
 
 // The same files and answers as tests/test_file_format.py: the editor and the command line agree.
@@ -32,6 +32,13 @@ describe('shared fixtures', () => {
       if (got.status !== 'supported') expect(got.issues.some(i => i.level === 'error')).toBe(true)
     })
   }
+})
+
+describe('isCompound', () => {
+  it('knows an Altium document, which is not text, by its first bytes', () => {
+    const file = (name: string) => new Uint8Array(readFileSync(new URL(name, DIR)))
+    expect(['../altium/obc.PcbDoc', '../altium/obc.SchDoc', 'board.kicad_pcb', 'v2.yaml', 'empty.yaml'].map(n => isCompound(file(n)))).toEqual([true, true, false, false, false])
+  })
 })
 
 describe('detectText', () => {

@@ -50,8 +50,8 @@ async function make(page: Page, o: { paper?: string; previous?: string | Chosen;
 
 async function revise(page: Page, choice: 'accept' | 'follow') {
   await input(page).setInputFiles(fixture('kicad/fc-rev-c.kicad_pcb'))
-  await page.getByRole('dialog', { name: 'Files to open' }).getByRole('button', { name: 'Update from KiCad…' }).click(ENGINE)
-  const d = page.getByRole('dialog', { name: 'Update from KiCad' })
+  await page.getByRole('dialog', { name: 'Files to open' }).getByRole('button', { name: 'Update from boards…' }).click(ENGINE)
+  const d = page.getByRole('dialog', { name: 'Update from boards' })
   await d.getByLabel('Nets moved, fc-J1').selectOption(choice, ENGINE)
   if (choice === 'accept') await d.getByRole('button', { name: 'Take all from the boards' }).click()
   await d.getByRole('button', { name: /^Apply \d+ changes?$/ }).click()

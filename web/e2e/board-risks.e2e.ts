@@ -11,7 +11,7 @@ import { complete } from './complete'
 const fixture = (name: string) => fileURLToPath(new URL(`../../tests/fixtures/kicad/${name}`, import.meta.url))
 const files = (page: Page) => page.getByRole('dialog', { name: 'Files to open' })
 const plan = (page: Page) => page.getByRole('dialog', { name: 'Harness between boards' })
-const update = (page: Page) => page.getByRole('dialog', { name: 'Update from KiCad' })
+const update = (page: Page) => page.getByRole('dialog', { name: 'Update from boards' })
 const choose = (page: Page, ...names: string[]) => page.locator('input[type=file]').setInputFiles(names.map(fixture))
 const problems = (page: Page) => page.locator('ul.issues:not(.confirmed) li')
 const ENGINE = { timeout: 60_000 }
@@ -55,7 +55,7 @@ async function harness(page: Page, straight = false) {
 
 async function revise(page: Page, choice: 'accept' | 'follow') {
   await choose(page, 'fc-rev-c.kicad_pcb')
-  await files(page).getByRole('button', { name: 'Update from KiCad…' }).click(ENGINE)
+  await files(page).getByRole('button', { name: 'Update from boards…' }).click(ENGINE)
   const d = update(page)
   const rows = d.getByRole('table', { name: 'Wires on fc-J1, nets moved' }).locator('tbody tr')
   await expect(rows).toHaveCount(2, ENGINE)

@@ -1,6 +1,6 @@
 import { placeOf } from '../loose'
 import { type Align, align, duplicate, moveBy, remove } from '../model/edit'
-import { pinConnector, pinKey } from '../model/geometry'
+import { pinConnector, pinKey, shieldEnds } from '../model/geometry'
 import { connectedGroups, tidy } from '../model/layout'
 import type { Doc, Sel } from '../model/types'
 import { id, ids, oneOf } from './args'
@@ -25,7 +25,8 @@ function take(doc: Doc, sels: NonNullable<Sel>[]): Result<{ gone: Gone }> {
   const lost = new Set([...gone.connectors ?? [], ...gone.nodes ?? [], ...gone.segments ?? []])
   const astray = after.wires.filter(w => w.via?.some(v => lost.has(v))).map(w => w.id)
   const before = new Set(stranded(doc)), cut = stranded(after).filter(w => !before.has(w))
-  return done(doc, after, { value: { gone }, select: null, notes: [with_ && `Also taken away: ${with_}.`,
+  const bare = sels.filter(s => s.kind === 'pin').flatMap(s => (shieldEnds(doc).get(s.id) ?? []).map(of => `The shield of ${of.slice(0, -2)} is on ${s.id} no more: what it does at that end is not given now.`))
+  return done(doc, after, { value: { gone }, select: null, notes: [with_ && `Also taken away: ${with_}.`, ...bare,
     astray.length > 0 && `${some(astray)} still ${astray.length > 1 ? 'have' : 'has'} to pass what is gone: change via.`,
     cut.length > 0 && `${some(cut)} ${cut.length > 1 ? 'have' : 'has'} no run from one end to the other any more.`] })
 }
@@ -44,7 +45,7 @@ const del: Edit<{ ids: Named[] }, { gone: Gone }> = {
   args: {
     type: 'object', required: ['ids'], additionalProperties: false,
     description: 'Deletes items of any kind, with everything that cannot be without them: a connector takes its wires, runs, labels, mates and loads with it. The answer lists all that went, by section, in value.gone.',
-    properties: { ids: { type: 'array', minItems: 1, description: 'connectors (J1), nodes (B1), segments (S1), splices (SP1), loose ends (LE1), wires (W1), or a pin (J1.3) for all the wires on it. An id that two of them have means the first of these', items: { anyOf: [
+    properties: { ids: { type: 'array', minItems: 1, description: 'connectors (J1), nodes (B1), segments (S1), splices (SP1), loose ends (LE1), wires (W1), or a pin (J1.3) for all the wires and shields on it. An id that two of them have means the first of these', items: { anyOf: [
       { type: 'string', minLength: 1 },
       { type: 'object', required: ['kind', 'id'], additionalProperties: false, properties: { kind: oneOf([...KINDS.map(k => k[1]), 'pin'], 'what it is'), id: id('its id') } },
     ] } } },
@@ -59,7 +60,7 @@ const del: Edit<{ ids: Named[] }, { gone: Gone }> = {
       if (!pinConnector(one)) return refuse('not-found', `There is no connector, node, segment, splice, loose end or wire ${one}.`, one)
       const pin = endOf(doc, one)
       if (!pin.ok) return pin
-      if (!doc.wires.some(w => [w.from, w.to].some(e => pinKey(doc, e) === pin.end))) return refuse('no-match', `There is no wire on ${pin.end}.`, one)
+      if (!shieldEnds(doc).has(pin.end) && !doc.wires.some(w => [w.from, w.to].some(e => pinKey(doc, e) === pin.end))) return refuse('no-match', `There is no wire on ${pin.end}.`, one)
       sels.push({ kind: 'pin', id: pin.end })
     }
     return take(doc, sels)

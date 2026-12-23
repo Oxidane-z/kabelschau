@@ -27,7 +27,7 @@ import json
 import re
 from pathlib import Path
 
-from . import bought, calc, checks, erc, findings, loose, names, problems, progress, quote, standing, terminals
+from . import bought, calc, checks, erc, findings, loose, problems, report, standing, terminals
 from .boards import dnp_state, dnp_words
 from .formats import BOARD_FORMAT_VERSION, END_FORMAT_VERSION, FINISHED_FORMAT_VERSION, FORMAT_VERSION, format_version
 from .graph import graph
@@ -261,40 +261,7 @@ class Design:
         for level, code, where, message in calc.problems(self):
             self._issue(level, code, where, message)
         self._check_keys(doc, topo)
-        self.risks = checks.check(self) + calc.bend_findings(self) + bought.findings(self) + terminals.findings(self)
-        self.confirmations = findings.settle(self, doc.get("confirmations"))
-        self.erc = checks.states(self)
-        for it in self.risks:
-            if not it.get("confirmed"):             # a confirmed one is listed by release(), not as a problem
-                self.issues.append(Issue(it["level"], it["code"], it["where"], it["message"], item=it))
-        for c in self.confirmations:
-            where = c["wires"][0] if c["wires"] else "confirmations[%d]" % c["index"]
-            if c["state"] == "bad":
-                self._issue("warning", "bad-confirmation", where, "a confirmation needs a rule, a fingerprint, who "
-                            "confirmed it (by) and why; confirmations[%d] is ignored: %s" % (c["index"], c["reason"]),
-                            [need("confirmation", "confirmations[%d]" % c["index"], k) for k in findings._NEEDED if not c[k]])
-            elif c["state"] == "void":
-                self.issues.append(Issue("warning", "confirmation-void", where, "The confirmation of %s (%s) by %s no "
-                                         "longer holds: %s." % (names.join(c["wires"], 8) or "a finding about no wire", c["rule"],
-                                                                c["by"], c["reason"]),
-                                         item={"rule": c["rule"], "wires": c["wires"], "refs": c["wires"],
-                                               "fingerprint": c["fingerprint"]}))
-        self.fingerprint = standing.fingerprint(doc)
-        self.review = seen = standing.settle(self, doc.get("review"))
-        if seen and seen["state"] == standing.BAD:
-            self._issue("warning", "bad-review", "review", "A review needs who made it (by), why, and what it was of "
-                        "(fingerprint and rules); this one is ignored: %s." % seen["reason"],
-                        [need("review", "", k) for k in ("by", "why", "fingerprint", "rules") if not seen[k]])
-        elif seen and seen["state"] == standing.VOID:
-            self._issue("warning", "review-void", "review", "The review by %s%s no longer holds: %s."
-                        % (seen["by"], " (%s)" % seen["date"] if seen["date"] else "", seen["reason"]))
-        self.parent = standing.origin(doc.get("parent"))
-        if self.parent is None and doc.get("parent"):
-            self._issue("warning", "bad-parent", "parent", "parent names the release a design was made from: its revision "
-                        "and the checksum of its source or package. This one does not say which release that is.",
-                        [need("parent", "", k) for k in ("revision", "source_sha256")
-                        if not (isinstance(doc["parent"], dict) and doc["parent"].get(k))])
-        self.issues = problems.settle(self)
+        report.judge(self, doc)
 
     def _sources(self, d: dict, did: str) -> dict:
         """A device with the files it was read from as the rest reads them: ``source`` a mapping, ``sources``
@@ -1716,33 +1683,7 @@ class Design:
 
     def report(self) -> dict:
         """Everything derived, as plain JSON-serialisable data (what an editor needs to show)."""
-        out = {
-            "issues": [i.row() for i in self.issues],
-            "release": self.release(),
-            "nets": self.nets(),
-            "routes": {w["id"]: (None if self.route(w) is None else [s["id"] for s in self.route(w)])
-                       for w in self.wires},
-            "segment_load": self.segment_load(),
-            "double_crimps": self.double_crimps(),
-            "cut_list": self.cut_list(),
-            "prebuilt_wires": self.prebuilt_wires(),
-            "cut_summary": self.cut_summary(),
-            "segments": self.segment_info(),
-            "coverings": self.coverings(),
-            "cables": self.cable_list(),
-            "cut_cables": self.cut_cables(),
-            "bom": self.bom(),
-            "test_table": self.test_table(),
-            "isolation": self.isolation(),
-            "ends": self.ends(),
-            "plugs": self.plugs(),
-            "labels": self.labels(),
-            "system": self.system(),
-            "calculations": calc.calculations(self),
-            "build": progress.build(self.segments),
-        }
-        out["missing_for_quote"] = quote.missing(self, out)
-        return out
+        return report.report(self)
 
     def system(self) -> dict:
         """The connectivity graph of boards, harness and wires as one (``graph.py``)."""

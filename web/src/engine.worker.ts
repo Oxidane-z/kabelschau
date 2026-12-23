@@ -39,6 +39,7 @@ import findingsSource from '../../src/kabelschau/findings.py?raw'
 import matingSource from '../../src/kabelschau/mating.py?raw'
 import checksSource from '../../src/kabelschau/checks.py?raw'
 import standingSource from '../../src/kabelschau/standing.py?raw'
+import reportSource from '../../src/kabelschau/report.py?raw'
 import bridgeSource from '../../src/kabelschau/bridge.py?raw'
 import fieldsSource from '../../src/kabelschau/fields.json?raw'
 import lettersSource from '../../src/kabelschau/letters.json?raw'
@@ -64,7 +65,7 @@ const ready = (async () => {
     convert: convertSource, assembly: assemblySource, wireviz: wirevizSource, reader: readerSource,
     sexpr: sexprSource, kicad: kicadSource, altium: altiumSource, altium_wiring: altiumWiringSource, file_format: formatSource, system: systemSource, rules: rulesSource, erc: ercSource,
     revision: revisionSource, changes: changesSource, calc: calcSource, bought: boughtSource, terminals: terminalsSource, soldered: solderedSource, loose: looseSource, names: namesSource, problems: problemsSource, progress: progressSource, pintable: pintableSource,
-    quote: quoteSource, drawing: drawingSource, sheets: sheetsSource, runs: runsSource, formats: formatsSource, values: valuesSource, boards: boardsSource, graph: graphSource, findings: findingsSource, mating: matingSource, checks: checksSource, standing: standingSource, bridge: bridgeSource })) py.FS.writeFile(`kabelschau/${file}.py`, source)
+    quote: quoteSource, drawing: drawingSource, sheets: sheetsSource, runs: runsSource, formats: formatsSource, values: valuesSource, boards: boardsSource, graph: graphSource, findings: findingsSource, mating: matingSource, checks: checksSource, standing: standingSource, report: reportSource, bridge: bridgeSource })) py.FS.writeFile(`kabelschau/${file}.py`, source)
   py.FS.writeFile('kabelschau/fields.json', fieldsSource)
   py.FS.writeFile('kabelschau/letters.json', lettersSource)
   bridge = py.pyimport('kabelschau.bridge')

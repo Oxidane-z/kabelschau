@@ -6,6 +6,8 @@ import { type Unread, plain } from '../unread'
 // into). The edits to it are in edit.ts and rewire.ts.
 
 export type Pos = [number, number]
+/** The part of a drawing that is in view: where its origin is on the screen, and how much it is magnified. */
+export interface View { tx: number; ty: number; k: number }
 
 /** A connector model. `image` is a data URL of a photo or render; `pin_at` says where each pin is on
  *  it, as fractions of the image's width and height, so a pin can be pointed at on the real part. */

@@ -582,7 +582,6 @@ def _look(raw, k: int) -> tuple:
     """``(fields, code, message)``: what pair ``k`` gives for its wire, ``{awg or mm2, od_mm, color}``, by what the
     design's checks take. One that is left out, None or "" stays unset, for the checks to ask for;
     anything else that is no gauge, diameter or colour is refused, with the code and why."""
-    from .calc import _number
     from .design import _known_color, _num
     if not isinstance(raw, dict) or set(raw) - {"color", "awg", "mm2", "od_mm"}:
         return {}, "bad-spec", "Pair %d: a wire is given its awg or mm2, its od_mm and its color, and nothing else (found %r)." % (k, raw)
@@ -594,7 +593,7 @@ def _look(raw, k: int) -> tuple:
         return {}, "bad-mm2", "Pair %d: mm2 is a cross-section in mm², a number above 0 and up to 500 (found %r)." % (k, mm2)
     if awg is not None and mm2 is not None:
         return {}, "bad-gauge", "Pair %d: give the wire's size as awg or as mm2, not both." % k
-    if "od_mm" in given and _number(given["od_mm"]) is None:
+    if "od_mm" in given and not _num(given["od_mm"]):
         return {}, "bad-od", "Pair %d: od_mm is the diameter over the insulation in mm, a number above 0 (found %r)." % (k, given["od_mm"])
     if color is not None and not (isinstance(color, str) and (
             re.fullmatch(r"#(?:[0-9a-fA-F]{3}){1,2}", color) if color.startswith("#") else _known_color(color))):

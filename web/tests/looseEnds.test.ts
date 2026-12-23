@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { type Doc, type EndRow, REVERSED, STRAIGHT, normalize, patchLoose, remove, removeMany, rewire } from '../src/doc'
 import { detachEnd, joinEnd, looseEnd, loosePos, looseWire, placeOf, terminalCell } from '../src/loose'
 import { commitDoc, projectOf, undoDoc } from '../src/project'
+import { setShieldEnd, shieldEndsOf } from '../src/shields'
 import { archiveFiles, draftOf, forEngine, fromDraft, fromYaml, toYaml } from '../src/store'
 
 // Wire ends that go to no pin (`loose_ends`), as the editor keeps, makes and takes them away. What the
@@ -127,6 +128,30 @@ it('a load at a loose end goes with it: to the pin its wire is joined to, or awa
   expect(remove(d, { kind: 'loose', id: 'LE1' }).loads).toEqual([loads[1]])
   expect(remove(d, { kind: 'wire', id: 'W1' }).loads).toEqual([loads[1]])
   expect(remove(d, { kind: 'wire', id: 'W3' }).loads).toEqual(loads)               // control: no loose end of its own
+})
+
+it('the shield of a cable whose cores end loose is given its ends where they hang, not at the ids of the ends', () => {
+  const d = fromYaml(`kabelschau: 2
+connectors:
+  - {id: J1, pincount: 3, pos: [0, 0]}
+topology:
+  nodes:
+    - {id: B1, pos: [300, 0]}
+  segments:
+    - {id: S1, between: [J1, B1], length_mm: 200}
+splices: []
+loose_ends:
+  - {id: LE1, at: B1}
+  - {id: LE2, at: B1}
+cables:
+  - {id: C1, shield: true}
+wires:
+  - {id: W1, from: J1.1, to: LE1, cable: C1, core: 1}
+  - {id: W2, from: J1.2, to: LE2, cable: C1, core: 2}
+`)
+  expect(shieldEndsOf(d, 'C1')).toEqual([{ at: 'J1', how: 'none' }, { at: 'B1', how: 'none' }])
+  expect(setShieldEnd(d, 'C1', 'B1', 'insulated').cables![0].shield_ends).toEqual([{ at: 'B1', insulated: true }])
+  expect(shieldEndsOf({ ...d, cables: [{ id: 'C1', shield: true, shield_ends: [{ to: 'LE1' }] }] }, 'C1')[1]).toEqual({ at: 'B1', how: 'pin', on: 'LE1' })
 })
 
 it('a cleared field of a loose end is left out of the file, not written empty', () => {

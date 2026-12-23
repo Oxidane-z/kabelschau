@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { type Doc, type Report, type Sel, patchCable, pinConnector, pinKey, pinName, pinsOf, shieldEnds } from './doc'
 import { Field } from './Field'
+import { looseEnd } from './loose'
 import { type EndOf, dropShield, endsText, joinShield, setShieldEnd, shieldEndsOf, shieldWire } from './shields'
 
 /** The shield of a cable: whether it has one, and what it does at each end of the cable. Turning it
@@ -58,7 +59,7 @@ function End({ doc, cable, end, ends, report, commit, say }: {
   // the connector at this end, and those at no other end of the cable; a finished cable takes no crimp
   const connectors = doc.connectors.filter(c => c.id === at || (!ends.some(e => e.at === c.id) && !doc.styles.find(s => s.id === c.style)?.prebuilt))
   const onSplice = doc.splices.some(s => s.id === end.on)
-  const place = other ?? (end.on ? (onSplice ? `splice:${end.on}` : pinConnector(end.on) ?? '') : connectors.some(c => c.id === at) ? at : '')
+  const place = other ?? (end.on ? (onSplice ? `splice:${end.on}` : pinConnector(end.on) ?? end.on) : connectors.some(c => c.id === at) ? at : '')
   const k = doc.connectors.find(c => c.id === place), row = report?.ends.find(r => r.wire === `${cable}.s` && r.end === 'shield')
   const put = (on: string) => {
     setPicking(false); setOther(null)
@@ -104,7 +105,7 @@ function End({ doc, cable, end, ends, report, commit, say }: {
               </select></label>
           )
         })()}
-        {end.how === 'pin' && !onSplice && !picking && (
+        {end.how === 'pin' && !onSplice && !looseEnd(doc, end.on!) && !picking && (
           <Field label="Terminal" value={end.terminal} placeholder={row?.terminal || 'no terminal'}
                  onCommit={v => commit(setShieldEnd(doc, cable, at, { on: end.on!, terminal: v || undefined }))} />
         )}

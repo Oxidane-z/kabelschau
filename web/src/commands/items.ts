@@ -1,6 +1,7 @@
+import { placeOf } from '../loose'
 import { type Align, align, duplicate, moveBy, remove } from '../model/edit'
 import { pinConnector, pinKey } from '../model/geometry'
-import { tidy } from '../model/layout'
+import { connectedGroups, tidy } from '../model/layout'
 import type { Doc, Sel } from '../model/types'
 import { id, ids, oneOf } from './args'
 import { type Gone, type What, done, endOf, goneFrom, goneText, has, missing, noPlace, some } from './done'
@@ -11,14 +12,22 @@ import type { Edit, Result } from './types'
 
 const KINDS: [What, NonNullable<Sel>['kind']][] = [['connector', 'connector'], ['node', 'node'], ['segment', 'segment'], ['splice', 'splice'], ['loose end', 'loose'], ['wire', 'wire']]
 
+/** The wires with no run left from one end to the other. */
+function stranded(doc: Doc): string[] {
+  const part = new Map(connectedGroups(doc).flatMap((ids, n) => ids.map(id => [id, n] as const))), at = (end: string) => part.get(placeOf(doc, end) ?? '')
+  return doc.wires.filter(w => at(w.from) !== at(w.to)).map(w => w.id)
+}
+
 /** These taken away with all that cannot be without them, and what that was. A wire told to pass something
  *  that is gone still says so, as the checks then report: without it the wire would quietly be cut to another length. */
 function take(doc: Doc, sels: NonNullable<Sel>[]): Result<{ gone: Gone }> {
   const after = sels.reduce(remove, doc), gone = goneFrom(doc, after), asked = sels.map(s => s.id), with_ = goneText(gone, asked)
   const lost = new Set([...gone.connectors ?? [], ...gone.nodes ?? [], ...gone.segments ?? []])
   const astray = after.wires.filter(w => w.via?.some(v => lost.has(v))).map(w => w.id)
+  const before = new Set(stranded(doc)), cut = stranded(after).filter(w => !before.has(w))
   return done(doc, after, { value: { gone }, select: null, notes: [with_ && `Also taken away: ${with_}.`,
-    astray.length > 0 && `${some(astray)} still ${astray.length > 1 ? 'have' : 'has'} to pass what is gone: change via.`] })
+    astray.length > 0 && `${some(astray)} still ${astray.length > 1 ? 'have' : 'has'} to pass what is gone: change via.`,
+    cut.length > 0 && `${some(cut)} ${cut.length > 1 ? 'have' : 'has'} no run from one end to the other any more.`] })
 }
 
 /** The command that deletes one item of a kind. */

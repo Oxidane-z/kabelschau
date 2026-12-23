@@ -158,6 +158,10 @@ describe('the formboard', () => {
       const at = [...own.matchAll(/<(?:text|rect) x="([\d.]+)" y="([\d.]+)"/g)].map(m => [Number(m[1]), Number(m[2])])
       expect(at.length).toBeGreaterThan(5)
       for (const p of at) expect(p[0] > x && p[0] < x + w && p[1] > y && p[1] < y + h).toBe(false)
+      // nor is a neighbour's edge named under something drawn after it
+      const named = [...own.matchAll(/<text x="([\d.]+)" y="([\d.]+)"[^>]*>edge of/g)].map(m => [Number(m[1]), Number(m[2]), m.index])
+      for (const [tx, ty, i] of named) for (const [, rx, ry, rw, rh] of [...own.slice(i).matchAll(/<rect x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="([\d.]+)"/g)].map(m => m.map(Number)))
+        expect(tx < rx + rw && tx + 12 > rx && ty > ry && ty - 1.6 < ry + rh, `edge named at ${tx},${ty}`).toBe(false)
     }
   })
 

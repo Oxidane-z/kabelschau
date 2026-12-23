@@ -73,8 +73,7 @@ const cross = (p: Pos, r: number) =>
 /** A 100 mm scale with a tick every 10 mm, to check that the print came out at full size. */
 function checkScale(x: number, y: number): string {
   const ticks = Array.from({ length: 11 }, (_, i) => `M${x + i * 10},${y} v${i % 5 ? -1.5 : -3}`).join(' ')
-  return `<g><rect x="${x - 2}" y="${y - 8}" width="104" height="10" fill="#fff"/>`
-    + `<path d="M${x},${y} H${x + 100} ${ticks}" stroke="#000" stroke-width="0.25" fill="none"/>`
+  return `<g><path d="M${x},${y} H${x + 100} ${ticks}" stroke="#000" stroke-width="0.25" fill="none"/>`
     + text(x + 50, y - 4, '100 mm: measure this before use', 2.4, 'text-anchor="middle"') + '</g>'
 }
 

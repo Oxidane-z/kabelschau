@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { TABLE } from '../../src/commands/table'
 import { check } from '../../src/commands/check'
-import { type At, HELP, KEYS, by, closes, keyFor, keyOf, meant, written } from '../../src/session/keys'
+import { type At, HELP, KEYS, LOCAL, by, closes, keyFor, keyOf, meant, written } from '../../src/session/keys'
 
 const nothing: At = { busy: false, dialog: false, system: false, trueLength: false, menu: false, lit: false, items: [], selection: false }
 const J1: At = { ...nothing, connector: 'J1', items: ['J1'], selection: true }
@@ -68,6 +68,12 @@ describe('the table', () => {
     const calls = KEYS.filter(k => real(k.does))
     expect(calls.length).toBeGreaterThan(15)
     for (const k of calls) expect([k.on, check(TABLE[k.does as keyof typeof TABLE].args, { ...(k.of === 'connector' ? { id: 'J1' } : (k.of || k.does === 'items.duplicate') && { ids: ['J1'] }), ...k.args })]).toEqual([k.on, null])
+  })
+  it('leaves to the page only what has a reason there', () => {
+    const own = [...new Set(KEYS.map(k => k.does).filter(does => !real(does) || Object.hasOwn(LOCAL, does)))]
+    expect(own.sort()).toEqual(Object.keys(LOCAL).sort())
+    expect(Object.values(LOCAL).filter(why => why.length < 20)).toEqual([])
+    expect(own.filter(does => !real(does))).toEqual(['items.copy', 'items.paste', 'view.hold-hand'])          // of these a program has no use, or another command
   })
   it('is all in the help card, and the help card names no other key', () => {
     const named = HELP.flatMap(([how]) => how.flatMap(x => (typeof x === 'string' ? [] : x.keys)))

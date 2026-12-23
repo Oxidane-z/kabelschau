@@ -175,18 +175,18 @@ export function App() {
            if (!e.currentTarget.querySelector('.modal-back')) void opening.files([...e.dataTransfer.files])
          }}>
       <Skip />
-      <TopBar {...{ store, run, view, look, panels, opening, saving, releasing, file, newHarness }} open={dialogs.open} help={dialog.kind === 'help'} viewing={!!viewing}
-              pinTable={doc.connectors.length && !viewing ? askPinTable : undefined} more={[
+      <TopBar {...{ store, run, view, look, panels, opening, saving, releasing, file, newHarness }} help={dialog.kind === 'help'} viewing={!!viewing}
+              pinTable={doc.connectors.length > 0 && !viewing} more={[
                 ...(networks.action ? [{ label: networks.action, run: networks.run }] : []),
-                ...(fixes.length ? [{ label: `Review ${fixes.length} cable route${fixes.length > 1 ? 's' : ''}…`, run: () => dialogs.open({ kind: 'route-fixes' }) }] : []),
-                ...(!viewing && mayBeSoldered(doc) ? [{ label: 'Soldered wire ends…', run: () => dialogs.open({ kind: 'soldered-ends' }) }] : []),
+                ...(fixes.length ? [{ label: `Review ${fixes.length} cable route${fixes.length > 1 ? 's' : ''}…`, run: () => run('view.dialog', { dialog: 'route-fixes' }) }] : []),
+                ...(!viewing && mayBeSoldered(doc) ? [{ label: 'Soldered wire ends…', run: () => run('view.dialog', { dialog: 'soldered-ends' }) }] : []),
               ]} />
       <Rail run={run} tool={preview || panKey ? 'hand' : tool} panels={panels} />
       {harnesses && <Harnesses items={store.harnesses} current={store.current} onSelect={id => run('project.select', { id })} onNew={newHarness}
                                action={networks.action} onAction={networks.run}
                                onOpen={() => file.current?.click()} onRename={(id, name) => run('project.rename', { id, name })} onDuplicate={id => run('project.duplicate', { id })}
                                onRemove={id => void removeHarness(id)} onMove={(id, to) => run('project.move', { id, to })} onClose={() => panels.show('harnesses', false)} />}
-      {parts && <Parts doc={doc} mine={library.mine} onAdd={place} onManage={() => dialogs.open({ kind: 'library' })} onClose={() => panels.show('parts', false)} />}
+      {parts && <Parts doc={doc} mine={library.mine} onAdd={place} onManage={() => run('view.dialog', { dialog: 'library' })} onClose={() => panels.show('parts', false)} />}
 
       <div className="stage" ref={stage}
            onDrop={e => {
@@ -200,7 +200,7 @@ export function App() {
                 sel={sel} setSel={select} multi={multi} wires={wires} setMulti={selection.selectMany} tool={preview ? 'hand' : tool} panKey={panKey}
                 onMenu={onMenu} onOpen={edit} showPins={panels.tables} focus={focus?.wires} mates={focus?.mates}
                 view={canvas.view} setView={canvas.move} say={say} run={run} harness={store.current} show={canvas.show} covered={view === 'system'} />
-        {preview && <ScaleNote preview={preview} zoom={canvas.view.k} exit={() => setTrueLength(false)} />}
+        {preview && <ScaleNote preview={preview} zoom={canvas.view.k} exit={() => run('view.show', { what: 'true-length', on: false })} />}
         {blank && <Welcome key={store.current} choose={kinds => chooseFiles(file.current, kinds)} parts={() => run('view.find-part', {})}
                            demo={() => void opening.demo()} />}
         {viewing && !preview && <ReleaseNote revision={viewing.info.revision} revise={() => void releasing.revise(viewing.info)} close={() => setViewing(null)} />}

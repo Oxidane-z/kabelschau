@@ -18,6 +18,8 @@ let root: FakeElement, act: (step: () => void) => void, report: Record<string, u
 let work: () => Record<string, number>
 const answers: string[] = []
 const wait = (ms: number) => new Promise(ok => setTimeout(ok, ms))
+/** Waits for something the page does later, however busy the computer is; what is not there in the end fails where it is looked for. */
+const until = async (there: () => boolean) => { for (let n = 0; n < 1200 && !there(); n++) await wait(50) }
 const idle = async () => { await wait(500); vi.clearAllMocks() }
 
 beforeAll(async () => {
@@ -40,6 +42,7 @@ beforeAll(async () => {
   work = () => ({ wires: count(routing.joinRuns), crossings: count(routing.crossings), clearance: count(routing.sleeveHits), lanes: count(lanes.laneOrder) })
   act = flushSync
   flushSync(() => createRoot(root as unknown as Element).render(createElement(App)))
+  await until(() => root.querySelectorAll('[data-wire]').length > 0 && answers.length > 0)       // drawn, and checked once
 }, 120000)
 beforeEach(idle)
 
@@ -47,7 +50,7 @@ const NOTHING = { wires: 0, crossings: 0, clearance: 0, lanes: 0 }
 const name = () => root.querySelector('input.docname')
 const button = (title: string) => root.querySelectorAll('button').find(b => (b.getAttribute('title') ?? '').startsWith(title))!
 
-describe('typing on a large design', () => {
+describe('typing on a large design', { timeout: 90000 }, () => {
   it('draws it: 241 wires between 99 connectors', () => {
     expect(new Set(root.querySelectorAll('[data-wire]').map(e => e.getAttribute('data-wire'))).size).toBe(241)
     expect(root.querySelectorAll('g.conn').length).toBe(99)
@@ -58,7 +61,8 @@ describe('typing on a large design', () => {
     act(() => type(name(), 'Flight harness'))
     expect(name().value).toBe('Flight harness')
     act(() => name().blur())
-    await wait(500)
+    await until(() => answers.length > sent)
+    await wait(500)                                            // the answer is taken in, and no second one is asked for
     expect(answers.length).toBe(sent + 1)
     expect(JSON.parse(answers[sent]).name).toBe('Flight harness')
     expect(work()).toEqual(NOTHING)
@@ -68,11 +72,13 @@ describe('typing on a large design', () => {
   })
 
   it('a new length lays no line again either', async () => {
+    const sent = answers.length
     act(() => { fire(root.querySelector('g.seg-label'), 'pointerdown') })
     const length = root.querySelector('.inspector input')
     await idle()
     act(() => type(length, '1234'))
     act(() => length.blur())
+    await until(() => answers.length > sent)
     await wait(500)
     expect(JSON.parse(answers[answers.length - 1]).topology.segments.some((s: { length_mm: number }) => s.length_mm === 1234)).toBe(true)
     expect(work()).toEqual(NOTHING)

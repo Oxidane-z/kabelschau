@@ -76,5 +76,5 @@ describe('an edited canvas shows what a new one shows', () => {
     }
     expect(moved).toBeGreaterThan(5)
     kept.close()
-  })
+  }, 60000)                                                    // seconds of work, which a busy computer takes longer for
 })

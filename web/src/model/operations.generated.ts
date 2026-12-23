@@ -1,0 +1,213 @@
+// Made by tools/engine_types.py from the table in src/kabelschau/bridge.py: change that, and run it again.
+// What the engine can be asked besides checking the open design (engine.ts `task`), and what it answers.
+import type { Doc, Style } from './types'
+import type { Report, CutRow } from './report.generated'
+/** A problem with what was asked for. */
+export type EngineIssue = {
+  level: 'error' | 'warning'; /** a stable id of the kind of problem */ code: string; /** the id or the place it is about, "" for none */ where: string
+  /** in a sentence for a person */ message: string; /** the ids of everything it is about */ refs: string[]
+}
+/** The same where nothing says what else it is about. */
+export type PlainIssue = {
+  level: 'error' | 'warning'; /** a stable id of the kind of problem */ code: string; /** the id or the place it is about, "" for none */ where: string
+  /** in a sentence for a person */ message: string
+}
+/** One field that is not what it was. */
+export type Value = {
+  field: string; before: unknown; after: unknown
+}
+/** A wire that is not the same in two designs. */
+export type WireChange = {
+  /** its id; a shield end is "W1.s" */ wire: string; /** in a comparison of network projects: which of them it is in */ network?: string
+  change: 'added' | 'removed' | 'changed'; /** the fields that differ, for one that changed */ fields: string[]; /** what each of those was and is */ values: Value[]
+  signal: string; from: string; to: string; /** the length it was cut to, in mm; null where it was not there or its length not known */ before_mm: number | null
+  /** the length it is cut to now, in mm; null as for `before_mm` */ after_mm: number | null
+}
+/** How many segments are how far. */
+export type BuildCount = {
+  segments: number; /** how many of them are installed */ installed: number; /** how many have no status */ not_given: number
+  /** by status: how many segments have it */ counts: Record<string, number>
+}
+/** One network's project. */
+export type NetworkSummary = {
+  network: string; /** the name of its project */ name: string; connectors: number; segments: number; wires: number
+  /** the wire cut for it, in mm, as far as lengths are known */ known_mm: number; /** how many wires have no known length */ unknown: number
+  /** its cut list */ cuts: CutRow[]; /** the wires inside finished cables, which are not cut */ prebuilt_wires: string[]; build: BuildCount
+  /** as Release in the report */ release: { formal: boolean; summary: string; message: string }
+}
+/** The network projects of one system, added up. */
+export type Summary = {
+  /** the name of the whole */ name: string; networks: NetworkSummary[]; /** the networks with no project among those given */ missing: string[]
+  /** whether every project may be made */ formal: boolean; /** what stands in the way, "" for nothing */ message: string
+}
+/** What network projects changed against the design they were split from. */
+export type Diff = {
+  name: string; missing: string[]; changes: WireChange[]; /** all wire cut before, in mm */ before_mm: number; /** and now, in mm */ after_mm: number; wires_before: number
+  wires_after: number
+}
+/** A row of the test table to do again, or no more. */
+export type TestChange = {
+  /** "repeat": the row is the same, and what it proves was touched */ change: 'added' | 'removed' | 'repeat'; net: string; from: string; to: string; expect: string
+  probe?: string; /** the ids of the wires it is about */ wires: string[]
+}
+/** Anything else that differs. */
+export type ItemChange = {
+  /** the part of the design it is in, "connectors" */ section: string; id: string; change: 'added' | 'removed' | 'changed' | 'reordered'
+  /** what each of those was and is */ values: Value[]; /** the ids of the wires it is about */ wires: string[]
+}
+/** A line of the bill of materials with another quantity, in its unit. */
+export type BomChange = {
+  kind: string; item: string; maker: string; part: string; unit: string; note: string; before: number; after: number
+}
+/** A pin that is not what it was. */
+export type PinChange = {
+  pin: string; change: 'added' | 'removed' | 'changed'; /** the fields that differ, for one that changed */ fields: string[]
+  /** what each of those was and is */ values: Value[]; /** the ids of the wires it is about */ wires: string[]
+}
+/** A new design, or why there is none. */
+export type Made = {
+  /** the design made, a new one; null where it was refused */ document: Doc | null
+  /** what a person should know of it. With an error among them nothing was made */ issues: EngineIssue[]
+}
+/** A connector with one pin that may be a soldered wire end. */
+export type Candidate = {
+  connector: string; label: string; model: string; wires: string[]; /** its label or model speaks of solder */ says_solder: boolean
+  /** why it cannot be made a soldered end, "" where it can */ blocked: string
+}
+export type Soldered = {
+  /** the design made, a new one; null where it was refused */ document: Doc | null; converted: { connector: string; loose_ends: string[] }[]
+  /** why one cannot be converted, or which confirmations would lapse */ issues: PlainIssue[]
+}
+/** A sheet of the drawing. */
+export type DrawingSheet = {
+  /** its number, from 1 */ sheet: number; /** how many there are */ of: number; /** the set it belongs to, "" where the design has one only */ network: string; svg: string
+}
+/** What a row says of a wire, or a wire was given. */
+export type WireSaid = {
+  signal?: string; color?: string; awg?: number; /** in mm² */ mm2?: number
+}
+export type PinTablePlan = {
+  /** the file as read */ table: { encoding: string; delimiter: string; /** the line of the heading, 0 for none */ heading: number; rows: { line: number; cells: string[] }[]; columns: ({ heading: string; /** what it holds, "" for a column that is not read */ role: string; unit: '' | 'awg' | 'mm2' })[]; /** what a person should know of it. With an error among them nothing was made */ issues: EngineIssue[] }
+  /** what it says of the design */ plan: { /** by role: the column it is in, from 0 */ columns: Record<string, number>; /** what a person should know of it. With an error among them nothing was made */ issues: EngineIssue[]; rows: ({ line: number; does: 'add' | 'change' | 'same'; /** "" for a new one */ wire: string; from: string; to: string; set: WireSaid; was: WireSaid; notes: string[] })[]; skipped: { line: number; code: string; reason: string; cells: string[] }[]; /** what taking it changes */ edits: { /** new wires: {from, to} and what WireSaid has */ add: unknown[]; change: ({ wire: string; set: WireSaid; drop: ('awg' | 'mm2')[] })[]; /** new runs, two ends each, their length not known */ runs: string[][] } }
+}
+/** A design made of another program's file. */
+export type WirevizImport = {
+  format: 'wireviz' | 'altium-wiring'; version: string; /** the design made, a new one; null where it was refused */ document: Doc | null
+  /** what a person should know of it. With an error among them nothing was made */ issues: EngineIssue[]
+  /** of a WireViz file: where each part of the design comes from in it */ sourceMap?: unknown
+  summary: { connectors: number; cables: number; wires: number; splices?: number }; detection?: Detection
+}
+export type WirevizExport = {
+  format: 'wireviz'; version: string; /** what the file holds, null where it was refused */ data: unknown; /** the file */ text: string | null
+  /** whether it holds all the design does */ complete: boolean; /** what a person should know of it. With an error among them nothing was made */ issues: EngineIssue[]
+  summary: { connectors: number; cables: number; wires: number; bundles: number }
+  /** cables whose wires differ in size, which a WireViz cable cannot */ mixed: { cable: string; sizes: { gauge: string; wires: string[] }[] }[]
+}
+/** What a file is. */
+export type Detection = {
+  format: string | null; status: 'supported' | 'unsupported' | 'refused'; label: string; /** why it cannot be opened */ issues: PlainIssue[]
+}
+/** A board: its parts, each with its pins and their nets (src/kabelschau/kicad.py read_board). */
+export type Board = {
+  name: string; title: string; /** the file: {file, format, version, tool} */ source: unknown; /** all of them, where there are several */ sources?: unknown[]
+  parts: { ref: string; connector: boolean; pins: { pin: string; state: string; [k: string]: unknown }[]; [k: string]: unknown }[]; [k: string]: unknown
+}
+export type BoardRead = {
+  format: string | null; /** null where the file holds none */ board: Board | null
+  /** what a person should know of it. With an error among them nothing was made */ issues: EngineIssue[]; summary: { parts: number; connectors: number; nets: number }
+  detection?: Detection
+}
+/** A housing that mates a board connector. */
+export type Housing = {
+  /** the id of the model */ style: string; model: string; maker: string; part: string; pincount: number; /** why it is taken to mate */ basis: string[]; score: number
+}
+/** Boards put together, and what mates their connectors. */
+export type Plan = {
+  boards: Board[]; /** what a person should know of it. With an error among them nothing was made */ issues: EngineIssue[]
+  /** for each board, for each of its parts */ parts: { /** the pins a mating housing needs */ count: number; /** best first */ housings: Housing[] }[][]
+}
+/** Wires between two board connectors, proposed by the names of their nets. */
+export type Proposal = {
+  pairs: { a: string; b: string; net: string; /** the name on b, where it differs */ other?: string; basis: string }[]
+  /** nets that fit each other in more than one way: {a, b, basis} */ unclear: unknown[]; /** pins that fit none: {a, b} */ unmatched: unknown
+}
+export type BoardHarnessMade = {
+  format: string | null; /** the design made, a new one; null where it was refused */ document: Doc | null
+  /** what a person should know of it. With an error among them nothing was made */ issues: EngineIssue[]
+}
+export type Added = {
+  format: string | null; /** the design made, a new one; null where it was refused */ document: Doc | null
+  /** what a person should know of it. With an error among them nothing was made */ issues: EngineIssue[]
+  /** what was made */ added: { device: string; interface: string; connector: string; segment: string; wires: string[] } | null
+}
+/** How boards differ from what a design recorded about them. */
+export type Comparison = {
+  boards: Board[]; /** which board each device of the design is */ devices: unknown[]; /** which connector of it each recorded one is */ interfaces: unknown[]
+  changes: ({ id: string; kind: string; message: string; /** the ids of the wires it is about */ wires: string[]; options: ('keep' | 'accept' | 'follow')[]; default: 'keep' | 'accept'; [k: string]: unknown })[]
+  /** what a person should know of it. With an error among them nothing was made */ issues: EngineIssue[]; /** false while a choice is open */ ready: boolean
+  /** names what was compared; `apply` takes it */ token: string
+}
+export type Applied = {
+  format: string | null; /** the design made, a new one; null where it was refused */ document: Doc | null
+  /** what a person should know of it. With an error among them nothing was made */ issues: EngineIssue[]; /** the ids of the changes made */ applied: string[]
+  /** and of those left as recorded */ kept: string[]
+}
+/** What a design changed against an earlier one. */
+export type Difference = {
+  name: string; before: { revision: string; fingerprint: string }; after: { revision: string; fingerprint: string }
+  /** nothing that decides what is made differs */ same: boolean; wires: WireChange[]; tests: TestChange[]; items: ItemChange[]; bom: BomChange[]
+  /** all wire cut before, in mm */ before_mm: number; /** and now, in mm */ after_mm: number
+  /** what a person should know of it. With an error among them nothing was made */ issues: EngineIssue[]
+}
+/** What a design changed, by its pins too. */
+export type Changes = {
+  name: string; before: { name: string; part_number: string; revision: string; fingerprint: string }
+  after: { name: string; part_number: string; revision: string; fingerprint: string }; /** nothing that decides what is made differs */ same: boolean; wires: WireChange[]
+  tests: TestChange[]; items: ItemChange[]; bom: BomChange[]; /** all wire cut before, in mm */ before_mm: number; /** and now, in mm */ after_mm: number
+  /** what a person should know of it. With an error among them nothing was made */ issues: EngineIssue[]; pins: PinChange[]
+}
+/** What the engine can be asked, by the name it is asked by: what goes there, as JSON, and what comes back. */
+export type Operations = {
+  /** Check a design and work out everything that follows from it. */
+  report: { payload: Doc; result: Report }
+  /** The manufacturing drawing in one SVG, its sheets one below the other. */
+  draw: { payload: { doc: Doc; /** printed in the title block unless the design gives one, "" for none */ date: string; paper: 'A3' | 'A4'; /** those kept beside the design, for its table of revisions */ releases: unknown[] }; result: string }
+  /** The manufacturing drawing sheet by sheet. */
+  sheets: { payload: { doc: Doc; /** printed in the title block unless the design gives one, "" for none */ date: string; paper: 'A3' | 'A4'; /** those kept beside the design, for its table of revisions */ releases: unknown[] }; result: DrawingSheet[] }
+  /** A design in the file format 1 as one in format 2. */
+  convert: { payload: { /** what the file holds */ source: Record<string, unknown>; name: string }; result: Doc }
+  /** A WireViz file as a design. */
+  'import-wireviz': { payload: { /** the file */ text: string; name: string }; result: WirevizImport }
+  /** A design as a WireViz file, with what that leaves out. */
+  'export-wireviz': { payload: { doc: Doc; /** by cable whose wires differ in size: the one to write it with */ gauges?: Record<string, string>; /** a person has seen what is lost */ accept_loss?: boolean }; result: WirevizExport }
+  /** Each network of a design as a project of its own. */
+  split: { payload: Doc; result: Doc[] }
+  /** Network projects of one system, added up. */
+  summary: { payload: Doc[]; result: Summary }
+  /** What network projects changed against the design they were split from. */
+  compare: { payload: { original: Doc; members: Doc[] }; result: Diff }
+  /** What a design changed against the release it was made from. */
+  difference: { payload: { parent: Doc; doc: Doc }; result: Difference }
+  /** The same between any two designs, with what became of each pin. */
+  changes: { payload: { before: Doc; after: Doc }; result: Changes }
+  /** Record that a person has reviewed the design as it is. Only for that person: a program must not ask for it by itself. */
+  review: { payload: { doc: Doc; /** who */ by: string; /** why it is right */ why: string; /** 2026-12-23 */ date?: string }; result: Made }
+  /** A release as a new draft with the next revision. */
+  'new-revision': { payload: { /** the design of the release */ doc: Doc; /** the checksums of its files, one or both */ parent: { source_sha256?: string; package_sha256?: string }; /** revisions there are already */ taken?: string[] }; result: Made }
+  /** Read a CSV file with a row for each pin, and say what it changes in the design. */
+  'pin-table': { payload: { doc: Doc; /** what a person says instead of what is found out: {delimiter, heading, columns, connector, unit} */ choices: Record<string, unknown> | null }; file: Uint8Array; result: PinTablePlan }
+  /** Connectors with one pin that are soldered wire ends in truth. */
+  soldered:
+    | /** Those that may be. */ { payload: { action: 'list'; doc: Doc }; result: Candidate[] }
+    | /** Those chosen written as soldered ends. */ { payload: { action: 'convert'; doc: Doc; connectors: string[]; /** by connector: the point its end is drawn at, [x, y] */ at?: Record<string, unknown> | null; /** confirmations that no longer hold may lapse */ accept_loss?: boolean }; result: Soldered }
+  /** Boards read from KiCad or Altium, and harnesses made of them. */
+  kicad:
+    | /** Read a board, as a text or, for an Altium document, as its file. An Altium wiring diagram gives a design. */ { payload: { action: 'read'; /** of the file */ name: string; text?: string }; file?: Uint8Array; result: BoardRead | WirevizImport }
+    | /** Put the files of one board together, and find the housings that mate each part. */ { payload: { action: 'plan'; /** boards as `read` and `plan` give them */ boards: Board[]; /** connector models to look for a mating housing in */ styles: Style[] }; result: Plan }
+    | /** Propose wires between two parts. */ { payload: { action: 'propose'; /** a part of a board */ a: unknown; /** another */ b: unknown }; result: Proposal }
+    | /** A harness between two board connectors. */ { payload: { action: 'harness'; /** which connectors, housings and wires (src/kabelschau/kicad.py board_harness and add_board) */ spec: Record<string, unknown>; /** connector models to look for a mating housing in */ styles: Style[] }; result: BoardHarnessMade }
+    | /** One more board connector in a design. */ { payload: { action: 'add'; doc: Doc; /** which connectors, housings and wires (src/kabelschau/kicad.py board_harness and add_board) */ spec: Record<string, unknown>; /** connector models to look for a mating housing in */ styles: Style[] }; result: Added }
+    | /** Revised boards against what a design recorded of them. Nothing is changed. */ { payload: { action: 'compare'; doc: Doc; /** boards as `read` and `plan` give them */ boards: Board[]; /** which board a device is and which connector a recorded one: {devices, interfaces} */ links?: Record<string, unknown> | null; /** connector models to look for a mating housing in */ styles: Style[] }; result: Comparison }
+    | /** The design with the changes chosen. */ { payload: { action: 'apply'; doc: Doc; /** boards as `read` and `plan` give them */ boards: Board[]; /** which board a device is and which connector a recorded one: {devices, interfaces} */ links?: Record<string, unknown> | null; /** by change: keep, accept or follow */ decisions?: Record<string, unknown> | null; /** connector models to look for a mating housing in */ styles: Style[]; /** of the comparison these were chosen in */ token?: string | null }; result: Applied }
+}
+export type Operation = keyof Operations

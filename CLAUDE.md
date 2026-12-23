@@ -49,8 +49,8 @@ before is listed there: **the lists only get shorter**. Never add to them, or ra
 ## Tests
 
 Run single files while you work and everything once at the end. In a second worktree `PYTHONPATH=src` is needed:
-without it an installed `kabelschau` is tested, which may be another checkout. Run the two blocks one after the other:
-a few web tests have a time limit, and fail on a computer that is busy. Then run that file again alone.
+without it an installed `kabelschau` is tested, which may be another checkout. Run the two blocks one after the other. A web
+test may take 5 s: one that works longer than 2 s gets a limit of its own, and none waits a fixed time for something to appear.
 
 ```bash
 PYTHONPATH=src python -m pytest -q tests/test_rules.py

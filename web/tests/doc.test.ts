@@ -546,7 +546,7 @@ describe('no run is bent tighter than its bundle allows', () => {
       const legs = segFold(d, s, 4, boxes)?.legs ?? [segPath(d, s, 9, boxes)!]
       for (const leg of legs) expect(tightest(leg), s.id).toBeGreaterThan(bendRadius(s.fold ? 1.5 * LANE : 4 * LANE) * 0.98)
     }
-  })
+  }, 60000)                                                    // seconds of work, which a busy computer takes longer for
 })
 
 describe('a run that has to go round a part', () => {

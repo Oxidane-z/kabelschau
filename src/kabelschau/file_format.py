@@ -23,67 +23,18 @@ from __future__ import annotations
 import json
 import re
 
-FORMAT_VERSION = 2              # as in design.py; repeated so this module imports nothing heavy
-BOARD_FORMAT_VERSION = 3        # format 2 with devices and bindings
-END_FORMAT_VERSION = 4          # format 3 with the ends of a cable's shield
-FINISHED_FORMAT_VERSION = 5     # format 4 with cables bought finished
-VERSIONS = {FORMAT_VERSION: "kabelschau-2", BOARD_FORMAT_VERSION: "kabelschau-3", END_FORMAT_VERSION: "kabelschau-4",
-            FINISHED_FORMAT_VERSION: "kabelschau-5"}
+from . import altium, reader
+from .formats import NATIVE, VERSIONS, issue as _issue, result as _result
 
-LABELS = {
-    "kabelschau-5": "a Kabelschau design (format 5)",
-    "kabelschau-4": "a Kabelschau design (format 4)",
-    "kabelschau-3": "a Kabelschau design with boards (format 3)",
-    "kabelschau-2": "a Kabelschau design (format 2)",
-    "kabelschau-1": "a Kabelschau cable list (format 1)",
-    "wireviz": "a WireViz harness",
-    "kicad-pcb": "a KiCad board",
-    "kicad-netlist": "a KiCad netlist",
-    "kicad-sch": "a KiCad schematic",
-    "altium-pcb": "an Altium board",
-    "altium-sch": "an Altium schematic",
-    "altium-wiring": "an Altium harness wiring diagram",
-    "altium-library": "an Altium library",
-    "altium-text": "an Altium document saved as text",
-    None: "an unrecognized file",
-}
-SUPPORTED = ("kabelschau-5", "kabelschau-4", "kabelschau-3", "kabelschau-2", "kabelschau-1", "wireviz", "kicad-pcb", "kicad-netlist",
-             "altium-pcb", "altium-wiring")
 _NAMES = {"kabelschau-5": "Kabelschau format 5", "kabelschau-4": "Kabelschau format 4", "kabelschau-3": "Kabelschau format 3", "kabelschau-2": "Kabelschau format 2",
           "kabelschau-1": "Kabelschau format 1", "wireviz": "WireViz"}
-_UNSUPPORTED = {"kicad-sch": "Recognized as a KiCad schematic. Kabelschau reads a board's netlist: export it from KiCad (File > Export > Netlist, KiCad format), or open the board (.kicad_pcb).",
-                "altium-sch": "Recognized as an Altium schematic. Open the board (.PcbDoc) instead: it has every connector with the nets on its pins.",
-                "altium-text": "Recognized as an Altium document saved as text. Save it in Altium's own format (File > Save As, PCB Binary Files) and open that .PcbDoc."}
 _ROOTS = {"kicad_pcb": "kicad-pcb", "kicad_sch": "kicad-sch"}
 _ALTIUM_TEXT = re.compile(r"\|(?:RECORD=Board\||HEADER=(?:Protel for Windows|Altium Designer) - )", re.I)
 _TOKEN = re.compile(r'"(?:[^"\\]|\\[\s\S])*"|[()]|[^\s()"]+|"')
 
 
-_NATIVE = ("kabelschau-2", "kabelschau-3", "kabelschau-4", "kabelschau-5")
-
-
-def _issue(code: str, message: str, where: str = "", level: str = "error") -> dict:
-    return {"level": level, "code": code, "where": where, "message": message}
-
-
-def _result(fmt, issues: list, data=None) -> dict:
-    if fmt in SUPPORTED and not any(i["level"] == "error" for i in issues):
-        status = "supported"
-    elif fmt is not None and not issues:
-        status = "unsupported"
-        issues = [_issue("unsupported-format", _UNSUPPORTED.get(fmt) or "Recognized as %s, which Kabelschau cannot "
-                         "open yet." % LABELS[fmt])]
-    else:
-        status = "refused"
-    out = {"format": fmt, "status": status, "label": LABELS[fmt], "issues": issues}
-    if status == "supported" and fmt in _NATIVE + ("kabelschau-1", "wireviz"):
-        out["data"] = data
-    return out
-
-
 def detect_bytes(data: bytes) -> dict:
     """The format of a file as it is on disk: a text (:func:`detect`), or an Altium document."""
-    from . import altium
     return altium.detect(data) if data[:8] == altium.SIGNATURE else detect(data.decode("utf-8"))
 
 
@@ -95,14 +46,13 @@ def detect(text: str) -> dict:
         return _result("altium-text", [])
     if re.match(r"\s*\(", text):
         return _detect_sexpr(text)
-    import yaml
-    from . import reader
+    import yaml                 # not at the top: see reader._loader
     try:
         raw = reader.parse(text)
     except yaml.YAMLError as e:
         return _result(None, [_issue("parse-error", "Not valid YAML: %s" % _yaml_reason(e))])
     found = detect_data(reader.typed(raw, "design"))
-    if found["status"] == "supported" and found["format"] not in _NATIVE:
+    if found["status"] == "supported" and found["format"] not in NATIVE:
         found["data"] = reader.typed(raw, "cables-v1" if found["format"] == "kabelschau-1" else "any")
     return found
 

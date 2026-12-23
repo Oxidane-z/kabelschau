@@ -30,7 +30,7 @@ class Issue:
 
     @property
     def blocks(self) -> bool:
-        """Whether it keeps the design from being made, as rules.release says it: an error in the design itself, or
+        """Whether it keeps the design from being made, as findings.release says it: an error in the design itself, or
         a finding. A finding that a person confirmed is no problem any more, so each one listed is still open."""
         return self.level == "error" if self.item is None else bool(self.item.get("severity"))
 
@@ -43,6 +43,16 @@ class Issue:
     def __str__(self) -> str:
         rule = " (rule %s)" % self.item["rule"] if self.item and self.item.get("severity") else ""
         return "%s: %s%s%s" % (self.level, ("[%s] " % self.where) if self.where else "", self.message, rule)
+
+
+def issue(code: str, message: str, where: str = "", level: str = "warning", refs=()) -> dict:
+    """A problem that is not of a design's own, as plain data: of a board that was read, or of what was asked."""
+    return {"level": level, "code": code, "where": where, "message": message, "refs": list(refs)}
+
+
+def refused(code: str, message: str) -> dict:
+    """The answer where nothing was made of what was asked."""
+    return {"document": None, "issues": [issue(code, message, level="error")]}
 
 
 # ---- what a problem needs --------------------------------------------------------------------------------
@@ -88,7 +98,7 @@ def _domain_mismatch(design, r, said):
 
 
 def _unmated(design, r, said):
-    """By the reasons rules.mating goes through: the housing, what the housing mates, or the part on the board. A
+    """By the reasons mating.mating goes through: the housing, what the housing mates, or the part on the board. A
     housing that is known not to mate is to be another one."""
     ev = said[0]
     housing, have = ev["housing"], design.pincount(ev["connector"])

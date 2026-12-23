@@ -1,4 +1,4 @@
-"""The modules of the engine: no new circle of imports, and no file grows without end (CLAUDE.md).
+"""The modules of the engine: no circle of imports, none hidden in a function, and no file grows without end (CLAUDE.md).
 
 What is there today is listed. The lists may only get shorter: what is mended has to be taken off, and nothing is
 added to them to make a test pass. The editor has the same in web/tests/architecture.test.ts.
@@ -9,34 +9,29 @@ from pathlib import Path
 SOURCES = {p.stem: p.read_text(encoding="utf-8")
            for p in sorted((Path(__file__).resolve().parents[1] / "src" / "kabelschau").glob("*.py"))}
 
-# Every import that is part of a circle, those inside a function too: there it is only hidden. One more closes
-# another circle. Task A7 of docs/architecture-and-ui-review.md takes them apart.
-CIRCLES = {
-    "altium": ["file_format", "kicad"],
-    "bought": ["design", "rules"],
-    "calc": ["design", "rules", "system"],
-    "design": ["bought", "calc", "erc", "loose", "quote", "revision", "rules", "system", "terminals"],
-    "erc": ["system"],
-    "file_format": ["altium"],
-    "kicad": ["altium", "design", "erc", "rules"],
-    "loose": ["design"],
-    "quote": ["rules"],
-    "revision": ["design"],
-    "rules": ["design", "erc", "kicad", "system"],
-    "system": ["design", "rules"],
-    "terminals": ["calc", "design", "rules", "system"],
+# Every import that is part of a circle, those inside a function too: there it is only hidden. There is none left.
+CIRCLES: dict = {}
+
+# What is imported inside a function, by module, and why. Anywhere else an import is at the top, where it is seen.
+_YAML = "the editor loads PyYAML only when a WireViz file needs it"
+LATE = {
+    "bridge": (None, "each operation brings what it needs when it is first asked for, so that the first report waits for nothing else"),
+    "file_format": ({"yaml"}, _YAML),
+    "reader": ({"yaml"}, _YAML),
+    "render": ({"PIL"}, "Pillow is optional"),
+    "wireviz": ({"yaml"}, _YAML),
+    "writer": ({"yaml"}, _YAML),
 }
 
 LINES = 600
 # Longer than that already, and how long.
 LONG = {
     "altium_wiring": 730,
-    "design": 1905,
-    "erc": 740,
-    "kicad": 1704,
+    "design": 1690,
+    "erc": 738,
+    "kicad": 1595,
     "render": 1249,
-    "rules": 831,
-    "wireviz": 1599,
+    "wireviz": 1598,
 }
 
 
@@ -91,6 +86,26 @@ def test_no_new_circle_of_imports():
     assert not mended, "part of no circle any more, take them off CIRCLES: " + mended
 
 
+def _late(sources, known):
+    """The imports inside a function that ``known`` does not give a reason for, and the reasons that nothing needs."""
+    found = {}
+    for name, text in sources.items():
+        tree = ast.parse(text)
+        for n in ast.walk(tree):
+            if isinstance(n, (ast.Import, ast.ImportFrom)) and n not in tree.body:
+                what = [a.name for a in n.names] if isinstance(n, ast.Import) or not n.module else [n.module]
+                found.setdefault(name, set()).update(w.split(".")[0] for w in what)
+    said = ["%s.py imports %s inside a function" % (name, w) for name, ws in found.items() for w in sorted(ws)
+            if name not in known or (known[name][0] is not None and w not in known[name][0])]
+    return said + ["%s.py imports nothing late any more: take it off LATE" % name for name, (ws, _why) in known.items()
+                   if not (found.get(name) if ws is None else ws <= found.get(name, set()))]
+
+
+def test_an_import_inside_a_function_has_a_reason():
+    said = _late(SOURCES, LATE)
+    assert not said, "\n".join(said)
+
+
 def test_no_file_grows_without_end():
     said = _lengths(SOURCES, LONG)
     assert not said, "\n".join(said)
@@ -118,6 +133,16 @@ def test_a_circle_is_found_however_it_is_imported():
     # one more import within a circle that is known closes another
     assert _circles(_with("names", "from .design import Design\nfrom .reader import load\n") | {"reader": "from .design import x\n"}) \
         - both == {("design", "reader"), ("names", "reader"), ("reader", "design")}
+
+
+def test_an_import_inside_a_function_is_found():
+    late = _with("names", "def f():\n    if f:\n        import yaml, json\n    from . import design\n    from .reader import load\n")
+    assert _late(SMALL, {}) == []
+    assert _late(late, {}) == ["names.py imports %s inside a function" % w for w in ("design", "json", "reader", "yaml")]
+    assert _late(late, {"names": ({"yaml", "json", "design"}, "")}) == ["names.py imports reader inside a function"]
+    assert _late(late, {"names": (None, "")}) == []
+    assert _late(SMALL, {"names": (None, ""), "cli": ({"yaml"}, "")}) == [
+        "%s.py imports nothing late any more: take it off LATE" % n for n in ("names", "cli")]
 
 
 def test_a_length_is_found_that_grew_or_shrank():

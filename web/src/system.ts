@@ -1,5 +1,5 @@
 // The system: the boards, the harness connectors that mate none, and what joins them, as the engine
-// derives it (src/kabelschau/system.py, `report.system`). Connectivity is never kept here: only where
+// derives it (src/kabelschau/graph.py, `report.system`). Connectivity is never kept here: only where
 // the System view draws each box (`system_view` in the design), which changes nothing else.
 import type { Doc, EndRow, Pos, Report } from './doc'
 import type { NetCheck, Place, SystemGraph, SystemLink, SystemTest } from './model/report.generated'

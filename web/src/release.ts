@@ -1,6 +1,6 @@
 import type { Doc, Issue, Report } from './doc'
 
-// Whether a design may be made is the engine's judgement (Design.release in src/kabelschau/rules.py),
+// Whether a design may be made is the engine's judgement (Design.release, by src/kabelschau/findings.py),
 // the same one the command line follows. The editor only records a person's confirmation of a review
 // finding, as the engine reported it, and takes one away again; the engine then decides, on the next
 // check, whether it still holds.

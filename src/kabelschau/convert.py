@@ -10,7 +10,7 @@ import math
 import re
 
 from . import model
-from .design import FORMAT_VERSION
+from .formats import FORMAT_VERSION
 
 _SEGMENT_KEYS = ("type", "twisted", "coax", "status")
 

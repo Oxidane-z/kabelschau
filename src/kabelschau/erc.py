@@ -25,10 +25,10 @@ harness connector that mates no board, on a pin of the connector (``connectors[]
 
 What KiCad says is kept as it said it and named as such in every finding. Only one thing from it counts
 as a declaration: a pin whose type has ``no_connect`` (the schematic marks it not to be connected).
-Its net names and other pin types are hints, which rules.py reads.
+Its net names and other pin types are hints, which checks.py reads.
 
 The rules look at each net of the harness, the pins its wires and splices join, and at the nets a
-board carries on: two pins of one board on one net of it are joined by its copper (system.py,
+board carries on: two pins of one board on one net of it are joined by its copper (graph.py,
 ``copper``), so a net goes on through the board from one connector to another. Nets of the same name on
 two boards, or on two boards of one design, are never joined by name. Each finding is about two pins of
 a net (or one, for what is declared against what its board says) and names both, and every wire, mate
@@ -74,6 +74,9 @@ worked out from the design each time it is checked.
 """
 from __future__ import annotations
 
+from itertools import combinations
+
+from .graph import _adjacency, _joined, _tree, _walk, _way, core, path
 from .names import fingerprint as _fingerprint, join as _join, net_role, source as _source
 
 ATTRIBUTES = ("role", "volts", "domain", "drive", "pair", "polarity", "pull_up", "voh", "vol", "vih", "vil")
@@ -526,7 +529,6 @@ def circuits(design) -> list:
     gives them, net by net and then the board pins on the way that nothing ends on and that declare
     something, ``boards`` those that join two or more of the nets, ``{device, net, nets}``, and the rest from
     :func:`_evaluate`. Worked out once for a design and kept with it, as its graph is."""
-    from .system import core
     out = getattr(design, "_circuits", None)
     if out is not None:
         return out
@@ -625,7 +627,7 @@ def _evidence(design, e: dict) -> dict:
 
 def check(design, g: dict, net: dict, mine: list) -> list:
     """The findings of the rules above on one net of the graph ``g`` (``mine``, its pins), in the shape
-    rules.check gives every finding: ``{rule, severity, level, code, where, message, wires, refs,
+    checks.check gives every finding: ``{rule, severity, level, code, where, message, wires, refs,
     endpoints, evidence, fingerprint, net, path}``. ``path`` is ``{from, to, nodes, wires}``: the pins
     (and splices) and the wires between the two pins, which are the finding's ``wires``; ``mates``, the
     pins mated with no wire on the way (``P.1=S.2``), where there are any; and ``boards``, each board the
@@ -643,8 +645,6 @@ def _findings(design, g: dict) -> dict:
     """``{net: [finding]}`` of :func:`check` for every net, worked out once for a design and kept with it."""
     if getattr(design, "_found", None) is not None:
         return design._found
-    from itertools import combinations
-    from .system import _adjacency, _joined, _tree, _walk, _way, path
     out = {n["name"]: [] for n in g["nets"]}
     mate = {e["id"] for e in g["edges"] if e["kind"] == "mate"}
     adj, copper, trees = None, _joined(g), {}
@@ -684,7 +684,6 @@ def _findings(design, g: dict) -> dict:
 
 def _finding(design, f: dict, way: dict, nets: list = ()) -> dict:
     """The finding ``f`` of :func:`_evaluate`, found along ``way``, on ``nets`` where there are more than one."""
-    from .system import core
     rule, pins, wires, mates = f["rule"], f["pins"], way["wires"], way["mates"]
     source = lambda device: _source(design, device) if device else None                    # noqa: E731
     # what the message names as joining the pins, or as on the one: wires, mates, boards, shield ends
@@ -726,7 +725,6 @@ def verdicts(design) -> dict:
     this one on to, names that ``net``. ``unchecked`` are the optional rules that apply and were not made,
     as no pin declares what they read (``logic-high``, ``logic-low``). ``through`` are the boards that carry the
     net on, ``[{device, net, nets}]``: the board's own net and the other nets of the harness on it."""
-    from .system import core
     out = {n["name"]: None for n in core(design)["nets"]}                # in the order of the graph
     for c in circuits(design):
         for net in c["nets"]:

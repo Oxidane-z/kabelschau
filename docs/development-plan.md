@@ -145,7 +145,7 @@ matching nets with a language model.
 - **Wires between nets of different names are proposed by fixed rules only.** Each says that the names differ and which
   rule it is, and one switch takes them out. What fits in more than one way is listed and none is chosen. A supply is
   never matched with a ground, another voltage, or a supply whose name gives no voltage.
-- **One connectivity graph** (`system.py`) for the checks, the System view and the tests. The System view keeps only where
+- **One connectivity graph** (`graph.py`) for the checks, the System view and the tests. The System view keeps only where
   it draws its boxes.
 - **Release is a record, not a signature.** The reviewer is a typed name, and a checksum shows that a file changed, not
   who changed it.

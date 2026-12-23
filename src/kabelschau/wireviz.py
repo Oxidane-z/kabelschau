@@ -27,6 +27,8 @@ import math
 import re
 
 from . import bought
+from .design import Design
+from .formats import format_version
 
 WIREVIZ_VERSION = "0.4.1"
 MAX_BYTES = 1_000_000           # WireViz files are a few kilobytes
@@ -156,7 +158,7 @@ class _Reader:
         if len(text.encode("utf-8")) > MAX_BYTES:
             self.error("too-large", "", "The file is larger than %d bytes, more than any WireViz harness needs." % MAX_BYTES)
             raise _Stop
-        import yaml
+        import yaml                 # not at the top: see reader._loader
         try:
             data = yaml.safe_load(text)
         except yaml.YAMLError as e:
@@ -839,7 +841,6 @@ class _Reader:
                 wires.append(w)
                 source["wires"][wid] = {"cable": designator, "core": core, "sets": sets}
 
-        from .design import format_version
         doc = {"kabelschau": 2, "name": self.name}
         meta = self._meta(data, doc)
         if meta:
@@ -1006,7 +1007,6 @@ def import_wireviz(text: str, name: str = "harness") -> dict:
     except Exception as e:                  # a file no rule above foresaw: refuse it, do not crash the editor
         r.error("not-readable", "", "The file could not be read (%s: %s)." % (type(e).__name__, e))
     if doc is not None and not any(i["level"] == "error" for i in r.issues):
-        from .design import Design
         d = Design(doc)
         for issue in d.errors:
             if issue.item is not None:                  # a rule found it: the file is read right, what it joins is wrong
@@ -1131,7 +1131,6 @@ class _Writer:
                           [ref or str(it.get("id", section))])
 
     def run(self, doc: dict, gauges=None, accept_loss=False):
-        from .design import Design
         d = Design(doc)
         if d.errors:
             self.issues.append({"level": "error", "code": "design-errors", "where": "", "refs": [i.where for i in d.errors],
@@ -1588,7 +1587,7 @@ def export_wireviz(doc: dict, gauges: dict | None = None, accept_loss: bool = Fa
         data = None
     text = None
     if data is not None:
-        import yaml
+        import yaml                 # not at the top: see reader._loader
         text = ("# Written by Kabelschau as a copy for WireViz %s. Kabelschau keeps the design itself;\n"
                 "# what this file leaves out is listed when it is written.\n" % WIREVIZ_VERSION
                 + yaml.safe_dump(data, sort_keys=False, allow_unicode=True, width=120, default_flow_style=None))

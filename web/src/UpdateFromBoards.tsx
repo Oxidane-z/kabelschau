@@ -34,7 +34,7 @@ interface Candidate { ref: string; same: string[]; path?: string; sheet?: string
 const chosenAs = (x: Candidate, all: Candidate[]) => (x.path && all.filter(y => y.ref === x.ref).length > 1 ? x.path : x.ref)
 const sheet = (x: Candidate) => (x.sheet ? ` on sheet ${x.sheet.replace(/^\/+|\/+$/g, '')}` : '')
 interface TestRow { net: string; from: string; to: string; expect: string }
-/** What the electrical rules (src/kabelschau/rules.py) find on a wire's net. */
+/** What the electrical rules (src/kabelschau/checks.py) find on a wire's net. */
 interface Risk { rule: string; severity: 'block' | 'review'; message: string }
 /** One end of a wire: its harness pin, and the board pin it meets, with its net as recorded and on the board now. */
 interface WireEnd { end: 'from' | 'to'; at: string; device?: string; ref?: string; pin?: string; was?: string; now?: string

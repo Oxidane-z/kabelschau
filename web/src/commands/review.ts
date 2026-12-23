@@ -13,7 +13,7 @@ import { refuse } from './refuse'
 import type { Command, Context, Edit, None, Schema } from './types'
 
 // The way to a release: findings confirmed, a review, the release, and the next revision. Whether a design is
-// ready for the next step is the engine's judgement (src/kabelschau/revision.py). Three of these are a person's
+// ready for the next step is the engine's judgement (src/kabelschau/standing.py). Three of these are a person's
 // signature: they put a name under something, and only the interface can make them.
 
 const FINGERPRINT: Schema = { type: 'string', minLength: 1, description: 'the finding, by its fingerprint in issues.list' }

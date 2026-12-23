@@ -12,9 +12,11 @@ from __future__ import annotations
 
 from .assembly import _COMPARED, _same, changed_rows
 from .calc import loads
+from .checks import _graph, board_pin
 from .design import Design
-from .revision import made
-from .rules import _on, board_pin
+from .kicad import _words
+from .mating import _on
+from .standing import made
 
 _KEYS = ("id", "interface", "pin", "part", "item", "name", "file")      # what an item of a list is known by, the first it has
 
@@ -49,7 +51,6 @@ def _leaves(old, new, path: str = ""):
 
 def _meets(design, at: str, nodes: dict) -> str:
     """The board pin a harness pin meets and its net as recorded: ``J1 pin 2 of fc, /I2C_SDA``, or ""."""
-    from .kicad import _words
     found = board_pin(design, at, nodes)
     return "" if found is None else "%s pin %s of %s, %s" % (found["ref"], found["pin"], found["device"], _words(found["record"]))
 
@@ -58,7 +59,6 @@ def _conductors(design, doc: dict) -> dict:
     """What there is to make of each wire, by its id: its row of the cut list, the board pin, seal and
     strip length at each end, and its other fields as written. A shield terminated at one end has a row
     of its own (``W1.s``)."""
-    from .rules import _graph
     nodes = _graph(design)[1]
     written = {str(w["id"]): w for w in made(doc).get("wires") or []}
     out = {}

@@ -200,6 +200,9 @@ TYPES["Changes"] = _record(dict(TYPES["Difference"]["properties"], before=_NAMED
 
 
 # ---- what is done ----
+#
+# Each operation imports what it alone needs, when it is first asked for. In the browser nothing is kept compiled, and
+# the first report would otherwise wait for the drawings, the board readers and the rest: more code than its own.
 
 def _kicad_read(p: dict, file) -> dict:
     """A board file. An Altium document also says what it is: a wiring diagram is a design, and is read as one."""

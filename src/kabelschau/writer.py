@@ -61,7 +61,7 @@ def _inline(value, flow: bool) -> str:
         return "[%s]" % ", ".join(_inline(v, True) for v in value)
     if isinstance(value, str):
         return _quoted(str(value), flow)
-    import yaml
+    import yaml                 # not at the top: see reader._loader
     return yaml.representer.SafeRepresenter().represent_data(value).value
 
 

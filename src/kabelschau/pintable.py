@@ -16,7 +16,8 @@ import io
 import re
 import unicodedata
 
-from .design import _NUMBER, COLOR_CODES, Design
+from .design import Design
+from .values import _NUMBER, COLOR_CODES
 
 ROLES = ("connector", "pin", "signal", "color", "gauge", "to_connector", "to")
 MAX_ROWS, HEADING_IN = 5000, 10             # rows of a table, and how far down its heading is looked for

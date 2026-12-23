@@ -11,7 +11,7 @@ import type { Difference, Value } from './releases'
 
 /** What a design changed against an earlier one: the comparison of a revision with the release before it, and
  *  what each pin was and is (src/kabelschau/changes.py changes). */
-export interface Named { name: string; part_number: string; revision: string; /** of what decides what is made (revision.py) */ fingerprint?: string }
+export interface Named { name: string; part_number: string; revision: string; /** of what decides what is made (standing.py) */ fingerprint?: string }
 export interface Changes extends Omit<Difference, 'before' | 'after'> {
   before: Named; after: Named
   pins: { pin: string; change: 'added' | 'removed' | 'changed'; fields: string[]; values: Value[]; wires: string[] }[]

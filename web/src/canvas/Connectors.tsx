@@ -1,6 +1,7 @@
 // The connectors: their bodies, under the wires, and their pins, on top of them.
 import { memo } from 'react'
 import { type Doc, type Sel, type Wire, bodyOf, imageBox, pinLocal, pinsOf, styleOf, turns } from '../doc'
+import { isoFor } from '../shelf'
 import { fit, sans, sized } from './cut'
 import { inkOf } from './lines'
 import { type Lit, isSel, joins } from './lit'
@@ -26,7 +27,7 @@ export const Bodies = memo(function Bodies({ doc, rooms, zoom, sel, multi, over 
               // the picture keeps its own shape and is turned about the middle of the body
               const q = turns(doc, c), iw = q % 2 ? h : w, ih = q % 2 ? w : h, cx = x + w / 2, cy = y + h / 2
               return <image href={style!.image} x={cx - iw / 2} y={cy - ih / 2} width={iw} height={ih}
-                            transform={`rotate(${q * 90} ${cx} ${cy})`} className={style?.pitch_mm ? 'conn-img cad' : 'conn-img'} />
+                            transform={`rotate(${q * 90} ${cx} ${cy})`} className={style?.pitch_mm || isoFor(style) ? 'conn-img drawn' : 'conn-img'} />
             })()
           : <rect x={x} y={y} width={w} height={h} rx={6} className="conn-housing" />}
         {/* a name that is cut answers to the pointer, so that it shows the whole of it */}

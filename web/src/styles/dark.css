@@ -6,9 +6,8 @@
   --inv: #15171a; --tint: 255, 255, 255; --case: #aeb6bf; --housing: #3a424b; --housing-edge: #5b6570; --dot: #2b2f35; --faint: #5d646c; --paper: #eceae5;
   color-scheme: dark;
 }
-/* A picture's white background drops out against the dark canvas too: turned inside out (keeping
-   its hues) so the background is black, then only what is lighter than the canvas shows. */
-:root[data-theme=dark] .conn-img { filter: invert(1) hue-rotate(180deg) brightness(1.65); mix-blend-mode: screen; }
+:root[data-theme=dark] .conn-img { filter: url(#photo-dark); }
+:root[data-theme=dark] .conn-img.drawn { filter: url(#drawing-dark); }
 :root[data-theme=dark] .seg-sleeve { stroke: rgba(255, 255, 255, .10); }
 :root[data-theme=dark] .seg:hover .seg-sleeve { stroke: rgba(255, 255, 255, .17); }
 input, select { background: var(--card); }

@@ -23,8 +23,13 @@ export function relink(doc: Doc, links: Links, change: Relink): Links {
            interfaces: Object.fromEntries(Object.entries(links.interfaces).filter(([id]) => !mine.has(id))) }
 }
 
-/** Wires between two board connectors, by end 1 pin. */
-export type Wires = Record<string, { to: string; basis: string }>
+/** Wires between two board connectors, by end 1 pin. `rule`: proposed between nets of different names. */
+export type Wires = Record<string, { to: string; basis: string; rule?: boolean }>
+/** Nets that fit each other in more than one way, on each side: nothing is chosen between them. */
+export interface Unclear { a: { net: string; pins: string[] }[]; b: { net: string; pins: string[] }[]; basis: string }
+/** What the engine proposes between two connectors (kicad.propose_wires). `other` is the net's name on b, where it is not `net`. */
+export interface Proposal { pairs: { a: string; b: string; net: string; other?: string; basis: string }[]; unclear?: Unclear[]
+  unmatched: { a: string[]; b: string[] } }
 
 /** Wires proposed after the person chose some: each pin the person chose keeps their choice (no wire
  *  included), and a proposed wire is added only where neither of its pins is taken. */
@@ -34,6 +39,25 @@ export function mergeProposal(chosen: Wires, proposed: Wires): Wires {
   for (const [pin, w] of Object.entries(proposed))
     if (!(pin in chosen) && !taken.has(w.to)) { out[pin] = w; taken.add(w.to) }
   return out
+}
+
+/** The wires of a proposal, with those between nets of different names or without. */
+export const fromProposal = (p: Proposal, rules = true): Wires => Object.fromEntries(p.pairs.filter(x => rules || x.other === undefined)
+  .map(x => [x.a, { to: x.b, basis: x.basis, ...(x.other === undefined ? {} : { rule: true }) }]))
+
+/** The wires with those proposed between nets of different names switched on, where their pins are free,
+ *  or off. A wire the person chose, and one between nets of one name, stays as it is. */
+export function withRules(wires: Wires, p: Proposal, on: boolean): Wires {
+  if (!on) return Object.fromEntries(Object.entries(wires).filter(([, w]) => !w.rule))
+  return mergeProposal(wires, Object.fromEntries(Object.entries(fromProposal(p)).filter(([, w]) => w.rule)))
+}
+
+/** What was not proposed because more than one net fits, in words, while pins on both sides are free. */
+export function unclearText(p: Proposal, wires: Wires): string[] {
+  const taken = new Set(Object.values(wires).map(w => w.to))
+  const named = (nets: Unclear['a']) => nets.map(n => `${n.net} (${n.pins.join(', ')})`).join(' or ')
+  return (p.unclear ?? []).filter(u => u.a.some(n => n.pins.some(x => !wires[x]?.to)) && u.b.some(n => n.pins.some(x => !taken.has(x))))
+    .map(u => `${named(u.a)} may go to ${named(u.b)}: ${u.basis}`)
 }
 
 /** One end of a harness between boards, as the dialog holds it: its board's place in the list of

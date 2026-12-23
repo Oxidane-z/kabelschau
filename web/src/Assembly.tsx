@@ -1,10 +1,11 @@
+import { type BuildCount, countsText } from './build'
 import type { CutRow } from './doc'
 
 export interface Summary {
   name: string
   missing: string[]
   networks: { network: string; name: string; connectors: number; segments: number; wires: number
-    known_mm: number; unknown: number; cuts: CutRow[]; prebuilt_wires?: string[] }[]
+    known_mm: number; unknown: number; cuts: CutRow[]; prebuilt_wires?: string[]; /** how far building is */ build?: BuildCount }[]
   /** What the projects changed against the design they were split from, when that is still here. */
   diff?: Diff
   /** whether every project may be made (Design.release), and if not, what stands in the way */
@@ -26,6 +27,7 @@ export function Assembly({ report, open, close, download }: {
   const rows = report.networks, diff = report.diff
   const sum = (key: 'connectors' | 'segments' | 'wires' | 'known_mm' | 'unknown') =>
     rows.reduce((total, row) => total + row[key], 0)
+  const built = rows.some(r => r.build && Object.keys(r.build.counts).length > 0)
   const mm = (value: number) => value.toLocaleString('en-US', { maximumFractionDigits: 4 })
   const len = (v: number | null) => (v == null ? '?' : mm(v))
   return <div className="modal-back" onClick={close}>
@@ -36,14 +38,16 @@ export function Assembly({ report, open, close, download }: {
         {!!report.missing.length && <p role="alert">Open the missing projects to complete this assembly — {report.missing.join(', ')}</p>}
         {report.formal === false && <p role="alert">{report.message}</p>}
         <table>
-          <thead><tr><th>System network</th><th>Connectors</th><th>Segments</th><th>Wires</th><th>Known cut (mm)</th><th>Unknown</th></tr></thead>
+          <thead><tr><th>System network</th><th>Connectors</th><th>Segments</th><th>Wires</th><th>Known cut (mm)</th><th>Unknown</th>{built && <th>Installed</th>}</tr></thead>
           <tbody>{rows.map(row => <tr key={row.network}>
             <th><button className="ghost" onClick={() => open(row.network)}>{row.network}</button></th>
             <td>{row.connectors}</td><td>{row.segments}</td><td>{row.wires}</td><td>{mm(row.known_mm)}</td><td>{row.unknown || '–'}</td>
+            {built && <td title={row.build && countsText(row.build)}>{row.build && Object.keys(row.build.counts).length ? `${row.build.installed} of ${row.segments}` : 'not given'}</td>}
           </tr>)}</tbody>
           <tfoot><tr><th>{rows.length} networks{report.missing.length ? ' (partial)' : ''}</th>
             <td>{sum('connectors')}</td><td>{sum('segments')}</td><td>{sum('wires')}</td>
-            <td>{mm(sum('known_mm'))}</td><td>{sum('unknown')}</td></tr></tfoot>
+            <td>{mm(sum('known_mm'))}</td><td>{sum('unknown')}</td>
+            {built && <td>{rows.reduce((n, r) => n + (r.build?.installed ?? 0), 0)} of {sum('segments')}</td>}</tr></tfoot>
         </table>
         {diff && <>
           <h4 className="diff-head">Changes since the original snapshot</h4>

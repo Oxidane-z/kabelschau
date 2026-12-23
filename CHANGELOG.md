@@ -1,0 +1,103 @@
+# Changelog
+
+What changed for someone who uses the editor or the Python package. The number after a line is its pull request.
+
+## 0.3.0 (not released yet)
+
+### Read this first if you used 0.2.0
+
+- Designs saved by 0.2.0, and harnesses it kept in the browser, open as before and give the same cut list and bill of
+  materials. 0.3.0 does not write a newer format unless a design uses something new: boards need format 3, and shield
+  ends, pin names or mates format 4. An older Kabelschau refuses those files.
+- **A design that may not be made yet gives no cut list or other manufacturing table**, in the editor and on the
+  command line. An error, a supply joined to a ground, or a missing length, gauge or colour that nobody has confirmed
+  is enough. Its drawing and formboard come out as drafts, stamped NOT FOR MANUFACTURE (`kabelschau draw --draft`).
+  [#10], [#11]
+- **Cut lists and wire ends exported before may list wires inside cables that are bought finished.** Export them again.
+  [#11]
+- A file is judged by its content. One with only a name, or with one key given twice, is refused instead of opening as
+  an empty or altered harness. [#2], [#4]
+
+### New in the editor
+
+- **From two boards to a harness.** Open two KiCad 9 or 10 boards (`.kicad_pcb`, `.net`) or Altium boards (`.PcbDoc`),
+  pick a connector on each, take a recommended housing and check the wires proposed between nets of one name. [#5], [#14]
+- **When a board is revised**, Update from boards lists each difference with the wires and tests it touches, and takes
+  only what you choose. A connector that is not fitted, another part or another pin type is a difference of its own.
+  [#6], [#9], [#10], [#14]
+- **More boards in one harness**, and a System view of the boards and what joins them. Pick a net to light its wires.
+  [#10]
+- **Electrical checks.** Say what a pin is (supply, ground, voltage, drive, pair) and the checks find a supply on a
+  ground, 5 V on a 3.6 V input, two outputs on one net, a swapped pair, a missing pull-up or logic levels that do not
+  meet, also through a board. A finding that only needs a look is confirmed with a name and a reason. [#10], [#11], [#13]
+- **WireViz harnesses** open in the editor, and a design can be saved as a WireViz copy. Both list what they leave out
+  first. [#3], [#4], [#10], [#13]
+- **Manufacturing package**: one ZIP with the formboard and drawing as PDF, a list of every pin, `BOM.xlsx`, cut list,
+  wire ends, labels, tests, the design and checksums. Given an earlier design it also lists what changed. [#13]
+- **Review and release**: a release freezes a design with its package, and a later change starts the next revision. [#13]
+- **Calculations**: loop resistance, voltage drop, loss, mass and bend radius, from figures you give. What is missing is
+  named, not assumed. [#13]
+- **Formboard 1:1** on A4 or A3 sheets: every run at its length, with nail and tie marks, coverings and a table of every
+  cavity.
+- **Wire ends**: the terminal for each end by the wire's gauge, how far to strip, and what shares a crimp.
+- **Labels** on runs and wire ends, with their text filled in and a CSV to print them from.
+- **Loose wire ends**, shield ends, pins named by the housing, and connectors mated without a wire. [#10], [#13]
+- 159 cable connectors of Würth Elektronik's RF series, and a catalogue filed by kind. [#1]
+- MOVE-IIIa, a CubeSat's whole harness, as an example: File > Load MOVE-IIIa.
+- The editor works without a network once it has been opened, the checking engine included. [#4]
+
+### New in the drawing and the tables
+
+- Find numbers with balloons, numbered notes, a row of cavities under each pin table, and the length tolerance and
+  workmanship you state.
+- Wire sizes in mm² as well as AWG, never converted from one to the other. [#3], [#4]
+- The command line saves a design as the editor does, one line for each item, so a diff reads the same. [#7]
+
+### Corrected
+
+- Two tabs no longer overwrite each other's harnesses, a harness that could not be saved is reported with a download,
+  text being typed is not lost, and what a malformed file has is kept and listed. [#12]
+- A late reply of the engine changes only the harness it was asked for. [#8]
+- Two connectors of a sheet used twice in KiCad are told apart. [#9]
+- A wire routed `via` a segment was measured over it twice. Wire bought equals wire cut. A cable that a wire names but
+  that does not exist is an error. Seals are counted where no terminal is given. [#11]
+- Cables that differ only in gauge are separate lines of the bill of materials. [#10]
+- Rewiring two connectors keeps each wire's cable, core, terminals, route and labels where only the far ends move. [#10]
+- Every bend on the canvas has a least radius, a folded run is as long on the formboard as its segment says, and sheets
+  past column Z have names of their own. [#10]
+- Of two versions of the editor published within minutes, the browser could keep a mix that stayed blank without a
+  network.
+
+### For Python programs
+
+- `Design.report()` also carries the wire ends, labels, system, electrical verdicts, calculations and whether the design
+  may be made. `kabelschau.wireviz`, `kabelschau.kicad`, `kabelschau.changes` and `kabelschau.revision` take and return
+  plain data. No command was added.
+
+## 0.2.0 (2026-12-18)
+
+- Bill of materials, continuity test table and title block, in the editor, on the drawing and on the command line.
+- Every harness in one ZIP, and an assembly compared with the design it was split from.
+- A run that passes through a housing is marked over its whole width.
+- Older conversions whose cables take another cable's run are listed for review.
+
+## 0.1.1 (2026-12-18)
+
+- True length: the layout redrawn so that every run is as long on screen as its segment says.
+- A harness split into its networks, each a project of its own, and their cut lists added up again.
+- The version in the toolbar, and a link that reports an issue with it.
+
+[#1]: https://github.com/Oxidane-z/kabelschau/pull/1
+[#2]: https://github.com/Oxidane-z/kabelschau/pull/2
+[#3]: https://github.com/Oxidane-z/kabelschau/pull/3
+[#4]: https://github.com/Oxidane-z/kabelschau/pull/4
+[#5]: https://github.com/Oxidane-z/kabelschau/pull/5
+[#6]: https://github.com/Oxidane-z/kabelschau/pull/6
+[#7]: https://github.com/Oxidane-z/kabelschau/pull/7
+[#8]: https://github.com/Oxidane-z/kabelschau/pull/8
+[#9]: https://github.com/Oxidane-z/kabelschau/pull/9
+[#10]: https://github.com/Oxidane-z/kabelschau/pull/10
+[#11]: https://github.com/Oxidane-z/kabelschau/pull/11
+[#12]: https://github.com/Oxidane-z/kabelschau/pull/12
+[#13]: https://github.com/Oxidane-z/kabelschau/pull/13
+[#14]: https://github.com/Oxidane-z/kabelschau/pull/14

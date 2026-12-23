@@ -18,6 +18,8 @@ import type { Change } from './project'
 import { confirmFinding, confirmable, withdraw } from './release'
 import { COVERED, FINISHES, detachEnd, endSel, looseEnd, looseWords, terminalCell } from './loose'
 import { CableFigures, CalculationsTab, WireFigures } from './Calculations'
+import { BomTable, CablePart, CoveringPart, FinishedCables, WirePart } from './Buying'
+import { BuildField, BuildTab } from './BuildStatus'
 
 /** The labels on a segment, or on the two ends of a wire: their text, place and kind. */
 function Labels({ doc, commit, report, spots }: { doc: Doc; commit: (d: Change) => void; report: Report | null; spots: { where: string; add: string }[] }) {
@@ -347,6 +349,7 @@ export function Inspector({ doc, sel, multi, report, commit, setSel, say, onAlig
         <PinGrid id={k.id} sel={sel} {...c} />
         <MapTo doc={doc} from={k.id} commit={commit} say={say} />
         <Mates doc={doc} id={k.id} report={report} commit={commit} say={say} />
+        <FinishedCables doc={doc} id={k.id} report={report} commit={commit} say={say} />
         <details className="more"><summary>Wires ({wires.length}): gauge, delete</summary>
           <Wires wires={wires} title="Wires" sel={sel} {...c} /></details>
       </aside>
@@ -364,6 +367,7 @@ export function Inspector({ doc, sel, multi, report, commit, setSel, say, onAlig
         {splices.map(s => (
           <button key={s.id} className="link" onClick={() => setSel({ kind: 'splice', id: s.id })}>{s.label || s.id}</button>
         ))}
+        <FinishedCables doc={doc} id={sel.id} report={report} commit={commit} say={say} />
         {(doc.loose_ends ?? []).some(e => e.at === sel.id) && <h4>Loose ends here</h4>}
         {(doc.loose_ends ?? []).filter(e => e.at === sel.id).map(e => (
           <button key={e.id} className="link" onClick={() => setSel({ kind: 'loose', id: e.id })}>{e.id}: {looseWords(e)}</button>
@@ -385,9 +389,11 @@ export function Inspector({ doc, sel, multi, report, commit, setSel, say, onAlig
                onCommit={v => commit(d => patchSegment(d, s.id, { length_mm: num(v) ?? null }))} />
         <Field label="Covering" value={s.covering} placeholder="e.g. braid, heat-shrink 6 mm"
                onCommit={v => commit(d => patchSegment(d, s.id, { covering: v }))} />
+        <CoveringPart doc={doc} s={s} report={report} commit={commit} say={say} />
         <Field label="Bend radius (mm)" type="number" value={s.bend_radius_mm} placeholder="not given"
                onCommit={v => commit(d => patchSegment(d, s.id, { bend_radius_mm: num(v) }))} />
         <p className="muted">The radius it is installed at, checked against the least its wires allow.</p>
+        <BuildField doc={doc} s={s} commit={commit} />
         <h4>Fold</h4>
         {s.fold
           ? <button onClick={() => commit(setFold(doc, s.id, null))}>Remove the fold</button>
@@ -499,6 +505,7 @@ export function Inspector({ doc, sel, multi, report, commit, setSel, say, onAlig
       <p className="muted">Node or segment ids, in order, that this wire must pass. Leave empty for the shortest way.</p>
       <Field label="Extra (mm)" type="number" value={w.extra_mm} placeholder="0"
              onCommit={v => commit(d => patchWire(d, w.id, { extra_mm: num(v) }))} />
+      <WirePart doc={doc} w={w} report={report} commit={commit} say={say} />
       <WireFigures doc={doc} w={w} commit={commit} say={say} />
       <h4>Differential pair</h4>
       {(() => {
@@ -524,6 +531,7 @@ export function Inspector({ doc, sel, multi, report, commit, setSel, say, onAlig
         return (
           <>
             <Field label="Type" value={cable?.type} placeholder="e.g. 2-core shielded" onCommit={v => commit(d => patchCable(d, w.cable!, { type: v }))} />
+            <CablePart doc={doc} id={w.cable} report={report} commit={commit} say={say} />
             <label className="check"><input type="checkbox" checked={!!cable?.twisted} onChange={e => commit(patchCable(doc, w.cable!, { twisted: e.target.checked }))} /> Twisted</label>
             <label className="check"><input type="checkbox" checked={!!cable?.pair} onChange={e => commit(patchCable(doc, w.cable!, { pair: e.target.checked || undefined }))} /> Differential pair</label>
             <Shield key={w.cable} doc={doc} cable={w.cable!} report={report} commit={commit} setSel={setSel} say={say} />
@@ -575,7 +583,7 @@ export function Bottom({ doc, report, setSel, engine, stale, commit, focus = nul
   /** light these wires in the harness, as the System view's Show in harness does: the path of a finding */
   light?: (label: string, key: string, wires: string[], mates?: string[]) => void
 }) {
-  const [tab, setTab] = useState<'issues' | 'cut' | 'ends' | 'labels' | 'bom' | 'nets' | 'calc' | 'mfg'>('issues')
+  const [tab, setTab] = useState<'issues' | 'cut' | 'ends' | 'labels' | 'bom' | 'nets' | 'calc' | 'build' | 'mfg'>('issues')
   const [open, setOpen] = useState(false)
   useEffect(() => { if (show) { setTab('mfg'); setOpen(true) } }, [show])
   const [confirming, setConfirming] = useState('')         // the fingerprint of the finding being confirmed
@@ -680,15 +688,10 @@ export function Bottom({ doc, report, setSel, engine, stale, commit, focus = nul
     body = <Manufacturing report={report} focus={focus} setSel={setSel} clear={clearFocus} />
   } else if (tab === 'calc') {
     body = <CalculationsTab doc={doc} report={report} commit={commit} setSel={setSel} />
+  } else if (tab === 'build') {
+    body = <BuildTab doc={doc} build={report.build} commit={commit} setSel={setSel} />
   } else if (tab === 'bom') {
-    body = (
-      <table>
-        <thead><tr><th>Kind</th><th>Item</th><th>Maker</th><th>Part no.</th><th>Qty</th><th>Note</th></tr></thead>
-        <tbody>{report.bom.map((r, n) => (
-          <tr key={n}><td>{r.kind}</td><td>{r.item}</td><td>{r.maker}</td><td>{r.part}</td>
-            <td>{r.qty} {r.unit}</td><td>{r.note}</td></tr>))}</tbody>
-      </table>
-    )
+    body = <BomTable doc={doc} report={report} commit={commit} stale={stale} />
   } else {
     body = (
       <table>
@@ -714,6 +717,7 @@ export function Bottom({ doc, report, setSel, engine, stale, commit, focus = nul
         <button className={open && tab === 'bom' ? 'on' : ''} onClick={() => pick('bom')}><Icon name="parts" size={15}/>BOM{report && <b>{report.bom.length}</b>}</button>
         <button className={open && tab === 'nets' ? 'on' : ''} onClick={() => pick('nets')}><Icon name="nets" size={15}/>Nets{report && <b>{report.nets.length}</b>}</button>
         <button className={open && tab === 'calc' ? 'on' : ''} onClick={() => pick('calc')}><Icon name="calc" size={15}/>Calculations{report?.calculations && report.calculations.loads.length > 0 && <b>{report.calculations.loads.length}</b>}</button>
+        <button className={open && tab === 'build' ? 'on' : ''} onClick={() => pick('build')}><Icon name="table" size={15}/>Build</button>
         <button className={open && tab === 'mfg' ? 'on' : ''} onClick={() => pick('mfg')}><Icon name="table" size={15}/>Manufacturing{focus && <b>{focus.wires.length}</b>}</button>
         <span className={`engine ${engine.error ? 'failed' : engine.state}`} role="status">
           {engine.state === 'loading' ? 'Starting…' : engine.error || engine.state === 'failed' ? 'Engine unavailable' : stale ? 'Checking…' : errors ? 'Check errors' : 'Checked'}

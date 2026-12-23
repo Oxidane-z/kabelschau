@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { type Doc, center, footprint, normalize } from '../src/doc'
 import type { Board, BoardPinState } from '../src/BoardHarness'
-import { baseName, freeId, harnessPins, idOf, likelyPartner, placeAdded, proposeOnto, sameDesign } from '../src/boards'
+import { baseName, freeId, harnessPins, idOf, likelyPartner, partOf, placeAdded, proposeOnto, sameDesign } from '../src/boards'
 
 // A board added to a harness that has two: what the dialog proposes before the engine is asked, and
 // where the connector the engine adds goes on the canvas.
@@ -42,6 +42,14 @@ describe('adding a board to a harness', () => {
     const pins = harnessPins(twoBoards(), 'fc-J1')
     expect(proposeOnto(pins, sensorJ1)).toEqual({ 1: { to: '1', basis: 'same net name' }, 2: { to: '3', basis: 'same net name' } })
     expect(proposeOnto([{ pin: '1', name: 'gnd', wires: [] }, { pin: '2', name: 'GND', wires: [] }], sensorJ1)).toEqual({ 1: { to: '4', basis: 'same net name' } })
+  })
+
+  it('gives the engine a harness connector as a part, and says which names are only a wire\'s', () => {
+    const doc = twoBoards()
+    doc.wires.push({ id: 'W3', from: 'fc-J1.3', to: 'sensor-J1.2', signal: 'UART_TX' })
+    expect(partOf(harnessPins(doc, 'fc-J1'))).toEqual({ pins: [
+      { pin: '1', state: 'net', net: '+3V3' }, { pin: '2', state: 'net', net: 'I2C_SDA' },
+      { pin: '3', state: 'net', net: 'UART_TX', wire: true }, { pin: '4', state: 'none' }] })
   })
 
   it('knows the boards of one design by their files, and names a new one as the engine will', () => {

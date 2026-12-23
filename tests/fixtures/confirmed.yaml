@@ -1,0 +1,62 @@
+# A design with a finding of each kind a person can confirm, each confirmed. Its fingerprints were written by the
+# checks as they were at commit 26cb204, before cables could be bought finished and wire had part numbers: a
+# later version must find exactly the same, or confirmations in people's files lapse. Do not write them anew.
+kabelschau: 3
+name: confirmed
+styles:
+  - {id: fin, model: Finished cable, maker: Acme, part: FC-xx.x, pincount: 2, prebuilt: true}
+  - {id: h4, model: Header, maker: Acme, part: H-4, pincount: 4, terminals: [{part: T-1, awg: [24, 28]}]}
+connectors:
+  - {id: J1, style: h4}
+  - {id: J2, style: h4}
+  - {id: J3, pincount: 3}
+  - {id: P1, style: fin}
+  - {id: P2, style: fin}
+  - {id: CELL, pincount: 1, label: cell 1 +}
+topology:
+  segments:
+    - {id: S1, between: [J1, J2], length_mm: 200, bend_radius_mm: 2}
+    - {id: S2, between: [J2, J3]}
+    - {id: S3, between: [P1, P2]}
+    - {id: S4, between: [J1, CELL], length_mm: 80}
+cables:
+  - {id: K1, type: two cores}
+wires:
+  - {id: W1, from: J1.1, to: J2.1, awg: 26, color: RD, signal: CAN_H}
+  - {id: W2, from: J1.2, to: J2.2, awg: 26, color: BK, signal: GND}
+  - {id: W3, from: J2.3, to: J3.1, signal: SPARE}
+  - {id: W4, from: J2.4, to: J3.2, awg: 26, signal: A}
+  - {id: W5, from: J2.4, to: J3.3, awg: 26, color: WH, signal: B}
+  - {id: W6, from: P1.1, to: P2.1}
+  - {id: W7, from: P1.2, to: P2.2}
+  - {id: W8, from: J1.3, to: CELL.1, color: RD, cable: K1}
+devices:
+  - id: fc
+    source:
+      file: fc.kicad_pcb
+    interfaces:
+      - id: fc/J1
+        ref: J1
+        part: B4B
+        dnp:
+          board: true
+          netlist: false
+        pins:
+          - {pin: '1', net: CAN_L}
+          - {pin: '2', net: GND, type: passive, was: {type: input}}
+          - {pin: '3', net: BAT}
+bindings:
+  - {interface: fc/J1, connector: J1, pins: {'1': 1, '2': 2}}
+confirmations:
+  - {rule: net-mismatch, wires: [W1], fingerprint: 33b327f27e5f72ec, by: A. Tester, why: seen for net-mismatch, date: '2026-12-23'}
+  - {rule: signal-conflict, wires: [W4, W5], fingerprint: f686f22a4bfe76d8, by: A. Tester, why: seen for signal-conflict, date: '2026-12-23'}
+  - {rule: dnp-conflict, wires: [W1, W2, W8], fingerprint: 918148fa85404546, by: A. Tester, why: seen for dnp-conflict, date: '2026-12-23'}
+  - {rule: pin-type-changed, wires: [W2], fingerprint: 070a64564987564e, by: A. Tester, why: seen for pin-type-changed, date: '2026-12-23'}
+  - {rule: unbound-pin, wires: [W8], fingerprint: 83e32257149e4da6, by: A. Tester, why: seen for unbound-pin, date: '2026-12-23'}
+  - {rule: mating-unverified, wires: [W1, W2, W8], fingerprint: 43fa3d405b7b8c9f, by: A. Tester, why: seen for mating-unverified, date: '2026-12-23'}
+  - {rule: no-length, wires: [W3, W4, W5], fingerprint: dd138cfcfe6997ae, by: A. Tester, why: seen for no-length, date: '2026-12-23'}
+  - {rule: no-length, wires: [W6, W7], fingerprint: 3ac3dece477dac3e, by: A. Tester, why: seen for no-length, date: '2026-12-23'}
+  - {rule: incomplete-wire, wires: [W3], fingerprint: 4a00498589f11083, by: A. Tester, why: seen for incomplete-wire, date: '2026-12-23'}
+  - {rule: incomplete-wire, wires: [W4], fingerprint: 13e97d8529ae329c, by: A. Tester, why: seen for incomplete-wire, date: '2026-12-23'}
+  - {rule: incomplete-wire, wires: [W8], fingerprint: 62044d34cb933923, by: A. Tester, why: seen for incomplete-wire, date: '2026-12-23'}
+  - {rule: bend-estimate, wires: [W1, W2], fingerprint: f670939745aa6cfd, by: A. Tester, why: seen for bend-estimate, date: '2026-12-23'}

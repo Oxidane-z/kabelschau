@@ -225,7 +225,7 @@ def test_report_is_json_serialisable():
     import json
     rep = json.loads(json.dumps(Design.load(DEMO).report()))
     assert rep["routes"]["W5"] == ["S3", "S4"] and rep["issues"] == []
-    assert sorted(rep) == ["bom", "cables", "calculations", "coverings", "cut_cables", "cut_list", "cut_summary", "double_crimps", "ends",
+    assert sorted(rep) == ["bom", "build", "cables", "calculations", "coverings", "cut_cables", "cut_list", "cut_summary", "double_crimps", "ends",
                            "isolation", "issues", "labels", "nets", "plugs", "prebuilt_wires", "release", "routes", "segment_load", "segments", "system", "test_table"]
     assert rep["release"]["formal"] is True
 
@@ -268,7 +268,7 @@ def test_cables_and_coverings():
                                "twisted": False, "wires": ["W1", "W2"], "length_mm": 130,
                                "cut_mm": 130}]
     assert d.coverings() == [{"covering": "braid", "segments": ["a", "b"], "total_mm": 130,
-                              "unknown": 0}]
+                              "unknown": 0, "maker": "", "part": ""}]
     doc["wires"][1]["to"] = "J3.1"             # one core now leaves by another branch
     assert "cable-split" in _codes(Design(doc), "warning")
 

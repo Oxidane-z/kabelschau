@@ -2,6 +2,7 @@ import FIELDS from '../../src/kabelschau/fields.json'
 import { type Bounds, type Pose, BEND, LANE, distances, port, resample, route } from './routing'
 import { type SystemGraph, type SystemView, readView } from './system'
 import { type Calculations, type Figures, type Load, dropLoads, pruneLoads } from './calc'
+import type { Build } from './build'
 import { nextId } from './ids'
 import { UNREAD, type Unread, plain, putBack, takeOut } from './unread'
 
@@ -43,7 +44,8 @@ export interface Connector { id: string; label?: string; style?: string; model?:
   /** what is declared about its pins, for a connector that mates no board (src/kabelschau/erc.py) */ electrical?: PinRow[]
   [k: string]: unknown }
 export interface TNode { id: string; pos?: Pos; [k: string]: unknown }
-export interface Segment { id: string; between: [string, string]; length_mm?: number | null; covering?: string; /** the bend radius it is installed at */ bend_radius_mm?: number
+export interface Segment { id: string; between: [string, string]; length_mm?: number | null; covering?: string; /** what the covering is ordered as */ covering_maker?: string; covering_part?: string; /** the bend radius it is installed at */ bend_radius_mm?: number
+  /** how far building it is, one of STATUSES in build.ts or any other word */ status?: string
   /** Where the run is folded over, as a flat cable is: it turns a right angle there and its wires come out in the opposite order. */
   fold?: Pos; [k: string]: unknown }
 export interface Splice { id: string; at: string; label?: string; [k: string]: unknown }
@@ -53,7 +55,8 @@ export interface LooseEnd { id: string; at: string; /** cut, stripped, tinned, s
   /** how much of the conductor is bared */ strip_mm?: number; /** what it is joined to outside the harness */ goes_to?: string; [k: string]: unknown }
 export interface Wire extends Figures { id: string; from: string; to: string; signal?: string; color?: string; awg?: number
   /** the size as a cross-section in mm², instead of `awg` */ mm2?: number; cable?: string
-  /** which core of its cable this wire is, counted from 1, or `s` for its shield */ core?: number | 's'; via?: string[]; extra_mm?: number; [k: string]: unknown }
+  /** which core of its cable this wire is, counted from 1, or `s` for its shield */ core?: number | 's'; via?: string[]; extra_mm?: number
+  /** what a wire cut from a reel is ordered as; a core of a cable is bought with it */ maker?: string; part?: string; [k: string]: unknown }
 /** A multi-core cable that wires can belong to (by its id, in their `cable`). */
 export interface Cable extends Figures { id: string; type?: string; shield?: boolean; twisted?: boolean; /** its two cores are a differential pair */ pair?: boolean
   /** what to order: the maker and its part number */ maker?: string; part?: string
@@ -64,6 +67,9 @@ export interface Cable extends Figures { id: string; type?: string; shield?: boo
  *  cable is at; a terminated end is at its pin's connector unless it says otherwise. An end a cable
  *  does not list is not given. A shield joined at both ends is a wire of the cable, `core: s`. */
 export interface ShieldEnd { to?: string; at?: string; insulated?: boolean; terminal?: string; [k: string]: unknown }
+/** A cable bought ready-made (src/kabelschau/bought.py, format 5): one thing to buy, with the connectors
+ *  on it and the nodes where it ends in bare leads (`ends`), and all that is between them. */
+export interface FinishedCable { id: string; ends: string[]; maker?: string; part?: string; /** the length it is ordered in */ length_mm?: number; [k: string]: unknown }
 
 /** A printed label on a segment (`where: S3`) or on one end of a wire (`where: W7.from`). `at_mm` is how
  *  far along it sits: from the segment's first end, or from that end of the wire. In `text`,
@@ -175,13 +181,14 @@ export function declarePin(doc: Doc, at: PinPlace, patch: Partial<PinData>): Doc
   }) }
 }
 
-/** The format a design is written in, as src/kabelschau/design.py format_version: 4 when a cable
+/** The format a design is written in, as src/kabelschau/design.py format_version: 5 when it has cables
+ *  that are bought finished, 4 when a cable
  *  lists the ends of its shield or a model names its pins, else 3 when it records boards; what an
  *  older Kabelschau would lose, so that it refuses the file instead. */
-export function formatOf(doc: { [k in 'devices' | 'bindings' | 'cables' | 'styles' | 'mates']?: unknown }): 2 | 3 | 4 {
+export function formatOf(doc: { [k in 'devices' | 'bindings' | 'cables' | 'styles' | 'mates' | 'finished_cables']?: unknown }): 2 | 3 | 4 | 5 {
   const said = (v: unknown) => v != null && v !== '' && !(typeof v === 'object' && !Object.keys(v).length)
   const listed = (items: unknown, field: string) => Array.isArray(items) && items.some(x => plain(x) && said(x[field]))
-  return listed(doc.cables, 'shield_ends') || listed(doc.styles, 'pins') || said(doc.mates) ? 4 : said(doc.devices) || said(doc.bindings) ? 3 : 2
+  return said(doc.finished_cables) ? 5 : listed(doc.cables, 'shield_ends') || listed(doc.styles, 'pins') || said(doc.mates) ? 4 : said(doc.devices) || said(doc.bindings) ? 3 : 2
 }
 /** The shields terminated on each pin or splice at one end only, as `W1.s`, by the pin (its cavity,
  *  see `pinKey`) or splice they are on. */
@@ -201,7 +208,7 @@ export function shieldEnds(doc: Pick<Doc, 'cables' | 'styles' | 'connectors' | '
 const NO_CABLES: Cable[] = []
 
 export interface Doc {
-  kabelschau: 2 | 3 | 4
+  kabelschau: 2 | 3 | 4 | 5
   name: string
   assembly?: { id: string; name: string; network: string; networks: string[] }
   styles: Style[]
@@ -212,12 +219,13 @@ export interface Doc {
   loose_ends?: LooseEnd[]
   wires: Wire[]
   cables?: Cable[]
+  finished_cables?: FinishedCable[]
   /** Extra length added to every cut: a percentage, and a fixed amount at each end. */
   allowance?: { per_end_mm?: number; percent?: number }
   /** The drawing's title block, and notes printed on it. */
   meta?: { part_number?: string; revision?: string; author?: string; date?: string; /** what a length may be off by, as printed */ length_tolerance?: string; /** the standard and class to build to, as printed */ workmanship?: string; notes?: string[] | string; [k: string]: unknown }
   /** Extra lines for the bill of materials: ties, labels, tape. */
-  parts?: { item?: string; part?: string; maker?: string; qty?: number; unit?: string; note?: string }[]
+  parts?: { item?: string; part?: string; maker?: string; qty?: number; unit?: string; note?: string; /** the system network it is for, where the design is split into them */ network?: string }[]
   labels?: Label[]
   /** The boards the harness plugs into, and which connector mates which of their connectors (format 3). */
   devices?: Device[]
@@ -301,7 +309,8 @@ export interface Net { name: string; pins: string[]; splices: string[]; /** the 
   /** the cables whose shield is terminated in this net at one end only */ shields?: string[] }
 /** A wire's size: `awg` and `mm2` as numbers (null where not given), and `gauge` as text, such as AWG 24 or 0.5 mm². */
 export interface Gauge { awg: number | null; mm2: number | null; gauge: string }
-export interface CutRow extends Gauge { wire: string; signal: string; color: string; cable: string; from: string; to: string; length_mm: number | null; cut_mm: number | null; route: string; from_terminal: string; to_terminal: string }
+export interface CutRow extends Gauge { wire: string; signal: string; color: string; cable: string; from: string; to: string; length_mm: number | null; cut_mm: number | null; route: string; from_terminal: string; to_terminal: string
+  /** inside a finished cable, a core of a cable, or cut on its own */ class?: 'inside' | 'core' | 'loose' }
 /** What to do to one end of a wire. `at` is its pin or splice; `shared` the other wires in the same terminal. */
 export interface EndRow extends Gauge { wire: string; /** a shield terminated at one end only has its own row, `W1.s` */ end: 'from' | 'to' | 'shield'; at: string; signal: string; color: string; terminal: string; seal: string; strip_mm: number | null; shared: string
   /** what `at` is, and of a loose end what is known of it: its `finish` is "not given" where nothing is said */
@@ -319,9 +328,9 @@ export interface Report {
   /** wires inside a finished cable assembly: in the cut list's table, but not cut */
   prebuilt_wires?: string[]
   /** the rows of `cables` that are cut here: not one inside a finished assembly */ cut_cables?: Report['cables']
-  cut_summary: (Gauge & { color: string; wires: number; total_mm: number; unknown: number })[]
+  cut_summary: (Gauge & { color: string; maker: string; part: string; wires: number; total_mm: number; unknown: number })[]
   segments: Record<string, { wires: number; diameter_mm: number; min_bend_mm: number }>
-  coverings: { covering: string; segments: string[]; total_mm: number; unknown: number }[]
+  coverings: { covering: string; maker: string; part: string; segments: string[]; total_mm: number; unknown: number }[]
   cables: { cable: string; type: string; shield: boolean; twisted: boolean; wires: string[]; length_mm: number | null; cut_mm: number | null }[]
   bom: BomRow[]
   test_table: { net: string; from: string; to: string; expect: string; /** how a loose end is reached, "" between pins */ probe?: string }[]
@@ -333,9 +342,11 @@ export interface Report {
   system?: SystemGraph
   /** voltage drop and loss, wire mass, bundle diameters and bend radii (src/kabelschau/calc.py) */
   calculations?: Calculations
+  /** how far building is, by segment and network (src/kabelschau/progress.py) */ build?: Build
 }
-/** `find` numbers the rows as the drawing's balloons do; `refs` lists where the row is used. */
-export interface BomRow { find: number; refs: string[]; kind: string; item: string; maker: string; part: string; qty: number; unit: string; note: string }
+/** `find` numbers the rows as the drawing's balloons do; `refs` lists where the row is used. `missing` is
+ *  what is still to be given before it can be ordered; `finished`, a cable bought ready-made. */
+export interface BomRow { finished: boolean; length_mm: number | null; unknown: number; missing: ('part' | 'length')[]; find: number; refs: string[]; kind: string; item: string; maker: string; part: string; qty: number; unit: string; note: string }
 
 // ---- geometry ----------------------------------------------------------------------------------
 // A connector is drawn as its body (its picture, or a generated housing when it has none). `pos` is
@@ -1290,7 +1301,8 @@ export function duplicate(doc: Doc, ids: string[], dx = 40, dy = 40): [Doc, stri
     if (!twin.has(a) || !twin.has(b)) continue
     const sid = nextId(next, 'S')
     const fold = s.fold ? { fold: [s.fold[0] + dx, s.fold[1] + dy] as Pos } : {}
-    next = { ...next, topology: { ...next.topology, segments: [...next.topology.segments, { ...s, ...fold, id: sid, between: [twin.get(a)!, twin.get(b)!] }] } }
+    const { status: _, ...run } = s                       // the copy is another run, and nobody has built it
+    next = { ...next, topology: { ...next.topology, segments: [...next.topology.segments, { ...run, ...fold, id: sid, between: [twin.get(a)!, twin.get(b)!] }] } }
   }
   return [next, [...twin.values()]]
 }
@@ -1337,7 +1349,7 @@ export const patchSegment = (d: Doc, id: string, p: Patch<Segment>): Doc =>
   ({ ...d, topology: { ...d.topology, segments: d.topology.segments.map(s => {
     if (s.id !== id) return s
     const next: Record<string, unknown> = { ...s, ...p }
-    for (const k of ['covering', 'bend_radius_mm']) if (k in p && (p[k] === '' || p[k] === undefined)) delete next[k]
+    for (const k of ['covering', 'covering_maker', 'covering_part', 'bend_radius_mm']) if (k in p && (p[k] === '' || p[k] === undefined)) delete next[k]
     return next as Segment
   }) } })
 
@@ -1494,6 +1506,18 @@ function pruneMates(before: Doc, doc: Doc, pin?: string): Doc {
   return { ...next, kabelschau: formatOf(next) }
 }
 
+/** Without the ends of finished cables that have gone, nor a finished cable with one end left. */
+function pruneFinished(before: Doc, doc: Doc): Doc {
+  const gone = gonePlaces(before, doc)
+  if (!doc.finished_cables?.some(f => f.ends.some(e => gone.has(e)))) return doc
+  const left = doc.finished_cables.flatMap(f => {
+    const ends = f.ends.filter(e => !gone.has(e))
+    return ends.length === f.ends.length ? [f] : ends.length > 1 ? [{ ...f, ends }] : []
+  })
+  const { finished_cables: _, ...rest } = doc, next: Doc = left.length ? { ...rest, finished_cables: left } : rest
+  return { ...next, kabelschau: formatOf(next) }
+}
+
 /** The mates of a connector: each with the other connector, and the pairs of pins that meet, its own first. */
 export function matesOf(doc: Doc, id: string): { other: string; mate: Mate; pins: [string, string][] }[] {
   return (doc.mates ?? []).flatMap(m => m.from === id || m.to === id ? [{
@@ -1513,13 +1537,13 @@ export function matedPins(doc: Doc): Map<string, string> {
 }
 
 /** Delete the selected item and everything that cannot exist without it: its wires, labels, binding, mates,
- *  shield ends, loads, loose ends, and a cable none of whose wires is left. Two things that name it stay, for the checks to
+ *  shield ends, loads, loose ends, its end of a finished cable, and a cable none of whose wires is left. Two things that name it stay, for the checks to
  *  report, because dropping them would hide what a person decided: the `via` of a wire (without it the
  *  wire would quietly take another way, and be cut to another length; `bad-via` says so instead), and a
  *  confirmation (`confirmation-void`). */
 export function remove(doc: Doc, sel: NonNullable<Sel>): Doc {
   const pin = sel.kind === 'pin' ? sel.id : undefined, left = removeOnly(doc, sel)
-  return pruneLoose(doc, pruneMates(doc, pruneCables(doc, pruneShields(doc, pruneView(doc, pruneBindings(doc, pruneLoads(doc, pruneLabels(doc, left)))), pin)), pin))
+  return pruneFinished(doc, pruneLoose(doc, pruneMates(doc, pruneCables(doc, pruneShields(doc, pruneView(doc, pruneBindings(doc, pruneLoads(doc, pruneLabels(doc, left)))), pin)), pin)))
 }
 function removeOnly(doc: Doc, sel: NonNullable<Sel>): Doc {
   switch (sel.kind) {
@@ -1579,7 +1603,7 @@ export function normalize(raw: unknown): Doc {
   const confirmations = list(r.confirmations).map(c => ({ ...c,
     wires: (Array.isArray(c.wires) ? c.wires : c.wires != null ? [c.wires] : []).map(String) })) as Confirmation[]
   const doc: Doc = {
-    kabelschau: formatOf({ devices, bindings, cables: list(r.cables) as Cable[], styles: list(r.styles) as Style[], mates: list(r.mates) as Mate[] }),
+    kabelschau: formatOf({ devices, bindings, cables: list(r.cables) as Cable[], styles: list(r.styles) as Style[], mates: list(r.mates) as Mate[], finished_cables: list(r.finished_cables) }),
     name: r.name == null ? 'Untitled harness' : typeof r.name === 'object' ? JSON.stringify(r.name) : String(r.name),
     ...(assembly ? { assembly } : {}),
     styles: list(r.styles) as Style[],
@@ -1605,6 +1629,7 @@ export function normalize(raw: unknown): Doc {
     wires: list(r.wires).map(w => ({ ...w, id: String(w.id), from: String(w.from), to: String(w.to),
       ...(w.via != null ? { via: (Array.isArray(w.via) ? w.via : [w.via]).map(String).filter(Boolean) } : {}) })) as Wire[],
     ...(list(r.cables).length ? { cables: list(r.cables).map(c => ({ ...c, id: String(c.id) })) as Cable[] } : {}),
+    ...(list(r.finished_cables).length ? { finished_cables: list(r.finished_cables).map(f => ({ ...f, id: String(f.id), ends: (f.ends as unknown[]).map(String) })) as FinishedCable[] } : {}),
     ...(r.allowance && typeof r.allowance === 'object' ? { allowance: r.allowance as Doc['allowance'] } : {}),
     ...(r.meta && typeof r.meta === 'object' && !Array.isArray(r.meta) ? { meta: r.meta as Doc['meta'] } : {}),
     ...(list(r.parts).length ? { parts: list(r.parts) as Doc['parts'] } : {}),

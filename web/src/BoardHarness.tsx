@@ -2,12 +2,12 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { type Doc, type Style, fitting, normalize } from './doc'
 import { type EngineIssue, issueText } from './ImportReport'
 import { baseName } from './boards'
-import { type Wires, harnessEnds, latestOnly, mergeProposal } from './requests'
+import { type Proposal, type Wires, fromProposal, harnessEnds, latestOnly, mergeProposal, unclearText, withRules } from './requests'
 
 // A harness between two boards read from KiCad or Altium (src/kabelschau/kicad.py, altium.py). The engine reads the boards,
-// says which housings mate each connector and why, and proposes wires by net name; the person chooses
-// the connectors, the housings, every wire and the length. Nothing here guesses a voltage, a direction
-// or a connection between boards: a net name only ever proposes a wire.
+// says which housings mate each connector and why, and proposes wires by net name, then by rules between
+// nets of different names, which one switch takes out; the person chooses the connectors, the housings,
+// every wire and the length. A net name only ever proposes a wire, and says why.
 //
 // Replies count only while the dialog is open, and only for the latest request: a proposal for
 // connectors chosen before is dropped, and one that comes after the person chose some wires fills only
@@ -25,7 +25,6 @@ export interface Board { name: string; title: string; source: BoardSource; sourc
 export interface BoardRead { format: string | null; board: Board | null; issues: EngineIssue[]; summary?: { parts: number; connectors: number; nets: number } }
 export interface Housing { style: string; model: string; maker: string; part: string; pincount: number; basis: string[]; score: number }
 interface Plan { boards: Board[]; issues: EngineIssue[]; parts: { count: number; housings: Housing[] }[][] }
-interface Proposal { pairs: { a: string; b: string; net: string; basis: string }[]; unmatched: { a: string[]; b: string[] } }
 interface Made { format: string | null; document: unknown | null; issues: EngineIssue[] }
 type Task = <T>(op: 'kicad', data: unknown) => Promise<T>
 interface End { board: number; part: number; housing: string; all: boolean }
@@ -45,7 +44,17 @@ export function netText(p: BoardPinState | undefined): string {
 const fn = (p: BoardPinState) => (p.function && !/^Pin_\w+$/.test(p.function) ? p.function : '')
 const sourcesOf = (b: Board) => (b.sources ?? [b.source]).map(s => s.file).join(' + ')
 const wanted = (b: Board, all: boolean) => b.parts.map((p, i) => ({ p, i })).filter(({ p }) => p.pins.length && (all || p.connector))
-const fromProposal = (p: Proposal): Wires => Object.fromEntries(p.pairs.map(x => [x.a, { to: x.b, basis: x.basis }]))
+
+/** The switch for the wires proposed between nets of different names. */
+export const RulesSwitch = ({ on, ready, set }: { on: boolean; ready: boolean; set: (on: boolean) => void }) =>
+  <label className="check inline"><input type="checkbox" checked={on} disabled={!ready} onChange={ev => set(ev.target.checked)} /> Also nets of different names, by rules</label>
+
+/** What was not proposed because more than one net fits. */
+export function NotProposed({ proposal, wires }: { proposal: Proposal | null; wires: Wires }) {
+  const open = proposal ? unclearText(proposal, wires) : []
+  return open.length ? <><p className="muted">Not proposed, because more than one fits. Choose the wire yourself:</p>
+    <ul className="notes">{open.map((x, k) => <li key={k}>{x}</li>)}</ul></> : null
+}
 
 /** Why a wire may be wrong: the board marks a pin not connected, or the two nets are named differently. */
 function doubt(a: BoardPinState, b: BoardPinState | undefined): string {
@@ -67,6 +76,7 @@ export function BoardHarness({ boards, library, task, resolve, create, close }: 
   const [oneBoard, setOneBoard] = useState(true)
   const [proposal, setProposal] = useState<Proposal | null>(null)
   const [wires, setWires] = useState<Wires>({})
+  const [rules, setRules] = useState(true)
   const [length, setLength] = useState('')
   const [name, setName] = useState('')
   const [busy, setBusy] = useState(false)
@@ -96,10 +106,11 @@ export function BoardHarness({ boards, library, task, resolve, create, close }: 
     task<Proposal>('kicad', { action: 'propose', a, b }).then(p => {
       if (!current()) return
       setProposal(p)
-      if (!whole.current) setWires(w => mergeProposal(w, fromProposal(p)))
+      if (!whole.current) setWires(w => mergeProposal(w, fromProposal(p, rules)))
     }, e => current() && setError(String(e)))
   }, [a, b])
-  const setAll = (w: Wires) => { whole.current = true; setWires(w) }
+  // every wire at once: none of them is a rule's, so the switch shows off, and can be put on again
+  const setAll = (w: Wires) => { whole.current = true; setWires(w); setRules(false) }
 
   const setEnd = (i: number, change: Partial<End>) => setEnds(list => list.map((e, k) => {
     if (k !== i) return e
@@ -189,13 +200,14 @@ export function BoardHarness({ boards, library, task, resolve, create, close }: 
           {a && b && <>
             <h4>Wires</h4>
             <div className="bh-tools"><span className="muted">Propose:</span>
-              <button disabled={!proposal} onClick={() => proposal && setAll(fromProposal(proposal))}>Same net names</button>
+              <button disabled={!proposal} onClick={() => proposal && setAll(fromProposal(proposal, false))}>Same net names</button>
               <button onClick={() => setAll(Object.fromEntries(a.pins.filter(p => b.pins.some(q => q.pin === p.pin)).map(p => [p.pin, { to: p.pin, basis: 'pin to pin' }])))}>Pin to pin</button>
-              <button onClick={() => setAll({})}>None</button></div>
+              <button onClick={() => setAll({})}>None</button>
+              <RulesSwitch on={rules} ready={!!proposal} set={on => { setRules(on); setWires(w => withRules(w, proposal!, on)) }} /></div>
             <table className="bh-wires">
               <thead><tr><th>End 1 pin</th><th>On board 1</th><th>End 2 pin</th><th>On board 2</th><th>Why</th></tr></thead>
               <tbody>{a.pins.map(p => {
-                const w = wires[p.pin], q = w ? b.pins.find(x => x.pin === w.to) : undefined, odd = doubt(p, q)
+                const w = wires[p.pin], q = w ? b.pins.find(x => x.pin === w.to) : undefined, odd = w?.rule ? w.basis : doubt(p, q)
                 return <tr key={p.pin}>
                   <th>{p.pin}{fn(p) && <small> {fn(p)}</small>}</th>
                   <td className={`pin-${p.state}`}>{netText(p)}</td>
@@ -208,10 +220,11 @@ export function BoardHarness({ boards, library, task, resolve, create, close }: 
                 </tr>
               })}</tbody>
             </table>
+            <NotProposed proposal={proposal} wires={wires} />
             {b.pins.some(x => !taken.has(x.pin)) && <p className="muted">Not wired on end 2: {b.pins.filter(x => !taken.has(x.pin)).map(x => `${x.pin} (${netText(x)})`).join(', ')}.</p>}
             <p className="muted">{numbered ? `Harness pin n mates board pin n: check the cavity numbers against the housing's drawing before crimping.`
               : `Not every pin is a number: the harness numbers each connector's pins 1, 2, 3… in this order: ${[a, b].map(x => x.pins.map(y => y.pin).sort((m, n) => m.localeCompare(n, undefined, { numeric: true })).join(', ')).join('; ')}.`}
-              {' '}A net name only proposes a wire; it says nothing about voltage or direction.</p>
+              {' '}A net name only proposes a wire; it proves nothing about voltage or direction.</p>
             <div className="bh-fields">
               <label>Length <input type="number" min="1" step="1" inputMode="numeric" value={length} onChange={ev => setLength(ev.target.value)} aria-label="Length in mm" /> mm</label>
               <span className="muted">Measure the run between the boards: it is never taken from the board files.</span>

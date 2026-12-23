@@ -2,7 +2,7 @@
 
 ``detect(text)``, or ``detect_bytes(data)`` for a file that may not be text, answers with plain data::
 
-    {"format": "kabelschau-4" | "kabelschau-3" | "kabelschau-2" | "kabelschau-1" | "wireviz" | "kicad-pcb"
+    {"format": "kabelschau-5" | "kabelschau-4" | "kabelschau-3" | "kabelschau-2" | "kabelschau-1" | "wireviz" | "kicad-pcb"
                | "kicad-netlist" | "kicad-sch" | "altium-pcb" | "altium-sch" | "altium-wiring" | "altium-library"
                | "altium-text" | None,
      "status": "supported" | "unsupported" | "refused",
@@ -26,9 +26,12 @@ import re
 FORMAT_VERSION = 2              # as in design.py; repeated so this module imports nothing heavy
 BOARD_FORMAT_VERSION = 3        # format 2 with devices and bindings
 END_FORMAT_VERSION = 4          # format 3 with the ends of a cable's shield
-VERSIONS = {FORMAT_VERSION: "kabelschau-2", BOARD_FORMAT_VERSION: "kabelschau-3", END_FORMAT_VERSION: "kabelschau-4"}
+FINISHED_FORMAT_VERSION = 5     # format 4 with cables bought finished
+VERSIONS = {FORMAT_VERSION: "kabelschau-2", BOARD_FORMAT_VERSION: "kabelschau-3", END_FORMAT_VERSION: "kabelschau-4",
+            FINISHED_FORMAT_VERSION: "kabelschau-5"}
 
 LABELS = {
+    "kabelschau-5": "a Kabelschau design (format 5)",
     "kabelschau-4": "a Kabelschau design (format 4)",
     "kabelschau-3": "a Kabelschau design with boards (format 3)",
     "kabelschau-2": "a Kabelschau design (format 2)",
@@ -44,9 +47,9 @@ LABELS = {
     "altium-text": "an Altium document saved as text",
     None: "an unrecognized file",
 }
-SUPPORTED = ("kabelschau-4", "kabelschau-3", "kabelschau-2", "kabelschau-1", "wireviz", "kicad-pcb", "kicad-netlist",
-             "altium-pcb")
-_NAMES = {"kabelschau-4": "Kabelschau format 4", "kabelschau-3": "Kabelschau format 3", "kabelschau-2": "Kabelschau format 2",
+SUPPORTED = ("kabelschau-5", "kabelschau-4", "kabelschau-3", "kabelschau-2", "kabelschau-1", "wireviz", "kicad-pcb", "kicad-netlist",
+             "altium-pcb", "altium-wiring")
+_NAMES = {"kabelschau-5": "Kabelschau format 5", "kabelschau-4": "Kabelschau format 4", "kabelschau-3": "Kabelschau format 3", "kabelschau-2": "Kabelschau format 2",
           "kabelschau-1": "Kabelschau format 1", "wireviz": "WireViz"}
 _UNSUPPORTED = {"kicad-sch": "Recognized as a KiCad schematic. Kabelschau reads a board's netlist: export it from KiCad (File > Export > Netlist, KiCad format), or open the board (.kicad_pcb).",
                 "altium-sch": "Recognized as an Altium schematic. Open the board (.PcbDoc) instead: it has every connector with the nets on its pins.",
@@ -56,7 +59,7 @@ _ALTIUM_TEXT = re.compile(r"\|(?:RECORD=Board\||HEADER=(?:Protel for Windows|Alt
 _TOKEN = re.compile(r'"(?:[^"\\]|\\[\s\S])*"|[()]|[^\s()"]+|"')
 
 
-_NATIVE = ("kabelschau-2", "kabelschau-3", "kabelschau-4")
+_NATIVE = ("kabelschau-2", "kabelschau-3", "kabelschau-4", "kabelschau-5")
 
 
 def _issue(code: str, message: str, where: str = "", level: str = "error") -> dict:
@@ -105,7 +108,7 @@ def detect(text: str) -> dict:
 
 
 def _spoken(numbers) -> str:
-    """2, 3 and 4."""
+    """2, 3, 4 and 5."""
     words = [str(n) for n in numbers]
     return " and ".join(words) if len(words) < 3 else "%s and %s" % (", ".join(words[:-1]), words[-1])
 

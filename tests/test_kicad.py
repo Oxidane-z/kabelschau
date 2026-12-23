@@ -183,6 +183,94 @@ def test_wires_proposed_by_net_name_are_suggestions():
     assert got["unmatched"] == {"a": ["1", "2", "3"], "b": ["1"]}
 
 
+def nets(*names) -> dict:
+    """A board connector with these nets on pins 1, 2, ..."""
+    return {"pins": [{"pin": str(n), "state": "net", "net": net} for n, net in enumerate(names, 1)]}
+
+
+def by_rule(a, b) -> dict:
+    """``{(name on a, name on b): why}`` of what is proposed between nets of different names."""
+    return {(p["net"], p["other"]): p["basis"] for p in propose_wires(a, b)["pairs"] if "other" in p}
+
+
+CROSSED, GROUNDS, WRITTEN = "one transmits what the other receives", "both are named like a ground", "the same words, written another way"
+
+
+@pytest.mark.parametrize("a, b, why", [
+    ("UART_TX", "UART_RX", CROSSED), ("UART1_TX", "DBG_RX", CROSSED), ("TXD", "UART2_RXD", CROSSED), ("RS422_TX_P", "RX+", CROSSED),
+    ("+3V3", "VDD_3V3", "both are named like a 3.3 V supply"), ("+5V", "5V0_USB", "both are named like a 5 V supply"),
+    ("-12V", "N12V", "both are named like a -12 V supply"), ("VBAT", "V_BAT", WRITTEN),
+    ("GND", "AGND", GROUNDS), ("PGND", "BAT-", GROUNDS),
+    ("I2C1_SDA", "SDA", "one with the name of its bus"), ("SPI_SCK", "SCLK", "one with the name of its bus"), ("CAN_H", "CAN_P", "same signal"),
+    ("FLASH_CS", "CS", "or of what it is on"), ("I2C7.SCL", "I2C7_SCL", WRITTEN), ("LED-EN", "LED_EN", WRITTEN)])
+def test_nets_of_different_names_are_proposed_by_rules_that_say_so(a, b, why):
+    for x, y in ((a, b), (b, a)):
+        got = propose_wires(nets(x), nets(y))
+        assert [(p["a"], p["b"], p["net"], p["other"]) for p in got["pairs"]] == [("1", "1", x, y)]
+        assert got["pairs"][0]["basis"].startswith("not the same name: ") and why in got["pairs"][0]["basis"]
+        assert got["unclear"] == [] and got["unmatched"] == {"a": [], "b": []}
+
+
+@pytest.mark.parametrize("a, b", [
+    ("+5V", "GND"), ("BAT+", "BAT-"), ("+3V3", "+5V"), ("+12V", "-12V"), ("VCC", "+5V"), ("VIN", "VBAT"), ("5V_EN", "+5V"), ("GND_SENSE", "GND"),
+    ("UART_TX", "TX"), ("RXD", "UART_RX"), ("TX+", "RX-"), ("UART1_TX", "UART2_RX"), ("TX_EN", "RX"),       # what sends to what sends
+    ("CAN_TX", "CAN_RX"), ("USB_TX_P", "USB_RX_P"),                                     # to a transceiver, and in the plug of a cable
+    ("SDA", "SCL"), ("I2C1_SDA", "I2C2_SDA"), ("CAN_H", "CAN_L"), ("RESET", "~{RESET}"),
+    ("CAM_CLK", "SPI7_CLK"), ("GYRO_CS", "SPI7_CS"), ("I2S_SCK", "SCLK"), ("LVDS_TX_P", "RS485_RX_P"),       # a word on one side is another bus
+    ("SENSOR", "MOTOR"), ("P1a", "P1b")])
+def test_nets_that_may_be_two_are_not_proposed(a, b):
+    for x, y in ((a, b), (b, a)):
+        got = propose_wires(nets(x), nets(y))
+        assert got["pairs"] == [] and not got.get("unclear") and got["unmatched"] == {"a": ["1"], "b": ["1"]}
+
+
+def test_what_fits_in_more_than_one_way_is_listed_and_not_chosen():
+    got = propose_wires(nets("SDA", "TX", "+3V3"), nets("I2C1_SDA", "I2C2_SDA", "UART1_RX", "3V3_AUX"))
+    assert [(p["net"], p["other"]) for p in got["pairs"]] == [("TX", "UART1_RX"), ("+3V3", "3V3_AUX")]
+    assert [(u["a"], u["b"]) for u in got["unclear"]] == [
+        ([{"net": "SDA", "pins": ["1"]}], [{"net": "I2C1_SDA", "pins": ["1"]}, {"net": "I2C2_SDA", "pins": ["2"]}])]
+    assert "same signal" in got["unclear"][0]["basis"]
+    assert got["unmatched"] == {"a": ["1"], "b": ["1", "2"]}
+    # a name that is only written another way is nearer than one with more to it
+    assert by_rule(nets("+5V"), nets("5V0", "5V_SW")).keys() == {("+5V", "5V0")}
+
+
+def test_the_same_name_comes_first_and_counts_for_the_rest():
+    got = propose_wires(nets("GND", "SDA", "+5V"), nets("AGND", "GND", "I2C_SDA", "SDA"))
+    assert [(p["a"], p["b"], p["basis"]) for p in got["pairs"]] == [("1", "2", "same net name"), ("2", "4", "same net name")]
+    assert got["unmatched"] == {"a": ["3"], "b": ["1", "3"]}                      # AGND would go to GND, which has its wire
+    assert by_rule(nets("GND", "AGND"), nets("GND")) == {}                         # and AGND has no other ground to go to
+
+
+def test_several_pins_on_nets_of_different_names_pair_up_in_pin_order():
+    got = propose_wires(nets("GND", "GND", "+5V"), nets("AGND", "5V_FAN", "AGND", "AGND"))
+    assert [(p["a"], p["b"]) for p in got["pairs"]] == [("1", "1"), ("2", "3"), ("3", "2")]
+    assert got["pairs"][0]["basis"] == "not the same name: both are named like a ground, in pin order (2 and 3 pins on it)"
+    assert got["unmatched"] == {"a": [], "b": ["4"]}
+
+
+def test_a_word_every_signal_of_a_connector_has_says_where_it_goes():
+    flash = nets("MOSI_FLASH9", "MISO_FLASH9", "SCK_FLASH9", "BUSY_FLASH9", "+3V3")
+    got = by_rule(flash, nets("SPI_MOSI", "SPI_MISO", "SPI_SCK", "BUSY", "VDD_3V3"))
+    assert len(got) == 5 and "(without FLASH9, which every signal of its connector has)" in got["BUSY_FLASH9", "BUSY"]
+    assert by_rule(nets("BUSY_FLASH9", "MOSI"), nets("BUSY")) == {}                # two signals show no such word
+    assert by_rule(flash, nets("CAM_MOSI", "CAM_BUSY")) == {}                      # the other names another device
+    assert by_rule(flash, nets("MOSI_7", "MISO_7")) == {}                          # or another number
+    assert len(by_rule(flash, nets("MOSI_9", "MISO_9"))) == 2
+
+
+def test_a_wires_name_does_not_say_whose_transmit_line_it_is():
+    wired = {"pins": [{"pin": "1", "state": "net", "net": "UART_TX", "wire": True}, {"pin": "2", "state": "net", "net": "+5V", "wire": True}]}
+    assert by_rule(wired, nets("UART_RX", "5V0")).keys() == {("+5V", "5V0")}
+    assert by_rule(nets("UART_TX", "+5V"), nets("UART_RX", "5V0")).keys() == {("UART_TX", "UART_RX"), ("+5V", "5V0")}
+
+
+def test_a_pin_that_takes_a_signal_is_no_supply_whatever_its_net_is_named():
+    pin = {"pin": "1", "state": "net", "net": "+3V3"}
+    assert by_rule({"pins": [dict(pin, type="power_in")]}, nets("3V3_IO")).keys() == {("+3V3", "3V3_IO")}
+    assert by_rule({"pins": [dict(pin, type="input")]}, nets("3V3_IO")) == {}
+
+
 COLORS = ("RD", "BU", "YE", "BK", "WH", "GN")
 
 

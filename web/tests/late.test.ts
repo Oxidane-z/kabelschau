@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { type Doc, normalize } from '../src/doc'
 import { type Project, commitAt, commitDoc, edit, projectOf, redoDoc, removeDoc, selectDoc, ticketOf, undoDoc } from '../src/project'
-import { latestOnly, mergeProposal, relink } from '../src/requests'
+import { type Proposal, fromProposal, latestOnly, mergeProposal, relink, unclearText, withRules } from '../src/requests'
 
 // A reply from the engine comes when it comes. Whatever it changes, it changes only the harness it
 // was asked about, as it was then; and of several requests, only the last one counts. The "worker"
@@ -136,5 +136,39 @@ describe('choices that were made for a comparison', () => {
     expect(mergeProposal(chosen, proposed)).toEqual({ '1': { to: '2', basis: 'chosen' }, '2': { to: '3', basis: 'same net name' },
       '4': { to: '4', basis: 'same net name' } })            // pin 3's proposal wanted end 2 pin 2, which pin 1 has
     expect(mergeProposal({}, proposed)).toEqual(proposed)
+  })
+})
+
+describe('wires proposed by rules, between nets of different names', () => {
+  const proposal: Proposal = {
+    pairs: [{ a: '1', b: '1', net: 'GND', basis: 'same net name' },
+      { a: '2', b: '3', net: 'TX', other: 'DBG_RX', basis: 'not the same name: one transmits what the other receives' },
+      { a: '3', b: '2', net: '+3V3', other: '3V3_IO', basis: 'not the same name: both are named like a 3.3 V supply' }],
+    unclear: [{ a: [{ net: 'SDA', pins: ['4'] }], b: [{ net: 'I2C1_SDA', pins: ['4'] }, { net: 'I2C2_SDA', pins: ['5', '6'] }], basis: 'the same signal' }],
+    unmatched: { a: ['4'], b: ['4', '5', '6'] } }
+  const same = { '1': { to: '1', basis: 'same net name' } }
+
+  it('are marked as such, and can be left out from the start', () => {
+    expect(fromProposal(proposal)).toEqual({ ...same,
+      '2': { to: '3', basis: 'not the same name: one transmits what the other receives', rule: true },
+      '3': { to: '2', basis: 'not the same name: both are named like a 3.3 V supply', rule: true } })
+    expect(fromProposal(proposal, false)).toEqual(same)
+  })
+
+  it('switched off, they go and nothing else does; switched on, they fill only what is free', () => {
+    const chosen = { ...fromProposal(proposal), '2': { to: '5', basis: 'chosen' } }     // the person moved one of them
+    const off = withRules(chosen, proposal, false)
+    expect(off).toEqual({ ...same, '2': { to: '5', basis: 'chosen' } })
+    expect(withRules(off, proposal, true)).toEqual(chosen)
+    expect(withRules({ '9': { to: '2', basis: 'chosen' } }, proposal, true)).toEqual({ '9': { to: '2', basis: 'chosen' },
+      '2': fromProposal(proposal)['2'] })                      // pin 2 is taken, and GND, not a rule's, stays out
+    expect(withRules({ '2': { to: '', basis: 'chosen' } }, proposal, true)['2']).toEqual({ to: '', basis: 'chosen' })
+  })
+
+  it('what fits in more than one way is said, until a wire settles it', () => {
+    expect(unclearText(proposal, {})).toEqual(['SDA (4) may go to I2C1_SDA (4) or I2C2_SDA (5, 6): the same signal'])
+    expect(unclearText(proposal, { '4': { to: '5', basis: 'chosen' } })).toEqual([])
+    expect(unclearText(proposal, { '4': { to: '', basis: 'chosen' } })).toHaveLength(1)
+    expect(unclearText({ pairs: [], unmatched: { a: [], b: [] } }, {})).toEqual([])
   })
 })

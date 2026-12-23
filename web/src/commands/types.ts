@@ -1,3 +1,4 @@
+import type { Operation } from '../model/operations.generated'
 import type { Doc, Sel, Style } from '../model/types'
 import type { Project } from '../project'
 import type { ReleaseInfo } from '../releases'
@@ -43,7 +44,7 @@ export interface RevealHow { inspect?: boolean; zoom?: 'fit' | 'if-hidden' | 'no
 
 /** The checking engine, as a command asks it (`task` of engine.ts). */
 export interface Engine {
-  task<T>(op: string, data: unknown, file?: Uint8Array): Promise<T>
+  task<T>(op: Operation, data: unknown, file?: Uint8Array): Promise<T>
   /** a design as the engine takes it, where who holds it has a form of its own (forEngine in engine.ts): the editor
    *  gives it, so that a review is of the very form its checks are of. Without it, it is as its file has it */ form?(doc: Doc): unknown
 }

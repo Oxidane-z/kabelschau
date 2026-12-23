@@ -1,12 +1,10 @@
 // The harnesses side by side, as commands: what a script in Node holds is what the editor holds (project.ts).
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { execute, executeAll } from '../../src/commands'
-import { isBlank } from '../../src/commands/project'
 import type { Context, Engine } from '../../src/commands/types'
 import { fromYaml, toYaml } from '../../src/files'
 import { emptyDoc } from '../../src/model/types'
 import { type Project, addDoc, commitDoc, projectOf } from '../../src/project'
-import { isBlank as storeIsBlank } from '../../src/store'
 import { commandEngine, text } from './engine'
 
 let engine: Engine, p: Project
@@ -53,9 +51,6 @@ describe('the list of harnesses', () => {
     for (const [id, args] of calls) expect(await run(id, args), id).toMatchObject({ code: 'not-found', where: 'z' })
     for (const [id, args] of [...calls, ['project.list', {}], ['project.new', {}], ['project.undo', {}], ['project.redo', {}], ['project.split', {}], ['project.summary', {}], ['file.write-all', {}]] as [string, object][])
       expect(await run(id, args, { project: undefined }), id).toMatchObject({ code: 'no-project' })
-  })
-  it('says a design is empty as the store does', () => {
-    for (const d of [emptyDoc(), cable, { ...emptyDoc(), unread: [] }, { ...emptyDoc(), wires: cable.wires }]) expect(isBlank(d)).toBe(storeIsBlank(d))
   })
 })
 

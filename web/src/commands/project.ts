@@ -1,7 +1,7 @@
 import { type Doc, emptyDoc } from '../model/types'
 import { asFile, normalize } from '../model/normalize'
 import { packComponents } from '../model/layout'
-import { type Project, addDoc, commitDoc, duplicateDoc, moveDoc, redoDoc, removeDoc, renameDoc, selectDoc, undoDoc } from '../project'
+import { type Project, addDoc, commitDoc, duplicateDoc, isBlank, moveDoc, redoDoc, removeDoc, renameDoc, selectDoc, undoDoc } from '../project'
 import { bare, noEngine } from './bridge'
 import { args } from './check'
 import { CONTENT, type Content, type Read, readContent, readDesign } from './content'
@@ -13,9 +13,6 @@ import type { Command, Context, None, Read as Reading, Refusal, Result, Schema }
 const none = () => refuse('no-project', 'There is one design here, and no list of harnesses: this needs the editor, or a script that keeps several (Context.project).')
 const counted = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
 const ID: Schema = { type: 'string', description: 'the harness, by its id in project.list' }
-
-/** A design with nothing in it: another one may take its place (isBlank in store.ts). */
-export const isBlank = (d: Doc) => !d.connectors.length && !d.topology.nodes.length && !d.wires.length && !d.unread
 
 /** A harness as the list shows it. `open`: the one the other commands work on. */
 export interface Listed { id: string; name: string; revision: string; connectors: number; wires: number; open: boolean }

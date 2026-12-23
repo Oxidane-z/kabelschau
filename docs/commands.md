@@ -140,7 +140,7 @@ Says what is on KiCad or Altium boards a harness may plug into: for each board i
 
 Propose wires: kind `engine`.
 
-Proposes wires between two connectors, by the names of their nets, and by rules between nets of different names that belong together. A name only ever proposes a wire: "basis" says why. "unclear" lists nets that fit in more than one way, which nothing chooses between. "sizes" are the AWG sizes a terminal of both housings takes. To make them, give them as "wires" to board.harness or board.add, changed as needed.
+Proposes wires between two connectors, by the names of their nets, and by rules between nets of different names that belong together. A name only ever proposes a wire: "basis" says why. "unclear" lists nets that fit in more than one way, which nothing chooses between. "sizes" are the AWG sizes a terminal of both housings takes, and "insulation_mm" the diameters over the insulation, as [from, to] in mm, where their terminals take only some. To make them, give them as "wires" to board.harness or board.add, changed as needed.
 
 - `boards` (list of object, needed): the boards, one file each. A KiCad board and the netlist of the same board are put together into one. Where another argument names a board, it is by its place in the list that board.list answers, from 0
   - `text` (text): what is in the file, if it is a text: a Kabelschau or WireViz YAML file, a KiCad board (.kicad_pcb) or netlist (.net)
@@ -165,7 +165,7 @@ Proposes wires between two connectors, by the names of their nets, and by rules 
 
 New harness between boards…: kind `file`.
 
-Makes a harness between two board connectors and opens it: in place of the open harness if that is empty, otherwise beside it. Its connectors know which board pin each meets, so that the checks see what a wire joins. What is not given stays open, and the answer lists it in "missing": the length, the gauge and colour of the wires.
+Makes a harness between two board connectors and opens it: in place of the open harness if that is empty, otherwise beside it. Its connectors know which board pin each meets, so that the checks see what a wire joins. What is not given stays open, and the answer lists it in "missing": the length, and the gauge, insulation and colour of the wires.
 
 - `boards` (list of object, needed): the boards, one file each. A KiCad board and the netlist of the same board are put together into one. Where another argument names a board, it is by its place in the list that board.list answers, from 0
   - `text` (text): what is in the file, if it is a text: a Kabelschau or WireViz YAML file, a KiCad board (.kicad_pcb) or netlist (.net)
@@ -183,6 +183,7 @@ Makes a harness between two board connectors and opens it: in place of the open 
   - `awg` (whole number, 0 or more): its AWG size
 - `rules` (true or false): false to propose wires only between nets of one name, and not between nets of different names that belong together by a rule, as TX to RX. Only counts where wires are not given; true if not given
 - `awg` (whole number, 0 or more): the AWG size of every wire that has none of its own
+- `od_mm` (number, more than 0): the diameter over the insulation of every wire, in mm, measured or from its data sheet. A terminal takes only some: board.propose answers which in "insulation_mm", and the engine refuses another. If it is not given, whether the terminals take the wires stays open
 - `colours` (true or false): true to give each wire a colour that has none of its own: the usual one of the connector's pins, black for a ground, red for a supply, and the others in turn
 - `length_mm` (number, more than 0): the length of the run in mm. No board says it: if it is not given the harness has none, and cannot be made until it has
 - `name` (text): its name; made of the boards and connectors if not given
@@ -214,6 +215,7 @@ Adds one more board connector to the open harness, on a run of its own, and wire
   - `awg` (whole number, 0 or more): its AWG size
 - `rules` (true or false): false to propose wires only between nets of one name, and not between nets of different names that belong together by a rule, as TX to RX. Only counts where wires are not given; true if not given
 - `awg` (whole number, 0 or more): the AWG size of every wire that has none of its own
+- `od_mm` (number, more than 0): the diameter over the insulation of every wire, in mm, measured or from its data sheet. A terminal takes only some: board.propose answers which in "insulation_mm", and the engine refuses another. If it is not given, whether the terminals take the wires stays open
 - `colours` (true or false): true to give each wire a colour that has none of its own: the usual one of the connector's pins, black for a ground, red for a supply, and the others in turn
 - `length_mm` (number, more than 0): the length of the run in mm. No board says it: if it is not given the harness has none, and cannot be made until it has
 

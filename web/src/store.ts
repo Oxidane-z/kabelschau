@@ -1,20 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { type Doc, asFile, normalize } from './doc'
-import { load } from './yamlRead'
-import { dump } from './yamlWrite'
+import type { Doc } from './doc'
 import { keeper, storage } from './persist'
 import { commitFields, watchFields } from './typing'
-import { type Change, type Project, type Ticket, addDoc, checkpointDoc, commitDoc, duplicateDoc, edit, holds, moveDoc, redoDoc, removeDoc, renameDoc, selectDoc, ticketOf, undoDoc } from './project'
+import { type Change, type Project, type Ticket, addDoc, checkpointDoc, commitDoc, duplicateDoc, edit, holds, isBlank, moveDoc, redoDoc, removeDoc, renameDoc, selectDoc, ticketOf, undoDoc } from './project'
 
 export { draftOf, fromDraft } from './persist'
 export { type EngineState, forEngine, useEngine } from './engine'
 export { archiveFiles, fromYaml, projectStem, slug, toYaml } from './files'
+export { isBlank } from './project'
 
 /** `unsaved`: the browser could not write it. */
 export interface HarnessInfo { id: string; name: string; revision: string; connectors: number; wires: number; unsaved?: boolean }
-
-/** A design with nothing in it yet: opening a file puts the file in its place. */
-export const isBlank = (d: Doc) => !d.connectors.length && !d.topology.nodes.length && !d.wires.length && !d.unread
 
 /** The harnesses with undo/redo and autosave; one of them is open. `commit` records history; `live`
  *  does not (used while dragging, after one `checkpoint` at the start of the drag). Work handed to

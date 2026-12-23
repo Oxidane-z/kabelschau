@@ -15,7 +15,7 @@ type Layer = typeof LAYERS[number]
 const BESIDE: Record<string, Layer> = {
   'engine.worker.ts': 'bridge',
   // the state of the page: React hooks, the browser's storage, and what they need
-  'store.ts': 'session', 'engine.ts': 'session', 'releases.ts': 'session', 'persist.ts': 'session', 'typing.ts': 'session',
+  'store.ts': 'session', 'engine.ts': 'session', 'persist.ts': 'session', 'typing.ts': 'session',
   'keep.ts': 'session', 'newer.ts': 'session',
 }
 const FOLDERS: Record<string, Layer> = {
@@ -23,17 +23,10 @@ const FOLDERS: Record<string, Layer> = {
   canvas: 'components', dock: 'components', inspector: 'components', systemview: 'components',
 }
 
-const FILES = 'the YAML of a design and the names of its files are written in store.ts, beside the hook; they belong in a module of the model'
-const HOOK = 'what a release says of itself is in releases.ts, beside the hook that keeps the releases; the types belong in the model'
 const READ = 'what the engine answers is described where it is shown; it belongs beside the report, in the model'
 /** Imports that point upwards, and why they are still there. `(types)`: only types, which are gone when it runs. */
 const UPWARD: Record<string, string> = {
   'boards.ts > BoardHarness.tsx (types)': READ,
-  'demo.ts > store.ts': FILES,
-  'documents.ts > releases.ts (types)': HOOK,
-  'drawingSheets.ts > store.ts': FILES,
-  'package.ts > releases.ts (types)': HOOK,
-  'package.ts > store.ts': FILES,
   'session/dialogs.ts > Assembly.tsx (types)': READ,
   'session/dialogs.ts > BoardHarness.tsx (types)': READ,
   'session/dialogs.ts > ImportReport.tsx (types)': READ,

@@ -3,8 +3,8 @@ import { DeleteButton } from './Buttons'
 import type { Common, Shown } from './common'
 import { Wires } from './Wires'
 
-export function PinPanel({ doc, sel, commit, setSel }: Shown) {
-  const c: Common = { doc, commit, setSel }
+export function PinPanel({ doc, sel, run, commit, setSel }: Shown) {
+  const c: Common = { doc, run, commit, setSel }
   const wires = doc.wires.filter(w => pinKey(doc, w.from) === sel.id || pinKey(doc, w.to) === sel.id), shields = shieldEnds(doc).get(sel.id) ?? []
   return (
     <aside className="inspector">

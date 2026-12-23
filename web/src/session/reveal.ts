@@ -1,0 +1,22 @@
+import type { RevealHow, RevealTarget } from '../commands/types'
+import type { Sel } from '../model/types'
+
+/** The one way to go to something: one item, or the wires and mates of a way; null for nothing. It is
+ *  selected or lit, the inspector is opened (unless `inspect` is false), and it is brought into view. */
+export type Reveal = (target: RevealTarget, how?: RevealHow) => void
+
+/** What the App does for it. */
+export interface Stage {
+  select: (s: Sel) => void
+  light: (wires: string[], mates: string[]) => void
+  /** open the inspector, if it is closed */ inspect: () => void
+  /** `fit` always, `if-hidden` only if it is out of view or too small to read */ show: (target: NonNullable<RevealTarget>, zoom: 'fit' | 'if-hidden') => void
+}
+
+export const revealOn = (stage: Stage): Reveal => (target, { inspect = true, zoom = 'if-hidden' } = {}) => {
+  if (target && 'wires' in target) stage.light(target.wires, target.mates ?? [])
+  else stage.select(target)
+  if (!target) return
+  if (inspect) stage.inspect()
+  if (zoom !== 'none') stage.show(target, zoom)
+}

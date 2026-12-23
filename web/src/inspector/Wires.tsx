@@ -1,6 +1,6 @@
 import { Field } from '../Field'
 import { WIRE_COLORS, wireCss } from '../model/colors'
-import { patchWire, remove } from '../model/edit'
+import { remove } from '../model/edit'
 import type { Sel, Wire } from '../model/types'
 import { type Common, num } from './common'
 
@@ -36,7 +36,7 @@ export function Swatches({ value, onPick }: { value: string | undefined; onPick:
   )
 }
 
-export function WireRow({ w, doc, commit, setSel, active }: Common & { w: Wire; active: boolean }) {
+export function WireRow({ w, doc, run, commit, setSel, active }: Common & { w: Wire; active: boolean }) {
   return (
     <div className={`wire-row${active ? ' active' : ''}`} onClick={() => setSel({ kind: 'wire', id: w.id })}>
       <div className="wire-ends">
@@ -46,11 +46,11 @@ export function WireRow({ w, doc, commit, setSel, active }: Common & { w: Wire; 
                 onClick={e => { e.stopPropagation(); commit(remove(doc, { kind: 'wire', id: w.id })); setSel(null) }}>×</button>
       </div>
       <div className="wire-fields" onClick={e => e.stopPropagation()}>
-        <Field label="Signal" value={w.signal} onCommit={v => commit(d => patchWire(d, w.id, { signal: v }))} />
-        <Swatches value={w.color} onPick={color => commit(patchWire(doc, w.id, { color }))} />
+        <Field label="Signal" value={w.signal} onCommit={v => run('wire.set', { id: w.id, signal: v })} />
+        <Swatches value={w.color} onPick={color => run('wire.set', { id: w.id, color })} />
         {w.mm2 != null   /* a size in mm², as from a WireViz file; cleared, the wire takes an AWG size */
-          ? <Field label="mm²" type="number" value={w.mm2} onCommit={v => commit(d => patchWire(d, w.id, { mm2: num(v) }))} />
-          : <Field label="AWG" type="number" value={w.awg} onCommit={v => commit(d => patchWire(d, w.id, { awg: num(v) }))} />}
+          ? <Field label="mm²" type="number" value={w.mm2} onCommit={v => run('wire.set', { id: w.id, mm2: num(v) ?? null })} />
+          : <Field label="AWG" type="number" value={w.awg} onCommit={v => run('wire.set', { id: w.id, awg: num(v) ?? null })} />}
       </div>
     </div>
   )

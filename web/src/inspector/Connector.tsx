@@ -1,7 +1,7 @@
 import { FinishedCables } from '../Buying'
 import { Field } from '../Field'
 import { Mates } from '../MateEditor'
-import { patchConnector, rotate } from '../model/edit'
+import { patchConnector } from '../model/edit'
 import { exitOf, pinConnector, pinCount } from '../model/geometry'
 import { keepCavities } from '../pins'
 import { isoFor, partOf } from '../shelf'
@@ -12,8 +12,8 @@ import { MapTo } from './MapTo'
 import { PinGrid } from './PinGrid'
 import { Wires } from './Wires'
 
-export function ConnectorPanel({ doc, sel, report, commit, setSel, say }: Shown) {
-  const c: Common = { doc, commit, setSel }
+export function ConnectorPanel({ doc, sel, report, run, commit, setSel, say }: Shown) {
+  const c: Common = { doc, run, commit, setSel }
   const k = doc.connectors.find(x => x.id === sel.id)
   if (!k) return <aside className="inspector" />
   const wires = doc.wires.filter(w => pinConnector(w.from) === k.id || pinConnector(w.to) === k.id)
@@ -43,8 +43,8 @@ export function ConnectorPanel({ doc, sel, report, commit, setSel, say }: Shown)
                onCommit={v => { const n = num(v); if (n && n >= 1) commit(d => patchConnector(d, k.id, { pincount: Math.floor(n) })) }} />
       )}
       <div className="row">
-        <button onClick={() => commit(rotate(doc, k.id, true))} title="Turn a quarter turn anticlockwise (Shift+R)">⟲ Rotate</button>
-        <button onClick={() => commit(rotate(doc, k.id))} title="Turn a quarter turn clockwise (R)">Rotate ⟳</button>
+        <button onClick={() => run('connector.rotate', { id: k.id, back: true })} title="Turn a quarter turn anticlockwise (Shift+R)">⟲ Rotate</button>
+        <button onClick={() => run('connector.rotate', { id: k.id })} title="Turn a quarter turn clockwise (R)">Rotate ⟳</button>
         <span className="muted">wires leave {({ up: 'upwards', right: 'to the right', down: 'downwards', left: 'to the left' })[exitOf(doc, k)]}</span>
       </div>
       <div className="row"><SpliceButton at={k.id} {...c} /><DeleteButton sel={sel} label="Delete connector" {...c} /></div>

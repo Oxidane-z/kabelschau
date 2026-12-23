@@ -1,0 +1,40 @@
+import { byPerson } from '../commands/run'
+import { type Commands, TABLE } from '../commands/table'
+import { refuse } from '../commands/refuse'
+import type { Context, Edit, Result } from '../commands/types'
+import type { Sel } from '../model/types'
+import type { useDocStore } from '../store'
+
+type Args<K extends keyof Commands> = Parameters<Commands[K]['run']>[1]
+type Answer<K extends keyof Commands> = Commands[K] extends Edit<any, any> ? ReturnType<Commands[K]['run']> : Promise<Awaited<ReturnType<Commands[K]['run']>>>
+/** `run('wire.set', { id, signal })`: how a component changes anything. An `edit` answers at once. */
+export type Run = <K extends keyof Commands>(id: K, args: Args<K>) => Answer<K>
+
+type Store = Pick<ReturnType<typeof useDocStore>, 'now' | 'commit' | 'ticket' | 'commitAt'>
+
+/** The interface's own way to the commands, a person's among them: never put it where a program can reach it.
+ *  What a command makes goes into the harness that was open when `store` was taken, as one step, on the design
+ *  as it is by then; what it answers late, only if that harness is still as it was. A refusal and notes are said. */
+export function runner(store: Store, page: { say: (what: string) => void; select: (s: Sel) => void }, more: Omit<Context, 'doc'> = {}, table = TABLE): Run {
+  const call = byPerson(table)
+  const told = (r: Result<unknown>): Result<unknown> => {
+    if (!r.ok) page.say(r.message)
+    else {
+      if (r.select !== undefined) page.select(r.select)
+      if (r.notes?.length) page.say(r.notes.join(' '))
+    }
+    return r
+  }
+  const run = (id: keyof Commands, args: unknown): Result<unknown> | Promise<Result<unknown>> => {
+    if (table[id]?.kind === 'edit' && more.released === undefined) {
+      let r: Result<unknown> | undefined
+      store.commit(doc => { r = call({ ...more, doc }, id, args) as Result<unknown>; return (r.ok && r.doc) || doc })
+      return r ? told(r) : refuse('not-open', 'That harness is no longer there.')
+    }
+    const from = store.ticket(), r = call({ ...more, doc: store.now() }, id, args)
+    const put = (r: Result<unknown>) => told(!r.ok || !r.doc || store.commitAt(from, r.doc) ? r
+      : refuse('changed', 'Not changed: the harness changed while this was being worked out. Do it again.'))
+    return r instanceof Promise ? r.then(put) : table[id]?.kind === 'edit' ? told(r) : Promise.resolve(put(r))
+  }
+  return run as Run
+}

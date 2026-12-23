@@ -2,15 +2,15 @@ import { CablePart, WirePart } from '../Buying'
 import { CableFigures, WireFigures } from '../Calculations'
 import { Field } from '../Field'
 import { detachEnd, looseEnd, looseWords } from '../loose'
-import { patchCable, patchWire } from '../model/edit'
+import { patchCable } from '../model/edit'
 import { pairMates, setPair } from '../model/rewire'
 import { Shield } from '../ShieldEnds'
 import { type Common, type Shown, num } from './common'
 import { Labels } from './Labels'
 import { WireRow } from './Wires'
 
-export function WirePanel({ doc, sel, report, commit, setSel, say }: Shown) {
-  const c: Common = { doc, commit, setSel }
+export function WirePanel({ doc, sel, report, run, commit, setSel, say }: Shown) {
+  const c: Common = { doc, run, commit, setSel }
   const w = doc.wires.find(x => x.id === sel.id)
   if (!w) return <aside className="inspector" />
   const row = report?.cut_list.find(r => r.wire === w.id)
@@ -27,7 +27,7 @@ export function WirePanel({ doc, sel, report, commit, setSel, say }: Shown) {
         const end = report?.ends.find(r => r.wire === w.id && r.end === side), own = w[side + '_terminal'] as string | undefined
         return w[side].includes('.') && (
           <Field key={side} label={w[side]} value={own ?? ''} placeholder={end?.terminal || 'no terminal'}
-                 onCommit={v => commit(d => patchWire(d, w.id, { [side + '_terminal']: v || undefined }))} />
+                 onCommit={v => run('wire.set', { id: w.id, [side + '_terminal']: v })} />
         )
       })}
       <div className="row wrap">{(['from', 'to'] as const).map(side => {
@@ -44,10 +44,10 @@ export function WirePanel({ doc, sel, report, commit, setSel, say }: Shown) {
       <Labels doc={doc} commit={commit} report={report} spots={[{ where: w.id + '.from', add: `Label the ${w.from} end` }, { where: w.id + '.to', add: `Label the ${w.to} end` }]} />
       <h4>Routing</h4>
       <Field label="Via" value={(w.via ?? []).join(', ')} placeholder="shortest way"
-             onCommit={v => { const via = v.split(/[\s,]+/).filter(Boolean); commit(d => patchWire(d, w.id, { via: via.length ? via : undefined })) }} />
+             onCommit={v => run('wire.set', { id: w.id, via: v.split(/[\s,]+/).filter(Boolean) })} />
       <p className="muted">Node or segment ids, in order, that this wire must pass. Leave empty for the shortest way.</p>
       <Field label="Extra (mm)" type="number" value={w.extra_mm} placeholder="0"
-             onCommit={v => commit(d => patchWire(d, w.id, { extra_mm: num(v) }))} />
+             onCommit={v => run('wire.set', { id: w.id, extra_mm: num(v) ?? null })} />
       <WirePart doc={doc} w={w} report={report} commit={commit} say={say} />
       <WireFigures doc={doc} w={w} commit={commit} say={say} />
       <h4>Differential pair</h4>
@@ -68,7 +68,7 @@ export function WirePanel({ doc, sel, report, commit, setSel, say }: Shown) {
         )
       })()}
       <h4>Cable</h4>
-      <Field label="Cable" value={w.cable} placeholder="none (a single wire)" onCommit={v => commit(d => patchWire(d, w.id, { cable: v }))} />
+      <Field label="Cable" value={w.cable} placeholder="none (a single wire)" onCommit={v => run('wire.set', { id: w.id, cable: v })} />
       {w.cable && (() => {
         const cable = doc.cables?.find(x => x.id === w.cable)
         return (

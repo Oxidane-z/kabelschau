@@ -3,8 +3,8 @@ import { looseWords } from '../loose'
 import { DeleteButton, SpliceButton } from './Buttons'
 import type { Common, Shown } from './common'
 
-export function NodePanel({ doc, sel, report, commit, setSel, say }: Shown) {
-  const c: Common = { doc, commit, setSel }
+export function NodePanel({ doc, sel, report, run, commit, setSel, say }: Shown) {
+  const c: Common = { doc, run, commit, setSel }
   const splices = doc.splices.filter(s => s.at === sel.id)
   return (
     <aside className="inspector">

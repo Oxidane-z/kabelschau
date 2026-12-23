@@ -4,8 +4,8 @@ import { DeleteButton } from './Buttons'
 import type { Common, Shown } from './common'
 import { Wires } from './Wires'
 
-export function SplicePanel({ doc, sel, commit, setSel }: Shown) {
-  const c: Common = { doc, commit, setSel }
+export function SplicePanel({ doc, sel, run, commit, setSel }: Shown) {
+  const c: Common = { doc, run, commit, setSel }
   const s = doc.splices.find(x => x.id === sel.id)
   if (!s) return <aside className="inspector" />
   return (

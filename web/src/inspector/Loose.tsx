@@ -5,8 +5,8 @@ import { DeleteButton } from './Buttons'
 import { type Common, type Shown, num } from './common'
 import { Wires } from './Wires'
 
-export function LoosePanel({ doc, sel, commit, setSel }: Shown) {
-  const c: Common = { doc, commit, setSel }
+export function LoosePanel({ doc, sel, run, commit, setSel }: Shown) {
+  const c: Common = { doc, run, commit, setSel }
   const e = looseEnd(doc, sel.id)
   if (!e) return <aside className="inspector" />
   const covered = COVERED.includes(e.finish ?? '')

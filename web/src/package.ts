@@ -3,6 +3,7 @@ import { version } from '../package.json'
 import { type Changes, type Named, changesPaper, icd, named } from './documents'
 import { type Paper, board, sheet, tiling } from './formboard'
 import { pdf } from './pdf'
+import type { ReleaseMark } from './releases'
 import { fromYaml, projectStem, toYaml } from './store'
 import { DRAFT_COLUMN, TABLES, type Table, csv, grid } from './tables'
 import { xlsx } from './xlsx'
@@ -14,7 +15,7 @@ import { unzip, zip } from './zip'
 // written and the archive reads back as its manifest says.
 
 /** A design as it was when it was checked, and what the engine found then. Later edits do not reach it. */
-export interface Frozen { doc: Doc; report: Report; at: string }
+export interface Frozen { doc: Doc; report: Report; at: string; /** for the package of a release (releases.ts) */ release?: ReleaseMark }
 
 export function freeze(doc: Doc, report: Report, at = new Date().toISOString()): Frozen {
   return structuredClone({ doc, report, at })
@@ -34,6 +35,7 @@ export interface Manifest {
   warning?: string
   units: Record<string, string>
   check: { formal: boolean; faults: number; blocking: number; review: number; confirmed: number; summary: string }
+  /** the review it was released with, where this is the package of a release */ release?: ReleaseMark
   /** the board files the design was read from, as it records them */
   sources: { device: string; source: Record<string, unknown> }[]
   /** the design it says the changes against, when it was made with one */
@@ -95,8 +97,8 @@ const table = (t: Table): Maker => (frozen, draft, _given, note) => {
 export const MAKERS: Maker[] = [
   ({ doc }, draft) => [textFile(SOURCE, (draft ? `# DRAFT, ${DRAFT_COLUMN}: ${draft}\n` : '') + toYaml(doc), 'The design. Open it in Kabelschau to rebuild everything here.')],
   async (frozen, draft, { paper }, note) => {
-    const { doc, report } = frozen, made = board(doc, report)
-    if (!made) { note('There is no formboard: no segment of the design has a length.'); return [] }
+    const { doc, report } = frozen, made = report.segment_load ? board(doc, report) : null
+    if (!made) { note(`There is no formboard: ${report.segment_load ? 'no segment of the design has a length' : 'the report has no wires for its segments'}.`); return [] }
     const t = tiling(made, paper), nts = made.runs.filter(r => r.nts).map(r => r.id)
     if (nts.length) note(`Not to scale on the formboard, drawn dashed and marked NTS: ${nts.join(', ')}.`)
     if (t.split.length) note(`Cut by the edge of a sheet of the formboard: ${t.split.join(', ')}.`)
@@ -136,6 +138,7 @@ export async function buildPackage(frozen: Frozen, makers: Maker[] = MAKERS, giv
     ...(draft ? { warning: `DRAFT, ${DRAFT_COLUMN}: ${draft}` } : {}), units: UNITS,
     check: { formal: release.formal, faults: release.faults, blocking: release.blocking.length, review: release.review.length,
       confirmed: release.confirmed.length, summary: release.summary },
+    ...(frozen.release ? { release: frozen.release } : {}),
     sources: (doc.devices ?? []).flatMap(d => (d.sources ?? (d.source ? [d.source] : [])).map(source => ({ device: d.id, source }))),
     ...(given.changes ? { previous: given.changes.before } : {}), notes,
     files: await Promise.all(files.map(async f => ({ name: f.name, bytes: f.data.length, sha256: await sha256(f.data), about: f.about }))),

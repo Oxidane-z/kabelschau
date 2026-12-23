@@ -90,6 +90,8 @@ button.link { border: 0; padding: 2px 0; color: var(--accent); display: block; b
 /* a mate is no wire: thin and dashed, from pin to pin or housing to housing */
 .mates .mate { fill: none; stroke: var(--muted, #888); stroke-width: 1.4; stroke-dasharray: 5 3; pointer-events: stroke; }
 .mates .mate.whole { stroke-width: 2.4; stroke-dasharray: 9 4; }
+.mates .mate.hot { stroke: var(--hot); stroke-width: 2.6; }
+.mates.dim .mate:not(.hot) { opacity: .3; }
 .pin-leader { fill: none; stroke: var(--accent); stroke-width: 1.3; stroke-dasharray: 3 3; pointer-events: none; }
 
 /* the pin table that floats beside a connector */
@@ -153,9 +155,14 @@ button.link { border: 0; padding: 2px 0; color: var(--accent); display: block; b
 .bottom nav { display: flex; align-items: center; gap: 4px; padding: 0 8px; flex: none; height: calc(var(--dock) - 1px); }
 .bottom nav button { display: flex; align-items: center; gap: 7px; padding: 6px 9px; font-weight: 500; font-size: 12px; border: 0; background: none; }
 .bottom nav button.on { background: var(--accent-soft); color: var(--accent); }
+/* between two open sidebars the tabs need the room of their icons; narrower still, they scroll and the status stays */
+.bottom { container: dock / inline-size; }
+.bottom nav { overflow-x: auto; scrollbar-width: thin; }
+.bottom nav button { flex: none; white-space: nowrap; }
+@container dock (max-width: 1000px) { .bottom nav button svg { display: none; } .bottom nav button { padding: 6px 7px; gap: 5px; } .bottom nav { gap: 1px; } }
 .bottom nav b { font: 11px var(--mono); background: var(--soft); border-radius: 5px; padding: 1px 4px; }
 .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--danger); margin-left: 6px; }
-.engine { margin-left: auto; padding: 0 10px 0 16px; color: var(--muted); font-size: 11px; }
+.engine { margin-left: auto; padding: 0 10px 0 16px; color: var(--muted); font-size: 11px; position: sticky; right: 0; background: var(--card); white-space: nowrap; }
 .engine::before { content: ''; display: inline-block; vertical-align: 1px; background: var(--muted); width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; }
 .engine.ready::before { background: var(--accent); }
 .engine.failed { color: var(--danger); }
@@ -544,6 +551,24 @@ details.more h4 { display: none; }
 .rewire p { margin: 0 0 6px; }
 .rewire .note { color: var(--hot); }
 
+/* the ends of a cable's shield, the pins of a mate and the names of a model's pins */
+.shield-end { border-left: 2px solid var(--line); padding-left: 8px; margin: 8px 0; }
+.shield-end .field span { width: 68px; }
+.found { margin: 6px 0; font-size: 12px; overflow-wrap: anywhere; }
+.found.error { color: var(--danger); }
+.found.warning { color: var(--hot); }
+.shield-ends button.link.inline { padding: 0; text-decoration: underline; }
+.mate-pins { max-height: 260px; overflow: auto; border: 1px solid var(--line); border-radius: 9px; padding: 6px 8px; }
+.mate-pins label { display: flex; align-items: center; gap: 8px; margin: 3px 0; }
+.mate-pins span { width: 78px; flex: none; font: 700 11.5px var(--mono); overflow: hidden; text-overflow: ellipsis; }
+.mate-pins select { flex: 1; min-width: 0; padding: 3px 6px; border: 1px solid var(--line); border-radius: 7px; background: var(--card); }
+.pin-name-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 6px; max-height: 220px; overflow: auto; margin: 8px 0; padding: 2px; }
+.pin-name-grid label { display: flex; align-items: center; gap: 6px; }
+.pin-name-grid span { width: 20px; flex: none; text-align: right; color: var(--muted); font: 11.5px var(--mono); }
+.pin-name-grid input { flex: 1; min-width: 0; width: 100%; padding: 5px 7px; border: 1px solid var(--line); border-radius: 7px; background: var(--card); font-family: var(--mono); }
+.pin-name-grid input[aria-invalid=true] { border-color: var(--danger); }
+.pin-names .note { color: var(--hot); }
+
 /* one run lying over another: what is beneath is shaded, and the upper run has ground of its own */
 .bridges { pointer-events: none; }
 .bridges path { fill: none; }
@@ -596,9 +621,55 @@ details.more h4 { display: none; }
 .pin-data p { margin: 0; font-size: 12px; }
 .pin-data label { display: flex; align-items: center; gap: 6px; font-size: 12px; }
 .pin-data input, .pin-data select { font: inherit; font-size: 12px; padding: 2px 5px; }
+.pin-data .line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12px; }
+.issues small.way { display: block; color: var(--muted); font-family: var(--mono); }
 .issues code.rule { color: var(--muted); white-space: nowrap; }
 p.erc-note { margin: 0; padding: 6px 14px; border-bottom: 1px solid var(--soft); }
 .focus-note { color: var(--hot); z-index: 2; flex-wrap: nowrap; }
 .mfg h4 { margin: 4px 0 0; font-size: 10.5px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); }
 .mfg h4.pad { padding: 8px 14px 4px; }
 button.link.inline { display: inline; }
+
+/* review and release: the four states in a row, then what is in the way, and the releases kept */
+.modal.releases { width: min(980px, 96vw); }
+.rl-states { list-style: none; display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 4px 0 12px; padding: 0; }
+.rl-states li { padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; color: var(--muted); font-size: 12px; }
+.rl-states b { display: block; font-size: 13px; }
+.rl-states .past b { color: var(--accent); }
+.rl-states .now { border-color: var(--accent); background: var(--accent-soft); color: var(--ink); }
+.releases p, .rl-needs { margin: 6px 0; font-size: 13px; }
+.rl-needs { padding-left: 18px; }
+.rl-review.void { color: var(--hot); }
+.rl-review button { font-size: 11px; padding: 1px 8px; margin-left: 8px; }
+.rl-form, .rl-go { display: flex; gap: 8px; margin: 10px 0; align-items: center; flex-wrap: wrap; }
+.rl-form input { padding: 5px 8px; min-width: 160px; border: 1px solid var(--line); border-radius: 7px; background: var(--card); }
+.rl-form input + input { flex: 1; }
+.releases table.diff { margin-bottom: 12px; }
+.releases table.diff th, .releases table.diff td { text-align: left; white-space: normal; overflow-wrap: anywhere; vertical-align: top; }
+.releases table.diff tbody tr { cursor: default; }
+.rl-acts { display: inline-flex; flex-wrap: wrap; gap: 10px; margin-left: 10px; }
+@media (max-width: 720px) { .rl-states { grid-template-columns: 1fr 1fr; } }
+button.rev-state { font-size: 11.5px; white-space: nowrap; padding: 5px; color: var(--muted); }
+button.rev-state.reviewed, button.rev-state.released { color: var(--accent); }
+@media (max-width: 960px) { button.rev-state { display: none; } }
+.scale-note.viewing { color: var(--ink); }
+fieldset.plain { display: contents; }
+fieldset.plain:disabled input, fieldset.plain:disabled select, fieldset.plain:disabled textarea { opacity: .6; }
+
+.calc h4 { margin: 0; padding: 10px 14px 4px; font-size: 10.5px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); }
+.calc-load { border-bottom: 1px solid var(--line); padding-bottom: 6px; }
+.calc-inputs { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 6px 14px; }
+.calc-inputs .field { margin: 0; }
+.calc-inputs .field span { width: auto; }
+.calc-inputs .field input { width: 92px; flex: none; }
+.calc-values { display: flex; flex-wrap: wrap; gap: 4px 28px; margin: 0; padding: 4px 14px 6px; }
+.calc-values div { display: flex; gap: 8px; align-items: baseline; }
+.calc-values dt { color: var(--muted); }
+.calc-values dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+.calc-values dd.warn, .calc-missing { color: var(--hot); }
+.calc-missing { padding: 2px 14px 6px; }
+.calc-missing ul, .calc-assumes { margin: 2px 0; padding-left: 18px; }
+.calc-assumes { padding: 4px 14px 4px 32px; }
+.calc tr.note { cursor: default; }
+.calc tr.note td { white-space: normal; padding-top: 0; color: var(--muted); font-size: 12px; }
+.calc tr:has(+ .note) td { border-bottom: 0; }

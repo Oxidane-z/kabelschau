@@ -1,6 +1,7 @@
 import FIELDS from '../../src/kabelschau/fields.json'
 import { type Bounds, type Pose, BEND, LANE, distances, port, resample, route } from './routing'
 import { type SystemGraph, type SystemView, readView } from './system'
+import { type Calculations, type Figures, type Load, pruneLoads } from './calc'
 
 // The design document (format 2, see docs/format-v2.md; format 3 when it records the boards it plugs
 // into) and the pure edits the editor makes to it. Every edit returns a new Doc; nothing here mutates its input.
@@ -40,15 +41,15 @@ export interface Connector { id: string; label?: string; style?: string; model?:
   /** what is declared about its pins, for a connector that mates no board (src/kabelschau/erc.py) */ electrical?: PinRow[]
   [k: string]: unknown }
 export interface TNode { id: string; pos?: Pos; [k: string]: unknown }
-export interface Segment { id: string; between: [string, string]; length_mm?: number | null; covering?: string;
+export interface Segment { id: string; between: [string, string]; length_mm?: number | null; covering?: string; /** the bend radius it is installed at */ bend_radius_mm?: number
   /** Where the run is folded over, as a flat cable is: it turns a right angle there and its wires come out in the opposite order. */
   fold?: Pos; [k: string]: unknown }
 export interface Splice { id: string; at: string; label?: string; [k: string]: unknown }
-export interface Wire { id: string; from: string; to: string; signal?: string; color?: string; awg?: number
+export interface Wire extends Figures { id: string; from: string; to: string; signal?: string; color?: string; awg?: number
   /** the size as a cross-section in mm², instead of `awg` */ mm2?: number; cable?: string
-  /** which core of its cable this wire is, counted from 1 */ core?: number; via?: string[]; extra_mm?: number; [k: string]: unknown }
+  /** which core of its cable this wire is, counted from 1, or `s` for its shield */ core?: number | 's'; via?: string[]; extra_mm?: number; [k: string]: unknown }
 /** A multi-core cable that wires can belong to (by its id, in their `cable`). */
-export interface Cable { id: string; type?: string; shield?: boolean; twisted?: boolean; /** its two cores are a differential pair */ pair?: boolean
+export interface Cable extends Figures { id: string; type?: string; shield?: boolean; twisted?: boolean; /** its two cores are a differential pair */ pair?: boolean
   /** what to order: the maker and its part number */ maker?: string; part?: string
   /** how many cores it is bought with, used or not */ cores?: number
   /** each end of its shield that is not a wire of the cable (format 4) */ shield_ends?: ShieldEnd[]; [k: string]: unknown }
@@ -66,13 +67,29 @@ export interface Label { id: string; text: string; where: string; at_mm?: number
 export const LABEL_KINDS = ['flag', 'sleeve', 'wrap'] as const
 
 /** What a person declares about a pin for the electrical rules (src/kabelschau/erc.py), each optional:
- *  what it is, the voltages it puts on its net or is rated for, its supply domain, how it drives, and
- *  the differential pair it is half of. */
+ *  what it is, the voltages it puts on its net or is rated for, its supply domain, how it drives, the
+ *  differential pair it is half of, the pull-up its board has on it, and its logic levels. */
 export const PIN_ROLES = ['supply-out', 'supply-in', 'ground', 'output', 'input', 'bidirectional', 'passive', 'nc'] as const
 export const PIN_DRIVES = ['push-pull', 'open-drain', 'tri-state'] as const
-export const PIN_DATA = ['role', 'volts', 'domain', 'drive', 'pair', 'polarity'] as const
+export const PIN_DATA = ['role', 'volts', 'domain', 'drive', 'pair', 'polarity', 'pull_up', 'voh', 'vol', 'vih', 'vil'] as const
 export interface PinData { role?: typeof PIN_ROLES[number]; /** [min, max], or one number for both */ volts?: number | [number, number]
-  domain?: string; drive?: typeof PIN_DRIVES[number]; pair?: string; polarity?: 'P' | 'N' }
+  domain?: string; drive?: typeof PIN_DRIVES[number]; pair?: string; polarity?: 'P' | 'N'
+  /** what its pull-up pulls up to, or true where there is one and that is not known */ pull_up?: true | { volts?: number | [number, number]; domain?: string }
+  /** the lowest high and the highest low it drives, in volts */ voh?: number; vol?: number
+  /** the level it reads as a high from, and as a low up to */ vih?: number; vil?: number }
+/** Voltages for a person, "3.3 V" or "3.2 to 3.4 V", and as typed: a number, or two with "to" or "-"
+ *  between. `null` for text that is neither. */
+export const voltsText = (v: number | [number, number] | undefined) => v == null ? '' : !Array.isArray(v) ? `${v} V`
+  : v[0] === v[1] ? `${v[0]} V` : `${v[0]} to ${v[1]} V`
+export function readVolts(text: string): number | [number, number] | null {
+  const m = /^([+-]?\d+(?:\.\d+)?)(?:\s*(?:to|-|–)\s*([+-]?\d+(?:\.\d+)?))?\s*V?$/i.exec(text.trim())
+  if (!m) return null
+  const [a, b] = [Number(m[1]), Number(m[2] ?? m[1])]
+  return a > b ? null : a === b ? a : [a, b]
+}
+/** What a pin's type on its board usually means here. Only a hint to the person: nothing is declared from it. */
+export const TYPE_HINTS: Record<string, string> = { input: 'input', output: 'output, push-pull', bidirectional: 'bidirectional', tri_state: 'output, tri-state',
+  open_collector: 'output, open-drain', power_in: 'supply-in or ground', power_out: 'supply-out', no_connect: 'nc' }
 /** A pin of a connector that mates no board, and what is declared about it. */
 export interface PinRow extends PinData { pin: string; [k: string]: unknown }
 /** One pin of a board connector as the board was read (src/kabelschau/kicad.py): its net, or `nc`
@@ -109,7 +126,8 @@ export function mateOf(doc: Doc, connector: string): { binding: Binding; device:
 /** Where a pin's declared data is kept: a board pin (its interface and board pin), or a pin of a
  *  connector that mates no board (the connector and its harness pin). */
 export type PinPlace = { interface: string; pin: string } | { connector: string; pin: string }
-const samePin = (a: unknown, b: string) => String(a) === b || (/^\d+$/.test(String(a)) && /^\d+$/.test(b) && Number(a) === Number(b))
+/** Whether two texts name one pin of a connector: `01` and `1` do, and so do `T` and `1` where its model names pin 1 T. */
+const samePin = (doc: Doc, c: Connector, a: unknown, b: string) => String(a) === b || (cavityOf(doc, c, String(a)) || a) === cavityOf(doc, c, b)
 const declaredOf = (rec: Record<string, unknown> | undefined): PinData =>
   Object.fromEntries(PIN_DATA.filter(k => rec?.[k] != null && rec[k] !== '').map(k => [k, rec![k]])) as PinData
 
@@ -119,7 +137,8 @@ export function pinData(doc: Doc, at: PinPlace): PinData {
     for (const d of doc.devices ?? []) for (const i of d.interfaces ?? []) if (i.id === at.interface) return declaredOf(i.pins?.find(p => p.pin === at.pin))
     return {}
   }
-  return declaredOf(doc.connectors.find(c => c.id === at.connector)?.electrical?.find(r => samePin(r.pin, at.pin)))
+  const c = doc.connectors.find(c => c.id === at.connector)
+  return declaredOf(c?.electrical?.find(r => samePin(doc, c, r.pin, at.pin)))
 }
 
 /** `rec` with what is declared in `patch` changed (undefined or '' takes a value away), the declared
@@ -141,8 +160,8 @@ export function declarePin(doc: Doc, at: PinPlace, patch: Partial<PinData>): Doc
   return { ...doc, connectors: doc.connectors.map(c => {
     if (c.id !== at.connector) return c
     const rows = c.electrical ?? []
-    const row = declared(rows.find(r => samePin(r.pin, at.pin)) ?? { pin: at.pin }, patch)
-    const kept = rows.some(r => samePin(r.pin, at.pin)) ? rows.map(r => (samePin(r.pin, at.pin) ? row : r)) : [...rows, row]
+    const row = declared(rows.find(r => samePin(doc, c, r.pin, at.pin)) ?? { pin: at.pin }, patch)
+    const kept = rows.some(r => samePin(doc, c, r.pin, at.pin)) ? rows.map(r => (samePin(doc, c, r.pin, at.pin) ? row : r)) : [...rows, row]
     const electrical = kept.filter(r => Object.keys(r).some(k => k !== 'pin'))
     const { electrical: _e, ...rest } = c
     return electrical.length ? { ...rest, electrical } : rest
@@ -197,8 +216,14 @@ export interface Doc {
   system_view?: SystemView
   /** A person's confirmations of review findings of the electrical rules: each holds only while the checks find exactly it. */
   confirmations?: Confirmation[]
+  /** A person's review of the design: it holds only while the design, the rules and the exceptions are those reviewed. */
+  review?: ReviewRecord
+  /** The release this design is a new revision of. */
+  parent?: ParentRecord
   /** Connectors mated to each other with no wire between them (format 4). */
   mates?: Mate[]
+  /** Currents through known pins, for the voltage drop and loss in the wires (src/kabelschau/calc.py). */
+  loads?: Load[]
   /** Sections of a file this editor does not know (notes of its own, a revision log): written back
    *  after the known ones, and handed to the engine as the file has them. */
   extra?: Record<string, unknown>
@@ -211,13 +236,25 @@ export type Sel =
 // What the Python engine derives from a Doc (Design.report()).
 /** Who confirmed a review finding of the electrical rules, why, and exactly what (its rule and fingerprint). */
 export interface Confirmation { rule: string; wires: string[]; fingerprint: string; by: string; why: string; date?: string; [k: string]: unknown }
+/** Who reviewed a design, why, and of exactly what: ids of what is made and of the rules, and the exceptions
+ *  confirmed then (src/kabelschau/revision.py). */
+export interface ReviewRecord { by: string; why: string; date?: string; fingerprint: string; rules: string; exceptions?: Confirmation[]; [k: string]: unknown }
+/** A release by its name and revision, and the checksums of its source file and package. */
+export interface ParentRecord { name?: string; revision: string; source_sha256?: string; package_sha256?: string; [k: string]: unknown }
 /** A finding as the release lists it. */
 export interface Finding { rule: string; severity: 'block' | 'review'; where: string; wires: string[]; message: string; fingerprint: string
   confirmed?: { by: string; why: string; date: string } }
 /** Whether the design may be made (Design.release): what stands in the way, what is confirmed, which confirmations are void. */
 export interface Release { formal: boolean; faults: number; blocking: Finding[]; review: Finding[]; confirmed: Finding[]
   void: { index: number; rule: string; wires: string[]; fingerprint: string; by: string; why: string; date: string; reason: string }[]
-  /** short, for a stamp: "2 to fix, 1 to confirm" */ summary: string; /** a sentence, "" when it may be made */ message: string }
+  /** short, for a stamp: "2 to fix, 1 to confirm" */ summary: string; /** a sentence, "" when it may be made */ message: string
+  /** where it stands on the way to a release, the next state and what that needs, a sentence each
+   *  (src/kabelschau/revision.py standing; a release itself is kept beside the designs, see releases.ts) */
+  state?: 'draft' | 'checked' | 'reviewed'; next?: 'checked' | 'reviewed' | 'released'; needs?: string[]
+  /** what a review of it now would be of: an id of what decides what is made, and one of the rules */ fingerprint?: string; rules?: string
+  reviewed?: { by: string; why: string; date: string; fingerprint: string; rules: string; exceptions: Confirmation[]
+    state: 'holds' | 'void' | 'bad'; reason: string } | null
+  revision?: string; parent?: ParentRecord | null }
 export interface Issue { level: 'error' | 'warning'; code: string; where: string; message: string
   /** what an electrical rule found (src/kabelschau/rules.py): the rule, how it blocks, the wires and board pins of
    * the net, each name it is given and where that came from, and a fingerprint of exactly what was found */
@@ -225,11 +262,26 @@ export interface Issue { level: 'error' | 'warning'; code: string; where: string
   endpoints?: { at: string; device: string | null; interface: string | null; ref: string; pin: string; wires: string[] }[]
   /** what each pin or board connector is given as, and by whom: the board (its net, its pin type, whether it
    *  is fitted, what it mates), a wire's signal, or a person's declaration */
-  evidence?: { basis: 'board' | 'signal' | 'fitting' | 'pin' | 'mating' | 'declared' | 'none'; name?: string; net?: string
+  evidence?: { basis: 'board' | 'signal' | 'fitting' | 'pin' | 'mating' | 'declared' | 'bend' | 'none'; name?: string; net?: string
     role?: string | null; why?: string; at?: string; wire?: string; device?: string | null; ref?: string; pin?: string; file?: string
     version?: string; type?: string; [k: string]: unknown }[]
-  /** the net it is on, and for a finding about two pins, the pins, splices and wires between them */
-  net?: string; path?: { from: string; to: string; nodes: string[]; wires: string[]; /** pins mated with no wire on the way */ mates?: string[] } }
+  /** the net it is on (and every net on its way, where a board carries it on), and for a finding about two
+   *  pins, the pins, splices and wires between them */
+  net?: string; nets?: string[]; path?: FindingPath }
+/** The way between two pins: `mates` are the pins mated with no wire on it, `boards` the boards it goes
+ *  through by their own copper, each with its net and the two pins it goes in and out by. */
+export interface FindingPath { from: string; to: string; nodes: string[]; wires: string[]; mates?: string[]
+  boards?: { device: string; net: string; from: string; to: string }[] }
+/** That way in words: "a-J1.1 – W1 – hub-J1.1 – board hub (SIG) – hub-J2.1 – W3 – c-J1.1". */
+export function pathText(p: FindingPath): string {
+  const wires = [...p.wires], mates = new Set(p.mates)
+  return p.nodes.map((n, i) => {
+    const next = p.nodes[i + 1]
+    if (next === undefined) return n
+    const board = p.boards?.find(b => b.from === n && b.to === next)
+    return `${n} – ${board ? `board ${board.device} (${board.net})` : mates.has(`${n}=${next}`) || mates.has(`${next}=${n}`) ? 'mated' : wires.shift() ?? ''} – `
+  }).join('')
+}
 export interface Net { name: string; pins: string[]; splices: string[]; wires: string[]; signals: string[]
   /** the cables whose shield is terminated in this net at one end only */ shields?: string[] }
 /** A wire's size: `awg` and `mm2` as numbers (null where not given), and `gauge` as text, such as AWG 24 or 0.5 mm². */
@@ -261,6 +313,8 @@ export interface Report {
   labels: LabelRow[]
   /** boards, harness and wires as one connectivity graph (src/kabelschau/system.py) */
   system?: SystemGraph
+  /** voltage drop and loss, wire mass, bundle diameters and bend radii (src/kabelschau/calc.py) */
+  calculations?: Calculations
 }
 /** `find` numbers the rows as the drawing's balloons do; `refs` lists where the row is used. */
 export interface BomRow { find: number; refs: string[]; kind: string; item: string; maker: string; part: string; qty: number; unit: string; note: string }
@@ -300,6 +354,10 @@ export function exitOf(doc: Doc, c: Connector): Exit {
 export const exitDir = (doc: Doc, c: Connector): Pos => DIRS[exitOf(doc, c)]
 /** True if nothing says which way this connector's wires leave, so the editor may choose. */
 const undecided = (doc: Doc, c: Connector) => !c.exit && !fixedModel(doc, c)
+
+/** Where a pin is marked on its model's picture: by its name, or by the number of its cavity (`i` from 0). */
+const markOf = (style: Style | undefined, pin: string, i: number): [number, number] | undefined =>
+  style?.pin_at?.[pin] ?? style?.pin_at?.[String(i + 1)]
 
 // Styles are immutable. Compute the quadratic pin-distance check once per model.
 const imageSizes = new WeakMap<Style, { w: number; h: number }>()
@@ -352,7 +410,7 @@ export function pinLocal(doc: Doc, c: Connector, pin: string, index: number, cou
   const style = styleOf(doc, c), { w, h } = bodyOf(doc, c)
   if (imageBox(style)) {
     // position on the unrotated picture, as fractions; then turn it with the connector
-    let [fx, fy] = style!.pin_at?.[pin] ?? [(index + 1) / (count + 1), 0.62]
+    let [fx, fy] = markOf(style, pin, index) ?? [(index + 1) / (count + 1), 0.62]
     for (let i = turns(doc, c); i > 0; i--) [fx, fy] = [1 - fy, fx]
     return [fx * w, fy * h]
   }
@@ -423,9 +481,10 @@ function runPort(doc: Doc, c: Connector, seg: Segment): Pos {
  *  column for each row of pins, so a two-row part reads as two columns (1 | 2, 3 | 4 for a zigzag
  *  count). The column of pin 1 comes first and the lines start from pin 1's end. */
 export function pinGrid(doc: Doc, c: Connector): string[][] {
-  const pins = pinsOf(doc, c), at = styleOf(doc, c)?.pin_at
-  const single = pins.map(p => [p])
-  if (!at || pins.some(p => !at[p])) return single
+  const pins = pinsOf(doc, c), style = styleOf(doc, c)
+  const single = pins.map(p => [p]), marks = pins.map((p, i) => [p, markOf(style, p, i)] as const)
+  if (marks.some(([, m]) => !m)) return single
+  const at = Object.fromEntries(marks) as Record<string, [number, number]>
   const ys = pins.map(p => at[p][1]), span = Math.max(...ys) - Math.min(...ys)
   const rows: string[][] = []
   for (const p of [...pins].sort((a, b) => at[a][1] - at[b][1])) {
@@ -810,7 +869,10 @@ export function addStyle(doc: Doc): [Doc, string] {
 }
 export const patchStyle = (d: Doc, id: string, p: Partial<Style>): Doc =>
   ({ ...d, styles: d.styles.map(s => (s.id === id ? { ...s, ...p } : s)) })
-export const removeStyle = (d: Doc, id: string): Doc => ({ ...d, styles: d.styles.filter(s => s.id !== id) })
+export const removeStyle = (d: Doc, id: string): Doc => {
+  const next = { ...d, styles: d.styles.filter(s => s.id !== id) }
+  return { ...next, kabelschau: formatOf(next) }              // the names of its pins go with it
+}
 
 /** How two connectors are joined pin by pin: `to(i, n)` is the pin of the second for pin i of the first. */
 export interface Mapping { key: string; name: string; to: (i: number, n: number) => number | undefined
@@ -921,7 +983,7 @@ function shieldLinks(doc: Doc, a: string, b: string) {
     const touching = doc.wires.filter(w => [x, y].includes(w.from) || [x, y].includes(w.to))
     const pinsOf = (j: string, c: string) => touching.filter(w => (w.from === j || w.to === j) && pinConnector(w.from === j ? w.to : w.from) === c)
     const mine = [...link, ...pinsOf(x, a), ...pinsOf(y, b)]
-    const pins = (j: string, c: string) => pinsOf(j, c).map(w => pinName(w.from === j ? w.to : w.from)).sort()
+    const pins = (j: string, c: string) => pinsOf(j, c).map(w => String(cavityNumber(doc, w.from === j ? w.to : w.from))).sort()
     return [{ a: x, b: y, own: touching.every(w => mine.includes(w)), others: touching.filter(w => !mine.includes(w)), pins: [pins(x, a), pins(y, b)] }]
   }))
 }
@@ -936,10 +998,11 @@ export function remapPins(doc: Doc, a: string, b: string, mode: Mapping): Rewiri
   if (!ws.length || ws.length !== pairs.length) return null
   const byPin = new Map(ws.map(w => [pinName(pinKey(doc, w[endAt(w, a)])), w]))
   if (byPin.size !== ws.length || pairs.some(([p]) => !byPin.has(p))) return null
+  const names = cavityNames(doc, doc.connectors.find(c => c.id === a)!), onPin = (i: number) => byPin.get(names[i - 1] ?? String(i))
   if (mode.pairs?.some(pair => {
-    const cables = new Set(pair.map(i => byPin.get(String(i))?.cable))
+    const cables = new Set(pair.map(i => onPin(i)?.cable))
     const [c] = cables
-    return cables.size !== 1 || !c || doc.wires.some(w => w.cable === c && !pair.some(i => byPin.get(String(i)) === w))
+    return cables.size !== 1 || !c || doc.wires.some(w => w.cable === c && !pair.some(i => onPin(i) === w))
   })) return null
   if (mode.shield?.length) {
     const want = mode.shield.map(String).sort().join()
@@ -1028,8 +1091,9 @@ export function rewire(doc: Doc, a: string, b: string, mode: Mapping): Rewiring 
   }
   const pinWire = new Map(pairs.map(([p, q]) => [p, kept.get(p)?.id ?? join(`${a}.${p}`, `${b}.${q}`)]))
   // each pair of a cable of pairs is a cable of its own: kept if its wires already are one, else a new one
+  const names = cavityNames(doc, doc.connectors.find(c => c.id === a)!)
   for (const pair of mode.pairs ?? []) {
-    const ids = pair.flatMap(i => pinWire.get(String(i)) ?? [])
+    const ids = pair.flatMap(i => pinWire.get(names[i - 1] ?? String(i)) ?? [])
     const mine = next.wires.filter(w => ids.includes(w.id)), cables = new Set(mine.map(w => w.cable)), [c] = cables
     if (cables.size === 1 && c && !next.wires.some(w => w.cable === c && !ids.includes(w.id))) continue
     const cable = nextId('C', (next.cables ?? []).map(x => x.id))
@@ -1245,7 +1309,7 @@ export const patchSegment = (d: Doc, id: string, p: Patch<Segment>): Doc =>
   ({ ...d, topology: { ...d.topology, segments: d.topology.segments.map(s => {
     if (s.id !== id) return s
     const next: Record<string, unknown> = { ...s, ...p }
-    if (p.covering === '' || ('covering' in p && p.covering === undefined)) delete next.covering
+    for (const k of ['covering', 'bend_radius_mm']) if (k in p && (p[k] === '' || p[k] === undefined)) delete next[k]
     return next as Segment
   }) } })
 
@@ -1368,7 +1432,7 @@ export function matedPins(doc: Doc): Map<string, string> {
 }
 
 export const remove = (doc: Doc, sel: NonNullable<Sel>): Doc =>
-  pruneMates(pruneShields(pruneBindings(pruneLabels(removeOnly(doc, sel))), sel.kind === 'pin' ? sel.id : undefined),
+  pruneMates(pruneShields(pruneBindings(pruneLoads(pruneLabels(removeOnly(doc, sel)))), sel.kind === 'pin' ? sel.id : undefined),
              sel.kind === 'pin' ? sel.id : undefined)
 function removeOnly(doc: Doc, sel: NonNullable<Sel>): Doc {
   switch (sel.kind) {
@@ -1459,7 +1523,11 @@ export function normalize(raw: unknown): Doc {
     ...(bindings.length ? { bindings } : {}),
     ...(readView(r.system_view) ? { system_view: readView(r.system_view) } : {}),
     ...(confirmations.length ? { confirmations } : {}),
+    // as written, whatever that is: the engine says what is wrong with one it cannot read
+    ...(r.review != null && r.review !== '' ? { review: r.review as ReviewRecord } : {}),
+    ...(r.parent != null && r.parent !== '' ? { parent: r.parent as ParentRecord } : {}),
     ...(list(r.mates).length ? { mates: list(r.mates).map(m => ({ ...m, from: String(m.from ?? ''), to: String(m.to ?? '') })) as Mate[] } : {}),
+    ...(list(r.loads).length ? { loads: list(r.loads).map((l, i) => ({ ...l, id: String(l.id ?? `LD${i + 1}`) })) as Load[] } : {}),
     ...(Object.keys(extra).length ? { extra } : {}),
   }
   const placed = [...doc.connectors, ...doc.topology.nodes].every(x => Array.isArray(x.pos) && x.pos.length === 2)

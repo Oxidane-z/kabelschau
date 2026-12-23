@@ -1,20 +1,18 @@
 import { type Doc, type Interface, type Report, pinsOf, styleOf } from './doc'
 import { textWidth } from './pdf'
+import type { Difference, Value } from './releases'
 
 // The papers of a manufacturing package that are read rather than laid wires on: the interface control
 // document and what changed. Each is a list of tables, set on landscape A4 pages as SVG, which pdf.ts
 // makes a PDF of. A cell too long for its column goes on in the next line and a table too long for its
 // page on the next page, under its own head: nothing is cut off.
 
-/** What a design changed against an earlier one (src/kabelschau/changes.py). */
-export interface Changed { change: 'added' | 'removed' | 'changed'; fields: string[]; values: { field: string; before: unknown; after: unknown }[] }
-export interface Named { name: string; part_number: string; revision: string }
-export interface Changes {
+/** What a design changed against an earlier one: the comparison of a revision with the release before it, and
+ *  what each pin was and is (src/kabelschau/changes.py changes). */
+export interface Named { name: string; part_number: string; revision: string; /** of what decides what is made (revision.py) */ fingerprint?: string }
+export interface Changes extends Omit<Difference, 'before' | 'after'> {
   before: Named; after: Named
-  connectors: (Changed & { connector: string })[]
-  wires: (Changed & { wire: string; signal: string; from: string; to: string })[]
-  pins: (Changed & { pin: string; wires: string[] })[]
-  tests: { change: 'added' | 'removed' | 'changed' | 'again'; net: string; from: string; to: string; expect: string; was: string | null; wires: string[] }[]
+  pins: { pin: string; change: 'added' | 'removed' | 'changed'; fields: string[]; values: Value[]; wires: string[] }[]
 }
 
 interface Column { head: string; /** its share of the width */ share: number; /** set in letters of one width */ mono?: boolean }
@@ -151,30 +149,36 @@ export function icd(doc: Doc, report: Report, made: string, draft: string): stri
   return pages({ title: 'Interface control', name: title(named(doc)), made, foot: `${IDS} ${BLANK} is what the design does not say.`, draft }, sections)
 }
 
-const said = (v: unknown) => (v == null || v === '' ? 'none' : Array.isArray(v) ? v.join(', ') : String(v))
+const said = (v: unknown): string => (v == null || v === '' ? 'none' : Array.isArray(v) ? v.map(said).join(', ') : typeof v === 'object' ? JSON.stringify(v) : String(v))
 /** What a pin is compared by, in the words of the interface paper's columns; the rest are the tables' own. */
 const PIN_WORDS: Record<string, string> = { on: 'wires', to: 'far end', board_pin: 'board pin', board_net: 'board net' }
-const DONE = { added: 'added', removed: 'removed', changed: 'changed', again: 'test again' }
+const DONE = { added: 'added', removed: 'removed', changed: 'changed', reordered: 'in another order', repeat: 'test again' }
 
-/** What changed, before and after: connectors, wires, pins, and the checks each changed wire calls for. */
+/** What changed, before and after: wires, pins, parts, the rest of the design, and the checks that calls for. */
 export function changesPaper(c: Changes, made: string, draft: string): string[] {
-  const lines = (id: string, r: Changed, more: string[], names: Record<string, string> = {}) => (r.values.length ? r.values.map((v, i) => [i ? '' : id, i ? '' : DONE[r.change], names[v.field] ?? v.field, said(v.before), said(v.after), ...(i ? more.map(() => '') : more)])
-    : [[id, DONE[r.change], '', '', '', ...more]])
-  const cols = (what: string, ...more: Column[]): Column[] => [{ head: what, share: 26, mono: true }, { head: 'CHANGE', share: 16 }, { head: 'WHAT', share: 22 },
+  const lines = (id: string, change: keyof typeof DONE, values: Value[], more: string[], names: Record<string, string> = {}) => (values.length
+    ? values.map((v, i) => [i ? '' : id, i ? '' : DONE[change], names[v.field] ?? v.field, said(v.before), said(v.after), ...(i ? more.map(() => '') : more)])
+    : [[id, DONE[change], '', '', '', ...more]])
+  const cols = (what: string, ...more: Column[]): Column[] => [{ head: what, share: 26, mono: true }, { head: 'CHANGE', share: 16 }, { head: 'WHAT', share: 24 },
     { head: 'BEFORE', share: 45, mono: true }, { head: 'AFTER', share: 45, mono: true }, ...more]
-  const none = (what: string): Section => ({ title: what, about: ['None differs.'] })
+  const section = (title: string, cols: Column[], rows: string[][], about: string[] = []): Section => (rows.length ? { title, cols, rows, about } : { title, about: ['None differs.'] })
   const count = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
   const checks = c.tests.filter(t => t.change !== 'removed').length
   return pages({ title: 'Changes', name: title(c.after), made, foot: `${IDS} Fields are named as the columns of the tables.`, draft }, [
-    { title: `Against ${title(c.before)}`, about: [`${count(c.wires.length, 'wire')}, ${count(c.pins.length, 'pin')} and ${count(c.connectors.length, 'connector')} differ. `
-      + `${count(checks, 'check')} to make on a harness that is changed over; the rest of Continuity.csv is as it was.`] },
-    c.connectors.length ? { title: 'Connectors', cols: cols('CONNECTOR'), rows: c.connectors.flatMap(r => lines(r.connector, r, [])) } : none('Connectors'),
-    c.wires.length ? { title: 'Wires', cols: cols('WIRE', { head: 'SIGNAL', share: 26, mono: true }, { head: 'FROM', share: 28, mono: true }, { head: 'TO', share: 28, mono: true }),
-      rows: c.wires.flatMap(r => lines(r.wire, r, [r.signal, r.from, r.to])) } : none('Wires'),
-    c.pins.length ? { title: 'Pins', cols: cols('PIN', { head: 'WIRES ON IT', share: 40, mono: true }), rows: c.pins.flatMap(r => lines(r.pin, r, [r.wires.join(', ')], PIN_WORDS)) } : none('Pins'),
-    c.tests.length ? { title: 'Tests', about: ['test again: the check is the same, and a wire it goes through is not.'],
-      cols: [{ head: 'CHANGE', share: 16 }, { head: 'NET', share: 30, mono: true }, { head: 'FROM', share: 30, mono: true }, { head: 'TO', share: 30, mono: true },
-        { head: 'EXPECT', share: 18 }, { head: 'NET BEFORE', share: 30, mono: true }, { head: 'WIRES', share: 60, mono: true }],
-      rows: c.tests.map(t => [DONE[t.change], t.net, t.from, t.to || 'any other', t.expect, t.was ?? '', t.wires.join(', ')]) } : none('Tests'),
+    { title: `Against ${title(c.before)}`, about: [c.same ? 'Nothing that decides what is made differs.' : `${count(c.wires.length, 'wire')} and ${count(c.pins.length, 'pin')} differ. `
+      + `${count(checks, 'check')} to make on a harness that is changed over; the rest of the test table is as it was.`, ...c.issues.map(i => i.message)] },
+    section('Wires', cols('WIRE', { head: 'SIGNAL', share: 26, mono: true }, { head: 'FROM', share: 28, mono: true }, { head: 'TO', share: 28, mono: true }),
+      c.wires.flatMap(r => lines(r.wire, r.change, r.values, [r.signal, r.from, r.to]))),
+    section('Pins', cols('PIN', { head: 'WIRES ON IT', share: 40, mono: true }), c.pins.flatMap(r => lines(r.pin, r.change, r.values, [r.wires.join(', ')], PIN_WORDS))),
+    section('Tests', [{ head: 'CHANGE', share: 16 }, { head: 'NET', share: 34, mono: true }, { head: 'FROM', share: 34, mono: true }, { head: 'TO', share: 34, mono: true },
+      { head: 'EXPECT', share: 18 }, { head: 'WIRES', share: 70, mono: true }],
+      c.tests.map(t => [DONE[t.change], t.net, t.from, t.to || (t.expect === 'isolated' ? 'any other net' : ''), t.expect, t.wires.join(', ')]),
+      ['test again: the check is the same, and a wire it goes through is not.']),
+    section('Bill of materials', [{ head: 'KIND', share: 16 }, { head: 'ITEM', share: 50, mono: true }, { head: 'MAKER', share: 26 }, { head: 'PART', share: 40, mono: true },
+      { head: 'BEFORE', share: 16 }, { head: 'AFTER', share: 16 }, { head: 'UNIT', share: 10 }, { head: 'NOTE', share: 40 }],
+      c.bom.map(b => [b.kind, b.item, b.maker, b.part, said(b.before), said(b.after), b.unit, b.note])),
+    section('The rest of the design', [{ head: 'SECTION', share: 20 }, { head: 'ITEM', share: 28, mono: true }, { head: 'CHANGE', share: 16 }, { head: 'WHAT', share: 44, mono: true },
+      { head: 'BEFORE', share: 42, mono: true }, { head: 'AFTER', share: 42, mono: true }, { head: 'WIRES IT TOUCHES', share: 34, mono: true }],
+      c.items.flatMap(i => lines(i.section, i.change, i.values, [i.wires.join(', ')]).map(([section, change, what, was, is, wires], n) => [section, n ? '' : i.id, change, what, was, is, wires]))),
   ])
 }

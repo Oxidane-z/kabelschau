@@ -139,4 +139,5 @@ def section_keys(section: str) -> tuple:
     if section in ("nodes", "segments"):
         return tuple(d["topology"][section][0])
     item = d[section]
-    return tuple((item[0] if isinstance(item, list) else item))
+    item = item[0] if isinstance(item, list) else item
+    return tuple(FIELDS["defs"][item] if isinstance(item, str) else item)

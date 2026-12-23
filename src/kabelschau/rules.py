@@ -15,6 +15,9 @@ the board's files disagree on that, ``pin-type-changed`` (review) for a wired pi
 type changed on a revised board, and ``mating-unverified`` (review) where nothing shows that the
 harness connector's housing mates it.
 
+A segment installed at a tighter bend than it may be (calc.py) is a finding too: ``bend-radius`` (block)
+below a least radius that is given, ``bend-estimate`` (review) below one that is only estimated.
+
 Names are hints. Where every pin of a net has a declared role (erc.py: what a person declared about
 the pin, or a pin KiCad marks no_connect), its names are not read: the rules of erc.py, on what is
 declared, judge the net instead, and a net whose names differ but whose pins are declared to agree
@@ -45,6 +48,9 @@ from . import erc
 POWER_CONFLICT, NET_MISMATCH = "power-conflict", "net-mismatch"
 BLOCK, REVIEW = "block", "review"
 RULES = dict({POWER_CONFLICT: BLOCK, NET_MISMATCH: REVIEW}, **erc.RULES)
+BEND_RADIUS, BEND_ESTIMATE = "bend-radius", "bend-estimate"      # of a segment, worked out in calc.py
+BENDS = {BEND_RADIUS: BLOCK, BEND_ESTIMATE: REVIEW}
+RULES.update(BENDS)
 
 _GROUNDS = {"GND", "GNDA", "GNDD", "GNDPWR", "GNDREF", "AGND", "DGND", "PGND", "SGND", "VSS", "VSSA", "VSSD", "0V"}
 _RAILS = {"VCC", "VCCA", "VCCD", "VCCIO", "VCCQ", "VDD", "VDDA", "VDDD", "VDDIO", "VDDQ", "VEE", "VPP", "VBAT",
@@ -183,9 +189,10 @@ def check(design) -> list:
     (above) where a net has a pin with no declared role, and those of what is declared (erc.py); then
     those about each bound board connector (:func:`board_connectors`). Each is ``{rule, severity,
     level, code, where, message, wires, refs, endpoints, evidence, fingerprint}``; a finding about a
-    net has the ``net`` too, ``where`` its first wire, ``endpoints`` the pins it is about and
-    ``evidence`` what each says and where that came from, and a finding of erc.py the ``path``
-    between its two pins."""
+    net has the ``net`` too, ``where`` its first wire (its first pin, where it has none), ``endpoints``
+    the pins it is about and ``evidence`` what each says and where that came from, and a finding of
+    erc.py the ``path`` between its two pins, and ``nets`` where a board carries it on from one net to
+    another. A net's names are read on the harness alone: only what is declared is followed through a board."""
     if not design.bindings and not erc.applies(design):
         return []
     g, nodes = _graph(design)
@@ -203,23 +210,26 @@ def check(design) -> list:
 
 
 def states(design) -> dict:
-    """``{net: {state, rules, missing}}`` for each net of the graph, once the findings are settled
-    with the confirmations: ``state`` is ``error`` (a block finding on the net), ``review`` (a review
-    finding no one has confirmed), ``not-enough-data`` (nothing found, but a rule could not be decided
-    for want of what is declared: ``missing`` says what), ``confirmed`` (every finding confirmed) or
-    ``verified`` (every rule decided, nothing found). A finding about a board connector rather than a
-    net (:func:`board_connectors`) counts on each net whose wires it names. ``rules`` are the rules of
-    the findings left on it. Empty for a design with no board and nothing declared, which these rules
-    do not apply to."""
+    """``{net: {state, rules, missing, unchecked, through}}`` for each net of the graph, once the findings
+    are settled with the confirmations: ``state`` is ``error`` (a block finding on the net), ``review`` (a
+    review finding no one has confirmed), ``not-enough-data`` (nothing found, but a rule could not be
+    decided for want of what is declared: ``missing`` says what), ``confirmed`` (every finding confirmed)
+    or ``verified`` (every rule decided, nothing found). A finding about a board connector rather than a
+    net (:func:`board_connectors`) counts on each net whose wires it names, and one whose way goes through
+    a board on every net on its way (``nets``); how a segment is bent says nothing about a net, and is
+    left out. ``rules`` are the rules of the findings left on it.
+    ``unchecked`` are the optional rules nothing on the net asks for, which hold no state back, and
+    ``through`` the boards that carry the net on to others (:func:`erc.verdicts`). Empty for a design with
+    no board and nothing declared, which these rules do not apply to."""
     if not design.bindings and not erc.applies(design):
         return {}
     from .system import core
     wires = {n["name"]: set(n["wires"]) for n in core(design)["nets"]}
-    missing = erc.gaps(design)
     out = {}
-    for net, needs in missing.items():
-        mine = [r for r in design.risks if r.get("net") == net
-                or (r.get("net") is None and wires[net] & set(r.get("wires") or ()))]
+    for net, said in erc.verdicts(design).items():
+        needs = said["missing"]
+        mine = [r for r in design.risks if net in (r.get("nets") or [r.get("net")])
+                or (r.get("net") is None and r["rule"] not in BENDS and wires[net] & set(r.get("wires") or ()))]
         left = [r for r in mine if not r.get("confirmed")]
         state = ("error" if any(r["severity"] == BLOCK for r in left) else "review" if left
                  else "not-enough-data" if needs else "confirmed" if mine else "verified")
@@ -227,7 +237,7 @@ def states(design) -> dict:
         for r in left:
             if r["rule"] not in rules:
                 rules.append(r["rule"])
-        out[net] = {"state": state, "rules": rules, "missing": needs}
+        out[net] = dict(said, state=state, rules=rules)
     return out
 
 
@@ -264,7 +274,8 @@ def _names(design, net: dict, nodes: dict, signal: dict):
         rule = NET_MISMATCH
         head = "nets with different names" if all(k[0] == "name" for k in groups) else "nets that do not match"
     wires = list(net["wires"])
-    who = "%s joins" % wires[0] if len(wires) == 1 else "The net of %s joins" % _join(wires)
+    held = wires or ["mate %s" % m for m in net["mates"]]           # boards mated with no wire between them
+    who = "%s joins" % held[0] if len(held) == 1 else "The net of %s joins" % _join(held)
     message = "%s %s: %s. %s" % (who, head, _join(["%s (%s)" % (g["text"], "; ".join(g["from"]))
                                                    for g in groups.values()]),
                                  "Fix the wiring: this cannot be confirmed." if rule == POWER_CONFLICT
@@ -274,7 +285,7 @@ def _names(design, net: dict, nodes: dict, signal: dict):
                              source=_source(design, ev["device"])) for ev in evidence if ev["basis"] == "board"],
                "signals": [[e["wire"], e["net"]] for e in evidence if e["basis"] == "signal"]}
     return {"rule": rule, "severity": RULES[rule], "level": "error" if RULES[rule] == BLOCK else "warning",
-            "code": rule, "where": wires[0], "message": message, "wires": wires,
+            "code": rule, "where": wires[0] if wires else ends[0]["at"], "message": message, "wires": wires,
             "refs": wires + [e["at"] for e in ends], "endpoints": ends, "evidence": evidence,
             "fingerprint": _fingerprint(subject), "net": net["name"]}
 
@@ -309,7 +320,8 @@ def settle(design, raw) -> list:
         if missing:
             it.update(state="bad", reason="it has no %s" % " and no ".join(missing))
         elif RULES.get(it["rule"]) == BLOCK:
-            it.update(state="void", reason="a %s cannot be confirmed: fix the wiring" % it["rule"].replace("-", " "))
+            it.update(state="void", reason="a %s cannot be confirmed: fix the %s" % (it["rule"].replace("-", " "),
+                                                                                     "bend" if it["rule"] in BENDS else "wiring"))
         elif it["rule"] not in RULES:
             it.update(state="void", reason="there is no rule %s" % it["rule"])
         elif found is None:
@@ -349,8 +361,8 @@ def release(design) -> dict:
     if blocking:
         summary.append("%d to fix" % len(blocking))
         for rule in sorted({r["rule"] for r in blocking}):
-            todo.append("fix the wiring of %s (%s, which cannot be confirmed)"
-                        % (_where([r for r in blocking if r["rule"] == rule]), rule))
+            todo.append("fix the %s of %s (%s, which cannot be confirmed)"
+                        % ("bend" if rule in BENDS else "wiring", _where([r for r in blocking if r["rule"] == rule]), rule))
     if review:
         summary.append("%d to confirm" % len(review))
         for rule in sorted({r["rule"] for r in review}):

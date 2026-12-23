@@ -98,7 +98,7 @@ test('the revision taken as it is yields a draft that says so everywhere; rewire
   const moved = await make(page, { previous: { name: 'before.zip', mimeType: 'application/zip', buffer: before.bytes } })
   expect(manifest(moved.files).status).toBe('formal')
   expect(seen(moved.files, 'Changes.pdf')).toContain('W1 changed from fc-J1.1 fc-J1.4')
-  expect(seen(moved.files, 'Changes.pdf')).not.toMatch(/\bW[23]\b/)
+  expect(seen(moved.files, 'Changes.pdf')).not.toMatch(/W[23] changed from fc/)
 })
 
 test('a package that is opened says whether it is as it was made, and opens its design', async ({ page }) => {

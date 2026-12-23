@@ -121,24 +121,23 @@ def changes(before, after):
 def test_nothing_changed_is_said_as_nothing():
     doc = harness()["document"]
     c = changes(doc, doc)
-    assert (c["connectors"], c["wires"], c["pins"], c["tests"]) == ([], [], [], [])
+    assert c["same"] and (c["wires"], c["pins"], c["tests"], c["items"], c["bom"]) == ([], [], [], [], [])
 
 
-def test_a_board_taken_as_it_is_changes_pins_but_no_wire():
+def test_a_board_taken_as_it_is_changes_what_the_pins_meet():
     c = changes(harness()["document"], accepted())
-    assert c["wires"] == [] and c["tests"] == []
     assert [(p["pin"], p["fields"], p["wires"]) for p in c["pins"]] == [
         ("fc-J1.1", ["board_net"], ["W1"]), ("fc-J1.4", ["board_net"], ["W4"])]
     assert c["pins"][0]["values"] == [{"field": "board_net", "before": "+3V3", "after": "GND"}]
-    assert [(r["connector"], r["values"]) for r in c["connectors"]] == [
-        ("fc-J1", [{"field": "meets", "before": "Flight computer J1", "after": "Flight computer J7"}])]
+    assert {f for w in c["wires"] for f in w["fields"]} == {"from_board"}       # no end moved
 
 
 def test_the_wires_moved_with_it_are_named_with_the_checks_to_make_again():
     c = changes(harness()["document"], followed())
-    assert [(w["wire"], w["values"]) for w in c["wires"]] == [
-        ("W1", [{"field": "from", "before": "fc-J1.1", "after": "fc-J1.4"}]),
-        ("W4", [{"field": "from", "before": "fc-J1.4", "after": "fc-J1.1"}])]
+    moved = {w["wire"]: next(v for v in w["values"] if v["field"] == "from") for w in c["wires"] if "from" in w["fields"]}
+    assert moved == {"W1": {"field": "from", "before": "fc-J1.1", "after": "fc-J1.4"}, "W4": {"field": "from", "before": "fc-J1.4", "after": "fc-J1.1"}}
+    assert {w["wire"]: w["fields"] for w in c["wires"] if w["wire"] not in moved} == {     # J1 of the board is J7 now
+        "W2": ["from_board"], "W3": ["from_board"]}
     assert {p["pin"]: p["fields"] for p in c["pins"]} == {       # each end of both wires: what the pin meets, or where it leads
         "fc-J1.1": ["signal", "on", "to", "board_net"], "fc-J1.4": ["signal", "on", "to", "board_net"],
         "sensor-J1.1": ["to"], "sensor-J1.4": ["to"]}
@@ -146,7 +145,8 @@ def test_the_wires_moved_with_it_are_named_with_the_checks_to_make_again():
     new = {(t["from"], t["to"]) for t in c["tests"] if t["change"] == "added" and t["expect"] == "continuity"}
     assert gone == {("fc-J1.1", "sensor-J1.1"), ("fc-J1.4", "sensor-J1.4")}
     assert new == {("fc-J1.4", "sensor-J1.1"), ("fc-J1.1", "sensor-J1.4")}
-    assert {w for t in c["tests"] for w in t["wires"]} == {"W1", "W4"}
+    assert {w for t in c["tests"] if t["change"] != "repeat" for w in t["wires"]} == {"W1", "W4"}
+    assert {(t["expect"], t["from"]) for t in c["tests"] if t["change"] == "repeat" and "W1" in t["wires"]} == {("isolated", "fc-J1.4")}
 
 
 def test_k28_revised_names_its_two_wires_and_their_checks_and_nothing_else_of_the_241():
@@ -162,8 +162,8 @@ def test_a_length_changed_asks_for_the_same_checks_again():
     before, after = _bom_doc(), _bom_doc()
     after["wires"][0]["extra_mm"] = 20
     c = changes(before, after)
-    assert [(w["wire"], [v["field"] for v in w["values"]]) for w in c["wires"]] == [("W1", ["cut_mm"])]
-    assert [(t["change"], t["expect"], t["wires"]) for t in c["tests"]] == [("again", "continuity", ["W1"]), ("again", "isolated", ["W1"])]
+    assert [(w["wire"], [v["field"] for v in w["values"]]) for w in c["wires"]] == [("W1", ["cut_mm", "extra_mm"])]
+    assert [(t["change"], t["expect"], t["wires"]) for t in c["tests"]] == [("repeat", "continuity", ["W1"]), ("repeat", "isolated", ["W1"])]
 
 
 def test_a_net_nobody_named_is_not_a_change_when_only_its_number_moved():

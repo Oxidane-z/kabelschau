@@ -187,12 +187,13 @@ it is cut, and a wire's own `extra_mm` adds to that wire only (a service loop, s
 | **Segment load** | Which wires run through each segment. |
 | **Cut list** | One row per wire: ends, colour, gauge, routed length, cut length, route, and the terminal at each end. |
 | **Wire ends** | `kabelschau ends`: one row per wire end with its pin or splice, terminal, seal, strip length and the other wires crimped into the same terminal; then one row per empty cavity with the plug that closes it, where the model names one. |
-| **Bundle diameter** | Per segment, estimated from the wires' AWG (typical insulated diameters, packed), and the minimum bend radius that follows from it: 6 diameters. A rule of thumb, not a measurement. |
+| **Bundle diameter** | Per segment, from the wires' and cables' `od_mm` where given, else estimated from the wires' AWG (typical insulated diameters, packed), and the minimum bend radius: the largest `min_bend_mm` given, or 6 diameters for what gives none. The estimates are a rule of thumb, not a measurement. |
+| **Calculations** | `report()["calculations"]` (`calc.py`): resistance, voltage drop and loss of each load, wire mass, and bundle diameters and bend radii, each with its sources and what is missing. In the editor: the Calculations tab. See "Calculations" below. |
 | **Coverings, cables** | The length of each covering, and of each cable (its longest core), to order. |
 | **Bill of materials** | `kabelschau bom`: connectors by model, terminals, seals and cavity plugs, loose wire by gauge and colour and cable by part number, or by type and spec (both as cut), coverings, splices and `parts`. The cores of a described cable are not counted again as loose wire. A finished cable assembly (its ends `prebuilt`, joined by the wires inside it) is one thing to buy, noted with its ends and length; those wires are in no cut list, wire ends table or total. `refs` lists where each row is used. |
 | **Labels** | One row per label with its text filled in, its kind, where it is and its distance. In the editor: the Labels tab and Export > Labels to print (CSV). |
 | **Test table** | `kabelschau testtable`: per net, a continuity check from its first pin to each of its others; every numbered pin without a wire is listed as `open`. Then one `isolated` row per net of several pins: its first pin joins no pin of another net. With the `open` rows that is every check between nets, without a row for every two of them (`report()["isolation"]`). |
-| **Changes** | What a design changes against an earlier one (`changes.py`): connectors, wires and pins with each field before and after, and the checks that are new, gone, on another net or to make again. |
+| **Changes** | What a design changes against an earlier one (`changes.py`): wires, pins, parts and everything else that decides what is made, each field before and after, and the checks that are new, gone or to make again. |
 | **System** | One connectivity graph of the boards and the harness (`system.py`; `report()["system"]`): each board pin a harness pin meets, with its net on the board; each harness pin and splice, with the net it is on; each wire, with its route; the nets with every pin and wire in them; each continuity test with the wires it goes through; what joins each two boards; and the network projects the segments are labelled with. The editor's System view draws it. See "The system" below. |
 | **Drawing** | `kabelschau draw` puts all of the above on one sheet, with the layout drawn square and dimensioned. Runs are drawn in proportion where the labels leave room, but the sheet is not to scale. A segment that closes a loop is drawn dashed. |
 
@@ -427,7 +428,8 @@ and refuses `cannot-confirm`, `no-such-finding` and `bad-confirmation`.
 A design may be made when it has no error of its own (the checks above), no finding of a rule that
 blocks (`power-conflict`, `dnp-wired`, and the electrical rules marked block below), and no finding of
 a rule for review (`net-mismatch`, `dnp-conflict`, `pin-type-changed`, `mating-unverified`,
-`domain-mismatch`, `declared-vs-board`) left unconfirmed. A net with not enough data does not stop it:
+`domain-mismatch`, `declared-vs-board`, `no-pull-up`, `pull-up-conflict`, `logic-high`, `logic-low`)
+left unconfirmed. A net with not enough data does not stop it:
 it is not verified, and `kabelschau check` and Problems say so. Until then, every manufacturing output
 refuses with the same
 sentence, from the engine (`Design.release()`: `{formal, blocking, review, confirmed, void, summary,
@@ -457,8 +459,68 @@ checks it against its manifest. The checksums show a file changed or lost; they 
 
 `kabelschau check` prints each finding with its rule (`… (rule over-voltage)`), lists what is
 confirmed, by whom and why, each net with not enough data and what it needs, how many nets the
-electrical rules verified (`electrical rules: 4 net(s): 3 verified, 1 error`), and ends with the same
-sentence, or "Ready for manufacture as far as the checks can tell."
+electrical rules verified (`electrical rules: 4 net(s): 3 verified, 1 error`) and on how many the logic
+levels were not checked, and ends with the same sentence, or "Ready for manufacture as far as the checks can tell."
+
+### Reviewed, released, and the next revision
+
+A design that may be made is **checked**. A person's review of it makes it **reviewed**, and a reviewed
+design can be **released**; one that may not be made is a **draft**. The engine says which
+(`Design.release()`: `state`, the `next` one and what it `needs`), and `kabelschau check` prints it. None
+of the exports above asks for a review or a release.
+
+```yaml
+review:
+  by: R. Viewer
+  why: Compared with the pinout of both boards.
+  date: '2026-12-23'
+  fingerprint: d36204e732efe3eb        # of the design
+  rules: e8e5644eaa414a57              # of the rules it was checked by
+  exceptions:                          # the findings confirmed then, as in confirmations
+    - {rule: net-mismatch, wires: [W2], fingerprint: 5e1f0c2a9b7d3e48, by: A. Tester, why: The sensor names its pins from its own side., date: '2026-12-22'}
+parent:                                # the release this design is a new revision of
+  name: Sensor cable
+  revision: A
+  source_sha256: 5b0c…                 # of the design's file in its package
+  package_sha256: 91fe…
+```
+
+A review is of exactly one design, one set of rules and the exceptions confirmed then. When any of the
+three is another, it is void: `review-void` (warning) says which, and it has to be reviewed again.
+
+- `fingerprint` is of everything in the design that decides what is made: its wires, ends, terminals, the
+  models its connectors use, lengths, boards and what was read from them, mates, labels, loads, name and
+  title block, and every field Kabelschau does not know. Left out are where things are drawn (`pos`, `rot`,
+  `exit`, `flip`, `fold`, a model's pictures, `system_view`), the models no connector uses, the format's
+  number, and `confirmations`, `review` and `parent` themselves. Moving a part voids nothing.
+- `rules` is of the code that checks a design and works out its tables, so it is another id whenever a
+  rule is added, taken away or changed. A newer Kabelschau may ask for a review again for a change that
+  judges nothing.
+
+A review needs `by`, `why`, `fingerprint` and `rules`, else it is ignored (`bad-review`, warning); a
+`parent` needs a `revision` and one of the checksums (`bad-parent`, warning). A design needs a revision
+in its title block to be reviewed, and not that of its parent. A split drops both, as no project is the
+design that was reviewed; so does **Duplicate** in the editor. Both are optional, and do not make a
+design format 4: an older Kabelschau keeps them as sections it does not know.
+
+In the editor, **Review and release** (File, or the state beside the name) shows the state and what is
+in the way, and takes the review: who, and why. **Release and download the package** freezes the design
+as it is then, has it checked once more, and writes its package, whose manifest has the review, the
+fingerprint and rules, the parent, the board files, the version of Kabelschau and an id of its connector
+library, with a checksum for each file. The browser keeps each release apart from the drafts, by name
+and revision. It is written once: neither an edit nor another tab writes over it. It opens read-only,
+downloads as the same bytes, and can be verified against its checksums. The downloaded package is the
+copy to rely on. When the browser cannot keep a release, the editor says so; a package can be added back
+later.
+
+**New revision** copies a release into a new draft with the next revision (`A`, `B`; `1.2`, `1.3`), its
+`parent`, and no review. Findings confirmed stay so while the checks find exactly them. Against its
+parent, a revision lists each wire that differs and how, the continuity tests to do (new, gone, or
+to repeat because a wire on the way is not as it was), everything else that differs with the wires
+it touches, and the changes in the bill of materials.
+
+From Python: `kabelschau.revision.review(doc, by, why, date)` and `new_revision(doc, parent, taken)` return
+`{document, issues}`, and `kabelschau.changes.difference(parent_doc, doc)` what changed, as plain data.
 
 A split into network projects keeps each binding with its connector and each device with the
 interfaces bound in that project; a device bound in none stays in every project. A WireViz copy
@@ -481,6 +543,7 @@ nodes:                       # each harness pin that has a wire or meets a board
       shields: [], mates: [] }
 edges:     [{ id: W2, kind: wire, from: fc-J1.2, to: sensor-J1.3, route: [S1], length_mm: 250, cable: null,
               signal: I2C_SDA, network: null, net: I2C_SDA }, ...]
+copper:    []                # what a board joins itself: { id: 'hub:SIG', kind: board, device: hub, net: SIG, nodes: [hub-J1.1, hub-J2.1] }
 nets:      [{ name: I2C_SDA, nodes: [fc-J1.2, sensor-J1.3], pins: [...], splices: [], wires: [W2],
               mates: [], shields: [], signals: [I2C_SDA], devices: [fc, sensor],
               board_pins: [{ node: fc-J1.2, device: fc, interface: fc-J1, pin: '2', net: /I2C_SDA }, ...] }, ...]
@@ -509,6 +572,14 @@ some net reaches both without passing a pin of a third; its `wires` are those on
 wires on its pin). `system.path(graph, a, b)` gives the nodes and wires from one node to another, or
 `no-path` / `unknown-node`.
 
+`copper` lists the harness pins each board joins by its own copper: pins of one board (one device, not
+its other instances) that it says are on the same net, on one connector or several. A pin the board puts
+on no net or on several, one not connected (`nc`, or KiCad's `no_connect` and `unconnected-(…` nets), and
+the pins of a connector the board does not fit join nothing. It is apart from `edges`, and the nets, links, networks,
+tests and everything made are the harness's alone. Only the electrical rules go through it, and
+`system.path(graph, a, b, through=True)`, which then lists the `boards` it passes
+(`{device, net, from, to}`).
+
 `system_view` is where the editor's System view draws each board and each connector that mates no
 board, in its own units. It is layout, like a connector's `pos`: moving a box changes nothing else, and
 a design without it is drawn in a default arrangement. A split keeps with each project the places of
@@ -522,8 +593,8 @@ system_view:
 
 ### Electrical rules: what each pin is declared as
 
-What a pin is, the voltages it puts on its net or is rated for, its supply domain, how it drives, and
-the differential pair it is half of are declared by a person, each optional. They are kept with the pin
+What a pin is, the voltages it puts on its net or is rated for, its supply domain, how it drives, the
+differential pair it is half of, its pull-up and its logic levels are declared by a person, each optional. They are kept with the pin
 they are about: a board pin keeps them beside what its board said, and a harness connector that mates
 no board keeps them in `electrical`, a row per pin:
 
@@ -535,7 +606,8 @@ devices:
         ref: J1
         pins:
           - {pin: '1', net: +3V3, type: passive, role: supply-out, volts: [3.2, 3.4], domain: 3V3}
-          - {pin: '2', net: /I2C_SDA, type: passive, role: bidirectional, drive: open-drain, volts: [0, 3.6]}
+          - {pin: '2', net: /I2C_SDA, type: passive, role: bidirectional, volts: [0, 3.6], drive: open-drain, pull_up: {volts: 3.3, domain: 3V3}}
+          - {pin: '3', net: /UART_TX, role: output, volts: [0, 3.3], drive: push-pull, voh: 2.4, vol: 0.4}
           - {pin: '5', net: /CAN_P, role: bidirectional, drive: push-pull, pair: CAN, polarity: P}
 connectors:
   - id: X1
@@ -546,27 +618,36 @@ connectors:
 | Field | Holds |
 | --- | --- |
 | `role` | `supply-out` (gives a supply), `supply-in` (takes one), `ground`, `output`, `input`, `bidirectional`, `passive` (passes the net on), `nc` (not to be connected) |
-| `volts` | `[min, max]`, or one number for both. For a `supply-out`, an `output` and a push-pull `bidirectional` pin, what it puts on the net; for a `supply-in`, an `input` and a `bidirectional` pin, what it is rated for |
+| `volts` | `[min, max]`, or one number for both. For a `supply-out`, an `output` and a push-pull `bidirectional` pin, what it puts on the net; for a `supply-in`, an `input` and a `bidirectional` pin, what it is rated for. For an open-drain `output`, what its net may be pulled up to; until a pull-up is declared, the net is taken to reach it |
 | `domain` | the supply domain the pin belongs to, any text (`3V3`, `VBAT`) |
-| `drive` | `push-pull`, `open-drain` or `tri-state` |
+| `drive` | `push-pull`, `open-drain` (an open collector too) or `tri-state` |
 | `pair`, `polarity` | the differential pair (any text) and which half, `P` or `N`; each needs the other |
+| `pull_up` | the pull-up its board has on the net at this pin: `{volts, domain}`, what it pulls up to (either or both), or `true` where there is one and that is not known |
+| `voh`, `vol` | the lowest level an `output` or `bidirectional` pin drives as a high, and the highest it drives as a low, in volts |
+| `vih`, `vil` | the level an `input` or `bidirectional` pin reads as a high from, and as a low up to, in volts |
 
 They are the person's, not the board's: reading a board again keeps them on each pin whose net has not
 changed, also when its new function or type is taken (`was`), or, for a pin that moved, takes them from
 the pins that had its new net, when those agree; and a split keeps them with their pins. From KiCad only one thing counts as declared: a pin whose type has
-`no_connect` is `nc`. A value the rules do not know is left out of them and said (`bad-pin-data`,
+`no_connect` is `nc`; the editor says what another type (`open_collector`, `output`, `power_in`) usually
+means, and declares nothing from it. A value the rules do not know is left out of them and said (`bad-pin-data`,
 warning). `role` decides which rules a pin takes part in; without it, a pin is not enough data.
 
-The rules look at each net of the harness. Nets of the same name on two boards are never joined by
-name, only by wires. Each finding names its two pins (or one), each pin's evidence (what is declared,
+The rules look at each net of the harness, and follow it through a board to the other connectors its
+copper joins (`copper`, above): a 5 V output on one board that reaches a 3.3 V input on another through
+a third is found, on both nets (`nets`), with the board on its `path` (`boards`). Nets of the same name
+on two boards, or on two instances of one board, are never joined by name. Two pins that one board's
+copper alone joins are not compared: that is the board's own design. A fault is found once, at its
+nearest pins, not again from every board its net runs on to, unless what was found differs. Each finding names its two pins (or one), each pin's evidence (what is declared,
 or `board` for a KiCad `no_connect`; its board net, type, file and version), its net, and the `path`
 between the two pins: every pin, splice and wire on the way (`system.path`), so that a finding on a net
 through a splice lists each wire it passes through. A net through a mate (format 4) is one net, so
 what a pin is declared as meets the pins across the mate as across a wire, and the `path` lists the
 `mates` on the way (`P.1=S.2`) beside the wires. A shield terminated on a pin is held there as a wire
-end is: on a pin declared `nc` it is `nc-wired`. Its fingerprint covers the rule, the wires on the
-path and each pin's evidence with the board files it came from; a review finding is confirmed as above,
-and a change to any of it voids the confirmation.
+end is: on a pin declared `nc` it is `nc-wired`. Its fingerprint covers the rule, the wires and
+boards on the path and each pin's evidence with the board files it came from; a review finding is
+confirmed as above, and a change to any of it voids the confirmation. A pull-up and the logic levels are
+covered only for the rules that read them, so declaring one voids no confirmation of another rule.
 
 | Rule | Severity | Found when |
 | --- | --- | --- |
@@ -577,14 +658,28 @@ and a change to any of it voids the confirmation.
 | `under-voltage` | block | a pin puts less on the net than another is rated for |
 | `drive-conflict` | block | a push-pull output with another pin that drives the net: an output or bidirectional pin, push-pull or open-drain, a supply or a ground. Open-drain pins on one net are a legal bus |
 | `pair-polarity` | block | the P of a pair is joined to an N (the pair is matched by the half's `pair`, not by the net's name) |
-| `domain-mismatch` | review | two pins of different supply domains, where no voltages are declared to decide it |
+| `domain-mismatch` | review | two pins of different supply domains, or a pull-up to another domain than a pin's, where no voltages are declared to decide it |
 | `declared-vs-board` | review | what is declared about a pin is not what its board says: a pin KiCad marks `no_connect` declared otherwise, a ground or supply declared on a net whose name says the other, a supply's voltages that leave out its net name's voltage |
+| `no-pull-up` | review | only open-drain pins drive the net, every pin on it is declared, and none has a pull-up |
+| `pull-up-conflict` | review | two pull-ups to voltages that do not overlap, or to different domains |
+| `logic-high` | review | an output's high (`voh`, or on an open-drain net the lowest its pull-up pulls up to) is below the high another pin needs (`vih`) |
+| `logic-low` | review | an output's low (`vol`) is above the low another pin needs (`vil`) |
+
+A rule blocks where what is declared is wrong whatever a person says of it: a part over its rating, or
+two that fight. A pull-up to more than a pin is rated for is therefore an `over-voltage`. The last four
+are for review, as a person may know what the design does not hold: a pull-up on a part not listed,
+the resistors' values, or a lighter load than the datasheet gives its levels at.
 
 Each net is given a verdict, in `Design.report()["system"]["nets"][].erc`
-(`{state, rules, missing}`): `error` (a block finding), `review` (a review finding not confirmed),
+(`{state, rules, missing, unchecked, through}`): `error` (a block finding), `review` (a review finding not confirmed),
 `confirmed`, `not-enough-data` (a rule could not be decided: `missing` lists each pin and what it
 needs, such as "a role" or "its voltages"), or `verified`, only when every rule could be decided and
-none found anything. A finding about a board connector (`dnp-wired`, `dnp-conflict`,
+none found anything. `through` lists the boards that carry the net on, and to which nets; a pin not
+declared there holds this net back too, and its entry in `missing` names its `net`. The logic levels
+are the exception to "every rule": they are optional, so while no pin on the net declares one, the rule
+is named in `unchecked`, was not made, and does not hold the net back, and a net verified before they
+could be declared still is. Once one pin declares `voh` or `vih` (`vol` or `vil`), the net needs the
+others of that check. A finding about a board connector (`dnp-wired`, `dnp-conflict`,
 `pin-type-changed`, `mating-unverified`) counts on each net whose wires it names. Unknown is never
 shown as verified. The name rules (`power-conflict`,
 `net-mismatch`) run only on a net with a pin that has no role.
@@ -592,7 +687,12 @@ shown as verified. The name rules (`power-conflict`,
 In the editor, the System view's pin table of a board (or of a connector on no board) shows each pin's
 declaration and its net's verdict; picking a pin opens its fields, and each change is checked again at
 once. Problems shows each finding with its rule id, the same as `kabelschau check`; clicking one shows
-the harness with the wires of its path lit.
+the harness with the wires of its path lit, and one that goes through a board says its way.
+
+Limits: the name rules read each net of the harness on its own, not through a board. A split's projects
+are each checked with the connectors they have, so a way through a board into another project is found
+only in the whole design. What lies between two connectors of a board on different nets of it (a series
+resistor, a level shifter, a regulator) is not known.
 
 ## Format 4: what a format 3 reader would drop
 
@@ -602,10 +702,11 @@ its pins, and connectors mated with no wire (`mates`). Everything else is as in 
 so an older Kabelschau opens it; a format 4 file it refuses (an unknown version). Formats 2 and 3 stay
 readable, and a file opened in one of them is saved in it again unless something of format 4 is
 added. A file that has either under an older number opens with the warning `format-version`, and is
-saved as 4. `confirmations`, `system_view` and a board connector's `dnp` do not make a design format
+saved as 4. `confirmations`, `review`, `parent`, `system_view` and a board connector's `dnp` do not make a design format
 4: a reader that drops them keeps every wire, pin and net. Without `confirmations` it reports each
 finding again, without `system_view` it lays the boxes out itself, and without `dnp` it takes each
-board connector as fitted, as it did before `dnp` was read.
+board connector as fitted, as it did before `dnp` was read. Nor do `loads` and the figures under
+"Calculations", which change no wire, pin or net.
 
 ### The ends of a cable's shield
 
@@ -642,6 +743,11 @@ ends, or two terminated ends (write the shield as a wire of the cable instead). 
 pin or splice is `bad-endpoint` or `pin-out-of-range`, as for a wire; an `at` that names no node is
 `unknown-node`. Warning `shield-off-end`: an end at a node where none of the cable's wires ends.
 
+The editor has a row for each end in the inspector of any wire of the cable: not given (the end is
+not in the file), insulated, or on a pin. A second end put on a pin makes the shield the wire it then
+is (`core: s`) and takes `shield_ends` away; turning the shield off takes its ends with it, and says
+so first. Each is one undo step.
+
 ### Pins named by their model
 
 A housing that names its pins (a phone plug's tip, ring and sleeve; the rows of a DIN 41612 header)
@@ -668,6 +774,12 @@ to two cavities, or more names than `pincount`. `ambiguous-pin` on a wire whose 
 style gives to two cavities: the end names neither, and the error says which cavities it could be.
 An end that names no cavity is `bad-endpoint`, which lists the style's names.
 
+The editor names the pins of a model in the connector library, for every connector of that model.
+Wire ends, bindings, shield ends, mates, loads and `electrical` rows stay on the cavity they were on:
+one that still finds it is left as written (`K.1` stays `K.1` when cavity 1 is named `T`), and one
+written by a name that changed takes the new name, or the number where the name is taken away.
+`pin_at` marks may be under a cavity's name or its number; the editor writes the number.
+
 ### Connectors mated with no wire
 
 A plug in its socket, or a ferrule put in a screw terminal, joins two connectors with no wire
@@ -692,7 +804,56 @@ itself, an unknown `direction`, `pins` that is not a mapping, or a pin mated twi
 one of its connector's is `bad-endpoint` or `pin-out-of-range`, as for a wire. Splitting a design by
 networks keeps each mate with its connectors, and refuses one across two networks.
 
+The editor mates two connectors from the inspector of either: 1 to 1 by cavity over the pins the
+smaller one has, pin by pin, or as a whole. It writes each pin by the name of its cavity, and keeps no
+change that would mate a pin twice. A finding on a net with no wire in it (two boards mated directly)
+is on the first pin of the net, and names the mate.
+
+## Calculations
+
+What the calculations need beyond the wiring is given in optional fields. They need no newer format
+number: an older Kabelschau keeps them, and only leaves the calculations out.
+
+```yaml
+topology:
+  segments:
+    - {id: S1, between: [J1, J2], length_mm: 1000, bend_radius_mm: 25}    # the radius it is installed at
+cables:
+  - {id: C1, ohm_per_m: 0.05, g_per_m: 35, od_mm: 6.4, min_bend_mm: 30}
+wires:
+  - {id: W1, from: J1.1, to: J2.1, ohm_per_m: 0.02, g_per_m: 10, od_mm: 1.6, min_bend_mm: 25}
+loads:
+  - {id: LD1, name: Fan, supply: [J1.1, J2.1], return: [J2.2, J1.2], amps: 2, contact_ohm: 0.01}
+```
+
+**Whose figure counts.** `ohm_per_m` is of one conductor: a wire's own comes first, else that of the
+cable it is a core of (not for the shield, `core: s`). `g_per_m`, `od_mm` and `min_bend_mm` of a cable
+described in `cables` are of the whole cable and count once; figures of that kind on its cores never
+stand in for them. A wire whose `cable` is not described is a loose wire, as in the bill of materials.
+The figures are not part of what is ordered: they change no line of the bill of materials. But two
+cables with one maker and part number that give different figures are `cable-spec-conflict`.
+
+**A load** is a direct current through two pairs of pins: `supply` from the source to the load, `return`
+from the load to the source. The way is followed through wires, splices and mated pins. Each wire counts
+at its **cut** length, with allowance and extra; the routed length is shown beside it. `contact_ohm` is
+the resistance of one contact; without it the result says contact resistance is left out. Joints at
+splices are taken as having none, which the result says too. All loads draw at once, so a wire shared by two carries
+both. A pin fed from the same wire with no load on it leaves that wire's current unknown: give it a
+load, of `amps: 0` if it draws nothing. Wires side by side share a current in a way the design does not
+say, and the format has no field for it, so those results stay unknown.
+
+**Unknown** is null, with a list `missing` of what would be needed. A mass total is null while the mass
+of any wire or cable is unknown; `known_g` is the sum of the others.
+
+Checks: `bad-figure` (error), a figure that is not a number above 0, or a `bend_radius_mm` below 0;
+`bad-load` (error), a load without two pins each way, or with a current or contact resistance that is
+not a number from 0; `load-path` (warning), a load whose pins no wires join. `bend-radius` (error, cannot
+be confirmed), a segment bent tighter than a given `min_bend_mm` allows; `bend-estimate` (for review,
+can be confirmed), one bent tighter than the estimate for what gives none. Both count in "Ready to be made".
+
 ## Not in the format yet
+
+- How a current divides between wires that run side by side (see "Calculations").
 
 - Connector pictures at any angle other than quarter turns.
 - A wire end soldered to a board or a cell, with no housing. It is written as a one-pin connector

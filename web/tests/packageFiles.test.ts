@@ -14,7 +14,7 @@ import { type Page, readPdf, words } from './pdfRead'
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf-8')
 const at = '2026-12-23T10:00:00.000Z', later = '2027-01-05T08:30:00.000Z'
 const text = (p: Package, name: string) => new TextDecoder().decode(p.files.find(f => f.name === name)!.data)
-const rows = (csv: string) => csv.trimEnd().split('\n').map(line => [...line.matchAll(/(?:^|,)(?:"((?:[^"]|"")*)"|([^",]*))/g)].map(m => m[1]?.replace(/""/g, '"') ?? m[2]))
+const rows = (csv: string) => csv.trimEnd().split('\n').map(line => [...`,${line}`.matchAll(/,(?:"((?:[^"]|"")*)"|([^",]*))/g)].map(m => m[1]?.replace(/""/g, '"') ?? m[2]))
 const records = (table: string[][]) => table.slice(1).map(r => Object.fromEntries(table[0].map((c, i) => [c, r[i]])))
 const table = (p: Package, name: string) => records(rows(text(p, name)))
 /** The cells of a workbook, each with whether it is a number. */
@@ -47,7 +47,7 @@ describe('the files of a package', () => {
     expect(p.files.map(f => f.name)).toEqual([SOURCE, 'Formboard.pdf', 'Drawing.pdf', 'ICD.pdf', 'Changes.pdf', 'BOM.xlsx', 'Cutlist.csv', 'Termination.csv', 'Labels.csv', 'Continuity.csv'])
     for (const f of p.files.filter(f => f.name.endsWith('.pdf'))) for (const page of readPdf(f.data).pages) expect(words(page).join(' ')).not.toMatch(/DRAFT|NOT FOR MANUFACTURE/)
     expect((await verifyPackage(p.zip)).problems).toEqual([])
-    expect(p.manifest.previous).toEqual({ name: 'FC 线束', part_number: '00417', revision: 'A' })
+    expect(p.manifest.previous).toMatchObject({ name: 'FC 线束', part_number: '00417', revision: 'A' })
   })
 
   it('have no list of changes without an earlier design, and the manifest says so', async () => {
@@ -85,6 +85,32 @@ describe('the files of a package', () => {
     for (const r of table(p, 'Labels.csv')) expect(wires).toContain(r.where.replace(/\.(from|to)$/, ''))
     expect(icd.join(' ')).toContain('C1.s shield, held at this end only')
     expect(table(p, 'Continuity.csv').some(r => [r.from, r.to].includes('C1.s'))).toBe(false)      // no test of a far end it has not
+  })
+
+  it('know a cavity by its name, a connector by its mate, and what comes with a finished assembly', async () => {
+    const doc = fromYaml(`kabelschau: 4
+name: Named
+styles:
+  - { id: s, model: Two, part: S-2, pincount: 2, pins: [VCC, RTN], plug: P-1, terminals: [{ part: T-1, awg: [20, 28] }] }
+  - { id: b, model: Bought, part: B-2, maker: M, pincount: 2, prebuilt: true }
+connectors: [{ id: A, style: s }, { id: B, style: s }, { id: C, style: s }, { id: D, style: b }, { id: E, style: b }]
+topology: { segments: [{ id: S1, between: [A, B], length_mm: 100 }, { id: S2, between: [D, E], length_mm: 170 }] }
+wires:
+  - { id: W1, from: A.VCC, to: B.1, signal: P5, color: RD, awg: 24 }
+  - { id: K1, from: D.1, to: E.1, signal: X }
+mates: [{ from: B, to: C, pins: { 1: 1, 2: 2 } }]
+`)
+    const p = await make(doc), icd = pages(p, 'ICD' + (p.formal ? '' : '-draft') + '.pdf').flatMap(words), of = (name: string) => table(p, name + (p.formal ? '' : '-draft') + '.csv')
+    const report = engine.report(doc)
+    for (const e of report.ends) expect(icd).toContain(e.at)
+    expect(report.ends[0].at).toBe('A.VCC')
+    expect(icd.join(' ')).toContain('no wire C.')
+    expect(icd.join(' ')).toContain('plug P-1')
+    expect(icd.join(' ')).toMatch(/K1 – – E\.1 fitted by its maker/)
+    expect(of('Cutlist').map(r => r.wire)).toEqual(['W1'])
+    expect(of('Termination').filter(r => r.end !== 'plug').map(r => r.wire)).toEqual(['W1', 'W1'])
+    expect(of('Termination').filter(r => r.end === 'plug').map(r => [r.at, r.plug])).toEqual(report.plugs.map(x => [x.at, 'P-1']))
+    for (const x of report.plugs) expect(icd).toContain(x.at)
   })
 
   it('agree on how much there is of everything', async () => {
@@ -127,9 +153,10 @@ describe('the files of a package', () => {
     const seen = pages(await make(followed, { previous: before }), 'Changes.pdf').flatMap(words), all = seen.join(' ')
     expect(all).toContain('W1 changed from fc-J1.1 fc-J1.4')
     expect(all).toContain('W4 changed from fc-J1.4 fc-J1.1')
-    expect(seen.filter(t => /^W[23]$/.test(t))).toEqual([])
+    expect(all).toContain('W2 changed from_board')                                                  // not moved: the board calls J1 J7 now
+    expect(all).not.toMatch(/W[23] changed from fc/)
     const kept = pages(await make(accepted, { previous: before }), 'Changes-draft.pdf').flatMap(words).join(' ')
-    expect(kept).toMatch(/Wires None differs\./)
+    expect(kept).not.toMatch(/W\d changed from fc/)
     expect(kept).toContain('fc-J1.1 changed board net +3V3 GND')
   })
 

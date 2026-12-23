@@ -28,7 +28,7 @@ import heapq
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import erc, rules
+from . import calc, erc, revision, rules
 from .reader import section_keys
 
 FORMAT_VERSION = 2
@@ -107,13 +107,13 @@ def _known_color(color) -> bool:
 
 
 # what an issue found by an electrical rule carries in a report, besides its level, code, where and message
-_FINDING = ("rule", "severity", "wires", "refs", "endpoints", "evidence", "fingerprint")
+_FINDING = ("rule", "severity", "wires", "refs", "endpoints", "evidence", "fingerprint", "net", "nets", "path")
 
 # the fields of each section (fields.json, which the editor reads too), to tell a misspelt one from
 # a note of the user's own
 _KEYS = {s: section_keys(s) for s in ("top", "meta", "allowance", "connectors", "nodes", "segments",
                                       "splices", "wires", "cables", "labels", "parts", "devices", "bindings",
-                                      "confirmations")}
+                                      "confirmations", "review", "parent", "loads")}
 
 
 def wire_area_mm2(awg) -> float | None:
@@ -222,6 +222,11 @@ class Design:
         self._graph = None             # the connectivity graph the rules read (system.core), worked out once
         self.shield_ends: list = []    # an end of a cable's shield each, as its cable lists it (format 4)
         self.mates: list = []          # connectors mated to each other, with no wire (format 4)
+        self.fingerprint: str = ""     # an id of what in the design decides what is made (revision.py)
+        self.review: dict | None = None   # a person's review of it, and whether that still holds
+        self.parent: dict | None = None   # the release it is a new revision of
+        self.loads: list = []          # currents through known pins, for the calculations (calc.py)
+        self.dropped_wires: list = []  # ids of the wires left out of ``wires`` for their errors
         self._adj: dict = {}           # node id -> [(neighbour id, segment)]
         self._routes: dict = {}        # wire id -> route (filled on demand)
         self._loops: set | None = None # ids of the segments on a loop of the topology (on demand)
@@ -372,6 +377,7 @@ class Design:
         self._parse_shields()
         self._parse_mates(self._items(doc.get("mates"), "mates"))
         self._parse_labels(self._items(doc.get("labels"), "labels"))
+        self.loads = calc.read_loads(self, self._items(doc.get("loads"), "loads"))
         self._parse_boards(doc)
         self._check_usage()
         self._check_labels()
@@ -379,8 +385,10 @@ class Design:
         self._check_boards()
         for where, message in erc.problems(self):
             self._issue("warning", "bad-pin-data", where, message)
+        for level, code, where, message in calc.problems(self):
+            self._issue(level, code, where, message)
         self._check_keys(doc, topo)
-        self.risks = rules.check(self)
+        self.risks = rules.check(self) + calc.bend_findings(self)
         self.confirmations = rules.settle(self, doc.get("confirmations"))
         self.erc = rules.states(self)
         for it in self.risks:
@@ -397,6 +405,18 @@ class Design:
                                                                 c["reason"]),
                                          item={"rule": c["rule"], "wires": c["wires"], "refs": c["wires"],
                                                "fingerprint": c["fingerprint"]}))
+        self.fingerprint = revision.fingerprint(doc)
+        self.review = seen = revision.settle(self, doc.get("review"))
+        if seen and seen["state"] == revision.BAD:
+            self._issue("warning", "bad-review", "review", "A review needs who made it (by), why, and what it was of "
+                        "(fingerprint and rules); this one is ignored: %s." % seen["reason"])
+        elif seen and seen["state"] == revision.VOID:
+            self._issue("warning", "review-void", "review", "The review by %s%s no longer holds: %s."
+                        % (seen["by"], " (%s)" % seen["date"] if seen["date"] else "", seen["reason"]))
+        self.parent = revision.origin(doc.get("parent"))
+        if self.parent is None and doc.get("parent"):
+            self._issue("warning", "bad-parent", "parent", "parent names the release a design was made from: its revision "
+                        "and the checksum of its source or package. This one does not say which release that is.")
 
     def _parse_boards(self, doc: dict) -> None:
         """Devices: the boards the harness connects, each with the connectors read from it (its
@@ -609,14 +629,15 @@ class Design:
         look("", doc, _KEYS["top"])
         if isinstance(doc.get("meta"), dict):
             look("meta", doc["meta"], _KEYS["meta"])
-        if isinstance(doc.get("allowance"), dict):
-            look("allowance", doc["allowance"], _KEYS["allowance"])
+        for key in ("allowance", "review", "parent"):
+            if isinstance(doc.get(key), dict):
+                look(key, doc[key], _KEYS[key])
         for section, raw in (("connectors", doc.get("connectors")), ("nodes", topo.get("nodes")),
                              ("segments", topo.get("segments")), ("splices", doc.get("splices")),
                              ("wires", doc.get("wires")), ("cables", doc.get("cables")),
                              ("labels", doc.get("labels")), ("parts", doc.get("parts")),
                              ("devices", doc.get("devices")), ("bindings", doc.get("bindings")),
-                             ("confirmations", doc.get("confirmations"))):
+                             ("confirmations", doc.get("confirmations")), ("loads", doc.get("loads"))):
             for i, it in enumerate(raw if isinstance(raw, list) else []):
                 if isinstance(it, dict):
                     look(str(it.get("id") or "%s[%d]" % (section, i)), it, _KEYS[section])
@@ -790,6 +811,7 @@ class Design:
         seen: set = set()
         for i, w in enumerate(raw, 1):
             wid = str(w.get("id") or "W%d" % i)
+            self.dropped_wires.append(wid)              # until it is found to be one
             if wid in seen:
                 self._issue("error", "duplicate-id", wid, "duplicate wire id")
                 continue
@@ -800,6 +822,7 @@ class Design:
             if a["key"] == b["key"]:
                 self._issue("error", "bad-wire", wid, "wire starts and ends at the same place")
                 continue
+            self.dropped_wires.pop()
             via = w.get("via")
             via = [] if via in (None, "") else via if isinstance(via, list) else [via]
             via = [str(v) for v in via]
@@ -1055,8 +1078,9 @@ class Design:
         return [i for i in self.errors if i.item is None]
 
     def release(self) -> dict:
-        """Whether the design may be made, and if not, what stands in the way (rules.release)."""
-        return rules.release(self)
+        """Whether the design may be made, and if not, what stands in the way (rules.release); and where it
+        stands on the way to a release: its state, and what the next one needs (revision.standing)."""
+        return revision.standing(self, rules.release(self))
 
     @property
     def warnings(self) -> list[Issue]:
@@ -1287,22 +1311,11 @@ class Design:
                 + (_num(wire.get("extra_mm")) or 0.0))
 
     def segment_info(self) -> dict:
-        """``{segment id: {wires, diameter_mm, min_bend_mm}}``: an estimate of each bundle's
-        diameter from its wires' sizes (``wire_od``), and the bend radius that implies. 0 for an empty
-        segment."""
-        by_id = {w["id"]: w for w in self.wires}
-        out = {}
-        for sid, ids in self.segment_load().items():
-            ods = [wire_od(by_id[i]) for i in ids]
-            if not ods:
-                d = 0.0
-            elif len(ods) == 1:
-                d = ods[0]
-            else:
-                d = 1.2 * sum(o * o for o in ods) ** 0.5      # bundled round wires, with packing gaps
-            out[sid] = {"wires": len(ids), "diameter_mm": round(d, 1),
-                        "min_bend_mm": round(d * BEND_FACTOR, 1)}
-        return out
+        """``{segment id: {wires, diameter_mm, min_bend_mm}}``: each bundle's diameter and the least
+        radius it may be bent to, as given for what runs through it, else estimated from its wires' sizes
+        (``wire_od``). 0 for an empty segment. ``calc.bundles`` says which it is, and what an estimate
+        assumes."""
+        return {r["segment"]: {k: r[k] for k in ("wires", "diameter_mm", "min_bend_mm")} for r in calc.bundles(self)}
 
     def coverings(self) -> list:
         """How much of each covering the harness needs: ``[{covering, segments, total_mm, unknown}]``
@@ -1348,7 +1361,8 @@ class Design:
         cable's own count when it gives one, else the number of its wires but the shield (or its highest
         core number, if more); ``sizes`` the sizes of those wires, each once and sorted, as ``(unit,
         number)`` with unit "awg" or "mm2", and ``("", 0.0)`` for a wire with neither. Cables of equal
-        specs are the same thing to buy."""
+        specs are the same thing to buy. What a cable gives for the calculations (its resistance, mass,
+        diameter and least bend radius: calc.py) describes it and is not part of its spec."""
         spec = self.cables.get(cid) or {}
         cores = [w for w in self.wires if str(w.get("cable")) == cid and w.get("core") != "s"]
         numbers = [w["core"] for w in cores if isinstance(w.get("core"), int) and not isinstance(w["core"], bool)]
@@ -1772,6 +1786,7 @@ class Design:
             "plugs": self.plugs(),
             "labels": self.labels(),
             "system": self.system(),
+            "calculations": calc.calculations(self),
         }
 
     def system(self) -> dict:

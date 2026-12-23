@@ -3,6 +3,8 @@ import { type Doc, type Exit, type Style, type Terminal, addStyle, patchStyle, r
 import { BUILTIN, type Builtin, fromBuiltin, isoFor, isoOf, libraryFromYaml, libraryToYaml, readImage, withStyle } from './shelf'
 import { download } from './store'
 import { Icon } from './Icons'
+import { PinNames } from './PinNames'
+import { namesOf, styleCount } from './pins'
 import {
   EMPTY_QUERY, FamilyBrowser, FinderBar, FinderEmpty, type FinderQuery, FinderRow, FinderSection,
   differs, finderKeys, isActive, matches, modelItem,
@@ -60,8 +62,10 @@ export function Library({ doc, commit, onClose, say, mine, setMine }: {
   const file = useRef<HTMLInputElement>(null)
   const libFile = useRef<HTMLInputElement>(null)
   const style = doc.styles.find(s => s.id === id)
-  const n = Math.max(1, Math.floor(Number(style?.pincount ?? 1)) || 1)
+  const n = styleCount(style), names = namesOf(style)
   const pins = Array.from({ length: n }, (_, i) => String(i + 1))
+  const called = (p: string) => names[Number(p) - 1] || p             // as the pin is written on the canvas
+  const mark = (p: string) => style?.pin_at?.[p] ?? style?.pin_at?.[called(p)]
   const used = (sid: string) => doc.connectors.filter(c => c.style === sid).length
   const patch = (p: Partial<Style>) => style && commit(patchStyle(doc, style.id, p))
 
@@ -72,9 +76,10 @@ export function Library({ doc, commit, onClose, say, mine, setMine }: {
       Math.round(((e.clientX - r.left) / r.width) * 1000) / 1000,
       Math.round(((e.clientY - r.top) / r.height) * 1000) / 1000,
     ]
-    const pin_at = { ...(style.pin_at ?? {}), [pin]: at }
+    const { [called(pin)]: _, ...rest } = style.pin_at ?? {}      // a mark a file has under the pin's name
+    const pin_at = { ...rest, [pin]: at }
     patch({ pin_at })
-    const next = pins.find(p => !pin_at[p])           // move on to the next pin still to place
+    const next = pins.find(p => !pin_at[p] && !pin_at[called(p)])           // move on to the next pin still to place
     if (next) setPin(next)
   }
 
@@ -88,7 +93,7 @@ export function Library({ doc, commit, onClose, say, mine, setMine }: {
     }
   }
 
-  const placed = pins.filter(p => style?.pin_at?.[p]).length
+  const placed = pins.filter(mark).length
 
   // take a model off a shelf into this design
   const select = (sid: string) => { setId(sid); setPin('1') }
@@ -240,17 +245,18 @@ export function Library({ doc, commit, onClose, say, mine, setMine }: {
                 </button>
               </div>
               {!style.prebuilt && <Terminals key={style.id} style={style} patch={patch} />}
+              <PinNames key={`names ${style.id}`} doc={doc} style={style} commit={commit} />
 
               {style.image ? (
                 <>
                   <p className="muted">
                     {placed < n
-                      ? <>Click the picture where <b>pin {pin}</b> is. {placed} of {n} placed.</>
+                      ? <>Click the picture where <b>pin {called(pin)}</b> is. {placed} of {n} placed.</>
                       : <>All {n} pins placed. Pick a pin below and click the picture to move it.</>}
                   </p>
                   <div className="pin-strip">
                     {pins.map(p => (
-                      <button key={p} className={`${p === pin ? 'on' : ''}${style.pin_at?.[p] ? ' done' : ''}`} onClick={() => setPin(p)}>{p}</button>
+                      <button key={p} className={`${p === pin ? 'on' : ''}${mark(p) ? ' done' : ''}`} onClick={() => setPin(p)}>{called(p)}</button>
                     ))}
                     <button onClick={() => { patch({ pin_at: {} }); setPin('1') }}>Clear all</button>
                   </div>
@@ -258,10 +264,10 @@ export function Library({ doc, commit, onClose, say, mine, setMine }: {
                   <div className="lib-image" onClick={place}>
                     <img src={style.image} alt={style.model ?? 'connector'} draggable={false} />
                     {pins.map(p => {
-                      const at = style.pin_at?.[p]
+                      const at = mark(p)
                       return at && (
                         <span key={p} className={`marker${p === pin ? ' on' : ''}`}
-                              style={{ left: `${at[0] * 100}%`, top: `${at[1] * 100}%` }}>{p}</span>
+                              style={{ left: `${at[0] * 100}%`, top: `${at[1] * 100}%` }}>{called(p)}</span>
                       )
                     })}
                   </div>

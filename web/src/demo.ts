@@ -10,7 +10,7 @@ import pico6 from './builtin/cs-6bc3b5bc.png?inline'
 import { load } from './yamlRead'
 import { type Doc, type Style, type Pos, bodyOf, emptyDoc, normalize, setFold } from './doc'
 import { refreshBuiltins } from './shelf'
-import { fromYaml } from './store'
+import { fromYaml } from './files'
 
 const builtin = JSON.parse(catalogue) as Style[]
 const model = (id: string, image: string): Partial<Style> => {

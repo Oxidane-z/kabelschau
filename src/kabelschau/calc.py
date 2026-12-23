@@ -29,6 +29,7 @@ one ``maker`` and ``part`` that give different ones contradict each other (``cab
 from __future__ import annotations
 
 from . import names, rules
+from .problems import need
 
 FIGURES = {"ohm_per_m": "ohm per metre", "g_per_m": "grams per metre", "od_mm": "mm", "min_bend_mm": "mm"}
 UNITS = {"loop_ohm": "ohm", "ohm": "ohm", "drop_v": "V", "loss_w": "W", "amps": "A", "ohm_per_m": "ohm/m", "length_mm": "mm",
@@ -101,7 +102,7 @@ def read_loads(design, raw: list) -> list:
             pair = it.get(leg)
             if not isinstance(pair, list) or len(pair) != 2:
                 design._issue("error", "bad-load", lid, "'%s' of a load is the two pins its current runs between, such "
-                              "as [J1.1, J2.1] (found %r)" % (leg, pair))
+                              "as [J1.1, J2.1] (found %r)" % (leg, pair), [need("load", lid, leg)])
                 ok = False
                 continue
             eps = [design._endpoint(p, lid) for p in pair]

@@ -89,7 +89,7 @@ function moveShields(before: Doc, next: Doc, b: string, moved: Moved[], removed:
 /** The end of a wire at connector `a`, and its other end. */
 const endAt = (w: Wire, a: string): 'from' | 'to' => (pinConnector(w.from) === a ? 'from' : 'to')
 const otherEnd = (e: 'from' | 'to'): 'from' | 'to' => (e === 'from' ? 'to' : 'from')
-const listed = (ids: string[]) => ids.length > 1 ? `${ids.slice(0, -1).join(', ')} and ${ids[ids.length - 1]}` : ids[0]
+export const listed = (ids: string[]) => ids.length > 1 ? `${ids.slice(0, -1).join(', ')} and ${ids[ids.length - 1]}` : ids[0]
 
 /** The pins of `a` a mapping wires, each with its pin of `b`, in order. */
 function pinPairs(doc: Doc, a: string, b: string, mode: Mapping): [string, string][] {
@@ -253,6 +253,15 @@ export function rewire(doc: Doc, a: string, b: string, mode: Mapping): Rewiring 
   return { kind: ws.length || removed.length ? 'regenerate' : 'add', doc: next, moved, shields: s.shields, added: made, removed, changed, gone, doubts }
 }
 
+/** What a rewiring has done, in a sentence; `name` is what the mapping is called. */
+export function rewiredText(r: Rewiring, a: string, b: string, name: string): string {
+  const many = (n: number, what: string) => `${n} ${what}${n === 1 ? '' : 's'}`
+  if (r.kind === 'add') return `Added ${many(r.added.length, 'wire')} to ${b}.`
+  return `${a} to ${b} is now wired ${name}: ` + (r.kind === 'remap' ? `${many(r.moved.length, 'wire end')} moved at ${b}.`
+    : `${[r.moved.length && `${many(r.moved.length, 'wire end')} moved`, r.added.length && `${many(r.added.length, 'wire')} added`,
+        r.removed.length && `${many(r.removed.length, 'wire')} taken away`].filter(Boolean).join(', ')}.`)
+}
+
 /** `rewire`, as the new document, the number of wires added and the number taken away. */
 export function mapPins(doc: Doc, a: string, b: string, mode: Mapping): [Doc, number, number] {
   const r = rewire(doc, a, b, mode)
@@ -263,6 +272,13 @@ export function mapPins(doc: Doc, a: string, b: string, mode: Mapping): [Doc, nu
 export function pairMates(doc: Doc, id: string): Wire[] {
   const w = doc.wires.find(x => x.id === id), cable = w?.cable && doc.cables?.find(c => c.id === w.cable && c.pair)
   return cable ? doc.wires.filter(x => x.cable === cable.id && x.id !== id) : []
+}
+/** The wires that can be the other half of a pair with this one: those between the same two places, and
+ *  the one it is paired with. */
+export function pairable(doc: Doc, id: string): Wire[] {
+  const places = (w: Wire) => [w.from, w.to].map(e => pinConnector(e) ?? e).sort().join('|')
+  const w = doc.wires.find(x => x.id === id), mates = pairMates(doc, id)
+  return w ? doc.wires.filter(x => x.id !== id && (places(x) === places(w) || mates.includes(x))) : []
 }
 /** Mark two wires as a differential pair (a cable of their own), or with no `mate` take a wire out of its pair. */
 export function setPair(doc: Doc, id: string, mate?: string): Doc {

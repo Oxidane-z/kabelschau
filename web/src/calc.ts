@@ -1,5 +1,5 @@
 import type { Doc } from './doc'
-import { nextId } from './ids'
+import { legOf, nextId } from './ids'
 
 // What a person gives for the harness calculations, and what the engine (src/kabelschau/calc.py) makes
 // of it. Nothing is worked out here: the editor only keeps the inputs and shows the results.
@@ -13,20 +13,9 @@ export const FIGURES = ['ohm_per_m', 'g_per_m', 'od_mm', 'min_bend_mm'] as const
  *  back from the load at `return[0]` to the source at `return[1]`. `contact_ohm` is that of one contact. */
 export interface Load { id: string; name?: string; supply: string[]; return: string[]; amps?: number; contact_ohm?: number; [k: string]: unknown }
 
-/** Something a result would need, in words, and the wires, pins, segments or loads it is about. */
-export interface Need { what: string; of: string[]; message: string }
-export interface LoadWire { leg: 'supply' | 'return'; wire: string; length_mm: number | null; length_is: 'cut'; routed_mm: number | null; segments: string[]
-  ohm_per_m: number | null; ohm_per_m_from: string; ohm: number | null; amps: number | null; amps_from: string[] }
-export interface LoadRow { id: string; name: string; state: 'known' | 'unknown'; supply: string[]; return: string[]; amps: number | null; contact_ohm: number | null
-  loop_ohm: number | null; drop_v: number | null; loss_w: number | null; wires: LoadWire[]
-  contacts: { leg: string; at: string; amps: number | null }[]; splices: string[]; assumes: string[]; missing: Need[] }
-export interface MassRow { item: string; kind: 'wire' | 'cable'; wires: string[]; g_per_m: number | null; g_per_m_from: string; length_mm: number | null; length_is: 'cut'; grams: number | null; note: string }
-/** `total_g` is null while the mass of any wire or cable is not known; `known_g` is the sum of the rest. */
-export interface Mass { rows: MassRow[]; total_g: number | null; known_g: number; complete: boolean; missing: Need[]; assumes: string[] }
-export interface Bundle { segment: string; wires: number; diameter_mm: number; diameter_is: 'given' | 'estimate' | ''; parts: { of: string; od_mm: number; from: string }[]
-  min_bend_mm: number; min_bend_is: 'given' | 'estimate' | ''; min_bend_from: string; given_min_mm: number | null; estimated_min_mm: number | null
-  bend_radius_mm: number | null; verdict: 'pass' | 'too-tight' | 'below-estimate' | ''; assumes: string[] }
-export interface Calculations { units: Record<string, string>; loads: LoadRow[]; mass: Mass; bundles: Bundle[] }
+// What the engine makes of them (`report().calculations`). `Need` is something a result would need, in words, and the
+// wires, pins, segments or loads it is about.
+export type { Bundle, Calculations, Lacking as Need, LoadRow, LoadWire, Mass, MassRow } from './model/report.generated'
 
 const withLoads = (doc: Doc, loads: Load[]): Doc => {
   const { loads: _l, ...rest } = doc
@@ -45,9 +34,6 @@ export const patchLoad = (doc: Doc, id: string, p: Partial<Load>): Doc => withLo
   return Object.fromEntries(Object.entries({ ...l, ...p }).filter(([, v]) => v !== undefined && v !== '')) as Load
 }))
 export const removeLoad = (doc: Doc, id: string): Doc => withLoads(doc, (doc.loads ?? []).filter(l => l.id !== id))
-
-/** The two pins of a leg, or none where a file has something else there. */
-export const legOf = (l: Load, leg: 'supply' | 'return'): string[] => Array.isArray(l[leg]) ? l[leg].map(String) : []
 
 /** Without the loads at any of these ends. */
 export function dropLoads(doc: Doc, ends: string[]): Doc {

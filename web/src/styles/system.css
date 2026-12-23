@@ -1,54 +1,7 @@
-/* the System view: boards and loose connectors as boxes over the canvas, what joins them, and a list;
-   the dock (Problems) opens over it, as over the canvas */
+/* the switch between the views, and what is said of a pin or net; the System view itself: systemview/systemview.css */
 .views { display: inline-flex; gap: 2px; }
-.system-view { position: absolute; inset: 0; z-index: 3; display: flex; background: var(--bg); }
-.app:has(.bottom.open) .system-list, .app:has(.bottom.open) .system-sheet { padding-bottom: 300px; }   /* clear of it */
-.system-sheet { position: relative; flex: 1; min-width: 0; overflow: hidden; }
-.system-sheet .status { left: 12px; right: 12px; bottom: 12px; }
-.app:has(.bottom.open) .system-sheet .status { bottom: 312px; }
-.system-svg { display: block; width: 100%; height: 100%; user-select: none; touch-action: none; cursor: grab; }
-.sys-net rect { fill: var(--card); stroke: var(--line); stroke-width: 1.5; }
-.sys-net.open > rect { fill: color-mix(in srgb, var(--card) 45%, transparent); }
-.sys-net.selected rect { stroke: var(--accent); stroke-width: 2.5; }
-.sys-net.hot:not(.open) rect { fill: var(--hot-soft); stroke: var(--hot); }
-.sys-net .sys-net-name, .sys-net .sys-net-fold { cursor: pointer; outline: none; }
-.sys-net rect.hit, .sys-net.hot:not(.open) rect.hit { fill: transparent; stroke: none; }
-.sys-net g:focus-visible > rect { stroke: var(--accent); stroke-width: 2.5; }
-.sys-net-fold path { fill: none; stroke: var(--muted); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.sys-box rect { fill: var(--card); stroke: var(--line); stroke-width: 1.5; }
-.sys-box { cursor: grab; outline: none; }
-.sys-box.device rect { stroke: var(--ink); }
-.sys-box:focus-visible rect { stroke: var(--accent); stroke-width: 2.5; }
-.sys-box.selected rect { stroke: var(--accent); stroke-width: 2.5; }
-.sys-box.hot rect { fill: var(--hot-soft); stroke: var(--hot); }
-.sys-title { font-weight: 600; font-size: 13px; fill: var(--ink); pointer-events: none; }
-.sys-sub, .sys-row { font: 11px var(--mono); fill: var(--muted); pointer-events: none; }
-.sys-link path { fill: none; stroke: var(--faint); stroke-width: 2; stroke-linejoin: round; }
-.sys-link path.hit { stroke: transparent; stroke-width: 14; cursor: pointer; }
-.sys-link.hot path:not(.hit) { stroke: var(--hot); stroke-width: 3.5; }
-.sys-link.selected path:not(.hit) { stroke: var(--accent); }
-.sys-link text { font: 11px var(--mono); fill: var(--muted); paint-order: stroke; stroke: var(--bg); stroke-width: 3px; pointer-events: none; }
-.system-list { width: 330px; flex: none; overflow: auto; border-left: 1px solid var(--line); background: var(--card); padding: 10px 14px 20px; }
-.system-list h4 { margin: 16px 0 6px; font-size: 10.5px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); }
-.system-list .doubt { color: var(--hot); }
-.sys-focus { border: 1px solid var(--hot); background: var(--hot-soft); border-radius: 10px; padding: 4px 10px; }
-.sys-items { list-style: none; margin: 0; padding: 0; }
-.sys-items button { width: 100%; display: flex; justify-content: space-between; gap: 10px; border: 0; background: none; padding: 4px 6px; text-align: left; border-radius: 6px; }
-.sys-items button span { font-family: var(--mono); font-size: 12px; overflow: hidden; text-overflow: ellipsis; }
-.sys-items button small { color: var(--muted); white-space: nowrap; }
-.sys-items button.on { background: var(--hot-soft); color: var(--ink); }
-.sys-filter { width: 100%; padding: 5px 7px; border: 1px solid var(--line); border-radius: 7px; margin-bottom: 4px; }
-.sys-pins { font-size: 12px; }
-.sys-pins th, .sys-pins td { padding: 3px 6px; }
-.sys-pins tr.on td { background: var(--hot-soft); }
 .erc { font-style: normal; white-space: nowrap; }
 .erc.verified, .erc.confirmed { color: var(--accent); }
 .erc.error { color: var(--danger); font-weight: 600; }
 .erc.review { color: var(--hot); }
 .erc.not-enough-data { color: var(--muted); }
-.pin-data { margin-top: 10px; border: 1px solid var(--line); border-radius: 10px; padding: 4px 10px 8px; display: flex; flex-direction: column; gap: 6px; }
-.pin-data h4 { margin: 8px 0 0; }
-.pin-data p { margin: 0; font-size: 12px; }
-.pin-data label { display: flex; align-items: center; gap: 6px; font-size: 12px; }
-.pin-data input, .pin-data select { font: inherit; font-size: 12px; padding: 2px 5px; }
-.pin-data .line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12px; }

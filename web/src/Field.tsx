@@ -1,26 +1,6 @@
-// A field holds what is typed into it until the person is done with it: it is put into the design as
-// one step on Enter or on leaving the field, and Escape drops it. Leaving is more than the browser's
-// blur. Picking something on the canvas draws the inspector anew, and the field is gone before it can
-// blur; Ctrl+S and closing the tab blur nothing. So each field with something typed is known here, with
-// the item it was typed for, and is committed before any of these happens.
+// A field holds what is typed into it until the person is done with it (typing.ts).
 import { type ChangeEvent, type InputHTMLAttributes, type KeyboardEvent, useLayoutEffect, useRef, useState } from 'react'
-import { flushSync } from 'react-dom'
-
-const typedIn = new Map<object, () => void>()
-
-/** Put what is typed in any field, and not in the design yet, into the design. */
-export const commitFields = () => { for (const commit of [...typedIn.values()]) commit() }
-
-/** Commit what is typed before anything else hears of a click elsewhere, or of Ctrl+S and Ctrl+O. What
- *  they then do starts from the design with it: the page is drawn again first. Returns how to stop. */
-export function watchFields(): () => void {
-  const now = () => { if (typedIn.size) flushSync(commitFields) }
-  const press = (e: PointerEvent) => { if (e.target !== document.activeElement) now() }
-  const key = (e: globalThis.KeyboardEvent) => { if ((e.ctrlKey || e.metaKey) && /^[so]$/i.test(e.key)) now() }
-  window.addEventListener('pointerdown', press, true)
-  window.addEventListener('keydown', key, true)
-  return () => { window.removeEventListener('pointerdown', press, true); window.removeEventListener('keydown', key, true) }
-}
+import { typedIn } from './typing'
 
 /** The props of an input that shows `value`, and hands what is typed to `onCommit`, trimmed, if it is
  *  something else. `onCommit` is the one of when it was typed, so it goes to what the field was then for. */

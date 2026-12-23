@@ -433,14 +433,17 @@ a pin on different nets in each is a `conflict` that keeps both. Other issues: `
 all the same.
 
 `board_harness` takes `{name, length_mm, boards, ends: [{board, instance, ref, device, connector,
-housing}] x 2, pairs: [[pin, pin], …]}`. `boards` lists each board once. An end's `board` is its index
-in that list, and its `instance` says which physical board of that design it is on. Two ends with one
+housing}] x 2, pairs: [[pin, pin], …]}`. A pair may have a third item, what its wire
+is: `{awg or mm2, od_mm, color}`, `od_mm` being the diameter over the insulation; what is not given stays
+unset and the checks ask for it. `add_board` takes the same. `boards` lists each board once. An end's `board` is its index in that list, and its `instance` says which physical board of that design it is on. Two ends with one
 board and one instance, or one `device`, are on one board; otherwise they are on two. A board is known
 by what it holds, so the request means the same once copied as JSON. A board may also be given in
 the end itself, as before. It warns `no-length`, `no-housing`, `nc-pin` and `pin-order` (pins that are
 not all numbers are given harness pins 1, 2, 3… in natural order), and refuses `bad-spec` (among
 others: a connector wired to itself, one device given two different boards, one instance given two
-devices, an index not in `boards`) and `pin-twice`.
+devices, an index not in `boards`), `pin-twice`, `bad-awg`, `bad-mm2`, `bad-gauge` (both sizes given), `bad-od`,
+`unknown-color`, and `no-terminal-for-gauge` or `no-terminal-for-diameter` where no terminal of a housing
+takes the gauge or the insulation.
 
 `compare` leaves the design as it is.
 - `links` makes the choices the dialog offers:

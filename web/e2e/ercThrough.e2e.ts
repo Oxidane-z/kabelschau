@@ -40,6 +40,11 @@ async function pick(page: Page, board: string, pin: string) {
   await page.locator(`g.sys-box[data-box="device:${board}"]`).click()
   await side(page).getByRole('table', { name: `Pins of ${pin.split('.')[0]}` }).locator(`tbody tr[data-node="${pin}"]`).click()
 }
+/** The list of the nets again, from the pin that is shown instead of it. */
+async function toNets(page: Page) {
+  const back = side(page).getByRole('button', { name: /^Back to / })
+  while (await back.count()) await back.click()
+}
 async function type(page: Page, pin: string, field: string, value: string) {
   await editor(page, pin).getByLabel(field, { exact: true }).fill(value)
   await editor(page, pin).getByLabel(field, { exact: true }).press('Enter')
@@ -60,6 +65,7 @@ test('5 V out of one board into a 3.6 V input on another, through a third: found
   await expect(editor(page, 'mcu J1 pin 1').getByRole('status'))
     .toContainText('Its net has not enough data: radio J1 pin 1 needs a role (on UART_TX#2).', ENGINE)
   await expect(editor(page, 'mcu J1 pin 1').getByRole('status')).toContainText('Board hub carries it on (UART_TX) to UART_TX#2.')
+  await toNets(page)
   await expect(net(page, 'UART_TX')).toContainText('not enough data')
 
   await pick(page, 'radio', 'radio-J1.1')
@@ -71,6 +77,7 @@ test('5 V out of one board into a 3.6 V input on another, through a third: found
   await expect(over).toContainText('W1, W3 and board hub (its net UART_TX, J1 pin 1 to J2 pin 1) join mcu J1 pin 1 (output, push-pull, 0 to 5 V) '
     + 'to radio J1 pin 1 (input, -0.3 to 3.6 V): up to 5 V on a pin rated at most 3.6 V.')
   await expect(over.locator('.way')).toHaveText('Its way: mcu-J1.1 – W1 – hub-J1.1 – board hub (UART_TX) – hub-J2.1 – W3 – radio-J1.1')
+  await toNets(page)
   await expect(net(page, 'UART_TX')).toContainText('to fix')
   await expect(net(page, 'UART_TX#2')).toContainText('to fix')
   await expect(net(page, 'GND')).toContainText('verified')
@@ -90,9 +97,10 @@ test('5 V out of one board into a 3.6 V input on another, through a third: found
   await pick(page, 'mcu', 'mcu-J1.1')
   await type(page, 'mcu J1 pin 1', 'Highest volts', '3.3')
   await expect(over).toHaveCount(0, ENGINE)
+  await expect(editor(page, 'mcu J1 pin 1').getByRole('status')).toContainText('Its net is verified. Logic high and low levels are not checked')
+  await toNets(page)
   await expect(net(page, 'UART_TX')).toContainText('verified')
   await expect(net(page, 'UART_TX#2')).toContainText('verified')
-  await expect(editor(page, 'mcu J1 pin 1').getByRole('status')).toContainText('Its net is verified. Logic high and low levels are not checked')
 })
 
 test('a pull-up and logic levels are declared, checked through the hub and kept', async ({ page }) => {
@@ -106,7 +114,9 @@ test('a pull-up and logic levels are declared, checked through the hub and kept'
   await type(page, 'radio J1 pin 1', 'Lowest volts', '-0.3')
   await type(page, 'radio J1 pin 1', 'Highest volts', '3.6')
   await expect(problems(page, 'no-pull-up')).toHaveCount(1, ENGINE)
+  await toNets(page)
   await expect(net(page, 'UART_TX#2')).toContainText('to review')
+  await pick(page, 'radio', 'radio-J1.1')
 
   // a pull-up to what is not known yet, then to 5 V, then to 3.3 V
   await editor(page, 'radio J1 pin 1').getByRole('checkbox', { name: 'Pull-up' }).check()
@@ -122,7 +132,9 @@ test('a pull-up and logic levels are declared, checked through the hub and kept'
   await expect(problems(page, 'over-voltage')).toHaveCount(0, ENGINE)
   await pick(page, 'radio', 'radio-J1.1')
   await editor(page, 'radio J1 pin 1').getByRole('checkbox', { name: 'Pull-up' }).uncheck()
+  await toNets(page)
   await expect(net(page, 'UART_TX')).toContainText('verified', ENGINE)
+  await pick(page, 'radio', 'radio-J1.1')
 
   await type(page, 'radio J1 pin 1', 'High threshold (VIH)', '3.5')
   await expect(problems(page, 'logic-high')).toContainText('its pull-up gives a high of at least 3.3 V, and the other reads a high only from 3.5 V', ENGINE)
@@ -130,6 +142,7 @@ test('a pull-up and logic levels are declared, checked through the hub and kept'
   if (shots) await page.screenshot({ path: `${shots}/levels.png` })
   await type(page, 'radio J1 pin 1', 'High threshold (VIH)', '2')
   await expect(problems(page, 'logic-high')).toHaveCount(0, ENGINE)
+  await toNets(page)
   await expect(net(page, 'UART_TX')).toContainText('verified')
   await expect.poll(() => boardPin(page, 'radio-J1', '1')).toEqual({ pin: '1', net: 'UART_TX', type: 'passive', role: 'input', volts: [-0.3, 3.6], vih: 2 })
   await expect.poll(() => boardPin(page, 'mcu-J1', '1'))

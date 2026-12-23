@@ -1,0 +1,883 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Report of a Kabelschau design",
+  "description": "What the engine works out from a harness design each time it is checked: Design(doc).report() in Python, the operation \"report\" of the editor's worker. Nothing of it is stored in the design. Things are named by their ids. A pin is written connector.cavity (\"J1.2\") and a shield cable.s (\"W1.s\"); a connector, wire, segment, splice or cable is its id alone. Lengths are in mm, sizes in AWG or mm², and every description names the unit. null means that a value is not known or that there is none, \"\" that the design gives none. The editor's TypeScript types are made from this file by tools/engine_types.py, and tests/test_report_schema.py holds the engine to it.",
+  "$ref": "#/$defs/Report",
+  "$defs": {
+    "Report": {
+      "description": "Everything the engine works out from a design.",
+      "type": "object",
+      "required": ["issues", "release", "nets", "routes", "segment_load", "double_crimps", "cut_list", "prebuilt_wires", "cut_summary", "segments", "coverings", "cables", "cut_cables", "bom", "test_table", "isolation", "ends", "plugs", "labels", "system", "calculations", "build", "missing_for_quote"],
+      "additionalProperties": false,
+      "properties": {
+        "issues": {"type": "array", "items": {"$ref": "#/$defs/Issue"}, "description": "every problem there is now: errors in the design, warnings, and what the rules found. The list is in the order of the checks, not of importance. A finding that a person has confirmed is not here but in release.confirmed"},
+        "release": {"$ref": "#/$defs/Release", "description": "whether the harness may be made, and what is still to be done before"},
+        "nets": {"type": "array", "items": {"$ref": "#/$defs/Net"}, "description": "what is electrically joined, a group of pins each"},
+        "routes": {"type": "object", "additionalProperties": {"type": ["array", "null"], "items": {"type": "string"}}, "description": "by wire id: the ids of the segments the wire runs through, in order from its `from` end; null where no path joins its two ends"},
+        "segment_load": {"type": "object", "additionalProperties": {"type": "array", "items": {"type": "string"}}, "description": "by segment id: the ids of the wires that run through it"},
+        "double_crimps": {"type": "object", "additionalProperties": {"type": "array", "items": {"type": "string"}}, "description": "by pin (\"J1.2\"), only for pins that hold more than one conductor: the ids of the wires in it, and shields as \"W1.s\""},
+        "cut_list": {"type": "array", "items": {"$ref": "#/$defs/CutRow"}, "description": "one row for each wire: how long it is and where it goes. Also the wires that come inside a finished cable (class \"inside\"), which are not cut"},
+        "prebuilt_wires": {"type": "array", "items": {"type": "string"}, "description": "the ids of the wires inside a finished cable assembly: nothing of them is cut, stripped or crimped"},
+        "cut_summary": {"type": "array", "items": {"$ref": "#/$defs/CutSummaryRow"}, "description": "the loose wire to cut, added up by size, colour and part number"},
+        "segments": {"type": "object", "additionalProperties": {"$ref": "#/$defs/SegmentInfo"}, "description": "by segment id: how thick the bundle is and how tightly it may be bent"},
+        "coverings": {"type": "array", "items": {"$ref": "#/$defs/CoveringRow"}, "description": "how much of each sleeve, braid or heat-shrink is needed"},
+        "cables": {"type": "array", "items": {"$ref": "#/$defs/CableRow"}, "description": "one row for each cable that has wires"},
+        "cut_cables": {"type": "array", "items": {"$ref": "#/$defs/CableRow"}, "description": "those rows of `cables` that are cut here: cables the design describes, not one inside a finished assembly"},
+        "bom": {"type": "array", "items": {"$ref": "#/$defs/BomRow"}, "description": "the bill of materials"},
+        "test_table": {"type": "array", "items": {"$ref": "#/$defs/TestRow"}, "description": "what to check with a continuity tester: `continuity` from the first pin of each net to each of its others, `open` for each pin with no wire"},
+        "isolation": {"type": "array", "items": {"$ref": "#/$defs/TestRow"}, "description": "one `isolated` row for each net of several pins: its first pin must be joined to no pin of another net"},
+        "ends": {"type": "array", "items": {"$ref": "#/$defs/EndRow"}, "description": "one row for each wire end made here: what to do to it"},
+        "plugs": {"type": "array", "items": {"$ref": "#/$defs/PlugRow"}, "description": "one row for each empty cavity to close with a plug, where the connector model names one"},
+        "labels": {"type": "array", "items": {"$ref": "#/$defs/LabelRow"}, "description": "the labels to print and where each goes"},
+        "system": {"$ref": "#/$defs/SystemGraph", "description": "boards, connectors and wires as one graph"},
+        "calculations": {"$ref": "#/$defs/Calculations", "description": "voltage drop, mass, bundle diameters and bend radii"},
+        "build": {"$ref": "#/$defs/Build", "description": "how far building is, as the status of each segment says"},
+        "missing_for_quote": {"type": "array", "items": {"$ref": "#/$defs/MissingForQuote"}, "description": "what a harness maker needs for a quote and the design does not say. It stops nothing: whether the design may be made is `release` alone"}
+      }
+    },
+    "Issue": {
+      "description": "A problem. An issue with a `severity` was found by one of the rules a design is judged by: it says exactly what was found, and a person may confirm it where the severity is \"review\".",
+      "type": "object",
+      "required": ["level", "code", "where", "message", "blocks"],
+      "additionalProperties": false,
+      "properties": {
+        "level": {"type": "string", "enum": ["error", "warning"], "description": "an error keeps what it touches from being worked out, or is a finding that blocks; a warning does not"},
+        "code": {"type": "string", "description": "what kind of problem it is, a stable id such as \"no-route\". For what a rule found it is the rule. docs/format-v2.md explains them"},
+        "where": {"type": "string", "description": "the id of what it is about: a wire (\"W1\"), a pin (\"J1.2\"), a connector, a segment, a cable, or a place in the file (\"parts[0]\"); \"\" where there is no one place"},
+        "message": {"type": "string", "description": "the problem in a sentence for a person, mostly with what to do about it"},
+        "cause": {"type": "string", "description": "a key that all problems which come of one lack share, such as \"wire-size:W1\" (what is missing, and of what): give it once and all of them go. Not there where the engine cannot say what is missing"},
+        "needs": {"type": "array", "items": {"$ref": "#/$defs/Need"}, "description": "what a person has to give for it to be settled, field by field. There where `cause` is"},
+        "blocks": {"type": "boolean", "description": "whether it keeps the design from being made: an error, or a finding that is not confirmed"},
+        "rule": {"type": "string", "description": "the rule that found it. They cannot be confirmed (block): power-conflict, nc-wired, supply-to-ground, supply-conflict, over-voltage, under-voltage, drive-conflict, pair-polarity, finished-short, bend-radius, dnp-wired. A person may confirm (review): net-mismatch, signal-conflict, no-length, incomplete-wire, domain-mismatch, declared-vs-board, no-pull-up, pull-up-conflict, logic-high, logic-low, finished-length, incomplete-finished, terminal-choice, terminal-misfit, terminal-not-listed, terminal-conflict, bend-estimate, dnp-conflict, pin-type-changed, mating-unverified, unbound-pin. For a confirmation that no longer holds (code \"confirmation-void\") it is the rule as that names it"},
+        "severity": {"type": "string", "enum": ["block", "review"], "description": "\"block\": only a change of the design clears it. \"review\": a person may confirm it with a reason, which an AI must not do"},
+        "wires": {"type": "array", "items": {"type": "string"}, "description": "the ids of the wires it is about; may be empty"},
+        "refs": {"type": "array", "items": {"type": "string"}, "description": "the ids of everything it is about: wires, pins, connectors, segments"},
+        "endpoints": {"type": "array", "items": {"$ref": "#/$defs/Endpoint"}, "description": "for a finding about pins: those pins, on the board where a board is known"},
+        "evidence": {"type": "array", "items": {"$ref": "#/$defs/Evidence"}, "description": "what each pin, name or part is given as, and where that came from. In the order of the message"},
+        "fingerprint": {"type": "string", "description": "an id of exactly what was found, 16 hex digits. A confirmation names it, and is void once the checks find something else"},
+        "net": {"type": ["string", "null"], "description": "the name of the net it is about, null for a pin on no net"},
+        "nets": {"type": "array", "items": {"type": "string"}, "description": "where a board carries the net on: every net of the harness on the way, the first being `net`"},
+        "path": {"$ref": "#/$defs/FindingPath", "description": "for a finding about two pins: the way between them"}
+      }
+    },
+    "Need": {
+      "description": "One thing a person has to give.",
+      "type": "object",
+      "required": ["kind", "id", "field"],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {"type": "string", "description": "what the item is: its section of the design's file in the singular (\"wire\", \"segment\", \"finished_cable\"), \"pin\" for what is declared of a pin, or \"design\" for the top of the file"},
+        "id": {"type": "string", "description": "its id; its place (\"parts[0]\") where it has none, \"\" where the id is what is missing"},
+        "field": {"type": "string", "description": "the field of it that is to be given, or given otherwise, such as \"awg\", \"color\" or \"length_mm\""}
+      }
+    },
+    "Endpoint": {
+      "description": "A pin a finding is about.",
+      "type": "object",
+      "required": ["at", "device", "interface", "ref", "pin", "wires"],
+      "additionalProperties": false,
+      "properties": {
+        "at": {"type": "string", "description": "the pin of the harness, \"fc-J1.1\""},
+        "device": {"type": ["string", "null"], "description": "the id of the board it plugs into, null for none"},
+        "interface": {"type": ["string", "null"], "description": "the id of the board connector it plugs into, null for none"},
+        "ref": {"type": "string", "description": "the connector as its board calls it (\"J1\"), else the id of the harness connector"},
+        "pin": {"type": "string", "description": "the pin as its board calls it, else the cavity"},
+        "wires": {"type": "array", "items": {"type": "string"}, "description": "the ids of the wires on it"}
+      }
+    },
+    "Evidence": {
+      "description": "What one thing in a finding is given as, and by whom. `basis` says which kind of record it is, and so which of the other keys it has.",
+      "type": "object",
+      "required": ["basis"],
+      "additionalProperties": false,
+      "properties": {
+        "basis": {"type": "string", "enum": ["board", "connector", "unbound", "declared", "signal", "none", "segment", "wires", "fitting", "pin", "mating", "bend", "terminal", "finished cable"], "description": "\"board\": what the board's file says of a pin. \"connector\": what the connector model calls a pin. \"unbound\": pins that no board pin is bound to. \"declared\": what a person declared of a pin; \"none\": a pin of which nothing is declared. \"signal\": the signal of a wire. \"segment\": a run with no length. \"wires\": wires that lack something. \"fitting\": whether the board fits a connector. \"pin\": a board pin that a revised board changed. \"mating\": a housing and the board connector it is on. \"bend\": a segment and its bend. \"terminal\": crimp terminals. \"finished cable\": a cable bought ready-made"},
+        "at": {"type": "string", "description": "the pin, \"fc-J1.1\""},
+        "connector": {"type": "string", "description": "the id of the harness connector"},
+        "device": {"type": ["string", "null"], "description": "the id of the board, null for a pin on none"},
+        "interface": {"type": ["string", "null"], "description": "the id of the board connector, null for a pin on none"},
+        "ref": {"type": "string", "description": "the connector as its board calls it"},
+        "pin": {"type": "string", "description": "the pin as its board or its housing calls it"},
+        "wire": {"type": "string", "description": "signal: the id of the wire"},
+        "name": {"type": "string", "description": "the name the pin or wire is given, without the sheet path; \"\" where it has none"},
+        "net": {"type": "string", "description": "the same name as written, with the sheet path; \"\" where it has none"},
+        "nets": {"type": "array", "items": {"type": "string"}, "description": "board: the nets the board's files give the pin, where they disagree"},
+        "role": {"type": ["string", "null"], "description": "what the pin is. Read from a name: ground, supply, other or unknown. Declared: supply-out, supply-in, ground, output, input, bidirectional, passive or nc; null where nothing is declared"},
+        "volts": {"type": ["number", "array", "null"], "items": {"type": "number"}, "description": "in V. A number where a name gives one (3.3 for +3V3); [lowest, highest] where a person declared it; null where it is not known"},
+        "why": {"type": "string", "description": "why the name is read so, or why the housing is not known to mate"},
+        "type": {"type": "string", "description": "the pin type the board's program gives it, such as \"power_in\"; \"\" for none"},
+        "function": {"type": "string", "description": "pin: what the pin does, as the board now says"},
+        "was": {"type": "object", "additionalProperties": {"type": "string"}, "description": "pin: what `function` or `type` was before the board was revised"},
+        "file": {"type": "string", "description": "the file the board was read from, \"\" where that is not recorded"},
+        "version": {"type": "string", "description": "the version of that file, \"\" where that is not recorded"},
+        "domain": {"type": ["string", "null"], "description": "declared: the supply domain, such as \"3V3\""},
+        "drive": {"type": ["string", "null"], "description": "declared: push-pull, open-drain or tri-state"},
+        "pair": {"type": ["string", "null"], "description": "declared: the differential pair the pin is half of"},
+        "polarity": {"type": ["string", "null"], "description": "declared: which half of the pair, \"P\" or \"N\""},
+        "pull_up": {"$ref": "#/$defs/PullUp", "description": "declared: the pull-up the board has on the net at this pin"},
+        "voh": {"type": "number", "description": "declared: the lowest level it drives as a high, in V"},
+        "vol": {"type": "number", "description": "declared: the highest level it drives as a low, in V"},
+        "vih": {"type": "number", "description": "declared: the level it reads as a high from, in V"},
+        "vil": {"type": "number", "description": "declared: the level it reads as a low up to, in V"},
+        "segment": {"type": "string", "description": "segment, bend: the id of the segment"},
+        "between": {"type": "array", "items": {"type": "string"}, "description": "segment: the two nodes it runs between"},
+        "missing": {"type": "array", "items": {"type": "string", "enum": ["gauge", "colour"]}, "description": "wires: what they lack"},
+        "dnp": {"type": ["object", "boolean", "null"], "additionalProperties": {"type": "boolean"}, "description": "fitting: whether the board leaves the connector out (DNP, do not populate), by the format of the file that says so: {\"kicad-pcb\": true}. True or false alone where a person wrote it"},
+        "housing": {"type": ["string", "object"], "additionalProperties": true, "description": "mating: the connector model as the design has it, {id, model, maker, part, mates, pincount}. terminal: the housing by its part number or name"},
+        "part": {"type": "string", "description": "mating: the part number of the board connector. finished cable: that of the cable. \"\" where it is not given"},
+        "footprint": {"type": "string", "description": "mating: the footprint of the board connector, \"\" where it is not recorded"},
+        "pins": {"type": ["integer", "array"], "items": {"type": "string"}, "description": "mating: how many pins the board connector has. unbound, terminal: the pins it is about"},
+        "terminal": {"type": "string", "description": "terminal: the part number of the one the lists have"},
+        "bend_radius_mm": {"type": "number", "description": "bend: the radius it is installed at, in mm"},
+        "min_bend_mm": {"type": "number", "description": "bend: the least radius allowed, in mm"},
+        "from": {"type": "string", "description": "bend: who gives that least radius, or \"estimate\""},
+        "id": {"type": "string", "description": "finished cable: its id"},
+        "ends": {"type": "array", "items": {"type": "string"}, "description": "finished cable: the connectors and nodes it ends at"},
+        "length_mm": {"type": ["number", "null"], "description": "finished cable: the length it is ordered in, in mm; null where the design does not say"},
+        "run_mm": {"type": ["number", "null"], "description": "finished cable: the length of its run in the harness, in mm; null where that is not known"}
+      }
+    },
+    "PullUp": {
+      "description": "A pull-up a person declared at a pin.",
+      "type": "object",
+      "required": ["volts", "domain"],
+      "additionalProperties": false,
+      "properties": {
+        "volts": {"type": ["array", "null"], "items": {"type": "number"}, "description": "[lowest, highest] of what it pulls up to, in V; null where that is not given"},
+        "domain": {"type": ["string", "null"], "description": "the supply domain it pulls up to, null where that is not given"}
+      }
+    },
+    "FindingPath": {
+      "description": "The way between two pins, through wires, splices, mated pins and boards.",
+      "type": "object",
+      "required": ["from", "to", "nodes", "wires"],
+      "additionalProperties": false,
+      "properties": {
+        "from": {"type": "string", "description": "the pin it starts at"},
+        "to": {"type": "string", "description": "the pin it ends at"},
+        "nodes": {"type": "array", "items": {"type": "string"}, "description": "the pins and splices on the way, both ends included"},
+        "wires": {"type": "array", "items": {"type": "string"}, "description": "the ids of the wires on the way, in order"},
+        "mates": {"type": "array", "items": {"type": "string"}, "description": "the pairs of pins mated with no wire between them, \"P.1=S.2\""},
+        "boards": {"type": "array", "items": {"$ref": "#/$defs/BoardPassed"}, "description": "the boards it goes through by their own copper"}
+      }
+    },
+    "BoardPassed": {
+      "description": "A board a way goes through.",
+      "type": "object",
+      "required": ["device", "net", "from", "to"],
+      "additionalProperties": false,
+      "properties": {
+        "device": {"type": "string", "description": "the id of the board"},
+        "net": {"type": "string", "description": "the net of the board that carries it"},
+        "from": {"type": "string", "description": "the pin of the harness it goes in by"},
+        "to": {"type": "string", "description": "the pin of the harness it comes out by"}
+      }
+    },
+    "Release": {
+      "description": "Whether the harness may be made, and where the design stands on the way to a release: draft, checked, reviewed, released.",
+      "type": "object",
+      "required": ["formal", "faults", "blocking", "review", "confirmed", "void", "summary", "message", "state", "next", "needs", "fingerprint", "rules", "reviewed", "revision", "parent"],
+      "additionalProperties": false,
+      "properties": {
+        "formal": {"type": "boolean", "description": "true when it may be made: no error, nothing blocking and nothing left to confirm. Until then its drawing and its tables are marked as a draft, and it cannot be released"},
+        "faults": {"type": "integer", "description": "how many errors the design itself has, not counting what the rules found"},
+        "blocking": {"type": "array", "items": {"$ref": "#/$defs/Finding"}, "description": "findings that only a change of the design clears"},
+        "review": {"type": "array", "items": {"$ref": "#/$defs/Finding"}, "description": "findings that wait for a person to confirm them, or for a change that clears them"},
+        "confirmed": {"type": "array", "items": {"$ref": "#/$defs/Finding"}, "description": "findings a person has confirmed, each with who and why"},
+        "void": {"type": "array", "items": {"$ref": "#/$defs/VoidConfirmation"}, "description": "confirmations in the design that no longer hold, as the checks do not find what was confirmed"},
+        "summary": {"type": "string", "description": "what is left in a few words, \"2 to fix, 1 to confirm\"; \"\" when it may be made"},
+        "message": {"type": "string", "description": "the same as a sentence for a person, \"\" when it may be made"},
+        "state": {"type": "string", "enum": ["draft", "checked", "reviewed"], "description": "\"draft\": something stands in the way. \"checked\": nothing does. \"reviewed\": and a person has reviewed exactly this. A release itself is kept beside the design, not in it"},
+        "next": {"type": "string", "enum": ["checked", "reviewed", "released"], "description": "the state after this one"},
+        "needs": {"type": "array", "items": {"type": "string"}, "description": "what it takes to get there, a sentence each; empty when nothing is in the way"},
+        "fingerprint": {"type": "string", "description": "an id of everything in the design that decides what is made. Moving a part on the canvas does not change it"},
+        "rules": {"type": "string", "description": "an id of the rules the design was checked by. It changes with the version of Kabelschau"},
+        "reviewed": {"anyOf": [{"$ref": "#/$defs/Reviewed"}, {"type": "null"}], "description": "the review the design has, null for none"},
+        "revision": {"type": "string", "description": "the revision in its title block, \"\" for none"},
+        "parent": {"anyOf": [{"$ref": "#/$defs/Parent"}, {"type": "null"}], "description": "the release this design is a new revision of, null for none"}
+      }
+    },
+    "Finding": {
+      "description": "What a rule found, as the release lists it. The same finding is in `issues` with its evidence, unless it is confirmed.",
+      "type": "object",
+      "required": ["rule", "severity", "where", "wires", "message", "fingerprint"],
+      "additionalProperties": false,
+      "properties": {
+        "rule": {"type": "string", "description": "the rule, as in Issue.rule"},
+        "severity": {"type": "string", "enum": ["block", "review"], "description": "as in Issue.severity"},
+        "where": {"type": "string", "description": "the id of the first wire, pin or part it is about"},
+        "wires": {"type": "array", "items": {"type": "string"}, "description": "the ids of the wires it is about; may be empty"},
+        "message": {"type": "string", "description": "the finding in a sentence for a person"},
+        "fingerprint": {"type": "string", "description": "an id of exactly what was found, 16 hex digits"},
+        "confirmed": {"$ref": "#/$defs/Confirmed", "description": "who confirmed it; only in release.confirmed"}
+      }
+    },
+    "Confirmed": {
+      "description": "A person's word that a finding is right as it is.",
+      "type": "object",
+      "required": ["by", "why", "date"],
+      "additionalProperties": false,
+      "properties": {
+        "by": {"type": "string", "description": "who confirmed it"},
+        "why": {"type": "string", "description": "their reason"},
+        "date": {"type": "string", "description": "when, as they gave it (2026-12-23); \"\" where it is not given"}
+      }
+    },
+    "VoidConfirmation": {
+      "description": "A confirmation that no longer holds.",
+      "type": "object",
+      "required": ["index", "rule", "wires", "fingerprint", "by", "why", "date", "reason"],
+      "additionalProperties": false,
+      "properties": {
+        "index": {"type": "integer", "description": "its place in the design's `confirmations`, from 0"},
+        "rule": {"type": "string", "description": "the rule it was for, as written"},
+        "wires": {"type": "array", "items": {"type": "string"}, "description": "the wires it named"},
+        "fingerprint": {"type": "string", "description": "the fingerprint it named"},
+        "by": {"type": "string", "description": "who confirmed it"},
+        "why": {"type": "string", "description": "their reason"},
+        "date": {"type": "string", "description": "when, \"\" where it is not given"},
+        "reason": {"type": "string", "description": "why it no longer holds"}
+      }
+    },
+    "Reviewed": {
+      "description": "A person's review of the design, and whether it still holds.",
+      "type": "object",
+      "required": ["by", "why", "date", "fingerprint", "rules", "exceptions", "state", "reason"],
+      "additionalProperties": false,
+      "properties": {
+        "by": {"type": "string", "description": "who reviewed it"},
+        "why": {"type": "string", "description": "why it is right"},
+        "date": {"type": "string", "description": "when, \"\" where it is not given"},
+        "fingerprint": {"type": "string", "description": "of what it was a review (compare release.fingerprint)"},
+        "rules": {"type": "string", "description": "by which rules it was checked then (compare release.rules)"},
+        "exceptions": {"type": "array", "items": {"type": "object", "additionalProperties": true}, "description": "the findings confirmed then, as the design's file has them: {rule, wires, fingerprint, by, why, date}. Not checked: a key may be missing"},
+        "state": {"type": "string", "enum": ["holds", "void", "bad"], "description": "\"void\": the design, the rules or the confirmations changed since. \"bad\": it does not say who, why or of what, and is ignored"},
+        "reason": {"type": "string", "description": "why it does not hold, \"\" where it does"}
+      }
+    },
+    "Parent": {
+      "description": "The release a design was made from.",
+      "type": "object",
+      "required": ["name", "revision", "source_sha256", "package_sha256"],
+      "additionalProperties": false,
+      "properties": {
+        "name": {"type": "string", "description": "the name of that design, \"\" where it is not given"},
+        "revision": {"type": "string", "description": "its revision"},
+        "source_sha256": {"type": "string", "description": "SHA-256 of its source file, \"\" where it is not given"},
+        "package_sha256": {"type": "string", "description": "SHA-256 of its package, \"\" where it is not given"}
+      }
+    },
+    "Net": {
+      "description": "Pins, splices and loose ends that wires and mated pins join.",
+      "type": "object",
+      "required": ["name", "pins", "splices", "loose", "wires", "signals", "shields"],
+      "additionalProperties": false,
+      "properties": {
+        "name": {"type": "string", "description": "the signal its wires name where they agree on one, else \"net-3\"; a second net of the same signal is \"GND#2\""},
+        "pins": {"type": "array", "items": {"type": "string"}, "description": "its pins, \"J1.2\""},
+        "splices": {"type": "array", "items": {"type": "string"}, "description": "the ids of its splices"},
+        "loose": {"type": "array", "items": {"type": "string"}, "description": "the ids of the loose ends in it: wire ends that go to no pin"},
+        "wires": {"type": "array", "items": {"type": "string"}, "description": "the ids of its wires"},
+        "signals": {"type": "array", "items": {"type": "string"}, "description": "the signals its wires name, each once"},
+        "shields": {"type": "array", "items": {"type": "string"}, "description": "the ids of the cables whose shield is terminated in this net at one end only"}
+      }
+    },
+    "CutRow": {
+      "description": "A wire: how long it is and where it goes.",
+      "type": "object",
+      "required": ["wire", "signal", "color", "awg", "mm2", "gauge", "cable", "from", "to", "length_mm", "cut_mm", "route", "from_terminal", "to_terminal", "class"],
+      "additionalProperties": false,
+      "properties": {
+        "wire": {"type": "string", "description": "its id"},
+        "signal": {"type": "string", "description": "the signal the design names for the wire, \"\" for none"},
+        "color": {"type": "string", "description": "insulation colour as the design writes it: a code (RD), two for a stripe (RD/WH) or a hex colour; \"\" where none is given"},
+        "awg": {"type": ["number", "null"], "description": "conductor size as an AWG number, null where the design gives none"},
+        "mm2": {"type": ["number", "null"], "description": "conductor cross-section in mm² (square millimetres), null where the design gives none"},
+        "gauge": {"type": "string", "description": "the size as text, \"AWG 24\" or \"0.5 mm²\"; \"\" where neither is given"},
+        "cable": {"type": "string", "description": "the id of the cable it is a core of, \"\" for none"},
+        "from": {"type": "string", "description": "the pin (\"J1.2\"), splice or loose end it starts at"},
+        "to": {"type": "string", "description": "the one it ends at"},
+        "length_mm": {"type": ["number", "null"], "description": "length of its route in mm; null where it has no route or a segment on the way has no length"},
+        "cut_mm": {"type": ["number", "null"], "description": "length to cut it to, in mm, with the allowance of the design and its own extra; null where the route has no known length"},
+        "route": {"type": "string", "description": "the segments it runs through, \"S1 > S3\"; \"\" where it has no route"},
+        "from_terminal": {"type": "string", "description": "part number of the terminal crimped to its `from` end, \"\" for none"},
+        "to_terminal": {"type": "string", "description": "part number of the terminal crimped to its `to` end, \"\" for none"},
+        "class": {"type": "string", "enum": ["inside", "core", "loose"], "description": "\"inside\" a finished cable (not cut), a \"core\" of a cable that is cut whole, or \"loose\": cut on its own"}
+      }
+    },
+    "CutSummaryRow": {
+      "description": "Loose wire of one kind.",
+      "type": "object",
+      "required": ["awg", "mm2", "gauge", "color", "maker", "part", "wires", "total_mm", "unknown"],
+      "additionalProperties": false,
+      "properties": {
+        "awg": {"type": ["number", "null"], "description": "conductor size as an AWG number, null where the design gives none"},
+        "mm2": {"type": ["number", "null"], "description": "conductor cross-section in mm² (square millimetres), null where the design gives none"},
+        "gauge": {"type": "string", "description": "the size as text, \"AWG 24\" or \"0.5 mm²\"; \"\" where neither is given"},
+        "color": {"type": "string", "description": "insulation colour as the design writes it: a code (RD), two for a stripe (RD/WH) or a hex colour; \"\" where none is given"},
+        "maker": {"type": "string", "description": "its maker, \"\" where it is not given"},
+        "part": {"type": "string", "description": "its part number, \"\" where it is not given"},
+        "wires": {"type": "integer", "description": "how many wires are cut from it"},
+        "total_mm": {"type": "number", "description": "their cut lengths together, in mm"},
+        "unknown": {"type": "integer", "description": "how many of them have no known length and are not in the total"}
+      }
+    },
+    "SegmentInfo": {
+      "description": "The bundle in a segment. calculations.bundles says where each value came from.",
+      "type": "object",
+      "required": ["wires", "diameter_mm", "min_bend_mm"],
+      "additionalProperties": false,
+      "properties": {
+        "wires": {"type": "integer", "description": "how many wires run through it"},
+        "diameter_mm": {"type": "number", "description": "outside diameter in mm, estimated from the wires where it is not given; 0 for an empty segment"},
+        "min_bend_mm": {"type": "number", "description": "least bend radius in mm, 0 for an empty segment"}
+      }
+    },
+    "CoveringRow": {
+      "description": "A sleeve, braid or heat-shrink.",
+      "type": "object",
+      "required": ["covering", "maker", "part", "segments", "total_mm", "unknown"],
+      "additionalProperties": false,
+      "properties": {
+        "covering": {"type": "string", "description": "what it is called, or its part number"},
+        "maker": {"type": "string", "description": "its maker, \"\" where it is not given"},
+        "part": {"type": "string", "description": "its part number, \"\" where it is not given"},
+        "segments": {"type": "array", "items": {"type": "string"}, "description": "the ids of the segments it covers"},
+        "total_mm": {"type": "number", "description": "their lengths together, in mm"},
+        "unknown": {"type": "integer", "description": "how many of them have no length and are not in the total"}
+      }
+    },
+    "CableRow": {
+      "description": "A cable that has wires. It is cut once, to its longest wire.",
+      "type": "object",
+      "required": ["cable", "type", "shield", "twisted", "wires", "length_mm", "cut_mm"],
+      "additionalProperties": false,
+      "properties": {
+        "cable": {"type": "string", "description": "its id"},
+        "type": {"type": "string", "description": "what it is, as the design says (\"2-core 28 AWG, shielded\"); \"\" where it does not"},
+        "shield": {"type": "boolean", "description": "whether it has a shield"},
+        "twisted": {"type": "boolean", "description": "whether its cores are twisted"},
+        "wires": {"type": "array", "items": {"type": "string"}, "description": "the ids of its wires"},
+        "length_mm": {"type": ["number", "null"], "description": "length of its run in mm, null where that is not known"},
+        "cut_mm": {"type": ["number", "null"], "description": "length to cut it to in mm, allowance included; null where the run has no known length"}
+      }
+    },
+    "BomRow": {
+      "description": "A line of the bill of materials.",
+      "type": "object",
+      "required": ["find", "kind", "item", "maker", "part", "qty", "unit", "note", "refs", "finished", "length_mm", "unknown", "missing"],
+      "additionalProperties": false,
+      "properties": {
+        "find": {"type": "integer", "description": "its number, from 1, as the balloons of the drawing name it"},
+        "kind": {"type": "string", "enum": ["connector", "cavity plug", "terminal", "seal", "cable", "wire", "covering", "splice", "label", "part"], "description": "what it is; \"part\" is an extra item the design lists itself"},
+        "item": {"type": "string", "description": "its name"},
+        "maker": {"type": "string", "description": "\"\" where it is not given"},
+        "part": {"type": "string", "description": "the part number to order by, \"\" where it is not given"},
+        "qty": {"type": "number", "description": "how much, in `unit`"},
+        "unit": {"type": "string", "description": "\"pcs\" (pieces), \"mm\" for what is bought by length, or what the design says for an extra item"},
+        "note": {"type": "string", "description": "what else is to be known of it, \"\" for nothing"},
+        "refs": {"type": "array", "items": {"type": "string"}, "description": "where it is used: ids of connectors, pins, wires, cables, segments, splices or labels"},
+        "finished": {"type": "boolean", "description": "a cable assembly bought ready-made"},
+        "length_mm": {"type": ["number", "null"], "description": "of a finished cable: the length it is ordered in, in mm; null where that is not given, and for everything else"},
+        "unknown": {"type": "integer", "description": "how many of `refs` have no known length and are not in `qty`"},
+        "missing": {"type": "array", "items": {"type": "string", "enum": ["part", "length"]}, "description": "what is still to be given before it can be ordered"}
+      }
+    },
+    "TestRow": {
+      "description": "One check with a continuity tester.",
+      "type": "object",
+      "required": ["net", "from", "to", "expect", "probe"],
+      "additionalProperties": false,
+      "properties": {
+        "net": {"type": "string", "description": "the net it tests, \"\" for an empty cavity"},
+        "from": {"type": "string", "description": "the pin or loose end to test from"},
+        "to": {"type": "string", "description": "the one to test to; \"\" for every pin that is not on the net"},
+        "expect": {"type": "string", "enum": ["continuity", "open", "isolated"], "description": "\"continuity\": the two are joined. \"open\": `from` is joined to nothing. \"isolated\": `from` is joined to no pin of another net"},
+        "probe": {"type": "string", "description": "how a loose end is reached, as it has no pin for the tester; \"\" where both ends are pins"}
+      }
+    },
+    "EndRow": {
+      "description": "One end of a wire, or of a shield, and what to do to it.",
+      "type": "object",
+      "required": ["wire", "end", "at", "signal", "color", "awg", "mm2", "gauge", "terminal", "seal", "strip_mm", "shared", "kind", "finish", "goes_to"],
+      "additionalProperties": false,
+      "properties": {
+        "wire": {"type": "string", "description": "the id of the wire; a shield terminated at one end only is \"W1.s\""},
+        "end": {"type": "string", "enum": ["from", "to", "shield"], "description": "which end of the wire it is"},
+        "at": {"type": "string", "description": "the pin (\"J1.2\"), splice or loose end it goes to"},
+        "signal": {"type": "string", "description": "the signal the design names for the wire, \"\" for none"},
+        "color": {"type": "string", "description": "insulation colour as the design writes it: a code (RD), two for a stripe (RD/WH) or a hex colour; \"\" where none is given"},
+        "awg": {"type": ["number", "null"], "description": "conductor size as an AWG number, null where the design gives none"},
+        "mm2": {"type": ["number", "null"], "description": "conductor cross-section in mm² (square millimetres), null where the design gives none"},
+        "gauge": {"type": "string", "description": "the size as text, \"AWG 24\" or \"0.5 mm²\"; \"\" where neither is given"},
+        "terminal": {"type": "string", "description": "part number of the terminal to crimp on, \"\" for none"},
+        "seal": {"type": "string", "description": "part number of the wire seal, \"\" for none"},
+        "strip_mm": {"type": ["number", "null"], "description": "how much insulation to strip, in mm; null where that is not given"},
+        "shared": {"type": "string", "description": "the other wires crimped into the same terminal, \"W2, W3\"; \"\" for none"},
+        "kind": {"type": "string", "enum": ["pin", "splice", "loose"], "description": "what `at` is"},
+        "finish": {"type": "string", "description": "of a loose end: how it is left (tinned, soldered, ...), \"not given\" where the design does not say; \"\" for a pin or splice"},
+        "goes_to": {"type": "string", "description": "of a loose end: what it is joined to outside the harness, \"\" where that is not said"}
+      }
+    },
+    "PlugRow": {
+      "description": "An empty cavity to close.",
+      "type": "object",
+      "required": ["end", "at", "plug", "maker"],
+      "additionalProperties": false,
+      "properties": {
+        "end": {"type": "string", "enum": ["plug"], "description": "always \"plug\", so that the rows can stand in one table with `ends`"},
+        "at": {"type": "string", "description": "the cavity, \"J1.4\""},
+        "plug": {"type": "string", "description": "part number of the plug"},
+        "maker": {"type": "string", "description": "its maker, \"\" where it is not given"}
+      }
+    },
+    "LabelRow": {
+      "description": "A label to print.",
+      "type": "object",
+      "required": ["label", "text", "kind", "where", "at_mm", "run_mm", "part", "maker"],
+      "additionalProperties": false,
+      "properties": {
+        "label": {"type": "string", "description": "its id"},
+        "text": {"type": "string", "description": "what is printed on it, filled in"},
+        "kind": {"type": "string", "enum": ["flag", "sleeve", "wrap"], "description": "how it is fixed"},
+        "where": {"type": "string", "description": "the segment it is on (\"S1\"), or the wire end (\"W1.from\")"},
+        "at_mm": {"type": ["number", "null"], "description": "how far along, in mm: from the first end of the segment, or from its end of the wire; null where the design does not give it and the length is not known"},
+        "run_mm": {"type": ["number", "null"], "description": "length of that segment or wire in mm, null where it is not known"},
+        "part": {"type": "string", "description": "part number of the label, \"\" where it is not given"},
+        "maker": {"type": "string", "description": "its maker, \"\" where it is not given"}
+      }
+    },
+    "MissingForQuote": {
+      "description": "Something a harness maker will ask for.",
+      "type": "object",
+      "required": ["need", "code", "where", "message", "confirmed"],
+      "additionalProperties": false,
+      "properties": {
+        "need": {"type": "string", "enum": ["length", "gauge", "colour", "insulation diameter", "part number", "terminal", "quantity", "tolerance", "workmanship", "revision", "wire"], "description": "what is missing; \"wire\" is a wire left out of every list because of an error"},
+        "code": {"type": "string", "description": "a stable id of why it is asked, such as \"no-part-number\""},
+        "where": {"type": "array", "items": {"type": "string"}, "description": "the ids of what it is about, empty for the design as a whole"},
+        "message": {"type": "string", "description": "the same in a sentence for a person"},
+        "confirmed": {"type": "string", "description": "who settled it otherwise and how, \"A. Tester: cut to fit\"; \"\" where nobody did"}
+      }
+    },
+    "SystemGraph": {
+      "description": "Boards, harness connectors and wires as one graph, worked out from the design. Two pins are on one net only where wires, splices or mated pins join them, never because their boards use one name.",
+      "type": "object",
+      "required": ["devices", "connectors", "nodes", "edges", "copper", "nets", "tests", "links", "networks", "issues"],
+      "additionalProperties": false,
+      "properties": {
+        "devices": {"type": "array", "items": {"$ref": "#/$defs/SystemDevice"}, "description": "the boards"},
+        "connectors": {"type": "array", "items": {"$ref": "#/$defs/SystemConnector"}, "description": "every harness connector"},
+        "nodes": {"type": "array", "items": {"$ref": "#/$defs/SystemNode"}, "description": "each pin that is wired, mated or meets a board pin, each splice and each loose end"},
+        "edges": {"type": "array", "items": {"$ref": "#/$defs/SystemEdge"}, "description": "each wire, and each pair of pins mated with no wire"},
+        "copper": {"type": "array", "items": {"$ref": "#/$defs/SystemCopper"}, "description": "pins of the harness that one net of one board joins. Not part of the harness: nets, links and tests here do not follow it"},
+        "nets": {"type": "array", "items": {"$ref": "#/$defs/SystemNet"}, "description": "the nets of the report, with the boards they reach"},
+        "tests": {"type": "array", "items": {"$ref": "#/$defs/SystemTest"}, "description": "the rows of test_table, each with the wires it proves"},
+        "links": {"type": "array", "items": {"$ref": "#/$defs/SystemLink"}, "description": "which two boards or connectors are joined directly, and by what"},
+        "networks": {"type": "array", "items": {"$ref": "#/$defs/SystemNetwork"}, "description": "the named networks the segments belong to: what a split makes projects of"},
+        "issues": {"type": "array", "items": {"$ref": "#/$defs/SystemIssue"}, "description": "what the graph leaves out because of errors in the design"}
+      }
+    },
+    "SystemDevice": {
+      "description": "A board.",
+      "type": "object",
+      "required": ["id", "name", "board", "instances", "interfaces", "connectors"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {"type": "string", "description": "its id"},
+        "name": {"type": "string", "description": "its name"},
+        "board": {"type": "string", "description": "the files its design was read from, \"fc.kicad_pcb + fc.net\"; \"\" where that is not recorded"},
+        "instances": {"type": "array", "items": {"type": "string"}, "description": "the ids of all boards of that same design, itself included"},
+        "interfaces": {"type": "array", "items": {"$ref": "#/$defs/SystemInterface"}, "description": "its connectors"},
+        "connectors": {"type": "array", "items": {"type": "string"}, "description": "the ids of the harness connectors on it"}
+      }
+    },
+    "SystemInterface": {
+      "description": "A connector of a board.",
+      "type": "object",
+      "required": ["id", "ref", "connector", "pins"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {"type": "string", "description": "its id"},
+        "ref": {"type": "string", "description": "what the board calls it, \"J1\""},
+        "connector": {"type": ["string", "null"], "description": "the id of the harness connector on it, null for none"},
+        "pins": {"type": "integer", "description": "how many pins it has"}
+      }
+    },
+    "SystemConnector": {
+      "description": "A connector of the harness.",
+      "type": "object",
+      "required": ["id", "device", "interface", "network"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {"type": "string", "description": "its id"},
+        "device": {"type": ["string", "null"], "description": "the id of the board it plugs into, null for none"},
+        "interface": {"type": ["string", "null"], "description": "the id of the board connector it plugs into, null for none"},
+        "network": {"type": ["string", "null"], "description": "the network it is in, null for none"}
+      }
+    },
+    "SystemNode": {
+      "description": "A pin, a splice or a loose end.",
+      "type": "object",
+      "required": ["id", "kind", "connector", "pin", "device", "interface", "board_pin", "board_net", "splice", "at", "network", "net", "wires", "shields", "mates"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {"type": "string", "description": "\"fc-J1.1\" for a pin, else the id of the splice or loose end"},
+        "kind": {"type": "string", "enum": ["pin", "splice", "loose"], "description": "what it is"},
+        "connector": {"type": ["string", "null"], "description": "of a pin: the id of its connector"},
+        "pin": {"type": ["string", "null"], "description": "of a pin: its cavity"},
+        "device": {"type": ["string", "null"], "description": "of a pin: the id of the board it meets, null for none"},
+        "interface": {"type": ["string", "null"], "description": "of a pin: the id of the board connector it meets, null for none"},
+        "board_pin": {"type": ["object", "null"], "additionalProperties": true, "description": "of a pin that meets a board pin: that pin as the design recorded it, every key kept (pin, net, nc, nets, function, type, and what a person declared: role, volts, ...)"},
+        "board_net": {"type": ["string", "null"], "description": "the name of that board pin's net, null for none"},
+        "splice": {"type": ["string", "null"], "description": "of a splice: its id"},
+        "at": {"type": "string", "description": "the connector or branch point it is at"},
+        "network": {"type": ["string", "null"], "description": "the network it is in, null for none"},
+        "net": {"type": ["string", "null"], "description": "the name of the net it is on, null for none"},
+        "wires": {"type": "array", "items": {"type": "string"}, "description": "the ids of the wires on it"},
+        "shields": {"type": "array", "items": {"type": "string"}, "description": "shields terminated on it at one end only, \"W1.s\""},
+        "mates": {"type": "array", "items": {"type": "string"}, "description": "the ids of the edges of kind \"mate\" at it"}
+      }
+    },
+    "SystemEdge": {
+      "description": "A wire, or two pins mated with no wire between them.",
+      "type": "object",
+      "required": ["id", "kind", "from", "to", "route", "length_mm", "cable", "signal", "network", "net"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {"type": "string", "description": "the id of the wire, or \"P.1=S.2\" for mated pins"},
+        "kind": {"type": "string", "enum": ["wire", "mate"], "description": "what it is"},
+        "from": {"type": "string", "description": "the node it starts at"},
+        "to": {"type": "string", "description": "the node it ends at"},
+        "route": {"type": ["array", "null"], "items": {"type": "string"}, "description": "of a wire: the ids of the segments it runs through; null where it has no route, and for a mate"},
+        "length_mm": {"type": ["number", "null"], "description": "of a wire: the length of its route in mm; null where that is not known, and for a mate"},
+        "cable": {"type": ["string", "null"], "description": "of a wire: the id of its cable, null for none"},
+        "signal": {"type": ["string", "null"], "description": "of a wire: its signal, null for none"},
+        "network": {"type": ["string", "null"], "description": "the network it is in, null for none"},
+        "net": {"type": ["string", "null"], "description": "the name of the net it is on"},
+        "mate": {"type": "string", "description": "of a mate: the two connectors, \"P-S\""},
+        "direction": {"type": "string", "description": "of a mate: how the design draws it, \"forward\", \"back\", \"both\" or \"none\""}
+      }
+    },
+    "SystemCopper": {
+      "description": "Pins of the harness joined by a board's own copper.",
+      "type": "object",
+      "required": ["id", "kind", "device", "net", "nodes"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {"type": "string", "description": "\"hub:GND\""},
+        "kind": {"type": "string", "enum": ["board"], "description": "always \"board\""},
+        "device": {"type": "string", "description": "the id of the board"},
+        "net": {"type": "string", "description": "the net of that board"},
+        "nodes": {"type": "array", "items": {"type": "string"}, "description": "the pins of the harness on it, two or more"}
+      }
+    },
+    "SystemNet": {
+      "description": "A net, with what it reaches.",
+      "type": "object",
+      "required": ["name", "nodes", "pins", "splices", "loose", "wires", "mates", "shields", "signals", "devices", "board_pins"],
+      "additionalProperties": false,
+      "properties": {
+        "name": {"type": "string", "description": "its name, as in `nets`"},
+        "nodes": {"type": "array", "items": {"type": "string"}, "description": "the ids of its nodes"},
+        "pins": {"type": "array", "items": {"type": "string"}, "description": "those that are pins"},
+        "splices": {"type": "array", "items": {"type": "string"}, "description": "those that are splices"},
+        "loose": {"type": "array", "items": {"type": "string"}, "description": "those that are loose ends"},
+        "wires": {"type": "array", "items": {"type": "string"}, "description": "the ids of its wires"},
+        "mates": {"type": "array", "items": {"type": "string"}, "description": "the ids of its mated pairs of pins"},
+        "shields": {"type": "array", "items": {"type": "string"}, "description": "the ids of the cables whose shield is terminated in it at one end only"},
+        "signals": {"type": "array", "items": {"type": "string"}, "description": "the signals its wires name, each once"},
+        "devices": {"type": "array", "items": {"type": "string"}, "description": "the ids of the boards it reaches"},
+        "board_pins": {"type": "array", "items": {"$ref": "#/$defs/SystemBoardPin"}, "description": "the board pins it meets"},
+        "erc": {"$ref": "#/$defs/NetCheck", "description": "the verdict of the electrical rules; only in a design with boards or declared pins"}
+      }
+    },
+    "SystemBoardPin": {
+      "description": "A board pin a net meets.",
+      "type": "object",
+      "required": ["node", "device", "interface", "pin", "net"],
+      "additionalProperties": false,
+      "properties": {
+        "node": {"type": "string", "description": "the pin of the harness on it"},
+        "device": {"type": "string", "description": "the id of the board"},
+        "interface": {"type": "string", "description": "the id of the board connector"},
+        "pin": {"type": "string", "description": "the pin as the board calls it"},
+        "net": {"type": ["string", "null"], "description": "the net of the board on it, null for none"}
+      }
+    },
+    "NetCheck": {
+      "description": "The verdict of the electrical rules on a net.",
+      "type": "object",
+      "required": ["state", "rules", "missing", "unchecked", "through"],
+      "additionalProperties": false,
+      "properties": {
+        "state": {"type": "string", "enum": ["error", "review", "not-enough-data", "confirmed", "verified"], "description": "\"error\": a finding blocks. \"review\": one waits for a person. \"not-enough-data\": nothing was found, but a rule could not be decided. \"confirmed\": every finding is confirmed. \"verified\": every rule was decided and none found anything"},
+        "rules": {"type": "array", "items": {"type": "string"}, "description": "the rules of the findings left on it"},
+        "missing": {"type": "array", "items": {"$ref": "#/$defs/NetGap"}, "description": "what is still to be declared before every rule can be decided"},
+        "unchecked": {"type": "array", "items": {"type": "string"}, "description": "rules that were not made, as nothing on the net asks for them (logic-high, logic-low). They hold nothing back"},
+        "through": {"type": "array", "items": {"$ref": "#/$defs/NetThrough"}, "description": "the boards that carry the net on to others"}
+      }
+    },
+    "NetGap": {
+      "description": "What is not known of a pin.",
+      "type": "object",
+      "required": ["at", "pin", "needs"],
+      "additionalProperties": false,
+      "properties": {
+        "at": {"type": "string", "description": "the pin, \"fc-J1.1\""},
+        "pin": {"type": "string", "description": "the pin in words, \"fc J1 pin 1\""},
+        "needs": {"type": "string", "description": "what is to be declared, \"a role\""},
+        "net": {"type": "string", "description": "the net the pin is on, where it is another one that a board carries this one on to"}
+      }
+    },
+    "NetThrough": {
+      "description": "A board that carries a net on.",
+      "type": "object",
+      "required": ["device", "net", "nets"],
+      "additionalProperties": false,
+      "properties": {
+        "device": {"type": "string", "description": "the id of the board"},
+        "net": {"type": "string", "description": "the net of that board"},
+        "nets": {"type": "array", "items": {"type": "string"}, "description": "the other nets of the harness on it"}
+      }
+    },
+    "SystemTest": {
+      "description": "A row of the test table, and what it proves.",
+      "type": "object",
+      "required": ["net", "from", "to", "expect", "probe", "wires"],
+      "additionalProperties": false,
+      "properties": {
+        "net": {"type": "string", "description": "the net it tests, \"\" for an empty cavity"},
+        "from": {"type": "string", "description": "the pin or loose end to test from"},
+        "to": {"type": "string", "description": "the one to test to; \"\" for every pin that is not on the net"},
+        "expect": {"type": "string", "enum": ["continuity", "open"], "description": "\"continuity\": the two are joined. \"open\": `from` is joined to nothing."},
+        "probe": {"type": "string", "description": "how a loose end is reached, as it has no pin for the tester; \"\" where both ends are pins"},
+        "wires": {"type": "array", "items": {"type": "string"}, "description": "the ids of the wires a passed test proves"}
+      }
+    },
+    "SystemLink": {
+      "description": "Two places of the system that wires or mated pins join directly.",
+      "type": "object",
+      "required": ["id", "between", "interfaces", "connectors", "nets", "wires", "mates"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {"type": "string", "description": "\"device:fc|device:sensor\""},
+        "between": {"type": "array", "items": {"$ref": "#/$defs/Place"}, "minItems": 2, "maxItems": 2, "description": "the two places"},
+        "interfaces": {"type": "array", "items": {"type": "string"}, "description": "the ids of the board connectors on it"},
+        "connectors": {"type": "array", "items": {"type": "string"}, "description": "the ids of the harness connectors on it"},
+        "nets": {"type": "array", "items": {"type": "string"}, "description": "the names of the nets that join them"},
+        "wires": {"type": "array", "items": {"type": "string"}, "description": "the ids of the wires on the way"},
+        "mates": {"type": "array", "items": {"type": "string"}, "description": "the pairs of mated pins on the way"}
+      }
+    },
+    "Place": {
+      "description": "A board, or a harness connector that plugs into none.",
+      "anyOf": [{"type": "object", "required": ["device"], "additionalProperties": false, "properties": {"device": {"type": "string", "description": "the id of the board"}}}, {"type": "object", "required": ["connector"], "additionalProperties": false, "properties": {"connector": {"type": "string", "description": "the id of the harness connector"}}}]
+    },
+    "SystemNetwork": {
+      "description": "A named network of segments, and what is in it.",
+      "type": "object",
+      "required": ["name", "segments", "nodes", "connectors", "splices", "wires", "devices"],
+      "additionalProperties": false,
+      "properties": {
+        "name": {"type": "string", "description": "its name"},
+        "segments": {"type": "array", "items": {"type": "string"}, "description": "the ids of its segments"},
+        "nodes": {"type": "array", "items": {"type": "string"}, "description": "the ids of its branch points"},
+        "connectors": {"type": "array", "items": {"type": "string"}, "description": "the ids of its connectors"},
+        "splices": {"type": "array", "items": {"type": "string"}, "description": "the ids of its splices"},
+        "wires": {"type": "array", "items": {"type": "string"}, "description": "the ids of its wires"},
+        "devices": {"type": "array", "items": {"type": "string"}, "description": "the ids of the boards its connectors plug into"}
+      }
+    },
+    "SystemIssue": {
+      "description": "Something the graph leaves out.",
+      "type": "object",
+      "required": ["level", "code", "where", "message", "refs"],
+      "additionalProperties": false,
+      "properties": {
+        "level": {"type": "string", "enum": ["warning"], "description": "always a warning"},
+        "code": {"type": "string", "enum": ["partial-graph"], "description": "what it is"},
+        "where": {"type": "string", "description": "always \"\": it is about the whole graph"},
+        "message": {"type": "string", "description": "in a sentence for a person"},
+        "refs": {"type": "array", "items": {"type": "string"}, "description": "the ids of what the errors are about"}
+      }
+    },
+    "Calculations": {
+      "description": "What follows from the figures a person gave of wires, cables and loads. A value that needs something missing is null: never zero and never a guess.",
+      "type": "object",
+      "required": ["units", "loads", "mass", "bundles"],
+      "additionalProperties": false,
+      "properties": {
+        "units": {"type": "object", "additionalProperties": {"type": "string"}, "description": "by the name of a value in these tables: its unit (\"loop_ohm\": \"ohm\")"},
+        "loads": {"type": "array", "items": {"$ref": "#/$defs/LoadRow"}, "description": "what each load loses in its wires"},
+        "mass": {"$ref": "#/$defs/Mass", "description": "what the wires and cables weigh"},
+        "bundles": {"type": "array", "items": {"$ref": "#/$defs/Bundle"}, "description": "the thickness and least bend radius of each segment"}
+      }
+    },
+    "Lacking": {
+      "description": "A figure a result would need and the design does not give.",
+      "type": "object",
+      "required": ["what", "of", "message"],
+      "additionalProperties": false,
+      "properties": {
+        "what": {"type": "string", "description": "the field to give (\"amps\", \"ohm_per_m\", \"g_per_m\", \"length_mm\"); \"path\" where no wire joins two pins, \"wire\" for a wire left out for its errors"},
+        "of": {"type": "array", "items": {"type": "string"}, "description": "the ids of the wires, cables, pins, segments or loads to give it for"},
+        "message": {"type": "string", "description": "the same in words for a person"}
+      }
+    },
+    "LoadRow": {
+      "description": "A load: direct current out from a source, through the load, and back.",
+      "type": "object",
+      "required": ["id", "name", "state", "supply", "return", "amps", "contact_ohm", "loop_ohm", "drop_v", "loss_w", "wires", "contacts", "splices", "assumes", "missing"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {"type": "string", "description": "its id"},
+        "name": {"type": "string", "description": "its name, \"\" for none"},
+        "state": {"type": "string", "enum": ["known", "unknown"], "description": "whether drop and loss could be worked out"},
+        "supply": {"type": "array", "items": {"type": "string"}, "minItems": 2, "maxItems": 2, "description": "the two pins its current goes out by: at the source, at the load"},
+        "return": {"type": "array", "items": {"type": "string"}, "minItems": 2, "maxItems": 2, "description": "the two pins it comes back by: at the load, at the source"},
+        "amps": {"type": ["number", "null"], "description": "its current in A, null where it is not given"},
+        "contact_ohm": {"type": ["number", "null"], "description": "resistance of one contact in ohm, null where it is not given"},
+        "loop_ohm": {"type": ["number", "null"], "description": "resistance of the whole way out and back in ohm, null where it is not known"},
+        "drop_v": {"type": ["number", "null"], "description": "voltage lost on the way in V, null where it is not known"},
+        "loss_w": {"type": ["number", "null"], "description": "power lost on the way in W, null where it is not known"},
+        "wires": {"type": "array", "items": {"$ref": "#/$defs/LoadWire"}, "description": "the wires on the way, in order"},
+        "contacts": {"type": "array", "items": {"$ref": "#/$defs/LoadContact"}, "description": "the contacts on the way"},
+        "splices": {"type": "array", "items": {"type": "string"}, "description": "the ids of the splices on the way"},
+        "assumes": {"type": "array", "items": {"type": "string"}, "description": "what the result takes for granted, a sentence each"},
+        "missing": {"type": "array", "items": {"$ref": "#/$defs/Lacking"}, "description": "what it would still need"}
+      }
+    },
+    "LoadWire": {
+      "description": "A wire on the way of a load.",
+      "type": "object",
+      "required": ["leg", "wire", "length_mm", "length_is", "routed_mm", "segments", "ohm_per_m", "ohm_per_m_from", "ohm", "amps", "amps_from"],
+      "additionalProperties": false,
+      "properties": {
+        "leg": {"type": "string", "enum": ["supply", "return"], "description": "on the way out or back"},
+        "wire": {"type": "string", "description": "its id"},
+        "length_mm": {"type": ["number", "null"], "description": "the length counted, in mm: what it is cut to; null where that is not known"},
+        "length_is": {"type": "string", "enum": ["cut"], "description": "always \"cut\": allowance included"},
+        "routed_mm": {"type": ["number", "null"], "description": "length of its route in mm, null where that is not known"},
+        "segments": {"type": "array", "items": {"type": "string"}, "description": "the ids of the segments it runs through"},
+        "ohm_per_m": {"type": ["number", "null"], "description": "resistance per metre in ohm/m, null where it is not given"},
+        "ohm_per_m_from": {"type": "string", "description": "who gives that, \"wire W1\" or \"cable C1, each core\"; \"\" where nobody does"},
+        "ohm": {"type": ["number", "null"], "description": "its resistance in ohm, null where it is not known"},
+        "amps": {"type": ["number", "null"], "description": "the current in it in A, of all loads together; null where it is not known"},
+        "amps_from": {"type": "array", "items": {"type": "string"}, "description": "the ids of the loads that current is of"}
+      }
+    },
+    "LoadContact": {
+      "description": "A contact on the way of a load.",
+      "type": "object",
+      "required": ["leg", "at", "amps"],
+      "additionalProperties": false,
+      "properties": {
+        "leg": {"type": "string", "enum": ["supply", "return"], "description": "on the way out or back"},
+        "at": {"type": "string", "description": "the pin, or the mated pins \"P.1=S.2\""},
+        "amps": {"type": ["number", "null"], "description": "the current through it in A, null where it is not known"}
+      }
+    },
+    "Mass": {
+      "description": "The mass of the wires and cables as cut; connectors, terminals and coverings are not in it.",
+      "type": "object",
+      "required": ["rows", "total_g", "known_g", "complete", "missing", "assumes"],
+      "additionalProperties": false,
+      "properties": {
+        "rows": {"type": "array", "items": {"$ref": "#/$defs/MassRow"}, "description": "one for each loose wire and each cable"},
+        "total_g": {"type": ["number", "null"], "description": "all of them together in g, null while any is not known"},
+        "known_g": {"type": "number", "description": "the sum of those that are known, in g"},
+        "complete": {"type": "boolean", "description": "whether all are known"},
+        "missing": {"type": "array", "items": {"$ref": "#/$defs/Lacking"}, "description": "what the total would still need"},
+        "assumes": {"type": "array", "items": {"type": "string"}, "description": "what the result takes for granted, a sentence each"}
+      }
+    },
+    "MassRow": {
+      "description": "The mass of a wire or cable.",
+      "type": "object",
+      "required": ["item", "kind", "wires", "g_per_m", "g_per_m_from", "length_mm", "length_is", "grams", "note"],
+      "additionalProperties": false,
+      "properties": {
+        "item": {"type": "string", "description": "its id"},
+        "kind": {"type": "string", "enum": ["wire", "cable"], "description": "what it is"},
+        "wires": {"type": "array", "items": {"type": "string"}, "description": "the ids of the wires in it"},
+        "g_per_m": {"type": ["number", "null"], "description": "mass per metre in g/m, null where it is not given"},
+        "g_per_m_from": {"type": "string", "description": "who gives that, \"\" where nobody does"},
+        "length_mm": {"type": ["number", "null"], "description": "the length counted, in mm: what it is cut to; null where that is not known"},
+        "length_is": {"type": "string", "enum": ["cut"], "description": "always \"cut\": allowance included"},
+        "grams": {"type": ["number", "null"], "description": "its mass in g, null where it is not known"},
+        "note": {"type": "string", "description": "a figure that was left out and why, \"\" for none"}
+      }
+    },
+    "Bundle": {
+      "description": "What runs through a segment.",
+      "type": "object",
+      "required": ["segment", "wires", "diameter_mm", "diameter_is", "parts", "min_bend_mm", "min_bend_is", "min_bend_from", "given_min_mm", "given_min_from", "estimated_min_mm", "estimated_for", "bend_radius_mm", "verdict", "assumes"],
+      "additionalProperties": false,
+      "properties": {
+        "segment": {"type": "string", "description": "its id"},
+        "wires": {"type": "integer", "description": "how many wires run through it"},
+        "diameter_mm": {"type": "number", "description": "outside diameter in mm, 0 for an empty segment"},
+        "diameter_is": {"type": "string", "enum": ["given", "estimate", ""], "description": "where the diameter is from; \"\" for an empty segment"},
+        "parts": {"type": "array", "items": {"$ref": "#/$defs/BundlePart"}, "description": "the wires and cables in it"},
+        "min_bend_mm": {"type": "number", "description": "least bend radius in mm, 0 for an empty segment"},
+        "min_bend_is": {"type": "string", "enum": ["given", "estimate", ""], "description": "where that radius is from; \"\" for an empty segment"},
+        "min_bend_from": {"type": "string", "description": "what gives it, \"cable C1\" or \"6 times the diameter of W1\"; \"\" for an empty segment"},
+        "given_min_mm": {"type": ["number", "null"], "description": "the largest least radius given for anything in it, in mm; null where none is given"},
+        "given_min_from": {"type": "string", "description": "what gives that one, \"\" where none is given"},
+        "estimated_min_mm": {"type": ["number", "null"], "description": "in mm, a rule of thumb for what gives no least radius; null where everything gives one"},
+        "estimated_for": {"type": "array", "items": {"type": "string"}, "description": "the ids of the wires and cables that estimate is for"},
+        "bend_radius_mm": {"type": ["number", "null"], "description": "the radius it is installed at, in mm; null where that is not given"},
+        "verdict": {"type": "string", "enum": ["pass", "too-tight", "below-estimate", ""], "description": "on that radius: below one that is given, below one that is only estimated, or neither; \"\" where no radius is given"},
+        "assumes": {"type": "array", "items": {"type": "string"}, "description": "what the result takes for granted, a sentence each"}
+      }
+    },
+    "BundlePart": {
+      "description": "A wire or cable in a segment.",
+      "type": "object",
+      "required": ["of", "od_mm", "from"],
+      "additionalProperties": false,
+      "properties": {
+        "of": {"type": "string", "description": "its id"},
+        "od_mm": {"type": "number", "description": "its outside diameter in mm"},
+        "from": {"type": "string", "description": "where that is from, \"given on wire W1\" or \"estimated from AWG 24\""}
+      }
+    },
+    "Build": {
+      "description": "How far building is. What has been done, not what is to be made: it stops nothing.",
+      "type": "object",
+      "required": ["statuses", "segments", "networks"],
+      "additionalProperties": false,
+      "properties": {
+        "statuses": {"type": "array", "items": {"type": "string"}, "description": "the known statuses in the order of building"},
+        "segments": {"type": "array", "items": {"$ref": "#/$defs/BuildSegment"}, "description": "one for each segment"},
+        "networks": {"type": "array", "items": {"$ref": "#/$defs/BuildNetwork"}, "description": "the counts of each network"}
+      }
+    },
+    "BuildSegment": {
+      "description": "The status of a segment.",
+      "type": "object",
+      "required": ["segment", "network", "status", "known"],
+      "additionalProperties": false,
+      "properties": {
+        "segment": {"type": "string", "description": "its id"},
+        "network": {"type": "string", "description": "the network it is in, \"\" for none"},
+        "status": {"type": "string", "description": "its status as written, \"\" for none"},
+        "known": {"type": "boolean", "description": "whether that is one of `statuses`; any other is somebody's own word"}
+      }
+    },
+    "BuildNetwork": {
+      "description": "How many segments of a network are how far.",
+      "type": "object",
+      "required": ["network", "segments", "installed", "not_given", "counts"],
+      "additionalProperties": false,
+      "properties": {
+        "network": {"type": "string", "description": "its name, \"\" for segments in none"},
+        "segments": {"type": "integer", "description": "how many it has"},
+        "installed": {"type": "integer", "description": "how many of them are installed"},
+        "not_given": {"type": "integer", "description": "how many have no status"},
+        "counts": {"type": "object", "additionalProperties": {"type": "integer"}, "description": "by status: how many segments have it"}
+      }
+    }
+  }
+}

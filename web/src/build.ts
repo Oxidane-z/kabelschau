@@ -2,14 +2,13 @@
 // this is what the editor needs to show, choose and set them. A status that is not one of these is
 // somebody's own word: it is kept, and offered as it is written.
 import type { Doc, Segment } from './doc'
+import type { BuildCount } from './model/operations.generated'
 
 /** In the order of building, as progress.py has them. */
 export const STATUSES = ['not-started', 'arrived', 'to-crimp', 'crimped-1side', 'crimped', 'installed']
 
-export interface BuildCount { segments: number; installed: number; not_given: number; counts: Record<string, number> }
-/** `report().build` */
-export interface Build { statuses: string[]; segments: { segment: string; network: string; status: string; known: boolean }[]
-  networks: (BuildCount & { network: string })[] }
+export type { Build } from './model/report.generated'
+export type { BuildCount }
 
 export const statusOf = (s: Segment): string => (s.status == null || !String(s.status).trim() ? '' : String(s.status))
 export const networkOf = (s: Segment): string => (s.network == null ? '' : String(s.network))

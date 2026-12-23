@@ -163,6 +163,32 @@ describe('the System view on the page', () => {
     expect(labelled('Network BP').parentNode.getAttribute('class')).not.toContain('hot')
   })
 
+  it('says that no boards are linked, and lists the networks, one list at a time', () => {
+    act(() => { fire(window, 'keydown', { key: 'Escape', target: root }) })
+    expect(view().textContent).toContain('Connectors are shown because no boards are linked: 99 connectors, 54 connections.')
+    expect(view().textContent).not.toMatch(/\b0 boards/)
+    const lists = () => view().querySelectorAll('ul').map((u: FakeElement) => [u.getAttribute('aria-label'), u.childNodes.length])
+    expect(lists()).toEqual([['Networks', 7]])
+    act(() => { fire(view().querySelectorAll('.sys-tabs button')[2], 'click') })
+    expect(lists()).toEqual([['Connections', 54]])
+    click('Network Battery')                                                 // picked in the diagram: its list comes back
+    expect(lists()).toEqual([['Networks', 7]])
+  })
+
+  it('every network opens and closes at once, and one by the keyboard, which stays on it', () => {
+    const all = (text: string) => act(() => { fire(view().querySelectorAll('button').find((b: FakeElement) => b.textContent === text), 'click') })
+    all('Open all networks')
+    expect(boxesDrawn()).toBe(99)
+    all('Close all networks')
+    expect(boxesDrawn()).toBe(0)
+    act(() => { fire(labelled('Open network Battery'), 'keydown', { key: 'Enter' }) })
+    expect(boxesDrawn()).toBe(6)
+    expect(root.ownerDocument.activeElement.getAttribute('aria-label')).toBe('Close network Battery')
+    act(() => { fire(labelled('Close network Battery'), 'keydown', { key: ' ' }) })
+    expect(boxesDrawn()).toBe(0)
+    act(() => { fire(window, 'keydown', { key: 'f', target: root }) })
+  })
+
   it('zooms about the pointer, by the buttons and by the keys, and shows everything again', async () => {
     const [tx, ty, k] = zoom(), under = [(200 - tx) / k, (100 - ty) / k]
     await wheel(-100, [200, 100])

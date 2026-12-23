@@ -34,6 +34,10 @@ What changed for someone who uses the editor or the Python package. The number a
 
 - **From two boards to a harness.** Open two KiCad 9 or 10 boards (`.kicad_pcb`, `.net`) or Altium boards (`.PcbDoc`),
   pick a connector on each, take a recommended housing and check the wires it proposes. [#5], [#14]
+- **The dialogs that wire boards ask for the gauge and colours of the wires**, for all at once or one by one, offer only
+  gauges the housings have terminals for, and say what will still be missing before you go on. [#19]
+- The two dialogs also ask for the wires' insulation diameter, and say which diameters the terminals at both ends
+  take. One that no terminal takes is refused with the reason. [#19]
 - **Wires between nets whose names differ** are proposed too, by fixed rules: a serial TX with an RX, `+3V3` with
   `VDD_3V3`, two grounds, `I2C1_SDA` with `SDA`. Each says which rule it is from, and one switch takes them all out. What
   fits in more than one way is listed and left to you. [#15]
@@ -44,6 +48,16 @@ What changed for someone who uses the editor or the Python package. The number a
   [#6], [#9], [#10], [#14]
 - **More boards in one harness**, and a System view of the boards and what joins them. Pick a net to light its wires.
   [#10]
+- **The System view shows one thing at a time beside the diagram**: a list, a board or a pin. The diagram keeps at least
+  half the window from 1024 pixels up. A design without boards says why its connectors are shown, and offers to add a
+  board. All networks open or close at once. [#19]
+- **Names and signals on the canvas are no longer cut without a sign.** They end after a whole word with "…", show as
+  much as there is room for and more as you zoom in, and give the full text under the pointer. [#19]
+- **A click on a problem, a table row or a net goes there.** It is selected, the inspector opens on it, and it comes into
+  view large enough to read, also from the System view and with the tables open. In a large harness such a click seemed
+  to do nothing before. [#19]
+- The help card also names the keys for Select (V) and Harnesses (L). [#19]
+- In a window 960 to 1300 pixels wide the name of the design has room again, and Export is not cut off. [#19]
 - **Electrical checks.** Say what a pin is (supply, ground, voltage, drive, pair) and the checks find a supply on a
   ground, 5 V on a 3.6 V input, two outputs on one net, a swapped pair, a missing pull-up or logic levels that do not
   meet, also through a board. A finding that only needs a look is confirmed with a name and a reason. [#10], [#11], [#13]
@@ -118,11 +132,28 @@ What changed for someone who uses the editor or the Python package. The number a
 - A connector on the canvas is only the connector: the white or black box round its picture is gone, in the light and the
   dark look, and its lines stay clear when it is drawn small.
 
+### For programs and AI
+
+- **What the editor does can be called by name**, as `window.kabelschau.execute('board.harness', {…})` in its page: reading
+  boards and files, every edit the canvas, the inspector and the library make, the problems found, moving the view, and
+  every file it exports. An answer says what was made, what else went with it, and why something was refused.
+  `docs/commands.md` lists the commands with their arguments. Each change is one step that a person sees and can undo.
+  Nothing outside the page can reach it. [#19]
+- **The same said of many wires in one step**, with `wires.set`: gauge, insulation diameter, colour and more, for wires
+  by their ids, for all of a cable, connector, pin, run or signal, or for all that have none yet. [#19]
+- **A program cannot sign.** Confirming a finding, recording a review and making a release are refused with
+  `needs-person`, and so is opening a file that brings such a statement with it, unless it is left out. [#19]
+
 ### For Python programs
 
 - `Design.report()` also carries the wire ends, labels, system, electrical verdicts, calculations and whether the design
   may be made, and how far each run is built. `kabelschau.wireviz`, `kabelschau.kicad`, `kabelschau.altium_wiring`,
   `kabelschau.pintable`, `kabelschau.soldered`, `kabelschau.changes` and `kabelschau.revision` take and return plain data.
+- `report.schema.json` in the package describes the report, and a test holds the two together. `kabelschau.bridge` has all
+  that the editor asks of the engine, as data in and data out. [#19]
+- Each problem in the report says whether it keeps the design from being made (`blocks`) and, where something is missing,
+  what has to be given (`needs`) and which problems come of the same lack (`cause`). Codes, messages and confirmations
+  stay as they were. [#19]
 - No command was added. `kabelschau check` and `kabelschau summary` also count the build status, where a design has one.
 
 ## 0.2.0 (2026-12-18)
@@ -154,3 +185,4 @@ What changed for someone who uses the editor or the Python package. The number a
 [#14]: https://github.com/Oxidane-z/kabelschau/pull/14
 [#15]: https://github.com/Oxidane-z/kabelschau/pull/15
 [#16]: https://github.com/Oxidane-z/kabelschau/pull/16
+[#19]: https://github.com/Oxidane-z/kabelschau/pull/19

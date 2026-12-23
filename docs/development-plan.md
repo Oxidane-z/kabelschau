@@ -6,6 +6,9 @@ something is the way it is. What each version brought is in [CHANGELOG.md](../CH
 
 ## 1. Release 0.3.0
 
+**It is released only after waves 0 to 3** of [the next section](#2-the-architecture-and-the-interface-in-waves) are
+merged.
+
 ### What the work for it left open
 
 Wires proposed by rules between nets of different names, Altium wiring diagrams, finished cables, part numbers, soldered
@@ -20,12 +23,10 @@ changelog. Open from them:
 - **MOVE-IIIa as an example of finished cables and soldered ends.** `examples/move-iiia/harness.yaml` still has six
   soldered ends as connectors with one pin, and no `finished_cables`. It is written by `tools/examples/move_iiia.py`, so
   that is what changes. It needs the lengths that are ordered; of K25 it is known (305 mm).
-- **The System view in a narrow window.** At 1024 pixels wide, with the panels on both sides open, little more than its list
-  of networks is left to see. Narrow windows are part of wave 2.
 
 ### Before tagging
 
-1. CI has passed on `main`, the browser tests included.
+1. Waves 0 to 3 are merged, and CI has passed on `main`, the browser tests included.
 2. **The user prints one formboard sheet** at 100 % and measures the 100 mm scale and both diagonals. No sheet has been
    checked on paper. Afterwards the README line that says so goes.
 3. **The user opens `BOM.xlsx`** of a manufacturing package in Excel itself. Only openpyxl has read it.
@@ -49,12 +50,13 @@ catalogue, which no Python code reads. It names no author, which is optional.
 
 ## 2. The architecture and the interface, in waves
 
-A review of the code and the interface has the findings and the tasks; it is added to this folder with wave 0.
-One pull request for each wave, and each is merged with the user's yes.
+A [review of the code and the interface](architecture-and-ui-review.md) has the findings and the tasks. One pull request
+for each wave, and each is merged with the user's yes. The layers and the rules that follow from it are in
+[CLAUDE.md](../CLAUDE.md), and tests hold the layers.
 
 - **Wave 0: make room.** `doc.ts`, `Panels.tsx` and `styles.css` are split without a change in behaviour, and the shape of
   a command is fixed.
-- **Wave 1: the foundations.** Written layers with tests that hold them, the command layer, one dialog state and one way
+- **Wave 1: the foundations** (done, 2026-12-23). Written layers with tests that hold them, the command layer, one dialog state and one way
   to go to something, problems that name their cause and what would fix them, one specification of the report, and how
   long a check takes in the browser. With them the board wizard asks for gauge and colour, the System view is less
   crowded, and labels are no longer cut without a sign.
@@ -67,12 +69,18 @@ One pull request for each wave, and each is merged with the user's yes.
 ### The interface for programs
 
 Every command of the interface can also be executed by its name, with plain JSON, without the interface, so that a
-program or an AI can do what a person can (decided 2026-12-23). There is **one implementation, in TypeScript**: a click
-and a program call the same command. Python judges and derives: `Design.report()`, imports and comparisons, dictionary
-in and dictionary out, every problem with a stable `code`. This replaces the plan of 2026-12-19 to write the edit
-operations in Python, which would have been a second implementation. The newest edits have the form already, a function
-of a design and plain data (`takePinTable` in `pinTable.ts`, `setStatus` in `build.ts`, those of `bought.ts`), but none
-can be called by a name yet. Confirming a finding, recording a review and releasing a revision stay a person's.
+program or an AI can do what a person can (decided 2026-12-23). This replaces the plan of 2026-12-19 to put the edit
+operations into the Python API: they exist in TypeScript, and would have been written a second time.
+
+- **An edit is implemented once, in TypeScript** (`web/src/commands/`, on the pure functions of `web/src/model/`). A click
+  and a program call the same command. Wave 0 made the frame with two of them, wave 1 adds the others, and wave 3 moves
+  the last of the interface over to them.
+- **Python judges and derives**: `Design.report()`, imports and comparisons, dictionary in and dictionary out, every
+  problem with a stable `code`.
+- **Both run together without a page.** `web/tests/engine.ts` has the engine beside the editor's code in Node, and a
+  program can do the same.
+- **A person signs.** Confirming a finding, recording a review and releasing a revision are listed with the commands, and
+  refused with `needs-person` for every caller but the interface. A program only prepares them.
 
 An MCP server on top of the commands comes later. Whether, how it is given out, and whether it works on files or on the
 open page is the user's decision.
@@ -175,6 +183,11 @@ matching nets with a language model.
 - **What has not changed is kept as the same object** (`keep.ts`), from the design and from each new report, so that an edit
   draws only what it changes. In a browser an edit of the author or the cut allowance in MOVE-IIIa took about 390 ms, and
   the report after it about 340 ms more. It is 17 ms now, and nothing after it takes 50 ms (published build, medians of 7).
+- **A check is fast enough as it is.** For MOVE-IIIa (241 wires) in the built page: the engine starts in 1.5 to 1.8 s, the
+  first report takes about 1 s, and the one after a change 0.24 s (0.30 s at most; 0.09 s in Python itself). Ten edits
+  sent at once are all answered after 2.4 s. The limit for doing something about it was one second for a report, so
+  reports that are out of date are not skipped, and nothing is kept from one to the next. `tools/engine_speed.js` measures
+  it again (2026-12-23, a computer with 16 threads).
 - **A large System view opens with its networks closed**: more than 30 boxes in several networks, and never a network with a
   box someone has placed. Which are open is not saved.
 
@@ -187,8 +200,9 @@ matching nets with a language model.
 
 ## Checking a change
 
-`python -m pytest` in the root; `npm test` and `npm run build` in `web/`. The browser tests (`npm run e2e`) run in CI, with
-Playwright's own Chromium. CI also compares the WireViz and KiCad readers with those programs.
+`python -m pytest` in the root; `npm test` and `npm run build` in `web/`. [CLAUDE.md](../CLAUDE.md#tests) has them in
+parts that run at once. The browser tests (`npm run e2e`) run in CI, with Playwright's own Chromium. CI also compares the
+WireViz and KiCad readers with those programs.
 
 MOVE-IIIa is the real harness to measure against: 99 connectors, 54 segments, 241 wires and 7 networks as one design, and
 220 wires as converted from its cable list, whose known cuts are 25,182.8 mm.

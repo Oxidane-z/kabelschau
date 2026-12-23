@@ -1,7 +1,7 @@
 import type { Doc, ParentRecord } from './doc'
 import type { Paper } from './formboard'
 import { pdf } from './pdf'
-import { projectStem } from './store'
+import { projectStem } from './files'
 import type { Entry } from './zip'
 
 // The manufacturing drawing as the sheets of paper the engine makes of it (src/kabelschau/drawing.py): each

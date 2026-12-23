@@ -1,0 +1,50 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import type { Doc, Style } from '../model/types'
+import { BUILTIN, fromBuiltin, loadLibrary, refreshBuiltins, saveLibrary } from '../shelf'
+
+/** The connector models kept for every design. */
+export function useLibrary(say: (what: string) => void) {
+  const [mine, keep] = useState(loadLibrary)
+  const setMine = (list: Style[]) => {
+    keep(list)
+    if (!saveLibrary(list)) say('Your library is too big for this browser to keep. Export it to a file, or remove some pictures.')
+  }
+  /** Connector models to look for a board connector's mating housing in: your own first, then the
+   *  built-in ones, without their pictures. */
+  const housings = useMemo(() => {
+    const own = mine.map(({ image: _i, pin_at: _p, ...s }) => s)
+    return [...own, ...BUILTIN.filter(b => !own.some(s => s.id === b.id)).map(({ url: _u, iso: _s, ...s }) => s)]
+  }, [mine])
+  /** One model, with its picture. */
+  const full = async (id: string): Promise<Style | undefined> => {
+    const b = BUILTIN.find(x => x.id === id)
+    return mine.find(s => s.id === id) ?? (b ? fromBuiltin(b) : undefined)
+  }
+  return { mine, setMine, housings, full }
+}
+export type Shelf = ReturnType<typeof useLibrary>
+
+/** A design carries its own copy of each model: bring the copies of built-in ones up to date with the library.
+ *  Not in a release, which keeps the models it was made with. */
+export function useFreshModels(doc: Doc, released: boolean, live: (d: Doc) => void, say: (what: string) => void) {
+  const latest = useRef(doc)
+  latest.current = doc
+  useEffect(() => {
+    if (released) return
+    let stop = false
+    const { current: from } = latest
+    void refreshBuiltins(from).then(d => {
+      if (stop || !d) return
+      // a model changed meanwhile stays as it is by now
+      const fresh = new Map(d.styles.flatMap((x, i) => (x !== from.styles[i] ? [[from.styles[i], x] as const] : [])))
+      const was = latest.current.styles, styles = was.map(x => fresh.get(x) ?? x), changed = styles.filter((x, i) => x !== was[i])
+      if (!changed.length) return
+      live({ ...latest.current, styles })
+      // a picture that was only missing is no news
+      const n = styles.filter((x, i) => x !== was[i] && JSON.stringify({ ...x, image: 0 }) !== JSON.stringify({ ...was[i], image: 0 })).length
+      if (n) say(`Updated ${n} built-in connector${n > 1 ? 's' : ''} in this design to the current library.`)
+    })
+    return () => { stop = true }
+    // and again where one lost its picture: a step back can lead to before it was there
+  }, [doc.styles.map(x => `${x.id}${x.image ? '' : ' '}`).join('|')])   // eslint-disable-line react-hooks/exhaustive-deps
+}

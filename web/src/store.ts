@@ -1,19 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { type Doc, asFile, normalize } from './doc'
-import { load } from './yamlRead'
-import { dump } from './yamlWrite'
-import { commitFields, watchFields } from './Field'
+import type { Doc } from './doc'
 import { keeper, storage } from './persist'
-import { type Change, type Project, type Ticket, addDoc, checkpointDoc, commitDoc, duplicateDoc, edit, holds, moveDoc, redoDoc, removeDoc, renameDoc, selectDoc, ticketOf, undoDoc } from './project'
+import { commitFields, watchFields } from './typing'
+import { type Change, type Project, type Ticket, addDoc, checkpointDoc, commitDoc, duplicateDoc, edit, holds, isBlank, moveDoc, redoDoc, removeDoc, renameDoc, selectDoc, ticketOf, undoDoc } from './project'
 
 export { draftOf, fromDraft } from './persist'
 export { type EngineState, forEngine, useEngine } from './engine'
+export { archiveFiles, fromYaml, projectStem, slug, toYaml } from './files'
+export { isBlank } from './project'
 
 /** `unsaved`: the browser could not write it. */
 export interface HarnessInfo { id: string; name: string; revision: string; connectors: number; wires: number; unsaved?: boolean }
-
-/** A design with nothing in it yet: opening a file puts the file in its place. */
-export const isBlank = (d: Doc) => !d.connectors.length && !d.topology.nodes.length && !d.wires.length && !d.unread
 
 /** The harnesses with undo/redo and autosave; one of them is open. `commit` records history; `live`
  *  does not (used while dragging, after one `checkpoint` at the start of the drag). Work handed to
@@ -131,54 +128,15 @@ export function useDocStore() {
   const discard = useCallback((id: string) => { update(p => removeDoc(p, id)) }, [update])
 
   return { doc: hist.doc, now, save, saveState, trouble, dismiss, destroy, get: (id: string): Doc | undefined => project.hists[id]?.doc, commit, checkpoint, live, undo, redo, canUndo: hist.past.length > 0, canRedo: hist.future.length > 0,
-           ticket, commitAt, place,
+           ticket, commitAt, place, /** all of them, for the commands */ project: { now: () => latest.current, update, addAll: addBatch },
            harnesses, all: project.order.map(id => project.hists[id].doc), current: project.current, select, add, addBatch, members, duplicate, move, rename, discard }
 }
 
 // ---- files -----------------------------------------------------------------------------------
-/** The sections in the documented order, each with the depth from which it is written inline: one compact
- *  line per item, per board pin (devices) and per box of the System view. Those marked are always written. */
-const SECTIONS: [keyof Doc, number, 'always'?][] = [['name', -1, 'always'], ['meta', 2], ['assembly', 2], ['styles', 2, 'always'],
-  ['connectors', 2, 'always'], ['topology', 3, 'always'], ['splices', 2, 'always'], ['loose_ends', 2], ['cables', 2], ['finished_cables', 2], ['allowance', 2], ['parts', 2],
-  ['wires', 2, 'always'], ['mates', 2], ['labels', 2], ['loads', 2], ['devices', 6], ['bindings', 2], ['system_view', 3], ['confirmations', 2],
-  ['review', 3], ['parent', 2]]
-
-/** YAML in the documented layout. */
-export function toYaml(doc: Doc): string {
-  const file = asFile(doc)
-  const kept = (key: string) => doc.unread?.some(u => u.at === key && u.index == null)      // `bindings: {}` too, as it was
-  const parts = SECTIONS.filter(([key, , always]) => always || kept(key) || !(file[key] == null || (typeof file[key] === 'object' && !Object.keys(file[key]!).length)))
-  const other = Object.keys(doc.extra ?? {}).length ? dump(doc.extra, 3) : ''
-  return [dump({ kabelschau: file.kabelschau }, -1), ...parts.map(([key, level]) => dump({ [key]: file[key] }, level)), other].join('')
-}
-
-export const fromYaml = (text: string): Doc => normalize(load(text))
-
 export function download(name: string, text: string | Uint8Array, type = 'text/plain') {
   const a = document.createElement('a')
   a.href = URL.createObjectURL(new Blob([text as BlobPart], { type }))
   a.download = name
   a.click()
   setTimeout(() => URL.revokeObjectURL(a.href), 1000)
-}
-
-/** Every harness as a YAML file in one archive. The projects of an assembly share a folder, named as
- *  the command line names them, so `kabelschau summary <folder>` reads it once unpacked. */
-export function archiveFiles(docs: Doc[]): { name: string; text: string }[] {
-  const used = new Set<string>()
-  return docs.map(doc => {
-    const base = (doc.assembly ? slug(doc.assembly.name) + '/' : '') + projectStem(doc)
-    let name = base + '.yaml'
-    for (let i = 2; used.has(name); i++) name = `${base}_${i}.yaml`
-    used.add(name)
-    return { name, text: toYaml(doc) }
-  })
-}
-
-export const slug = (s: string) => s.replace(/[^A-Za-z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'harness'
-
-/** Match CLI numbering even for distinct names with the same slug, such as Y+ and Y-. */
-export function projectStem(doc: Doc): string {
-  const index = doc.assembly?.networks.indexOf(doc.assembly.network) ?? -1
-  return (index < 0 ? '' : String(index + 1).padStart(2, '0') + '-') + slug(doc.name)
 }

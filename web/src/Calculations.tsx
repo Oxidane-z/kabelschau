@@ -1,13 +1,14 @@
 import { Fragment, useState } from 'react'
-import { type Doc, type Report, type Sel, type Wire, matedPins, patchCable, patchWire, pinKey } from './doc'
-import { type Figures, type Load, type Need, FIGURES, addLoad, coreOf, patchLoad, removeLoad, shareFigures, sizeOf } from './calc'
+import { type Doc, type Report, type Sel, type Wire, patchCable, patchWire } from './doc'
+import { type Figures, type Load, type Need, FIGURES, coreOf, shareFigures, sizeOf } from './calc'
 import { useRows } from './dock/rows'
 import { Field } from './Field'
 import { legOf } from './ids'
 import { num } from './inspector/common'
-import { looseEnd } from './loose'
+import { wiredPins } from './model/edit'
 import { sets } from './needs'
 import type { Change } from './project'
+import type { Run } from './session/run'
 
 // The inputs of the harness calculations, and the tab that shows what the engine makes of them. A value
 // it cannot work out is "unknown", with what is missing beside it; an estimate says it is one.
@@ -44,19 +45,6 @@ export function CableFigures({ doc, id, commit }: { doc: Doc; id: string; commit
   </>
 }
 
-/** Where a current can come in or go out: the pins with a wire, or mated pin to pin, and the loose ends,
- *  as of a wire soldered to a cell. */
-function wiredPins(doc: Doc): { key: string; signal: string }[] {
-  const found = new Map<string, string>()
-  for (const w of doc.wires) for (const end of [w.from, w.to]) {
-    if (!end.includes('.') && !looseEnd(doc, end)) continue
-    const k = pinKey(doc, end)
-    found.set(k, found.get(k) || w.signal || '')
-  }
-  for (const k of matedPins(doc).keys()) if (!found.has(k)) found.set(k, '')
-  return [...found].map(([key, signal]) => ({ key, signal })).sort((a, b) => a.key.localeCompare(b.key, undefined, { numeric: true }))
-}
-
 function PinPick({ label, value, pins, set }: { label: string; value: string; pins: { key: string; signal: string }[]; set: (v: string) => void }) {
   return <label className="field"><span>{label}</span>
     <select value={value} onChange={e => set(e.target.value)}>
@@ -68,7 +56,7 @@ function PinPick({ label, value, pins, set }: { label: string; value: string; pi
 
 const PLACES = [['supply', 0, 'Supply from'], ['supply', 1, 'to the load'], ['return', 0, 'Return from'], ['return', 1, 'to the source']] as const
 
-function NewLoad({ doc, commit }: { doc: Doc; commit: (d: Change) => void }) {
+function NewLoad({ doc, run }: { doc: Doc; run: Run }) {
   const [at, setAt] = useState(['', '', '', '']), [amps, setAmps] = useState('')
   const pins = wiredPins(doc)
   if (!pins.length) return <p className="muted pad">Add wires first: a load is a current that goes out by one and comes back by another.</p>
@@ -76,8 +64,7 @@ function NewLoad({ doc, commit }: { doc: Doc; commit: (d: Change) => void }) {
   return <form className="calc-inputs" aria-label="New load" onSubmit={e => {
     e.preventDefault()
     if (chosen.some(p => !p)) return
-    commit(addLoad(doc, { supply: chosen.slice(0, 2), return: chosen.slice(2), amps: num(amps) })[0])
-    setAt(['', '', '', '']); setAmps('')
+    if (run('load.add', { supply: chosen.slice(0, 2), return: chosen.slice(2), amps: num(amps) ?? null }).ok) { setAt(['', '', '', '']); setAmps('') }
   }}>
     <b>New load</b>
     {PLACES.map(([, , label], i) => <PinPick key={label} label={label} value={chosen[i]} pins={pins} set={v => setAt(chosen.map((p, k) => k === i ? v : p))} />)}
@@ -95,17 +82,26 @@ const Assumes = ({ of, items }: { of: string; items: string[] }) => items.length
 const Values = ({ of, rows }: { of: string; rows: [string, string][] }) =>
   <dl className="calc-values" aria-label={`Results of ${of}`}>{rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd className={v.startsWith('unknown') ? 'warn' : ''}>{v}</dd></div>)}</dl>
 
-function LoadCard({ doc, load, report, commit, setSel }: { doc: Doc; load: Load; report: Report; commit: (d: Change) => void; setSel: (s: Sel) => void }) {
+type Leg = 'supply' | 'return'
+function LoadCard({ doc, load, report, run, setSel }: { doc: Doc; load: Load; report: Report; run: Run; setSel: (s: Sel) => void }) {
   const row = report.calculations?.loads.find(r => r.id === load.id), pins = wiredPins(doc), tr = useRows(row?.wires.length ?? 0)
-  const put = (leg: 'supply' | 'return', i: number, v: string) => { const ends = [...legOf(load, leg)]; ends[i] = v; commit(patchLoad(doc, load.id, { [leg]: ends })) }
+  // a leg is given whole: until it has two different pins it waits here, for as long as the design's own is what it was
+  const [half, setHalf] = useState<{ [L in Leg]?: { of: string; ends: string[] } }>({})
+  const waits = (leg: Leg) => half[leg]?.of === String(legOf(load, leg)) ? half[leg]!.ends : undefined
+  const put = (leg: Leg, i: number, v: string) => {
+    const now = waits(leg) ?? legOf(load, leg), ends = [0, 1].map(k => (k === i ? v : now[k] ?? '')), whole = ends.every(Boolean) && ends[0] !== ends[1]
+    setHalf({ ...half, [leg]: whole ? undefined : { of: String(legOf(load, leg)), ends } })
+    if (whole) run('load.set', { id: load.id, [leg]: ends })
+  }
   return <section className="calc-load" aria-label={`Load ${load.id}`}>
     <div className="calc-inputs">
       <b>{load.id}</b>
-      <Field label="Name" value={load.name} onCommit={v => commit(d => patchLoad(d, load.id, { name: v }))} />
-      {PLACES.map(([leg, i, label]) => <PinPick key={label} label={label} value={legOf(load, leg)[i] ?? ''} pins={pins} set={v => put(leg, i, v)} />)}
-      <Field label="Current (A)" type="number" value={load.amps} placeholder="not given" onCommit={v => commit(d => patchLoad(d, load.id, { amps: num(v) }))} />
-      <Field label="Ω per contact" type="number" value={load.contact_ohm} placeholder="left out" onCommit={v => commit(d => patchLoad(d, load.id, { contact_ohm: num(v) }))} />
-      <button className="danger" onClick={() => commit(removeLoad(doc, load.id))}>Remove load {load.id}</button>
+      <Field label="Name" value={load.name} onCommit={name => run('load.set', { id: load.id, name })} />
+      {PLACES.map(([leg, i, label]) => <PinPick key={label} label={label} value={(waits(leg) ?? legOf(load, leg))[i] ?? ''} pins={pins} set={v => put(leg, i, v)} />)}
+      <Field label="Current (A)" type="number" value={load.amps} placeholder="not given" onCommit={v => run('load.set', { id: load.id, amps: num(v) ?? null })} />
+      <Field label="Ω per contact" type="number" value={load.contact_ohm} placeholder="left out" onCommit={v => run('load.set', { id: load.id, contact_ohm: num(v) ?? null })} />
+      <button className="danger" onClick={() => run('load.delete', { id: load.id })}>Remove load {load.id}</button>
+      {(['supply', 'return'] as const).filter(waits).map(leg => <p key={leg} className="doubt" role="alert">The {leg} needs two different pins. Until then {load.id} stays as it was.</p>)}
     </div>
     {!row ? <p className="muted">Not worked out: see Problems.</p> : <div>
       <Values of={load.id} rows={[['Loop resistance', shown(row.loop_ohm, 'Ω')], ['Voltage drop', shown(row.drop_v, 'V')], ['Loss', shown(row.loss_w, 'W')]]} />
@@ -122,15 +118,15 @@ function LoadCard({ doc, load, report, commit, setSel }: { doc: Doc; load: Load;
 
 const VERDICT = { pass: 'fits', 'too-tight': 'too tight', 'below-estimate': 'below the estimate: to confirm', '': '' }
 
-export function CalculationsTab({ doc, report, commit, setSel }: { doc: Doc; report: Report; commit: (d: Change) => void; setSel: (s: Sel) => void }) {
+export function CalculationsTab({ doc, report, run, setSel }: { doc: Doc; report: Report; run: Run; setSel: (s: Sel) => void }) {
   const c = report.calculations, runs = c?.bundles.filter(b => b.wires) ?? []
   const massRow = useRows(c?.mass.rows.length ?? 0), runRow = useRows(runs.length)
   if (!c) return <p className="muted pad">Checking…</p>
   const { mass } = c
   return <div className="calc">
     <h4>Loads: resistance, voltage drop and loss</h4>
-    {(doc.loads ?? []).map(l => <LoadCard key={l.id} doc={doc} load={l} report={report} commit={commit} setSel={setSel} />)}
-    <NewLoad doc={doc} commit={commit} />
+    {(doc.loads ?? []).map(l => <LoadCard key={l.id} doc={doc} load={l} report={report} run={run} setSel={setSel} />)}
+    <NewLoad doc={doc} run={run} />
     {mass.rows.length > 0 && <>
       <h4>Wire mass</h4>
       <Values of="wire mass" rows={[['Wires and cables', mass.complete ? shown(mass.total_g, 'g') : `unknown; ${shown(mass.known_g, 'g')} without what is missing`]]} />

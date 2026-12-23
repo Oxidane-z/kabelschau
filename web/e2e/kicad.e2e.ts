@@ -61,6 +61,26 @@ test('two boards, a harness between them, and the boards kept in it', async ({ p
   expect((await stored(page)).bindings).toHaveLength(2)
 })
 
+test('the length, the gauge and the colours given in the dialog: nothing is left to ask for', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Load the demo' }).click()
+  await choose(page, 'fc.kicad_pcb', 'sensor.kicad_pcb')
+  await files(page).getByRole('button', { name: 'Plan a harness between boards…' }).click(ENGINE)
+  const d = plan(page)
+  await expect(d).toContainText('Still missing: the length, the gauge of all 4 wires and the colour of all 4 wires.', ENGINE)
+  await d.getByLabel('Length in mm').fill('250')
+  await d.getByLabel('Gauge for all wires').selectOption('28')
+  await d.getByLabel('Colour the wires').check()
+  await expect(d.getByLabel('Colour of the wire on end 1 pin 4')).toHaveValue('BK')          // GND
+  await d.getByLabel('Gauge of the wire on end 1 pin 1').selectOption('30')
+  await expect(d).not.toContainText('Still missing')
+  await d.getByRole('button', { name: 'Create harness' }).click()
+  await expect(page.getByLabel('Design name')).toHaveValue('fc J1 to sensor J1')
+  await expect.poll(async () => (await stored(page))?.wires.map((w: { awg?: number; color?: string }) => `${w.awg} ${w.color}`)).toEqual(['30 RD', '28 BU', '28 YE', '28 BK'])
+  await page.getByRole('button', { name: /^Problems/ }).click()
+  await expect(page.getByRole('note')).toHaveCount(0, ENGINE)                                // it may be made, as it is
+})
+
 test('a revised board: what changed, only what is chosen applied, and one undo', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('button', { name: 'Load the demo' }).click()

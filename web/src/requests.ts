@@ -1,6 +1,6 @@
 // Requests to the engine from a dialog, and what may be done with a reply that comes after the
 // person has moved on. Nothing here talks to the engine.
-import type { Doc } from './doc'
+import type { Doc, Style } from './doc'
 
 /** Of several requests, only the one started last counts. `start` gives a check that stays true
  *  until another request starts, or `stop` is called because the dialog closed. */
@@ -87,4 +87,80 @@ export function harnessEnds<B extends { name?: string }>(boards: B[], ends: Boar
     devices.push(dev)
   })
   return { boards: used.map(b => boards[b]), ends: sent, devices }
+}
+
+// What two boards do not say of the wires between them: the gauge and the colour. The person gives
+// them, or leaves them open; one left open is not sent, and the checks ask for it.
+
+/** What one wire is: its AWG size and colour, '' where it is not given. */
+export interface WireLook { gauge: string; color: string }
+/** What is chosen in a dialog: one gauge for all wires, whether to colour them, and what single wires have instead, by end 1 pin. */
+export interface Look { gauge: string; colour: boolean; own: Record<string, Partial<WireLook>> }
+export const NO_LOOK: Look = { gauge: '', colour: false, own: {} }
+
+/** The inspector's palette (WIRE_COLORS), in the order the wires take them. */
+export const COLOURS: Record<string, string> = { BU: 'blue', YE: 'yellow', GN: 'green', WH: 'white', OG: 'orange', VT: 'violet', BN: 'brown',
+  GY: 'grey', PK: 'pink', TQ: 'turquoise', RD: 'red', BK: 'black' }
+const GROUND = /^([ADPS]?GND|VSS|GROUND)$/i
+const SUPPLY = /^(\+?\d+(\.\d+)?V\d*|\+?V(CC|DD|IN|BAT|BUS|SYS)|\+BATT?)$/i
+
+/** A colour for each wire: the first ground black and the first supply red, going by the name of the net
+ *  (without its sheet path), and the others in turn, by the place of their pin, so that a wire keeps its
+ *  colour when another goes. One given already stays, and no other wire takes it while there are colours left. */
+export function wireColours(pins: { pin: string; net: string }[], wired: string[], given: Record<string, string> = {}): Record<string, string> {
+  const named = (what: RegExp) => pins.find(p => what.test(p.net))?.pin
+  const all = Object.keys(COLOURS), first: Record<string, string | undefined> = { BK: named(GROUND), RD: named(SUPPLY) }
+  const turn = all.filter(c => !first[c])
+  let n = 0
+  const place = Object.fromEntries(pins.map(p => [p.pin, all.find(c => first[c] === p.pin) ?? turn[n++ % turn.length]]))
+  const open = wired.filter(p => !given[p]), taken = new Set(wired.map(p => given[p]).filter(Boolean))
+  const spare = all.filter(c => !taken.has(c) && !open.some(p => place[p] === c))
+  const out = Object.fromEntries(wired.map(p => [p, given[p] ?? '']))
+  for (const p of open) {
+    out[p] = taken.has(place[p]) ? spare.shift() ?? place[p] : place[p]
+    taken.add(out[p])
+  }
+  return out
+}
+
+/** The look with one wire's gauge or colour chosen. A gauge that is the one of all wires is not its own. */
+export function withOwn(l: Look, pin: string, what: keyof WireLook, value: string): Look {
+  const { [what]: _, ...rest } = l.own[pin] ?? {}
+  return { ...l, own: { ...l.own, [pin]: what === 'gauge' && value === l.gauge ? rest : { ...rest, [what]: value } } }
+}
+
+/** What each wire is, by its end 1 pin. `color`: one the pin comes with, by a fixed pinout or a wire on it already. */
+export function looksOf(l: Look, pins: { pin: string; net: string; color?: string }[], wired: string[]): Record<string, WireLook> {
+  const colours = l.colour ? wireColours(pins, wired, Object.fromEntries(pins.map(p => [p.pin, l.own[p.pin]?.color || p.color || '']))) : {}
+  return Object.fromEntries(wired.map(p => [p, { gauge: l.own[p]?.gauge ?? l.gauge, color: l.own[p]?.color ?? colours[p] ?? '' }]))
+}
+
+/** The wires as the engine takes them (`pairs`): two pins, and what is given for the wire where something is. */
+export const pairsOf = (wired: string[][], looks: Record<string, WireLook>) => wired.map(([a, b]) => {
+  const { gauge, color } = looks[a]
+  return gauge || color ? [a, b, { ...(color && { color }), ...(gauge && { awg: Number(gauge) }) }] : [a, b]
+})
+
+const USUAL = [10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30, 32]
+/** The AWG sizes a housing's terminals are listed for, as [from, to]; none where they set no limit. */
+function listed(s: Style | undefined): number[][] {
+  const awg = s && !s.prebuilt ? (s.terminals ?? []).map(t => t.awg) : []
+  return awg.some(a => a == null) ? [] : awg.map(a => { const n = [a].flat().map(Number); return [Math.min(...n), Math.max(...n)] })
+}
+/** The AWG sizes to offer for wires that end in these housings: the usual ones, or those with a terminal
+ *  listed in each. `limits` says which housing takes only some. Which terminal it then is, the engine says. */
+export function gaugesFor(styles: (Style | undefined)[]): { sizes: number[]; limits: { model: string; sizes: number[] }[] } {
+  const limited = [...new Map(styles.flatMap(s => (s && listed(s).length ? [[s.id, s] as const] : []))).values()]
+  const all = [...new Set([...USUAL, ...limited.flatMap(s => listed(s).flat())])].sort((x, y) => x - y)
+  const limits = limited.map(s => ({ model: s.model ?? s.id, sizes: all.filter(n => listed(s).some(([from, to]) => from <= n && n <= to)) }))
+  return { sizes: (limits.length ? all : USUAL).filter(n => limits.every(l => l.sizes.includes(n))), limits }
+}
+
+/** What a harness made of these choices will still lack, in words. `bare`: the board connectors with no housing chosen. */
+export function stillMissing(length: boolean, looks: WireLook[], bare: string[]): string[] {
+  const without = (what: keyof WireLook) => {
+    const n = looks.filter(l => !l[what]).length, all = looks.length
+    return n ? [`the ${what === 'color' ? 'colour' : what} of ${n < all ? `${n} of ${all} wires` : all === 1 ? 'the wire' : `all ${all} wires`}`] : []
+  }
+  return [...(length ? [] : ['the length']), ...without('gauge'), ...without('color'), ...bare.map(x => `a housing for ${x}`)]
 }

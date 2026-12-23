@@ -327,6 +327,65 @@ def test_what_the_harness_is_missing_is_said():
     assert Design(doc).errors == []
 
 
+UNGIVEN = ("terminal-needs-gauge", "incomplete-wire", "no-length")      # what the checks ask for when it was not given
+J1_TO_J1 = [["1", "1"], ["2", "3"], ["3", "2"], ["4", "4"]]
+
+
+def asked(length=None, looks=(), pairs=J1_TO_J1):
+    """FC's J1 to the sensor's J1 as the dialog asks for it: the length, and what is given for each wire."""
+    looks = list(looks) + [None] * (len(pairs) - len(looks))
+    return board_harness({"boards": [board("fc.kicad_pcb"), board("sensor.kicad_pcb")],
+                          "ends": [{"board": 0, "ref": "J1", "housing": "jst-sh-04"}, {"board": 1, "ref": "J1", "housing": "jst-sh-04"}],
+                          "pairs": [p if x is None else p + [x] for p, x in zip(pairs, looks)], "length_mm": length}, LIBRARY)
+
+
+def ungiven(doc) -> list:
+    return [i.code for i in Design(doc).issues if i.code in UNGIVEN]
+
+
+def test_a_gauge_colours_and_a_length_leave_nothing_to_ask_for():
+    r = asked(250, [{"awg": 28, "color": c} for c in ("RD", "BU", "YE", "BK")])
+    assert r["issues"] == [] and ungiven(r["document"]) == [] and Design(r["document"]).issues == []
+    assert r["document"]["wires"][1] == {"id": "W2", "from": "fc-J1.2", "to": "sensor-J1.3", "signal": "I2C_SDA", "color": "BU", "awg": 28}
+    each = asked(250, [{"awg": 28, "color": "RD"}, {"mm2": 0.05, "color": "#ff8000"}, {"awg": 30, "color": "YE"}, {"awg": 28, "color": "BK/WH"}])
+    assert [(w.get("awg"), w.get("mm2"), w["color"]) for w in each["document"]["wires"]] == [
+        (28, None, "RD"), (None, 0.05, "#ff8000"), (30, None, "YE"), (28, None, "BK/WH")]
+    assert ungiven(each["document"]) == []
+
+
+def test_with_nothing_given_the_harness_is_what_it_was():
+    """Control: nothing is guessed for a wire, and what is missing is found as before, by the same fingerprints."""
+    r = asked()
+    assert [(i["code"], i["where"]) for i in r["issues"]] == [("no-length", "S1")]
+    assert r["document"]["wires"] == [
+        {"id": "W1", "from": "fc-J1.1", "to": "sensor-J1.1", "signal": "+3V3"}, {"id": "W2", "from": "fc-J1.2", "to": "sensor-J1.3", "signal": "I2C_SDA"},
+        {"id": "W3", "from": "fc-J1.3", "to": "sensor-J1.2", "signal": "I2C_SCL"}, {"id": "W4", "from": "fc-J1.4", "to": "sensor-J1.4", "signal": "GND"}]
+    assert sorted(ungiven(r["document"])) == ["incomplete-wire", "no-length"] + ["terminal-needs-gauge"] * 8
+    assert [(f["rule"], f["fingerprint"]) for f in Design(r["document"]).risks] == [
+        ("no-length", "d0ccaeb038bf836c"), ("incomplete-wire", "8577c55623ceca06")]
+    assert asked(looks=[{}, {"awg": None, "color": None}, {"mm2": None}, {"awg": "", "color": ""}]) == r
+
+
+def test_what_is_given_for_some_wires_only_is_asked_for_the_rest():
+    doc = asked(250, [{"awg": 28, "color": "RD"}, {"awg": 28}, {"color": "YE"}])["document"]
+    missing = {tuple(f["evidence"][0]["missing"]): f["wires"] for f in Design(doc).risks if f["rule"] == "incomplete-wire"}
+    assert missing == {("colour",): ["W2"], ("gauge",): ["W3"], ("gauge", "colour"): ["W4"]}
+
+
+BAD_LOOKS = [({"awg": "28"}, "bad-awg"), ({"awg": 99}, "bad-awg"), ({"awg": -1}, "bad-awg"), ({"awg": True}, "bad-awg"),
+             ({"awg": float("nan")}, "bad-awg"), ({"mm2": 0}, "bad-mm2"), ({"mm2": 900}, "bad-mm2"), ({"mm2": [0.5]}, "bad-mm2"),
+             ({"awg": 28, "mm2": 0.08}, "bad-gauge"), ({"color": "mauve"}, "unknown-color"), ({"color": 7}, "unknown-color"),
+             ({"color": "#12"}, "unknown-color"), ({"gauge": 28}, "bad-spec"), (28, "bad-spec"),
+             ({"awg": 20}, "no-terminal-for-gauge")]
+
+
+@pytest.mark.parametrize("look, code", BAD_LOOKS)
+def test_a_gauge_or_colour_that_is_none_is_refused(look, code):
+    r = asked(250, [None, look])
+    assert r["document"] is None and [(i["level"], i["code"]) for i in r["issues"]] == [("error", code)]
+    assert "report this" not in r["issues"][0]["message"]
+
+
 def test_a_board_twice_and_two_boards_with_one_reference():
     fc = board("fc.kicad_pcb")
     two = board_harness({"ends": [{"board": fc, "ref": "J1"}, {"board": fc, "ref": "J1"}], "pairs": [["1", "1"]]}, LIBRARY)

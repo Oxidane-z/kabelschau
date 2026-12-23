@@ -1,0 +1,26 @@
+/* The dialogs that make wires between boards (BoardHarness.tsx, AddBoard.tsx). Their fields look as those of
+   the inspector (.field in styles.css); the pin table's dialog, which is a .board-harness too, gets the same edges. */
+
+.board-harness select, .board-harness input:not([type=checkbox]):not([type=file]) { border: 1px solid var(--line); border-radius: 7px; background: var(--card); }
+.board-harness .field select, .board-harness .field input:not([type=checkbox]) { padding: 5px 7px; }
+.board-harness .bh-wires select { padding: 3px 5px; }
+.board-harness select[aria-invalid=true] { border-color: var(--hot); }
+.board-harness .bh-end .field > span { width: 96px; }
+
+/* the length, and what all wires are */
+.board-harness .bh-look { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 22px; }
+.board-harness .bh-look label { margin: 0; }
+.board-harness .bh-look .field > span { width: auto; }
+.board-harness .bh-look input[type=number] { flex: none; width: 84px; }
+.board-harness .bh-look .field select { flex: none; }
+.board-harness .bh-look label:nth-child(n+4) { flex: 1 1 240px; }
+
+/* one wire's colour, beside its name */
+.board-harness .bh-colour { display: flex; align-items: center; gap: 6px; }
+.board-harness .bh-colour .chip-lg { flex: none; }
+.board-harness .bh-colour .chip-lg.none { border-style: dashed; border-color: var(--faint); }
+
+/* what will still be missing, before the button */
+.board-harness footer > button { flex: none; }
+.board-harness .bh-missing, .board-harness .bh-unfit { margin: 0 0 4px; color: var(--hot); }
+.board-harness .bh-unfit { font-weight: 600; }

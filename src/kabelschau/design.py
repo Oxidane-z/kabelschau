@@ -41,11 +41,9 @@ WIRE_LABEL_AT_MM = 20.0        # where a label on a wire end sits when the desig
 
 def format_version(doc: dict) -> int:
     """The lowest format that holds everything ``doc`` says: 5 when it lists finished cables, else 4 when
-    a cable lists the ends of its
-    shield, a connector model names its pins or connectors are mated, else 3 when it records boards,
-    else 2. An older
-    Kabelschau refuses a version it does not know, rather than reading the file without what it
-    cannot hold."""
+    a cable lists the ends of its shield, a connector model names its pins or connectors are mated, else 3
+    when it records boards, else 2. A Kabelschau after 0.2.0 refuses a version it does not know, rather than
+    reading the file without what it cannot hold; 0.2.0 itself only warns."""
     doc = doc if isinstance(doc, dict) else {}
     listed = lambda key, field: any(isinstance(x, dict) and x.get(field) not in (None, [], "")   # noqa: E731
                                     for x in (doc.get(key) if isinstance(doc.get(key), list) else []))

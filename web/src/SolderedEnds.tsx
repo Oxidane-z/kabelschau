@@ -35,7 +35,7 @@ export function SolderedEnds({ doc, task, ticket, apply, close }: {
     finally { if (open.current) setBusy(false) }
   }
   return <div className="modal-back" onClick={close}>
-    <section className="modal assembly" role="dialog" aria-modal="true" aria-label="Soldered wire ends" onClick={e => e.stopPropagation()}>
+    <section className="modal assembly import-report" role="dialog" aria-modal="true" aria-label="Soldered wire ends" onClick={e => e.stopPropagation()}>
       <header><div><span className="muted">Connectors with one pin</span><h3>Which are soldered wire ends?</h3></div>
         <button onClick={close}>Keep them all</button></header>
       <div className="assembly-scroll">

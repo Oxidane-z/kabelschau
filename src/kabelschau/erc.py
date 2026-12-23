@@ -69,7 +69,7 @@ def _level(e: dict) -> bool:
 
 
 def _number(v):
-    return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else None
+    return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) and abs(v) <= 1e300 else None
 
 
 def read(record) -> tuple:

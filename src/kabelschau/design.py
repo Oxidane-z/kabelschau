@@ -66,13 +66,31 @@ class Issue:
 
 
 def _num(v):
-    """A non-negative number, or None."""
-    if isinstance(v, bool) or not isinstance(v, (int, float)):
+    """A non-negative number, or None. Infinity, not-a-number and an integer past any float are none."""
+    if isinstance(v, bool) or not isinstance(v, (int, float)) or not 0 <= v <= 1e300:
         return None
-    return float(v) if v >= 0 else None
+    return float(v)
+
+
+MAX_PINS = 10000                        # more is a mistake in the file, and every cavity is counted through
 
 
 _NUMBER = re.compile(r"[0-9]+")         # a cavity number; str.isdigit() also takes ² and other digits int() refuses
+
+
+def _pins(v) -> int:
+    """A pin count as written, a whole number or its digits, or 0 for one that is none (_check_pincount)."""
+    try:
+        n = 0 if isinstance(v, bool) else int(v)
+    except (TypeError, ValueError, OverflowError):
+        return 0
+    return n if 0 < n <= MAX_PINS else 0
+
+
+def _shown(v) -> str:
+    """A value as a message quotes it, no longer than a line."""
+    text = "a number of %d bits" % v.bit_length() if isinstance(v, int) and v.bit_length() > 200 else repr(v)
+    return text if len(text) <= 60 else text[:57] + "..."
 
 
 def _count(v):
@@ -120,9 +138,9 @@ def wire_area_mm2(awg) -> float | None:
     """Conductor cross-section of an AWG size in mm2, or None if `awg` is not a number."""
     try:
         n = float(awg)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return None
-    return 0.012668 * 92 ** ((36 - n) / 19.5)
+    return None if n != n else 0.012668 * 92 ** ((36 - max(-150.0, min(n, 1000.0))) / 19.5)     # a mistyped size stays finite
 
 
 def _size(v) -> float | None:
@@ -176,7 +194,7 @@ def wire_area(w: dict) -> float | None:
 def wire_od_mm(awg) -> float:
     try:
         return _WIRE_OD_MM.get(int(float(awg)), _DEFAULT_OD_MM)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return _DEFAULT_OD_MM
 
 
@@ -292,6 +310,7 @@ class Design:
             elif str(sid) in self.styles:
                 self._issue("error", "duplicate-id", sid, "duplicate style id")
             else:
+                self._check_pincount(s, str(sid))
                 self.styles[str(sid)] = dict(s, _terminals=self._parse_terminals(s, str(sid)),
                                              _pins=self._parse_pin_names(s, str(sid)))
 
@@ -303,6 +322,7 @@ class Design:
             ref = c.get("style")
             if ref is not None and str(ref) not in self.styles:
                 self._issue("error", "unknown-style", cid, "style %r is not defined" % ref)
+            self._check_pincount(c, cid)
             self.connectors[cid] = c
             self.nodes[cid] = {"id": cid, "kind": "connector"}
 
@@ -399,6 +419,24 @@ class Design:
                                          item={"rule": c["rule"], "wires": c["wires"], "refs": c["wires"],
                                                "fingerprint": c["fingerprint"]}))
 
+    def _check_pincount(self, item: dict, where: str) -> None:
+        v = item.get("pincount")
+        if v not in (None, "", 0) and not _pins(v):
+            self._issue("error", "bad-pincount", where, "pincount must be a whole number of pins, 1 to %d (found %s)"
+                        % (MAX_PINS, _shown(v)))
+
+    def _sources(self, d: dict, did: str) -> dict:
+        """A device with the files it was read from as the rest reads them: ``source`` a mapping, ``sources``
+        a list of mappings. What is written there as anything else is reported, and left out."""
+        source, more = d.get("source"), d.get("sources")
+        files = [s for s in more if isinstance(s, dict)] if isinstance(more, list) else []
+        if (source is not None and not isinstance(source, dict)) or (more is not None and (
+                not isinstance(more, list) or len(files) < len(more))):
+            self._issue("warning", "bad-source", did, "source of device %s is the file it was read from, such as {file: "
+                        "fc.kicad_pcb}, and sources a list of them; what is written otherwise is ignored" % did)
+        return dict(d, **{k: v for k, v, has in (("source", source if isinstance(source, dict) else None, "source" in d),
+                                                 ("sources", files, "sources" in d)) if has})
+
     def _parse_boards(self, doc: dict) -> None:
         """Devices: the boards the harness connects, each with the connectors read from it (its
         interfaces: reference, part, and each pin's net as the board had it). Bindings: which
@@ -413,7 +451,7 @@ class Design:
             if did in self.devices:
                 self._issue("error", "duplicate-id", did, "duplicate device id")
                 continue
-            self.devices[did] = d
+            self.devices[did] = self._sources(d, did)
             for it in self._items(d.get("interfaces"), "devices.interfaces"):
                 iid = it.get("id")
                 if iid in (None, ""):
@@ -433,6 +471,10 @@ class Design:
                     elif key in pins:
                         self._issue("error", "bad-interface", iid, "pin %s of interface %s is listed twice" % (key, iid))
                     else:
+                        if p.get("nets") is not None and not isinstance(p["nets"], list):
+                            self._issue("error", "bad-interface", iid, "nets of pin %s of interface %s must be a list: the "
+                                        "names the board's files give it, where they disagree" % (key, iid))
+                            p = {k: v for k, v in p.items() if k != "nets"}
                         pins[key] = p
                 if raw is not None and not isinstance(raw, list):
                     self._issue("error", "bad-interface", iid, "the pins of interface %s must be a list" % iid)
@@ -1129,10 +1171,7 @@ class Design:
         its style names), or 0 if unknown."""
         c = self.connectors.get(connector_id) or {}
         style = self.styles.get(str(c.get("style"))) or {}
-        try:
-            return int(c.get("pincount") or style.get("pincount") or len(style.get("_pins") or []) or 0)
-        except (TypeError, ValueError):
-            return 0
+        return _pins(c.get("pincount") or style.get("pincount") or len(style.get("_pins") or []) or 0)
 
     def _loop_segments(self) -> set:
         """Ids of the segments that lie on a loop of the topology: every segment but the bridges,

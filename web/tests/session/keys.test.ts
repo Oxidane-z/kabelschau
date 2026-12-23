@@ -78,7 +78,8 @@ describe('the table', () => {
   it('is written as it is on the keyboard', () => {
     expect(['mod+shift+z', 'mod+=', 'mod+-', 'mod+0', 'escape', 'r', '?', 'delete'].map(written)).toEqual(['Ctrl+Shift+Z', 'Ctrl +', 'Ctrl −', 'Ctrl+0', 'Esc', 'R', '?', 'Del'])
     expect([keyFor('connector.rotate', { back: true }), keyFor('project.undo'), keyFor('view.show', { what: 'true-length' })]).toEqual(['Shift+R', 'Ctrl+Z', ''])
-    expect(HELP.map(([how]) => by(how)).slice(-4)).toEqual(['Del', 'Ctrl+Z / Ctrl+Shift+Z', 'Ctrl+S · Ctrl+O', 'C · L · T · ?'])
+    expect(HELP.map(([how]) => by(how)).slice(-7)).toEqual(['Del', 'Ctrl+Z / Ctrl+Shift+Z', 'Ctrl+S · Ctrl+O', 'C · L · T · ?',
+      'Tab to the canvas, then ↓ ↑ → ←', 'Enter · Esc', 'S · Shift+S · Shift+F10'])
   })
   it('finds what is pressed', () => expect(keyOf({ key: '+', ctrlKey: true, shiftKey: true })?.does).toBe('view.zoom'))
 })

@@ -28,6 +28,7 @@ import boughtSource from '../../src/kabelschau/bought.py?raw'
 import terminalsSource from '../../src/kabelschau/terminals.py?raw'
 import solderedSource from '../../src/kabelschau/soldered.py?raw'
 import namesSource from '../../src/kabelschau/names.py?raw'
+import problemsSource from '../../src/kabelschau/problems.py?raw'
 import pintableSource from '../../src/kabelschau/pintable.py?raw'
 import progressSource from '../../src/kabelschau/progress.py?raw'
 import bridgeSource from '../../src/kabelschau/bridge.py?raw'
@@ -54,7 +55,7 @@ const ready = (async () => {
   for (const [file, source] of Object.entries({ __init__: '', design: designSource, model: modelSource,
     convert: convertSource, assembly: assemblySource, wireviz: wirevizSource, reader: readerSource,
     sexpr: sexprSource, kicad: kicadSource, altium: altiumSource, altium_wiring: altiumWiringSource, file_format: formatSource, system: systemSource, rules: rulesSource, erc: ercSource,
-    revision: revisionSource, changes: changesSource, calc: calcSource, bought: boughtSource, terminals: terminalsSource, soldered: solderedSource, loose: looseSource, names: namesSource, progress: progressSource, pintable: pintableSource,
+    revision: revisionSource, changes: changesSource, calc: calcSource, bought: boughtSource, terminals: terminalsSource, soldered: solderedSource, loose: looseSource, names: namesSource, problems: problemsSource, progress: progressSource, pintable: pintableSource,
     quote: quoteSource, drawing: drawingSource, sheets: sheetsSource, runs: runsSource, bridge: bridgeSource })) py.FS.writeFile(`kabelschau/${file}.py`, source)
   py.FS.writeFile('kabelschau/fields.json', fieldsSource)
   py.FS.writeFile('kabelschau/letters.json', lettersSource)

@@ -38,7 +38,7 @@
     "Issue": {
       "description": "A problem. An issue with a `severity` was found by one of the rules a design is judged by: it says exactly what was found, and a person may confirm it where the severity is \"review\".",
       "type": "object",
-      "required": ["level", "code", "where", "message"],
+      "required": ["level", "code", "where", "message", "blocks"],
       "additionalProperties": false,
       "properties": {
         "level": {"type": "string", "enum": ["error", "warning"], "description": "an error keeps what it touches from being worked out, or is a finding that blocks; a warning does not"},

@@ -278,6 +278,9 @@ def test_connectors_mated_as_a_whole_need_the_pins_that_meet():
     (lambda d: d["wires"][0].pop("to"), "bad-endpoint", ["wire W1 to"]),
     (lambda d: d.update(splices=[{"id": "SP1"}]), "unknown-node", ["splice SP1 at"]),
     (lambda d: d["topology"]["segments"].append({"id": "S2"}), "bad-segment", ["segment S2 between"]),
+    (lambda d: d.update(loose_ends=[{"id": "LE1"}]), "unknown-node", ["loose_end LE1 at"]),
+    (lambda d: d.update(finished_cables=[{"id": "F1", "ends": ["A"]}]), "bad-finished-cable", ["finished_cable F1 ends"]),
+    (lambda d: d.update(loads=[{"id": "LD1", "supply": ["A.1", "B.1"], "amps": 1}]), "bad-load", ["load LD1 return"]),
     (lambda d: d.update(labels=[{"id": "L1", "where": "S1"}]), "bad-label", ["label L1 text"]),
     (lambda d: d.update(labels=[{"id": "L1", "text": "x"}]), "bad-label", ["label L1 where"]),
     (lambda d: d.update(parts=[{"qty": 2}]), "bad-part", ["part parts[0] item"]),
@@ -298,13 +301,13 @@ def test_what_an_item_cannot_be_without(change, code, needs):
 # Every code there is, by whether something is missing. A new one has to be put on one side: what is missing has to say
 # what it needs, and what an interface can count on is this list.
 SAYS_WHAT_IT_NEEDS = set("""
-    ambiguous-route bad-awg bad-confirmation bad-core bad-endpoint bad-label bad-length bad-mm2 bad-parent bad-part bad-review
+    ambiguous-route bad-awg bad-confirmation bad-core bad-endpoint bad-finished-cable bad-label bad-length bad-load bad-mm2 bad-parent bad-part bad-review
     bad-segment bad-terminal cable-off-run format-version missing-id no-length no-terminal-for-diameter no-terminal-for-gauge
     terminal-diameter-unknown terminal-needs-gauge unknown-node unknown-style zero-cut zero-length bad-interface bad-shield
     bend-estimate domain-mismatch incomplete-finished incomplete-wire mating-unverified net-mismatch no-pull-up
     terminal-choice terminal-conflict terminal-misfit terminal-not-listed unbound-pin""".split())
 NOTHING_IS_MISSING = set("""
-    ambiguous-assembly ambiguous-pin bad-allowance bad-binding bad-figure bad-finished-cable bad-gauge bad-id bad-item bad-load
+    ambiguous-assembly ambiguous-pin bad-allowance bad-binding bad-figure bad-gauge bad-id bad-item
     bad-loose-end bad-mate bad-pin-data bad-pincount bad-pins bad-section bad-source bad-via bad-wire board-conflict
     cable-spec-conflict cable-split confirmation-void crowded-pin dnp-unwired double-crimp-area duplicate-id empty-segment
     idle-finished-cable idle-loose-end idle-splice label-off-run load-path nc-pin no-route part-not-ordered pin-out-of-range

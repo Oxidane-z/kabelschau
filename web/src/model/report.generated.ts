@@ -30,7 +30,7 @@ export type Issue = {
   /** the problem in a sentence for a person, mostly with what to do about it */ message: string
   /** a key that all problems which come of one lack share, such as "wire-size:W1" (what is missing, and of what): give it once and all of them go. Not there where the engine cannot say what is missing */ cause?: string
   /** what a person has to give for it to be settled, field by field. There where `cause` is */ needs?: Need[]
-  /** whether it keeps the design from being made: an error, or a finding that is not confirmed */ blocks?: boolean
+  /** whether it keeps the design from being made: an error, or a finding that is not confirmed */ blocks: boolean
   /** the rule that found it. They cannot be confirmed (block): power-conflict, nc-wired, supply-to-ground, supply-conflict, over-voltage, under-voltage, drive-conflict, pair-polarity, finished-short, bend-radius, dnp-wired. A person may confirm (review): net-mismatch, signal-conflict, no-length, incomplete-wire, domain-mismatch, declared-vs-board, no-pull-up, pull-up-conflict, logic-high, logic-low, finished-length, incomplete-finished, terminal-choice, terminal-misfit, terminal-not-listed, terminal-conflict, bend-estimate, dnp-conflict, pin-type-changed, mating-unverified, unbound-pin. For a confirmation that no longer holds (code "confirmation-void") it is the rule as that names it */ rule?: string
   /** "block": only a change of the design clears it. "review": a person may confirm it with a reason, which an AI must not do */ severity?: 'block' | 'review'
   /** the ids of the wires it is about; may be empty */ wires?: string[]; /** the ids of everything it is about: wires, pins, connectors, segments */ refs?: string[]

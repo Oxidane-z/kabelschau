@@ -34,6 +34,7 @@ def parse(design, raw: list) -> dict:
     or None where it is not given. One that does not name its ends is reported and left out: the harness
     is then checked as if it were made here."""
     from .design import _num, meant
+    from .problems import need
     out, on = {}, {}
     for it in raw:
         fid = str(it.get("id") or "")
@@ -52,7 +53,7 @@ def parse(design, raw: list) -> dict:
                           % (", ".join(unknown), meant(unknown[0], design.nodes)))
         elif len(ends) < 2:
             design._issue("error", "bad-finished-cable", fid, "ends must name the connectors on it, and the node where it "
-                          "ends in bare leads: two at least (found %r)" % (it.get("ends"),))
+                          "ends in bare leads: two at least (found %r)" % (it.get("ends"),), [need("finished_cable", fid, "ends")])
         elif taken:
             design._issue("error", "bad-finished-cable", fid, "%s is on finished cable %s already" % (taken[0], on[taken[0]]))
         else:

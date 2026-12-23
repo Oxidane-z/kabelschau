@@ -23,6 +23,7 @@ def parse(design, raw: list, taken: dict) -> dict:
     """``{id: loose end}`` of the section, as the design records it. What is wrong with one is an
     issue; the field at fault is then not given, so that the wire on it is still followed."""
     from .design import _num
+    from .problems import need
     out = {}
     for it in raw:
         lid = design._claim_id(it, "loose_ends", taken)
@@ -31,7 +32,7 @@ def parse(design, raw: list, taken: dict) -> dict:
         at, finish, strip = it.get("at"), it.get("finish"), it.get("strip_mm")
         if at is None or str(at) not in design.nodes:
             design._issue("error", "unknown-node", lid,
-                          "a loose end must be 'at' an existing node or connector (found %r)" % at)
+                          "a loose end must be 'at' an existing node or connector (found %r)" % at, [need("loose_end", lid, "at")])
             continue
         finish = None if finish in (None, "") else str(finish)
         if finish is not None and finish not in FINISHES:

@@ -1,14 +1,15 @@
 // The ends of a cable's shield (`cables[].shield_ends`, format 4), one for each place its wires end:
 // terminated on a pin or a splice, insulated, or not given. A shield terminated at both ends is a wire
 // of its cable, core s (Design._parse_shields), so giving the second end makes that wire.
-import { type Cable, type Doc, type ShieldEnd, type Wire, addWire, formatOf, patchWire, pinConnector } from './doc'
+import { type Cable, type Doc, type ShieldEnd, type Wire, addWire, formatOf, patchWire } from './doc'
+import { placeOf as nodeOfEnd } from './loose'
 
 /** An end of a cable as its shield has it: `at` the node it is at, `on` what it is terminated on. */
 export interface EndOf { at: string; how: 'none' | 'pin' | 'insulated'; on?: string; terminal?: string; /** none of the cable's wires ends there */ off?: boolean }
 
 const listed = (c: Cable | undefined): ShieldEnd[] => (Array.isArray(c?.shield_ends) ? c.shield_ends : []).filter(e => e && typeof e === 'object')
-const nodeOf = (doc: Doc, end: string): string => doc.splices.find(s => s.id === end)?.at ?? pinConnector(end) ?? end
-/** The node an entry of `shield_ends` is at: its `at`, else that of the pin or splice it is on. */
+const nodeOf = (doc: Doc, end: string): string => nodeOfEnd(doc, end) ?? end
+/** The node an entry of `shield_ends` is at: its `at`, else that of the pin, splice or loose end it is on. */
 const placeOf = (doc: Doc, e: ShieldEnd): string => (e.at != null && e.at !== '' ? String(e.at) : e.to != null && e.to !== '' ? nodeOf(doc, String(e.to)) : '')
 
 /** The wire that is the shield of a cable, joined at both ends, if it has one. */

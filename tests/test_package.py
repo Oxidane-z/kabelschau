@@ -60,8 +60,7 @@ def test_two_assemblies_are_two_and_a_loose_end_is_one():
 
 def test_the_wires_inside_an_assembly_are_not_cut_crimped_or_added_up(tmp_path, capsys):
     d = Design(assembly())
-    assert [(r["wire"], r["prebuilt"]) for r in d.cut_list()] == [("I1", True), ("I2", True), ("W1", False)]   # still known
-    assert [r["cable"] for r in d.cable_list() if not r["prebuilt"]] == []
+    assert [r["wire"] for r in d.cut_list()] == ["I1", "I2", "W1"] and d.report()["cut_cables"] == []      # still known
     assert [r["wire"] for r in cli(tmp_path, capsys, "cutlist", assembly())] == ["W1"]
     assert [(r["wire"], r["at"]) for r in cli(tmp_path, capsys, "ends", assembly())] == [("W1", "A.3"), ("W1", "J.1")]
     svg = draw(d)
@@ -84,12 +83,19 @@ def test_each_plug_is_traced_to_its_cavity(tmp_path, capsys):
 def test_every_net_is_checked_against_the_rest_once_not_pair_by_pair(tmp_path, capsys):
     d = Design(_bom_doc())
     nets = [n for n in d.nets() if len(n["pins"]) > 1]
-    assert d.isolation() == [{"net": n["name"], "from": n["pins"][0], "to": "", "expect": "isolated"} for n in nets]
+    assert d.isolation() == [{"net": n["name"], "from": n["pins"][0], "to": "", "expect": "isolated", "probe": ""} for n in nets]
     # every net and every empty pin stands alone in one row: isolated, or open as before
     alone = [r["from"] for r in d.test_table() if r["expect"] == "open"] + [r["from"] for r in d.isolation()]
     assert len(alone) == len(set(alone)) == len(d.nets()) + 3
     assert {r["expect"] for r in d.test_table()} == {"continuity", "open"}             # as its readers know it
     assert cli(tmp_path, capsys, "testtable", _bom_doc()) == d.test_table() + d.isolation()
+
+
+def test_a_net_from_a_pin_to_a_loose_end_is_checked_against_the_rest_too():
+    d = Design({"kabelschau": 2, "connectors": [{"id": "A", "pincount": 1}], "loose_ends": [{"id": "L1", "at": "N"}, {"id": "L2", "at": "N"}],
+                "topology": {"nodes": [{"id": "N"}], "segments": [{"id": "S", "between": ["A", "N"], "length_mm": 10}]},
+                "wires": [{"id": "W1", "from": "A.1", "to": "L1"}, {"id": "W2", "from": "L2", "to": "L1"}]})
+    assert [(r["from"], r["expect"]) for r in d.isolation()] == [("A.1", "isolated")]
 
 
 def test_a_shield_held_at_one_end_is_open_there_and_nowhere_else():

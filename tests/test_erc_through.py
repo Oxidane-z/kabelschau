@@ -189,7 +189,7 @@ def test_two_drivers_and_a_swapped_pair_are_found_through_a_board():
 
 def test_confirming_one_review_finding_does_not_hide_another_further_on():
     said = {"role": "supply-in"}
-    doc = hub({"role": "supply-out", "domain": "5V"}, dict(said, domain="VIN"), PASS, dict(said, domain="3V3"), sig="VIN")
+    doc = hub({"role": "supply-out", "domain": "5V"}, dict(said, domain="VIN"), PASS, dict(said, domain="3V3"), sig="RAIL")
     assert found(doc) == [("domain-mismatch", ["a-J1.1", "hub-J1.1"]), ("domain-mismatch", ["a-J1.1", "c-J1.1"])]
     ok = confirm(doc, risks(doc)[0]["fingerprint"], "A. Tester", "The hub calls its 5 V input VIN.")["document"]
     assert [bool(r.get("confirmed")) for r in risks(ok)] == [True, False]

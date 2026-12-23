@@ -112,6 +112,12 @@ button.link { border: 0; padding: 2px 0; color: var(--accent); display: block; b
 .splice rect { fill: var(--card); stroke: var(--ink); stroke-width: 2; }
 .splice.hot rect { fill: var(--hot-soft); stroke: var(--hot); }
 .splice.selected rect { fill: var(--accent-soft); stroke: var(--accent); }
+.loose { cursor: pointer; }
+.loose-dot { fill: var(--card); stroke: var(--ink); stroke-width: 2; }
+.loose.soldered .loose-dot { fill: var(--ink); }
+.loose.hot .loose-dot { stroke: var(--hot); }
+.loose.selected .loose-dot { fill: var(--accent-soft); stroke: var(--accent); }
+.loose.target .loose-dot { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 2.5; }
 .rubber { pointer-events: none; stroke-linecap: round; }
 .rubber.wire { stroke: var(--accent); stroke-width: 2; stroke-dasharray: 5 4; }
 .rubber.segment { stroke: var(--ink); stroke-width: 6; opacity: .3; }

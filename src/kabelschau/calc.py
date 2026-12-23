@@ -28,7 +28,7 @@ one ``maker`` and ``part`` that give different ones contradict each other (``cab
 """
 from __future__ import annotations
 
-from . import rules
+from . import names, rules
 
 FIGURES = {"ohm_per_m": "ohm per metre", "g_per_m": "grams per metre", "od_mm": "mm", "min_bend_mm": "mm"}
 UNITS = {"loop_ohm": "ohm", "ohm": "ohm", "drop_v": "V", "loss_w": "W", "amps": "A", "ohm_per_m": "ohm/m", "length_mm": "mm",
@@ -40,8 +40,8 @@ CURRENT = ("supply", "return")
 
 
 def _number(v, zero: bool = False):
-    """A number above 0 (or from 0), or None. A number too large to be one (1e999) is not one."""
-    if isinstance(v, bool) or not isinstance(v, (int, float)) or not v < float("inf"):
+    """A number above 0 (or from 0), or None. One too large for the sums (1e999) is not one."""
+    if isinstance(v, bool) or not isinstance(v, (int, float)) or not v <= 1e300:
         return None
     return float(v) if v > 0 or (zero and v == 0) else None
 
@@ -55,7 +55,7 @@ def _tidy(v):
 
 
 def _join(words) -> str:
-    return rules._join(list(words))
+    return names.join(list(words))
 
 
 def _need(what: str, of, message: str) -> dict:
@@ -204,8 +204,8 @@ def loads(design) -> list:
     drop_v, loss_w, wires, contacts, contact_ohm, splices, assumes, missing}``.
 
     The way of each leg is that of the connectivity graph (system.py), through splices and mated pins.
-    The current in a wire is what is drawn beyond it, as the loads say: each other pin there must have
-    a load too (one of 0 A where it draws nothing), else its current is ``missing``, and is not guessed.
+    The current in a wire is what is drawn beyond it, as the loads say: each other pin or loose end
+    there must have a load too (one of 0 A where it draws nothing), else its current is ``missing``, and is not guessed.
     Wires side by side share a current in a way the design does not say, so theirs is missing as well.
     ``wires`` lists each wire used: ``{leg, wire, length_mm, length_is, routed_mm, segments, ohm_per_m,
     ohm_per_m_from, ohm, amps, amps_from}``; ``contacts`` each contact, ``{leg, at, amps}``, which count
@@ -234,13 +234,13 @@ def loads(design) -> list:
                     else:
                         total += a
                         by += [lid] if a and lid not in by else []
-            elif nodes[k]["kind"] == "pin" and not (nodes[k]["mates"] and nodes[k]["wires"]):
+            elif nodes[k]["kind"] == "loose" or nodes[k]["kind"] == "pin" and not (nodes[k]["mates"] and nodes[k]["wires"]):
                 _add(needs, _need("amps", k, "the current %s %s (give it a load, of 0 A if it carries none)"
                                   % ("drawn at" if leg == "supply" else "returned at", k)))
         return total, by, needs
 
     def one(ld: dict) -> dict:
-        missing, wires, contacts, splices, inline = [], [], [], [], []
+        missing, wires, contacts, splices, inline, loose = [], [], [], [], [], []
         ohm_known = all_known = True
         ohms = volts = watts = 0.0
         if ld["amps"] is None:
@@ -290,7 +290,10 @@ def loads(design) -> list:
                     if amps is not None:
                         volts += ohm * amps
                         watts += ohm * amps * amps
-            for k in (a, b):                                           # and one where each end plugs in
+            for k in (a, b):                                           # and one where each end plugs in, as a loose end does not
+                if nodes[k]["kind"] == "loose":
+                    loose.append(k)
+                    continue
                 total, _by, needs = drawn([k] if k != source else [x for x in _beyond(adj, k, "") if x != k], leg)
                 if ld["contact_ohm"] is not None:
                     _add(missing, *needs)
@@ -313,6 +316,9 @@ def loads(design) -> list:
         if splices:
             assumes.append("The joint%s at %s %s taken as having no resistance." % (
                 "" if len(splices) == 1 else "s", _join(splices), "is" if len(splices) == 1 else "are"))
+        if loose:
+            assumes.append("What %s %s joined to outside the harness is taken as having no resistance there." % (
+                _join(loose), "is" if len(loose) == 1 else "are"))
         if inline:
             assumes.append("Pins mated to another connector (%s) are taken as passing the current on and drawing none." % ", ".join(dict.fromkeys(inline)))
         others = sorted({x for w in wires for x in w["amps_from"]} - {ld["id"]})

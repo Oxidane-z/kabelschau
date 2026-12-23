@@ -9,6 +9,8 @@ from kabelschau.assembly import compare, split_networks, summarize
 from kabelschau.cli import main
 from kabelschau.convert import v1_to_v2
 from kabelschau.design import Design
+from kabelschau.rules import confirm
+from kabelschau.writer import dump
 from kabelschau.reader import load
 from kabelschau.writer import dump
 
@@ -32,7 +34,16 @@ def test_move_projects_match_whole_cut_list(tmp_path):
     cuts = [cut for row in report["networks"] for cut in row["cuts"]]
     assert len(cuts) == 220
     assert sorted(cuts, key=lambda c: c["wire"]) == sorted(Design.load(whole).cut_list(), key=lambda c: c["wire"])
-    assert main(["summary", str(folder), "-o", str(csv_path)]) == 0
+    # three lengths are not known, and the cable list gives no gauge or colour: not to be cut until a person settles that
+    assert main(["summary", str(folder), "-o", str(csv_path)]) == 1 and not csv_path.exists()
+    settled = tmp_path / "settled"
+    settled.mkdir()
+    for f, part in zip(files, parts):
+        for r in Design(part).release()["review"]:
+            assert r["rule"] in ("no-length", "incomplete-wire")
+            part = confirm(part, r["fingerprint"], "A. Tester", "Cut to fit from the wire in stock.")["document"]
+        (settled / f.name).write_text(dump(part), encoding="utf-8")
+    assert main(["summary", str(settled), "-o", str(csv_path)]) == 0
     with csv_path.open(encoding="utf-8") as f:
         rows = list(csv.DictReader(f))
         assert len(rows) == 220 and sum(r["cut_mm"] == "" for r in rows) == 14

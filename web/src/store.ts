@@ -259,7 +259,7 @@ export function toYaml(doc: Doc): string {
   const version = yaml.dump({ kabelschau: formatOf(doc) })
   return [version, part('name', -1), ...meta, ...(doc.assembly ? [part('assembly', 2)] : []),
           part('styles', 2), part('connectors', 2),
-          part('topology', 3), part('splices', 2), ...(doc.cables?.length ? [part('cables', 2)] : []),
+          part('topology', 3), part('splices', 2), ...(doc.loose_ends?.length ? [part('loose_ends', 2)] : []), ...(doc.cables?.length ? [part('cables', 2)] : []),
           ...(doc.allowance && Object.keys(doc.allowance).length ? [part('allowance', 2)] : []),
           ...(doc.parts?.length ? [part('parts', 2)] : []), part('wires', 2),
           ...(doc.mates?.length ? [part('mates', 2)] : []),

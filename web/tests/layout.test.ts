@@ -35,6 +35,23 @@ parent:
   package_sha256: c3d4
 `
 
+// ... and to this one (LOOSE_ENDS)
+const LOOSE_ENDS = `splices: []
+loose_ends:
+  - {id: LE1, at: B1, finish: soldered, strip_mm: 2.5, goes_to: cell 1 +}
+  - {id: LE2, at: B1}
+cables:
+  - {id: K1, shield: true}
+wires:
+  - {id: W1, from: J1.1, to: LE1, cable: K1, core: 1}
+  - {id: W2, from: J1.2, to: LE2, cable: K1, core: 2}
+`
+
+it('writes the loose ends after the splices, as the command line does', () => {
+  expect(toYaml(fromYaml(`kabelschau: 2\n${LOOSE_ENDS}`))).toContain(LOOSE_ENDS)
+  expect(toYaml(fromYaml(`kabelschau: 2\n${LOOSE_ENDS}`)).startsWith('kabelschau: 2\n')).toBe(true)
+})
+
 it('writes the mates after the wires, and the System view, the confirmations, the review and the parent after the bindings, as the command line does', () => {
   // the editor adds the sections every design has (name, connectors, topology ...); from the wires on, the text is the same
   const from = (text: string) => text.slice(text.indexOf('wires:'))

@@ -70,7 +70,7 @@ def made(doc) -> dict:
 
 def fingerprint(doc) -> str:
     """An id of what in a design decides what is made (:func:`made`): the same while none of it changes."""
-    from .rules import _fingerprint
+    from .names import fingerprint as _fingerprint
     return _fingerprint(made(doc))
 
 

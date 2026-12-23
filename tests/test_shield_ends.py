@@ -50,9 +50,9 @@ def test_the_handoff_input_keeps_one_end_of_the_shield_and_invents_nothing():
     assert [c["wire"] for c in d.cut_list()] == ["W1-1", "W1-2"]
     assert [(e["wire"], e["end"], e["at"]) for e in d.ends()][-1] == ("W1.s", "shield", "A.3")
     tests = d.test_table()
-    assert {"net": "W1.s", "from": "A.3", "to": "", "expect": "open"} in tests
+    assert {"net": "W1.s", "from": "A.3", "to": "", "expect": "open", "probe": ""} in tests
     assert not [t for t in tests if t["expect"] == "continuity" and "B.3" in (t["from"], t["to"])]
-    assert {"net": "", "from": "B.3", "to": "", "expect": "open"} in tests
+    assert {"net": "", "from": "B.3", "to": "", "expect": "open", "probe": ""} in tests
 
 
 def test_it_reads_back_from_its_own_file_and_is_still_found_on_its_pin():

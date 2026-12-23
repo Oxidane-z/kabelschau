@@ -108,7 +108,7 @@ def _cmd_check(args) -> int:
                                                   c["why"]))
     nets = d.nets()
     if d.erc:                       # the electrical rules (rules.states): what they could not decide, and a count
-        first = {n["name"]: (n["wires"] + n["pins"] + n["splices"])[0] for n in nets}
+        first = {n["name"]: (n["wires"] + n["pins"] + n["splices"])[0] for n in nets}      # a net may have no wire
         for name, s in d.erc.items():
             if s["state"] == "not-enough-data":
                 needs = ["%s needs %s" % (m["pin"], m["needs"]) for m in s["missing"] if "net" not in m]
@@ -172,7 +172,8 @@ def _cmd_cutlist(args) -> int:
     d = Design(_read(args.design, _V2))
     if not _released(d, "cut list"):
         return 1
-    rows = [_cells(r, _CUT_COLS) for r in d.cut_list() if not r["prebuilt"]]      # what a bought cable holds is not cut
+    inside = set(d.prebuilt_wires())            # these come with a finished cable assembly: not cut
+    rows = [_cells(r, _CUT_COLS) for r in d.cut_list() if r["wire"] not in inside]
     if args.out:
         with open(args.out, "w", encoding="utf-8", newline="") as f:
             w = csv.DictWriter(f, fieldnames=_CUT_COLS)
@@ -219,7 +220,7 @@ def _cmd_testtable(args) -> int:
 
 
 def _cmd_ends(args) -> int:
-    return _table(args, _COLS["ends"], lambda d: [r for r in d.ends() if not r["prebuilt"]] + d.plugs(), "wire end(s) and plug(s)", "wire ends table")
+    return _table(args, _COLS["ends"], lambda d: d.ends() + d.plugs(), "wire end(s) and plug(s)", "wire ends table")
 
 
 def _cmd_draw(args) -> int:
@@ -288,9 +289,8 @@ def _cmd_summary(args) -> int:
             writer = csv.DictWriter(out, fieldnames=["network"] + _CUT_COLS)
             writer.writeheader()
             for row in networks:
-                for cut in row["cuts"]:
-                    if not cut["prebuilt"]:
-                        writer.writerow({"network": row["network"], **_cells(cut, _CUT_COLS)})
+                for cut in (c for c in row["cuts"] if c["wire"] not in row["prebuilt_wires"]):
+                    writer.writerow({"network": row["network"], **_cells(cut, _CUT_COLS)})
     if args.against:
         from .assembly import compare
         diff = compare(_read(args.against, _V2), [_read(p, _V2) for p in files])

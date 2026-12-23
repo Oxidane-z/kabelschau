@@ -7,14 +7,14 @@ Runs only where both are at hand, so that no WireViz file (GPL) is kept in this 
     WIREVIZ_SRC=<dir> pytest tests/test_wireviz_reference.py
 
 For every file, Kabelschau either imports exactly the connections WireViz reads (each wire: its
-cable and core, and the connector and pin at each end; each shield connected at one end only: its
-cable, and the connector and pin of that end; each mate, pin to pin or as a whole, and its
-direction) or refuses the file for a reason listed below.
+cable and core, and the connector and pin at each end; each wire or shield connected at one end only:
+its cable and core, and the connector and pin of that end; each mate, pin to pin or as a whole, and its
+direction) or refuses the file for a reason listed below (none of them is, now).
 
 The other way, every design Kabelschau writes as WireViz (each of those it imports, and its own
 examples) is read by WireViz with exactly the design's connections and mates. And each file read and
 written again is read by WireViz with every record of the file (`records`) the same, but for what
-CHANGED lists, which the import names in a warning: so each of the 24 is either refused, written back
+CHANGED lists, which the import names in a warning: so each of the 24 is either written back
 the same, or opened with what it leaves out said (a preview of it, not a copy).
 """
 import contextlib
@@ -33,9 +33,11 @@ SRC = os.environ.get("WIREVIZ_SRC")
 wireviz = pytest.importorskip("wireviz.wireviz", reason="needs wireviz==0.4.1") if SRC else None
 pytestmark = pytest.mark.skipif(not SRC, reason="set WIREVIZ_SRC to a WireViz 0.4.1 checkout")
 
-# wires with a loose end: ex08 (three wires to nowhere), ex11 (a cable from nowhere to ferrules mated
-# with a screw terminal), ex12 (two cables to and from mated connectors, each with a loose end)
-REFUSED = {"ex08.yml": "open-end", "ex11.yml": "open-end", "ex12.yml": "open-end"}
+REFUSED: dict = {}      # file name: the code of the error that says why
+# the files with wires connected at one end only: ex08 (three wires to nowhere, beside a shield on one
+# pin), ex11 (a cable from nowhere to ferrules mated with a screw terminal), ex12 (two bundles to and
+# from mated connectors, each with its other end loose)
+LOOSE = {"ex08.yml": 3, "ex11.yml": 4, "ex12.yml": 8}
 FILES = sorted(Path(SRC).glob("examples/*.yml")) + sorted(Path(SRC).glob("tutorial/*.yml")) if SRC else []
 
 
@@ -60,6 +62,18 @@ def shield_ends(doc: dict) -> set:
     """The ends of shields a design lists as terminated, in the same terms."""
     return {(c["id"], "s", e["to"].rsplit(".", 1)[0], e["to"].rsplit(".", 1)[1])
             for c in doc.get("cables") or [] for e in c.get("shield_ends") or [] if e.get("to")}
+
+
+def loose_ended(doc: dict) -> set:
+    """The wires of a design with a loose end, by the end that is joined, in the same terms. A wire with
+    two is not in any of the files."""
+    loose = {e["id"] for e in doc.get("loose_ends") or []}
+    out = set()
+    for w in doc["wires"]:
+        ends = [w[k] for k in ("from", "to") if w[k] not in loose]
+        if len(ends) == 1:
+            out.add((w["cable"], str(w["core"])) + tuple(ends[0].rsplit(".", 1)))
+    return out
 
 
 def _way(shape: str) -> str:
@@ -146,12 +160,12 @@ def test_a_copy_says_again_what_the_file_says_or_the_import_names_what_it_leaves
 
 def test_how_the_24_files_fare():
     kinds = {p.name: outcome(p)[0] for p in FILES}
-    assert Counter(kinds.values()) == {"same": 18, "preview": 3, "refused": 3}
+    assert Counter(kinds.values()) == {"same": 21, "preview": 3}
     assert sorted(n for n, k in kinds.items() if k == "preview") == sorted(CHANGED)
     assert sorted(n for n, k in kinds.items() if k == "refused") == sorted(REFUSED)
     strict = [p.name for p in FILES if p.name not in REFUSED and export_wireviz(
         import_wireviz(p.read_text(encoding="utf-8"), p.stem)["document"], strict=True)["text"] is None]
-    assert strict == ["ex13.yml", "ex14.yml"]          # a cable with no length; a signal not its pin's label
+    assert strict == ["ex14.yml"]                      # a signal that is not its pin's label
 
 
 @pytest.mark.parametrize("path", [p for p in FILES if p.name not in REFUSED], ids=lambda p: p.name)
@@ -179,13 +193,17 @@ def test_imports_what_wireviz_reads_or_says_why_not(path):
         assert r["document"] is None and REFUSED[path.name] in errors
         return
     assert not errors, r["issues"]
-    got = set()
+    got, loose = set(), {e["id"] for e in r["document"].get("loose_ends") or []}
+    assert len(loose) == LOOSE.get(path.name, 0)
     for w in r["document"]["wires"]:
+        if loose & {w["from"], w["to"]}:
+            continue
         (a, pa), (b, pb) = w["from"].rsplit(".", 1), w["to"].rsplit(".", 1)
         got.add((w["cable"], str(w.get("core", "s")), a, pa, b, pb))
     assert got == reference(path)
     h = harness(path.read_text(encoding="utf-8"), path.parent)
-    assert shield_ends(r["document"]) == one_ended(h)
+    assert shield_ends(r["document"]) | loose_ended(r["document"]) == one_ended(h)
+    assert all(set(e) == {"id", "at"} for e in r["document"].get("loose_ends") or [])      # and no finish is made up
     assert mates(r["document"]) == wireviz_mates(h)
 
 
@@ -195,7 +213,8 @@ EXAMPLES = sorted(Path(__file__).resolve().parents[1].glob("examples/*/harness.y
 def joined(doc: dict) -> list:
     d = Design(doc)
     end = lambda e: (e["connector"], e["pin"]) if e["connector"] else (e["key"], "1")   # noqa: E731
-    return sorted(tuple(sorted((end(w["_from"]), end(w["_to"])))) for w in d.wires)
+    return sorted(tuple(sorted((end(w["_from"]), end(w["_to"])))) for w in d.wires
+                  if not (w["_from"].get("loose") or w["_to"].get("loose")))
 
 
 @pytest.mark.parametrize("path", [p for p in FILES if p.name not in REFUSED] + EXAMPLES,
@@ -208,5 +227,5 @@ def test_wireviz_reads_what_is_written(path):
     got = sorted(tuple(sorted(((k.from_name, str(k.from_pin)), (k.to_name, str(k.to_pin)))))
                  for c in h.cables.values() for k in c.connections if k.from_name and k.to_name)
     assert got == joined(doc)
-    assert one_ended(h) == shield_ends(doc)
+    assert one_ended(h) == shield_ends(doc) | loose_ended(doc)
     assert wireviz_mates(h) == mates(doc)

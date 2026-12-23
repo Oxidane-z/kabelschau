@@ -3,6 +3,8 @@
 // is cut into sheets of paper that overlap and say how they join.
 import { type Doc, type Pos, type Report, housings, pinWorld, pinsOf, segFold, segPath, styleOf } from './doc'
 import { lengthPreview, measured } from './lengthPreview'
+import { wireEnds } from './tables'
+import { looseWords } from './loose'
 import { draftWords } from './release'
 import { distances, tightest } from './routing'
 
@@ -276,9 +278,10 @@ export function board(source: Doc, report: Report | null): Board | null {
     const p = ends.get(node.id)?.at ?? (node.pos ? mm(node.pos) : null)
     if (!p) continue
     reach.push(p)
-    const spliced = doc.splices.filter(s => s.at === node.id).map(s => s.id)
+    const spliced = doc.splices.filter(s => s.at === node.id).map(s => s.id), loose = (doc.loose_ends ?? []).filter(e => e.at === node.id)
     out.push(cross(p, 4), `<circle cx="${n2(p[0])}" cy="${n2(p[1])}" r="1.6" fill="none" stroke="#000" stroke-width="0.3"/>`,
-      text(p[0] + 5, p[1] + 8, node.id + (spliced.length ? `  splice ${spliced.join(', ')}` : ''), 2.6, 'font-weight="700"'))
+      text(p[0] + 5, p[1] + 8, node.id + (spliced.length ? `  splice ${spliced.join(', ')}` : '')
+        + (loose.length ? `  no connector: ${loose.map(e => `${e.id} ${looseWords(e)}`).join('; ')}` : ''), 2.6, 'font-weight="700"'))
   }
   // connectors: an outline behind the datum, the wires fanned out to their pins, and what goes in
   // every cavity
@@ -287,7 +290,7 @@ export function board(source: Doc, report: Report | null): Board | null {
   for (const { c, pins, at, dir, n, wide, pinAt, fan } of plugs.values()) {
     const corner = (across: number, along: number): Pos => [at[0] + n[0] * across + dir[0] * along, at[1] + n[1] * across + dir[1] * along]
     const shape = [corner(-wide / 2, 0), corner(wide / 2, 0), corner(wide / 2, DEPTH), corner(-wide / 2, DEPTH)]
-    const here = (report?.ends ?? []).filter(e => e.at.startsWith(c.id + '.'))
+    const here = (report ? wireEnds(report) : []).filter(e => e.at.startsWith(c.id + '.'))
     // each wire from where it leaves its bundle to its pin
     for (const e of here) {
       const pin = pinAt.get(e.at.slice(c.id.length + 1)), route = report?.routes?.[e.wire] ?? []

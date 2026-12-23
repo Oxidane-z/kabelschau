@@ -195,7 +195,7 @@ def test_boards_mated_with_no_wire_between_them_have_their_nets_compared():
     d = Design(boards(("GND", "+5V"), ("+5V", "GND"), STRAIGHT))
     found = [r for r in d.risks if r["rule"] == "power-conflict"]
     assert [(r["where"], r["wires"]) for r in found] == [("X.1", []), ("X.2", [])]
-    assert found[0]["message"].startswith("mate X.1=Y.1 joins a ground and a supply: GND (x J1 pin 1) and +5V (y J1 pin 1).")
+    assert found[0]["message"].startswith("The mate X.1=Y.1 joins a ground and a supply: GND (x J1 pin 1) and +5V (y J1 pin 1).")
     assert not d.release()["formal"] and "the wiring of X.1 and X.2 (power-conflict" in d.release()["message"]
     named = [r for r in Design(boards(("SCL", "GND"), ("SDA", "GND"), STRAIGHT)).risks if r["rule"] == "net-mismatch"]
     assert [(r["where"], r["severity"]) for r in named] == [("X.1", "review")]
@@ -206,7 +206,11 @@ def test_boards_mated_with_no_wire_between_them_have_their_nets_compared():
 
 def test_check_prints_a_net_with_no_wire_in_it(tmp_path, capsys):
     from kabelschau.cli import main
+    from kabelschau.rules import confirm
     path = tmp_path / "b.yaml"
-    path.write_text(dump(boards(("GND", "+5V"), ("GND", "+5V"), STRAIGHT)), encoding="utf-8")
+    doc = boards(("GND", "+5V"), ("GND", "+5V"), STRAIGHT)
+    for r in Design(doc).risks:                                  # that the housings mate, which would hold the nets back
+        doc = confirm(doc, r["fingerprint"], "A. Tester", "Measured.")["document"]
+    path.write_text(dump(doc), encoding="utf-8")
     assert main(["check", str(path)]) == 0
     assert "not enough data: [X.1] net net-1: x J1 pin 1 needs a role; y J1 pin 1 needs a role" in capsys.readouterr().out

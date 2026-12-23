@@ -1,7 +1,7 @@
 import FIELDS from '../../src/kabelschau/fields.json'
 import { type Bounds, type Pose, BEND, LANE, distances, port, resample, route } from './routing'
 import { type SystemGraph, type SystemView, readView } from './system'
-import { type Calculations, type Figures, type Load, pruneLoads } from './calc'
+import { type Calculations, type Figures, type Load, dropLoads, pruneLoads } from './calc'
 
 // The design document (format 2, see docs/format-v2.md; format 3 when it records the boards it plugs
 // into) and the pure edits the editor makes to it. Every edit returns a new Doc; nothing here mutates its input.
@@ -45,6 +45,10 @@ export interface Segment { id: string; between: [string, string]; length_mm?: nu
   /** Where the run is folded over, as a flat cable is: it turns a right angle there and its wires come out in the opposite order. */
   fold?: Pos; [k: string]: unknown }
 export interface Splice { id: string; at: string; label?: string; [k: string]: unknown }
+/** A wire end that goes to no pin, by its id (src/kabelschau/loose.py): it hangs at the node or connector
+ *  `at`. What is not known of it is left out, and shown as not given. See loose.ts. */
+export interface LooseEnd { id: string; at: string; /** cut, stripped, tinned, soldered or insulated */ finish?: string
+  /** how much of the conductor is bared */ strip_mm?: number; /** what it is joined to outside the harness */ goes_to?: string; [k: string]: unknown }
 export interface Wire extends Figures { id: string; from: string; to: string; signal?: string; color?: string; awg?: number
   /** the size as a cross-section in mm², instead of `awg` */ mm2?: number; cable?: string
   /** which core of its cable this wire is, counted from 1, or `s` for its shield */ core?: number | 's'; via?: string[]; extra_mm?: number; [k: string]: unknown }
@@ -200,6 +204,7 @@ export interface Doc {
   /** Any other keys a file's topology has are kept as they are. */
   topology: { nodes: TNode[]; segments: Segment[]; [k: string]: unknown }
   splices: Splice[]
+  loose_ends?: LooseEnd[]
   wires: Wire[]
   cables?: Cable[]
   /** Extra length added to every cut: a percentage, and a fixed amount at each end. */
@@ -230,7 +235,7 @@ export interface Doc {
 }
 
 export type Sel =
-  | { kind: 'connector' | 'node' | 'segment' | 'splice' | 'wire' | 'pin'; id: string }
+  | { kind: 'connector' | 'node' | 'segment' | 'splice' | 'loose' | 'wire' | 'pin'; id: string }
   | null
 
 // What the Python engine derives from a Doc (Design.report()).
@@ -282,15 +287,15 @@ export function pathText(p: FindingPath): string {
     return `${n} – ${board ? `board ${board.device} (${board.net})` : mates.has(`${n}=${next}`) || mates.has(`${next}=${n}`) ? 'mated' : wires.shift() ?? ''} – `
   }).join('')
 }
-export interface Net { name: string; pins: string[]; splices: string[]; wires: string[]; signals: string[]
+export interface Net { name: string; pins: string[]; splices: string[]; /** the loose ends in it */ loose?: string[]; wires: string[]; signals: string[]
   /** the cables whose shield is terminated in this net at one end only */ shields?: string[] }
 /** A wire's size: `awg` and `mm2` as numbers (null where not given), and `gauge` as text, such as AWG 24 or 0.5 mm². */
 export interface Gauge { awg: number | null; mm2: number | null; gauge: string }
-export interface CutRow extends Gauge { wire: string; signal: string; color: string; cable: string; from: string; to: string; length_mm: number | null; cut_mm: number | null; route: string; from_terminal: string; to_terminal: string
-  /** it comes inside a finished cable assembly, and is not cut */ prebuilt?: boolean }
+export interface CutRow extends Gauge { wire: string; signal: string; color: string; cable: string; from: string; to: string; length_mm: number | null; cut_mm: number | null; route: string; from_terminal: string; to_terminal: string }
 /** What to do to one end of a wire. `at` is its pin or splice; `shared` the other wires in the same terminal. */
 export interface EndRow extends Gauge { wire: string; /** a shield terminated at one end only has its own row, `W1.s` */ end: 'from' | 'to' | 'shield'; at: string; signal: string; color: string; terminal: string; seal: string; strip_mm: number | null; shared: string
-  /** the wire comes inside a finished cable assembly: nothing is done to this end */ prebuilt?: boolean }
+  /** what `at` is, and of a loose end what is known of it: its `finish` is "not given" where nothing is said */
+  kind?: 'pin' | 'splice' | 'loose'; finish?: string; goes_to?: string }
 /** A label as printed: its text filled in, and where it sits along its segment or wire. */
 export interface LabelRow { label: string; text: string; kind: string; where: string; at_mm: number | null; run_mm: number | null; part: string; maker: string }
 export interface Report {
@@ -301,13 +306,16 @@ export interface Report {
   segment_load: Record<string, string[]>
   double_crimps: Record<string, string[]>
   cut_list: CutRow[]
+  /** wires inside a finished cable assembly: in the cut list's table, but not cut */
+  prebuilt_wires?: string[]
+  /** the rows of `cables` that are cut here: not one inside a finished assembly */ cut_cables?: Report['cables']
   cut_summary: (Gauge & { color: string; wires: number; total_mm: number; unknown: number })[]
   segments: Record<string, { wires: number; diameter_mm: number; min_bend_mm: number }>
   coverings: { covering: string; segments: string[]; total_mm: number; unknown: number }[]
   cables: { cable: string; type: string; shield: boolean; twisted: boolean; wires: string[]; length_mm: number | null; cut_mm: number | null }[]
   bom: BomRow[]
-  test_table: { net: string; from: string; to: string; expect: string }[]
-  /** one row per net of several pins: its first pin must be joined to no other net */ isolation: { net: string; from: string; to: string; expect: string }[]
+  test_table: { net: string; from: string; to: string; expect: string; /** how a loose end is reached, "" between pins */ probe?: string }[]
+  /** one row per net of several pins: its first pin must be joined to no other net */ isolation: { net: string; from: string; to: string; expect: string; probe?: string }[]
   ends: EndRow[]
   /** each empty cavity its model names a plug for */ plugs: { end: 'plug'; at: string; plug: string; maker: string }[]
   labels: LabelRow[]
@@ -805,7 +813,7 @@ function cavityNumber(doc: Doc, end: string): number {
   return found.length === 1 ? found[0] : 0
 }
 
-/** Connector id of a pin key ("J1.3" -> "J1"), or null for a splice id. */
+/** Connector id of a pin key ("J1.3" -> "J1"), or null for the id of a splice or a loose end. */
 export const pinConnector = (key: string): string | null =>
   key.includes('.') ? key.slice(0, key.lastIndexOf('.')) : null
 export const pinName = (key: string) => key.slice(key.lastIndexOf('.') + 1)
@@ -854,7 +862,7 @@ function nextId(prefix: string, used: Iterable<string>): string {
   while (set.has(prefix + i)) i++
   return prefix + i
 }
-const placeIds = (d: Doc) => [...d.connectors, ...d.topology.nodes, ...d.splices].map(x => x.id)
+const placeIds = (d: Doc) => [...d.connectors, ...d.topology.nodes, ...d.splices, ...d.loose_ends ?? []].map(x => x.id)
 
 // ---- edits -----------------------------------------------------------------------------------
 /** Add a connector: of a library model (`style`), or a plain one with `pincount` pins. */
@@ -1184,6 +1192,11 @@ export function addSplice(doc: Doc, at: string): [Doc, string] {
   return [{ ...doc, splices: [...doc.splices, { id, at }] }, id]
 }
 
+export function addLooseEnd(doc: Doc, at: string): [Doc, string] {
+  const id = nextId('LE', placeIds(doc))
+  return [{ ...doc, loose_ends: [...doc.loose_ends ?? [], { id, at }] }, id]
+}
+
 export function addWire(doc: Doc, from: string, to: string): [Doc, string] {
   const id = nextId('W', doc.wires.map(w => w.id))
   // a new wire continues whatever net it joins: inherit signal/colour/gauge from a wire already there
@@ -1304,6 +1317,7 @@ const patchIn = <T extends { id: string }>(list: T[], id: string, p: Patch<T>): 
 
 export const patchConnector = (d: Doc, id: string, p: Patch<Connector>): Doc => ({ ...d, connectors: patchIn(d.connectors, id, p) })
 export const patchSplice = (d: Doc, id: string, p: Patch<Splice>): Doc => ({ ...d, splices: patchIn(d.splices, id, p) })
+export const patchLoose = (d: Doc, id: string, p: Patch<LooseEnd>): Doc => ({ ...d, loose_ends: patchIn(d.loose_ends ?? [], id, p) })
 export const patchWire = (d: Doc, id: string, p: Patch<Wire>): Doc => ({ ...d, wires: patchIn(d.wires, id, p) })
 export const patchSegment = (d: Doc, id: string, p: Patch<Segment>): Doc =>
   ({ ...d, topology: { ...d.topology, segments: d.topology.segments.map(s => {
@@ -1377,10 +1391,22 @@ function pruneBindings(doc: Doc): Doc {
   return { ...next, kabelschau: formatOf(next) }
 }
 
+/** Without the loose ends of the wires (and shields) that have just gone from `was`, nor the loads at
+ *  them: one says how that wire ends, and nothing without it. One no wire was on is not touched. */
+export function pruneLoose(was: Doc, doc: Doc): Doc {
+  if (!was.loose_ends || !doc.loose_ends) return doc
+  const used = (d: Doc) => new Set([...d.wires.flatMap(w => [w.from, w.to]), ...(d.cables ?? []).flatMap(c => (c.shield_ends ?? []).map(e => String(e.to ?? '')))])
+  const before = used(was), after = used(doc), left = doc.loose_ends.filter(e => after.has(e.id) || !before.has(e.id))
+  if (left.length === was.loose_ends.length) return doc
+  const gone = was.loose_ends.map(e => e.id).filter(id => !left.some(e => e.id === id))
+  const { loose_ends: _, ...rest } = dropLoads(doc, gone)
+  return left.length ? { ...rest, loose_ends: left } : rest
+}
+
 /** Without the ends of shields on pins, splices or nodes that have gone, nor those on `pin`. */
 function pruneShields(doc: Doc, pin?: string): Doc {
   if (!doc.cables?.some(c => c.shield_ends?.length)) return doc
-  const places = new Set([...doc.connectors, ...doc.topology.nodes, ...doc.splices].map(x => x.id))
+  const places = new Set(placeIds(doc))
   const there = (v: unknown) => v == null || v === '' || places.has(pinConnector(String(v)) ?? String(v))
   const keep = (e: ShieldEnd) => (pin == null || pinKey(doc, String(e.to ?? '')) !== pin) && there(e.to)
     && (e.at == null || e.at === '' || places.has(String(e.at)))
@@ -1432,8 +1458,8 @@ export function matedPins(doc: Doc): Map<string, string> {
 }
 
 export const remove = (doc: Doc, sel: NonNullable<Sel>): Doc =>
-  pruneMates(pruneShields(pruneBindings(pruneLoads(pruneLabels(removeOnly(doc, sel)))), sel.kind === 'pin' ? sel.id : undefined),
-             sel.kind === 'pin' ? sel.id : undefined)
+  pruneLoose(doc, pruneMates(pruneShields(pruneBindings(pruneLoads(pruneLabels(removeOnly(doc, sel)))), sel.kind === 'pin' ? sel.id : undefined),
+             sel.kind === 'pin' ? sel.id : undefined))
 function removeOnly(doc: Doc, sel: NonNullable<Sel>): Doc {
   switch (sel.kind) {
     case 'wire': return { ...doc, wires: doc.wires.filter(w => w.id !== sel.id) }
@@ -1442,9 +1468,11 @@ function removeOnly(doc: Doc, sel: NonNullable<Sel>): Doc {
       return { ...doc, topology: { ...doc.topology, segments: doc.topology.segments.filter(s => s.id !== sel.id) } }
     case 'splice':
       return { ...doc, splices: doc.splices.filter(s => s.id !== sel.id), wires: doc.wires.filter(w => w.from !== sel.id && w.to !== sel.id) }
+    case 'loose':                                      // with the wire it ends, which would otherwise end nowhere
+      return { ...doc, loose_ends: doc.loose_ends?.filter(e => e.id !== sel.id), wires: doc.wires.filter(w => w.from !== sel.id && w.to !== sel.id) }
     case 'connector':
     case 'node': {
-      const gone = new Set(doc.splices.filter(s => s.at === sel.id).map(s => s.id))
+      const gone = new Set([...doc.splices, ...doc.loose_ends ?? []].filter(s => s.at === sel.id).map(s => s.id))
       const dead = (end: string) => gone.has(end) || pinConnector(end) === sel.id
       return {
         ...doc,
@@ -1455,6 +1483,7 @@ function removeOnly(doc: Doc, sel: NonNullable<Sel>): Doc {
           segments: doc.topology.segments.filter(s => !s.between.includes(sel.id)),
         },
         splices: doc.splices.filter(s => !gone.has(s.id)),
+        ...(doc.loose_ends ? { loose_ends: doc.loose_ends.filter(e => !gone.has(e.id)) } : {}),
         wires: doc.wires.filter(w => !dead(w.from) && !dead(w.to)),
       }
     }
@@ -1511,6 +1540,7 @@ export function normalize(raw: unknown): Doc {
       }) as Segment[],
     },
     splices: list(r.splices).map(s => ({ ...s, id: String(s.id), at: String(s.at) })) as Splice[],
+    ...(list(r.loose_ends).length ? { loose_ends: list(r.loose_ends).map(e => ({ ...e, id: String(e.id), at: String(e.at) })) as LooseEnd[] } : {}),
     wires: list(r.wires).map((w, i) => ({ ...w, id: String(w.id ?? `W${i + 1}`), from: String(w.from), to: String(w.to),
       ...(w.via != null ? { via: (Array.isArray(w.via) ? w.via : [w.via]).map(String).filter(Boolean) } : {}) })) as Wire[],
     ...(list(r.cables).length ? { cables: list(r.cables).map(c => ({ ...c, id: String(c.id) })) as Cable[] } : {}),

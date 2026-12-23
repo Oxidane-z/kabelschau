@@ -6,7 +6,7 @@ import type { Doc, EndRow, Pos, Report } from './doc'
 export interface SystemDevice { id: string; name: string; board: string; instances: string[]
   interfaces: { id: string; ref: string; connector: string | null; pins: number }[]; connectors: string[] }
 export interface SystemConnector { id: string; device: string | null; interface: string | null; network: string | null }
-export interface SystemNode { id: string; kind: 'pin' | 'splice'; connector: string | null; pin: string | null; device: string | null
+export interface SystemNode { id: string; kind: 'pin' | 'splice' | 'loose'; connector: string | null; pin: string | null; device: string | null
   interface: string | null; board_pin: Record<string, unknown> | null; board_net: string | null; splice: string | null; at: string
   network: string | null; net: string | null; wires: string[]
   /** the shields terminated on it at one end only (W1.s), and the mates at it (edges of kind mate) */
@@ -14,7 +14,7 @@ export interface SystemNode { id: string; kind: 'pin' | 'splice'; connector: str
 /** A wire, or (kind `mate`) two pins mated pin to pin with no wire: no route, length, cable or signal. */
 export interface SystemEdge { id: string; kind: 'wire' | 'mate'; from: string; to: string; route: string[] | null; length_mm: number | null; cable: string | null
   signal: string | null; network: string | null; net: string | null; mate?: string; direction?: string }
-export interface SystemNet { name: string; nodes: string[]; pins: string[]; splices: string[]; wires: string[]; mates: string[]; shields: string[]
+export interface SystemNet { name: string; nodes: string[]; pins: string[]; splices: string[]; loose?: string[]; wires: string[]; mates: string[]; shields: string[]
   signals: string[]; devices: string[]; board_pins: { node: string; device: string; interface: string; pin: string; net: string | null }[]
   /** the electrical rules' verdict on the net (rules.states), for a design with boards or declared pins */ erc?: NetCheck }
 /** `verified` only when every rule could be decided and none found anything; `missing` says what is
@@ -38,7 +38,7 @@ export function checkNotes(c: NetCheck): string[] {
 /** The pins of one board on one net of it, which its own copper joins: no part of the harness, so no
  *  net, link or picking here follows it, only the electrical rules. */
 export interface SystemCopper { id: string; kind: 'board'; device: string; net: string; nodes: string[] }
-export interface SystemTest { net: string; from: string; to: string; expect: string; wires: string[] }
+export interface SystemTest { net: string; from: string; to: string; expect: string; probe?: string; wires: string[] }
 export type Place = { device: string } | { connector: string }
 export interface SystemLink { id: string; between: [Place, Place]; interfaces: string[]; connectors: string[]; nets: string[]; wires: string[]; mates: string[] }
 export interface SystemNetwork { name: string; segments: string[]; nodes: string[]; connectors: string[]; splices: string[]; wires: string[]; devices: string[] }

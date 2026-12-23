@@ -1,5 +1,5 @@
 import COLUMNS from '../../src/kabelschau/tables.json'
-import type { Report } from './doc'
+import type { EndRow, Report } from './doc'
 
 // The tables a harness is made from, as a file has them. One definition for each, whether it is exported
 // alone, goes in a manufacturing package or is printed by the command line (tables.json has the columns).
@@ -17,9 +17,12 @@ export const TABLES = {
   bom: { stem: 'bom', file: 'BOM', what: 'bill of materials', cols: COLUMNS.bom, from: ['bom'], rows: r => r.bom as unknown as Row[],
     about: 'What to buy. refs says where each row is used.' },
   cut_list: { stem: 'cutlist', file: 'Cutlist', what: 'cut list', cols: COLUMNS.cut_list, from: ['cut_list'],
-    rows: r => r.cut_list.filter(x => !x.prebuilt) as unknown as Row[], about: 'Every wire to cut, with its length and its two ends.' },
+    rows: r => r.cut_list.filter(x => !r.prebuilt_wires?.includes(x.wire)) as unknown as Row[],
+    about: 'Every wire to cut, with its length and its two ends. A core names its cable, which is cut once: see the cables.' },
+  cables: { stem: 'cables', file: 'Cables', what: 'list of cables to cut', cols: COLUMNS.cables, from: ['cut_cables'], rows: r => r.cut_cables as unknown as Row[],
+    about: 'Every cable to cut, once, with its cores.' },
   ends: { stem: 'ends', file: 'Termination', what: 'wire ends table', cols: COLUMNS.ends, from: ['ends', 'plugs'],
-    rows: r => [...r.ends.filter(x => !x.prebuilt), ...r.plugs] as unknown as Row[],
+    rows: r => [...r.ends, ...r.plugs] as unknown as Row[],
     about: 'What to do at every wire end, and the plug of every empty cavity. Wires that share a terminal name each other.' },
   labels: { stem: 'labels', file: 'Labels', what: 'label list', cols: COLUMNS.labels, from: ['labels'], rows: r => r.labels as unknown as Row[],
     about: 'The labels to print, and the segment or wire end each goes on.' },
@@ -27,6 +30,14 @@ export const TABLES = {
     rows: r => [...r.test_table, ...r.isolation],
     about: 'What to test. continuity: from and to are joined. isolated: from is joined to no pin of another net. open: from is joined to nothing.' },
 } satisfies Record<string, Table>
+
+/** Every wire end of the harness: those with something to do (`ends`), and those that come made inside a
+ *  finished cable assembly, which are on its pins all the same. */
+export function wireEnds(report: Pick<Report, 'ends' | 'cut_list' | 'prebuilt_wires'>): (EndRow & { bought?: boolean })[] {
+  const bought = new Set(report.prebuilt_wires)
+  return [...report.ends, ...(bought.size ? report.cut_list : []).filter(r => bought.has(r.wire)).flatMap(r => (['from', 'to'] as const).map(end => (
+    { wire: r.wire, end, at: r[end], signal: r.signal, color: r.color, awg: r.awg, mm2: r.mm2, gauge: r.gauge, terminal: '', seal: '', strip_mm: null, shared: '', bought: true })))]
+}
 
 /** The table with, on a draft, a first column that says so in its head and in every row. */
 export function grid(t: Table, report: Report, draft = ''): { cols: string[]; rows: unknown[][] } {

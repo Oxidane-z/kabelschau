@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import { beforeAll, describe, expect, it } from 'vitest'
 import type { Doc } from '../src/doc'
 import { wrap } from '../src/documents'
@@ -44,7 +44,7 @@ describe('the files of a package', () => {
   it('are all there for a design that may be made, and none says draft', async () => {
     const p = await make(followed, { previous: before })
     expect(p.formal).toBe(true)
-    expect(p.files.map(f => f.name)).toEqual([SOURCE, 'Formboard.pdf', 'Drawing.pdf', 'ICD.pdf', 'Changes.pdf', 'BOM.xlsx', 'Cutlist.csv', 'Termination.csv', 'Labels.csv', 'Continuity.csv'])
+    expect(p.files.map(f => f.name)).toEqual([SOURCE, 'Formboard.pdf', 'Drawing.pdf', 'ICD.pdf', 'Changes.pdf', 'BOM.xlsx', 'Cutlist.csv', 'Cables.csv', 'Termination.csv', 'Labels.csv', 'Continuity.csv'])
     for (const f of p.files.filter(f => f.name.endsWith('.pdf'))) for (const page of readPdf(f.data).pages) expect(words(page).join(' ')).not.toMatch(/DRAFT|NOT FOR MANUFACTURE/)
     expect((await verifyPackage(p.zip)).problems).toEqual([])
     expect(p.manifest.previous).toMatchObject({ name: 'FC 线束', part_number: '00417', revision: 'A' })
@@ -87,16 +87,18 @@ describe('the files of a package', () => {
     expect(table(p, 'Continuity.csv').some(r => [r.from, r.to].includes('C1.s'))).toBe(false)      // no test of a far end it has not
   })
 
-  it('know a cavity by its name, a connector by its mate, and what comes with a finished assembly', async () => {
+  it('know a cavity by its name, a connector by its mate, an end in no connector, and what comes with a finished assembly', async () => {
     const doc = fromYaml(`kabelschau: 4
 name: Named
 styles:
-  - { id: s, model: Two, part: S-2, pincount: 2, pins: [VCC, RTN], plug: P-1, terminals: [{ part: T-1, awg: [20, 28] }] }
+  - { id: s, model: Two, part: S-2, pincount: 3, pins: [VCC, RTN, NC], plug: P-1, terminals: [{ part: T-1, awg: [20, 28] }] }
   - { id: b, model: Bought, part: B-2, maker: M, pincount: 2, prebuilt: true }
 connectors: [{ id: A, style: s }, { id: B, style: s }, { id: C, style: s }, { id: D, style: b }, { id: E, style: b }]
-topology: { segments: [{ id: S1, between: [A, B], length_mm: 100 }, { id: S2, between: [D, E], length_mm: 170 }] }
+loose_ends: [{ id: L1, at: N1, finish: tinned, goes_to: cell 1 + }]
+topology: { nodes: [{ id: N1, pos: [0, 90] }], segments: [{ id: S1, between: [A, B], length_mm: 100 }, { id: S2, between: [D, E], length_mm: 170 }, { id: S3, between: [A, N1], length_mm: 60 }] }
 wires:
   - { id: W1, from: A.VCC, to: B.1, signal: P5, color: RD, awg: 24 }
+  - { id: W2, from: A.2, to: L1, signal: RTN, color: BK, awg: 24 }
   - { id: K1, from: D.1, to: E.1, signal: X }
 mates: [{ from: B, to: C, pins: { 1: 1, 2: 2 } }]
 `)
@@ -107,8 +109,15 @@ mates: [{ from: B, to: C, pins: { 1: 1, 2: 2 } }]
     expect(icd.join(' ')).toContain('no wire C.')
     expect(icd.join(' ')).toContain('plug P-1')
     expect(icd.join(' ')).toMatch(/K1 – – E\.1 fitted by its maker/)
-    expect(of('Cutlist').map(r => r.wire)).toEqual(['W1'])
-    expect(of('Termination').filter(r => r.end !== 'plug').map(r => r.wire)).toEqual(['W1', 'W1'])
+    expect(of('Cutlist').map(r => r.wire)).toEqual(['W1', 'W2'])
+    expect(of('Termination').find(r => r.at === 'L1')).toMatchObject({ wire: 'W2', terminal: '', kind: 'loose', finish: 'tinned', goes_to: 'cell 1 +', plug: '' })
+    expect(icd.join(' ')).toMatch(/L1 N1 RTN W2 AWG 24 BK A\.RTN tinned/)
+    expect(of('Continuity').find(r => r.to === 'L1')).toMatchObject({ from: 'A.RTN', expect: 'continuity', probe: expect.stringContaining('by hand') })
+    // a bought cable's pins are taken, on the formboard as well, though nothing is crimped there
+    const board = pages(p, 'Formboard' + (p.formal ? '' : '-draft') + '.pdf').flatMap(words).join(' ')
+    expect(board).toMatch(/1 K1 X E\.1/)
+    expect(board).not.toMatch(/1 – empty/)
+    expect(of('Termination').filter(r => r.end !== 'plug').map(r => r.wire)).toEqual(['W1', 'W1', 'W2', 'W2'])
     expect(of('Termination').filter(r => r.end === 'plug').map(r => [r.at, r.plug])).toEqual(report.plugs.map(x => [x.at, 'P-1']))
     for (const x of report.plugs) expect(icd).toContain(x.at)
   })
@@ -120,6 +129,8 @@ mates: [{ from: B, to: C, pins: { 1: 1, 2: 2 } }]
       const loose = cut.filter(r => !r.cable), sum = (list: { qty: string }[]) => list.reduce((n, r) => n + Number(r.qty.slice(1)), 0)
       expect(sum(bom.filter(r => r.kind === 'wire') as never)).toBe(loose.reduce((n, r) => n + Number(r.cut_mm), 0))
       expect(sum(bom.filter(r => r.kind === 'terminal') as never)).toBe(new Set(ends.filter(r => r.terminal).map(r => r.at)).size)      // two wires can share one
+      expect(sum(bom.filter(r => r.kind === 'cable') as never)).toBe(table(p, 'Cables.csv').reduce((n, r) => n + Number(r.cut_mm), 0))
+      expect(table(p, 'Cables.csv').map(r => r.wires)).toEqual([cut.filter(r => r.cable).map(r => r.wire).join(', ')])
       expect(bom.find(r => r.kind === 'cable')).toMatchObject({ part: '0034302', qty: '#250' })                     // a number as a number, a part number with its zeros
     }
   })
@@ -185,6 +196,15 @@ mates: [{ from: B, to: C, pins: { 1: 1, 2: 2 } }]
     expect(words(drawn.pages[0])).toEqual(['R ', ' = 100 '])
     expect(drawn.raw).toContain('/ImageMask true')
   })
+
+  it('can be made of every design among the fixtures, and each reads back', async () => {
+    const dir = new URL('../../tests/fixtures/editor/', import.meta.url)
+    for (const name of readdirSync(dir).filter(f => f.endsWith('.yaml'))) {
+      const doc = fromYaml(readFileSync(new URL(name, dir), 'utf-8'))
+      const p = await make(doc, { previous: doc }).catch(e => { throw new Error(`${name}: ${e.message}`) })
+      expect((await verifyPackage(p.zip)).problems, name).toEqual([])
+    }
+  }, 120_000)
 
   it('are not made at all when a drawing holds what the PDF cannot show', async () => {
     const strange = { ...engine, draw: async () => '<svg width="10" height="10" viewBox="0 0 10 10"><image href="x.png"/></svg>' }

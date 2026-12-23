@@ -94,7 +94,7 @@ test('review, release A, reload, make B and swap two pins: A stays as released, 
     release: { fingerprint: PRINT, review: { by: 'R. Viewer' } }, sources: [{ device: 'fc', source: { file: 'fc.kicad_pcb' } }] })
   expect(manifest.release.library).toMatch(/^[0-9a-f]{16}$/)
   // everything it is made from, as Export > Manufacturing package has it; there is nothing before it to compare with
-  expect(files.map(f => f.name).sort()).toEqual(['BOM.xlsx', 'Continuity.csv', 'Cutlist.csv', 'Drawing.pdf', 'Formboard.pdf', 'ICD.pdf', 'Labels.csv',
+  expect(files.map(f => f.name).sort()).toEqual(['BOM.xlsx', 'Cables.csv', 'Continuity.csv', 'Cutlist.csv', 'Drawing.pdf', 'Formboard.pdf', 'ICD.pdf', 'Labels.csv',
     'Source.yaml', 'Termination.csv', 'manifest.json'])
   const source = text('Source.yaml')
   await expect(now(page)).toHaveText('released', ENGINE)

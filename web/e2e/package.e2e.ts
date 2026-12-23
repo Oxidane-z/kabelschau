@@ -63,7 +63,7 @@ test('a design that may be made: every file, drawn to size, its own language in 
   await opened(page)
   const made = await make(page, { paper: 'A3' })
   expect(made.name).toBe('FC-package.zip')
-  expect(made.files.map(f => f.name)).toEqual(['Source.yaml', 'Formboard.pdf', 'Drawing.pdf', 'ICD.pdf', 'BOM.xlsx', 'Cutlist.csv', 'Termination.csv', 'Labels.csv', 'Continuity.csv', 'manifest.json'])
+  expect(made.files.map(f => f.name)).toEqual(['Source.yaml', 'Formboard.pdf', 'Drawing.pdf', 'ICD.pdf', 'BOM.xlsx', 'Cutlist.csv', 'Cables.csv', 'Termination.csv', 'Labels.csv', 'Continuity.csv', 'manifest.json'])
   expect(manifest(made.files)).toMatchObject({ status: 'formal', design: { name: 'FC 线束', part_number: '00417', revision: 'A' } })
   expect(manifest(made.files).notes.join()).not.toContain('could not draw')
   for (const p of readPdf(made.files.find(f => f.name === 'Formboard.pdf')!.data).pages) {
@@ -79,7 +79,7 @@ test('a design that may be made: every file, drawn to size, its own language in 
   await opened(other, { name: 'again.yaml', mimeType: 'text/yaml', buffer: Buffer.from(text(made.files, 'Source.yaml')) })
   const again = await make(other, { paper: 'A3' })
   await other.close()
-  for (const name of ['Source.yaml', 'Cutlist.csv', 'Termination.csv', 'Labels.csv', 'Continuity.csv']) expect(text(again.files, name)).toBe(text(made.files, name))
+  for (const name of ['Source.yaml', 'Cutlist.csv', 'Cables.csv', 'Termination.csv', 'Labels.csv', 'Continuity.csv']) expect(text(again.files, name)).toBe(text(made.files, name))
 })
 
 test('the revision taken as it is yields a draft that says so everywhere; rewired it may be made, with what changed', async ({ page }) => {

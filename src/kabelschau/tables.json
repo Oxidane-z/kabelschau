@@ -5,7 +5,8 @@
   ],
   "cut_list": ["wire", "signal", "color", "awg", "mm2", "cable", "from", "to", "length_mm", "cut_mm", "route", "from_terminal", "to_terminal"],
   "bom": ["find", "kind", "item", "maker", "part", "qty", "unit", "note", "refs"],
-  "ends": ["wire", "end", "at", "signal", "color", "awg", "mm2", "terminal", "seal", "strip_mm", "shared", "plug"],
+  "ends": ["wire", "end", "at", "signal", "color", "awg", "mm2", "terminal", "seal", "strip_mm", "shared", "kind", "finish", "goes_to", "plug"],
+  "cables": ["cable", "type", "shield", "twisted", "wires", "length_mm", "cut_mm"],
   "labels": ["label", "text", "kind", "where", "at_mm", "part", "maker"],
-  "test_table": ["net", "from", "to", "expect"]
+  "test_table": ["net", "from", "to", "expect", "probe"]
 }

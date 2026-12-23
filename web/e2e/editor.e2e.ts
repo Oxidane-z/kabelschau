@@ -132,7 +132,8 @@ test('MOVE-IIIa opens whole from the File menu and splits into its seven network
   await expect(connectors(page)).toHaveCount(99)
   await expect(page.getByLabel('Design name')).toHaveValue('MOVE-IIIa')
   await expect(page.locator('.engine')).toHaveText('Checked', { timeout: 80_000 })
-  await expect(page.getByRole('button', { name: /^Problems/ })).toContainText('3')   // K03, K46, K47 have no length
+  await page.getByRole('button', { name: /^Problems/ }).click()
+  await expect(page.locator('ul.issues li').filter({ hasText: 'no-length' }).locator('code:not(.rule)')).toHaveText(['K03', 'K46', 'K47'])
   await page.getByRole('button', { name: /^Ends/ }).click()
   await expect(page.locator('.bottom-body tr').filter({ hasText: 'CDH-4.17' }).first()).toContainText('G125-0020005')
   await page.getByRole('button', { name: 'Split into 7 networks' }).click()

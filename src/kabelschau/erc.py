@@ -25,7 +25,7 @@ harness connector that mates no board, on a pin of the connector (``connectors[]
 
 What KiCad says is kept as it said it and named as such in every finding. Only one thing from it counts
 as a declaration: a pin whose type has ``no_connect`` (the schematic marks it not to be connected).
-Its net names and other pin types are hints (rules.py reads names where pins are not declared).
+Its net names and other pin types are hints, which rules.py reads.
 
 The rules look at each net of the harness, the pins its wires and splices join, and at the nets a
 board carries on: two pins of one board on one net of it are joined by its copper (system.py,
@@ -44,9 +44,10 @@ and board on the way between them:
 ``pair-polarity``     block   the P of a pair joined to an N
 ``domain-mismatch``   review  two pins of different supply domains (or a pull-up to another domain than a
                               pin's), where no voltages are declared to decide it
-``declared-vs-board`` review  what is declared about a pin is not what its board says (a ground
-                              declared on a net the board names +3V3, a pin KiCad marks no_connect
-                              declared otherwise, a supply's voltages that leave out its net's)
+``declared-vs-board`` review  what is declared about a pin is not what its board says (a pin on a net
+                              the board names +3V3 declared anything but a supply, one on GND anything
+                              but a ground, a pin KiCad marks no_connect declared otherwise, a
+                              supply's voltages that leave out its net's)
 ``no-pull-up``        review  only open-drain pins drive the net, and no pin on it is declared to have a
                               pull-up
 ``pull-up-conflict``  review  two pull-ups to voltages that do not overlap, or to different domains
@@ -72,6 +73,8 @@ and is named as ``unchecked``; once one does, the net needs the rest. Nothing he
 worked out from the design each time it is checked.
 """
 from __future__ import annotations
+
+from .names import fingerprint as _fingerprint, join as _join, net_role, source as _source
 
 ATTRIBUTES = ("role", "volts", "domain", "drive", "pair", "polarity", "pull_up", "voh", "vol", "vih", "vil")
 ROLES = ("supply-out", "supply-in", "ground", "output", "input", "bidirectional", "passive", "nc")
@@ -104,7 +107,7 @@ def _takes(e: dict) -> bool:
 
 
 def _number(v):
-    return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else None
+    return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) and abs(v) <= 1e300 else None
 
 
 def _span(v):
@@ -496,7 +499,6 @@ def _evaluate(mine: list) -> tuple:
                     % (_v(level), _v(r[takes])), covers)
 
     # what is declared about a pin against what its board says
-    from .rules import net_role
     for e in known:
         if e["role_from"] != "declared" or e["interface"] is None or e["on"] is None:
             continue
@@ -504,9 +506,9 @@ def _evaluate(mine: list) -> tuple:
             add("declared-vs-board", e, why="KiCad marks it no_connect (%s)" % e["type"])
             continue
         name = net_role(e["net"], "")
-        if name["role"] == "ground" and e["role"] not in ("ground", "passive"):
+        if name["role"] == "ground" and e["role"] != "ground":
             add("declared-vs-board", e, why="the board names its net %s" % e["net"])
-        elif name["role"] == "supply" and e["role"] == "ground":
+        elif name["role"] == "supply" and e["role"] not in _SUPPLIES + ("nc",):
             add("declared-vs-board", e, why="the board names its net %s" % e["net"])
         elif (name["role"] == "supply" and name["volts"] is not None and e["role"] in _SUPPLIES and e["volts"]
               and not e["volts"][0] <= name["volts"] <= e["volts"][1]):
@@ -561,12 +563,10 @@ def circuits(design) -> list:
 
 
 def _words(held: list) -> str:
-    from .rules import _join
     return "%s %s" % (_join(held), "joins" if len(held) == 1 else "join")
 
 
 def _message(f: dict, held: list, through: bool = False) -> str:
-    from .rules import _join
     rule, pins, why = f["rule"], f["pins"], f["why"]
 
     def _pin(e):
@@ -610,7 +610,6 @@ _EXTRA = ("pull_up",) + LEVELS          # what is declared that only the rules o
 def _evidence(design, e: dict) -> dict:
     """What is known about a pin and where it came from: the person's declaration, and what the board
     said (its net and pin type, with the file and version it was read from)."""
-    from .rules import _source
     ev = {"basis": e["role_from"] or "none", "at": e["at"], "device": e["device"], "interface": e["interface"],
           "ref": e["ref"], "pin": e["pin"], "role": e["role"], "volts": list(e["volts"]) if e["volts"] else None,
           "domain": e["domain"], "drive": e["drive"], "pair": e["pair"], "polarity": e["polarity"]}
@@ -685,7 +684,6 @@ def _findings(design, g: dict) -> dict:
 
 def _finding(design, f: dict, way: dict, nets: list = ()) -> dict:
     """The finding ``f`` of :func:`_evaluate`, found along ``way``, on ``nets`` where there are more than one."""
-    from .rules import _fingerprint, _source
     from .system import core
     rule, pins, wires, mates = f["rule"], f["pins"], way["wires"], way["mates"]
     source = lambda device: _source(design, device) if device else None                    # noqa: E731

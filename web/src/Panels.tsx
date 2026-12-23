@@ -10,10 +10,11 @@ import { Manufacturing } from './SystemView'
 import {
   type Align, type Doc, type Issue, type Label, type Report, type Rewiring, type Sel, type Wire,
   LABEL_KINDS, addLabel, labelWireEnds, patchLabel, removeLabel,
-  WIRE_COLORS, joinLooseParts, drawnRatio, exitOf, rotate, addSplice, rewire, mappingOf, mappingsFor, pairMates, setFold, setPair, wiresBetween, patchCable, patchConnector, patchSegment, patchSplice, patchWire,
+  WIRE_COLORS, joinLooseParts, drawnRatio, exitOf, rotate, addSplice, rewire, mappingOf, mappingsFor, pairMates, setFold, setPair, wiresBetween, patchCable, patchConnector, patchLoose, patchSegment, patchSplice, patchWire,
   fitting, mateOf, matedPins, pathText, pinConnector, pinCount, pinKey, pinsOf, remove, shieldEnds, wireCss,
 } from './doc'
 import { confirmFinding, confirmable, withdraw } from './release'
+import { COVERED, FINISHES, detachEnd, endSel, looseEnd, looseWords, terminalCell } from './loose'
 import { CableFigures, CalculationsTab, WireFigures } from './Calculations'
 
 /** The labels on a segment, or on the two ends of a wire: their text, place and kind. */
@@ -364,6 +365,10 @@ export function Inspector({ doc, sel, multi, report, commit, setSel, say, onAlig
         {splices.map(s => (
           <button key={s.id} className="link" onClick={() => setSel({ kind: 'splice', id: s.id })}>{s.label || s.id}</button>
         ))}
+        {(doc.loose_ends ?? []).some(e => e.at === sel.id) && <h4>Loose ends here</h4>}
+        {(doc.loose_ends ?? []).filter(e => e.at === sel.id).map(e => (
+          <button key={e.id} className="link" onClick={() => setSel({ kind: 'loose', id: e.id })}>{e.id}: {looseWords(e)}</button>
+        ))}
       </aside>
     )
   }
@@ -418,6 +423,32 @@ export function Inspector({ doc, sel, multi, report, commit, setSel, say, onAlig
     )
   }
 
+  if (sel.kind === 'loose') {
+    const e = looseEnd(doc, sel.id)
+    if (!e) return <aside className="inspector" />
+    const covered = COVERED.includes(e.finish ?? '')
+    return (
+      <aside className="inspector">
+        <h3>{e.finish === 'soldered' ? 'Soldered' : 'Loose'} end {e.id}</h3>
+        <p className="muted">A wire end in no connector, at {e.at}. It takes no terminal, and the bill of materials counts nothing for it.</p>
+        <label className="field"><span>Finish</span>
+          <select value={e.finish ?? ''} onChange={v => {
+            const finish = v.target.value || undefined      // with no conductor bared, no strip length
+            commit(patchLoose(doc, e.id, { finish, ...(COVERED.includes(finish ?? '') ? { strip_mm: undefined } : {}) }))
+          }}>
+            <option value="">not given</option>
+            {FINISHES.map(f => <option key={f} value={f}>{f}</option>)}
+            {e.finish && !(FINISHES as readonly string[]).includes(e.finish) && <option value={e.finish}>{e.finish}</option>}
+          </select></label>
+        {!covered && <Field label="Strip (mm)" type="number" value={e.strip_mm} placeholder="not given" onCommit={v => commit(patchLoose(doc, e.id, { strip_mm: num(v) }))} />}
+        <Field label={e.finish === 'soldered' ? 'Soldered to' : 'Goes to'} value={e.goes_to} placeholder="not given, e.g. cell 1 +" onCommit={v => commit(patchLoose(doc, e.id, { goes_to: v || undefined }))} />
+        <p className="muted">To put it in a connector, drag the pin onto this end. A continuity tester reaches it by hand, as {e.id}.</p>
+        <div className="row">{del('Delete with its wire')}</div>
+        <Wires wires={doc.wires.filter(w => w.from === e.id || w.to === e.id)} title="Wire ending here" sel={sel} {...c} />
+      </aside>
+    )
+  }
+
   if (sel.kind === 'pin') {
     const wires = doc.wires.filter(w => pinKey(doc, w.from) === sel.id || pinKey(doc, w.to) === sel.id), shields = shieldEnds(doc).get(sel.id) ?? []
     return (
@@ -451,6 +482,15 @@ export function Inspector({ doc, sel, multi, report, commit, setSel, say, onAlig
                  onCommit={v => commit(patchWire(doc, w.id, { [side + '_terminal']: v.trim() || undefined }))} />
         )
       })}
+      <div className="row wrap">{(['from', 'to'] as const).map(side => {
+        const loose = looseEnd(doc, w[side])
+        return loose
+          ? <button key={side} onClick={() => setSel({ kind: 'loose', id: loose.id })}>{loose.id}: {looseWords(loose)}</button>
+          : <button key={side} title="The wire keeps its length, and ends here in no connector" onClick={() => {
+              const made = detachEnd(doc, w.id, side)
+              if (made) { commit(made[0]); setSel({ kind: 'loose', id: made[1] }) }
+            }}>Detach from {w[side]}</button>
+      })}</div>
       <p className="muted">The terminal at each end is chosen from the connector model by the wire's gauge. Type a part number to use another.
         {report?.ends.filter(r => r.wire === w.id && r.strip_mm != null).map(r => ` Strip ${r.strip_mm} mm at ${r.at}.`)}</p>
       <Labels doc={doc} commit={commit} report={report} spots={[{ where: w.id + '.from', add: `Label the ${w.from} end` }, { where: w.id + '.to', add: `Label the ${w.to} end` }]} />
@@ -502,7 +542,7 @@ export function Inspector({ doc, sel, multi, report, commit, setSel, say, onAlig
 function locate(doc: Doc, where: string): Sel {
   if (where.endsWith('.s') && doc.cables?.some(c => `${c.id}.s` === where)) {
     const on = [...shieldEnds(doc)].find(([, refs]) => refs.includes(where))?.[0]
-    if (on) return on.includes('.') ? { kind: 'pin', id: on } : { kind: 'splice', id: on }
+    if (on) return endSel(doc, on)
     const w = doc.wires.find(x => `${x.cable}.s` === where)
     return w ? { kind: 'wire', id: w.id } : null
   }
@@ -510,6 +550,7 @@ function locate(doc: Doc, where: string): Sel {
   if (doc.topology.nodes.some(x => x.id === where)) return { kind: 'node', id: where }
   if (doc.topology.segments.some(x => x.id === where)) return { kind: 'segment', id: where }
   if (doc.splices.some(x => x.id === where)) return { kind: 'splice', id: where }
+  if (looseEnd(doc, where)) return { kind: 'loose', id: where }
   if (doc.wires.some(x => x.id === where)) return { kind: 'wire', id: where }
   if (pinConnector(where) && doc.connectors.some(x => x.id === pinConnector(where))) return { kind: 'pin', id: where }
   return null
@@ -570,11 +611,13 @@ export function Bottom({ doc, report, setSel, engine, stale, commit, focus = nul
         ? <p className="muted pad">No problems found.</p>
         : <ul className="issues">{issues.map((i, n) => (
           <li key={n} className={i.level} onClick={() => {
-            // a finding of a rule: every wire and mate on its path, lit in the harness; anything else: what it is about
+            // a finding of a rule: every wire and mate on its path, lit in the harness; anything else, or what one run
+            // or one wire lacks: what it is about, where it is given (of a bend, the segment, where the radius is)
             // (one about the names on a net has no path: the whole net, its mates too)
-            // (of a bend, it is about the segment, where the radius is entered)
             const wires = i.wires ?? [], mates = i.path ? i.path.mates ?? [] : report?.system?.nets.find(n => n.name === i.net)?.mates ?? []
-            if (i.rule && wires.length + mates.length && light && !i.rule.startsWith('bend-')) light(`${i.rule} on ${(wires.length ? wires : mates).join(', ')}`, `finding:${i.fingerprint}`, wires, mates)
+            const lacks = i.rule === 'no-length' || i.rule?.startsWith('bend-') || (i.rule === 'incomplete-wire' && wires.length === 1)
+            const lit = wires.length ? wires : mates
+            if (i.rule && lit.length && light && !lacks) light(`${i.rule} on ${lit.length > 8 ? `${lit.length} wires` : lit.join(', ')}`, `finding:${i.fingerprint}`, wires, mates)
             else setSel(locate(doc, i.where))
           }}>
             <b>{i.level}</b>{i.where && <code>{i.where}</code>}{i.rule && i.severity && <code className="rule" title="The rule that found it">{i.rule}</code>}
@@ -600,22 +643,22 @@ export function Bottom({ doc, report, setSel, engine, stale, commit, focus = nul
             <td><span className="chip-lg" style={{ background: wireCss(r.color) }} /> {r.color}</td>
             <td>{r.gauge}</td><td>{r.from}</td><td>{r.to}</td>
             <td className={r.length_mm == null ? 'warn' : ''}>{r.length_mm == null ? 'unknown' : r.length_mm + ' mm'}</td>
-            <td>{r.cut_mm == null ? '' : r.cut_mm + ' mm'}</td>
+            <td>{report.prebuilt_wires?.includes(r.wire) ? 'in a finished cable' : r.cut_mm == null ? '' : r.cut_mm + ' mm'}</td>
             <td>{r.route}</td>
           </tr>))}</tbody>
       </table>
     )
   } else if (tab === 'ends') {
-    body = !report.ends.some(r => r.terminal || r.strip_mm != null)
+    body = !report.ends.some(r => r.terminal || r.seal || r.strip_mm != null || r.kind === 'loose')
       ? <p className="muted pad">No terminals yet. Open Manage… in the parts panel and list the crimp terminals each connector model takes, with the wire gauges they are for. Every wire end then shows its terminal and strip length here.</p>
       : (
       <table>
         <thead><tr><th>Wire</th><th>End</th><th>At</th><th>Size</th><th>Colour</th><th>Terminal</th><th>Seal</th><th>Strip</th><th>Same terminal as</th></tr></thead>
         <tbody>{report.ends.map(r => (
-          <tr key={r.wire + r.end} onClick={() => setSel(r.end === 'shield' ? (r.at.includes('.') ? { kind: 'pin', id: r.at } : { kind: 'splice', id: r.at }) : { kind: 'wire', id: r.wire })}>
+          <tr key={r.wire + r.end} onClick={() => setSel(r.end === 'shield' ? endSel(doc, r.at) : { kind: 'wire', id: r.wire })}>
             <td>{r.wire}</td><td>{r.end}</td><td>{r.at}</td><td>{r.gauge}</td>
             <td><span className="chip-lg" style={{ background: wireCss(r.color) }} /> {r.color}</td>
-            <td className={!r.terminal && r.at.includes('.') ? 'warn' : ''}>{r.terminal || (r.at.includes('.') ? 'none' : 'splice')}</td>
+            <td className={terminalCell(r).open ? 'warn' : ''}>{terminalCell(r).text}</td>
             <td>{r.seal}</td><td>{r.strip_mm == null ? '' : r.strip_mm + ' mm'}</td><td>{r.shared}</td>
           </tr>))}</tbody>
       </table>
@@ -649,10 +692,10 @@ export function Bottom({ doc, report, setSel, engine, stale, commit, focus = nul
   } else {
     body = (
       <table>
-        <thead><tr><th>Net</th><th>Pins</th><th>Splices</th><th>Wires</th></tr></thead>
+        <thead><tr><th>Net</th><th>Pins</th><th>Splices</th><th>Loose ends</th><th>Wires</th></tr></thead>
         <tbody>{report.nets.map(n => (
-          <tr key={n.name} onClick={() => setSel(n.pins[0] ? { kind: 'pin', id: n.pins[0] } : null)}>
-            <td>{n.name}</td><td>{n.pins.join(', ')}</td><td>{n.splices.join(', ')}</td>
+          <tr key={n.name} onClick={() => setSel(n.pins[0] ? { kind: 'pin', id: n.pins[0] } : n.loose?.[0] ? { kind: 'loose', id: n.loose[0] } : null)}>
+            <td>{n.name}</td><td>{n.pins.join(', ')}</td><td>{n.splices.join(', ')}</td><td>{(n.loose ?? []).join(', ')}</td>
             <td>{n.wires.length}{n.shields?.length ? ` + shield of ${n.shields.join(', ')}` : ''}</td>
           </tr>))}</tbody>
       </table>

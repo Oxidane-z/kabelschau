@@ -50,6 +50,12 @@ export const removeLoad = (doc: Doc, id: string): Doc => withLoads(doc, (doc.loa
 /** The two pins of a leg, or none where a file has something else there. */
 export const legOf = (l: Load, leg: 'supply' | 'return'): string[] => Array.isArray(l[leg]) ? l[leg].map(String) : []
 
+/** Without the loads at any of these ends. */
+export function dropLoads(doc: Doc, ends: string[]): Doc {
+  const at = (l: Load) => [...legOf(l, 'supply'), ...legOf(l, 'return')].some(p => ends.includes(p))
+  return doc.loads?.some(at) ? withLoads(doc, doc.loads.filter(l => !at(l))) : doc
+}
+
 /** Without the loads on a pin of a connector that has gone. */
 export function pruneLoads(doc: Doc): Doc {
   const here = new Set(doc.connectors.map(c => c.id))

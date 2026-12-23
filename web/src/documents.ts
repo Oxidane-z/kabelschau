@@ -1,5 +1,6 @@
 import { type Doc, type Interface, type Report, pinsOf, styleOf } from './doc'
 import { textWidth } from './pdf'
+import { wireEnds } from './tables'
 import type { Difference, Value } from './releases'
 
 // The papers of a manufacturing package that are read rather than laid wires on: the interface control
@@ -102,7 +103,7 @@ export function icd(doc: Doc, report: Report, made: string, draft: string): stri
   const g = report.system
   if (!g) throw new Error('The report has no connectivity graph to write the interfaces from.')
   const nodes = new Map(g.nodes.map(n => [n.id, n])), cuts = new Map(report.cut_list.map(r => [r.wire, r]))
-  const plugs = new Map(report.plugs.map(p => [p.at, p.plug])), mates = new Map(g.edges.filter(e => e.kind === 'mate').map(e => [e.id, e]))
+  const plugs = new Map(report.plugs.map(p => [p.at, p.plug])), ends = wireEnds(report), mates = new Map(g.edges.filter(e => e.kind === 'mate').map(e => [e.id, e]))
   const boards = (doc.devices ?? []).flatMap(d => (d.interfaces ?? []).map(iface => ({ d, iface })))
   const what = (i: Interface) => [i.maker, i.part ?? i.value, i.footprint].filter(Boolean).join(', ')
   const netOf = (p: Record<string, unknown> | null | undefined) => (!p ? '' : p.net ? String(p.net) : p.nc ? 'not connected'
@@ -114,11 +115,11 @@ export function icd(doc: Doc, report: Report, made: string, draft: string): stri
     for (const pin of pinsOf(doc, c)) {
       const key = `${c.id}.${pin}`, node = nodes.get(key), bp = node?.board_pin
       const front = [key, ...(on ? [bp ? String(bp.pin) : 'none', bp ? netOf(bp) : ''] : []), node?.net ?? '']
-      const here = report.ends.filter(e => e.at === key).map(e => {
+      const here = ends.filter(e => e.at === key).map(e => {
         const w = cuts.get(e.wire)
         const far = e.end === 'shield' ? 'shield, held at this end only' : (e.end === 'from' ? w?.to : w?.from) ?? BLANK
         if (e.end === 'shield') return [e.wire, '', '', far, e.terminal, e.seal]
-        return [e.wire, e.gauge || BLANK, e.color || BLANK, far, e.terminal || (e.prebuilt ? 'fitted by its maker' : BLANK), e.seal]
+        return [e.wire, e.gauge || BLANK, e.color || BLANK, far, e.terminal || (e.bought ? 'fitted by its maker' : BLANK), e.seal]
       })
       for (const id of node?.mates ?? []) { const m = mates.get(id); here.push(['no wire', '', '', `${m?.from === key ? m.to : m?.from}, mated with it`, '', '']) }
       if (!here.length) here.push(['empty', '', '', '', '', plugs.has(key) ? `plug ${plugs.get(key)}` : ''])
@@ -144,8 +145,14 @@ export function icd(doc: Doc, report: Report, made: string, draft: string): stri
     cols: [{ head: 'BOARD PIN', share: 1, mono: true }, { head: 'BOARD NET', share: 5, mono: true }], rows: (iface.pins ?? []).map(p => [String(p.pin), netOf(p)]),
   })
   if (doc.splices.length) sections.push({ title: 'Splices', cols: [{ head: 'SPLICE', share: 1, mono: true }, { head: 'AT', share: 1, mono: true }, { head: 'NET', share: 1.5, mono: true }, { head: 'JOINS', share: 6, mono: true }],
-    rows: doc.splices.map(s => [s.id, s.at, nodes.get(s.id)?.net ?? '', report.ends.filter(e => e.at === s.id)
+    rows: doc.splices.map(s => [s.id, s.at, nodes.get(s.id)?.net ?? '', ends.filter(e => e.at === s.id)
       .map(e => (e.end === 'shield' ? `${e.wire} (shield)` : `${e.wire} (${e.end === 'from' ? cuts.get(e.wire)?.to : cuts.get(e.wire)?.from})`)).join(', ')]) })
+  // the ends in no connector: a tester has no pin to plug into there, and the tests name them by these ids
+  const loose = ends.filter(e => e.kind === 'loose')
+  if (loose.length) sections.push({ title: 'Ends in no connector', cols: [{ head: 'END', share: 2, mono: true }, { head: 'AT', share: 2, mono: true }, { head: 'NET', share: 2, mono: true }, { head: 'WIRE', share: 2, mono: true },
+    { head: 'SIZE', share: 1.4 }, { head: 'COLOUR', share: 1.4 }, { head: 'FAR END', share: 2.4, mono: true }, { head: 'FINISH', share: 2 }, { head: 'STRIP mm', share: 1.2 }, { head: 'GOES TO', share: 5 }],
+    rows: loose.map(e => [e.at, doc.loose_ends?.find(l => l.id === e.at)?.at ?? '', nodes.get(e.at)?.net ?? '', e.wire, e.gauge || BLANK, e.color || BLANK,
+      (e.end === 'from' ? cuts.get(e.wire)?.to : cuts.get(e.wire)?.from) ?? BLANK, e.finish || BLANK, e.strip_mm == null ? BLANK : String(e.strip_mm), e.goes_to || BLANK]) })
   return pages({ title: 'Interface control', name: title(named(doc)), made, foot: `${IDS} ${BLANK} is what the design does not say.`, draft }, sections)
 }
 

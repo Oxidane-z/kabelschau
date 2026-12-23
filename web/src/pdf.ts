@@ -230,7 +230,7 @@ export async function pdf(pages: string[], o: PdfOptions): Promise<Uint8Array> {
         continue
       }
       const a: Record<string, string> = Object.fromEntries([...said.matchAll(/([\w:-]+)="([^"]*)"/g)].map(x => [x[1], plain(x[2])]))
-      const strange = !KNOWN[tag] ? `<${tag}>` : Object.keys(a).filter(k => !KNOWN[tag].includes(k)).map(k => `${k} on <${tag}>`)[0]
+      const strange = !KNOWN[tag] ? `<${tag}>` : Object.keys(a).filter(k => !KNOWN[tag].includes(k) && !k.startsWith('data-')).map(k => `${k} on <${tag}>`)[0]
       if (strange) throw new Error(`The PDF writer does not know ${strange}.`)
       const n = (k: string, whole = 0) => { const v = a[k] ?? '0', x = v.endsWith('%') ? parseFloat(v) / 100 * whole : Number(v)
         if (!Number.isFinite(x)) throw new Error(`The PDF writer cannot read ${k}="${v}".`); return x }

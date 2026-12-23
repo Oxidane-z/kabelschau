@@ -8,7 +8,7 @@
     result["summary"]     # {connectors, cables, wires}
 
 An issue of level "error" means the file uses something whose wiring this reader cannot keep
-(a loop, a wire with a loose end, a cable to more than two connectors, a pin mated twice...): nothing is
+(a loop, a wire that splits, a cable to more than two connectors, a pin mated twice...): nothing is
 imported then, so that no drawing, cut list or BOM is made from a half-understood harness. A
 "warning" means something was left out that does not change what is joined to what (colours of
 the drawing, notes, images) or that changed form (a computed quantity now fixed).
@@ -677,7 +677,7 @@ class _Reader:
                                                     **({} if numbered else {"pins": c["pins"]}))
         self._labels = labels_of
 
-        segments, cables, wires = [], [], []
+        segments, cables, wires, loose_ends = [], [], [], []
         nodes, taken = [], {c["id"] for c in connectors}
 
         def fresh(want: str) -> str:
@@ -705,16 +705,19 @@ class _Reader:
                     self.error("split-wire", path, "Wire %s is joined to more than one pin at one end; a wire that "
                                "splits is not read yet." % ref, [designator])
                     refused = True
-                elif not slot["from"] or not slot["to"]:
-                    (x, px), = slot["from"] or slot["to"]
-                    if core == "s":
-                        # an end of the shield, terminated on that pin (shield_ends); the file says nothing
-                        # of the other end, and nothing is assumed of it
+                elif core == "s" and not (slot["from"] and slot["to"]):
+                    # an end of the shield, terminated on that pin (shield_ends); the file says nothing
+                    # of the other end, and nothing is assumed of it
+                    for x, px in slot["from"] or slot["to"]:
                         shield_end = ("%s.%s" % (x, px), slot["sets"])
-                    else:
-                        self.error("open-end", path, "Wire %s is connected at one end only, to %s.%s; a wire with a loose "
-                                   "end is not read yet." % (ref, x, px), [designator])
-                        refused = True
+                elif not slot["from"] or not slot["to"]:
+                    # joined to a pin at one end only, or at neither: a loose end stands for the connector
+                    # that is not there, on its side of the cable, by a key of its own ((core, 0) or (core, 1))
+                    a, b = (slot[k][0] if slot[k] else ((core, i), None) for i, k in enumerate(("from", "to")))
+                    made.append((core,) + a + b + (slot["sets"],))
+                    self.note("loose-end", "loose-end", path, "Wires connected at one end only are kept with a loose end "
+                              "where the cable ends. WireViz does not say how such an end is finished: say it on each, "
+                              "or join it if it was left out by mistake.", ref)
                 elif slot["from"][0][0] == slot["to"][0][0]:
                     self.error("loopback", path, "Wire %s starts and ends on %s; a cable back to its own connector is "
                                "not read yet." % (ref, slot["from"][0][0]), [designator])
@@ -728,7 +731,7 @@ class _Reader:
                           "keeps its number of cores.",
                           "%s:%s" % (designator, ",".join(str(u) for u in unused)))
             if not made:
-                self.note("not-kept", "unused-cable", path, "Cables with no wire connected at both ends are not kept.", designator)
+                self.note("not-kept", "unused-cable", path, "Cables with no wire connected are not kept.", designator)
                 continue
             # The cable has two ends: put every connector at one of them, each wire joining one to the other.
             side: dict = {}
@@ -754,14 +757,17 @@ class _Reader:
                            "so it cannot be laid as one cable with two ends." % ((designator,) + clash), [designator])
                 continue
             ends = [[x for x in side if side[x] == k] for k in (0, 1)]
-            hub, out = [], {}
+            hub, out, loose = [], {}, {}
             for k, group in enumerate(ends):
+                open_, group = [x for x in group if isinstance(x, tuple)], [x for x in group if not isinstance(x, tuple)]
                 if len(group) == 1:
+                    loose.update({x: group[0] for x in open_})
                     hub.append(group[0])
                     continue
                 node = fresh("%s-%s" % (designator, "AB"[k]))
                 nodes.append({"id": node})
                 hub.append(node)
+                loose.update({x: node for x in open_})
                 for x in group:
                     sid = fresh("%s-%s" % (designator, x))
                     segments.append({"id": sid, "between": [node, x], "length_mm": 0})
@@ -797,10 +803,18 @@ class _Reader:
                                                 **({"category": "bundle"} if c["bundle"] else {}),
                                                 **({"segment": trunk} if trunk != designator else {}),
                                                 **{k: _text(a[k]) for k in ("length", "gauge", "color_code") if k in a})
+            def key(end, pin):
+                """An end as a wire names it: its pin, or a loose end made for it, at that end of the cable."""
+                if not isinstance(end, tuple):
+                    return "%s.%s" % (end, pin)
+                lid = fresh("%s-%s-%s" % (designator, end[0], "AB"[side[end]]))
+                loose_ends.append({"id": lid, "at": loose[end]})
+                return lid
+
             for core, ca, pa, cb, pb, sets in made:
                 wid = "%s-%s" % (designator, core)
-                w = {"id": wid, "from": "%s.%s" % (ca, pa), "to": "%s.%s" % (cb, pb)}
-                named = {x for x in (self._label(ca, pa), self._label(cb, pb)) if x}
+                w = {"id": wid, "from": key(ca, pa), "to": key(cb, pb)}
+                named = {self._label(x, px) for x, px in ((ca, pa), (cb, pb)) if not isinstance(x, tuple)} - {""}
                 if len(named) == 1:             # the pins' labels agree, or only one pin has one
                     w["signal"] = named.pop()
                 if core == "s":
@@ -812,7 +826,8 @@ class _Reader:
                         w["color"] = colour
                     w.update(gauge)
                 route = [x for x in (out.get(ca), trunk, out.get(cb)) if x]
-                w.update({"cable": designator, "via": route, "core": core})
+                # a bundle is no cable to buy: its wires are grouped by the name of their run
+                w.update({"cable": trunk if c["bundle"] else designator, "via": route, "core": core})
                 if core != "s":
                     if core <= len(c["wirelabels"]) and _text(c["wirelabels"][core - 1]):
                         w["label"] = _text(c["wirelabels"][core - 1])
@@ -826,6 +841,8 @@ class _Reader:
             doc["meta"] = meta
         doc.update({"styles": styles, "connectors": connectors, "topology": {"nodes": nodes, "segments": segments},
                     "splices": []})
+        if loose_ends:
+            doc["loose_ends"] = loose_ends
         if cables:
             doc["cables"] = cables
         parts = self._parts(data)
@@ -987,7 +1004,10 @@ def import_wireviz(text: str, name: str = "harness") -> dict:
         from .design import Design
         d = Design(doc)
         for issue in d.errors:
-            if issue.code in _OPENS_WITH:
+            if issue.item is not None:                  # a rule found it: the file is read right, what it joins is wrong
+                r.warn(issue.code, issue.where, "The design opens with an error to resolve before it is made: %s" % issue.message,
+                       [issue.where])
+            elif issue.code in _OPENS_WITH:
                 r.warn(issue.code, issue.where, "The design opens with an error to resolve before its bill of "
                        "materials is used: %s." % issue.message, [issue.where])
             else:
@@ -1012,6 +1032,7 @@ _WRITTEN = {
     "wires": {"id", "from", "to", "signal", "color", "awg", "mm2", "cable", "core", "label"},
     "cables": {"id", "type", "shield", "cores", "part", "maker", "shield_ends"},
     "splices": {"id", "at", "label"},
+    "loose_ends": {"id", "at"},
     "parts": {"item", "part", "maker", "qty", "unit", "note"},
     "meta": {"part_number", "notes"},
 }
@@ -1020,7 +1041,7 @@ _SHOWN = {
     "styles": {"image", "image_size", "pin_at", "thumb", "exit", "category", "family", "note", "gender", "pitch_mm",
                "row_pitch_mm", "rows", "cables"},
     "wires": {"via", "network"},           # the runs a wire takes are reported once, for the whole topology
-    "cables": set(), "splices": set(), "parts": set(), "meta": set(),
+    "cables": set(), "splices": set(), "loose_ends": set(), "parts": set(), "meta": set(),
 }
 _LEFT_OUT = {
     "wires.extra_mm": "a wire's extra length (WireViz gives each cable one length)",
@@ -1031,6 +1052,8 @@ _LEFT_OUT = {
     "cables.ohm_per_m": "a cable's resistance per metre", "cables.g_per_m": "a cable's mass per metre",
     "cables.od_mm": "a cable's outside diameter", "cables.min_bend_mm": "a cable's least bend radius",
     "cables.twisted": "whether a cable is twisted", "cables.pair": "whether a cable is a pair",
+    "loose_ends.finish": "how a loose end is finished", "loose_ends.strip_mm": "how far a loose end is stripped",
+    "loose_ends.goes_to": "what a loose end goes to",
     "connectors.label": "the name a connector is shown with",
     "styles.terminal": "the crimp terminals of connector models", "styles.terminals": "the crimp terminals of connector models",
     "styles.seal": "the seals of connector models", "styles.plug": "the cavity plugs of connector models",
@@ -1110,17 +1133,21 @@ class _Writer:
                                 % len(d.errors)})
             return None
         for section, items in (("connectors", d.connectors.values()), ("styles", d.styles.values()), ("wires", d.wires),
-                               ("cables", d.cables.values()), ("splices", d.splices.values()), ("parts", d.parts)):
+                               ("cables", d.cables.values()), ("splices", d.splices.values()),
+                               ("loose_ends", d.loose_ends.values()), ("parts", d.parts)):
             self._fields(section, items)
         self._fields("meta", [d.meta], ref="meta")
         for key in doc:
             if key not in ("kabelschau", "kabelplot", "name", "assembly", "meta", "styles", "connectors", "topology",
-                           "splices", "cables", "wires", "parts", "labels", "allowance", "devices", "bindings", "mates",
+                           "splices", "loose_ends", "cables", "wires", "parts", "labels", "allowance", "devices", "bindings", "mates",
                            "system_view"):       # where the system view draws things: layout, as positions are
                 self.warn("not-written", str(key), "Not written: '%s'." % key, [str(key)])
         if d.devices or d.bindings:
             self.warn("not-written", "devices", "Not written: the boards the harness connects, and which pin of theirs "
                       "each harness pin meets (devices and bindings).", sorted(d.interfaces) or sorted(d.devices))
+        idle = set(d.loose_ends) - {e.get("loose") for _w, _side, e in d._held()}
+        if idle:
+            self.warn("not-written", "loose_ends", "Not written: loose ends no wire ends on.", sorted(idle))
         if d.label_defs:
             self.warn("not-written", "labels", "Not written: the printed labels.",
                       [l["id"] for l in d.label_defs])
@@ -1301,7 +1328,9 @@ class _Writer:
         elif len(sizes) == 1 and "" not in sizes:
             entry["gauge"] = sizes.pop()
         lengths = {d.wire_length(w) for w in wires}
-        if None in lengths:
+        if None in lengths and not any(s.get("length_mm") for w in wires for s in d.route(w) or []):
+            pass                                        # no run on the way has one: there is none to lose
+        elif None in lengths:
             self.warn("length", "cables.%s" % name, "Written without a length: a run on the way has no length.", [name])
         elif lengths == {0}:
             self.warn("length", "cables.%s" % name, "Written without a length: its wires run 0 mm, and WireViz takes "
@@ -1340,7 +1369,8 @@ class _Writer:
                                  else "Cable, %d wires%s" % (count, ", shielded" if entry.get("shield") else "")):
             del entry["type"]
 
-        # each wire from one end of the cable to the other: put every connector at one end
+        # each wire from one end of the cable to the other: put every connector at one end. A loose end
+        # stands in for a connector here, and is left out of the set, as WireViz has it
         ends = lambda w: (w["_from"]["key"].rsplit(".", 1)[0] if w["_from"]["connector"] else w["_from"]["key"],   # noqa: E731
                           w["_to"]["key"].rsplit(".", 1)[0] if w["_to"]["connector"] else w["_to"]["key"])
         side, links = {}, {}
@@ -1377,12 +1407,14 @@ class _Writer:
             a, b = w["_from"], w["_to"]
             if not clash and side.get(ends(w)[0], 0) == 1:
                 a, b = b, a
-            left, right = (e["key"].rsplit(".", 1)[0] if e["connector"] else e["key"] for e in (a, b))
+            left, right = (None if e.get("loose") else e["key"].rsplit(".", 1)[0] if e["connector"] else e["key"]
+                           for e in (a, b))
             slot = sets.setdefault((left, right), ([], [], []))
             slot[0].append(pin(a))
             slot[1].append("s" if w is shield else numbers[w["id"]])
             slot[2].append(pin(b))
-        out = [[{left: pins_a}, {name: via}, {right: pins_b}] for (left, right), (pins_a, via, pins_b) in sets.items()]
+        out = [[{x: p} for x, p in ((left, pins_a), (name, via), (right, pins_b)) if x is not None]
+               for (left, right), (pins_a, via, pins_b) in sets.items()]
         # an end of the shield terminated on its own: on the side of the cable that end is at
         for e in d.shield_ends:
             if e["cable"] != g.get("cable"):
@@ -1392,6 +1424,10 @@ class _Writer:
                           "left floating. WireViz has no way to say it; read back, that end is not given.", [e["ref"]])
                 continue
             if not e["_to"]:
+                continue
+            if e["_to"].get("loose"):
+                self.warn("not-written", "cables.shield_ends", "Not written: an end of a shield brought out to a loose "
+                          "end. WireViz has a shield's end on a pin, or says nothing of it.", [e["ref"]])
                 continue
             if e["terminal"]:
                 self.warn("not-written", "cables.shield_ends.terminal", "Not written: the terminal chosen for an end "

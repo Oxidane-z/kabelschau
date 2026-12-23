@@ -16,7 +16,7 @@ from __future__ import annotations
 # written inline. The design is depth 0 and its section depth 1, so 2 writes each item of a section
 # on one line, topology's nodes and segments are at 3, and devices at 6 give one line per board pin.
 SECTIONS = (("name", -1), ("meta", 2), ("assembly", 2), ("styles", 2), ("connectors", 2), ("topology", 3),
-            ("splices", 2), ("cables", 2), ("allowance", 2), ("parts", 2), ("wires", 2), ("mates", 2), ("labels", 2),
+            ("splices", 2), ("loose_ends", 2), ("cables", 2), ("allowance", 2), ("parts", 2), ("wires", 2), ("mates", 2), ("labels", 2),
             ("loads", 2), ("devices", 6), ("bindings", 2), ("system_view", 3), ("confirmations", 2), ("review", 3), ("parent", 2))
 OTHER_KEYS = 3          # every key the editor does not know, written together after its sections
 

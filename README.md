@@ -43,6 +43,7 @@ There is no server and no account: a design never leaves your machine.
 5. Look at **Problems** at the bottom. When it is empty, take what you need from **Export**.
 
 Add a **branch node** from Parts where the harness forks, and a splice on it where wires join.
+Let a wire go over open canvas to leave its end loose, and say in the inspector how it is finished.
 **File > Save as YAML** writes the file; open it again with **File > Open**. The browser also keeps
 your work between visits. **File > Open** also imports a WireViz harness, and **File > Save a
 WireViz copy…** writes one; both list what they leave out first ([docs/compatibility.md](docs/compatibility.md)).
@@ -83,7 +84,7 @@ Read this before you send anything to a manufacturer.
   [what was not verified](tools/connectors/research/terminals.md) is listed.
 
 A design that may not be made yet (an error, a wire that joins a ground and a supply, or a net
-mismatch nobody has confirmed) gives no cut list or other manufacturing table; its drawing and
+mismatch, a missing length or a missing gauge nobody has confirmed) gives no cut list or other manufacturing table; its drawing and
 formboard are drafts, to look at, stamped NOT FOR MANUFACTURE (on the command line, `draw --draft`).
 See [Ready to be made](docs/format-v2.md#ready-to-be-made).
 
@@ -150,12 +151,13 @@ To keep an editable directory on disk, run these commands from the repository ro
 
 ```
 kabelschau convert examples/move-iiia/cables.yaml --name MOVE-IIIa -o whole.yaml --split-dir networks
-kabelschau summary networks -o combined.csv --against whole.yaml
+kabelschau summary networks --against whole.yaml
 ```
 
 `--against` lists the wires the network projects have added, removed or changed since the split, and
 for a changed one each field with what it was and is, such as `mm2 0.25 -> 0.5` or
-`to_terminal 503765-0098 -> 503765-0099`.
+`to_terminal 503765-0098 -> 503765-0099`. `-o combined.csv` also writes the combined cut list, once every
+network may be made: this cable list gives no gauges or colours, so first give them, or confirm what is missing.
 **File > Save all harnesses (ZIP)** downloads every design in the editor at once, with the
 projects of an assembly in one folder that `kabelschau summary` reads once unpacked.
 
@@ -325,6 +327,8 @@ cables described as cables. Open it in the editor with **File > Load MOVE-IIIa**
 one rule: black is the return, red the supply, I2C is SDA blue and SCL yellow, and every other wire
 takes brown, orange, yellow, green, blue, violet, grey, white in pin order, so no two wires of a
 cable share a colour. What the builder assumes rather than reads is listed at the top of the file.
+Three runs have no length and eight coax wires no gauge or colour, as in the cable list, so it is not ready
+to be made until those are given or confirmed.
 
 ## Development
 

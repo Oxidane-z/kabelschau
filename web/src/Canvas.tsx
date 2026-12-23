@@ -7,11 +7,12 @@ import {
 } from './doc'
 import { LANE, crossings, distances, joinRuns, offsetPath, sleeveHits, stretch, upperParts } from './routing'
 import { type Lanes, laneOrder } from './lanes'
+import { endSel, joinEnd, looseEnd, loosePos, looseWire, looseWords, placeOf } from './loose'
 
 export interface View { tx: number; ty: number; k: number }
 export type Tool = 'select' | 'hand'
 /** What was under the pointer when a menu was asked for. */
-export type Target = { kind: 'pin' | 'splice' | 'node' | 'seg' | 'wire' | 'handle'; id: string } | null
+export type Target = { kind: 'pin' | 'splice' | 'loose' | 'node' | 'seg' | 'wire' | 'handle'; id: string } | null
 
 type Drag =
   | { type: 'pan'; sx: number; sy: number; tx: number; ty: number; moved: boolean }
@@ -56,12 +57,13 @@ const CABLE_TINTS = ['#e5484d', '#f08c2e', '#e6c229', '#46a758', '#3e9bd6', '#8e
 
 /** What a pointer event landed on, read from the data-* attributes the canvas writes. */
 function hit(el: Element | null): Target {
-  const t = el?.closest('[data-handle],[data-pin],[data-splice],[data-node],[data-wire],[data-seg]') as HTMLElement | null
+  const t = el?.closest('[data-handle],[data-pin],[data-splice],[data-loose],[data-node],[data-wire],[data-seg]') as HTMLElement | null
   if (!t) return null
   const d = t.dataset
   if (d.handle) return { kind: 'handle', id: d.handle }
   if (d.pin) return { kind: 'pin', id: d.pin }
   if (d.splice) return { kind: 'splice', id: d.splice }
+  if (d.loose) return { kind: 'loose', id: d.loose }
   if (d.node) return { kind: 'node', id: d.node }
   if (d.wire) return { kind: 'wire', id: d.wire }
   return { kind: 'seg', id: d.seg! }
@@ -120,7 +122,7 @@ export function Canvas({ unscaled, doc, report, loading, sel, setSel, multi, set
     else if (sel.kind === 'wire') {
       list = doc.wires.filter(w => w.id === sel.id)          // one wire: its own run, and its partner's in a differential pair
       list = [...list, ...pairMates(doc, sel.id)]
-    } else if (sel.kind === 'pin' || sel.kind === 'splice') {
+    } else if (sel.kind === 'pin' || sel.kind === 'splice' || sel.kind === 'loose') {
       const seed = wiresAt.get(sel.id) ?? []
       const net = report?.nets.find(n => seed.some(w => n.wires.includes(w.id)))
       list = net ? doc.wires.filter(w => net.wires.includes(w.id)) : seed
@@ -228,16 +230,20 @@ export function Canvas({ unscaled, doc, report, loading, sel, setSel, multi, set
     const base = conn ? throat(doc, conn) : center(doc, sp.at) ?? [0, 0]
     return [base[0] + 22 + i * 22, base[1] - 22]
   }
+  const looseAt = (id: string) => {
+    const at = looseEnd(doc, id)!.at, conn = doc.connectors.find(c => c.id === at)
+    return loosePos(doc, id, conn ? throat(doc, conn) : center(doc, at) ?? [0, 0])
+  }
   const endPoint = (end: string): Pos | null =>
-    doc.splices.some(s => s.id === end) ? splicePos(end) : pinWorld(doc, end)
+    doc.splices.some(s => s.id === end) ? splicePos(end) : looseEnd(doc, end) ? looseAt(end).at : pinWorld(doc, end)
 
   // Each wire as one continuous line: out of its pin, into the bundle, along every segment of its
-  // route in its own lane, and out to the pin (or splice) at the far end.
+  // route in its own lane, and out to the pin (or splice, or loose end) at the far end.
   const wirePaths = useMemo(() => {
     if (!report && loading) return []
     const segs = new Map(doc.topology.segments.map(s => [s.id, s]))
     const conn = (end: string) => doc.connectors.find(c => c.id === pinConnector(end))
-    const nodeOf = (end: string) => doc.splices.find(s => s.id === end)?.at ?? pinConnector(end)
+    const nodeOf = (end: string) => placeOf(doc, end)
     const out: { w: Wire; d: string; bar?: boolean; preview?: boolean; fades?: [Pos, Pos][]; pts?: Pos[] }[] = []
     for (const w of doc.wires) {
       const route = report?.routes[w.id]
@@ -409,10 +415,11 @@ export function Canvas({ unscaled, doc, report, loading, sel, setSel, multi, set
     } else if (multi.length > 1 && multi.includes(h.id)) {
       setDrag({ type: 'group', ids: multi, base: doc, start: p, moved: false })
     } else {
-      const c = doc.connectors.find(c => c.id === h.id)
-      setSel({ kind: c ? 'connector' : 'node', id: h.id })
-      const pos = (c ? c.pos : doc.topology.nodes.find(n => n.id === h.id)!.pos) ?? [0, 0]
-      setDrag({ type: 'move', id: h.id, ox: p[0] - pos[0], oy: p[1] - pos[1], moved: false })
+      // a loose end is moved with the branch point or connector it hangs at
+      const id = h.kind === 'loose' ? looseEnd(doc, h.id)!.at : h.id, c = doc.connectors.find(c => c.id === id)
+      setSel({ kind: h.kind === 'loose' ? 'loose' : c ? 'connector' : 'node', id: h.id })
+      const pos = (c ? c.pos : doc.topology.nodes.find(n => n.id === id)?.pos) ?? [0, 0]
+      setDrag({ type: 'move', id, ox: p[0] - pos[0], oy: p[1] - pos[1], moved: false })
     }
   }
 
@@ -437,7 +444,7 @@ export function Canvas({ unscaled, doc, report, loading, sel, setSel, multi, set
   // Use the same screen-space hit test for the hover preview and the final drop.
   const wireAt = (e: React.PointerEvent, from: string) => {
     const h = hit(document.elementFromPoint(e.clientX, e.clientY))
-    if (h?.kind === 'pin' || h?.kind === 'splice') return h.id === from ? undefined : h.id
+    if (h?.kind === 'pin' || h?.kind === 'splice' || h?.kind === 'loose') return h.id === from ? undefined : h.id
     const p = world(e)
     let reach = 12 / view.k, best: string | undefined
     const consider = (id: string, q: Pos) => {
@@ -453,6 +460,7 @@ export function Canvas({ unscaled, doc, report, loading, sel, setSel, multi, set
       }
     }
     for (const s of doc.splices) consider(s.id, splicePos(s.id))
+    for (const s of doc.loose_ends ?? []) consider(s.id, looseAt(s.id).at)
     return best
   }
 
@@ -560,11 +568,25 @@ export function Canvas({ unscaled, doc, report, loading, sel, setSel, multi, set
       else if (all.length) setMulti(all)
       else if (!d.add) setSel(null)
     } else if (d.type === 'wire') {
-      const selFor = (id: string): Sel => ({ kind: pinConnector(id) ? 'pin' : 'splice', id })
-      const to = wireAt(e, d.from)
-      if (!d.moved || !to) {
-        if (d.moved && h?.id !== d.from) say('Drop a wire on a pin or a splice.')
-        setSel(selFor(d.from))
+      const to = wireAt(e, d.from), here = placeOf(doc, d.from)
+      const far = Math.hypot(d.at[0] - d.start[0], d.at[1] - d.start[1]) > 24
+      // let go over open canvas, or on a branch point: the wire ends there, in no connector
+      const node = (h?.kind === 'node' || h?.kind === 'handle') && doc.topology.nodes.some(n => n.id === h.id) ? h.id : null
+      if (d.moved && !to && far && node !== here && (node || !h || h.kind === 'seg' || h.kind === 'wire')) {
+        const [next, made] = looseWire(doc, d.from, node ?? d.at)
+        commit(next)
+        setSel({ kind: 'loose', id: made.loose })
+        say(`${made.wire} ends loose at ${looseEnd(next, made.loose)!.at}, as ${made.loose}. Say on the right how it is finished${made.run ? ', and set the length of its new segment' : ''}.`)
+      } else if (!d.moved || !to) {
+        if (d.moved && h?.id !== d.from) say('Drop a wire on a pin or a splice, or on open canvas to leave its end loose.')
+        setSel(endSel(doc, d.from))
+      } else if (looseEnd(doc, to) && doc.wires.some(w => w.from === to || w.to === to)) {
+        // the wire that ended there now ends at this pin or splice
+        const joined = joinEnd(doc, to, d.from)
+        if (!joined) return say('That is the other end of the same wire.')
+        commit(joined[0])
+        setSel({ kind: 'wire', id: joined[1] })
+        say(`${joined[1]} now ends at ${d.from}, and is loose there no more.`)
       } else if (doc.wires.some(w => (w.from === d.from && w.to === to) || (w.from === to && w.to === d.from))) {
         say('Those two ends are already joined by a wire.')
       } else {
@@ -924,6 +946,19 @@ export function Canvas({ unscaled, doc, report, loading, sel, setSel, multi, set
               <circle cx={x} cy={y} r={13} className="pin-hit" />
               <rect x={x - 6.5} y={y - 6.5} width={13} height={13} rx={2.5} transform={`rotate(45 ${x} ${y})`} />
               <text x={tagX} y={y + 4 - 13 * nth} className="tag">{sp.label || sp.id}</text>
+            </g>
+          )
+        })}
+
+        {(doc.loose_ends ?? []).map(end => {
+          const { at: [x, y], tag, anchor } = looseAt(end.id)
+          const cls = `loose${is('loose', end.id) ? ' selected' : ''}${hot.pins.has(end.id) ? ' hot' : ''}${end.finish === 'soldered' ? ' soldered' : ''}${tgt(end.id)}`
+          return (
+            <g key={end.id} data-loose={end.id} className={cls}>
+              <title>{`${end.id}: no connector, ${looseWords(end)}`}</title>
+              <circle cx={x} cy={y} r={9} className="pin-hit" />
+              <circle cx={x} cy={y} r={5} className="loose-dot" />
+              <text x={tag[0]} y={tag[1]} textAnchor={anchor} className="tag">{end.id}{anchor !== 'middle' && end.finish ? ` · ${end.finish}` : ''}</text>
             </g>
           )
         })}

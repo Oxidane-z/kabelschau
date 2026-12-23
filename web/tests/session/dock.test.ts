@@ -154,6 +154,47 @@ describe('a row, by the keyboard', () => {
   })
 })
 
+describe('several wires, picked in a table', () => {
+  const rows = (label = 'Cut list') => table(label).querySelectorAll('tbody tr'), id = (r: FakeElement) => r.querySelector('td').textContent
+  const click = (r: FakeElement, more = {}) => p.act(() => { fire(r, 'click', more) })
+  const marked = () => [...new Set($$('.bottom-body tr.on').map(id))]
+  const selected = async () => (await run('view.get', {}) as { value: { selected: unknown } }).value.selected
+  beforeEach(() => open('Wires', 'Cut list'))
+
+  it('Ctrl takes one more, or takes it out, and the last one left is selected by itself', async () => {
+    const [a, b, c] = rows().map(id)
+    click(rows()[0]); expect(marked()).toEqual([a])
+    const before = at()
+    click(rows()[1], { ctrlKey: true }); click(rows()[2], { metaKey: true })
+    expect([marked(), await selected(), at()]).toEqual([[a, b, c], { ids: [], wires: [a, b, c] }, before])
+    expect($('.right').textContent).toContain('3 wires selected')
+    click(rows()[0], { ctrlKey: true }); click(rows()[2], { ctrlKey: true })
+    expect([marked(), await selected()]).toEqual([[b], { kind: 'wire', id: b }])
+  })
+  it('Shift takes all in between, from the one clicked before', async () => {
+    const all = rows().map(id)
+    click(rows()[4]); click(rows()[1], { shiftKey: true })
+    expect((await selected() as { wires: string[] }).wires.sort()).toEqual(all.slice(1, 5).sort())
+  })
+  it('by the keyboard: Enter with Ctrl or Shift does the same', async () => {
+    const [a, b, c] = rows().map(id), enter = (r: FakeElement, more = {}) => p.act(() => { fire(r, 'keydown', { key: 'Enter', ...more }) })
+    enter(rows()[0]); enter(rows()[2], { shiftKey: true })
+    expect(marked()).toEqual([a, b, c])
+    enter(rows()[1], { ctrlKey: true })
+    expect(marked()).toEqual([a, c])
+  })
+  it('in the ends a wire has two rows, and both are marked', () => {
+    open('Wires', 'Ends')
+    const ends = rows('Terminations'), one = id(ends[0]), other = ends.find(r => id(r) !== one)!
+    click(ends[0]); click(other, { ctrlKey: true })
+    expect($$('.bottom-body tr.on').map(id).sort()).toEqual([one, one, id(other), id(other)].sort())
+  })
+  it('a click without a key begins anew: the control', () => {
+    click(rows()[0]); click(rows()[1], { ctrlKey: true }); click(rows()[3])
+    expect(marked()).toEqual([id(rows()[3])])
+  })
+})
+
 describe('a narrow window', () => {
   const shown = () => ({ inspector: has('.right'), parts: has('.parts') }), choice = () => ['inspector', 'parts', 'harnesses'].map(kept)
   beforeEach(async () => { await run('view.show', { what: 'inspector', on: true }); await run('view.show', { what: 'parts', on: true }) })

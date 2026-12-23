@@ -78,11 +78,11 @@ export function tabsAt(width: number, tabs: readonly Tab[], open?: string): TabR
 // ---- the top bar ----
 /** What the top bar can do without, the first to go first: words, the space between its parts, then buttons, whose
  *  work is in the File menu from then on. */
-const GOES = ['issue-words', 'brand-words', 'save-words', 'version', 'space', 'revision', 'help', 'look', 'issue', 'brand', 'pin-tables', 'save', 'both-views', 'signs'] as const
+const GOES = ['issue-words', 'brand-words', 'save-words', 'version', 'space', 'revision', 'help', 'look', 'issue', 'brand', 'pin-tables', 'save', 'both-views', 'signs', 'search'] as const
 export type BarPart = typeof GOES[number]
 export interface Bar { has: (part: BarPart) => boolean; /** what is left for the name of the design */ name: number }
-/** The name has this much, or everything that can go is gone. */
-const NAME = 110
+/** The name has this much, or everything that can go is gone; the search, which is wanted there too, stays until it has only `LEAST`. */
+const NAME = 110, LEAST = 50
 
 /** The top bar in a window this wide. `revision` is what stands before its state. `failed`: saving did, which is said
  *  in words as long as it can be, and its button never goes. */
@@ -98,10 +98,10 @@ export function barAt(width: number, { revision = 'No revision', failed = false 
       + (has('both-views') ? 2 * pad + text('HarnessSystem', 13) : pad + text('System', 13))
       + (has('issue') ? icon : 0) + (has('issue-words') ? 6 + text('GitHub Issue ↗', 13) : 0)
       + 2 * pad + text('FileExport', 13) + 8 + (has('signs') ? 2 * 44 : 0)
-      + icon * (3 + ['pin-tables', 'look', 'help'].filter(p => has(p as BarPart)).length)          // undo, redo and the inspector always
+      + icon * (3 + ['pin-tables', 'look', 'help', 'search'].filter(p => has(p as BarPart)).length)          // undo, redo and the inspector always
   }
   for (const part of order) {
-    if (width - used() >= NAME) break
+    if (width - used() >= (part === 'search' ? LEAST : NAME)) break
     gone.add(part)
   }
   return { has, name: width - used() }

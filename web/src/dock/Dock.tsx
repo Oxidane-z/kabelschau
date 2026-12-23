@@ -12,6 +12,7 @@ import type { Dock as State } from '../session/dockState'
 import { Menu } from '../session/Menu'
 import { TABS, dockHeight, dockRoom, tabsAt } from '../session/room'
 import type { Run } from '../session/run'
+import { type Select, adds } from '../session/selection'
 import { useWindow } from '../session/useWindow'
 import { type Focus, focusCount } from '../system'
 import { CutList } from './CutList'
@@ -19,6 +20,7 @@ import { EndList } from './EndList'
 import { Issues, type Light, SetAside } from './Issues'
 import { LabelList } from './LabelList'
 import { NetList } from './NetList'
+import type { PickWire } from './rows'
 import { TestList } from './TestList'
 
 const TAB: Record<DockTab, { label: string; icon: string; title: string }> = {
@@ -32,8 +34,9 @@ const TAB: Record<DockTab, { label: string; icon: string; title: string }> = {
 const VIEW: Partial<Record<DockTable, string>> = { 'cut-list': 'Cut list', ends: 'Ends', labels: 'Labels', nets: 'Nets', tests: 'Continuity tests', build: 'Build status' }
 
 /** The dock under the canvas: the tables made from the engine's report. The canvas has what it leaves (room.ts). */
-export function Dock({ doc, report, setSel, engine, stale, commit, run, dock, focus = null, clearFocus, light }: {
+export function Dock({ doc, report, setSel, engine, stale, commit, run, dock, focus = null, clearFocus, light, select, picked }: {
   doc: Doc; report: Report | null; setSel: (s: Sel) => void
+  /** picks one more wire of a table */ select: Select; /** the wires that are selected */ picked: string[]
   engine: EngineShown; stale: boolean; commit: (d: Change) => void
   run: Run; /** which table is open, and how high */ dock: State
   /** what is picked in the System view or by a problem, whose ends and tests are shown alone */ focus?: Focus | null; clearFocus?: () => void
@@ -66,11 +69,13 @@ export function Dock({ doc, report, setSel, engine, stale, commit, run, dock, fo
   const ofFocus = (what: string, to: DockTable, other: string) => focus && <p className="muted pad">{what} of {focus.label}: {focusCount(focus)}.{' '}
     {clearFocus && <><button className="link inline" onClick={clearFocus}>Show every wire</button> · </>}<button className="link inline" onClick={() => run('view.dock', { table: to })}>{other}</button></p>
 
+  /** With Ctrl or Shift a row takes its wire into what is selected, or out of it, and the canvas stays as it is. */
+  const pick: PickWire = (e, id, rows) => { const more = adds(e); if (more) select({ kind: 'wire', id }, { rows, range: e.shiftKey, apart: true }); return more }
   const shown = (r: Report) => {
     switch (table) {
       case 'problems': return <Issues doc={doc} report={r} issues={issues} stale={stale} commit={commit} setSel={setSel} light={light} confirming={confirming} setConfirming={setConfirming} />
-      case 'cut-list': return <CutList report={r} setSel={setSel} />
-      case 'ends': return <>{ofFocus('Ends', 'tests', 'Their continuity tests')}<EndList doc={doc} report={r} focus={focus} setSel={setSel} /></>
+      case 'cut-list': return <CutList report={r} setSel={setSel} pick={pick} picked={picked} />
+      case 'ends': return <>{ofFocus('Ends', 'tests', 'Their continuity tests')}<EndList doc={doc} report={r} focus={focus} setSel={setSel} pick={pick} picked={picked} /></>
       case 'labels': return <LabelList doc={doc} report={r} setSel={setSel} />
       case 'nets': return <NetList report={r} setSel={setSel} />
       case 'parts-list': return <BomTable doc={doc} report={r} commit={commit} stale={stale} />

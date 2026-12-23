@@ -36,6 +36,7 @@
 .issues { list-style: none; margin: 0; padding: 0; }
 .issues li { padding: 6px 14px; border-bottom: 1px solid var(--soft); cursor: pointer; display: flex; gap: 8px; align-items: baseline; }
 .issues li:hover, tbody tr:hover { background: var(--soft); }
+.bottom-body tbody tr.on { background: var(--accent-soft); }
 .issues li.error b { color: var(--danger); }
 .issues li.warning b { color: var(--hot); }
 .issues li.confirmed b { color: var(--accent); }

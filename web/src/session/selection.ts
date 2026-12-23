@@ -7,7 +7,8 @@ import type { Focus } from '../system'
  *  is. Anything else, as a run or a pin, is selected by itself. */
 export interface Together { ids: string[]; wires: string[] }
 /** The list a wire is picked from by its row. */
-export interface From { /** all the wires of the list, in its order */ rows: string[]; /** with Shift: all from the last one picked to this one */ range?: boolean }
+export interface From { /** all the wires of the list, in its order */ rows: string[]; /** with Shift: all from the last one picked to this one */ range?: boolean
+  /** the list is a table that stays by itself: the panel need not keep it on the page */ apart?: boolean }
 /** How a component selects: one thing, or one more wire of a list. */
 export type Select = (s: Sel, from?: From) => void
 
@@ -43,7 +44,8 @@ const EMPTY: Held = { sel: null, many: NONE, rows: [] }
 export const picked = (held: Held, id: string, from: From): Held => {
   // the panel of a connector lists its wires: those are picked, and not the connector with them
   const { ids, wires } = held.sel?.kind === 'wire' || !held.sel ? togetherOf(held.sel, held.many) : NONE
-  return { sel: null, many: { ids, wires: pickedFrom(from, wires, id, held.last ?? (held.sel?.kind === 'wire' ? held.sel.id : undefined)) }, rows: from.rows, last: id }
+  const many = { ids, wires: pickedFrom(from, wires, id, held.last ?? (held.sel?.kind === 'wire' ? held.sel.id : undefined)) }
+  return { sel: null, many, rows: from.apart ? [] : from.rows, last: id }
 }
 /** What of it is in the design: a step back or a program may have taken some away. One that is left of several is
  *  selected by itself. */
@@ -52,8 +54,8 @@ export function present(doc: Doc, held: Held): Held {
   if (sel || !(countOf(many) || held.rows.length)) return held
   const at = new Set([...doc.connectors, ...doc.topology.nodes].map(x => x.id)), on = new Set(doc.wires.map(w => w.id))
   const ids = many.ids.filter(id => at.has(id)), wires = many.wires.filter(id => on.has(id)), rows = held.rows.filter(id => on.has(id)), n = ids.length + wires.length
-  if (n === countOf(many) && rows.length === held.rows.length) return held                  // the same lists, so that nothing is drawn again for them
-  return n === 1 && !rows.length ? { ...EMPTY, sel: ids.length ? placed(doc, ids[0]) : { kind: 'wire', id: wires[0] } } : { ...held, many: { ids, wires }, rows }
+  if (n === 1 && !rows.length) return { ...EMPTY, sel: ids.length ? placed(doc, ids[0]) : { kind: 'wire', id: wires[0] } }
+  return n === countOf(many) && rows.length === held.rows.length ? held : { ...held, many: { ids, wires }, rows }      // the same lists, so that nothing is drawn again for them
 }
 
 /** What is selected: one item, or several connectors, nodes and wires together; and the wires and mates that are

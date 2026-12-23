@@ -17,7 +17,7 @@ button.icon-only { padding: 6px; }
   background: none; font-weight: 600; text-overflow: ellipsis; }
 button.save-state { font-size: 11.5px; color: var(--muted); white-space: nowrap; padding: 5px; }
 button.save-state.failed { color: var(--danger); }
-button.primary, .welcome button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; font-weight: 600; padding: 7px 12px; }
+button.primary { display: inline-flex; align-items: center; justify-content: center; gap: 7px; font-weight: 600; padding: 7px 12px; }
 button.primary { color: var(--inv); border-color: var(--accent); background: var(--accent); }
 button.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 87%, var(--ink)); }
 .top .primary { margin-left: 6px; }

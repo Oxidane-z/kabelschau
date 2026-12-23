@@ -19,4 +19,3 @@
   .lib .lib-iso { float: none; }
 }
 @media (max-width: 490px) { .zoom button.ghost { padding: 4px; } }
-@media (max-height: 510px) { .welcome .example { display: none; } }

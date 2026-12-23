@@ -89,16 +89,20 @@ describe('the tabs', () => {
 })
 
 describe('the top bar', () => {
-  const PARTS = ['issue-words', 'brand-words', 'save-words', 'version', 'space', 'revision', 'help', 'look', 'issue', 'brand', 'pin-tables', 'save', 'both-views', 'signs'] as const
+  const PARTS = ['issue-words', 'brand-words', 'save-words', 'version', 'space', 'revision', 'help', 'look', 'issue', 'brand', 'pin-tables', 'save', 'both-views', 'signs', 'search'] as const
   const has = (w: number, more = {}) => { const b = barAt(w, more); return PARTS.filter(b.has) }
   it('goes without words first, then without space, then without what the File menu has as well', () => {
     expect(has(1920)).toEqual(PARTS)
-    expect(WIDTHS.map(w => PARTS.filter(p => !has(w).includes(p)))).toEqual([[], ['issue-words', 'brand-words'], PARTS.slice(0, 5), PARTS.slice(0, 7), PARTS])
+    expect(WIDTHS.map(w => PARTS.filter(p => !has(w).includes(p)))).toEqual([PARTS.slice(0, 1), PARTS.slice(0, 2), PARTS.slice(0, 5), PARTS.slice(0, 8), PARTS.slice(0, -1)])
   })
   it('the name of the design has room at every width', () => {
     for (let w = 480; w <= 2000; w++) expect(barAt(w).name, `${w} px`).toBeGreaterThanOrEqual(110)
-    for (const more of [{}, { failed: true }, { revision: 'Rev. 2026-12-B2' }]) expect(barAt(375, more).name, JSON.stringify(more)).toBeGreaterThanOrEqual(60)
+    for (const more of [{}, { failed: true }, { revision: 'Rev. 2026-12-B2' }]) expect(barAt(375, more).name, JSON.stringify(more)).toBeGreaterThanOrEqual(50)
     expect(barAt(320).name).toBeGreaterThan(30)
+  })
+  it('the search is the last to go, and is there on a phone held upright', () => {
+    expect([375, 360, 320].map(w => barAt(w).has('search'))).toEqual([true, false, false])
+    for (let w = 320; w <= 1600; w++) if (!barAt(w).has('search')) expect(has(w), `${w} px`).toEqual([])
   })
   it('without going without anything it would have none at 1024 px: the control', () => {
     const all = 1920 - barAt(1920).name                                       // what everything takes

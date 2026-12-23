@@ -44,8 +44,10 @@ export function TopBar({ store, run, open, help, view, look, panels, opening, sa
   const saved = saveState === 'saved' ? 'Saved locally' : saveState === 'saving' ? 'Saving…' : 'Save failed · download YAML'
   const turnLook = () => run('view.look', { look: look === 'dark' ? 'light' : 'dark' }), otherLook = look === 'dark' ? 'Light look' : 'Dark look'
   const askHelp = () => run('view.dialog', { dialog: help ? 'none' : 'help' }), pinTables = () => run('view.show', { what: 'pin-tables' })
+  const find = () => run('view.dialog', { dialog: 'search' })
   /** What the bar has no room for, and no line of the menu's own does. */
   const away = [
+    ...(has('search') ? [] : [{ label: 'Find in the design…', keys: keyFor('view.dialog', { dialog: 'search' }), run: find }]),
     ...(has('pin-tables') ? [] : [{ label: panels.tables ? 'Pin tables: only the selected connector’s' : 'Pin tables: show all', keys: keyFor('view.show', { what: 'pin-tables' }), run: pinTables }]),
     ...(has('look') ? [] : [{ label: otherLook, run: turnLook }]),
     ...(has('help') ? [] : [{ label: 'How to, and shortcuts', keys: keyFor('view.dialog', { dialog: 'help' }), run: askHelp }]),
@@ -74,6 +76,8 @@ export function TopBar({ store, run, open, help, view, look, panels, opening, sa
           : <button className={`ghost${view === 'system' ? ' on' : ''}`} aria-pressed={view === 'system'} onClick={() => run('view.open', { view: view === 'system' ? 'harness' : 'system' })}
                     title={view === 'system' ? 'Back to the harness' : 'The system: the boards, and what joins them'}>System</button>}
       </span>
+      {has('search') && <button className="ghost icon-only" onClick={find} title={tip('Find in the design', 'view.dialog', { dialog: 'search' })}
+              aria-label="Find in the design"><Icon name="search" /></button>}
       <span className="grow" />
       {has('issue') && <a className="issue-link" href={ISSUES}
          target="_blank" rel="noopener noreferrer" title={`Report an issue on GitHub (v${version})`} aria-label="Report an issue on GitHub">

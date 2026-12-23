@@ -9,7 +9,7 @@
 @import './styles/inspector-multi.css';   /* several things selected at once */
 @import './styles/dark.css';              /* the dark look, and the pictures it turns inside out */
 @import './styles/topbar.css';            /* the top bar, its menus, the tool rail, the parts panel */
-@import './styles/canvas-tools.css';      /* pointers, handles, what a drag will join, the welcome */
+@import './styles/canvas-tools.css';      /* pointers, handles, what a drag will join */
 @import './styles/inspector-pins.css';    /* the pins of a connector, one line each */
 @import './styles/canvas-status.css';     /* the status line, the zoom, the help card */
 @import './styles/narrow.css';            /* narrow and low screens */
@@ -26,3 +26,5 @@
 @import './styles/dock-issues.css';       /* the way and the rule of a finding */
 @import './styles/dialogs-releases.css';  /* review and release */
 @import './styles/dock-calculations.css'; /* Calculations and Build */
+@import './styles/welcome.css';           /* the first page */
+@import './styles/search.css';            /* the search in the design */

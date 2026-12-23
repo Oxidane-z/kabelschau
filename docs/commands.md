@@ -595,10 +595,10 @@ Makes the whole manufacturing package as one ZIP file: the formboard, the drawin
 
 Find: kind `read`.
 
-Finds connectors, wires, cables, signals, parts, runs ("segment"), splices and boards of the open design by a text: an id, a label, a signal, a pin, a model or a part number. Upper and lower case are the same. An id that is exactly the text comes first, then ids that start with it, then anything it is in. Each answer has the kind, the id and the item itself; the ids are what the other commands take.
+Finds what has a name in the open design by a text: an id, a label, a signal, a pin, a model or a part number. It finds connectors, wires, cables, signals, parts, runs ("segment"), splices, boards, branch nodes, loose ends ("loose"), printed labels and finished cables. Upper and lower case are the same. What is called exactly the text comes first, then what has exactly that written on it, then ids that start with it, then what has it in it: as a word, at the start of a word, anywhere. Each answer has the kind, the id and mostly the item itself; the ids are what the other commands take. The nets are not in the design: the engine works them out, and report.get answers them.
 
 - `text` (text, needed): what to look for
-- `kinds` (list of `"connector"`, `"wire"`, `"cable"`, `"signal"`, `"part"`, `"segment"`, `"splice"`, `"board"`): only these kinds; all if not given
+- `kinds` (list of `"connector"`, `"wire"`, `"cable"`, `"signal"`, `"part"`, `"segment"`, `"splice"`, `"board"`, `"node"`, `"loose"`, `"label"`, `"finished-cable"`): only these kinds; all if not given
 - `limit` (whole number, 1 or more): how many to answer at most, 50 if not given; "total" says how many there are
 
 ## Finding
@@ -1384,9 +1384,9 @@ Selects connectors and nodes together, to be moved, lined up, copied or deleted,
 
 Open a dialog: kind `view`.
 
-Opens a dialog for the person, in place of the one that is open, or closes it. A person reviews and releases in "releases".
+Opens a dialog for the person, in place of the one that is open, or closes it. "search" is the search in the design; a program finds things with find. A person reviews and releases in "releases".
 
-- `dialog` (`"help"`, `"library"`, `"releases"`, `"package"`, `"pin-table"`, `"soldered-ends"`, `"route-fixes"`, `"none"`, needed): which; none to close
+- `dialog` (`"help"`, `"search"`, `"library"`, `"releases"`, `"package"`, `"pin-table"`, `"soldered-ends"`, `"route-fixes"`, `"none"`, needed): which; none to close
 
 ### view.find-part
 

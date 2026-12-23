@@ -24,16 +24,13 @@ function about({ found: { kind, text, wires, connectors }, by }: Hit, drawn: boo
 
 type Row = { kind: Kind; hit: Hit; to: ReturnType<typeof placeOfFound> } | { kind: Kind; more: number }
 
-export function Search({ doc, nets, run, close }: {
+export function Search({ doc, nets, run, close, found }: {
   doc: Doc; /** as the check of this very design has them: none until it is done */ nets?: readonly Net[]; run: Run; close: () => void
+  /** it closes for what was found: the keyboard goes there, and not back to where it was */ found: () => void
 }) {
   const [text, setText] = useState(''), [at, setAt] = useState(0), [whole, setWhole] = useState<readonly Kind[]>([])
-  const [before] = useState(() => document.activeElement as HTMLElement | null)      // what had the keyboard, to have it again
-  const box = useRef<HTMLDivElement>(null), field = useRef<HTMLInputElement>(null), went = useRef(false), id = useId()
-  useLayoutEffect(() => {
-    field.current?.focus()
-    return () => { if (!went.current) before?.focus?.() }
-  }, [])
+  const box = useRef<HTMLDivElement>(null), field = useRef<HTMLInputElement>(null), id = useId()
+  useLayoutEffect(() => field.current?.focus(), [])
   useLayoutEffect(() => { box.current?.querySelector('[aria-selected="true"]')?.scrollIntoView?.({ block: 'nearest' }) }, [at])
 
   // a part that is used is found where it is: at its connectors, wires and cables
@@ -50,7 +47,7 @@ export function Search({ doc, nets, run, close }: {
     if (!row) return
     if ('more' in row) return setWhole([...whole, row.kind])                          // the first of the others is where this row was
     if (!row.to) return
-    went.current = true                                                              // the keys are the canvas's from here on
+    found()                                                                          // the keys are the canvas's from here on
     close()
     void run('view.reveal', 'wires' in row.to ? { target: row.to, inspect: false, zoom: 'fit' } : { target: row.to })
   }
@@ -76,7 +73,7 @@ export function Search({ doc, nets, run, close }: {
   let n = -1
   return (
     <div className="search-back" onClick={close}>
-      <div className="design-search" ref={box} role="dialog" aria-label="Find in the design" onKeyDown={keys} onClick={e => e.stopPropagation()}>
+      <div className="design-search" ref={box} role="dialog" aria-modal="true" aria-label="Find in the design" onKeyDown={keys} onClick={e => e.stopPropagation()}>
         <div className="search-bar"><Icon name="search" size={16} />
           <input ref={field} value={text} onChange={e => look(e.target.value)} placeholder="Id, label, signal, model or part number" aria-label="Find in the design" spellCheck={false} autoComplete="off"
                  role="combobox" aria-expanded={rows.length > 0} aria-autocomplete="list" aria-controls={`${id}-list`} aria-activedescendant={rows.length ? `${id}-${at}` : undefined} />

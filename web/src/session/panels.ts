@@ -34,7 +34,7 @@ export function usePanels() {
     ;(panel === 'parts' ? setParts : setHarnesses)(on)
   }
   const findPart = () => {
-    const focus = () => document.querySelector<HTMLInputElement>('.parts .search input')?.select()
+    const focus = () => { const field = document.querySelector<HTMLInputElement>('.parts .search input'); field?.focus(); field?.select() }      // not every browser goes to what is marked
     if (shown.parts) focus()
     else { show('parts', true); requestAnimationFrame(focus) }
   }

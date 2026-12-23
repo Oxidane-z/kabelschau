@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import type { Paper } from './formboard'
 import { type Manifest, SOURCE } from './package'
+import { Dialog } from './session/Dialog'
 
 const count = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
 
@@ -16,8 +17,7 @@ export function MakePackage({ name, draft, make, close }: { name: string; /** wh
     setFailed(await make({ paper, drawingPaper, drawingSvg }, previous))
     setMaking(false)
   }
-  return <div className="modal-back" onClick={() => !making && close()}>
-    <section className="modal assembly import-report package" role="dialog" aria-modal="true" aria-label="Manufacturing package" onClick={e => e.stopPropagation()}>
+  return <Dialog name="Manufacturing package" className="assembly import-report package" close={() => !making && close()}>
       <header><div><span className="muted">{name}</span><h3>Manufacturing package</h3></div><button onClick={close} disabled={making}>Cancel</button></header>
       <div className="assembly-scroll">
         <p>One ZIP file, made from the design as it is now: the formboard at full size, the drawing, the interfaces, the bill of materials, the cut list,
@@ -37,8 +37,7 @@ export function MakePackage({ name, draft, make, close }: { name: string; /** wh
       </div>
       <footer><span className="muted">Nothing is saved unless every file could be made.</span>
         <button className="primary" disabled={making} onClick={() => void go()}>{making ? 'Making…' : draft ? 'Make a draft' : 'Make the package'}</button></footer>
-    </section>
-  </div>
+  </Dialog>
 }
 
 /** A package that was opened, as it reads against its own manifest. */
@@ -46,8 +45,7 @@ export interface Checked { name: string; sha256: string; problems: string[]; man
 
 export function PackageCheck({ checked: { name, sha256, problems, manifest, readable }, open, close }: { checked: Checked; open: () => void; close: () => void }) {
   const d = manifest?.design
-  return <div className="modal-back" onClick={close}>
-    <section className="modal assembly import-report package" role="dialog" aria-modal="true" aria-label="Package check" onClick={e => e.stopPropagation()}>
+  return <Dialog name="Package check" className="assembly import-report package" close={close}>
       <header><div><span className="muted">{name}</span><h3>{problems.length ? 'Not as it was made' : 'Complete and unchanged'}</h3></div><button onClick={close}>Close</button></header>
       <div className="assembly-scroll">
         {problems.length > 0 && <ul className="notes" role="alert">{problems.map(p => <li key={p}>{p}</li>)}</ul>}
@@ -67,6 +65,5 @@ export function PackageCheck({ checked: { name, sha256, problems, manifest, read
       </div>
       <footer><span className="muted">Checked against the checksums in the package. They show a file that was changed or lost, not who made it.</span>
         <button className="primary" disabled={!readable} title={readable ? undefined : `${SOURCE} cannot be read`} onClick={open}>Open its design</button></footer>
-    </section>
-  </div>
+  </Dialog>
 }

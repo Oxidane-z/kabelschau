@@ -4,6 +4,7 @@ import { type EngineIssue, issueText } from './ImportReport'
 import { baseName } from './boards'
 import { COLOURS, type Look, NO_LOOK, type Proposal, type WireLook, type Wires, fromProposal, gaugesFor, harnessEnds, insulationFor, latestOnly, looksOf, mergeProposal, pairsOf,
   stillMissing, unclearText, withOwn, withRules } from './requests'
+import { Dialog } from './session/Dialog'
 import './boardDialogs.css'
 
 // A harness between two boards read from KiCad or Altium (src/kabelschau/kicad.py, altium.py). The engine reads the boards,
@@ -278,8 +279,7 @@ export function BoardHarness({ boards, library, task, resolve, create, close }: 
     </fieldset>
   }
 
-  return <div className="modal-back" onClick={close}>
-    <section className="modal assembly board-harness" role="dialog" aria-modal="true" aria-label="Harness between boards" onClick={ev => ev.stopPropagation()}>
+  return <Dialog name="Harness between boards" className="assembly board-harness" close={close}>
       <header><div><span className="muted">{boards.length} board file{boards.length === 1 ? '' : 's'}</span><h3>A harness between boards</h3></div>
         <button onClick={close}>Cancel</button></header>
       <div className="assembly-scroll">
@@ -331,6 +331,5 @@ export function BoardHarness({ boards, library, task, resolve, create, close }: 
       <footer><div>{error && <p role="alert">{error}</p>}<Before missing={missing} unfit={unfit} />
           <span className="muted">{pairs.length} wire{pairs.length === 1 ? '' : 's'}. The harness opens as a new design, with the boards it plugs into kept in it as read.</span></div>
         <button className="primary" aria-describedby="bh-before" disabled={busy || !pairs.length || unfit.length > 0} onClick={() => void make()}>Create harness</button></footer>
-    </section>
-  </div>
+  </Dialog>
 }

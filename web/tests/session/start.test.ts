@@ -61,7 +61,7 @@ describe('the first page', () => {
     await p.until(() => marked)
     expect([has('.parts'), has('.start section'), p.root.querySelector('.begun').textContent.includes('Drag a connector')]).toEqual([true, false, true])
     p.click(way('Other ways to start'))
-    expect(has('.start section')).toBe(true)
+    expect([has('.start section'), document.activeElement === way('Empty design') as unknown]).toEqual([true, true])      // what was pressed is gone: the keyboard is where it began
     p.key('c')
   })
   it('loads the example', () => { p.click(way('Load the demo')); expect([has('.start'), p.stored().connectors.length]).toEqual([false, 7]) })

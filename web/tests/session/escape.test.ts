@@ -1,34 +1,18 @@
 // Which Escape closes what, and in which order. Written against the editor as it was with a state and a line of
 // its own for each dialog, before they became one: every row is one thing a person can have open.
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { type Doc, normalize } from '../../src/doc'
-import { load } from '../../src/yamlRead'
-import { zip } from '../../src/zip'
 import { type FakeElement, fire, type } from '../dom'
-import { type Page, fixture, openEditor } from './page'
-
-/** A harness in which everything can be opened: between two boards, one of the networks of an assembly, with a
- *  cable that takes a shorter way than its own run, and a connector of one pin. */
-const design = (): Doc => {
-  const d = load(fixture('tests/fixtures/editor/package-fc.yaml')) as any
-  d.assembly = { id: 'a1', name: 'All of it', network: 'N1', networks: ['N1'] }
-  d.connectors.push({ id: 'J8', pincount: 1, pos: [0, 400] }, { id: 'J9', pincount: 1, pos: [300, 400] })
-  d.topology.segments.push({ id: 'S8', between: ['J8', 'J9'], length_mm: 300 }, { id: 'S9', between: ['J8', 'J9'], length_mm: 100 })
-  d.wires.push({ id: 'W8', from: 'J8.1', to: 'J9.1', cable: 'S8', color: 'RD', awg: 28 })
-  d.cables.push({ id: 'S8' })
-  return normalize(d)
-}
-const board = { name: 'sensor.kicad_pcb', data: fixture('tests/fixtures/kicad/sensor.kicad_pcb') }
-const copy = { format: 'wireviz', version: '1', data: null, text: 'connectors: {}\n', complete: true, issues: [], mixed: [], summary: { connectors: 0, cables: 0, bundles: 0, wires: 0 } }
+import { chooseBoard, dialogIn, dialogsOf, openEverything } from './everyDialog'
+import type { Page } from './page'
 
 let p: Page
-beforeAll(async () => { p = await openEditor([design(), normalize(load(fixture('tests/fixtures/editor/package-fc.yaml')) as Partial<Doc>)], { answers: { 'export-wireviz': copy } }); await p.checked() }, 60_000)
-const in_ = (name: string) => p.root.querySelectorAll('[role="dialog"]').find(d => d.getAttribute('aria-label') === name)
+beforeAll(async () => { p = await openEverything(); await p.checked() }, 60_000)
+const in_ = (name: string) => dialogIn(p, name)
 const field = (label: string) => p.root.querySelectorAll('input').find(i => i.getAttribute('aria-label') === label || i.parentNode.textContent.startsWith(label))!
 const escape = (target: FakeElement = document.body as unknown as FakeElement) => p.key('Escape', { target })
 const press = (name: string) => p.click(p.button(name))
 const pick = (sel: string) => p.act(() => { const e = p.root.querySelector(sel); fire(e, 'pointerdown'); fire(e, 'pointerup') })
-const boards = async (then: string) => { p.choose(board); await p.until(() => in_('Files to open')); press(then) }
+const boards = (then: string) => chooseBoard(p, then)
 
 /** What is open and what is picked, the one that Escape should come to first first. */
 const now = () => {
@@ -47,21 +31,7 @@ const lit = () => { press('System'); p.click(p.root.querySelector('.sys-items bu
 const select = () => pick('g.conn[data-node="J8"]')
 
 /** A dialog closes at the first Escape, and what is selected stays; the next comes to the selection. */
-const DIALOGS: Record<string, () => unknown> = {
-  'Assembly summary': () => p.menu('File', 'Assembly summary'),
-  'Review cable routes': () => p.menu('File', 'Review 1 cable route'),
-  'Soldered wire ends': () => p.menu('File', 'Soldered wire ends'),
-  'Files to open': () => p.choose({ name: 'a.txt', data: 'hello' }),
-  'Harness between boards': () => boards('Plan a harness'),
-  'Update from boards': () => boards('Update from boards'),
-  'Add a board': () => boards('Add to this harness'),
-  'Import a pin table': () => p.menu('File', 'Import a pin table'),
-  'Review and release': () => p.menu('File', 'Review and release'),
-  'WireViz copy': () => p.menu('File', 'Save a WireViz copy'),
-  'Package check': () => p.choose({ name: 'a.zip', data: zip([{ name: 'a.txt', text: 'hello' }]) }),
-  'Manufacturing package': () => p.menu('Export', 'Manufacturing package'),
-  'Connector library': () => press('Manage…'),
-}
+const DIALOGS = Object.keys(dialogsOf(undefined as never))
 beforeEach(() => {
   for (let i = 0; i < 6 && now().filter(x => x !== 'System view').length; i++) escape()
   if (now().includes('System view')) press('Harness')
@@ -69,9 +39,9 @@ beforeEach(() => {
 })
 
 describe('Escape closes an open dialog and nothing else', () => {
-  it.each(Object.keys(DIALOGS))('%s', async name => {
+  it.each(DIALOGS)('%s', async name => {
     select()
-    DIALOGS[name]()
+    dialogsOf(p)[name]()
     await p.until(() => in_(name), name)
     expect(now()).toEqual([name, 'J8'])
     // no other key does anything while it is open

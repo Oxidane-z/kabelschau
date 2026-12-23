@@ -1,27 +1,31 @@
 // The drawing of the harness. What is drawn is in canvas/*.tsx, a layer to each part, and what the
-// pointer does is in canvas/usePointer.ts. A layer is drawn again only when what it shows has changed:
+// pointer does is in canvas/usePointer.ts, what the keyboard does in canvas/useWalk.ts. A layer is drawn again only when what it shows has changed:
 // none of the wires on a pointer move, a pan or a zoom step.
 import { useMemo, useRef } from 'react'
 import { type Pos, center, pinConnector } from './doc'
 import { Bodies, Pins } from './canvas/Connectors'
+import { drawingName } from './canvas/Keyboard'
 import { litBy } from './canvas/lit'
 import { placeTables } from './canvas/marks'
 import { PinTables } from './canvas/PinTables'
 import { endPoint } from './canvas/places'
 import { Labels, LooseEnds, Mates, Nodes, Splices } from './canvas/Points'
+import { AT, KEYS, Ring } from './canvas/Ring'
 import { FoldGrips, RunLabels, Sleeves } from './canvas/Runs'
 import type { CanvasProps } from './canvas/types'
 import { useDrawing } from './canvas/useDrawing'
 import { usePointer } from './canvas/usePointer'
+import { useWalk } from './canvas/useWalk'
 import { Bridges, Wires } from './canvas/Wires'
 
 export type { Target, Tool, View } from './canvas/types'
 
 export function Canvas(props: CanvasProps) {
-  const { unscaled, doc, report, loading, sel, multi, wires, tool, panKey, showPins, focus, mates, view } = props
+  const { unscaled, doc, report, loading, sel, multi, wires, tool, panKey, showPins, focus, mates, view, covered } = props
   const svg = useRef<SVGSVGElement>(null)
   const { bodies, folds, curves, blocked, rooms, lengths, ways, wirePaths, bridges, labelMarks, mateLines, wiresAt, shieldsAt, matedAt } = useDrawing(doc, report, loading)
   const { drag, over, preview, on } = usePointer({ ...props, svg, bodies, curves, wirePaths })
+  const { at, walking, label, hint, live, on: keys } = useWalk({ ...props, svg })
   // wires selected together are lit in place of a way that is
   const several = !!wires?.length, lit = several ? wires : focus, met = several ? null : mates
   const hot = useMemo(() => litBy(doc, report, wiresAt, sel, lit, met), [sel, lit, met, doc.wires, wiresAt, report])
@@ -38,8 +42,9 @@ export function Canvas(props: CanvasProps) {
     return (over && (drag.type === 'segment' ? center(doc, over) : endPoint(doc, over))) || drag.at
   }
   const grid = 32 * view.k * 2 ** Math.max(0, Math.ceil(Math.log2(0.5 / view.k)))
-  return (
-    <svg ref={svg} className={`canvas tool-${panKey ? 'hand' : tool}${drag?.type === 'pan' ? ' panning' : ''}${drag?.type === 'segment' ? ' running' : ''}`} {...on}>
+  return (<>
+    <svg ref={svg} className={`canvas${walking ? ' walking' : ''} tool-${panKey ? 'hand' : tool}${drag?.type === 'pan' ? ' panning' : ''}${drag?.type === 'segment' ? ' running' : ''}`} {...on} {...keys}
+         {...(covered ? { 'aria-hidden': true } : { tabIndex: 0, role: 'tree', 'aria-label': drawingName(doc), 'aria-describedby': KEYS, 'aria-activedescendant': at ? AT : undefined })}>
       <defs>
         <pattern id="grid" width={grid} height={grid} patternUnits="userSpaceOnUse"
                  x={view.tx} y={view.ty}>
@@ -64,7 +69,8 @@ export function Canvas(props: CanvasProps) {
           </filter>))}
       </defs>
       <rect width="100%" height="100%" fill="url(#grid)" />
-      <g transform={`translate(${view.tx},${view.ty}) scale(${view.k})`}>
+      {/* what is heard of it is the one thing the keyboard is at (Ring.tsx): the letters of all of it, one after another, say nothing */}
+      <g transform={`translate(${view.tx},${view.ty}) scale(${view.k})`} aria-hidden="true">
         <Sleeves {...{ segments, curves, folds, loads, sel, hot }} />
         <Bodies {...{ doc, rooms, zoom, sel, multi, over }} />
         <Wires paths={wirePaths} cables={doc.cables} picked={wires} {...{ sel, hot, dim }} />
@@ -91,6 +97,11 @@ export function Canvas(props: CanvasProps) {
                 width={Math.abs(drag.at[0] - drag.start[0])} height={Math.abs(drag.at[1] - drag.start[1])} className="marquee" />
         )}
       </g>
+      {at && <g transform={`translate(${view.tx},${view.ty}) scale(${view.k})`}>
+        <Ring {...{ doc, at, label, curves, lengths, wirePaths, ways }} carries={loads?.[at.thing.id]?.length ?? 0} zoom={at.thing.kind === 'wire' ? view.k : undefined} />
+      </g>}
     </svg>
-  )
+    <p id={KEYS} className="canvas-keys" hidden={!at}>{hint}</p>
+    <div ref={live} className="unseen" role="status" />
+  </>)
 }

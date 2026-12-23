@@ -84,6 +84,7 @@ export async function openEditor(docs: Doc[], { flags = {}, answers = {}, size }
   const until: Page['until'] = async (ready, what = String(ready)) => {
     for (let i = 0; i < 400 && !ready(); i++) await new Promise(ok => setTimeout(ok, 5))
     if (!ready()) throw new Error(`still waiting: ${what}`)
+    await new Promise(ok => setTimeout(ok))                    // and what React puts off until the page is drawn: the keys hear of a dialog then
   }
   return {
     root, engine, act, key, click, button, until, resize: to => flush(() => resize(to)),

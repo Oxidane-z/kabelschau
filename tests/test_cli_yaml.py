@@ -6,6 +6,7 @@ and the editor's packages are installed.
 """
 import copy
 import difflib
+import json
 from pathlib import Path
 
 import pytest
@@ -222,6 +223,21 @@ def test_text_that_looks_like_something_else_stays_text():
     assert 'label: "two\\nlines"}' in text and len(_section(text, "wires")) == 2     # still one line
     assert _same(reader.load(text), doc)
     assert yaml.safe_load(text) == doc                               # and for any YAML 1.1 reader
+
+
+def test_awkward_text_is_written_as_the_editor_writes_it_and_reads_back_in_any_reader():
+    """awkward.yaml is what both write for the texts of awkward.json: here PyYAML, a YAML 1.1 reader, takes
+    every one for the text it is, and web/tests/yamlWrite.test.ts shows the same of js-yaml, a 1.2 one."""
+    folder = ROOT / "tests" / "fixtures" / "yaml"
+    texts = json.loads((folder / "awkward.json").read_text(encoding="utf-8"))
+    doc = {"x_block": texts, "x_inline": {"deep": {"each": texts, "keys": {t: t for t in texts}}},
+           "x_keys": {t: i for i, t in enumerate(texts)}}
+    text = (folder / "awkward.yaml").read_text(encoding="utf-8")
+    assert dump(doc) == text
+    assert _same(yaml.safe_load(text), doc)
+    assert _same(reader.load(text), doc)
+    # control: what needs no quotes gets none
+    assert "\n  - it's\n" in text and "\n  - +3V3\n" in text and "\n  - http://" in text and "\n  - 2026-12-22-A\n" in text
 
 
 def test_convert_writes_the_editors_layout(tmp_path):

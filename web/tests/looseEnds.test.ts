@@ -64,9 +64,9 @@ describe('a loose end is kept', () => {
 describe('a loose end is made', () => {
   it('where a wire is let go over open canvas: a branch point there, with a run of no length yet', () => {
     const [d, made] = looseWire(read(), 'J2.3', [700.4, 300.6])
-    expect(made).toEqual({ wire: 'W4', loose: 'LE2', run: true })
-    expect(wire(d, 'W4')).toMatchObject({ from: 'J2.3', to: 'LE2' })
-    expect(looseEnd(d, 'LE2')).toEqual({ id: 'LE2', at: 'B2' })              // nothing is said of its finish
+    expect(made).toEqual({ wire: 'W4', loose: 'LE10', run: true })
+    expect(wire(d, 'W4')).toMatchObject({ from: 'J2.3', to: 'LE10' })
+    expect(looseEnd(d, 'LE10')).toEqual({ id: 'LE10', at: 'B2' })              // nothing is said of its finish
     expect(d.topology.nodes[1]).toEqual({ id: 'B2', pos: [700, 301] })
     expect(d.topology.segments[2]).toEqual({ id: 'S3', between: ['J2', 'B2'], length_mm: null })
   })
@@ -83,9 +83,9 @@ describe('a loose end is made', () => {
 
   it('by detaching an end: it stays where it was, so the run does, and loses the terminal named there', () => {
     const [d, id] = detachEnd(read(), 'W3', 'to')!
-    expect(id).toBe('LE2')
-    expect(wire(d, 'W3')).toEqual({ id: 'W3', from: 'J1.3', to: 'LE2' })
-    expect(placeOf(d, 'LE2')).toBe('J2')
+    expect(id).toBe('LE10')                                                           // LE9 is there: above every one
+    expect(wire(d, 'W3')).toEqual({ id: 'W3', from: 'J1.3', to: 'LE10' })
+    expect(placeOf(d, 'LE10')).toBe('J2')
     expect(d.topology).toEqual(read().topology)
     expect(wire(detachEnd(read(), 'W3', 'from')![0], 'W3').to_terminal).toBe('T-1')      // control: the other end's stays
     expect(detachEnd(read(), 'W1', 'to')).toBeNull()                                     // loose already

@@ -1,9 +1,12 @@
 // Several harnesses kept side by side in the editor. Each is a design of its own, with its own
 // undo history; one of them is the one being worked on. Nothing here touches storage.
 import { type Doc, emptyDoc } from './doc'
+import { retire } from './ids'
 
 /** `rev` counts every change to the history: an edit, an undo, a redo, a rename. */
 export interface Hist { past: Doc[]; doc: Doc; future: Doc[]; rev?: number }
+/** A change to a design: the new one, or how to make it from the design as it is by then. */
+export type Change = Doc | ((doc: Doc) => Doc)
 /** `opened` counts every time another harness is opened. */
 export interface Project { order: string[]; current: string; hists: Record<string, Hist>; opened?: number }
 
@@ -76,9 +79,18 @@ export function edit(p: Project, change: (h: Hist) => Hist, id = p.current): Pro
   return !h || next === h ? p : { ...p, hists: { ...p.hists, [id]: { ...next, rev: (h.rev ?? 0) + 1 } } }
 }
 
-/** The design as the new state of a harness: one step that undo takes back. */
+/** Whether two designs say the same: a field that is not given is the same as one that is empty. */
+export function same(a: unknown, b: unknown): boolean {
+  if (a === b || (a ?? null) === (b ?? null)) return true
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || Array.isArray(a) !== Array.isArray(b)) return false
+  const x = a as Record<string, unknown>, y = b as Record<string, unknown>
+  return Object.keys(x).every(k => same(x[k], y[k])) && Object.keys(y).every(k => k in x || y[k] == null)
+}
+
+/** The design as the new state of a harness: one step that undo takes back, or none if it says what
+ *  the harness says already, so that undo never seems to do nothing. */
 export const commitDoc = (p: Project, doc: Doc, id = p.current): Project =>
-  edit(p, h => (doc === h.doc ? h : { past: [...h.past, h.doc].slice(-LIMIT), doc, future: [] }), id)
+  edit(p, h => (same(doc, h.doc) ? h : { past: [...h.past, h.doc].slice(-LIMIT), doc: retire(h.doc, doc), future: [] }), id)
 export const checkpointDoc = (p: Project): Project => edit(p, h => ({ past: [...h.past, h.doc].slice(-LIMIT), doc: h.doc, future: [] }))
 export const undoDoc = (p: Project): Project => edit(p, h =>
   (h.past.length ? { past: h.past.slice(0, -1), doc: h.past[h.past.length - 1], future: [h.doc, ...h.future] } : h))
@@ -86,6 +98,27 @@ export const redoDoc = (p: Project): Project => edit(p, h =>
   (h.future.length ? { past: [...h.past, h.doc], doc: h.future[0], future: h.future.slice(1) } : h))
 export const renameDoc = (p: Project, id: string, name: string): Project => edit(p, h =>
   (name === h.doc.name ? h : { past: [...h.past, h.doc].slice(-LIMIT), doc: { ...h.doc, name }, future: [] }), id)
+
+// ---- what another tab did (persist.ts) ----
+/** A harness made in another tab: as it is there, and not gone to. */
+export const joinDoc = (p: Project, id: string, doc: Doc): Project =>
+  ({ ...p, order: [...p.order, id], hists: { ...p.hists, [id]: fresh(doc) } })
+/** A harness as another tab changed it, as one step; `again` if the last step came from there too, whose
+ *  place this one takes: undo goes back to what was here before. */
+export const takeDoc = (p: Project, id: string, doc: Doc, again: boolean): Project =>
+  commitDoc(again && p.hists[id].past.length ? edit(p, h => ({ past: h.past.slice(0, -1), doc: h.past[h.past.length - 1], future: [] }), id) : p, doc, id)
+/** A harness changed here and in another tab: `theirs` keeps its id, by which other tabs know it, and
+ *  what is here goes on under an id of its own, given too, with its history and, beside theirs, another
+ *  name. It is the one that stays open. Without `theirs` nothing is put under the old id. */
+export function splitDoc(p: Project, id: string, theirs: Doc | null, own = newId()): [Project, string] {
+  const { [id]: h, ...others } = p.hists, was = h.doc.name
+  const hists = theirs ? { ...others, [id]: fresh(theirs) } : others
+  const order = p.order.flatMap(x => (x !== id ? [x] : theirs ? [id, own] : [own]))
+  const name = theirs ? uniqueName({ ...p, order: order.filter(x => x !== own), hists }, `${was.replace(/ \(conflicting copy\)( \d+)?$/, '')} (conflicting copy)`) : was
+  const named = (d: Doc): Doc => (d.name === was ? { ...d, name } : d)
+  return [{ order, current: p.current === id ? own : p.current, opened: (p.opened ?? 0) + 1,
+            hists: { ...hists, [own]: { ...h, past: h.past.map(named), doc: named(h.doc), future: h.future.map(named) } } }, own]
+}
 
 /** The open harness as it is when work on it is handed to the engine. */
 export interface Ticket { harness: string; rev: number; opened: number; doc: Doc }
@@ -96,7 +129,10 @@ export const ticketOf = (p: Project): Ticket =>
  *  it was: not if another harness has been opened since (even if this one was then opened again), or
  *  this one was changed, undone, redone or deleted. Otherwise the project as it is. */
 export function commitAt(p: Project, t: Ticket, doc: Doc): Project {
+  return holds(p, t) ? commitDoc(p, doc, t.harness) : p
+}
+/** Whether the harness a ticket was taken from is still open, and as it was. */
+export function holds(p: Project, t: Ticket): boolean {
   const h = p.hists[t.harness]
-  const stillOpen = h && p.current === t.harness && (p.opened ?? 0) === t.opened && (h.rev ?? 0) === t.rev
-  return stillOpen ? commitDoc(p, doc, t.harness) : p
+  return !!h && p.current === t.harness && (p.opened ?? 0) === t.opened && (h.rev ?? 0) === t.rev
 }

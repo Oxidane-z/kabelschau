@@ -176,3 +176,13 @@ def test_new_ids_never_take_one_used_before():
     r = with_sensor_b(doc, pairs=[["1", "1"]])
     assert (r["added"]["connector"], r["added"]["segment"], r["added"]["wires"]) == ("sensor-b-J1-2", "S9", ["W13"])
     assert r["document"]["connectors"][-2]["pos"] == [0, 0]                            # the rest kept as it was
+
+
+def test_new_ids_are_not_those_of_items_that_have_gone():
+    """A confirmation still names W20, which was deleted, and the editor knows that there was an S9."""
+    doc = fc_and_sensor_a()
+    kept = with_sensor_b(doc, pairs=[["1", "1"]])["added"]
+    doc["confirmations"] = [{"rule": "net-mismatch", "wires": ["W20"], "fingerprint": "0" * 16, "by": "A. Tester", "why": "old"}]
+    r = with_sensor_b(doc, pairs=[["1", "1"]], last={"S": 9})
+    assert (r["added"]["segment"], r["added"]["wires"]) == ("S10", ["W21"])
+    assert (kept["segment"], kept["wires"]) == ("S2", ["W5"])                          # control: with nothing gone, the next ones

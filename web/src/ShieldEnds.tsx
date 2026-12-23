@@ -2,12 +2,13 @@ import { useState } from 'react'
 import { type Doc, type Report, type Sel, patchCable, pinConnector, pinKey, pinName, pinsOf, shieldEnds } from './doc'
 import { Field } from './Field'
 import { looseEnd } from './loose'
+import type { Change } from './project'
 import { type EndOf, dropShield, endsText, joinShield, setShieldEnd, shieldEndsOf, shieldWire } from './shields'
 
 /** The shield of a cable: whether it has one, and what it does at each end of the cable. Turning it
  *  off takes the ends it was given with it, in one step, and says so first. */
 export function Shield({ doc, cable, report, commit, setSel, say }: {
-  doc: Doc; cable: string; report: Report | null; commit: (d: Doc) => void; setSel: (s: Sel) => void; say: (m: string) => void
+  doc: Doc; cable: string; report: Report | null; commit: (d: Change) => void; setSel: (s: Sel) => void; say: (m: string) => void
 }) {
   const [asking, setAsking] = useState(false)            // the shield is being turned off, and has ends
   const spec = doc.cables?.find(c => c.id === cable), wire = shieldWire(doc, cable), ends = shieldEndsOf(doc, cable)
@@ -49,7 +50,7 @@ export function Shield({ doc, cable, report, commit, setSel, say }: {
 /** One end of a shield: not given, insulated, or on a pin of the connector there, of another
  *  connector close by, or on a splice there. The pin is chosen first, then written. */
 function End({ doc, cable, end, ends, report, commit, say }: {
-  doc: Doc; cable: string; end: EndOf; ends: EndOf[]; report: Report | null; commit: (d: Doc) => void; say: (m: string) => void
+  doc: Doc; cable: string; end: EndOf; ends: EndOf[]; report: Report | null; commit: (d: Change) => void; say: (m: string) => void
 }) {
   const [picking, setPicking] = useState(false)          // terminated, on a pin still to be chosen
   const [other, setOther] = useState<string | null>(null)  // the connector it is on, before a pin of it is chosen
@@ -107,7 +108,7 @@ function End({ doc, cable, end, ends, report, commit, say }: {
         })()}
         {end.how === 'pin' && !onSplice && !looseEnd(doc, end.on!) && !picking && (
           <Field label="Terminal" value={end.terminal} placeholder={row?.terminal || 'no terminal'}
-                 onCommit={v => commit(setShieldEnd(doc, cable, at, { on: end.on!, terminal: v || undefined }))} />
+                 onCommit={v => commit(d => setShieldEnd(d, cable, at, { on: end.on!, terminal: v || undefined }))} />
         )}
       </>}
     </div>

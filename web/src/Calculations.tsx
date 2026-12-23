@@ -4,6 +4,7 @@ import { type Figures, type Load, type Need, FIGURES, addLoad, coreOf, legOf, pa
 import { Field } from './Field'
 import { looseEnd } from './loose'
 import { num } from './Panels'
+import type { Change } from './project'
 
 // The inputs of the harness calculations, and the tab that shows what the engine makes of them. A value
 // it cannot work out is "unknown", with what is missing beside it; an estimate says it is one.
@@ -18,14 +19,14 @@ function FigureFields({ name, it, keys, hint, set }: { name: string; it: Figures
 }
 
 /** What a wire's datasheet says, for the calculations. A core of a cable has only its resistance. */
-export function WireFigures({ doc, w, commit, say }: { doc: Doc; w: Wire; commit: (d: Doc) => void; say: (m: string) => void }) {
+export function WireFigures({ doc, w, commit, say }: { doc: Doc; w: Wire; commit: (d: Change) => void; say: (m: string) => void }) {
   const cable = coreOf(doc, w), [shared, n] = shareFigures(doc, w.id), size = sizeOf(w)
   // a core's own mass, diameter or bend, from a file, is shown so that it can be read and taken away
   const keys = cable ? FIGURES.filter(k => k === 'ohm_per_m' || w[k] != null) : FIGURES
   return <>
     <h4>For calculations</h4>
     <FigureFields name={`wire ${w.id}`} it={w} keys={keys} hint={cable?.ohm_per_m != null && String(w.core) !== 's' ? `${cable.ohm_per_m}, of the cable` : undefined}
-                  set={p => commit(patchWire(doc, w.id, p))} />
+                  set={p => commit(d => patchWire(d, w.id, p))} />
     <p className="muted">{cable ? `Its mass, diameter and least bend radius are those of cable ${cable.id}, below.`
       : 'From the datasheet. Left empty, a diameter or bend radius is estimated and says so; a resistance or a mass is unknown.'}</p>
     {n > 0 && <div className="row"><button onClick={() => { commit(shared); say(`Gave ${n} more ${size || 'unsized'} wire${n > 1 ? 's' : ''} these figures, where they had none.`) }}>
@@ -33,9 +34,9 @@ export function WireFigures({ doc, w, commit, say }: { doc: Doc; w: Wire; commit
   </>
 }
 
-export function CableFigures({ doc, id, commit }: { doc: Doc; id: string; commit: (d: Doc) => void }) {
+export function CableFigures({ doc, id, commit }: { doc: Doc; id: string; commit: (d: Change) => void }) {
   return <>
-    <FigureFields name={`cable ${id}`} it={doc.cables?.find(c => c.id === id) ?? {}} keys={FIGURES} set={p => commit(patchCable(doc, id, p))} />
+    <FigureFields name={`cable ${id}`} it={doc.cables?.find(c => c.id === id) ?? {}} keys={FIGURES} set={p => commit(d => patchCable(d, id, p))} />
     <p className="muted">Ω per m is of each core (not the shield); the others are of the whole cable, and are counted once.</p>
   </>
 }
@@ -64,7 +65,7 @@ function PinPick({ label, value, pins, set }: { label: string; value: string; pi
 
 const PLACES = [['supply', 0, 'Supply from'], ['supply', 1, 'to the load'], ['return', 0, 'Return from'], ['return', 1, 'to the source']] as const
 
-function NewLoad({ doc, commit }: { doc: Doc; commit: (d: Doc) => void }) {
+function NewLoad({ doc, commit }: { doc: Doc; commit: (d: Change) => void }) {
   const [at, setAt] = useState(['', '', '', '']), [amps, setAmps] = useState('')
   const pins = wiredPins(doc)
   if (!pins.length) return <p className="muted pad">Add wires first: a load is a current that goes out by one and comes back by another.</p>
@@ -91,16 +92,16 @@ const Assumes = ({ of, items }: { of: string; items: string[] }) => items.length
 const Values = ({ of, rows }: { of: string; rows: [string, string][] }) =>
   <dl className="calc-values" aria-label={`Results of ${of}`}>{rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd className={v.startsWith('unknown') ? 'warn' : ''}>{v}</dd></div>)}</dl>
 
-function LoadCard({ doc, load, report, commit, setSel }: { doc: Doc; load: Load; report: Report; commit: (d: Doc) => void; setSel: (s: Sel) => void }) {
+function LoadCard({ doc, load, report, commit, setSel }: { doc: Doc; load: Load; report: Report; commit: (d: Change) => void; setSel: (s: Sel) => void }) {
   const row = report.calculations?.loads.find(r => r.id === load.id), pins = wiredPins(doc)
   const put = (leg: 'supply' | 'return', i: number, v: string) => { const ends = [...legOf(load, leg)]; ends[i] = v; commit(patchLoad(doc, load.id, { [leg]: ends })) }
   return <section className="calc-load" aria-label={`Load ${load.id}`}>
     <div className="calc-inputs">
       <b>{load.id}</b>
-      <Field label="Name" value={load.name} onCommit={v => commit(patchLoad(doc, load.id, { name: v }))} />
+      <Field label="Name" value={load.name} onCommit={v => commit(d => patchLoad(d, load.id, { name: v }))} />
       {PLACES.map(([leg, i, label]) => <PinPick key={label} label={label} value={legOf(load, leg)[i] ?? ''} pins={pins} set={v => put(leg, i, v)} />)}
-      <Field label="Current (A)" type="number" value={load.amps} placeholder="not given" onCommit={v => commit(patchLoad(doc, load.id, { amps: num(v) }))} />
-      <Field label="Ω per contact" type="number" value={load.contact_ohm} placeholder="left out" onCommit={v => commit(patchLoad(doc, load.id, { contact_ohm: num(v) }))} />
+      <Field label="Current (A)" type="number" value={load.amps} placeholder="not given" onCommit={v => commit(d => patchLoad(d, load.id, { amps: num(v) }))} />
+      <Field label="Ω per contact" type="number" value={load.contact_ohm} placeholder="left out" onCommit={v => commit(d => patchLoad(d, load.id, { contact_ohm: num(v) }))} />
       <button className="danger" onClick={() => commit(removeLoad(doc, load.id))}>Remove load {load.id}</button>
     </div>
     {!row ? <p className="muted">Not worked out: see Problems.</p> : <div>
@@ -118,7 +119,7 @@ function LoadCard({ doc, load, report, commit, setSel }: { doc: Doc; load: Load;
 
 const VERDICT = { pass: 'fits', 'too-tight': 'too tight', 'below-estimate': 'below the estimate: to confirm', '': '' }
 
-export function CalculationsTab({ doc, report, commit, setSel }: { doc: Doc; report: Report; commit: (d: Doc) => void; setSel: (s: Sel) => void }) {
+export function CalculationsTab({ doc, report, commit, setSel }: { doc: Doc; report: Report; commit: (d: Change) => void; setSel: (s: Sel) => void }) {
   const c = report.calculations
   if (!c) return <p className="muted pad">Checking…</p>
   const { mass } = c, runs = c.bundles.filter(b => b.wires)

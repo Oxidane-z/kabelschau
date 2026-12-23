@@ -1,26 +1,28 @@
 import { useEffect, useState } from 'react'
-import { Field } from './Field'
+import { Field, TypedInput } from './Field'
 import { Icon } from './Icons'
 import { Mates } from './MateEditor'
 import { keepCavities } from './pins'
 import { Shield } from './ShieldEnds'
+import { setAside } from './unread'
 import { isoFor, partOf } from './shelf'
 import type { Focus } from './system'
 import { Manufacturing } from './SystemView'
 import {
   type Align, type Doc, type Issue, type Label, type Report, type Rewiring, type Sel, type Wire,
   LABEL_KINDS, addLabel, labelWireEnds, patchLabel, removeLabel,
-  WIRE_COLORS, joinLooseParts, drawnRatio, exitOf, rotate, addSplice, rewire, mappingOf, mappingsFor, pairMates, setFold, setPair, wiresBetween, patchCable, patchConnector, patchLoose, patchSegment, patchSplice, patchWire,
+  WIRE_COLORS, joinLooseParts, patchAllowance, drawnRatio, exitOf, rotate, addSplice, rewire, mappingOf, mappingsFor, pairMates, setFold, setPair, wiresBetween, patchCable, patchConnector, patchLoose, patchSegment, patchSplice, patchWire,
   fitting, mateOf, matedPins, pathText, pinConnector, pinCount, pinKey, pinsOf, remove, shieldEnds, wireCss,
 } from './doc'
+import type { Change } from './project'
 import { confirmFinding, confirmable, withdraw } from './release'
 import { COVERED, FINISHES, detachEnd, endSel, looseEnd, looseWords, terminalCell } from './loose'
 import { CableFigures, CalculationsTab, WireFigures } from './Calculations'
 
 /** The labels on a segment, or on the two ends of a wire: their text, place and kind. */
-function Labels({ doc, commit, report, spots }: { doc: Doc; commit: (d: Doc) => void; report: Report | null; spots: { where: string; add: string }[] }) {
+function Labels({ doc, commit, report, spots }: { doc: Doc; commit: (d: Change) => void; report: Report | null; spots: { where: string; add: string }[] }) {
   const mine = (doc.labels ?? []).filter(l => spots.some(s => s.where === l.where))
-  const set = (l: Label, p: Partial<Label> & Record<string, unknown>) => commit(patchLabel(doc, l.id, p))
+  const set = (l: Label, p: Partial<Label> & Record<string, unknown>) => commit(d => patchLabel(d, l.id, p))
   return (
     <>
       <h4>Labels</h4>
@@ -47,7 +49,8 @@ function Labels({ doc, commit, report, spots }: { doc: Doc; commit: (d: Doc) => 
   )
 }
 
-interface Common { doc: Doc; commit: (d: Doc) => void; setSel: (s: Sel) => void }
+// what a field commits is a change to the design as it is by then (Change): `doc` here may be older
+interface Common { doc: Doc; commit: (d: Change) => void; setSel: (s: Sel) => void }
 
 const COLOR_NAMES: Record<string, string> = {
   BK: 'black', WH: 'white', GY: 'grey', PK: 'pink', RD: 'red', OG: 'orange', YE: 'yellow', GN: 'green',
@@ -93,11 +96,11 @@ function WireRow({ w, doc, commit, setSel, active }: Common & { w: Wire; active:
                 onClick={e => { e.stopPropagation(); commit(remove(doc, { kind: 'wire', id: w.id })); setSel(null) }}>×</button>
       </div>
       <div className="wire-fields" onClick={e => e.stopPropagation()}>
-        <Field label="Signal" value={w.signal} onCommit={v => commit(patchWire(doc, w.id, { signal: v }))} />
+        <Field label="Signal" value={w.signal} onCommit={v => commit(d => patchWire(d, w.id, { signal: v }))} />
         <Swatches value={w.color} onPick={color => commit(patchWire(doc, w.id, { color }))} />
         {w.mm2 != null   /* a size in mm², as from a WireViz file; cleared, the wire takes an AWG size */
-          ? <Field label="mm²" type="number" value={w.mm2} onCommit={v => commit(patchWire(doc, w.id, { mm2: num(v) }))} />
-          : <Field label="AWG" type="number" value={w.awg} onCommit={v => commit(patchWire(doc, w.id, { awg: num(v) }))} />}
+          ? <Field label="mm²" type="number" value={w.mm2} onCommit={v => commit(d => patchWire(d, w.id, { mm2: num(v) }))} />
+          : <Field label="AWG" type="number" value={w.awg} onCommit={v => commit(d => patchWire(d, w.id, { awg: num(v) }))} />}
       </div>
     </div>
   )
@@ -198,9 +201,9 @@ function RewirePreview({ plan, from, to, onApply, onCancel }: { plan: Rewiring; 
 function PinGrid({ doc, id, commit, setSel, sel }: Common & { id: string; sel: Sel }) {
   const k = doc.connectors.find(c => c.id === id)!
   const [picking, setPicking] = useState<string | null>(null)
-  const on = (w: Wire, key: string) => pinKey(doc, w.from) === key || pinKey(doc, w.to) === key
+  const on = (w: Wire, key: string, d = doc) => pinKey(d, w.from) === key || pinKey(d, w.to) === key
   const set = (key: string, p: Partial<Wire>) =>
-    commit(doc.wires.filter(w => on(w, key)).reduce((d, w) => patchWire(d, w.id, p), doc))
+    commit(doc => doc.wires.filter(w => on(w, key, doc)).reduce((d, w) => patchWire(d, w.id, p), doc))
   return (
     <div className="pingrid">
       {pinsOf(doc, k).map(pin => {
@@ -227,11 +230,7 @@ function PinGrid({ doc, id, commit, setSel, sel }: Common & { id: string; sel: S
 }
 
 function PinSignal({ value, onCommit, disabled, label }: { value: string; onCommit: (v: string) => void; disabled: boolean; label: string }) {
-  const [text, setText] = useState(value)
-  useEffect(() => setText(value), [value])
-  return <input value={text} disabled={disabled} aria-label={label} placeholder={disabled ? 'not wired' : 'signal'}
-                onChange={e => setText(e.target.value)} onBlur={() => { if (text !== value) onCommit(text.trim()) }}
-                onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }} />
+  return <TypedInput value={value} onCommit={onCommit} disabled={disabled} aria-label={label} placeholder={disabled ? 'not wired' : 'signal'} />
 }
 
 export function Inspector({ doc, sel, multi, report, commit, setSel, say, onAlign, onDuplicate, onDelete }: Common & {
@@ -277,18 +276,18 @@ export function Inspector({ doc, sel, multi, report, commit, setSel, say, onAlig
         </dl>
         <h4>Cut allowance</h4>
         <Field label="Each end" type="number" value={doc.allowance?.per_end_mm} placeholder="0 mm"
-               onCommit={v => commit({ ...doc, allowance: { ...doc.allowance, per_end_mm: num(v) } })} />
+               onCommit={v => commit(d => patchAllowance(d, { per_end_mm: num(v) }))} />
         <Field label="Plus" type="number" value={doc.allowance?.percent} placeholder="0 %"
-               onCommit={v => commit({ ...doc, allowance: { ...doc.allowance, percent: num(v) } })} />
+               onCommit={v => commit(d => patchAllowance(d, { percent: num(v) }))} />
         <p className="muted">Applied to each wire when you export the cut list.</p>
         <h4>Title block</h4>
         {([['Part no.', 'part_number'], ['Revision', 'revision'], ['Author', 'author']] as const).map(([label, key]) =>
-          <Field key={key} label={label} value={doc.meta?.[key]} onCommit={v => {
-            const { [key]: _, ...rest } = doc.meta ?? {}
+          <Field key={key} label={label} value={doc.meta?.[key]} onCommit={v => commit(d => {
+            const { [key]: _, ...rest } = d.meta ?? {}
             const meta = v ? { ...rest, [key]: v } : rest
-            const { meta: __, ...bare } = doc
-            commit(Object.keys(meta).length ? { ...doc, meta } : bare)
-          }} />)}
+            const { meta: __, ...bare } = d
+            return Object.keys(meta).length ? { ...d, meta } : bare
+          })} />)}
         <p className="muted">Printed on the manufacturing drawing.</p>
         <h4>Labels</h4>
         <div className="row"><button disabled={!doc.wires.length} onClick={() => {
@@ -317,7 +316,7 @@ export function Inspector({ doc, sel, multi, report, commit, setSel, say, onAlig
     return (
       <aside className="inspector">
         <h3>Connector {k.id}</h3>
-        <Field label="Label" value={k.label} placeholder="e.g. Power board J3" onCommit={v => commit(patchConnector(doc, k.id, { label: v }))} />
+        <Field label="Label" value={k.label} placeholder="e.g. Power board J3" onCommit={v => commit(d => patchConnector(d, k.id, { label: v }))} />
         <label className="field"><span>Model</span>
           <select value={k.style ?? ''} onChange={e => commit(keepCavities(doc, patchConnector(doc, k.id, { style: e.target.value, pincount: e.target.value ? undefined : pinCount(doc, k) })))}>
             <option value="">Plain (no picture)</option>
@@ -336,7 +335,7 @@ export function Inspector({ doc, sel, multi, report, commit, setSel, say, onAlig
         <BoardMate doc={doc} id={k.id} />
         {!k.style && (
           <Field label="Pins" type="number" value={pinCount(doc, k)}
-                 onCommit={v => { const n = num(v); if (n && n >= 1) commit(patchConnector(doc, k.id, { pincount: Math.floor(n) })) }} />
+                 onCommit={v => { const n = num(v); if (n && n >= 1) commit(d => patchConnector(d, k.id, { pincount: Math.floor(n) })) }} />
         )}
         <div className="row">
           <button onClick={() => commit(rotate(doc, k.id, true))} title="Turn a quarter turn anticlockwise (Shift+R)">⟲ Rotate</button>
@@ -383,11 +382,11 @@ export function Inspector({ doc, sel, multi, report, commit, setSel, say, onAlig
         <h3>Segment {s.id}</h3>
         <p className="muted">{s.between[0]} ↔ {s.between[1]}</p>
         <Field label="Length (mm)" type="number" value={s.length_mm} placeholder="not set"
-               onCommit={v => commit(patchSegment(doc, s.id, { length_mm: num(v) ?? null }))} />
+               onCommit={v => commit(d => patchSegment(d, s.id, { length_mm: num(v) ?? null }))} />
         <Field label="Covering" value={s.covering} placeholder="e.g. braid, heat-shrink 6 mm"
-               onCommit={v => commit(patchSegment(doc, s.id, { covering: v }))} />
+               onCommit={v => commit(d => patchSegment(d, s.id, { covering: v }))} />
         <Field label="Bend radius (mm)" type="number" value={s.bend_radius_mm} placeholder="not given"
-               onCommit={v => commit(patchSegment(doc, s.id, { bend_radius_mm: num(v) }))} />
+               onCommit={v => commit(d => patchSegment(d, s.id, { bend_radius_mm: num(v) }))} />
         <p className="muted">The radius it is installed at, checked against the least its wires allow.</p>
         <h4>Fold</h4>
         {s.fold
@@ -416,7 +415,7 @@ export function Inspector({ doc, sel, multi, report, commit, setSel, say, onAlig
       <aside className="inspector">
         <h3>Splice {s.id}</h3>
         <p className="muted">A joint inside the harness, at {s.at}. Every wire ending here is electrically one net.</p>
-        <Field label="Label" value={s.label} placeholder="e.g. GND splice" onCommit={v => commit(patchSplice(doc, s.id, { label: v }))} />
+        <Field label="Label" value={s.label} placeholder="e.g. GND splice" onCommit={v => commit(d => patchSplice(d, s.id, { label: v }))} />
         <div className="row">{del('Delete splice')}</div>
         <Wires wires={doc.wires.filter(w => w.from === s.id || w.to === s.id)} title="Wires joined" sel={sel} {...c} />
       </aside>
@@ -440,8 +439,8 @@ export function Inspector({ doc, sel, multi, report, commit, setSel, say, onAlig
             {FINISHES.map(f => <option key={f} value={f}>{f}</option>)}
             {e.finish && !(FINISHES as readonly string[]).includes(e.finish) && <option value={e.finish}>{e.finish}</option>}
           </select></label>
-        {!covered && <Field label="Strip (mm)" type="number" value={e.strip_mm} placeholder="not given" onCommit={v => commit(patchLoose(doc, e.id, { strip_mm: num(v) }))} />}
-        <Field label={e.finish === 'soldered' ? 'Soldered to' : 'Goes to'} value={e.goes_to} placeholder="not given, e.g. cell 1 +" onCommit={v => commit(patchLoose(doc, e.id, { goes_to: v || undefined }))} />
+        {!covered && <Field label="Strip (mm)" type="number" value={e.strip_mm} placeholder="not given" onCommit={v => commit(d => patchLoose(d, e.id, { strip_mm: num(v) }))} />}
+        <Field label={e.finish === 'soldered' ? 'Soldered to' : 'Goes to'} value={e.goes_to} placeholder="not given, e.g. cell 1 +" onCommit={v => commit(d => patchLoose(d, e.id, { goes_to: v || undefined }))} />
         <p className="muted">To put it in a connector, drag the pin onto this end. A continuity tester reaches it by hand, as {e.id}.</p>
         <div className="row">{del('Delete with its wire')}</div>
         <Wires wires={doc.wires.filter(w => w.from === e.id || w.to === e.id)} title="Wire ending here" sel={sel} {...c} />
@@ -479,7 +478,7 @@ export function Inspector({ doc, sel, multi, report, commit, setSel, say, onAlig
         const end = report?.ends.find(r => r.wire === w.id && r.end === side), own = w[side + '_terminal'] as string | undefined
         return w[side].includes('.') && (
           <Field key={side} label={w[side]} value={own ?? ''} placeholder={end?.terminal || 'no terminal'}
-                 onCommit={v => commit(patchWire(doc, w.id, { [side + '_terminal']: v.trim() || undefined }))} />
+                 onCommit={v => commit(d => patchWire(d, w.id, { [side + '_terminal']: v || undefined }))} />
         )
       })}
       <div className="row wrap">{(['from', 'to'] as const).map(side => {
@@ -496,10 +495,10 @@ export function Inspector({ doc, sel, multi, report, commit, setSel, say, onAlig
       <Labels doc={doc} commit={commit} report={report} spots={[{ where: w.id + '.from', add: `Label the ${w.from} end` }, { where: w.id + '.to', add: `Label the ${w.to} end` }]} />
       <h4>Routing</h4>
       <Field label="Via" value={(w.via ?? []).join(', ')} placeholder="shortest way"
-             onCommit={v => { const via = v.split(/[\s,]+/).filter(Boolean); commit(patchWire(doc, w.id, { via: via.length ? via : undefined })) }} />
+             onCommit={v => { const via = v.split(/[\s,]+/).filter(Boolean); commit(d => patchWire(d, w.id, { via: via.length ? via : undefined })) }} />
       <p className="muted">Node or segment ids, in order, that this wire must pass. Leave empty for the shortest way.</p>
       <Field label="Extra (mm)" type="number" value={w.extra_mm} placeholder="0"
-             onCommit={v => commit(patchWire(doc, w.id, { extra_mm: num(v) }))} />
+             onCommit={v => commit(d => patchWire(d, w.id, { extra_mm: num(v) }))} />
       <WireFigures doc={doc} w={w} commit={commit} say={say} />
       <h4>Differential pair</h4>
       {(() => {
@@ -519,12 +518,12 @@ export function Inspector({ doc, sel, multi, report, commit, setSel, say, onAlig
         )
       })()}
       <h4>Cable</h4>
-      <Field label="Cable" value={w.cable} placeholder="none (a single wire)" onCommit={v => commit(patchWire(doc, w.id, { cable: v }))} />
+      <Field label="Cable" value={w.cable} placeholder="none (a single wire)" onCommit={v => commit(d => patchWire(d, w.id, { cable: v }))} />
       {w.cable && (() => {
         const cable = doc.cables?.find(x => x.id === w.cable)
         return (
           <>
-            <Field label="Type" value={cable?.type} placeholder="e.g. 2-core shielded" onCommit={v => commit(patchCable(doc, w.cable!, { type: v }))} />
+            <Field label="Type" value={cable?.type} placeholder="e.g. 2-core shielded" onCommit={v => commit(d => patchCable(d, w.cable!, { type: v }))} />
             <label className="check"><input type="checkbox" checked={!!cable?.twisted} onChange={e => commit(patchCable(doc, w.cable!, { twisted: e.target.checked }))} /> Twisted</label>
             <label className="check"><input type="checkbox" checked={!!cable?.pair} onChange={e => commit(patchCable(doc, w.cable!, { pair: e.target.checked || undefined }))} /> Differential pair</label>
             <Shield key={w.cable} doc={doc} cable={w.cable!} report={report} commit={commit} setSel={setSel} say={say} />
@@ -570,7 +569,7 @@ function ConfirmForm({ issue, confirm, cancel }: { issue: Issue; confirm: (by: s
 
 export function Bottom({ doc, report, setSel, engine, stale, commit, focus = null, show = 0, clearFocus, light }: {
   doc: Doc; report: Report | null; setSel: (s: Sel) => void
-  engine: { state: 'loading' | 'ready' | 'failed'; error: string }; stale: boolean; commit: (d: Doc) => void
+  engine: { state: 'loading' | 'ready' | 'failed'; error: string }; stale: boolean; commit: (d: Change) => void
   /** wires picked in the System view, whose rows Manufacturing shows; `show` changes to open it */
   focus?: Focus | null; show?: number; clearFocus?: () => void
   /** light these wires in the harness, as the System view's Show in harness does: the path of a finding */
@@ -588,6 +587,7 @@ export function Bottom({ doc, report, setSel, engine, stale, commit, focus = nul
   const today = () => { const d = new Date(), two = (n: number) => String(n).padStart(2, '0')     // the person's own day
     return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}` }
   // a confirmation is made only from a report of the design as it is now, so it names what the checks find now
+  const aside = setAside(doc)
   const action = (i: Issue) => {
     if (stale) return null
     if (confirmable(i)) return confirming === i.fingerprint
@@ -719,7 +719,12 @@ export function Bottom({ doc, report, setSel, engine, stale, commit, focus = nul
           {engine.state === 'loading' ? 'Starting…' : engine.error || engine.state === 'failed' ? 'Engine unavailable' : stale ? 'Checking…' : errors ? 'Check errors' : 'Checked'}
         </span>
       </nav>
-      {open && <div className="bottom-body">{body}</div>}
+      {open && <div className="bottom-body">{body}{tab === 'issues' && aside.length > 0 && <>
+        <p className="muted pad">The editor cannot use {aside.length === 1 ? 'this part' : 'these parts'} of the file, and does not show {aside.length === 1 ? 'it' : 'them'}.
+          {' '}{aside.length === 1 ? 'It is' : 'They are'} kept as written, and saved with the design.</p>
+        <ul className="issues aside" aria-label="Kept, not shown">{aside.map((x, i) => (
+          <li key={i}><b>kept</b><code>{x.where}</code><span>{x.says} <button className="small" onClick={() => commit(x.without)}>Remove</button></span></li>))}</ul>
+      </>}</div>}
     </section>
   )
 }

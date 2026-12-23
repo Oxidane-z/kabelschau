@@ -1,4 +1,5 @@
 import type { Doc } from './doc'
+import { nextId } from './ids'
 
 // What a person gives for the harness calculations, and what the engine (src/kabelschau/calc.py) makes
 // of it. Nothing is worked out here: the editor only keeps the inputs and shows the results.
@@ -33,11 +34,9 @@ const withLoads = (doc: Doc, loads: Load[]): Doc => {
 }
 
 export function addLoad(doc: Doc, load: Omit<Load, 'id'>): [Doc, string] {
-  const used = new Set((doc.loads ?? []).map(l => l.id))
-  let n = 1
-  while (used.has(`LD${n}`)) n++
+  const id = nextId(doc, 'LD')
   const said = Object.fromEntries(Object.entries(load).filter(([, v]) => v !== undefined && v !== ''))
-  return [withLoads(doc, [...(doc.loads ?? []), { id: `LD${n}`, ...said } as Load]), `LD${n}`]
+  return [withLoads(doc, [...(doc.loads ?? []), { id, ...said } as Load]), id]
 }
 
 /** A value of undefined or '' takes the field away. */
@@ -56,10 +55,10 @@ export function dropLoads(doc: Doc, ends: string[]): Doc {
   return doc.loads?.some(at) ? withLoads(doc, doc.loads.filter(l => !at(l))) : doc
 }
 
-/** Without the loads on a pin of a connector that has gone. */
-export function pruneLoads(doc: Doc): Doc {
-  const here = new Set(doc.connectors.map(c => c.id))
-  const gone = (l: Load) => [...legOf(l, 'supply'), ...legOf(l, 'return')].some(p => p.includes('.') && !here.has(p.slice(0, p.lastIndexOf('.'))))
+/** Without the loads on a pin of a connector of `before` that has gone. */
+export function pruneLoads(before: Doc, doc: Doc): Doc {
+  const here = new Set(doc.connectors.map(c => c.id)), left = new Set(before.connectors.map(c => c.id).filter(id => !here.has(id)))
+  const gone = (l: Load) => [...legOf(l, 'supply'), ...legOf(l, 'return')].some(p => p.includes('.') && left.has(p.slice(0, p.lastIndexOf('.'))))
   return doc.loads?.some(gone) ? withLoads(doc, doc.loads.filter(l => !gone(l))) : doc
 }
 

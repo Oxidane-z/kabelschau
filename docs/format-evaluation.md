@@ -18,7 +18,7 @@ Three designs, each written four ways and read back:
 | Format | How it was written | How it was read |
 | - | - | - |
 | YAML, as the editor writes it | The editor's layout (`toYaml` in `web/src/store.ts`: js-yaml, one item a line) | `reader.load` |
-| YAML, as the command line writes it | The editor's layout with PyYAML's quoting (`kabelschau.writer.dump`), as `kabelschau convert` writes | `reader.load` |
+| YAML, as the command line writes it | The same layout and quoting (`kabelschau.writer.dump`), as `kabelschau convert` writes | `reader.load` |
 | JSON | `json.dumps`, indented | `json.loads` |
 | S-expression prototype | `(kabelschau …)`: one item a line, as KiCad lays out its files | the KiCad tokenizer (`src/kabelschau/sexpr.py`) and the prototype's schema |
 
@@ -122,7 +122,8 @@ plugin. That is outside this round, which leaves out:
 - **The command line wrote block-style YAML.** That was 2695 lines for MOVE-IIIa, and adding a wire
   changed 6 of them. Done: `kabelschau convert`, with or without `--split-dir`, now writes the
   editor's layout (`kabelschau.writer.dump`): 547 lines, and adding a wire changes one, so a diff
-  looks the same whichever tool saved the file. Values are still quoted as PyYAML quotes them, so
-  `ON`, `NO`, `001` and `1.10` stay text, and every file it writes reads back the same.
+  looks the same whichever tool saved the file. Both put in quotes what either PyYAML or js-yaml
+  would take for something else, so `ON`, `NO`, `001`, `1e3` and `a?b` stay text in any YAML reader,
+  and every file they write reads back the same.
 - **The editor drops comments when it saves a hand-written file.** If designs are edited by hand,
   a YAML writer that keeps comments would fix this, without a new format.

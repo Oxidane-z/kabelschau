@@ -1,11 +1,12 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import type { Release, Report } from '../src/doc'
-import { normalize } from '../src/doc'
+import { asFile, normalize } from '../src/doc'
 import { buildPackage, freeze } from '../src/package'
 import { addDoc, commitDoc, duplicateDoc, projectOf, redoDoc, undoDoc } from '../src/project'
 import { type ReleaseInfo, designOf, infoOf, keyOf, makeRelease, reviewable, standing } from '../src/releases'
 import { archiveFiles, draftOf, forEngine, fromDraft, fromYaml, toYaml } from '../src/store'
+import { load } from '../src/yamlRead'
 import { unzip, zip } from '../src/zip'
 
 // The engine says where a design stands (tests/test_revision.py); here, what the editor does with that:
@@ -80,7 +81,9 @@ describe('a review and a parent', () => {
     expect(redoDoc(p).hists.a.doc.review).toBe(review)
   })
   it('are kept as written when they are not what they should be, for the engine to say so', () => {
-    expect(normalize({ review: 'yes', parent: ['A'] })).toMatchObject({ review: 'yes', parent: ['A'] })
+    const d = normalize({ review: 'yes', parent: ['A'] })
+    expect(d).not.toHaveProperty('review')                 // the editor cannot use it, and says so in Problems
+    for (const out of [asFile(d), JSON.parse(forEngine(d)), load(toYaml(d))]) expect(out).toMatchObject({ review: 'yes', parent: ['A'] })
     expect(normalize({ review: null, parent: '' })).not.toHaveProperty('review')
   })
   it('do not go with a copy', () => {

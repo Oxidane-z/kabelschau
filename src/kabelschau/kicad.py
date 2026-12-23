@@ -728,7 +728,8 @@ def add_board(doc: dict, spec: dict, styles: list = ()) -> dict:
     connector the new one is wired to, and ``at`` the node its run starts from (``to`` if not given),
     a new segment of ``length_mm``. ``pairs``: ``[[harness pin of to, pin of the board connector], ...]``,
     a wire each, from ``to`` to the new connector. Each pin once in a request; a harness pin that has a
-    wire already takes a second one, as a bus does.
+    wire already takes a second one, as a bus does. ``last``: the highest number an id had that is no
+    longer in the design, by its prefix (``{"W": 12}``), for one that knows; no new item takes it again.
 
     ``added`` says what was made: ``{device, interface, connector, segment, wires}``."""
     import copy
@@ -816,7 +817,11 @@ def add_board(doc: dict, spec: dict, styles: list = ()) -> dict:
     board_pins = {p["pin"]: p for p in part["pins"]}
     used: list = [set(), set()]
     wires = []
-    ids = {w["id"] for w in design.wires}
+    last = spec.get("last") if isinstance(spec.get("last"), dict) else {}
+    before = {"%s%s" % (k, n) for k, n in last.items()}
+    # a confirmation may still name a wire that has gone
+    ids = before | {w["id"] for w in design.wires} | {
+        str(w) for c in doc.get("confirmations") or [] if isinstance(c, dict) and isinstance(c.get("wires"), list) for w in c["wires"]}
     for k, pair in enumerate(spec.get("pairs") or [], 1):
         if not (isinstance(pair, (list, tuple)) and len(pair) == 2):
             return fail("bad-spec", "Pair %d is not two pins." % k)
@@ -853,7 +858,7 @@ def add_board(doc: dict, spec: dict, styles: list = ()) -> dict:
     out.setdefault("connectors", []).append(c)
     topo = out.setdefault("topology", {})
     segs = topo.setdefault("segments", [])
-    sid = _next("S", {s["id"] for s in design.segments})
+    sid = _next("S", before | {s["id"] for s in design.segments})
     seg = {"id": sid, "between": [at, cid]}
     length = spec.get("length_mm")
     if isinstance(length, (int, float)) and not isinstance(length, bool) and length > 0:
@@ -876,8 +881,8 @@ def add_board(doc: dict, spec: dict, styles: list = ()) -> dict:
     out.setdefault("bindings", []).append({"interface": iid, "connector": cid, "pins": dict(bmap)})
     from .design import format_version
     out["kabelschau"] = format_version(out)               # 3, or 4 if the design holds what format 4 adds
-    before = {str(i) for i in design.faults}             # what the rules find is reported, not refused
-    after = [str(i) for i in Design(out).faults if str(i) not in before]
+    known = {str(i) for i in design.faults}              # what the rules find is reported, not refused
+    after = [str(i) for i in Design(out).faults if str(i) not in known]
     if after:
         return fail("invalid-result", "Adding this board would leave the design failing its checks: %s. Please report "
                     "this." % after[0])

@@ -199,7 +199,7 @@ finished_cables:
   - {id: F1, ends: [J1, J2], maker: Samtec, part: ARC6-08-12.0-LU-LU-3-1, length_mm: 304.8}
   - {id: F2, ends: [J3, B1], part: '0123'}
 parts:
-  - {item: cable tie, qty: 12}
+  - {item: cable tie, qty: 12, network: Power}
 wires:
   - {id: W1, from: J1.1, to: J2.1}
   - {id: W2, from: J2.2, to: J3.1, awg: 26, color: RD, maker: Acme, part: M22759/33-26}

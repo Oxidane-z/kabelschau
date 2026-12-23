@@ -61,6 +61,15 @@ def split_networks(doc: dict) -> list[dict]:
         if len({owners[pin.rsplit(".", 1)[0]] for pin in ld["supply"] + ld["return"]}) > 1:
             raise ValueError("Load %s runs across system networks." % ld["id"])
 
+    # an extra item is bought once: in the project of its network, or, for one of the whole harness, in the first
+    extra = {name: [] for name in groups}
+    for p in doc.get("parts") or []:
+        network = str(p.get("network") or "").strip()
+        if network and network not in groups:
+            raise ValueError("The extra item %s names the network %s, which no segment is in." % (p.get("item") or p.get("part"), network))
+        whole = "for all of %s" % (doc.get("name") or "the harness")
+        extra[network or min(groups)].append(p if network else dict(p, note="; ".join(x for x in (str(p.get("note") or ""), whole) if x)))
+
     assembly = {"id": uuid4().hex, "name": doc.get("name", "Assembly"), "networks": sorted(groups)}
     all_wires = {w["id"] for w in design.wires}
     bound_anywhere = {str(b.get("interface")) for b in doc.get("bindings") or [] if isinstance(b, dict)}
@@ -80,6 +89,10 @@ def split_networks(doc: dict) -> list[dict]:
             part["loose_ends"] = members(doc["loose_ends"] or [])
             if not part["loose_ends"]:
                 del part["loose_ends"]
+        if doc.get("parts"):
+            part["parts"] = extra[name]
+            if not part["parts"]:
+                del part["parts"]
         if doc.get("finished_cables"):
             part["finished_cables"] = [f for f in doc["finished_cables"] if owners[design.finished[str(f["id"])]["ends"][0]] == name]
             if not part["finished_cables"]:

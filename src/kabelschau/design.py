@@ -25,10 +25,10 @@ import json
 import re
 
 import heapq
-from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import bought, calc, erc, loose, names, progress, quote, revision, rules, terminals
+from . import bought, calc, erc, loose, names, problems, progress, quote, revision, rules, terminals
+from .problems import Issue, need
 from .reader import section_keys
 
 FORMAT_VERSION = 2
@@ -52,19 +52,6 @@ def format_version(doc: dict) -> int:
     if listed("cables", "shield_ends") or listed("styles", "pins") or doc.get("mates"):
         return END_FORMAT_VERSION
     return BOARD_FORMAT_VERSION if doc.get("devices") or doc.get("bindings") else FORMAT_VERSION
-
-
-@dataclass(frozen=True)
-class Issue:
-    level: str      # "error" | "warning"
-    code: str       # stable machine-readable id, e.g. "no-route", "bad-endpoint"
-    where: str      # the id of the offending item ("" when it has none)
-    message: str
-    item: dict = field(default=None, compare=False, repr=False)    # what a rule found, or a void confirmation of it
-
-    def __str__(self) -> str:
-        rule = " (rule %s)" % self.item["rule"] if self.item and self.item.get("severity") else ""
-        return "%s: %s%s%s" % (self.level, ("[%s] " % self.where) if self.where else "", self.message, rule)
 
 
 def _num(v):
@@ -127,9 +114,6 @@ def _known_color(color) -> bool:
     parts = [p for p in c.replace(":", "/").replace("-", "/").split("/") if p]
     return bool(parts) and all(p.upper() in COLOR_CODES for p in parts)
 
-
-# what an issue found by an electrical rule carries in a report, besides its level, code, where and message
-_FINDING = ("rule", "severity", "wires", "refs", "endpoints", "evidence", "fingerprint", "net", "nets", "path")
 
 # the fields of each section (fields.json, which the editor reads too), to tell a misspelt one from
 # a note of the user's own
@@ -266,8 +250,9 @@ class Design:
         from .reader import load
         return cls(load(Path(path).read_text(encoding="utf-8")))
 
-    def _issue(self, level: str, code: str, where, message: str) -> None:
-        self.issues.append(Issue(level, code, str(where or ""), message))
+    def _issue(self, level: str, code: str, where, message: str, needs=(), also="") -> None:
+        """Record a problem, with what it ``needs`` and what ``also`` it has in common with others (problems.py)."""
+        self.issues.append(Issue(level, code, str(where or ""), message, needs=needs, cause=also))
 
     def _items(self, raw, section: str) -> list:
         if raw is None:
@@ -304,22 +289,22 @@ class Design:
 
     def _parse(self, doc: dict) -> None:
         v = doc.get("kabelschau", doc.get("kabelplot"))   # "kabelplot" was the project's first name
-        need = format_version(doc)
+        lowest, number = format_version(doc), [need("design", "", "kabelschau")]
         if v not in (FORMAT_VERSION, BOARD_FORMAT_VERSION, END_FORMAT_VERSION, FINISHED_FORMAT_VERSION) or isinstance(v, bool):
             self._issue("warning", "format-version", "",
-                        "expected 'kabelschau: %d' at the top of the file (found %r)" % (need, v))
-        elif need == FINISHED_FORMAT_VERSION and v != FINISHED_FORMAT_VERSION:
+                        "expected 'kabelschau: %d' at the top of the file (found %r)" % (lowest, v), number)
+        elif lowest == FINISHED_FORMAT_VERSION and v != FINISHED_FORMAT_VERSION:
             self._issue("warning", "format-version", "",
                         "finished cables are format 5: write 'kabelschau: 5', so that an older Kabelschau refuses the file "
-                        "instead of cutting and crimping what is bought")
-        elif need == END_FORMAT_VERSION and v < END_FORMAT_VERSION:
+                        "instead of cutting and crimping what is bought", number)
+        elif lowest == END_FORMAT_VERSION and v < END_FORMAT_VERSION:
             self._issue("warning", "format-version", "",
                         "the ends of a cable's shield, the names of pins and mates are format 4: write 'kabelschau: 4', "
-                        "so that an older Kabelschau refuses the file instead of dropping them")
-        elif need == BOARD_FORMAT_VERSION and v == FORMAT_VERSION:
+                        "so that an older Kabelschau refuses the file instead of dropping them", number)
+        elif lowest == BOARD_FORMAT_VERSION and v == FORMAT_VERSION:
             self._issue("warning", "format-version", "",
                         "devices and bindings are format 3: write 'kabelschau: 3', so that an older Kabelschau "
-                        "refuses the file instead of dropping them")
+                        "refuses the file instead of dropping them", number)
 
         for s in self._items(doc.get("styles"), "styles"):
             sid = s.get("id")
@@ -338,7 +323,8 @@ class Design:
                 continue
             ref = c.get("style")
             if ref is not None and str(ref) not in self.styles:
-                self._issue("error", "unknown-style", cid, "style %r is not defined%s" % (ref, meant(ref, self.styles)))
+                self._issue("error", "unknown-style", cid, "style %r is not defined%s" % (ref, meant(ref, self.styles)),
+                            [need("connector", cid, "style")])
             self.connectors[cid] = c
             self.nodes[cid] = {"id": cid, "kind": "connector"}
 
@@ -359,7 +345,8 @@ class Design:
             at = s.get("at")
             if at is None or str(at) not in self.nodes:
                 self._issue("error", "unknown-node", sid,
-                            "splice must be located 'at' an existing node (found %r)%s" % (at, meant(at, self.nodes)))
+                            "splice must be located 'at' an existing node (found %r)%s" % (at, meant(at, self.nodes)),
+                            [need("splice", sid, "at")])
                 continue
             self.splices[sid] = dict(s, id=sid, at=str(at))
         self.loose_ends = loose.parse(self, self._items(doc.get("loose_ends"), "loose_ends"), taken)
@@ -398,7 +385,8 @@ class Design:
                                   else [str(notes)] if notes not in (None, "") else [])
         for i, it in enumerate(self._items(doc.get("parts"), "parts"), 1):
             if it.get("item") in (None, "") and it.get("part") in (None, ""):
-                self._issue("error", "bad-part", "parts[%d]" % (i - 1), "a part needs an 'item' or a 'part' number")
+                self._issue("error", "bad-part", "parts[%d]" % (i - 1), "a part needs an 'item' or a 'part' number",
+                            [need("part", "parts[%d]" % (i - 1), "item")])
                 continue
             qty = _num(it.get("qty", 1))
             if qty is None:
@@ -437,7 +425,8 @@ class Design:
             where = c["wires"][0] if c["wires"] else "confirmations[%d]" % c["index"]
             if c["state"] == "bad":
                 self._issue("warning", "bad-confirmation", where, "a confirmation needs a rule, a fingerprint, who "
-                            "confirmed it (by) and why; confirmations[%d] is ignored: %s" % (c["index"], c["reason"]))
+                            "confirmed it (by) and why; confirmations[%d] is ignored: %s" % (c["index"], c["reason"]),
+                            [need("confirmation", "confirmations[%d]" % c["index"], k) for k in rules._NEEDED if not c[k]])
             elif c["state"] == "void":
                 self.issues.append(Issue("warning", "confirmation-void", where, "The confirmation of %s (%s) by %s no "
                                          "longer holds: %s." % (names.join(c["wires"], 8) or "a finding about no wire", c["rule"],
@@ -448,14 +437,18 @@ class Design:
         self.review = seen = revision.settle(self, doc.get("review"))
         if seen and seen["state"] == revision.BAD:
             self._issue("warning", "bad-review", "review", "A review needs who made it (by), why, and what it was of "
-                        "(fingerprint and rules); this one is ignored: %s." % seen["reason"])
+                        "(fingerprint and rules); this one is ignored: %s." % seen["reason"],
+                        [need("review", "", k) for k in ("by", "why", "fingerprint", "rules") if not seen[k]])
         elif seen and seen["state"] == revision.VOID:
             self._issue("warning", "review-void", "review", "The review by %s%s no longer holds: %s."
                         % (seen["by"], " (%s)" % seen["date"] if seen["date"] else "", seen["reason"]))
         self.parent = revision.origin(doc.get("parent"))
         if self.parent is None and doc.get("parent"):
             self._issue("warning", "bad-parent", "parent", "parent names the release a design was made from: its revision "
-                        "and the checksum of its source or package. This one does not say which release that is.")
+                        "and the checksum of its source or package. This one does not say which release that is.",
+                        [need("parent", "", k) for k in ("revision", "source_sha256")
+                        if not (isinstance(doc["parent"], dict) and doc["parent"].get(k))])
+        self.issues = problems.settle(self)
 
     def _sources(self, d: dict, did: str) -> dict:
         """A device with the files it was read from as the rest reads them: ``source`` a mapping, ``sources``
@@ -487,7 +480,7 @@ class Design:
             for it in self._items(d.get("interfaces"), "devices.interfaces"):
                 iid = it.get("id")
                 if iid in (None, ""):
-                    self._issue("error", "missing-id", did, "an interface of device %s has no id" % did)
+                    self._issue("error", "missing-id", did, "an interface of device %s has no id" % did, [need("interface", "", "id")])
                     continue
                 iid = str(iid)
                 if iid in self.interfaces:
@@ -499,7 +492,8 @@ class Design:
                 for p in raw if isinstance(raw, list) else []:
                     key = str(p.get("pin")) if isinstance(p, dict) and p.get("pin") not in (None, "") else None
                     if key is None:
-                        self._issue("error", "bad-interface", iid, "a pin of interface %s has no pin number" % iid)
+                        self._issue("error", "bad-interface", iid, "a pin of interface %s has no pin number" % iid,
+                                    [need("interface", iid, "pins")])
                     elif key in pins:
                         self._issue("error", "bad-interface", iid, "pin %s of interface %s is listed twice" % (key, iid))
                     else:
@@ -595,10 +589,11 @@ class Design:
         for w in self.wires:
             awg, color, mm2 = w.get("awg"), w.get("color"), w.get("mm2")
             if awg not in (None, "") and (_num(awg) is None or isinstance(awg, bool) or not 0 <= float(awg) <= 50):
-                self._issue("error", "bad-awg", w["id"], "awg must be a wire gauge, a number from 0 to 50 (found %r)" % (awg,))
+                self._issue("error", "bad-awg", w["id"], "awg must be a wire gauge, a number from 0 to 50 (found %r)" % (awg,),
+                            [need("wire", w["id"], "awg")])
             if mm2 not in (None, "") and (_num(mm2) is None or isinstance(mm2, bool) or not 0 < float(mm2) <= 500):
                 self._issue("error", "bad-mm2", w["id"],
-                            "mm2 must be a cross-section in mm², a number above 0 (found %r)" % (mm2,))
+                            "mm2 must be a cross-section in mm², a number above 0 (found %r)" % (mm2,), [need("wire", w["id"], "mm2")])
             elif mm2 not in (None, "") and awg not in (None, ""):
                 self._issue("error", "bad-gauge", w["id"], "give the wire's size as awg or as mm2, not both")
             core = w.get("core")
@@ -608,7 +603,8 @@ class Design:
                     self._issue("error", "bad-core", w["id"], "core must be a whole number from 1, or s for the "
                                 "cable's shield (found %r)" % (core,))
                 elif w.get("cable") in (None, ""):
-                    self._issue("warning", "bad-core", w["id"], "core %s is given, but the wire is in no cable" % core)
+                    self._issue("warning", "bad-core", w["id"], "core %s is given, but the wire is in no cable" % core,
+                                [need("wire", w["id"], "cable")])
                 elif (str(w["cable"]), core) in cores:
                     self._issue("error", "bad-core", w["id"], "core %s of cable %s is wire %s already"
                                 % (core, w["cable"], cores[(str(w["cable"]), core)]))
@@ -616,7 +612,7 @@ class Design:
                     cores[(str(w["cable"]), core)] = w["id"]
                     if core == "s" and spec is not None and not spec.get("shield"):
                         self._issue("warning", "bad-core", w["id"], "core s is the shield of cable %s, which is not "
-                                    "marked shield: true" % w["cable"])
+                                    "marked shield: true" % w["cable"], [need("cable", w["cable"], "shield")])
             if color not in (None, "") and not _known_color(color):
                 self._issue("warning", "unknown-color", w["id"],
                             "colour %r is not a known code (%s) or a hex colour such as #ff8000"
@@ -624,7 +620,8 @@ class Design:
         needed = rules.lengths_needed(self)           # these the rules hold for review; what they lack too (rules.unfinished)
         for sid in self.unmeasured:
             if sid not in needed:
-                self._issue("warning", "no-length", sid, "segment has no length_mm; no wire that needs it runs through it")
+                self._issue("warning", "no-length", sid, "segment has no length_mm; no wire that needs it runs through it",
+                            [need("segment", sid, "length_mm")])
         self._check_cables()
         bought.check(self)
 
@@ -729,10 +726,11 @@ class Design:
             else:
                 self._issue("error", "bad-label", lid,
                             "'where' must name a segment, or a wire end such as W1.from (found %r)%s"
-                            % (on or None, meant(on, [*segs, *("%s.%s" % (w, e) for w in wires for e in ("from", "to"))])))
+                            % (on or None, meant(on, [*segs, *("%s.%s" % (w, e) for w in wires for e in ("from", "to"))])),
+                            [need("label", lid, "where")])
                 continue
             if it.get("text") in (None, ""):
-                self._issue("error", "bad-label", lid, "a label needs a 'text'")
+                self._issue("error", "bad-label", lid, "a label needs a 'text'", [need("label", lid, "text")])
                 continue
             kind = str(it.get("kind") or "flag")
             if kind not in LABEL_KINDS:
@@ -778,7 +776,7 @@ class Design:
             seen_ids.add(sid)
             ends = s.get("between")
             if not (isinstance(ends, list) and len(ends) == 2):
-                self._issue("error", "bad-segment", sid, "'between' must list exactly two node ids")
+                self._issue("error", "bad-segment", sid, "'between' must list exactly two node ids", [need("segment", sid, "between")])
                 continue
             a, b = str(ends[0]), str(ends[1])
             missing = [e for e in (a, b) if e not in self.nodes]
@@ -794,20 +792,22 @@ class Design:
                 self.unmeasured.append(sid)
             elif length is None:
                 self._issue("error", "bad-length", sid,
-                            "length_mm must be a non-negative number (found %r)" % s.get("length_mm"))
+                            "length_mm must be a non-negative number (found %r)" % s.get("length_mm"),
+                            [need("segment", sid, "length_mm")])
             elif length == 0:
                 self._issue("warning", "zero-length", sid, "is 0 mm long: %s and %s are drawn apart but are at one place. "
-                            "Give it its length if it has one" % (a, b))
+                            "Give it its length if it has one" % (a, b), [need("segment", sid, "length_mm")])
             seg = dict(s, id=sid, between=[a, b], length_mm=length)
             self.segments.append(seg)
             self._adj.setdefault(a, []).append((b, seg))
             self._adj.setdefault(b, []).append((a, seg))
 
-    def _endpoint(self, raw, wid: str):
-        """Resolve a wire end. Returns ``{"key", "node", "connector", "pin", "splice"}``, with
+    def _endpoint(self, raw, wid: str, needs=()):
+        """Resolve a wire end; ``needs`` is for one that is missing.
+        Returns ``{"key", "node", "connector", "pin", "splice"}``, with
         ``loose`` too for a loose end, which has no pin, or None."""
         if raw in (None, ""):
-            self._issue("error", "bad-endpoint", wid, "wire end is missing")
+            self._issue("error", "bad-endpoint", wid, "wire end is missing", needs)
             return None
         if not isinstance(raw, str):
             self._issue("error", "bad-endpoint", wid, "wire end %s is a %s, not text like 'J1.2'; a number would lose "
@@ -857,7 +857,7 @@ class Design:
                 self._issue("error", "duplicate-id", wid, "duplicate wire id")
                 continue
             seen.add(wid)
-            a, b = self._endpoint(w.get("from"), wid), self._endpoint(w.get("to"), wid)
+            a, b = (self._endpoint(w.get(end), wid, [need("wire", wid, end)]) for end in ("from", "to"))
             if a is None or b is None:
                 continue
             if a["key"] == b["key"]:
@@ -953,7 +953,7 @@ class Design:
                 continue
             if not spec.get("shield"):
                 self._issue("error", "bad-shield", cid, "cable %s lists the ends of its shield, but is not marked "
-                            "shield: true" % cid)
+                            "shield: true" % cid, [need("cable", cid, "shield")])
                 continue
             if cid in as_wire:
                 self._issue("error", "bad-shield", cid, "the shield of cable %s is wire %s, which joins it at both "
@@ -979,7 +979,7 @@ class Design:
                 node = str(at) if at not in (None, "") else ep["node"] if ep else None
                 if node is None:
                     self._issue("error", "bad-shield", ref, "an end of the shield of cable %s needs 'to', what it is "
-                                "terminated on, or 'at', the node that end is at" % cid)
+                                "terminated on, or 'at', the node that end is at" % cid, [need("cable", cid, "shield_ends")])
                     continue
                 if node not in self.nodes:
                     self._issue("error", "unknown-node", ref, "an end of the shield of cable %s is at %s, which is not "
@@ -1041,7 +1041,8 @@ class Design:
                                     w["_from"]["key"], w["_to"]["key"],
                                     ", each as short" if why == "tie" else ", and a run on the way has no length, so "
                                     "which way is shortest is not known", " > ".join(s["id"] for s in path),
-                                    "" if why == "tie" else ", or the missing lengths"))
+                                    "" if why == "tie" else ", or the missing lengths"),
+                                [need("wire", w["id"], "via")] if why == "tie" else [need("segment", s, "length_mm") for s in why])
         for key, n in per_pin.items():
             if n > 2:
                 self._issue("warning", "crowded-pin", key,
@@ -1060,23 +1061,26 @@ class Design:
             if self.wire_length(w) == 0 and not self._bought_made(w):
                 cut, at = self.cut_length(w), w["_from"]["node"]
                 why = "both its ends are at %s" % at if at == w["_to"]["node"] else "every run on its way is 0 mm"
+                # of runs of 0 mm the cause is theirs
+                also = "" if at == w["_to"]["node"] else problems.called(need("segment", self.route(w)[0]["id"], "length_mm"))
+                extra = [need("wire", w["id"], "extra_mm")]
                 if cut == 0:
-                    self._issue("error", "zero-cut", w["id"], "its cut length is 0 mm: %s. Give it an extra_mm" % why)
+                    self._issue("error", "zero-cut", w["id"], "its cut length is 0 mm: %s. Give it an extra_mm" % why, extra, also)
                 elif not _num(w.get("extra_mm")):
                     self._issue("warning", "zero-length", w["id"], "is 0 mm long, and is cut to the allowance alone (%s mm): "
-                                "%s. Give it an extra_mm" % (_fmt_len(cut), why))
+                                "%s. Give it an extra_mm" % (_fmt_len(cut), why), extra, also)
         load = self.segment_load()
         for seg in self.segments:
             if not load[seg["id"]]:
                 self._issue("warning", "empty-segment", seg["id"], "no wire runs through this segment")
         info = self.segment_info()
         for seg in self.segments:
-            need = info[seg["id"]]["min_bend_mm"]
-            if seg["length_mm"] and need and seg["length_mm"] < need:         # one of 0 mm is zero-length
+            least = info[seg["id"]]["min_bend_mm"]
+            if seg["length_mm"] and least and seg["length_mm"] < least:       # one of 0 mm is zero-length
                 self._issue("warning", "tight-segment", seg["id"],
                             "%s mm is shorter than the bundle's minimum bend radius (about %s mm); "
                             "the harness cannot change direction along it"
-                            % (_fmt_len(seg["length_mm"]), need))
+                            % (_fmt_len(seg["length_mm"]), least))
         routes_by_cable: dict = {}
         for w in self.wires:
             if w.get("cable") not in (None, ""):
@@ -1102,7 +1106,7 @@ class Design:
             self._issue("warning", "cable-off-run", sid,
                         "%s belong%s to this run but %s routed another way; add 'via: [%s]' to keep "
                         "the cable's own length" % (", ".join(ids), "s" if len(ids) == 1 else "",
-                                                    "is" if len(ids) == 1 else "are", sid))
+                                                    "is" if len(ids) == 1 else "are", sid), [need("wire", i, "via") for i in ids])
 
     # ---- queries -------------------------------------------------------------------------------
     @property
@@ -1245,9 +1249,9 @@ class Design:
         self._loops = {s["id"] for s in self.segments} - bridges
         return self._loops
 
-    def _other_way(self, wire: dict, path: list) -> str | None:
-        """For a wire with no ``via``: "tie" if another way between its ends is as short as its route,
-        "unknown" if another way might be shorter because a length is missing, else None."""
+    def _other_way(self, wire: dict, path: list) -> str | list | None:
+        """For a wire with no ``via``: "tie" if another way between its ends is as short as its route, the runs with
+        no length if another way might be shorter because of them, else None."""
         loops = self._loop_segments()
         if not any(s["id"] in loops for s in path):
             return None                                 # every segment on the way is the only one
@@ -1263,11 +1267,8 @@ class Design:
             alt = self._shortest(key[0], key[1], avoid=s["id"])
             if alt is None:
                 continue
-            if not known:
-                why = "unknown"
-                break
-            if sum(x["length_mm"] or 0.0 for x in alt) <= length + 1e-9:
-                why = "tie" if all(x["length_mm"] is not None for x in alt) else "unknown"
+            if not known or sum(x["length_mm"] or 0.0 for x in alt) <= length + 1e-9:
+                why = list(dict.fromkeys(x["id"] for x in path + alt if x["length_mm"] is None)) or "tie"
                 break
         self._ways[key] = why
         return why
@@ -1871,8 +1872,7 @@ class Design:
     def report(self) -> dict:
         """Everything derived, as plain JSON-serialisable data (what an editor needs to show)."""
         out = {
-            "issues": [dict({"level": i.level, "code": i.code, "where": i.where, "message": i.message},
-                            **{k: v for k, v in (i.item or {}).items() if k in _FINDING}) for i in self.issues],
+            "issues": [i.row() for i in self.issues],
             "release": self.release(),
             "nets": self.nets(),
             "routes": {w["id"]: (None if self.route(w) is None else [s["id"] for s in self.route(w)])

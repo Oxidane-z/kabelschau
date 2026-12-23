@@ -122,14 +122,6 @@ describe('what will be missing', () => {
   })
 })
 
-const KICAD = '__import__("kabelschau.kicad", fromlist=["x"])'
-/** The actions of the worker that the two dialogs use (engine.worker.ts, _kp_kicad). */
-const ACTIONS: Record<string, string> = {
-  plan: `(lambda k, p: (lambda got: dict(got, parts=[[{"count": k.electrical_count(q), "housings": k.housings(q, p["styles"]) if q["pins"] else []} for q in b["parts"]] for b in got["boards"]]))(k.combine(p["boards"])))(${KICAD}, a[0])`,
-  propose: `${KICAD}.propose_wires(a[0]["a"], a[0]["b"])`,
-  harness: `${KICAD}.board_harness(a[0]["spec"], a[0]["styles"])`,
-  add: `${KICAD}.add_board(a[0]["doc"], a[0]["spec"], a[0]["styles"])`,
-}
 const ASKED = ['terminal-needs-gauge', 'terminal-diameter-unknown', 'incomplete-wire', 'no-length']
 
 describe('the dialogs', () => {
@@ -141,7 +133,7 @@ describe('the dialogs', () => {
   const task = async <T,>(_: 'kicad', data: unknown): Promise<T> => {
     const d = data as { action: string }
     sent.push(d)
-    return engine.call<T>(ACTIONS[d.action], d)
+    return engine.ask<T>('kicad', d)
   }
   const until = async (ready: () => unknown) => {
     for (let i = 0; i < 200 && !ready(); i++) await new Promise(ok => setTimeout(ok, 5))
@@ -159,7 +151,7 @@ describe('the dialogs', () => {
 
   beforeAll(async () => {
     engine = await startEngine()
-    boards = ['fc', 'sensor'].map(n => engine.call<{ board: Board }>(`${KICAD}.read_board(a[0], a[1])`, read(`tests/fixtures/kicad/${n}.kicad_pcb`), n).board)
+    boards = ['fc', 'sensor'].map(n => engine.ask<{ board: Board }>('kicad', { action: 'read', text: read(`tests/fixtures/kicad/${n}.kicad_pcb`), name: n }).board)
     root = openPage().root
     act = (await import('react-dom')).flushSync
     const { createElement } = await import('react')
@@ -272,7 +264,7 @@ describe('the dialogs', () => {
   })
 
   it('a board added: the new wires ask for the same, and take the colour of the wire on their pin', async () => {
-    const first = engine.call<{ document: unknown }>(ACTIONS.harness, { styles: [model('jst-sh-04')], spec: { boards, length_mm: 250,
+    const first = engine.ask<{ document: unknown }>('kicad', { action: 'harness', styles: [model('jst-sh-04')], spec: { boards, length_mm: 250,
       ends: [0, 1].map(board => ({ board, ref: 'J1', housing: 'jst-sh-04' })), pairs: [['1', '1', { awg: 28, od_mm: 0.7, color: 'OG' }], ['2', '3', { awg: 28, od_mm: 0.7, color: 'BU' }], ['4', '4', { awg: 28, od_mm: 0.7, color: 'BK' }]] } })
     const doc = normalize(first.document as Doc)
     expect(asked(doc)).toEqual([])

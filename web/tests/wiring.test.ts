@@ -17,13 +17,8 @@ const WORKER = readFileSync(new URL('../src/engine.worker.ts', import.meta.url),
 let engine: TestEngine
 beforeAll(async () => { engine = await startEngine() }, 60_000)
 
-/** What the worker answers for a file that is not text: its own Python, run on these bytes. */
-const read = (name: string, data = bytes(name)): ImportRow => {
-  const source = WORKER.slice(WORKER.indexOf('def _kp_kicad'), WORKER.indexOf('`)', WORKER.indexOf('def _kp_kicad')))
-  return altiumRow(name, engine.call(
-    '(lambda ns: (exec(a[0], ns), ns["_kp_kicad"](a[1], type("File", (), {"to_bytes": lambda self: bytes(a[2])})()))[1])({})',
-    source, { action: 'read', name }, [...data]))
-}
+/** What the worker answers for a file that is not text: the operation it asks for, on these bytes. */
+const read = (name: string, data = bytes(name)): ImportRow => altiumRow(name, engine.ask('kicad', { action: 'read', name }, data))
 const shown = (rows: ImportRow[]) => renderToStaticMarkup(createElement(ImportReport, { rows, open: () => {}, plan: () => {}, close: () => {} }))
   .replaceAll('&#x27;', "'").replace(/<[^>]+>/g, '|')
 

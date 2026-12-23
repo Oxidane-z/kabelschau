@@ -1,12 +1,17 @@
+import { board } from './board'
 import { buying } from './buying'
 import { cable } from './cable'
 import { calculation } from './calculation'
 import { connector } from './connector'
 import { design } from './design'
+import { file } from './file'
 import { items } from './items'
 import { label } from './label'
 import { mate } from './mate'
 import { node } from './node'
+import { project } from './project'
+import { read } from './read'
+import { review } from './review'
 import { splice } from './splice'
 import { style } from './style'
 import type { Table } from './types'
@@ -29,6 +34,11 @@ export const TABLE = {
   ...style,
   ...calculation,
   ...buying,
+  ...board,
+  ...project,
+  ...file,
+  ...review,
+  ...read,
 } satisfies Table
 
 export type Commands = typeof TABLE

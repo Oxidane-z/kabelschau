@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { type EngineShown, EngineTrouble } from './EngineTrouble'
 import { Field, TypedInput } from './Field'
 import { Icon } from './Icons'
 import { Mates } from './MateEditor'
@@ -577,7 +578,7 @@ function ConfirmForm({ issue, confirm, cancel }: { issue: Issue; confirm: (by: s
 
 export function Bottom({ doc, report, setSel, engine, stale, commit, focus = null, show = 0, clearFocus, light }: {
   doc: Doc; report: Report | null; setSel: (s: Sel) => void
-  engine: { state: 'loading' | 'ready' | 'failed'; error: string }; stale: boolean; commit: (d: Change) => void
+  engine: EngineShown; stale: boolean; commit: (d: Change) => void
   /** wires picked in the System view, whose rows Manufacturing shows; `show` changes to open it */
   focus?: Focus | null; show?: number; clearFocus?: () => void
   /** light these wires in the harness, as the System view's Show in harness does: the path of a finding */
@@ -609,7 +610,7 @@ export function Bottom({ doc, report, setSel, engine, stale, commit, focus = nul
 
   let body
   if (engine.state === 'failed' || engine.error) {
-    body = <p className="muted pad">Checking is unavailable. You can still edit and save YAML. Dashed wires show the endpoints only. ({engine.error})</p>
+    body = <EngineTrouble engine={engine} what="Checking is unavailable" still="You can still edit and save YAML. Dashed wires show the endpoints only." />
   } else if (!report) {
     body = <p className="muted pad">Starting the checking engine (first load downloads about 10 MB)…</p>
   } else if (tab === 'issues') {

@@ -113,7 +113,7 @@ export function App() {
   const [releasing, setReleasing] = useState(false)                    // the Review and release dialog
   const [trouble, setTrouble] = useState('')                           // a release this browser could not keep
   const { doc } = store
-  const engine = useEngine(doc)
+  const engine = useEngine(doc, store.save)
   const [trueLength, setTrueLength] = useState(false)
   const canScale = doc.topology.segments.some(measured)
   const preview = useMemo(() => trueLength && canScale ? lengthPreview(doc, engine.report?.segment_load) : null,
@@ -324,6 +324,7 @@ export function App() {
     return () => resize.disconnect()
   }, [])
   const previousView = useRef<View | null>(null)
+  const systemKeys = useRef<((key: string) => boolean) | null>(null)      // the System view's own zoom keys, while it is open
   useLayoutEffect(() => {
     if (preview && !previousView.current) previousView.current = view
     if (!preview && previousView.current) {
@@ -498,7 +499,7 @@ export function App() {
       const mod = e.ctrlKey || e.metaKey, key = e.key.toLowerCase()
       if (typing && !(mod && ['s', 'o'].includes(key))) return
       // the System view: the canvas's own keys do nothing there, so nothing unseen is moved or deleted
-      if (mode === 'system' && !(mod && ['z', 'y', 's', 'o'].includes(key)) && e.key !== '?') { if (e.key === 'Escape') setFocus(null); return }
+      if (mode === 'system' && !(mod && ['z', 'y', 's', 'o'].includes(key)) && e.key !== '?') { if (e.key === 'Escape') setFocus(null); else if (systemKeys.current?.(mod ? `mod+${key}` : key)) e.preventDefault(); return }
       if (preview && key === 'escape') { setTrueLength(false); return }
       if (preview && e.key.startsWith('Arrow')) return
       if (mod && key === 'z') { e.preventDefault(); e.shiftKey ? store.redo() : store.undo() }
@@ -841,8 +842,7 @@ export function App() {
 
   const blank = doc.connectors.length + doc.topology.nodes.length === 0
   const scaleMark = preview ? 10 ** Math.floor(Math.log10(140 / (preview.scale * view.k))) : 1
-  const hint = mode === 'system' ? 'Drag a box to lay out the system · pick a network, net or board to find its wires · Ctrl-click adds'
-    : preview ? 'Preview only. Press Esc to return to the original layout.'
+  const hint = preview ? 'Preview only. Press Esc to return to the original layout.'
     : multi.length > 1 ? `${multi.length} selected · drag to move together · arrows nudge · right-click to line up`
     : sel?.kind === 'connector' ? 'Drag ⊕ to run the harness from here · drag a pin onto another pin to wire · R turns it'
     : sel?.kind === 'node' ? 'Drag ⊕ to run another segment from this node'
@@ -994,7 +994,7 @@ export function App() {
           <button className="ghost" onClick={() => { setSel(null); setMode('system') }}>System</button>
           <button className="ghost icon-only" onClick={() => setFocus(null)} title="Clear (Esc)" aria-label="Clear"><Icon name="close" size={14} /></button>
         </div>}
-        {mode === 'system' && <SystemView key={store.current} doc={doc} report={engine.report} engine={engine} focus={focus} setFocus={setFocus} live={store.live} checkpoint={store.checkpoint}
+        {mode === 'system' && <SystemView key={store.current} id={store.current} keys={systemKeys} doc={doc} report={engine.report} engine={engine} focus={focus} setFocus={setFocus} live={store.live} checkpoint={store.checkpoint}
           commit={store.commit} harness={() => { setSel(null); setMode('harness'); showFocus() }} manufacture={() => setShowRows(n => n + 1)} />}
         <Kept store={store} />
         {toast && <div className="toast" role="status">{toast}</div>}
@@ -1013,7 +1013,7 @@ export function App() {
       <Bottom doc={doc} report={engine.report} setSel={setSel} engine={engine} stale={engine.stale} commit={store.commit}
               focus={focus} show={showRows} clearFocus={() => setFocus(null)}
               light={(label, key, wires, mates = []) => { setSel(null); setFocus({ label, keys: [key], wires, ...(mates.length ? { mates } : {}) }); setMode('harness'); showFocus(wires, mates) }} />
-      <div className="status">
+      {mode !== 'system' && <div className="status">
         {!blank && <span className="hintline">{hint}</span>}
         <div className="zoom" role="group" aria-label="Zoom">
           <button className={`ghost${preview ? ' on' : ''}`} aria-pressed={!!preview} disabled={!canScale}
@@ -1025,7 +1025,7 @@ export function App() {
           <button className="ghost icon-only" onClick={() => zoomTo(view.k * 1.25)} title="Zoom in (Ctrl +)" aria-label="Zoom in"><Icon name="plus" size={16} /></button>
           <button className="ghost icon-only" onClick={() => fit()} title="Show everything (F)" aria-label="Show everything"><Icon name="fit" size={16} /></button>
         </div>
-      </div>
+      </div>}
 
       {menu && (
         <div className="popup context" role="menu" onPointerDown={e => e.stopPropagation()}

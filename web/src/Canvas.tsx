@@ -7,6 +7,7 @@ import {
 } from './doc'
 import { LANE, crossings, distances, joinRuns, offsetPath, sleeveHits, stretch, upperParts } from './routing'
 import { type Lanes, laneOrder } from './lanes'
+import { useSame } from './keep'
 import { endSel, joinEnd, looseEnd, loosePos, looseWire, looseWords, placeOf } from './loose'
 
 export interface View { tx: number; ty: number; k: number }
@@ -70,7 +71,16 @@ function hit(el: Element | null): Target {
 }
 
 const curveD = (c: Curve) => `M${c[0]} C${c[1]} ${c[2]} ${c[3]}`
-const polyD = (pts: Pos[]) => 'M' + pts.map(p => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(' L')
+const polyD = (pts: Pos[]) => {
+  let d = written.get(pts)
+  if (d == null) written.set(pts, d = 'M' + pts.map(p => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(' L'))
+  return d
+}
+// Writing lines out is most of the work of drawing them, so the text is kept with the line, and a wire
+// laid anew keeps the line it had if it is the same.
+const written = new WeakMap<Pos[], string>()
+const again = (was: Pos[] | undefined, pts: Pos[]) =>
+  was?.length === pts.length && was.every((p, i) => p[0] === pts[i][0] && p[1] === pts[i][1]) ? was : pts
 
 /** A wire's free run between a pin and the bundle: it leaves and arrives travelling along `dir`. */
 function fan(from: Pos, to: Pos, dir: Pos, n = 12): Pos[] {
@@ -86,6 +96,11 @@ export function Canvas({ unscaled, doc, report, loading, sel, setSel, multi, set
   const [drag, setDrag] = useState<Drag | null>(null)
   const preview = useRef<SVGPathElement>(null)
   const pending = useRef<Doc | null>(null)
+  // The lines follow from these parts of the design and of the report only. A new name, length or note
+  // leaves them all as they are, and so does a report that says the same of them.
+  const runs = JSON.stringify(doc.topology.segments.map(({ length_mm: _, ...s }) => s))
+  const shape = useMemo(() => doc, [doc.connectors, doc.styles, doc.wires, doc.cables, doc.splices, doc.mates, doc.loose_ends, doc.topology.nodes, runs])
+  const load = report?.segment_load, routes = report?.routes, plan = useMemo(() => report, [!report, load, routes])
 
   const world = (e: { clientX: number; clientY: number }): Pos => {
     const r = svg.current!.getBoundingClientRect()
@@ -111,7 +126,7 @@ export function Canvas({ unscaled, doc, report, loading, sel, setSel, multi, set
       ? Object.entries(m.pins).map(([p, q]) => [`${m.from}.${p}`, `${m.to}.${q}`]).map(([p, q]) => [pinWorld(doc, p), pinWorld(doc, q), `${pinKey(doc, p)}=${pinKey(doc, q)}`])
       : [[middle(a), middle(b), '']]
     return pairs.flatMap(([p, q, id], j) => p && q ? [{ key: `${i}:${j}`, id, mate: `${m.from}-${m.to}`, d: `M${p[0]},${p[1]} L${q[0]},${q[1]}`, whole: !m.pins }] : [])
-  }), [doc])
+  }), [shape])
 
   // Everything electrically or physically tied to the selection lights up.
   const hot = useMemo(() => {
@@ -142,7 +157,7 @@ export function Canvas({ unscaled, doc, report, loading, sel, setSel, multi, set
     return { pins, segs, wires, met }
   }, [sel, focus, mates, doc.wires, wiresAt, report])
 
-  const bodies = useMemo(() => housings(doc), [doc])
+  const bodies = housings(doc)
   /** The folded runs: their two legs, and which way the cable turns at the fold. */
   const folds = useMemo(() => {
     return new Map(doc.topology.segments.flatMap(s => {
@@ -174,17 +189,17 @@ export function Canvas({ unscaled, doc, report, loading, sel, setSel, multi, set
       const clip = `M${at[0] - 1e5},${at[1] - 1e5} h2e5 v2e5 h-2e5 Z M${cut.map(q => q.join(',')).join(' L')} Z`
       return [[s.id, { ...f, at, n1, n2, c, cn, half, a, b, apex, clip, phi, roll }] as const]
     }))
-  }, [doc, report, bodies])
-  const curves = useMemo(() => new Map(doc.topology.segments.map(s => {
+  }, [shape, load, bodies])
+  const curves = useSame(useMemo(() => new Map(doc.topology.segments.map(s => {
     const legs = folds.get(s.id)?.legs
     return [s.id, legs ? [...legs[0], ...legs[1].slice(1)] : segPath(doc, s, report?.segment_load[s.id]?.length, bodies)] as const
-  })), [doc, report, folds, bodies])
+  })), [shape, load, folds, bodies]))
   // the whole width of the bundle, not only its centre line: an outer wire can clip a corner the middle clears
   const blocked = useMemo(() => new Set([...curves].filter(([id, path]) =>
     path && sleeveHits(path, Math.max(0, ((report?.segment_load[id]?.length ?? 0) - 1) * LANE / 2), bodies)
-  ).map(([id]) => id)), [curves, bodies, report])
+  ).map(([id]) => id)), [curves, bodies, load])
   const lengths = useMemo(() => new Map([...curves].map(([sid, path]) => [sid, path && distances(path)])), [curves])
-  const lanes = useMemo(() => (report ? laneOrder(doc, report, curves) : new Map<string, Lanes>()), [doc, report, curves])
+  const lanes = useMemo(() => (plan ? laneOrder(shape, plan, curves) : new Map<string, Lanes>()), [shape, plan, curves])
 
   /** How a wire leaves each pin. A pin with another row of pins in front of it (towards where the
    *  wires go) cannot run straight out, over the pin in front: it steps half a pitch aside and passes
@@ -206,7 +221,7 @@ export function Canvas({ unscaled, doc, report, loading, sel, setSel, multi, set
       }
     }
     return { out, radius }
-  }, [doc])
+  }, [shape])
   const leave = (key: string, from: Pos): Pos[] => ways.out.get(key) ?? [from]
 
   /** A wire with no colour of its own: the cores of one cable share a tint, so a pair reads as a pair. */
@@ -239,10 +254,11 @@ export function Canvas({ unscaled, doc, report, loading, sel, setSel, multi, set
 
   // Each wire as one continuous line: out of its pin, into the bundle, along every segment of its
   // route in its own lane, and out to the pin (or splice, or loose end) at the far end.
+  const lines = useRef(new Map<string, Pos[]>())
   const wirePaths = useMemo(() => {
     if (!report && loading) return []
     const segs = new Map(doc.topology.segments.map(s => [s.id, s]))
-    const conn = (end: string) => doc.connectors.find(c => c.id === pinConnector(end))
+    const byId = new Map(doc.connectors.map(c => [c.id, c])), conn = (end: string) => byId.get(pinConnector(end) ?? '')
     const nodeOf = (end: string) => placeOf(doc, end)
     const out: { w: Wire; d: string; bar?: boolean; preview?: boolean; fades?: [Pos, Pos][]; pts?: Pos[] }[] = []
     for (const w of doc.wires) {
@@ -325,18 +341,22 @@ export function Canvas({ unscaled, doc, report, loading, sel, setSel, multi, set
       // a wire is not drawn where it lies under a folded cable
       const whole = [...head, ...run, ...tail]
       const gaps = cuts.map(([p, q]) => [whole.indexOf(p), whole.indexOf(q)].sort((x, y) => x - y)).filter(([i, j]) => i >= 0 && j === i + 1).map(g => g[0]).sort((x, y) => x - y)
-      out.push({ w, d: [...gaps, whole.length - 1].map((end, k) => polyD(whole.slice(k ? gaps[k - 1] + 1 : 0, end + 1))).join(' '), fades: fades.length ? fades : undefined, pts: whole })
+      out.push({ w, d: [...gaps, whole.length - 1].map((end, k) => {
+        const key = `${w.id}/${k}`, line = again(lines.current.get(key), whole.slice(k ? gaps[k - 1] + 1 : 0, end + 1))
+        lines.current.set(key, line)
+        return polyD(line)
+      }).join(' '), fades: fades.length ? fades : undefined, pts: whole })
     }
     return out
-  }, [doc, report, curves, lanes, ways, lengths, loading, folds])
+  }, [shape, plan, curves, lanes, ways, lengths, loading, folds])
 
   // Where one run lies over another (or over itself): the upper run's stretch there, and its wires'
   // lines along it, drawn again on top of everything so the eye reads which is above.
+  const crossed = useMemo(() => crossings([...curves].filter((e): e is [string, Pos[]] => !!e[1] && !!load?.[e[0]]?.length)), [curves, load])
   const bridges = useMemo(() => {
     if (!report) return []
     const load = (sid: string) => report.segment_load[sid] ?? []
-    const paths = [...curves].filter((e): e is [string, Pos[]] => !!e[1] && load(e[0]).length > 0)
-    return crossings(paths).map((c, i) => {
+    return crossed.map((c, i) => {
       const halfO = (load(c.over).length - 1) * LANE / 2, halfU = (load(c.under).length - 1) * LANE / 2
       const path = curves.get(c.over)!, reach = Math.min(110, (halfU + LANE + 12) / c.sin)
       const band = stretch(path, lengths.get(c.over)!, c.along - reach, c.along + reach)
@@ -346,7 +366,7 @@ export function Canvas({ unscaled, doc, report, loading, sel, setSel, multi, set
       })
       return { key: `${c.over}-${c.under}-${i}`, d: polyD(band), width: 2 * halfO + LANE + 13, wires }
     })
-  }, [report, curves, lengths, wirePaths])
+  }, [plan, crossed, curves, lengths, wirePaths])
 
   // Where each label sits on the canvas: a point on its run, and the direction across the run there.
   const labelMarks = useMemo(() => {
@@ -640,7 +660,7 @@ export function Canvas({ unscaled, doc, report, loading, sel, setSel, multi, set
   // lists every pin when the entire viewport is occupied by the drawing.
   const tablePositions = useMemo(() => {
     const placed = new Map<string, Pos>()
-    const occupied = housings(doc)
+    const occupied = [...housings(doc)]
     const w = svg.current?.clientWidth ?? 0, h = svg.current?.clientHeight ?? 0
     for (const c of doc.connectors) {
       const current = is('connector', c.id) || (sel?.kind === 'pin' && pinConnector(sel.id) === c.id)

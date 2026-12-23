@@ -749,8 +749,10 @@ tests and everything made are the harness's alone. Only the electrical rules go 
 
 `system_view` is where the editor's System view draws each board and each connector that mates no
 board, in its own units. It is layout, like a connector's `pos`: moving a box changes nothing else, and
-a design without it is drawn in a default arrangement. A split keeps with each project the places of
-its own boards and connectors; a WireViz copy leaves it out.
+a design without it is drawn in a default arrangement. With several system networks the view frames
+the boxes of each, and closes a network to one box; which are closed is not kept, and the boxes of a
+closed one get no place here. A split keeps with each project the places of its own boards and
+connectors; a WireViz copy leaves it out.
 
 ```yaml
 system_view:

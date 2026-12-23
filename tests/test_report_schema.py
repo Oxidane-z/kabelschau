@@ -31,8 +31,7 @@ SCHEMA = json.loads((ROOT / "src" / "kabelschau" / "report.schema.json").read_te
 
 # What the schema describes and no design here brings out, each with the reason. One that a report has after all is
 # no fault, so these may stand here before the engine gives them and after.
-SOON = "the engine is about to give it, with the grouping of problems by their cause"
-RARE = {"Issue.cause": SOON, "Issue.needs": SOON, "Issue.blocks": SOON, "Need.kind": SOON, "Need.id": SOON, "Need.field": SOON}
+RARE: dict = {}
 
 
 # ---- as much of JSON Schema as the schema uses ---------------------------------------------------------------
@@ -270,9 +269,9 @@ def test_a_value_of_another_kind_is_found(reports):
 
 
 def test_a_problem_may_say_its_cause_and_what_it_needs(reports):
-    """What the engine is about to give of a problem: described, and not asked for before it is there."""
-    issue = {"level": "warning", "code": "no-size", "where": "W1", "message": "W1 has no size."}
-    more = {"cause": "wire-size:W1", "needs": [{"kind": "wire", "id": "W1", "field": "awg"}], "blocks": True}
+    """Whether it blocks is always said; the other two only where something is missing."""
+    issue = {"level": "warning", "code": "no-size", "where": "W1", "message": "W1 has no size.", "blocks": True}
+    more = {"cause": "wire-size:W1", "needs": [{"kind": "wire", "id": "W1", "field": "awg"}]}
     for i in (issue, dict(issue, **more)):
         assert problems({"$ref": "#/$defs/Issue"}, i, SCHEMA["$defs"]) == []
     assert problems({"$ref": "#/$defs/Issue"}, dict(issue, needs=[{"kind": "wire"}]), SCHEMA["$defs"]) == ["needs[0] has no id", "needs[0] has no field"]

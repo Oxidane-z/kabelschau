@@ -127,7 +127,7 @@ test('the engine checks the demo and lists what to buy', async ({ page }) => {
 test('MOVE-IIIa opens whole from the File menu and splits into its seven networks', async ({ page }) => {
   test.slow()      // the first load fetches Pyodide
   await page.goto('/')
-  await page.getByRole('button', { name: 'File' }).click()
+  await page.getByRole('button', { name: 'File', exact: true }).click()      // the first page has "Open a file"
   await page.getByRole('menuitem', { name: /Load MOVE-IIIa/ }).click()
   await expect(connectors(page)).toHaveCount(99)
   await expect(page.getByLabel('Design name')).toHaveValue('MOVE-IIIa')

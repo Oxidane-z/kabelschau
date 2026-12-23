@@ -6,7 +6,7 @@ import { expect, test } from '@playwright/test'
 test('MOVE-IIIa whole: the formboard and the True-length view draw K27 at its 85 mm', async ({ page }) => {
   test.setTimeout(150_000)      // the first load fetches Pyodide, and the board of 54 runs is found by trial
   await page.goto('/')
-  await page.getByRole('button', { name: 'File' }).click()
+  await page.getByRole('button', { name: 'File', exact: true }).click()      // the first page has "Open a file"
   await page.getByRole('menuitem', { name: /Load MOVE-IIIa/ }).click()
   await expect(page.locator('.engine')).toHaveText('Checked', { timeout: 80_000 })
   await page.getByRole('button', { name: 'Export' }).click()

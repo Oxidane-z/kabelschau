@@ -376,8 +376,10 @@ Networks with no project are left out.
 
 A design that records the boards its connectors mate is written `kabelschau: 3`: format 2 with two
 more sections. Everything else is as above. A design without them is still written as format 2, so
-an older Kabelschau opens it; a format 3 file it refuses (an unknown version) rather than opening it
-without its boards. Format 2 stays readable.
+an older Kabelschau opens it. A version that does not know a format refuses the file rather than opening it
+without its boards, with one exception: **0.2.0 does not refuse it.** Its editor opens the file without the sections
+it does not know and saves it without them, and its command line only warns. Do not open a file of format 3 or
+later in 0.2.0. Format 2 stays readable.
 
 ```yaml
 kabelschau: 3
@@ -842,7 +844,7 @@ resistor, a level shifter, a regulator) is not known.
 A design is written `kabelschau: 4` when it says something an older Kabelschau would read past
 without a word, losing what it means: today, the ends of a cable's shield, the names a style gives
 its pins, and connectors mated with no wire (`mates`). Everything else is as in format 3. A design without them is still written as format 2 or 3,
-so an older Kabelschau opens it; a format 4 file it refuses (an unknown version). Formats 2 and 3 stay
+so an older Kabelschau opens it; a format 4 file it refuses (an unknown version; 0.2.0 does not, see format 3). Formats 2 and 3 stay
 readable, and a file opened in one of them is saved in it again unless something of format 4 is
 added. A file that has either under an older number opens with the warning `format-version`, and is
 saved as 4. `confirmations`, `review`, `parent`, `system_view` and a board connector's `dnp` do not make a design format

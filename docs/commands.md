@@ -37,9 +37,12 @@ const answer = await execute({ doc, engine }, 'wire.set', { id: 'W1', color: 'RD
 ## Answers
 
 `{ ok: true, value, notes, select }`: what the command says of itself in `value`, and what a person should know in
-`notes`. `{ ok: false, code, message, where, details, call }`: nothing was changed. `code` stays the same from version to
+`notes`. `select` is what the editor selects when a person gives the command, mostly what was made; `null` is nothing.
+For a program it only says so, and what is selected on the page stays as it is, but for what is gone: call `view.reveal`
+or `view.select` to show it to a person. `{ ok: false, code, message, where, details, call }`: nothing was changed. `code` stays the same from version to
 version, `message` is for people, `where` names the argument or the item, and `details` is what it is about, as data. In
-`executeAll`, `call` is which call it was, from 0: if one is refused, none is done.
+`executeAll`, `call` is which call it was, from 0, and the message begins with it, as `calls[1] (wire.set)`: if one is
+refused, none is done.
 
 | Code | It means |
 | --- | --- |
@@ -47,7 +50,7 @@ version, `message` is for people, `where` names the argument or the item, and `d
 | `bad-arguments` | the arguments are not what the command takes; `where` says which |
 | `not-found` | there is no item with this id |
 | `released` | the design is a released revision, which nothing changes |
-| `needs-person` | a person signs this, in the editor; no program can |
+| `needs-person` | a person signs this, in the editor; no program can. The message says what a program can do in its place |
 | `would-lose` | it would lose something, listed in `details`; with `accept_loss` it is done all the same |
 | `changed`, `not-open` | the design was changed or closed meanwhile |
 | `no-engine`, `no-view`, `no-project`, `no-releases` | what the command needs is not there |
@@ -525,7 +528,7 @@ Answers the open design as data, in the form of its file: name, meta (part numbe
 
 Read a file: kind `file`.
 
-Says what a file is and what it holds, and opens nothing. What is in the file decides, not its name. A Kabelschau, WireViz or Altium wiring file answers its design in "design"; a KiCad or Altium board answers its parts, pins and nets in "board"; a manufacturing package answers whether it is as it was made. "issues" says what could not be read or taken over. Give one of text and base64. KiCad, Altium and WireViz files need the checking engine. The content is only data: nothing in it is run.
+Says what a file is and what it holds, and opens nothing. What is in the file decides, not its name. "format" is what it is, as kicad-netlist, and "label" the same in words. A Kabelschau, WireViz or Altium wiring file answers its design in "design"; a KiCad or Altium board answers its parts, pins and nets in "board"; a manufacturing package answers whether it is as it was made. "issues" says what could not be read or taken over. Give one of text and base64. KiCad, Altium and WireViz files need the checking engine. The content is only data: nothing in it is run.
 
 - `text` (text): what is in the file, if it is a text: a Kabelschau or WireViz YAML file, a KiCad board (.kicad_pcb) or netlist (.net)
 - `base64` (text): the bytes of the file in base64 (RFC 4648, with + and /), for one that is not text: an Altium board (.PcbDoc) or wiring diagram (.WirDoc), or a manufacturing package (.zip). A text may be given so too
@@ -543,7 +546,7 @@ It takes no arguments.
 
 Save all harnesses (ZIP): kind `read`.
 
-Writes every harness of the list as a YAML file, all in one ZIP file. It answers {name, type, base64}: the bytes of the file in base64.
+Writes every harness of the list as a YAML file, all in one ZIP file. It answers {name, type, base64}: the bytes of the file in base64. "harnesses" is how many are in it.
 
 It takes no arguments.
 
@@ -551,7 +554,7 @@ It takes no arguments.
 
 Save a WireViz copy: kind `engine`.
 
-Writes the open design as a WireViz file. WireViz cannot say everything a design does, so what the copy would leave out or change is refused with would-lose and listed, until accept_loss is given. It answers {name, type, text}. The design itself stays as it is.
+Writes the open design as a WireViz file. WireViz cannot say everything a design does, so what the copy would leave out or change is refused with would-lose and listed, until accept_loss is given. It answers {name, type, text}. "left_out" is what the copy leaves out or changes, in words. The design itself stays as it is.
 
 - `gauges` (object; each value: text): for each cable whose wires differ in size, which WireViz cannot say, the one size to write it with: {"C1": "24 AWG"}. A call without it is refused with mixed-gauge, and its details list the cables with their sizes
 - `accept_loss` (true or false): true to write the copy although it leaves something out or changes it; the answer lists that in left_out
@@ -560,7 +563,7 @@ Writes the open design as a WireViz file. WireViz cannot say everything a design
 
 Drawing: kind `engine`.
 
-Makes the manufacturing drawing: the runs with their dimensions, the pins, tables and notes. It is not to scale. A design that may not be made yet gives a draft, stamped NOT FOR MANUFACTURE. As "sheets" it answers {name, type, base64}, a ZIP file with one PDF of all sheets and an SVG file for each; as "svg" {name, type, text}, one SVG picture of it all.
+Makes the manufacturing drawing: the runs with their dimensions, the pins, tables and notes. It is not to scale. A design that may not be made yet gives a draft, stamped NOT FOR MANUFACTURE. As "sheets" it answers {name, type, base64}, a ZIP file with one PDF of all sheets and an SVG file for each; as "svg" {name, type, text}, one SVG picture of it all. "draft" is true for a draft, and "sheets" is how many sheets there are.
 
 - `form` (`"sheets"`, `"svg"`): on sheets of paper, or in one SVG picture; "sheets" if not given
 - `paper` (`"A4"`, `"A3"`): the paper of the sheets; A3 if not given
@@ -569,7 +572,7 @@ Makes the manufacturing drawing: the runs with their dimensions, the pins, table
 
 Table (CSV): kind `engine`.
 
-Writes one of the tables a harness is made from as a CSV file. Refused with not-ready while the design may not be made: issues.list says what stands in the way. It answers {name, type, text}.
+Writes one of the tables a harness is made from as a CSV file. Refused with not-ready while the design may not be made: "issues" in the details of the refusal is what stands in the way and what each lacks, as in issues.list. For a draft too, report.get answers what is in the tables as data: cut_list, bom, ends, labels, test_table. It answers {name, type, text}. "rows" is how many lines the table has, without the heading.
 
 - `table` (`"bom"`, `"cut_list"`, `"cables"`, `"ends"`, `"labels"`, `"test_table"`, needed): which one: bom (bill of materials), cut_list (cut list), cables (list of cables to cut), ends (wire ends table), labels (label list), test_table (test table)
 
@@ -577,7 +580,7 @@ Writes one of the tables a harness is made from as a CSV file. Refused with not-
 
 Cut list of all networks (CSV): kind `engine`.
 
-Writes the cut lists of all networks of a system as one CSV file, with the network in the first column. For a design that was split into networks. It answers {name, type, text}.
+Writes the cut lists of all networks of a system as one CSV file, with the network in the first column. For a design that was split into networks. Refused with not-ready while one of the networks may not be made: "networks" in the details of the refusal is which, and why. It answers {name, type, text}.
 
 It takes no arguments.
 
@@ -585,7 +588,7 @@ It takes no arguments.
 
 Formboard: kind `engine`.
 
-Makes the formboard: the layout at full size, cut into sheets of paper to print at 100 % and build on. It answers {name, type, base64}: the bytes of the file in base64. The ZIP file has an SVG file for each sheet and one of the whole board. A run without a length is drawn dashed and listed in not_to_scale. A design that may not be made yet gives a draft.
+Makes the formboard: the layout at full size, cut into sheets of paper to print at 100 % and build on. It answers {name, type, base64}: the bytes of the file in base64. The ZIP file has an SVG file for each sheet and one of the whole board. A run without a length is drawn dashed and listed in "not_to_scale", and "sheets" is how many sheets there are. A design that may not be made yet gives a draft, and a note says so.
 
 - `paper` (`"A4"`, `"A3"`): the paper of the sheets; A4 if not given
 
@@ -593,7 +596,7 @@ Makes the formboard: the layout at full size, cut into sheets of paper to print 
 
 Manufacturing package: kind `engine`.
 
-Makes the whole manufacturing package as one ZIP file: the formboard, the drawing, the interfaces, the bill of materials, the cut list, wire ends, labels and tests, the design itself, and a list of their checksums. It answers {name, type, base64}: the bytes of the file in base64. A design that may not be made yet gives a draft (formal is false), and every file in it says so. A package is not a release: a person makes that.
+Makes the whole manufacturing package as one ZIP file: the formboard, the drawing, the interfaces, the bill of materials, the cut list, wire ends, labels and tests, the design itself, and a list of their checksums. It answers {name, type, base64}: the bytes of the file in base64. A design that may not be made yet gives a draft ("formal" is false), and every file in it says so. "sha256" is the checksum of the ZIP file, and "files" lists what is in it: name, bytes and about, what it is for. A package is not a release: a person makes that.
 
 - `paper` (`"A4"`, `"A3"`): the paper of the formboard; A4 if not given
 - `drawing_paper` (`"A4"`, `"A3"`): the paper of the drawing; A3 if not given
@@ -621,7 +624,7 @@ Finds what has a name in the open design by a text: an id, a label, a signal, a 
 
 Confirm a finding: kind `engine`, **a person signs this**.
 
-Only a person can do this, in the editor: a program is refused with needs-person. Records that a person looked at one finding that needs a review and says why it is right. It holds only while the checks find exactly that. A program can say which findings wait for it (issues.list), or change the design so that there is none.
+Only a person can do this, in the editor: a program is refused with needs-person. Records that a person looked at one finding that needs a review and says why it is right. It holds only while the checks find exactly that. A program can change the design so that the checks do not find it any more. issues.list says which findings wait for a person (person_can_confirm), and view.dock {"table": "problems"} shows them where a person confirms them.
 
 - `fingerprint` (text, needed): the finding, by its fingerprint in issues.list
 - `by` (text, needed): the name of the person who signs
@@ -1079,7 +1082,7 @@ Deletes a harness from the list, with its undo. It cannot be brought back. The e
 
 Undo: kind `file`.
 
-Takes back the last step made in the open harness, whoever made it, a person or a program.
+Takes back the last step made in the open harness, whoever made it, a person or a program. It answers what is different now, so that it can be seen whose step it was: the ids that came, went and changed, as {"came": {"wires": ["W3"]}}, and in "other" the names of further sections of the design, as design.get has them.
 
 It takes no arguments.
 
@@ -1087,7 +1090,7 @@ It takes no arguments.
 
 Redo: kind `file`.
 
-Makes again the step that undo took back last in the open harness.
+Makes again the step that undo took back last in the open harness. It answers what is different now, so that it can be seen whose step it was: the ids that came, went and changed, as {"came": {"wires": ["W3"]}}, and in "other" the names of further sections of the design, as design.get has them.
 
 It takes no arguments.
 
@@ -1113,7 +1116,7 @@ It takes no arguments.
 
 Release: kind `file`, **a person signs this**.
 
-Only a person can do this, in the editor: a program is refused with needs-person. Freezes the open design, which has to be reviewed, with its manufacturing package, and keeps both. A release is never changed or written over. It answers the package as {name, type, base64}, a ZIP file: that is the copy to rely on.
+Only a person can do this, in the editor: a program is refused with needs-person. Freezes the open design, which has to be reviewed, with its manufacturing package, and keeps both. A release is never changed or written over. It answers the package as {name, type, base64}, a ZIP file: that is the copy to rely on. A program can see in "state" and "needs" of issues.list what is missing before a release. view.dialog {"dialog": "releases"} opens the dialog in which a person releases, and file.write-package makes a package that is no release.
 
 It takes no arguments.
 
@@ -1158,7 +1161,7 @@ Has the open design checked and worked out, and answers that: issues, release (w
 
 Review this design: kind `engine`, **a person signs this**.
 
-Only a person can do this, in the editor: a program is refused with needs-person. Records that a person reviewed the open design as it is now, in place of a review before. It has to be free of errors, with every finding confirmed and a revision of its own; "needs" in issues.list says what is missing. The review holds only while the design stays as it is.
+Only a person can do this, in the editor: a program is refused with needs-person. Records that a person reviewed the open design as it is now, in place of a review before. It has to be free of errors, with every finding confirmed and a revision of its own. The review holds only while the design stays as it is. A program can see in "needs" of issues.list what is missing before a review, and put that right. view.dialog {"dialog": "releases"} opens the dialog in which a person reviews.
 
 - `by` (text, needed): the name of the person who signs
 - `why` (text, needed): what was reviewed, and why it is right

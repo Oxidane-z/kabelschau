@@ -7,6 +7,7 @@ import { packComponents } from '../model/layout'
 import { type Project, addDoc, commitDoc, duplicateDoc, isBlank, moveDoc, redoDoc, removeDoc, renameDoc, selectDoc, undoDoc } from '../project'
 import { bare, noEngine } from './bridge'
 import { args } from './check'
+import { type Changes, changesOf } from './done'
 import { CONTENT, type Content, type Read, readContent, readDesign } from './content'
 import { notFound, refuse } from './refuse'
 import type { Command, Context, None, Read as Reading, Refusal, Result, Schema } from './types'
@@ -128,14 +129,16 @@ const remove: Command<{ id: string; accept_loss?: boolean }, Opened> = {
   },
 }
 
-const step = (which: 'undo' | 'redo', f: (p: Project) => Project): Command<None, Opened> => ({
+const step = (which: 'undo' | 'redo', f: (p: Project) => Project): Command<None, Opened & Changes> => ({
   id: `project.${which}`, title: which === 'undo' ? 'Undo' : 'Redo', kind: 'file',
-  args: args(which === 'undo' ? 'Takes back the last step made in the open harness, whoever made it, a person or a program.' : 'Makes again the step that undo took back last in the open harness.', {}),
+  args: args((which === 'undo' ? 'Takes back the last step made in the open harness, whoever made it, a person or a program.' : 'Makes again the step that undo took back last in the open harness.')
+    + ' It answers what is different now, so that it can be seen whose step it was: the ids that came, went and changed, as {"came": {"wires": ["W3"]}}, and in "other" the names of further sections of the design, as design.get has them.', {}),
   run: ctx => {
     if (ctx.released !== undefined) return refuse('released', `Revision ${ctx.released} is released and cannot be changed. Make a new revision of it.`)
     const p = ctx.project?.now(), h = p?.hists[p.current]
     if (h && !(which === 'undo' ? h.past : h.future).length) return refuse(`nothing-to-${which}`, `There is nothing to ${which} in "${h.doc.name}".`)
-    return change(ctx, undefined, f)
+    const r = change(ctx, undefined, f)
+    return r.ok && h ? { ...r, value: { ...r.value!, ...changesOf(h.doc, ctx.project!.now().hists[p.current].doc) } } : r
   },
 })
 

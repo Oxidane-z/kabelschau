@@ -1,6 +1,7 @@
 import { KINDS, isThere, matedPairs } from '../model/there'
-import type { Sel } from '../model/types'
+import type { Doc, Sel } from '../model/types'
 import { itemOf, placeOf } from '../needs'
+import { has, noPlace } from './done'
 import { notFound, refuse } from './refuse'
 import type { ArgSchema, Command, None, RevealHow, Schema, Viewer } from './types'
 
@@ -157,15 +158,20 @@ const look = moves<{ look: Screen['look'] }>('view.look', 'Light or dark look',
   args('The colours of the page.', { look: oneOf(['light', 'dark'], 'which') }, ['look']),
   ({ view }, a) => does(view!.look(a.look)))
 
+/** What to do with an id that is not among those view.select takes there. */
+const elsewhere = (doc: Doc, id: string): string => has(doc, 'wire', id) ? ` ${id} is a wire: give it under "wires".` : !noPlace(doc, id) ? ` ${id} is a ${has(doc, 'node', id) ? 'node' : 'connector'}: give it under "ids".`
+  : (Object.entries({ segment: 'run', splice: 'splice', loose: 'loose end', pin: 'pin' }) as [keyof typeof KINDS, string][]).filter(([kind]) => isThere(doc, { kind, id })).map(([, name]) => ` ${id} is a ${name}: view.reveal goes to it.`)[0] ?? ''
+const lost = (doc: Doc, what: string, id: string) => { const r = notFound(what, id); return { ...r, message: r.message + elsewhere(doc, id) } }
+
 const select = moves<{ ids?: string[]; wires?: string[]; all?: boolean }>('view.select', 'Select',
   args('Selects connectors and nodes together, to be moved, lined up, copied or deleted, or wires, to be given a gauge or a colour at once. The view stays as it is: view.reveal goes to one item, of any kind.', {
     ids: ids('connectors and nodes, as J1 and B1; none to select nothing'), wires: ids('wires, as W1, with those or by themselves; wires.find lists them by what they have in common'),
     all: { type: 'boolean', description: 'true for all connectors and nodes' } }),
   ({ doc, view }, a) => {
     if ((a.ids === undefined && a.wires === undefined) === !a.all) return refuse('bad-arguments', 'Give ids, wires or both, or all.', 'ids')
-    const there = [...doc.connectors, ...doc.topology.nodes].map(x => x.id), gone = a.ids?.find(id => !there.includes(id)), lost = a.wires?.find(id => !doc.wires.some(w => w.id === id))
-    if (gone !== undefined) return notFound('connector or node', gone)
-    if (lost !== undefined) return notFound('wire', lost)
+    const there = [...doc.connectors, ...doc.topology.nodes].map(x => x.id), gone = a.ids?.find(id => !there.includes(id)), none = a.wires?.find(id => !has(doc, 'wire', id))
+    if (gone !== undefined) return lost(doc, 'connector or node', gone)
+    if (none !== undefined) return lost(doc, 'wire', none)
     if (a.wires) return does(view!.select([...new Set(a.ids ?? [])], [...new Set(a.wires)]))
     return does(view!.select(a.ids ? [...new Set(a.ids)] : there))
   })

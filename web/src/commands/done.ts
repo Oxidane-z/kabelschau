@@ -1,6 +1,7 @@
 import { retire } from '../ids'
 import type { Doc, Sel } from '../model/types'
 import { cavityNames, pinConnector, pinKey, pinName, pinsOf } from '../model/geometry'
+import { asFile } from '../model/normalize'
 import { listed } from '../model/rewire'
 import { notFound, refuse } from './refuse'
 import type { Refusal, Result } from './types'
@@ -58,16 +59,34 @@ export function endsOf(doc: Doc, ends: string[]): { ok: true; ends: string[] } |
 
 /** What a design has that another does not, by the section of the file it is in. */
 export type Gone = Partial<Record<'connectors' | 'nodes' | 'segments' | 'splices' | 'loose_ends' | 'wires' | 'cables' | 'labels' | 'loads' | 'finished_cables' | 'mates' | 'boards', string[]>>
-const SECTION: Partial<Record<What, keyof Gone>> = { connector: 'connectors', node: 'nodes', segment: 'segments', splice: 'splices', 'loose end': 'loose_ends', wire: 'wires',
-  cable: 'cables', label: 'labels', load: 'loads', 'finished cable': 'finished_cables' }
-export function goneFrom(before: Doc, after: Doc): Gone {
-  const without = (was: string[], now: string[]) => { const here = new Set(now); return was.filter(x => !here.has(x)) }
-  const all: [string, string[]][] = (Object.entries(SECTION) as [What, keyof Gone][]).map(([what, key]) => {
-    const of = (d: Doc) => (LISTS[what](d) as { id: string }[]).map(x => x.id)
-    return [key, without(of(before), of(after))]
+const SECTION: Record<keyof Gone, (d: Doc) => [id: string, item: object][]> = (() => {
+  const by = (list: (d: Doc) => { id: string }[]) => (d: Doc) => list(d).map((x): [string, object] => [x.id, x])
+  return { connectors: by(LISTS.connector), nodes: by(LISTS.node), segments: by(LISTS.segment), splices: by(LISTS.splice), loose_ends: by(LISTS['loose end']), wires: by(LISTS.wire), cables: by(LISTS.cable),
+    labels: by(LISTS.label), loads: by(LISTS.load), finished_cables: by(LISTS['finished cable']), mates: d => (d.mates ?? []).map(m => [`${m.from}-${m.to}`, m]), boards: by(d => d.devices ?? []) }
+})()
+const bySection = (of: (key: keyof Gone) => string[]): Gone =>
+  Object.fromEntries((Object.keys(SECTION) as (keyof Gone)[]).map(key => [key, of(key)] as const).filter(([, list]) => list.length))
+export const goneFrom = (before: Doc, after: Doc): Gone => bySection(key => {
+  const here = new Set(SECTION[key](after).map(([id]) => id))
+  return SECTION[key](before).map(([id]) => id).filter(id => !here.has(id))
+})
+/** What a step made different: the ids that came, went and changed, by their section, and what else of the design
+ *  is another now, by its name in the file. What is not there did not happen. */
+export interface Changes { came?: Gone; went?: Gone; changed?: Gone; other?: string[] }
+export function changesOf(before: Doc, after: Doc): Changes {
+  const same = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b)
+  const changed = bySection(key => {
+    const was = new Map(SECTION[key](before))
+    return SECTION[key](after).filter(([id, item]) => was.has(id) && !same(was.get(id), item)).map(([id]) => id)
   })
-  const mates = (d: Doc) => (d.mates ?? []).map(m => `${m.from}-${m.to}`), boards = (d: Doc) => (d.devices ?? []).map(b => b.id)
-  return Object.fromEntries([...all, ['mates', without(mates(before), mates(after))], ['boards', without(boards(before), boards(after))]].filter(([, list]) => list.length)) as Gone
+  /** The file without what is said by id. */
+  const rest = (d: Doc): Record<string, unknown> => {
+    const { topology: { nodes: _n, segments: _s, ...topology }, devices: _d, ...file } = asFile(d) as Record<string, unknown> & { topology: Record<string, unknown> }
+    return { ...Object.fromEntries(Object.entries(file).filter(([k]) => !Object.hasOwn(SECTION, k))), topology }
+  }
+  const a = rest(before), b = rest(after), other = [...new Set([...Object.keys(a), ...Object.keys(b)])].filter(k => !same(a[k], b[k]))
+  const came = goneFrom(after, before), went = goneFrom(before, after), any = (x: Gone) => Object.keys(x).length > 0
+  return { ...(any(came) && { came }), ...(any(went) && { went }), ...(any(changed) && { changed }), ...(other.length && { other }) }
 }
 const NAMES: Record<keyof Gone, string> = { connectors: 'connector', nodes: 'node', segments: 'segment', splices: 'splice', loose_ends: 'loose end', wires: 'wire', cables: 'cable', labels: 'label',
   loads: 'load', finished_cables: 'finished cable', mates: 'mate', boards: 'board' }

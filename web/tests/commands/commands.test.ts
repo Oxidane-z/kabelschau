@@ -101,7 +101,7 @@ describe('several calls in one', () => {
   })
   it('are none of them done if one cannot be, and it says which', async () => {
     const r = await executeAll(ctx, [{ id: 'connector.rotate', args: { id: 'J1' } }, { id: 'wire.set', args: { id: 'W99', signal: 'A' } }])
-    expect(r).toMatchObject({ ok: false, code: 'not-found', where: 'W99', call: 1, message: expect.stringContaining('Call 2 (wire.set)') })
+    expect(r).toMatchObject({ ok: false, code: 'not-found', where: 'W99', call: 1, message: expect.stringMatching(/^calls\[1\] \(wire\.set\): /) })               // the number of `call`
     expect(r).not.toHaveProperty('doc')
     expect(await executeAll(ctx, 'wire.set' as never)).toMatchObject({ ok: false, code: 'bad-arguments' })
     expect(await executeAll(ctx, [null] as never)).toMatchObject({ ok: false, code: 'unknown-command', call: 0 })

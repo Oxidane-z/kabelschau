@@ -6,7 +6,7 @@ import { DIALOGS, PANELS, type Screen } from '../../src/commands/view'
 import { type Doc, normalize } from '../../src/doc'
 
 const doc = normalize({ kabelschau: 3, name: 'Two', connectors: [{ id: 'J1', pincount: 2, pos: [0, 0] }, { id: 'J2', pincount: 2, pos: [400, 0] }],
-  labels: [{ id: 'L1', text: 'a', where: 'S1' }], loose_ends: [{ id: 'LE1', at: 'B1' }],
+  labels: [{ id: 'L1', text: 'a', where: 'S1' }], loose_ends: [{ id: 'LE1', at: 'B1' }], splices: [{ id: 'SP1', at: 'B1' }],
   topology: { nodes: [{ id: 'B1', pos: [200, 0] }], segments: [{ id: 'S1', between: ['J1', 'B1'] }, { id: 'S2', between: ['B1', 'J2'] }] },
   wires: [{ id: 'W1', from: 'J1.1', to: 'J2.1', cable: 'C1' }], cables: [{ id: 'C1' }, { id: 'C2' }] } as Partial<Doc>)
 const SCREEN: Screen = { view: 'harness', selected: null, lit: null, zoom: 1, tool: 'select', look: 'light', shown: ['inspector'], dock: { table: 'problems', height: 295 }, dialog: 'none' }
@@ -104,6 +104,17 @@ describe('the view commands', () => {
     const r = await call(id, args, how)
     expect(r.answer).toMatchObject(answer)
     expect(r.told).toEqual([])
+  })
+  it.each([
+    ['a wire among the ids', { ids: ['W1'] }, 'There is no connector or node W1. W1 is a wire: give it under "wires".'],
+    ['a connector among the wires', { wires: ['J1'] }, 'There is no wire J1. J1 is a connector: give it under "ids".'],
+    ['a run', { ids: ['S1'] }, 'There is no connector or node S1. S1 is a run: view.reveal goes to it.'],
+    ['a splice', { ids: ['SP1'] }, 'There is no connector or node SP1. SP1 is a splice: view.reveal goes to it.'],
+    ['a loose end', { ids: ['LE1'] }, 'There is no connector or node LE1. LE1 is a loose end: view.reveal goes to it.'],
+    ['a pin', { ids: ['J1.1'] }, 'There is no connector or node J1.1. J1.1 is a pin: view.reveal goes to it.'],
+    ['what is nowhere', { ids: ['X9'] }, 'There is no connector or node X9.'],
+  ])('view.select says where %s goes', async (_, args, message) => {
+    expect((await call('view.select', args)).answer).toMatchObject({ code: 'not-found', message })
   })
   it.each([['issues', 'problems'], ['cut', 'cut-list'], ['bom', 'parts-list'], ['calc', 'calculations'], ['mfg', 'tests'], ['ends', 'ends'], ['labels', 'labels'], ['nets', 'nets'], ['build', 'build']])(
     'a table by the name it had, %s, is %s', async (was, is) => {

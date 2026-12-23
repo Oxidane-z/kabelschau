@@ -1,6 +1,6 @@
 // Files read and written by the commands: they answer what is in the file, and save nothing.
 import { beforeAll, describe, expect, it } from 'vitest'
-import { execute } from '../../src/commands'
+import { catalogue, execute } from '../../src/commands'
 import { bare } from '../../src/commands/bridge'
 import type { Context, Engine } from '../../src/commands/types'
 import { fromYaml, toYaml } from '../../src/files'
@@ -74,7 +74,16 @@ describe('a file written', () => {
     const cut = await run('file.write-table', { table: 'cut_list' }, ready)
     expect(cut.value).toMatchObject({ type: 'text/csv', rows: ready.wires.length })
     expect(cut.value.text.trimEnd().split('\n')).toHaveLength(ready.wires.length + 1)
-    expect(await run('file.write-table', { table: 'cut_list' }, draft)).toMatchObject({ code: 'not-ready' })
+    const no = await run('file.write-table', { table: 'cut_list' }, draft), found = (await run('issues.list', {}, draft)).value.issues
+    expect(no).toMatchObject({ code: 'not-ready', message: expect.stringContaining('issues.list') })
+    // what stands in the way, and nothing else, as the engine says it: with what each lacks
+    expect(no.details.issues.length).toBeGreaterThan(0)
+    expect(no.details.issues.map((i: { message: string }) => i.message)).toEqual(found.filter((i: { blocks: boolean }) => i.blocks).map((i: { message: string }) => i.message))
+    const colourless = { ...ready, wires: ready.wires.map((w, i) => { const { color: _, ...rest } = w; return i ? w : rest }) }, lacks = await run('file.write-table', { table: 'cut_list' }, colourless)
+    expect(lacks).toMatchObject({ code: 'not-ready', details: { issues: [{ code: 'incomplete-wire', where: ready.wires[0].id, message: expect.stringContaining('colour') }] } })
+    const { report } = (await run('report.get', { sections: ['cut_list', 'bom', 'ends', 'labels', 'test_table'] }, colourless)).value
+    expect(Object.keys(report).sort()).toEqual(['bom', 'cut_list', 'ends', 'labels', 'test_table'])                     // as the description says, for a draft too
+    expect(report.cut_list).toHaveLength(ready.wires.length)
     expect(await run('file.write-table', { table: 'none' }, ready)).toMatchObject({ code: 'bad-arguments', where: 'table' })
   })
   it('as a drawing is sheets in a ZIP file or one SVG, and a draft says so', async () => {
@@ -117,6 +126,18 @@ describe('a file written', () => {
     const broken = { ...ready, wires: ready.wires.map((w, i) => (i ? w : { ...w, from: 'NOPE.1' })) }
     expect(await write({ accept_loss: true }, broken)).toMatchObject({ code: 'has-errors' })
   })
+  it('is described with all that is answered', async () => {
+    const p = projectOf([['a', ready]]), one = { ...ready, assembly: { id: 's', name: 'S', network: 'N', networks: ['N'] } }
+    const fake: Engine = { task: async <T>(op: string, data: unknown) => (op === 'export-wireviz' ? { text: 'connectors: {}\n', complete: true, issues: [], mixed: [] } as T : engine.task<T>(op, data)) }
+    const calls: [string, object, Doc?][] = [['file.read', { text: toYaml(joints) }], ['file.read', { base64: base64('tests/fixtures/kicad/sensor.net') }], ['file.write-yaml', {}], ['file.write-all', {}], ['file.write-wireviz', { accept_loss: true }], ['file.write-drawing', {}],
+      ['file.write-drawing', { form: 'svg' }], ['file.write-table', { table: 'bom' }], ['file.write-assembly-cut-list', {}, one], ['file.write-formboard', {}], ['file.write-package', {}]]
+    expect(new Set(calls.map(([id]) => id))).toEqual(new Set(catalogue().map(c => c.id).filter(id => id.startsWith('file.'))))
+    for (const [id, args, doc = ready] of calls) {
+      const r = await run(id, args, doc, { engine: fake, project: { now: () => (doc === one ? projectOf([['a', one]]) : p), update: () => p } }), { description } = catalogue().find(c => c.id === id)!.args
+      expect(r, `${id}: ${r.message}`).toMatchObject({ ok: true })
+      expect([id, Object.keys(r.value).filter(k => !new RegExp(`["{ ]${k}[",:} ]`).test(description!))]).toEqual([id, []])
+    }
+  }, 30_000)
   it('needs the engine, and the arguments of a program are checked', async () => {
     for (const id of ['file.write-drawing', 'file.write-formboard', 'file.write-package', 'file.write-wireviz']) {
       expect(await run(id, {}, ready, { engine: undefined }), id).toMatchObject({ code: 'no-engine' })

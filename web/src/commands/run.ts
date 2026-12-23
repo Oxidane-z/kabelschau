@@ -16,7 +16,7 @@ import type { ArgSchema, Command, Context, Kind, Refusal, Result, Table } from '
 type Answer = Result<unknown> | Promise<Result<unknown>>
 type Call = (ctx: Context, id: string, args: unknown) => Answer
 
-const needsPerson = (c: Command<any, any>) => refuse('needs-person', `${c.title}: a person signs this, in the editor. A program can only prepare it.`)
+const needsPerson = (c: Command<any, any>) => refuse('needs-person', `${c.title}: a person signs this, in the editor. ${c.instead ?? 'A program can only prepare it.'}`)
 class Forged extends Error {}
 const forged = () => new Forged('This design has a review, or findings confirmed, that were not here before. Only a person brings those in, by opening the file in the editor. Without them (without_signatures) a program can open it.')
 const failed = (e: unknown) => refuse(e instanceof Forged ? 'needs-person' : 'failed', e instanceof Error ? e.message : String(e))
@@ -109,7 +109,7 @@ export function entrance(table: Table) {
   const executeAll = async (ctx: Context, calls: { id: string; args: unknown }[]): Promise<Result<unknown>> => {
     if (!Array.isArray(calls)) return refuse('bad-arguments', 'The calls have to be a list of {id, args}.')
     const list = calls.map(c => ({ id: c?.id, args: c?.args }))
-    const at = (n: number, r: Refusal): Refusal => ({ ...r, call: n, message: `Call ${n + 1} (${list[n].id}): ${r.message}` })
+    const at = (n: number, r: Refusal): Refusal => ({ ...r, call: n, message: `calls[${n}] (${list[n].id}): ${r.message}` })
     for (const [n, c] of list.entries()) {
       const may = admit(mine, false, ctx, c.id, c.args)
       if (!may.ok) return at(n, may)

@@ -22,9 +22,16 @@ const BY: Schema = { type: 'string', minLength: 1, description: 'the name of the
 const unsigned = (by: string, why: string) => (by.trim() && why.trim() ? null : refuse('bad-arguments', 'Say who signs, and why it is right.', by.trim() ? 'why' : 'by'))
 const PERSON = 'Only a person can do this, in the editor: a program is refused with needs-person. '
 
+/** What a program can do in place of each. */
+const INSTEAD = {
+  confirm: 'A program can change the design so that the checks do not find it any more. issues.list says which findings wait for a person (person_can_confirm), and view.dock {"table": "problems"} shows them where a person confirms them.',
+  review: 'A program can see in "needs" of issues.list what is missing before a review, and put that right. view.dialog {"dialog": "releases"} opens the dialog in which a person reviews.',
+  release: 'A program can see in "state" and "needs" of issues.list what is missing before a release. view.dialog {"dialog": "releases"} opens the dialog in which a person releases, and file.write-package makes a package that is no release.',
+}
+
 const confirm: Command<{ fingerprint: string; by: string; why: string }> = {
-  id: 'finding.confirm', title: 'Confirm a finding', kind: 'engine', person: true,
-  args: args(PERSON + 'Records that a person looked at one finding that needs a review and says why it is right. It holds only while the checks find exactly that. A program can say which findings wait for it (issues.list), or change the design so that there is none.',
+  id: 'finding.confirm', title: 'Confirm a finding', kind: 'engine', person: true, instead: INSTEAD.confirm,
+  args: args(PERSON + 'Records that a person looked at one finding that needs a review and says why it is right. It holds only while the checks find exactly that. ' + INSTEAD.confirm,
     { fingerprint: FINGERPRINT, by: BY, why: { type: 'string', minLength: 1, description: 'why it is right as it is' } }, ['fingerprint', 'by', 'why']),
   run: async ({ doc, engine }, { fingerprint, by, why }) => {
     const wrong = unsigned(by, why)
@@ -43,8 +50,8 @@ const unconfirm: Edit<{ fingerprint: string }> = {
 }
 
 const record: Command<{ by: string; why: string }> = {
-  id: 'review.record', title: 'Review this design', kind: 'engine', person: true,
-  args: args(PERSON + 'Records that a person reviewed the open design as it is now, in place of a review before. It has to be free of errors, with every finding confirmed and a revision of its own; "needs" in issues.list says what is missing. The review holds only while the design stays as it is.',
+  id: 'review.record', title: 'Review this design', kind: 'engine', person: true, instead: INSTEAD.review,
+  args: args(PERSON + 'Records that a person reviewed the open design as it is now, in place of a review before. It has to be free of errors, with every finding confirmed and a revision of its own. The review holds only while the design stays as it is. ' + INSTEAD.review,
     { by: BY, why: { type: 'string', minLength: 1, description: 'what was reviewed, and why it is right' } }, ['by', 'why']),
   run: async ({ doc, engine }, { by, why }) => {
     const wrong = unsigned(by, why)
@@ -70,8 +77,8 @@ const parentOf = (doc: Doc, kept: ReleaseInfo[]) => doc.parent && kept.find(r =>
 const alike = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
 
 const release: Command<None, Written & { revision: string; kept: boolean }> = {
-  id: 'release.make', title: 'Release', kind: 'file', person: true,
-  args: args(PERSON + 'Freezes the open design, which has to be reviewed, with its manufacturing package, and keeps both. A release is never changed or written over. It answers the package as {name, type, base64}, a ZIP file: that is the copy to rely on.', {}),
+  id: 'release.make', title: 'Release', kind: 'file', person: true, instead: INSTEAD.release,
+  args: args(PERSON + 'Freezes the open design, which has to be reviewed, with its manufacturing package, and keeps both. A release is never changed or written over. It answers the package as {name, type, base64}, a ZIP file: that is the copy to rely on. ' + INSTEAD.release, {}),
   run: async ctx => {
     const { doc, engine, releases } = ctx
     if (!releases) return noReleases()

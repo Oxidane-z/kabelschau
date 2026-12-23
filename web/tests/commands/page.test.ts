@@ -3,6 +3,7 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { catalogue, execute, executeAll } from '../../src/commands'
 import { type Entrance, entranceFor, openEntrance } from '../../src/commands/page'
+import { check } from '../../src/commands/check'
 import { byPerson, entrance } from '../../src/commands/run'
 import { TABLE } from '../../src/commands/table'
 import type { Context, Engine, Releases, Table } from '../../src/commands/types'
@@ -95,6 +96,18 @@ describe('window.kabelschau', () => {
     openEntrance(page, target)
     expect(target.addEventListener).not.toHaveBeenCalled()
   })
+})
+
+it('says for each thing a person signs what a program can do in its place, by commands that are there', async () => {
+  const signed = catalogue().filter(c => c.person)
+  expect(signed.map(c => c.id)).toEqual(['finding.confirm', 'review.record', 'release.make'])
+  for (const c of signed) {
+    const { message } = await api.execute(c.id) as { message: string }
+    expect(c.args.description, c.id).toContain(message.split('in the editor. ')[1])                       // the list says the same as the refusal
+    const named = [...message.matchAll(/\b([a-z]+\.[a-z][a-z-]+)( \{[^}]*\})?/g)]
+    expect(named.map(m => m[1]), c.id).toEqual(expect.arrayContaining(['issues.list', c.id === 'finding.confirm' ? 'view.dock' : 'view.dialog']))
+    for (const [, id, args] of named) expect([id, Object.hasOwn(TABLE, id) && !TABLE[id as keyof typeof TABLE].person && (args ? check(TABLE[id as keyof typeof TABLE].args, JSON.parse(args)) : null)]).toEqual([id, null])
+  }
 })
 
 // ---- what a person signs ------------------------------------------------------------------------------

@@ -39,6 +39,13 @@ describe('a program in the page', () => {
     expect((await screen()).selected).toEqual({ kind: 'wire', id: 'W2' })
     expect(p.root.querySelector('.inspector').textContent).toContain('W2')
   })
+  it('says what a person would find selected, and leaves selected what is', async () => {
+    await call('view.reveal', { target: 'W2' })
+    const { value: { node: id }, select } = await call('node.add', { at: { x: 700, y: 700 } })
+    expect(select).toEqual({ kind: 'node', id })
+    expect((await screen()).selected).toEqual({ kind: 'wire', id: 'W2' })
+    expect((await call('project.undo')).value).toMatchObject({ went: { nodes: [id] } })
+  })
   it('goes to something in a harness it has just opened: the page is there before the next call', async () => {
     const { value: { harnesses } } = await call('project.list'), other = harnesses.find((h: { open: boolean }) => !h.open)
     const calls = [call('project.select', { id: other.id }), call('find', { text: 'X', kinds: ['connector'] }), call('design.get', { sections: ['connectors'] })]

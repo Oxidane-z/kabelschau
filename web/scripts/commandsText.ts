@@ -53,9 +53,12 @@ const answer = await execute({ doc, engine }, 'wire.set', { id: 'W1', color: 'RD
 ## Answers
 
 \`{ ok: true, value, notes, select }\`: what the command says of itself in \`value\`, and what a person should know in
-\`notes\`. \`{ ok: false, code, message, where, details, call }\`: nothing was changed. \`code\` stays the same from version to
+\`notes\`. \`select\` is what the editor selects when a person gives the command, mostly what was made; \`null\` is nothing.
+For a program it only says so, and what is selected on the page stays as it is, but for what is gone: call \`view.reveal\`
+or \`view.select\` to show it to a person. \`{ ok: false, code, message, where, details, call }\`: nothing was changed. \`code\` stays the same from version to
 version, \`message\` is for people, \`where\` names the argument or the item, and \`details\` is what it is about, as data. In
-\`executeAll\`, \`call\` is which call it was, from 0: if one is refused, none is done.
+\`executeAll\`, \`call\` is which call it was, from 0, and the message begins with it, as \`calls[1] (wire.set)\`: if one is
+refused, none is done.
 
 | Code | It means |
 | --- | --- |
@@ -63,7 +66,7 @@ version, \`message\` is for people, \`where\` names the argument or the item, an
 | \`bad-arguments\` | the arguments are not what the command takes; \`where\` says which |
 | \`not-found\` | there is no item with this id |
 | \`released\` | the design is a released revision, which nothing changes |
-| \`needs-person\` | a person signs this, in the editor; no program can |
+| \`needs-person\` | a person signs this, in the editor; no program can. The message says what a program can do in its place |
 | \`would-lose\` | it would lose something, listed in \`details\`; with \`accept_loss\` it is done all the same |
 | \`changed\`, \`not-open\` | the design was changed or closed meanwhile |
 | \`no-engine\`, \`no-view\`, \`no-project\`, \`no-releases\` | what the command needs is not there |

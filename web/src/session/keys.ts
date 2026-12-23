@@ -3,7 +3,7 @@ import type { Run } from './run'
 // The keys: which command each one calls. The keyboard (useKeys.ts), the help card, the menus and the tips of
 // the buttons all read this one table, so what they say of a key is what it does.
 
-/** What a key does that is no command yet, by the name the command has or will have (App.tsx does these). */
+/** What App.tsx still does itself for a key, by the name the command has or will have. */
 export type Local = 'project.undo' | 'project.redo' | 'project.open' | 'file.write-yaml' | 'items.delete' | 'items.duplicate' | 'items.copy' | 'items.paste' | 'items.move' | 'view.hold-hand'
 export type Does = Parameters<Run>[0] | Local
 

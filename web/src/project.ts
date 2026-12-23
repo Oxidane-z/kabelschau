@@ -10,6 +10,9 @@ export type Change = Doc | ((doc: Doc) => Doc)
 /** `opened` counts every time another harness is opened. */
 export interface Project { order: string[]; current: string; hists: Record<string, Hist>; opened?: number }
 
+/** A design with nothing in it yet: opening a file puts the file in its place. */
+export const isBlank = (d: Doc) => !d.connectors.length && !d.topology.nodes.length && !d.wires.length && !d.unread
+
 const LIMIT = 200
 
 export const newId = (): string => 'h' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6)

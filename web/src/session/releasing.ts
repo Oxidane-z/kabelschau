@@ -4,9 +4,10 @@ import { asFile, normalize } from '../model/normalize'
 import type { Report } from '../model/report'
 import type { Doc } from '../model/types'
 import { makePackage } from '../package'
-import { type Difference, type ReleaseInfo, Taken, designOf, infoOf, keep, keptPackage, makeRelease, standing, type useReleases } from '../releases'
+import { type Difference, type ReleaseInfo, Taken, designOf, infoOf, makeRelease, standing } from '../releases'
 import { download, type useDocStore } from '../store'
 import { type Notices, message } from './notices'
+import { keep, keptPackage, type useReleases } from './releases'
 
 /** A release open to be looked at: its design, and its source file as it was written. */
 export interface Viewing { info: ReleaseInfo; doc: Doc; source: string }

@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { type Doc, formatOf } from './model/types'
+import type { Operation, WirevizExport } from './model/operations.generated'
 import type { Report } from './model/report'
 import { putBack } from './unread'
 import { carry } from './keep'
 import { outdated } from './newer'
 import type { Changes } from './documents'
 import type { DrawingOptions, DrawingSheet } from './drawingSheets'
-import type { WirevizExport } from './ImportReport'
 
 // The editor's way to the Python engine: the worker it runs in, and what is sent to it.
 
@@ -69,7 +69,7 @@ export function useEngine(doc: Doc, save: () => boolean = () => true) {
     return () => clearTimeout(t)
   }, [input, starts])
 
-  const request = (doc: string, op: string, file?: Uint8Array) => new Promise<string>((ok, fail) => {
+  const request = (doc: string, op: Operation, file?: Uint8Array) => new Promise<string>((ok, fail) => {
     if (!worker.current || state === 'failed') return fail(new Error('Engine unavailable'))
     const id = --requestId.current
     pending.current.set(id, { ok, fail })
@@ -80,8 +80,9 @@ export function useEngine(doc: Doc, save: () => boolean = () => true) {
   /** The manufacturing drawing (src/kabelschau/drawing.py): on sheets of paper, or all of them in one SVG. */
   const sheets = (d: Doc, options: DrawingOptions = {}) => drawn<DrawingSheet[]>('sheets', d, options)
   const draw = (d: Doc, options: DrawingOptions = {}) => drawn<string>('draw', d, options)
-  const task = async <T>(op: 'convert' | 'split' | 'summary' | 'compare' | 'import-wireviz' | 'kicad' | 'soldered'
-    | 'report' | 'review' | 'new-revision' | 'difference' | 'pin-table', data: unknown, /** a file that is not text, as it is */ file?: Uint8Array): Promise<T> =>
+  /** Ask the engine for one of the things it does. What each takes and gives is in `Operations`, which is made from
+   *  the one table of them (src/kabelschau/bridge.py). */
+  const task = async <T>(op: Operation, data: unknown, /** a file that is not text, as it is */ file?: Uint8Array): Promise<T> =>
     JSON.parse(await request(JSON.stringify(data), op, file))
   /** The design as a WireViz file (src/kabelschau/wireviz.py export_wireviz), with what it leaves out. A cable
    *  whose wires differ in size is written only with a size chosen for it in `gauges`, and the loss accepted. */

@@ -16,7 +16,6 @@ import { pinConnector } from './model/geometry'
 import { type Doc, type Pos, type Sel, emptyDoc } from './model/types'
 import { Bottom, Inspector } from './Panels'
 import { PART_MIME, type Part, Parts } from './Parts'
-import { useReleases } from './releases'
 import { routeFixes } from './routeFixes'
 import { CanvasMenu, type Open, menuFor } from './session/CanvasMenu'
 import { NO_DIALOG, useDialog } from './session/dialogs'
@@ -28,6 +27,7 @@ import { OpenDialog } from './session/OpenDialog'
 import { opening as openingOf } from './session/opening'
 import { useLook, usePanels } from './session/panels'
 import { withPart } from './session/placing'
+import { useReleases } from './session/releases'
 import { type Viewing, released, useReleasing } from './session/releasing'
 import { revealOn } from './session/reveal'
 import { runner } from './session/run'
@@ -114,7 +114,7 @@ export function App() {
     say(`Deleted "${h.name}".`)
   }
 
-  // ---- what is done to the selection. Not commands yet: each has the name of the one it will be (keys.ts) ----
+  // ---- what is not done by a command yet: each has the name of the one it is or will be (keys.ts) ----
   /** One step in the design, after which this is selected. */
   const step = (next: Doc, then: Sel) => { store.commit(next); select(then) }
   const removeIt = (what: string[] | NonNullable<Sel>) => step(Array.isArray(what) ? removeMany(doc, what) : remove(doc, what), null)

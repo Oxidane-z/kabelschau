@@ -16,6 +16,7 @@ def parse(design, style: dict, sid: str) -> list:
     numbers the terminal takes and ``od`` that of diameters, each None for any. The short form, one ``terminal`` for
     the whole model, is a single entry for any wire."""
     from .design import _num
+    from .problems import need
     raw, out = style.get("terminals"), []
     if raw is None:
         if style.get("terminal") in (None, ""):
@@ -27,11 +28,11 @@ def parse(design, style: dict, sid: str) -> list:
         design._issue("error", "bad-terminal", sid, "'terminals' must be a list")
         return out
     for i, t in enumerate(raw):
-        def bad(message, where="%s terminals[%d]" % (sid, i)):
-            design._issue("error", "bad-terminal", where, message)
+        def bad(message, needs=(), where="%s terminals[%d]" % (sid, i)):
+            design._issue("error", "bad-terminal", where, message, needs)
 
         if not isinstance(t, dict) or t.get("part") in (None, ""):
-            bad("a terminal needs a 'part' number")
+            bad("a terminal needs a 'part' number", [need("style", sid, "terminals")])
             continue
         awg, od = t.get("awg"), t.get("od_mm")
         sizes = awg if isinstance(awg, list) else [] if awg is None else [awg]
@@ -141,25 +142,55 @@ def _listed(design, pin: str) -> list:
     return style.get("_terminals") or []
 
 
+def _names_it(wires: dict, pin: str, i: str) -> dict:
+    """Where the terminal of conductor ``i`` at a pin is named: at that end of the wire, or of the cable's shield."""
+    from .problems import need
+    if i not in wires:
+        return need("cable", i.rpartition(".")[0], "shield_ends")
+    return need("wire", i, "from_terminal" if wires[i]["_from"]["key"] == pin else "to_terminal")
+
+
+def _size(w: dict) -> dict:
+    """The size of a wire as a need: ``awg``, or ``mm2`` where that is what it is written in."""
+    from .problems import need
+    return need("wire", w["id"], "awg" if w.get("mm2") in (None, "") else "mm2")
+
+
+def _alike(design, pin: str, figure: float) -> str:
+    """What pins have in common whose housing takes no wire of this size, or of this diameter: that is one question for
+    all such wires, not one for each."""
+    return "none of %s for %s" % (design.connectors[pin.rsplit(".", 1)[0]].get("style"), figure)
+
+
+def _undecided(wires: dict, pin: str, t: dict) -> list:
+    """What a pin needs whose terminal cannot be chosen: the size of each wire in it. A shield has none to give
+    (rules.unfinished does not ask for it either): of shields alone, the terminal is to be named."""
+    sized = [_size(wires[i]) for i in t["wires"] if i in wires and wires[i].get("core") != "s"]
+    return sized or [_names_it(wires, pin, t["wires"][0])]
+
+
 def check(design) -> None:
     """What of the terminals is an error or a warning whoever looks at it: no terminal takes the wire, or none can be
     chosen as its size is not given; too much wire for one; and, once for each terminal, the wires of which it is not
     known whether their insulation fits."""
-    from .design import Issue, _fmt_len, wire_gauge, wire_od
+    from .design import _fmt_len, wire_area, wire_gauge, wire_od
     from .names import join
+    from .problems import Issue, need
     wires, open_ = {w["id"]: w for w in design.wires}, {}
     for key, t in design.pin_terminals().items():
         if t["problem"] == "gauge":
+            areas = {i: wire_area(wires[i]) or 0 for i in t["wires"] if i in wires}
             size = "AWG %s" % _fmt_len(t["awg"]) if t["awg"] is not None else "%s mm²" % _fmt_len(t["mm2"])
             design._issue("error", "no-terminal-for-gauge", key, "none of the connector's terminals takes %s (%s)"
-                          % (size, ", ".join(t["offered"])))
+                          % (size, ", ".join(t["offered"])), [_size(wires[i]) for i in areas if areas[i] == max(areas.values())], _alike(design, key, t["mm2"]))
         elif t["problem"] == "diameter":
             design._issue("error", "no-terminal-for-diameter", key, "none of the connector's terminals takes insulation of %s mm (%s)"
-                          % (_text(t["od_mm"]), "; ".join("%s: %s" % (x["part"], _od(x["od"])) for x in _listed(design, key) if x["od"])))
+                          % (_text(t["od_mm"]), "; ".join("%s: %s" % (x["part"], _od(x["od"])) for x in _listed(design, key) if x["od"])),
+                          [need("wire", i, "od_mm") for i, _g, od in t["sizes"] if od == t["od_mm"]], _alike(design, key, t["od_mm"]))
         elif t["problem"] == "unknown":
             design._issue("warning", "terminal-needs-gauge", key,
                           "the connector has several terminals, chosen by wire size, and the wire has no awg "
-                          "or mm2 to choose by")
+                          "or mm2 to choose by", _undecided(wires, key, t))
         elif t["problem"] == "area":
             design._issue("warning", "double-crimp-area", key,
                           "%d wires of %s mm2 together exceed what terminal %s takes (%s mm2)"
@@ -174,7 +205,7 @@ def check(design) -> None:
         design.issues.append(Issue(
             "warning", "terminal-diameter-unknown", next(iter(ids)), "Terminal %s takes insulation of %s, and that of %s is not given (od_mm), so "
             "whether %s is not checked.%s" % (part, _od(takes), join(list(ids), 8), "it fits" if one else "they fit", hint),
-            item={"wires": list(ids), "refs": list(ids)}))
+            item={"wires": list(ids), "refs": list(ids)}, needs=[need("wire", i, "od_mm") for i in ids]))
 
 
 def findings(design) -> list:
@@ -187,6 +218,7 @@ def findings(design) -> list:
     * ``terminal-choice``: several in the list take the wire, and nothing says which."""
     from . import rules
     from .names import join
+    from .problems import need
     from .system import core
     network, groups = {c["id"]: c["network"] or "" for c in core(design)["connectors"]}, {}
     for pin, t in design.pin_terminals().items():
@@ -197,12 +229,14 @@ def findings(design) -> list:
                            (rules.TERMINAL_CHOICE, (tuple(t["choice"]), bool(t["no_od"])) if t["choice"] else None)):
             if what:
                 groups.setdefault((rule, network[cid], str(design.connectors[cid].get("style")), what), []).append((pin, t))
-    out, real = [], {w["id"] for w in design.wires}
+    out, real = [], {w["id"]: w for w in design.wires}
     for (rule, _network, sid, _what), at in groups.items():
         style, (pin, t) = design.styles.get(sid) or {}, at[0]
         housing, part, pins = str(style.get("part") or style.get("model") or sid), t["part"], [p for p, _ in at]
         sizes = [s for _, r in at for s in r["sizes"]]
         there = join(pins, 8)
+        # a terminal named that does not fit is to be named anew, by the wires that name it
+        needs = [_names_it(real, p, i) for p, r in at for i, name in r["named"].items() if name == part.strip() or rule == rules.TERMINAL_CONFLICT]
         subject = {"housing": housing, "terminal": part, "takes": t["takes"], "pins": sorted([p, sorted(r["sizes"], key=str)] for p, r in at)}
         if rule == rules.TERMINAL_CONFLICT:
             subject["named"] = sorted(t["named"].items())
@@ -229,13 +263,16 @@ def findings(design) -> list:
             subject["choice"] = t["choice"]
             mine = [x for x in _listed(design, pin) if x["part"] in t["choice"]]
             helps = t["no_od"] and len({x["od"] for x in mine}) > 1
+            lacking = list(dict.fromkeys(i for _, r in at for i in r["no_od"]))
+            needs = [need("wire", i, "od_mm") for i in lacking] if helps else [_names_it(real, p, r["wires"][0]) for p, r in at]
             gauges = list(dict.fromkeys(g for _, g, _o in sizes if g))
             message = "%s %s take the wire at %s%s, and nothing says which it is. %s, or confirm that it is the first, %s, which the " \
                 "lists have." % (join(["%s%s" % (x["part"], " (%s)" % _od(x["od"]) if x["od"] else "") for x in mine]),
                                  "both" if len(t["choice"]) == 2 else "all", there, ", " + join(gauges) if gauges else "",
-                                 "Give the insulation diameter (od_mm) of %s, or name the terminal" % join(
-                                     list(dict.fromkeys(i for _, r in at for i in r["no_od"])), 8) if helps else "Name the terminal", part)
+                                 "Give the insulation diameter (od_mm) of %s, or name the terminal" % join(lacking, 8)
+                                 if helps else "Name the terminal", part)
         wires = [w for w in dict.fromkeys(w for _, r in at for w in r["wires"]) if w in real]
-        out.append(rules._finding(rule, pin, message, wires, pins + wires, [{"basis": "terminal", "pins": pins, "terminal": part, "housing": housing}],
-                                  subject))
+        found = rules._finding(rule, pin, message, wires, pins + wires, [{"basis": "terminal", "pins": pins, "terminal": part, "housing": housing}],
+                               subject)
+        out.append(dict(found, needs=needs))
     return out

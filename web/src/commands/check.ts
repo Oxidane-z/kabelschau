@@ -1,6 +1,10 @@
-import type { Schema } from './types'
+import type { ArgSchema, Schema } from './types'
 
 // Whether the arguments of a call are what its command takes: the part of JSON Schema in types.ts.
+
+/** The arguments of a command: what it does, for one who has never seen the editor, and each argument by its name. */
+export const args = <A>(description: string, properties: ArgSchema<A>['properties'], required: (keyof A & string)[] = []): ArgSchema<A> =>
+  ({ type: 'object', additionalProperties: false, description, properties, ...(required.length && { required }) })
 
 const WORDS = { string: 'a text', number: 'a number', integer: 'a whole number', boolean: 'true or false', array: 'a list', object: 'an object', null: 'null' }
 const is: Record<keyof typeof WORDS, (v: unknown) => boolean> = {

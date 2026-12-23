@@ -28,7 +28,7 @@ export function sameDesign(doc: Doc, board: Board): string[] {
 
 /** What a harness connector's pin carries, as far as the design says: the net of the board pin it
  *  meets, else the signal of a wire on it. A net named by the board's program itself (KiCad's Net-(…), `auto`) names nothing. */
-export interface HarnessPin { pin: string; name: string; wires: string[] }
+export interface HarnessPin { pin: string; name: string; wires: string[]; /** the name is a wire's, not a board's */ wire?: boolean }
 export function harnessPins(doc: Doc, connector: string): HarnessPin[] {
   const c = doc.connectors.find(x => x.id === connector)
   if (!c) return []
@@ -40,9 +40,15 @@ export function harnessPins(doc: Doc, connector: string): HarnessPin[] {
   }
   return pinsOf(doc, c).map(pin => {
     const wires = doc.wires.filter(w => [w.from, w.to].some(e => pinConnector(e) === connector && pinName(e) === pin))
-    return { pin, name: byHarness.get(pin) ?? wires.find(w => w.signal)?.signal ?? '', wires: wires.map(w => w.id) }
+    const name = byHarness.get(pin), signal = wires.find(w => w.signal)?.signal ?? ''
+    return { pin, name: name ?? signal, wires: wires.map(w => w.id), ...(name === undefined && signal ? { wire: true } : {}) }
   })
 }
+
+/** The harness connector's pins as the engine takes a board connector's (kicad.propose_wires). A wire's
+ *  name does not say whose transmit line it is, so it is marked. */
+export const partOf = (pins: HarnessPin[]) => ({ pins: pins.map(p => (p.name
+  ? { pin: p.pin, state: 'net' as const, net: p.name, ...(p.wire ? { wire: true } : {}) } : { pin: p.pin, state: 'none' as const })) })
 
 /** Wires proposed by net name, by harness pin: each to the board pin whose net has the same name. A
  *  name proposes a wire, nothing more; pins without one are left for the person. */

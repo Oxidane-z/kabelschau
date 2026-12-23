@@ -2,7 +2,6 @@
 // whose `via` names a segment that was deleted must not find itself on the next segment drawn. And
 // higher than any the design had (`last`), so that a number on a printed label or an old drawing never
 // comes to mean something else while the design stays in the editor.
-import { legOf } from './calc'
 import type { Doc } from './doc'
 import { UNREAD } from './unread'
 
@@ -11,6 +10,9 @@ const owned = (doc: Doc): string[] => [doc.styles, doc.connectors, doc.topology.
 
 const strings = (v: unknown): string[] => typeof v === 'string' ? [v]
   : v && typeof v === 'object' ? Object.entries(v).flatMap(([k, x]) => [k, ...strings(x)]) : []
+
+/** The two pins a load (calc.ts) names for a leg, or none where a file has something else there. */
+export const legOf = (l: { supply: unknown; return: unknown }, leg: 'supply' | 'return'): string[] => Array.isArray(l[leg]) ? l[leg].map(String) : []
 
 /** What the design names by id, whether it is there or not: `J1.3` for the pin and `J1` for its connector. */
 function named(doc: Doc): string[] {

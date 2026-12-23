@@ -23,9 +23,9 @@ interface Uses {
 /** The editor on the screen, as the commands of commands/view.ts move it, and the keys and buttons through them. */
 export function viewerOf({ doc, at, reveal, selection, panels, canvas, system, ...page }: Uses): Viewer {
   const inSystem = page.open === 'system'
-  const { sel, multi, focus } = selection
+  const { sel, multi, wires, focus } = selection
   const now = (): Screen => ({
-    view: page.open, selected: sel ?? (multi.length ? { ids: multi } : null),
+    view: page.open, selected: sel ?? (multi.length + wires.length ? { ids: multi, ...(wires.length && { wires }) } : null),
     lit: focus && { label: focus.label, wires: focus.wires, ...(focus.mates && { mates: focus.mates }) },
     zoom: canvas.view.k, tool: page.tool, look: page.look, dialog: page.dialog,
     shown: PANELS.filter(p => (p === 'true-length' ? page.trueLength : p === 'pin-tables' ? panels.tables : panels[p])),
@@ -35,7 +35,7 @@ export function viewerOf({ doc, at, reveal, selection, panels, canvas, system, .
     reveal, now, tool, canScale: () => page.canScale, locate: where => locate(doc, where), look: page.setLook, findPart: panels.findPart, select: selection.selectMany,
     fit: what => {
       if (inSystem) return void system.current?.('f')
-      const group = what === 'group' && groupOf(doc, sel, multi)
+      const group = what === 'group' && groupOf(doc, sel ?? selection.all[0] ?? null)
       group ? canvas.fitGroup(group) : canvas.fit()
     },
     zoom: how => {

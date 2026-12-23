@@ -2,7 +2,8 @@ import { type RefObject, useEffect, useLayoutEffect, useMemo, useRef, useState }
 import type { View } from '../Canvas'
 import type { Doc, Pos } from '../doc'
 import { Icon } from '../Icons'
-import { type Box, type Focus, type Group, type Line, type SystemGraph, fitted, layout, lineText, lines, placeBox } from '../system'
+import { type Ask, type Run, give, wouldBe } from '../session/run'
+import { type Box, type Focus, type Group, type Line, type SystemGraph, fitted, layout, lineText, lines, placesOf } from '../system'
 import { count } from './panel'
 
 // The drawing of the System view: a box for each board and each connector that mates none, the networks as
@@ -14,14 +15,16 @@ const HEAD = 50          // the first interface row of a board's box
 /** Where each design's view was left, while the page is open. */
 const views = new Map<string, View>()
 
-export function Diagram({ id, keys, doc, g, closed, shows, focus, box, pick, pickEmpty, fold, live, checkpoint }: {
+export function Diagram({ id, keys, doc: made, g, closed, shows, focus, box, pick, pickEmpty, fold, run }: {
   id: string; keys: RefObject<((key: string) => boolean) | null>; doc: Doc; g: SystemGraph
   /** the networks drawn as one box */ closed: ReadonlySet<string>; fold: (network: string, open: boolean) => void
   /** what is shown: everything (''), one network, or (null) where the person moved it to */ shows: RefObject<string | null>
   focus: Focus | null; /** the box the panel is about */ box?: string
   /** pick these together, or (adding) with what is picked */ pick: (keys: string[], adding: boolean) => void; pickEmpty: () => void
-  live: (d: Doc) => void; checkpoint: () => void
+  run: Run
 }) {
+  // What a drag comes to is a command, given when the box is let go. Until then it is only drawn as that would leave it.
+  const [ask, setAsk] = useState<Ask | null>(null), doc = useMemo(() => wouldBe(made, ask), [made, ask])
   const shown = useMemo(() => layout(doc, g, closed), [doc, g, closed])
   const all = shown.boxes, links = useMemo(() => lines(g, shown), [g, shown])
   const byKey = useMemo(() => new Map(all.map(b => [b.key, b])), [all])
@@ -70,6 +73,8 @@ export function Diagram({ id, keys, doc, g, closed, shows, focus, box, pick, pic
     if (b) at!.setPointerCapture?.(e.pointerId)
     drag.current = { key: b?.key, start: [e.clientX, e.clientY], from: b ? b.pos : [view.tx, view.ty], moved: false }
   }
+  const asks = (d: { key: string; start: Pos; from: Pos }, e: React.PointerEvent): Ask =>
+    ({ id: 'system.place', args: placesOf(all, d.key, [d.from[0] + (e.clientX - d.start[0]) / view.k, d.from[1] + (e.clientY - d.start[1]) / view.k]) })
   const moveTo = (e: React.PointerEvent) => {
     const d = drag.current
     if (!d) return
@@ -77,17 +82,19 @@ export function Diagram({ id, keys, doc, g, closed, shows, focus, box, pick, pic
     if (!d.moved && Math.hypot(dx, dy) < 4) return
     if (!d.moved) {
       d.moved = true; shows.current = null
-      if (d.key) checkpoint()                                        // the whole drag is one step to undo
-      else svg.current!.setPointerCapture?.(e.pointerId)
+      if (!d.key) svg.current!.setPointerCapture?.(e.pointerId)
     }
-    if (d.key) live(placeBox(doc, all, d.key, [d.from[0] + dx / view.k, d.from[1] + dy / view.k]))
+    if (d.key) setAsk(asks({ ...d, key: d.key }, e))
     else setView({ ...view, tx: d.from[0] + dx, ty: d.from[1] + dy })
   }
   const up = (e: React.PointerEvent) => {
     const d = drag.current
     drag.current = null
     panned.current = !!d?.moved
-    if (d?.key && !d.moved) pick([d.key], adds(e))
+    if (!d?.key) return
+    if (!d.moved) return pick([d.key], adds(e))
+    setAsk(null)
+    give(run, asks({ ...d, key: d.key }, e))
   }
 
   /** What a click, Enter or the space bar does to something drawn. */
@@ -121,7 +128,7 @@ export function Diagram({ id, keys, doc, g, closed, shows, focus, box, pick, pic
   }
 
   return <div className="sys-sheet">
-    <svg ref={svg} className="system-svg" aria-label="Boards and connectors of the system" onPointerDown={down} onPointerMove={moveTo} onPointerUp={up} onPointerCancel={() => { drag.current = null }}
+    <svg ref={svg} className="system-svg" aria-label="Boards and connectors of the system" onPointerDown={down} onPointerMove={moveTo} onPointerUp={up} onPointerCancel={() => { drag.current = null; setAsk(null) }}
          onWheel={e => { const r = svg.current!.getBoundingClientRect(); zoom(view.k * (e.deltaY < 0 ? 1.1 : 1 / 1.1), [e.clientX - r.left, e.clientY - r.top]) }}
          onClickCapture={e => { if (panned.current) { panned.current = false; e.stopPropagation() } }}      // a drag that ends on something does not pick it
          onClick={e => { if (e.target === e.currentTarget) pickEmpty() }}>

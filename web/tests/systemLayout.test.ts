@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { type Doc, type Pos, normalize } from '../src/doc'
-import { type Layout, type SystemGraph, behind, boxes, closedAtFirst, fitted, layout, lineText, lines, placeBox, rect } from '../src/system'
+import { type Layout, type SystemGraph, behind, boxes, closedAtFirst, fitted, layout, lineText, lines, placesOf, rect } from '../src/system'
 import { type FakeElement, fire, openPage } from './dom'
 
 let root: FakeElement, act: (step: () => void) => void, move: Doc, g: SystemGraph, stored: () => Doc
@@ -100,9 +100,9 @@ describe('the layout of the System view', () => {
     const g = net({ A: 'n', B: 'n', C: 'm', D: 'm' }, ['A-B', 'A-C', 'B-C', 'C-D']), l = layout(empty, g, new Set(['n']))
     expect(lines(g, l).map(x => [x.links.map(y => y.id), x.wires, lineText(x)])).toEqual([[['A-C', 'B-C'], ['W2', 'W3'], '2 wires'], [['C-D'], ['W4'], '1 wire']])
     expect(hidden(g, l)).toBe(0)
-    expect(Object.keys(placeBox(empty, l.boxes, 'connector:C', [900, 7]).system_view!.connectors!)).toEqual(['C', 'D'])
+    expect(Object.keys(placesOf(l.boxes, 'connector:C', [900, 7]).connectors)).toEqual(['C', 'D'])
     const was = layout(at({ A: [1000, 1000] }), g, new Set(['n']))           // one the person placed before keeps its place
-    expect(placeBox(at({ A: [1000, 1000] }), was.boxes, 'connector:C', [900, 7]).system_view!.connectors).toMatchObject({ A: [1000, 1000], C: [900, 7] })
+    expect(placesOf(was.boxes, 'connector:C', [900, 7]).connectors).toMatchObject({ A: { x: 1000, y: 1000 }, C: { x: 900, y: 7 } })
   })
 
   it('a network with a box the person placed starts open', () => {
@@ -222,5 +222,17 @@ describe('the System view on the page', () => {
     expect(Object.keys(stored().system_view!.connectors!)).toHaveLength(6)   // what is closed is given no place
     act(() => { fire(undo(), 'click') })
     expect(where()).toEqual(from)
+    expect(undo().hasAttribute('disabled')).toBe(true)                       // the whole drag was one step
+
+    // a drag that is given up, as when the pen leaves the tablet, was only drawn
+    act(() => { fire(box, 'pointerdown', { clientX: 300, clientY: 300, buttons: 1 }) })
+    fire(box, 'pointermove', { clientX: 350, clientY: 420, buttons: 1 })
+    await wait(30)
+    expect(where()).not.toEqual(from)
+    act(() => { fire(box, 'pointercancel') })
+    expect(where()).toEqual(from)
+    expect(undo().hasAttribute('disabled')).toBe(true)
+    await wait(600)
+    expect(stored().system_view).toBeUndefined()
   })
 })

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { type Doc, type Report, normalize } from '../src/doc'
 import { archiveFiles, forEngine, fromYaml, toYaml } from '../src/store'
-import { type Pick, type SystemGraph, boxes, manufacturing, pickInto, placeBox, readView } from '../src/system'
+import { type Pick, type SystemGraph, boxes, manufacturing, pickInto, placeBoxes, placesOf, readView } from '../src/system'
 
 // The System view keeps one thing of its own, where it draws each box (`system_view`); connectivity
 // comes from the engine (report.system). Picking items picks their wires, and their manufacturing rows.
@@ -42,7 +42,7 @@ describe('the System view', () => {
 
   it('a box moved keeps every other where it is drawn, and changes nothing but system_view', () => {
     const d = doc(), laid = boxes(d, graph)
-    const moved = placeBox(d, laid, 'connector:X9', [700.4, 12.6])
+    const moved = placeBoxes(d, placesOf(laid, 'connector:X9', [700.4, 12.6]))
     expect(moved.system_view).toEqual({ devices: { fc: [40, 40], sensor: [340, 40], 'sensor-2': [340, 130] }, connectors: { X9: [700, 13] } })
     const { system_view: _v, ...rest } = moved
     expect(rest).toEqual(d)
@@ -50,7 +50,7 @@ describe('the System view', () => {
   })
 
   it('keeps system_view in a YAML file, in the archive, and across a load; drops what is not a point', () => {
-    const moved = placeBox(doc(), boxes(doc(), graph), 'device:fc', [1, 2])
+    const moved = placeBoxes(doc(), placesOf(boxes(doc(), graph), 'device:fc', [1, 2]))
     const text = toYaml(moved)
     expect(text).toContain("system_view:\n  devices:\n    fc: [1, 2]\n    sensor: [340, 40]\n    sensor-2: [340, 130]\n  connectors:\n    X9: [640, 40]\n")
     expect(fromYaml(text).system_view).toEqual(moved.system_view)

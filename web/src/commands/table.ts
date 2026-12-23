@@ -14,6 +14,7 @@ import { read } from './read'
 import { review } from './review'
 import { splice } from './splice'
 import { style } from './style'
+import { system } from './system'
 import type { Table } from './types'
 import { view } from './view'
 import { wire } from './wire'
@@ -33,6 +34,7 @@ export const TABLE = {
   ...label,
   ...mate,
   ...style,
+  ...system,
   ...calculation,
   ...buying,
   ...board,

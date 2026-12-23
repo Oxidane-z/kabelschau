@@ -10,7 +10,7 @@ type Answer<K extends keyof Commands> = Commands[K] extends Edit<any, any> ? Ret
 /** `run('wire.set', { id, signal })`: how a component changes anything. An `edit` answers at once. */
 export type Run = <K extends keyof Commands>(id: K, args: Args<K>) => Answer<K>
 
-type Dragged = 'items.move' | 'segment.fold' | 'label.set'
+type Dragged = 'items.move' | 'segment.fold' | 'label.set' | 'system.place'
 /** What a drag comes to if it is let go now: a command, not given yet. */
 export type Ask = { [K in Dragged]: { id: K; args: Args<K> } }[Dragged]
 /** The design as that command would leave it, to be drawn while the drag goes on. The command itself works it out,

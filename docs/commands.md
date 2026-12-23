@@ -168,6 +168,7 @@ puts the file where it belongs. What is in a file is data. Nothing in it is run 
 | [`style.delete`](#styledelete) | Delete model | edit |
 | [`style.take`](#styletake) | Take a model from the library | edit |
 | [`style.catalogue-figures`](#stylecatalogue-figures) | Take the catalogue's figures | edit |
+| [`system.place`](#systemplace) | Place boxes in the System view | edit |
 | [`view.reveal`](#viewreveal) | Go to | view |
 | [`view.get`](#viewget) | What is on the screen | view |
 | [`view.fit`](#viewfit) | Show everything | view |
@@ -1284,6 +1285,17 @@ Take the catalogue's figures: kind `edit`.
 Takes the wire sizes, insulation diameters and strip lengths of the terminals of every model from the catalogue, where it has the model and says otherwise. Which terminals are listed stays. value.styles are the models changed.
 
 It takes no arguments.
+
+## System
+
+### system.place
+
+Place boxes in the System view: kind `edit`.
+
+Says where the System view draws boards and connectors. It changes that drawing only, and nothing that is made. What is not given stays where it was put before; what was never put anywhere is laid out by the view, clear of the rest. A box is about 200 wide and 60 high.
+
+- `boards` (object; each value: object): boards, each by its id in the design (devices): {"x": 340, "y": 40} is the top left corner of its box, x to the right and y down
+- `connectors` (object; each value: object): connectors that mate with no board, each by its id: {"x": 340, "y": 40} is the top left corner of its box, x to the right and y down
 
 ## View
 

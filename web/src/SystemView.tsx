@@ -2,6 +2,7 @@ import { type RefObject, useEffect, useMemo, useRef, useState } from 'react'
 import type { Doc, Report } from './doc'
 import { type EngineShown, EngineTrouble } from './EngineTrouble'
 import type { Change } from './project'
+import type { Run } from './session/run'
 import { type Focus, type SystemGraph, closedNow, pickInto } from './system'
 import { Diagram } from './systemview/Diagram'
 import { type List, type Page, listOf, listsOf, pageOf, pickable } from './systemview/panel'
@@ -23,7 +24,7 @@ import './systemview/systemview.css'
 interface Props {
   /** which open design it is */ id: string; /** takes the keys that zoom, and says whether one did */ keys: RefObject<((key: string) => boolean) | null>
   doc: Doc; focus: Focus | null; setFocus: (f: Focus | null) => void
-  live: (d: Doc) => void; checkpoint: () => void; commit: (d: Change) => void
+  run: Run; commit: (d: Change) => void
   /** go to the Harness view with the focus */ harness: () => void; /** open the focus's manufacturing rows */ manufacture: () => void
   /** choose the file of a board to add; offered where the design has none */ addBoard?: () => void
 }
@@ -41,7 +42,7 @@ export function SystemView({ report, engine, ...rest }: Props & { report: Report
 interface Left { choice: Record<string, boolean>; list?: List; shows: string | null }
 const left = new Map<string, Left>()
 
-function Drawn({ id, keys, doc, g, focus, setFocus, live, checkpoint, commit, harness, manufacture, addBoard }: Props & { g: SystemGraph }) {
+function Drawn({ id, keys, doc, g, focus, setFocus, run, commit, harness, manufacture, addBoard }: Props & { g: SystemGraph }) {
   const was = left.get(id)
   const [choice, setChoice] = useState(was?.choice ?? {}), closed = useMemo(() => closedNow(doc, g, choice), [doc, g, choice])
   const shows = useRef(was ? was.shows : '')
@@ -60,7 +61,7 @@ function Drawn({ id, keys, doc, g, focus, setFocus, live, checkpoint, commit, ha
   const fold = (network: string, open: boolean) => { shows.current = open ? network : ''; setChoice(c => ({ ...c, [network]: open })) }
 
   return <div className="system-view"><div className="sys-body">
-    <Diagram id={id} keys={keys} doc={doc} g={g} closed={closed} fold={fold} shows={shows} focus={focus} box={page.box} live={live} checkpoint={checkpoint}
+    <Diagram id={id} keys={keys} doc={doc} g={g} closed={closed} fold={fold} shows={shows} focus={focus} box={page.box} run={run}
              pick={(keys, adding) => { pick(keys, adding); setPage(pageOf(g, keys[0])); const of = listOf(keys[0]); if (of) setList(of) }} pickEmpty={() => setPage({})} />
     <SidePanel doc={doc} g={g} focus={focus} page={page} setPage={setPage} list={list} setList={setList} pick={(key, adding) => pick([key], adding)} clear={() => setFocus(null)}
                closed={closed} foldAll={open => { shows.current = ''; setChoice(Object.fromEntries(g.networks.map(n => [n.name, open]))) }}

@@ -3,7 +3,7 @@
 // the System view draws each box (`system_view` in the design), which changes nothing else.
 import type { Doc, EndRow, Pos, Report } from './doc'
 import type { NetCheck, Place, SystemGraph, SystemLink, SystemTest } from './model/report.generated'
-import type { View } from './model/types'
+import { type View, mateOf } from './model/types'
 import { type Bounds, around, crosses, distances, inside } from './routing'
 
 // The graph as the engine gives it, each of its parts described in src/kabelschau/report.schema.json.
@@ -280,14 +280,30 @@ function way(a: Bounds, b: Bounds, all: Bounds[]): Pos[] {
   return near[0]
 }
 
-/** The design with box `key` drawn at `pos`, and every other box where it is drawn now, so that what
- *  the person has laid out stays put as the design changes. One in a closed network keeps the place it
- *  had, if any. Boxes of things the design no longer has are forgotten. Nothing but `system_view` changes. */
-export function placeBox(doc: Doc, all: Box[], key: string, pos: Pos): Doc {
-  const at = (b: Box): Pos => (b.key === key ? [Math.round(pos[0]), Math.round(pos[1])] : [Math.round(b.pos[0]), Math.round(b.pos[1])])
-  const kept = (kind: Box['kind']) => Object.fromEntries(all.filter(b => b.kind === kind && (b.saved || !b.hidden)).map(b => [b.id, at(b)]))
-  const devices = kept('device'), connectors = kept('connector')
-  return { ...doc, system_view: { ...(Object.keys(devices).length ? { devices } : {}), ...(Object.keys(connectors).length ? { connectors } : {}) } }
+/** Where boxes are to be drawn: boards and connectors, each by its id. */
+export interface Places { boards: Record<string, { x: number; y: number }>; connectors: Record<string, { x: number; y: number }> }
+/** Box `key` at `pos`, and every other box where it is drawn now, so that what the person has laid out stays put as
+ *  the design changes. One in a closed network keeps the place it had, if any. */
+export function placesOf(all: Box[], key: string, pos: Pos): Places {
+  const kept = (kind: Box['kind']) => Object.fromEntries(all.filter(b => b.kind === kind && (b.key === key || b.saved || !b.hidden)).map(b => {
+    const [x, y] = b.key === key ? pos : b.pos
+    return [b.id, { x: Math.round(x), y: Math.round(y) }]
+  }))
+  return { boards: kept('device'), connectors: kept('connector') }
+}
+/** The design with these boxes drawn there, and the others where they were put before. Boxes of what the design has
+ *  no more are forgotten, and so are those of connectors on a board, which is drawn in place of them. Nothing but
+ *  `system_view` changes. */
+export function placeBoxes(doc: Doc, { boards, connectors }: Places): Doc {
+  const { devices: was, connectors: had } = doc.system_view ?? {}
+  const here = new Set((doc.devices ?? []).map(d => d.id)), alone = new Set(doc.connectors.filter(c => !mateOf(doc, c.id)).map(c => c.id))
+  const put = (old: Record<string, Pos> | undefined, now: Places['boards'], there: Set<string>) => {
+    const all = { ...old, ...Object.fromEntries(Object.entries(now).map(([id, { x, y }]): [string, Pos] => [id, [Math.round(x), Math.round(y)]])) }
+    return Object.fromEntries(Object.entries(all).filter(([id]) => there.has(id)))
+  }
+  const devices = put(was, boards, here), rest = put(had, connectors, alone)
+  const view = { ...(Object.keys(devices).length && { devices }), ...(Object.keys(rest).length && { connectors: rest }) }
+  return doc.system_view || Object.keys(view).length ? { ...doc, system_view: view } : doc
 }
 
 /** `system_view` as a file has it, kept only where it says something: a point is two numbers. */

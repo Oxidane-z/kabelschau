@@ -362,7 +362,7 @@ Say what a shield does at one end: kind `edit`.
 Says what the shield of a cable does where the cable ends: on a pin or splice, insulated and left floating, or not given. A shield that is on a pin at both ends is a wire of the cable (core s): with the second end that wire is made, and value.wire is its id.
 
 - `id` (text, needed): the cable, as C1
-- `at` (text, needed): the end of the cable: the connector or node its wires end at, as J1
+- `at` (text, needed): the end of the cable: the connector or node its wires end at, as J1. An empty text for an end that a file gives no place
 - `on` (text): the pin or splice it is on, as J1.3 or SP1
 - `insulated` (`true`): true if it is cut back and insulated there
 - `not_given` (`true`): true to take away what is said of this end
@@ -863,6 +863,7 @@ Says that two connectors of the harness are plugged together, with no wire betwe
 - `from` (text, needed): one connector, as J1
 - `to` (text, needed): the other, as J2
 - `pins` (`"direct"`, `null` or object): direct: 1 on 1, 2 on 2, over the pins the smaller one has (so if not given, for two that are not mated yet); an object, as {"1": "3"}: the pin of from with the pin of to it meets, in place of all said before; null: they are mated, and which pin meets which is not known
+- `nth` (whole number, 1 or more): which of their mates, from 1 in the order of the design, where a file has several between the same two
 
 ### mate.delete
 
@@ -872,6 +873,7 @@ Says that two connectors are not plugged together after all. Both stay.
 
 - `from` (text, needed): one connector, as J1
 - `to` (text, needed): the other, as J2
+- `nth` (whole number, 1 or more): which of their mates, from 1 in the order of the design, where a file has several between the same two
 
 ## Node
 

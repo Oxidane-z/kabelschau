@@ -3,6 +3,7 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import type { Doc } from '../../src/model/types'
 import { patchWire } from '../../src/model/edit'
 import { execute } from '../../src/commands'
+import { pairingLoses } from '../../src/commands/wire'
 import { type TestEngine, startEngine } from '../engine'
 import { did, harness, refuses, wireOf } from './help'
 
@@ -129,6 +130,13 @@ describe('wire.pair', () => {
   it('takes wires out of a cable of more cores only if told to', async () =>
     expect((await did(cored, 'wire.pair', { id: 'W1', with: 'W2', accept_loss: true })).doc.wires.map(w => w.cable)).toEqual(['C2', 'C2', 'C1']))
   it('drops what is said of a pair only if told to', async () => expect((await did(shielded, 'wire.unpair', { id: 'W1', accept_loss: true })).doc.cables).toEqual([]))
+  it('says what is lost in words, as the inspector does before it asks for it', async () => {
+    expect(pairingLoses(cored, 'W1', 'W2')).toBe('To pair them, W1 and W2 would leave cable C1.')
+    const said = { ...shielded, cables: [{ ...shielded.cables![0], shield_ends: [{ to: 'J1.4' }], part: 'P', od_mm: 5 }] }
+    expect(pairingLoses(said, 'W1')).toBe('With the pair, what is said of cable C1 (type, shield, ends of the shield, part number and diameter) would go.')
+    expect(await execute({ doc: said }, 'wire.unpair', { id: 'W1' })).toMatchObject({ message: `${pairingLoses(said, 'W1')} Call it with accept_loss: true to do it.` })
+    expect([pairingLoses(doc, 'W1', 'W2'), pairingLoses(doc, 'W1')]).toEqual(['', ''])
+  })
   refuses('wire.pair', doc, [
     ['a wire that is not there', { id: 'W1', with: 'W9' }, 'not-found', 'W9'], ['a wire with itself', { id: 'W1', with: 'W1' }, 'same-place'],
     ['wires between other places', { id: 'W1', with: 'W3' }, 'not-beside', 'W3']])

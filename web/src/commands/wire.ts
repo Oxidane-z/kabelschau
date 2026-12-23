@@ -4,6 +4,7 @@ import { addWire, joinLooseParts, setWires } from '../model/edit'
 import { pinConnector, pinKey } from '../model/geometry'
 import { pairMates, pairable, setPair } from '../model/rewire'
 import type { Doc, Wire } from '../model/types'
+import { FIELDS as NEEDED } from '../needs'
 import { ACCEPT, id, number, oneOf, text, values } from './args'
 import { already, done, endOf, has, missing, some } from './done'
 import { deletes } from './items'
@@ -111,16 +112,19 @@ const detach: Edit<{ id: string; end: 'from' | 'to' }, { loose: string }> = {
   },
 }
 
-/** What making or breaking a pair takes from cables that say more than that they are one, in words: the
- *  description of a pair that is no more, and the place of these wires in a cable of more cores. */
-function lostByPairing(before: Doc, after: Doc): string {
-  const left = before.wires.filter(w => w.cable && after.wires.find(x => x.id === w.id)?.cable !== w.cable)
-  return [...new Set(left.map(w => w.cable!))].flatMap(id => {
+const SAID: Record<string, unknown> = { ...NEEDED.cable, type: 'type', twisted: 'twist', maker: 'maker', part: 'part number' }
+/** What pairing a wire with another takes from cables that say more than that they are a pair, as a sentence, or taking
+ *  it out of its pair with no `mate`: the description of a pair that is no more, and the place of these wires in a
+ *  cable of more cores. '' for nothing. The interface says it first, and then calls with accept_loss. */
+export function pairingLoses(before: Doc, id: string, mate?: string): string {
+  const after = setPair(before, id, mate), left = before.wires.filter(w => w.cable && after.wires.find(x => x.id === w.id)?.cable !== w.cable)
+  const lost = [...new Set(left.map(w => w.cable!))].flatMap(id => {
     const c = before.cables?.find(x => x.id === id)
     if (!c?.pair) return [`${some(left.filter(w => w.cable === id).map(w => w.id))} would leave cable ${id}`]
     const says = Object.keys(c).filter(k => k !== 'id' && k !== 'pair' && !(k === 'type' && c.type === 'differential pair'))
-    return says.length ? [`what is said of cable ${id} (${says.join(', ')}) would go`] : []
-  }).join(', and ')
+    return says.length ? [`what is said of cable ${id} (${some(says.map(k => String(SAID[k] ?? k)))}) would go`] : []
+  })
+  return lost.length ? `${mate ? 'To pair them' : 'With the pair'}, ${lost.join(', and ')}.` : ''
 }
 const pair: Edit<{ id: string; with: string; accept_loss?: boolean }, { cable: string }> = {
   id: 'wire.pair', title: 'Pair two wires', kind: 'edit',
@@ -137,8 +141,8 @@ const pair: Edit<{ id: string; with: string; accept_loss?: boolean }, { cable: s
     if (mates.length === 1 && mates[0].id === a.with) return already(`${a.id} and ${a.with} are a pair already.`, { cable: now })
     const may = pairable(doc, a.id).map(w => w.id)
     if (!may.includes(a.with)) return refuse('not-beside', `${a.with} does not run between the same two places as ${a.id}. ${may.length ? `These do: ${some(may)}.` : 'No wire does.'}`, a.with)
-    const next = setPair(doc, a.id, a.with), lost = lostByPairing(doc, next)
-    if (lost && !a.accept_loss) return refuse('would-lose', `To pair them, ${lost}. Call it with accept_loss: true to do it.`, 'accept_loss')
+    const next = setPair(doc, a.id, a.with), lost = pairingLoses(doc, a.id, a.with)
+    if (lost && !a.accept_loss) return refuse('would-lose', `${lost} Call it with accept_loss: true to do it.`, 'accept_loss')
     const single = [...mates, ...pairMates(doc, a.with)].map(w => w.id).filter(x => x !== a.id && x !== a.with)
     return done(doc, next, { value: { cable: next.wires.find(w => w.id === a.id)!.cable! }, notes: [single.length > 0 && `${some(single)} ${single.length > 1 ? 'are' : 'is'} no longer paired.`] })
   },
@@ -150,8 +154,8 @@ const unpair: Edit<{ id: string; accept_loss?: boolean }> = {
     const w = doc.wires.find(x => x.id === a.id)
     if (!w) return notFound('wire', a.id)
     if (!doc.cables?.some(c => c.id === w.cable && c.pair)) return already(`${a.id} is in no pair.`)
-    const next = setPair(doc, a.id), lost = lostByPairing(doc, next)
-    return lost && !a.accept_loss ? refuse('would-lose', `With the pair, ${lost}. Call it with accept_loss: true to do it.`, 'accept_loss') : done(doc, next)
+    const lost = pairingLoses(doc, a.id)
+    return lost && !a.accept_loss ? refuse('would-lose', `${lost} Call it with accept_loss: true to do it.`, 'accept_loss') : done(doc, setPair(doc, a.id))
   },
 }
 

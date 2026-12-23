@@ -3,29 +3,36 @@ import { declarePin } from '../model/edit'
 import { cavityOf, pinConnector, pinName } from '../model/geometry'
 import { type Doc, type PinData, type PinPlace, PIN_DRIVES, PIN_ROLES, mateOf } from '../model/types'
 import { id, number, oneOf, text, values } from './args'
-import { already, done, endOf, missing } from './done'
+import { already, count, done, endOf, missing } from './done'
 import { refuse } from './refuse'
 import type { Edit, Refusal, Schema } from './types'
 
 // Connectors that are plugged together with no wire between them, and what is declared about a pin.
 
 const FROM = id('one connector, as J1'), TO = id('the other, as J2')
-/** Which mate of the design is between two connectors, whichever way round it is written; -1 for none. */
-const between = (doc: Doc, a: string, b: string) => (doc.mates ?? []).findIndex(m => (m.from === a && m.to === b) || (m.from === b && m.to === a))
+const NTH: Schema = { type: 'integer', minimum: 1, description: 'which of their mates, from 1 in the order of the design, where a file has several between the same two' }
+/** Which mate of the design is between two connectors, whichever way round it is written: -1 for none. Of several
+ *  one is not taken for another. */
+function between(doc: Doc, { from: a, to: b, nth }: { from: string; to: string; nth?: number }): number | Refusal {
+  const all = (doc.mates ?? []).flatMap((m, i) => ((m.from === a && m.to === b) || (m.from === b && m.to === a) ? [i] : []))
+  if (nth === undefined && all.length > 1) return refuse('which-one', `${a} and ${b} are mated ${all.length} times in this design: say which with nth.`, 'nth')
+  return nth !== undefined && nth > all.length ? refuse('no-match', `${a} and ${b} have ${count(all.length, 'mate')}, and none number ${nth}.`, 'nth') : all[(nth ?? 1) - 1] ?? -1
+}
 
-const set: Edit<{ from: string; to: string; pins?: 'direct' | null | Record<string, string | number> }> = {
+const set: Edit<{ from: string; to: string; nth?: number; pins?: 'direct' | null | Record<string, string | number> }> = {
   id: 'mate.set', title: 'Mate two connectors', kind: 'edit',
   args: {
     type: 'object', required: ['from', 'to'], additionalProperties: false,
     description: 'Says that two connectors of the harness are plugged together, with no wire between them, and which pin meets which; or changes that. Pins that meet conduct, and nothing is cut or crimped for it.',
     properties: { from: FROM, to: TO, pins: {
       anyOf: [{ enum: ['direct', null] }, { type: 'object', minProperties: 1, additionalProperties: { type: ['string', 'number'] } }],
-      description: 'direct: 1 on 1, 2 on 2, over the pins the smaller one has (so if not given, for two that are not mated yet); an object, as {"1": "3"}: the pin of from with the pin of to it meets, in place of all said before; null: they are mated, and which pin meets which is not known' } },
+      description: 'direct: 1 on 1, 2 on 2, over the pins the smaller one has (so if not given, for two that are not mated yet); an object, as {"1": "3"}: the pin of from with the pin of to it meets, in place of all said before; null: they are mated, and which pin meets which is not known' }, nth: NTH },
   },
   run: ({ doc }, a) => {
-    const none = missing(doc, 'connector', a.from, a.to), at = between(doc, a.from, a.to)
+    const none = missing(doc, 'connector', a.from, a.to), at = between(doc, a)
     if (none) return none
     if (a.from === a.to) return refuse('same-place', 'A connector cannot be mated to itself.', a.to)
+    if (typeof at !== 'number') return at
     if (at >= 0 && a.pins === undefined) return already(`${a.from} and ${a.to} are mated already.`)
     let pins: Record<string, string> | null = a.pins === null ? null : directPins(doc, a.from, a.to)
     if (a.pins && a.pins !== 'direct') {
@@ -44,12 +51,14 @@ const set: Edit<{ from: string; to: string; pins?: 'direct' | null | Record<stri
       : done(doc, setMate(doc, at < 0 ? null : at, m), { notes: [at < 0 && `${a.from} is mated with ${a.to}, with no wire.`] })
   },
 }
-const del: Edit<{ from: string; to: string }> = {
+const del: Edit<{ from: string; to: string; nth?: number }> = {
   id: 'mate.delete', title: 'Remove the mate', kind: 'edit', destructive: true,
-  args: { type: 'object', required: ['from', 'to'], additionalProperties: false, description: 'Says that two connectors are not plugged together after all. Both stay.', properties: { from: FROM, to: TO } },
+  args: { type: 'object', required: ['from', 'to'], additionalProperties: false, description: 'Says that two connectors are not plugged together after all. Both stay.', properties: { from: FROM, to: TO, nth: NTH } },
   run: ({ doc }, a) => {
-    const at = between(doc, a.from, a.to)
-    return missing(doc, 'connector', a.from, a.to) ?? (at < 0 ? refuse('no-match', `${a.from} and ${a.to} are not mated.`) : done(doc, setMate(doc, at, null)))
+    const at = between(doc, a)
+    if (typeof at !== 'number') return at
+    // one with a connector that is not there is what is wrong with a file, and can go
+    return at >= 0 ? done(doc, setMate(doc, at, null)) : missing(doc, 'connector', a.from, a.to) ?? refuse('no-match', `${a.from} and ${a.to} are not mated.`)
   },
 }
 

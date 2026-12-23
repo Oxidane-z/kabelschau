@@ -100,6 +100,17 @@ describe('a cable', () => {
     expect(wireOf(r.doc, 'W6')).toMatchObject({ from: 'J1.4', to: 'J2.4', cable: 'C1', core: 's' })
     expect((await did(r.doc, 'cable.shield', { id: 'C1', on: false })).notes).toEqual([expect.stringContaining('Wire W6 is still the shield')])
   })
+  it('says that a terminal goes where the shield is put on a splice', async () => {
+    const r = await did(setShieldEnd({ ...shielded, splices: [...doc.splices, { id: 'SP2', at: 'J1' }] }, 'C1', 'J1', { on: 'J1.4', terminal: 'T-1' }), 'cable.shield-end', { id: 'C1', at: 'J1', on: 'SP2' })
+    expect([r.doc.cables![0].shield_ends, r.notes]).toEqual([[{ to: 'SP2' }], ['The terminal T-1 named for that end is gone.']])
+  })
+  const nowhere: Doc = { ...shielded, cables: [{ ...shielded.cables![0], shield_ends: [{ insulated: true }] }] }
+  it('has an end the file gives no place: it can be put on a pin, or taken away', async () => {
+    expect((await did(nowhere, 'cable.shield-end', { id: 'C1', at: '', not_given: true })).doc.cables).toEqual(shielded.cables)
+    expect((await did(nowhere, 'cable.shield-end', { id: 'C1', at: '', on: 'J3.1' })).doc.cables![0].shield_ends).toEqual([{ to: 'J3.1', at: '' }])
+  })
+  refuses('cable.shield-end', nowhere, [['to insulate what is nowhere', { id: 'C1', at: '', insulated: true }, 'bad-arguments', 'at']])
+  refuses('cable.shield-end', shielded, [['an end without a place, if there is none', { id: 'C1', at: '', not_given: true }, 'not-found']])
   it('loses what its shield does only if told to', async () =>
     expect((await did(oneEnd, 'cable.shield', { id: 'C1', on: false, accept_loss: true })).doc.cables).toEqual([{ id: 'C1', type: '2-core' }]))
   const joined = joinShield(oneEnd, 'C1', 'J2', 'J2.4')![0]
@@ -155,6 +166,16 @@ describe('a mate', () => {
   const mated: Doc = { ...doc, mates: [{ from: 'J1', to: 'J3', pins: { 1: '1' } }] }
   refuses('mate.set', mated, [['one that is not there', { from: 'J1', to: 'J9' }, 'not-found', 'J9'], ['a connector with itself', { from: 'J1', to: 'J1' }, 'same-place'], ['a pin that is not there', { from: 'J1', to: 'J3', pins: { 1: 7 } }, 'not-found', 'J3.7'], ['a pin of the first that is not there', { from: 'J1', to: 'J3', pins: { 7: 1 } }, 'not-found', 'J1.7'],
     ['a pin given twice', { from: 'J1', to: 'J3', pins: { 1: 1, '01': 2 } }, 'bad-mate', 'pins'], ['a pin that meets two', { from: 'J2', to: 'J1', pins: { 2: 1 } }, 'bad-mate', 'pins'], ['no pins', { from: 'J1', to: 'J3', pins: {} }, 'bad-arguments', 'pins']])
+  // a file may have two between the same connectors, each with pins of its own
+  const twice: Doc = { ...doc, mates: [{ from: 'J1', to: 'J3', pins: { 1: '1' } }, { from: 'J3', to: 'J1', pins: { 2: '2' } }] }
+  it('is the one that is meant, where there are two between the same connectors', async () => {
+    expect((await did(twice, 'mate.set', { from: 'J1', to: 'J3', nth: 2, pins: { 3: 2 } })).doc.mates).toEqual([twice.mates![0], { from: 'J3', to: 'J1', pins: { 2: '3' } }])
+    expect((await did(twice, 'mate.delete', { from: 'J1', to: 'J3', nth: 1 })).doc.mates).toEqual([twice.mates![1]])
+  })
+  it('with a connector that is not there can be removed', async () =>
+    expect((await did({ ...doc, mates: [{ from: 'J1', to: 'J9' }] }, 'mate.delete', { from: 'J1', to: 'J9' })).doc).not.toHaveProperty('mates'))
+  refuses('mate.set', twice, [['to guess which of two', { from: 'J1', to: 'J3', pins: { 1: 2 } }, 'which-one', 'nth'], ['a third of two', { from: 'J1', to: 'J3', nth: 3, pins: null }, 'no-match', 'nth']])
+  refuses('mate.delete', twice, [['to guess which of two', { from: 'J3', to: 'J1' }, 'which-one', 'nth']])
   refuses('mate.delete', mated, [['two that are not mated', { from: 'J1', to: 'J2' }, 'no-match'], ['one that is not there', { from: 'J1', to: 'J9' }, 'not-found', 'J9']])
 })
 

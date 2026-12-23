@@ -1,7 +1,7 @@
 import { joinLooseParts, patchConnector, rotate, turnTo } from '../model/edit'
 import { ORDER, cavityNames, pinConnector, pinCount, pinKey, pinName } from '../model/geometry'
 import { type Place, middle, placeConnector } from '../model/layout'
-import { type Moved, type MovedShield, type Rewiring, mappingOf, mappingsFor, rewire, rewiredText } from '../model/rewire'
+import { type Mapping, type Moved, type MovedShield, type Rewiring, mappingOf, mappingsFor, rewire, rewiredText } from '../model/rewire'
 import type { Doc, Exit } from '../model/types'
 import { keepCavities } from '../pins'
 import { ACCEPT, type Point, flag, id, oneOf, point, posOf, text } from './args'
@@ -96,6 +96,11 @@ const losses = (r: Rewiring): string => [
   r.removed.length && `${count(r.removed.length, 'wire')} (${some(r.removed.map(w => w.id))})`,
   ...(['splices', 'cables', 'labels'] as const).map(k => r.gone[k].length && `${count(r.gone[k].length, k.slice(0, -1))} (${some(r.gone[k])})`),
 ].filter(Boolean).join(', ')
+/** What wiring two connectors by a mapping does, worked out in full: connector.connect makes it, and the inspector shows it first. */
+export function wiring(doc: Doc, from: string, to: string, mode: Mapping): Rewiring & { /** what it takes away, in words */ lost: string; /** the segment made for it */ segment?: string } {
+  const base = joinLooseParts(doc, from, to), r = rewire(base, from, to, mode)
+  return { ...r, lost: losses(r), ...(base !== doc && { segment: base.topology.segments.at(-1)!.id }) }
+}
 
 const connect: Edit<{ from: string; to: string; mapping?: string; dry_run?: boolean; accept_loss?: boolean }, Connected> = {
   id: 'connector.connect', title: 'Wire to another connector', kind: 'edit',
@@ -117,9 +122,9 @@ const connect: Edit<{ from: string; to: string; mapping?: string; dry_run?: bool
     if (!mode) return refuse('unknown-mapping', `${a.from} to ${a.to} can be wired: ${modes.map(m => (m.key.startsWith('made') ? m.name : m.key)).join('; ')}.`, 'mapping')
     const empty: Connected = { mapping: mode.name, kind: 'none', added: [], moved: [], shields: [], removed: [], changed: [], gone: { splices: [], cables: [], labels: [] }, doubts: [] }
     if (now === mode.key) return already(`${a.from} and ${a.to} are wired ${mode.name} already.`, empty)
-    const base = joinLooseParts(doc, a.from, a.to), r = rewire(base, a.from, a.to, mode), lost = losses(r)
+    const r = wiring(doc, a.from, a.to, mode), { lost } = r
     const value: Connected = { ...empty, kind: r.kind, added: r.added.map(w => w.id), moved: r.moved, shields: r.shields, removed: r.removed.map(w => w.id), changed: r.changed, gone: r.gone, doubts: r.doubts,
-      ...(base !== doc && { segment: base.topology.segments.at(-1)!.id }) }
+      ...(r.segment && { segment: r.segment }) }
     if (a.dry_run) return { ok: true, value }
     if ((lost || r.doubts.length) && !a.accept_loss)
       return refuse('would-lose', `${lost ? `This takes away ${lost}. ` : ''}${r.doubts.length ? `${r.doubts.join(' ')} ` : ''}Look at it with dry_run, and call it with accept_loss: true to do it.`, 'accept_loss')

@@ -1,0 +1,40 @@
+# A two-wire bus from the FC's J1 to a sensor pigtail on no board, as revision A, with nothing in the way
+# of making it. Used by tests/test_revision.py, web/tests/releases.test.ts and web/e2e/release.e2e.ts:
+# reviewed and released as A, then made a new revision, B, with its two pins at B swapped.
+kabelschau: 3
+name: Sensor cable
+meta: {part_number: HN-100, revision: A, notes: [Crimp with the maker's tool.]}
+styles:
+  - id: sh-2
+    model: SH housing, 2 circuits
+    pincount: 2
+    maker: JST
+    part: SHR-02V-S-B
+    mates: SM02B-SRSS-TB
+    terminals: [{part: SSH-003T-P0.2, awg: [28, 32], strip_mm: 1.5}]
+connectors:
+  - {id: A, style: sh-2, pos: [0, 0], exit: right}
+  - {id: B, style: sh-2, pos: [520, 0], exit: left}
+topology:
+  nodes: []
+  segments:
+    - {id: S1, between: [A, B], length_mm: 250.0}
+splices: []
+wires:
+  - {id: W1, from: A.1, to: B.1, signal: I2C_SDA, color: BU, awg: 28}
+  - {id: W2, from: A.2, to: B.2, signal: I2C_SCL, color: YE, awg: 28}
+labels:
+  - {text: '{part_number} {revision}', where: S1, at_mm: 40}
+devices:
+  - id: fc
+    name: Flight computer
+    source: {file: fc.kicad_pcb, format: kicad-pcb, version: '20241229', tool: pcbnew 9.0}
+    interfaces:
+      - id: fc-J1
+        ref: J1
+        part: SM02B-SRSS-TB
+        pins:
+          - {pin: '1', net: /I2C_SDA, type: passive}
+          - {pin: '2', net: /I2C_SCL, type: passive}
+bindings:
+  - {interface: fc-J1, connector: A, pins: {'1': 1, '2': 2}}

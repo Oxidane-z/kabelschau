@@ -13,6 +13,7 @@
     "board_pin": {"pin": "text", "net": "text", "nc": "flag", "nets": ["text"], "function": "text", "type": "text",
                   "was": {"function": "text", "type": "text"}, "role": "text", "volts": ["number"], "domain": "text",
                   "drive": "text", "pair": "text", "polarity": "text"},
+    "confirmation": {"rule": "text", "wires": ["text"], "fingerprint": "text", "by": "text", "why": "text", "date": "text"},
     "electrical_pin": {"pin": "text", "role": "text", "volts": ["number"], "domain": "text", "drive": "text", "pair": "text",
                        "polarity": "text"},
     "interface": {"id": "text", "ref": "text", "uuid": "text", "footprint": "text", "part": "text", "maker": "text",
@@ -56,7 +57,9 @@
     "bindings": [{"interface": "text", "connector": "text", "pins": {"*": "any"}}],
     "mates": [{"from": "text", "to": "text", "direction": "text", "pins": {"*": "any"}}],
     "system_view": {"devices": {"*": "point"}, "connectors": {"*": "point"}},
-    "confirmations": [{"rule": "text", "wires": ["text"], "fingerprint": "text", "by": "text", "why": "text", "date": "text"}]
+    "confirmations": ["confirmation"],
+    "review": {"by": "text", "why": "text", "date": "text", "fingerprint": "text", "rules": "text", "exceptions": ["confirmation"]},
+    "parent": {"name": "text", "revision": "text", "source_sha256": "text", "package_sha256": "text"}
   },
   "library": {"styles": ["style"]},
   "cables-v1": {

@@ -28,7 +28,7 @@ import heapq
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import erc, rules
+from . import erc, revision, rules
 from .reader import section_keys
 
 FORMAT_VERSION = 2
@@ -113,7 +113,7 @@ _FINDING = ("rule", "severity", "wires", "refs", "endpoints", "evidence", "finge
 # a note of the user's own
 _KEYS = {s: section_keys(s) for s in ("top", "meta", "allowance", "connectors", "nodes", "segments",
                                       "splices", "wires", "cables", "labels", "parts", "devices", "bindings",
-                                      "confirmations")}
+                                      "confirmations", "review", "parent")}
 
 
 def wire_area_mm2(awg) -> float | None:
@@ -222,6 +222,9 @@ class Design:
         self._graph = None             # the connectivity graph the rules read (system.core), worked out once
         self.shield_ends: list = []    # an end of a cable's shield each, as its cable lists it (format 4)
         self.mates: list = []          # connectors mated to each other, with no wire (format 4)
+        self.fingerprint: str = ""     # an id of what in the design decides what is made (revision.py)
+        self.review: dict | None = None   # a person's review of it, and whether that still holds
+        self.parent: dict | None = None   # the release it is a new revision of
         self._adj: dict = {}           # node id -> [(neighbour id, segment)]
         self._routes: dict = {}        # wire id -> route (filled on demand)
         self._loops: set | None = None # ids of the segments on a loop of the topology (on demand)
@@ -397,6 +400,18 @@ class Design:
                                                                 c["reason"]),
                                          item={"rule": c["rule"], "wires": c["wires"], "refs": c["wires"],
                                                "fingerprint": c["fingerprint"]}))
+        self.fingerprint = revision.fingerprint(doc)
+        self.review = seen = revision.settle(self, doc.get("review"))
+        if seen and seen["state"] == revision.BAD:
+            self._issue("warning", "bad-review", "review", "A review needs who made it (by), why, and what it was of "
+                        "(fingerprint and rules); this one is ignored: %s." % seen["reason"])
+        elif seen and seen["state"] == revision.VOID:
+            self._issue("warning", "review-void", "review", "The review by %s%s no longer holds: %s."
+                        % (seen["by"], " (%s)" % seen["date"] if seen["date"] else "", seen["reason"]))
+        self.parent = revision.origin(doc.get("parent"))
+        if self.parent is None and doc.get("parent"):
+            self._issue("warning", "bad-parent", "parent", "parent names the release a design was made from: its revision "
+                        "and the checksum of its source or package. This one does not say which release that is.")
 
     def _parse_boards(self, doc: dict) -> None:
         """Devices: the boards the harness connects, each with the connectors read from it (its
@@ -609,8 +624,9 @@ class Design:
         look("", doc, _KEYS["top"])
         if isinstance(doc.get("meta"), dict):
             look("meta", doc["meta"], _KEYS["meta"])
-        if isinstance(doc.get("allowance"), dict):
-            look("allowance", doc["allowance"], _KEYS["allowance"])
+        for key in ("allowance", "review", "parent"):
+            if isinstance(doc.get(key), dict):
+                look(key, doc[key], _KEYS[key])
         for section, raw in (("connectors", doc.get("connectors")), ("nodes", topo.get("nodes")),
                              ("segments", topo.get("segments")), ("splices", doc.get("splices")),
                              ("wires", doc.get("wires")), ("cables", doc.get("cables")),
@@ -1055,8 +1071,9 @@ class Design:
         return [i for i in self.errors if i.item is None]
 
     def release(self) -> dict:
-        """Whether the design may be made, and if not, what stands in the way (rules.release)."""
-        return rules.release(self)
+        """Whether the design may be made, and if not, what stands in the way (rules.release); and where it
+        stands on the way to a release: its state, and what the next one needs (revision.standing)."""
+        return revision.standing(self, rules.release(self))
 
     @property
     def warnings(self) -> list[Issue]:

@@ -123,6 +123,16 @@ def _cmd_check(args) -> int:
           % (d.name, len(d.connectors), len(d.nodes) - len(d.connectors), len(d.segments),
              len(d.wires), len(nets), len(d.splices), len(d.double_crimps())))
     print("%d error(s), %d warning(s)" % (len(d.errors), len(d.warnings)))
+    seen, parent = release["reviewed"], release["parent"]
+    if parent:
+        print("made from: revision %s%s (sha256 %s)" % (parent["revision"], " of %s" % parent["name"] if parent["name"] else "",
+                                                        parent["package_sha256"] or parent["source_sha256"]))
+    if seen and seen["state"] == "holds":
+        print("reviewed: by %s%s: %s" % (seen["by"], " on %s" % seen["date"] if seen["date"] else "", seen["why"]))
+    print("state: %s (design %s, rules %s)" % (release["state"], release["fingerprint"], release["rules"]))
+    if release["formal"]:                                   # else the last line says what is in the way
+        for need in release["needs"]:
+            print("before it is %s: %s" % (release["next"], need))
     print(release["message"] or "Ready for manufacture as far as the checks can tell.")
     return 1 if d.errors else 0
 

@@ -1,6 +1,7 @@
 import FIELDS from '../../src/kabelschau/fields.json'
 import { type Bounds, type Pose, BEND, LANE, distances, port, resample, route } from './routing'
 import { type SystemGraph, type SystemView, readView } from './system'
+import { nextId } from './ids'
 
 // The design document (format 2, see docs/format-v2.md; format 3 when it records the boards it plugs
 // into) and the pure edits the editor makes to it. Every edit returns a new Doc; nothing here mutates its input.
@@ -202,6 +203,9 @@ export interface Doc {
   /** Sections of a file this editor does not know (notes of its own, a revision log): written back
    *  after the known ones, and handed to the engine as the file has them. */
   extra?: Record<string, unknown>
+  /** The highest number of each kind of id that something deleted here had, by its prefix (`S: 3`), so
+   *  that no new item takes it (ids.ts). Kept with the browser's draft, never in a file. */
+  last?: Record<string, number>
 }
 
 export type Sel =
@@ -785,23 +789,15 @@ function facing(doc: Doc, from: string, to: string): Exit {
   return Math.abs(dx) >= Math.abs(dy) ? (dx >= 0 ? 'right' : 'left') : (dy >= 0 ? 'down' : 'up')
 }
 
-function nextId(prefix: string, used: Iterable<string>): string {
-  const set = new Set(used)
-  let i = 1
-  while (set.has(prefix + i)) i++
-  return prefix + i
-}
-const placeIds = (d: Doc) => [...d.connectors, ...d.topology.nodes, ...d.splices].map(x => x.id)
-
 // ---- edits -----------------------------------------------------------------------------------
 /** Add a connector: of a library model (`style`), or a plain one with `pincount` pins. */
 export function addConnector(doc: Doc, pos: Pos, spec: { style: string } | { pincount: number }): [Doc, string] {
-  const id = nextId('J', placeIds(doc))
+  const id = nextId(doc, 'J')
   return [{ ...doc, connectors: [...doc.connectors, { id, ...spec, pos }] }, id]
 }
 
 export function addStyle(doc: Doc): [Doc, string] {
-  const id = nextId('cs', doc.styles.map(s => s.id))
+  const id = nextId(doc, 'cs')
   return [{ ...doc, styles: [...doc.styles, { id, model: 'New connector', pincount: 4 }] }, id]
 }
 export const patchStyle = (d: Doc, id: string, p: Partial<Style>): Doc =>
@@ -1017,7 +1013,7 @@ export function rewire(doc: Doc, a: string, b: string, mode: Mapping): Rewiring 
   const taken = new Set(doc.wires.map(w => w.id))
   const join = (from: string, to: string, p: Partial<Wire> = {}): string => {
     const [d, id] = addWire(next, from, to)
-    const fresh = taken.has(id) ? nextId('W', [...taken, ...d.wires.map(w => w.id)]) : id
+    const fresh = taken.has(id) ? nextId(d, 'W', taken) : id
     next = { ...d, wires: d.wires.map(x => (x.id === id ? { ...x, ...p, id: fresh } : x)) }
     added.push(fresh)
     return fresh
@@ -1028,7 +1024,7 @@ export function rewire(doc: Doc, a: string, b: string, mode: Mapping): Rewiring 
     const ids = pair.flatMap(i => pinWire.get(String(i)) ?? [])
     const mine = next.wires.filter(w => ids.includes(w.id)), cables = new Set(mine.map(w => w.cable)), [c] = cables
     if (cables.size === 1 && c && !next.wires.some(w => w.cable === c && !ids.includes(w.id))) continue
-    const cable = nextId('C', (next.cables ?? []).map(x => x.id))
+    const cable = nextId(next, 'C')
     next = { ...next, cables: [...(next.cables ?? []), { id: cable, type: mode.cable ?? 'shielded pair', shield: true, pair: true }],
       wires: next.wires.map(w => (ids.includes(w.id) ? { ...w, cable } : w)) }
     for (const w of mine) if (!added.includes(w.id)) changed.push({ wire: w.id, field: 'cable', was: w.cable, now: cable })
@@ -1073,7 +1069,7 @@ export function setPair(doc: Doc, id: string, mate?: string): Doc {
   let wires = doc.wires.map(w => (wasPair && w.cable === old ? { ...w, cable: undefined } : w))   // a pair of one is no pair
   let cables = (doc.cables ?? []).filter(c => !(wasPair && c.id === old))
   if (mate && mate !== id) {
-    const cable = nextId('C', cables.map(c => c.id))
+    const cable = nextId(doc, 'C')
     const twin = wires.find(w => w.id === mate)?.cable, twinPair = cables.find(c => c.id === twin && c.pair)
     if (twinPair) { wires = wires.map(w => (w.cable === twin ? { ...w, cable: undefined } : w)); cables = cables.filter(c => c !== twinPair) }
     wires = wires.map(w => (w.id === id || w.id === mate ? { ...w, cable } : w))
@@ -1083,12 +1079,12 @@ export function setPair(doc: Doc, id: string, mate?: string): Doc {
 }
 
 export function addNode(doc: Doc, pos: Pos): [Doc, string] {
-  const id = nextId('B', placeIds(doc))
+  const id = nextId(doc, 'B')
   return [{ ...doc, topology: { ...doc.topology, nodes: [...doc.topology.nodes, { id, pos }] } }, id]
 }
 
 export function addSegment(doc: Doc, a: string, b: string): [Doc, string] {
-  const id = nextId('S', doc.topology.segments.map(s => s.id))
+  const id = nextId(doc, 'S')
   const seg: Segment = { id, between: [a, b], length_mm: null }
   // a connector's first run decides which way its wires leave, unless that was already chosen
   const connectors = doc.connectors.map(c => {
@@ -1112,12 +1108,12 @@ export function joinLooseParts(doc: Doc, a: string, b: string): Doc {
 }
 
 export function addSplice(doc: Doc, at: string): [Doc, string] {
-  const id = nextId('SP', placeIds(doc))
+  const id = nextId(doc, 'SP')
   return [{ ...doc, splices: [...doc.splices, { id, at }] }, id]
 }
 
 export function addWire(doc: Doc, from: string, to: string): [Doc, string] {
-  const id = nextId('W', doc.wires.map(w => w.id))
+  const id = nextId(doc, 'W')
   // a new wire continues whatever net it joins: inherit signal/colour/gauge from a wire already there
   const here = [pinKey(doc, from), pinKey(doc, to)]
   const peer = doc.wires.find(w => [w.from, w.to].some(e => here.includes(pinKey(doc, e))))
@@ -1181,7 +1177,7 @@ export function duplicate(doc: Doc, ids: string[], dx = 40, dy = 40): [Doc, stri
     const c = doc.connectors.find(x => x.id === id), n = doc.topology.nodes.find(x => x.id === id)
     const pos: Pos = [((c ?? n)?.pos?.[0] ?? 0) + dx, ((c ?? n)?.pos?.[1] ?? 0) + dy]
     if (c) {
-      const nid = nextId('J', placeIds(next))
+      const nid = nextId(next, 'J')
       next = { ...next, connectors: [...next.connectors, { ...c, id: nid, pos }] }
       twin.set(id, nid)
     } else if (n) {
@@ -1193,7 +1189,7 @@ export function duplicate(doc: Doc, ids: string[], dx = 40, dy = 40): [Doc, stri
   for (const s of doc.topology.segments) {
     const [a, b] = s.between
     if (!twin.has(a) || !twin.has(b)) continue
-    const sid = nextId('S', next.topology.segments.map(x => x.id))
+    const sid = nextId(next, 'S')
     const fold = s.fold ? { fold: [s.fold[0] + dx, s.fold[1] + dy] as Pos } : {}
     next = { ...next, topology: { ...next.topology, segments: [...next.topology.segments, { ...s, ...fold, id: sid, between: [twin.get(a)!, twin.get(b)!] }] } }
   }
@@ -1254,7 +1250,6 @@ export function patchCable(d: Doc, id: string, p: Partial<Cable>): Doc {
   return { ...d, cables: Object.keys(next).length > 1 ? [...rest, next as Cable] : rest }
 }
 
-/** Delete the selected item and everything that cannot exist without it. */
 /** What a label is on: a segment, or one end of a wire. Null if that is no longer in the design. */
 export function labelTarget(doc: Doc, l: Label): { segment: Segment } | { wire: Wire; end: 'from' | 'to' } | null {
   const segment = doc.topology.segments.find(s => s.id === l.where)
@@ -1272,7 +1267,7 @@ const withLabels = (doc: Doc, labels: Label[]): Doc => {
 }
 /** A new label on a segment or a wire end. On a wire end its text names the wire and the pin. */
 export function addLabel(doc: Doc, where: string, p: Partial<Label> = {}): [Doc, string] {
-  const id = nextId('L', (doc.labels ?? []).map(l => l.id))
+  const id = nextId(doc, 'L')
   const onWire = !doc.topology.segments.some(s => s.id === where)
   return [withLabels(doc, [...(doc.labels ?? []), { id, text: onWire ? '{wire} {here}' : '{part_number}', where, ...p }]), id]
 }
@@ -1280,25 +1275,33 @@ export const patchLabel = (d: Doc, id: string, p: Patch<Label>): Doc => withLabe
 export const removeLabel = (d: Doc, id: string): Doc => withLabels(d, (d.labels ?? []).filter(l => l.id !== id))
 /** A label on both ends of every wire that has none there yet. Returns how many were added. */
 export function labelWireEnds(doc: Doc): [Doc, number] {
-  const have = new Set((doc.labels ?? []).map(l => l.where))
-  let next = doc, n = 0
-  for (const w of doc.wires) for (const end of ['from', 'to'] as const) {
-    if (have.has(`${w.id}.${end}`)) continue
-    ;[next] = addLabel(next, `${w.id}.${end}`)
-    n++
-  }
-  return [next, n]
+  const have = new Set((doc.labels ?? []).map(l => l.where)), first = Number(nextId(doc, 'L').slice(1))
+  const labels = doc.wires.flatMap(w => [`${w.id}.from`, `${w.id}.to`]).filter(where => !have.has(where))
+    .map((where, i): Label => ({ id: `L${first + i}`, text: '{wire} {here}', where }))
+  return [withLabels(doc, [...(doc.labels ?? []), ...labels]), labels.length]
 }
+/** The connectors, nodes and splices of `before` that `doc` no longer has. */
+const gonePlaces = (before: Doc, doc: Doc): Set<string> => {
+  const here = new Set(placeIds(doc))
+  return new Set(placeIds(before).filter(id => !here.has(id)))
+}
+const placeIds = (d: Doc) => [...d.connectors, ...d.topology.nodes, ...d.splices].map(x => x.id)
+
+// What each of these takes out is what the removal from `before` left without its place. What named
+// nothing there before is not theirs to drop: the checks report it, and a person decides.
+
 /** Without the labels whose segment or wire has gone. */
-const pruneLabels = (doc: Doc): Doc =>
-  doc.labels?.some(l => !labelTarget(doc, l)) ? withLabels(doc, doc.labels.filter(l => labelTarget(doc, l))) : doc
+const pruneLabels = (before: Doc, doc: Doc): Doc => {
+  const gone = (l: Label) => !labelTarget(doc, l) && !!labelTarget(before, l)
+  return doc.labels?.some(gone) ? withLabels(doc, doc.labels.filter(l => !gone(l))) : doc
+}
 
 /** Without the bindings of connectors that have gone, nor the board connectors only they mated. */
-function pruneBindings(doc: Doc): Doc {
-  const ids = new Set(doc.connectors.map(c => c.id))
-  if (!doc.bindings?.some(b => !ids.has(b.connector))) return doc
-  const bindings = doc.bindings.filter(b => ids.has(b.connector))
-  const loose = new Set(doc.bindings.filter(b => !ids.has(b.connector)).map(b => b.interface))
+function pruneBindings(before: Doc, doc: Doc): Doc {
+  const gone = gonePlaces(before, doc)
+  if (!doc.bindings?.some(b => gone.has(b.connector))) return doc
+  const bindings = doc.bindings.filter(b => !gone.has(b.connector))
+  const loose = new Set(doc.bindings.filter(b => gone.has(b.connector)).map(b => b.interface))
   for (const b of bindings) loose.delete(b.interface)
   const devices = (doc.devices ?? []).flatMap(d => {
     const left = (d.interfaces ?? []).filter(i => !loose.has(i.id))
@@ -1309,13 +1312,40 @@ function pruneBindings(doc: Doc): Doc {
   return { ...next, kabelschau: formatOf(next) }
 }
 
+/** Without the places the System view gives connectors and boards that have gone. */
+function pruneView(before: Doc, doc: Doc): Doc {
+  if (!doc.system_view) return doc
+  const boards = new Set((doc.devices ?? []).map(d => d.id))
+  const gone = { connectors: gonePlaces(before, doc), devices: new Set((before.devices ?? []).map(d => d.id).filter(id => !boards.has(id))) }
+  const system_view = { ...doc.system_view }
+  for (const k of ['connectors', 'devices'] as const) {
+    const at = Object.entries(system_view[k] ?? {}), left = at.filter(([id]) => !gone[k].has(id))
+    if (left.length === at.length) continue
+    if (left.length) system_view[k] = Object.fromEntries(left); else delete system_view[k]
+  }
+  const { system_view: _v, ...rest } = doc
+  return Object.keys(system_view).length ? { ...doc, system_view } : rest
+}
+
+/** Without the cables whose last wire and shield end have gone: nothing shows them, nor can change them. */
+function pruneCables(before: Doc, doc: Doc): Doc {
+  if (!doc.cables) return doc
+  const used = (d: Doc) => new Set(d.wires.map(w => w.cable)), was = used(before), now = used(doc)
+  const cables = doc.cables.filter(c => now.has(c.id) || !was.has(c.id) || c.shield_ends?.length)
+  if (cables.length === doc.cables.length) return doc
+  const { cables: _c, ...rest } = doc
+  const next: Doc = { ...rest, ...(cables.length ? { cables } : {}) }
+  return { ...next, kabelschau: formatOf(next) }
+}
+
 /** Without the ends of shields on pins, splices or nodes that have gone, nor those on `pin`. */
-function pruneShields(doc: Doc, pin?: string): Doc {
+function pruneShields(before: Doc, doc: Doc, pin?: string): Doc {
   if (!doc.cables?.some(c => c.shield_ends?.length)) return doc
-  const places = new Set([...doc.connectors, ...doc.topology.nodes, ...doc.splices].map(x => x.id))
-  const there = (v: unknown) => v == null || v === '' || places.has(pinConnector(String(v)) ?? String(v))
-  const keep = (e: ShieldEnd) => (pin == null || pinKey(doc, String(e.to ?? '')) !== pin) && there(e.to)
-    && (e.at == null || e.at === '' || places.has(String(e.at)))
+  const gone = gonePlaces(before, doc)
+  const keep = (e: ShieldEnd) => {
+    const to = String(e.to ?? '')
+    return (pin == null || pinKey(doc, to) !== pin) && !gone.has(pinConnector(to) ?? to) && !gone.has(String(e.at ?? ''))
+  }
   if (doc.cables.every(c => (c.shield_ends ?? []).every(keep))) return doc
   const cables = doc.cables.map(c => {
     if ((c.shield_ends ?? []).every(keep)) return c
@@ -1328,11 +1358,11 @@ function pruneShields(doc: Doc, pin?: string): Doc {
 
 /** Without the mates of connectors that have gone, nor the pins of mates on `pin`; a mate pin to pin
  *  with no pin left goes too, rather than become a mate as a whole, which says something else. */
-function pruneMates(doc: Doc, pin?: string): Doc {
+function pruneMates(before: Doc, doc: Doc, pin?: string): Doc {
   if (!doc.mates?.length) return doc
-  const here = new Set(doc.connectors.map(c => c.id))
+  const gone = gonePlaces(before, doc)
   const mates = doc.mates.flatMap(m => {
-    if (!here.has(m.from) || !here.has(m.to)) return []
+    if (gone.has(m.from) || gone.has(m.to)) return []
     if (!m.pins || pin == null) return [m]
     const pins = Object.fromEntries(Object.entries(m.pins).filter(([a, b]) =>
       pinKey(doc, `${m.from}.${a}`) !== pin && pinKey(doc, `${m.to}.${b}`) !== pin))
@@ -1363,9 +1393,15 @@ export function matedPins(doc: Doc): Map<string, string> {
   return out
 }
 
-export const remove = (doc: Doc, sel: NonNullable<Sel>): Doc =>
-  pruneMates(pruneShields(pruneBindings(pruneLabels(removeOnly(doc, sel))), sel.kind === 'pin' ? sel.id : undefined),
-             sel.kind === 'pin' ? sel.id : undefined)
+/** Delete the selected item and everything that cannot exist without it: its wires, labels, binding, mates,
+ *  shield ends, and a cable none of whose wires is left. Two things that name it stay, for the checks to
+ *  report, because dropping them would hide what a person decided: the `via` of a wire (without it the
+ *  wire would quietly take another way, and be cut to another length; `bad-via` says so instead), and a
+ *  confirmation (`confirmation-void`). */
+export function remove(doc: Doc, sel: NonNullable<Sel>): Doc {
+  const pin = sel.kind === 'pin' ? sel.id : undefined, left = removeOnly(doc, sel)
+  return pruneMates(doc, pruneCables(doc, pruneShields(doc, pruneView(doc, pruneBindings(doc, pruneLabels(doc, left))), pin)), pin)
+}
 function removeOnly(doc: Doc, sel: NonNullable<Sel>): Doc {
   switch (sel.kind) {
     case 'wire': return { ...doc, wires: doc.wires.filter(w => w.id !== sel.id) }
@@ -1395,7 +1431,7 @@ function removeOnly(doc: Doc, sel: NonNullable<Sel>): Doc {
 
 /** The design as its file has it: the sections this editor does not know back at the top, beside
  *  the known ones, where the file had them. Kept as the browser's draft, and handed to the engine. */
-export function asFile({ extra, ...doc }: Doc): Record<string, unknown> {
+export function asFile({ extra, last: _, ...doc }: Doc): Record<string, unknown> {
   return { ...extra, ...doc }
 }
 

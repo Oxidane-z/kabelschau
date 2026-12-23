@@ -56,6 +56,12 @@ in quotes whatever another YAML reader would take for something else (`'01'`, `'
 `'2026-12-22'`, `'a?b'` inside braces), whether that reader follows YAML 1.1 or 1.2. A text with a line
 break stays on its line, in double quotes: `"first\nsecond"`.
 
+**Ids of new items.** The editor numbers a new item one above the highest number of its kind that the
+design has, still names anywhere, or had before something was deleted (remembered in the browser, not
+in the file). Deleting an item takes along what cannot be without it: its wires, labels, binding,
+mates and shield ends, and a cable with its last wire. A wire's `via` that named it stays and is an
+error (`bad-via`), because without it the wire would take another way and be cut to another length.
+
 **Your own fields and sections.** Fields the format does not know are kept on every item, and
 sections it does not know (a revision log, notes) are kept too: the editor writes them back after
 the known sections, at the top where the file had them, and keeps them so in the copy the browser

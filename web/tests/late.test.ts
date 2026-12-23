@@ -25,7 +25,7 @@ const wires = (p: Project, id: string) => p.hists[id]?.doc.wires.map(w => `${w.f
 
 /** A and B, with A open and one step in A's history; Apply pressed on A, its reply on its way. */
 function applying() {
-  let p = commitDoc(projectOf([['a', A], ['b', B]], 'a'), { ...A, name: 'A' })
+  let p = commitDoc(projectOf([['a', { ...A, name: 'A before' }], ['b', B]], 'a'), A)
   const ticket = ticketOf(p)
   const worker = deferred<Doc>()
   const state = { get p() { return p }, set p(next: Project) { p = next } }

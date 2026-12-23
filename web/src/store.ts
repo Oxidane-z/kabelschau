@@ -3,7 +3,7 @@ import { type Doc, type Report, asFile, formatOf, normalize } from './doc'
 import { load } from './yamlRead'
 import { dump } from './yamlWrite'
 import type { WirevizExport } from './ImportReport'
-import { type Project, type Ticket, addDoc, checkpointDoc, commitAt as commitAtProject, commitDoc, duplicateDoc, edit, moveDoc,
+import { type Project, type Ticket, addDoc, checkpointDoc, commitDoc, duplicateDoc, edit, holds, moveDoc,
          newId, projectOf, redoDoc, removeDoc, renameDoc, selectDoc, ticketOf, undoDoc } from './project'
 
 // The project was first called KabelPlot: carry over what a browser kept under that name
@@ -19,11 +19,13 @@ const LEGACY = 'kabelschau.design.v2'          // the one design the editor kept
 const PROJECT = 'kabelschau.project.v1'       // which harnesses there are, in order, and the one that is open
 const docKey = (id: string) => `kabelschau.harness.${id}`
 const DRAFT = '$draft'        // marks a draft kept as the design's file is
+const LAST = '$last'          // the numbers ids had that are no longer there (Doc.last), which no file has
 
 const plain = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v)
 /** A harness as the browser keeps it: as its file has it (see `asFile`), so that reading it back
  *  puts every section where it was, and marked as such. */
-export const draftOf = (doc: Doc): string => JSON.stringify({ [DRAFT]: 1, ...asFile(doc) })
+export const draftOf = (doc: Doc): string =>
+  JSON.stringify({ [DRAFT]: 1, ...(doc.last ? { [LAST]: doc.last } : {}), ...asFile(doc) })
 /** A harness from what the browser kept. A draft kept before drafts were files has the editor's own
  *  shape, the sections it does not know under `extra`, and one level further down for every time it
  *  was read back: they are put back at the top. (Limit: a file whose only such section was itself
@@ -31,7 +33,8 @@ export const draftOf = (doc: Doc): string => JSON.stringify({ [DRAFT]: 1, ...asF
 export function fromDraft(text: string): Doc {
   const raw = JSON.parse(text) as unknown
   if (!plain(raw)) return normalize(raw)
-  const { [DRAFT]: mark, ...kept } = raw
+  const { [DRAFT]: mark, [LAST]: last, ...kept } = raw
+  if (plain(last)) return { ...normalize(kept), last: last as Doc['last'] }
   if (mark != null || !plain(kept.extra)) return normalize(kept)
   const { extra: own, ...known } = kept
   let extra = own as Record<string, unknown>
@@ -110,8 +113,9 @@ export function useDocStore() {
   /** What the engine made of the harness `t` was taken from, as one step; false, and nothing
    *  changed, if that harness is no longer open as it was. */
   const commitAt = useCallback((t: Ticket, doc: Doc): boolean => {
-    const before = latest.current
-    return update(p => commitAtProject(p, t, doc)) !== before
+    if (!holds(latest.current, t)) return false
+    update(p => commitDoc(p, doc, t.harness))
+    return true
   }, [update])
   /** A design from outside, in place of the open harness if that is blank, else as a new one.
    *  True if it took the open harness's place. */
@@ -235,7 +239,7 @@ export function useEngine(doc: Doc) {
 
 /** The document as the engine needs it: without the pictures, which it ignores and which are large,
  *  and without where things are drawn, so that moving them asks nothing of it. */
-export const forEngine = ({ extra, system_view: _view, ...doc }: Doc): string =>
+export const forEngine = ({ extra, system_view: _view, last: _last, ...doc }: Doc): string =>
   JSON.stringify({
     ...extra,
     ...doc,

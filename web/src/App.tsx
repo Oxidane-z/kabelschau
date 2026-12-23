@@ -3,6 +3,7 @@ import { version } from '../package.json'
 import { lengthPreview, measured } from './lengthPreview'
 import mark from './mark.svg'
 import { demoDoc, moveDoc } from './demo'
+import { TypedInput } from './Field'
 import { Harnesses } from './Harnesses'
 import { Assembly, type Diff, type Summary } from './Assembly'
 import { Canvas, type Target, type Tool, type View } from './Canvas'
@@ -369,7 +370,7 @@ export function App() {
   }
   const lineUp = (how: Align) => store.commit(align(doc, multi, how))
   const selectAll = () => setMulti([...doc.connectors, ...doc.topology.nodes].map(x => x.id))
-  const save = () => download(`${projectStem(doc)}.yaml`, toYaml(doc), 'text/yaml')
+  const save = () => { const now = store.now(); download(`${projectStem(now)}.yaml`, toYaml(now), 'text/yaml') }
   /** Select something and put the cursor in the field you most likely want to type in. */
   const open = (s: NonNullable<Sel>) => {
     setSel(s)
@@ -683,9 +684,8 @@ export function App() {
       <header className="top">
         <strong className="brand"><img src={mark} width={51} height={29} alt="" /><span>Kabelschau</span><small>v{version}</small></strong>
         <span className="sep" />
-        <input className="docname" value={doc.name} aria-label="Design name" title="Design name"
-               onChange={e => store.live({ ...doc, name: e.target.value })} onFocus={store.checkpoint}
-               onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }} />
+        <TypedInput key={store.current} className="docname" value={doc.name} aria-label="Design name" title="Design name"
+                    onCommit={name => { if (name) store.commit(d => ({ ...d, name })) }} />
         <button className={`ghost save-state ${store.saveState}`} onClick={save} title="Save a YAML file (Ctrl+S)">
           <Icon name={store.saveState === 'failed' ? 'warning' : 'save'} size={15} />
           <span>{store.saveState === 'saved' ? 'Saved locally' : store.saveState === 'saving' ? 'Saving…' : 'Save failed · download YAML'}</span>
@@ -803,7 +803,7 @@ export function App() {
           <button className="ghost" onClick={() => { setSel(null); setMode('system') }}>System</button>
           <button className="ghost icon-only" onClick={() => setFocus(null)} title="Clear (Esc)" aria-label="Clear"><Icon name="close" size={14} /></button>
         </div>}
-        {mode === 'system' && <SystemView doc={doc} report={engine.report} focus={focus} setFocus={setFocus} live={store.live} checkpoint={store.checkpoint}
+        {mode === 'system' && <SystemView key={store.current} doc={doc} report={engine.report} engine={engine} focus={focus} setFocus={setFocus} live={store.live} checkpoint={store.checkpoint}
           commit={store.commit} harness={() => { setSel(null); setMode('harness'); showFocus() }} manufacture={() => setShowRows(n => n + 1)} />}
         {toast && <div className="toast" role="status">{toast}</div>}
       </div>
@@ -812,7 +812,7 @@ export function App() {
         <div className="inspector-head"><Icon name="inspector" size={16}/> Inspector<span className="grow" />
           <button className="ghost icon-only" onClick={toggleInspector} title="Hide inspector (I)" aria-label="Hide inspector"><Icon name="close" size={16}/></button>
         </div>
-        <Inspector key={sel ? sel.kind + sel.id : 'design'} doc={doc} sel={sel} multi={multi} report={engine.report} commit={store.commit} setSel={setSel} say={say}
+        <Inspector key={store.current + (sel ? sel.kind + sel.id : 'design')} doc={doc} sel={sel} multi={multi} report={engine.report} commit={store.commit} setSel={setSel} say={say}
                    onAlign={lineUp} onDuplicate={() => dup()} onDelete={deleteSel} />
       </div>}
 

@@ -5,6 +5,8 @@ import { retire } from './ids'
 
 /** `rev` counts every change to the history: an edit, an undo, a redo, a rename. */
 export interface Hist { past: Doc[]; doc: Doc; future: Doc[]; rev?: number }
+/** A change to a design: the new one, or how to make it from the design as it is by then. */
+export type Change = Doc | ((doc: Doc) => Doc)
 /** `opened` counts every time another harness is opened. */
 export interface Project { order: string[]; current: string; hists: Record<string, Hist>; opened?: number }
 

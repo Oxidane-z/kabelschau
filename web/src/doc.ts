@@ -1250,6 +1250,13 @@ export function patchCable(d: Doc, id: string, p: Partial<Cable>): Doc {
   return { ...d, cables: Object.keys(next).length > 1 ? [...rest, next as Cable] : rest }
 }
 
+/** Set (or, left blank, drop) an extra length added to every cut. */
+export function patchAllowance(d: Doc, p: NonNullable<Doc['allowance']>): Doc {
+  const { allowance, ...rest } = d
+  const next = Object.fromEntries(Object.entries({ ...allowance, ...p }).filter(([, v]) => v != null))
+  return Object.keys(next).length ? { ...d, allowance: next } : rest
+}
+
 /** What a label is on: a segment, or one end of a wire. Null if that is no longer in the design. */
 export function labelTarget(doc: Doc, l: Label): { segment: Segment } | { wire: Wire; end: 'from' | 'to' } | null {
   const segment = doc.topology.segments.find(s => s.id === l.where)

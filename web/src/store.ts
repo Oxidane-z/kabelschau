@@ -2,8 +2,9 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { type Doc, type Report, asFile, formatOf, normalize } from './doc'
 import { load } from './yamlRead'
 import { dump } from './yamlWrite'
+import { watchFields } from './Field'
 import type { WirevizExport } from './ImportReport'
-import { type Project, type Ticket, addDoc, checkpointDoc, commitDoc, duplicateDoc, edit, holds, moveDoc,
+import { type Change, type Project, type Ticket, addDoc, checkpointDoc, commitDoc, duplicateDoc, edit, holds, moveDoc,
          newId, projectOf, redoDoc, removeDoc, renameDoc, selectDoc, ticketOf, undoDoc } from './project'
 
 // The project was first called KabelPlot: carry over what a browser kept under that name
@@ -103,7 +104,15 @@ export function useDocStore() {
     try { localStorage.setItem(PROJECT, JSON.stringify({ order: project.order, current: project.current })) } catch { /* shown by the save state */ }
   }, [project.order, project.current])
 
-  const commit = useCallback((doc: Doc) => { update(p => commitDoc(p, doc)) }, [update])
+  /** One step in the open harness. Given how to change it, that is done to the harness that was open when
+   *  `commit` was taken: what was typed into a field goes to its own harness, open by then or not. */
+  const commit = useCallback((change: Change) => {
+    update(p => typeof change !== 'function' ? commitDoc(p, change)
+      : p.hists[project.current] ? commitDoc(p, change(p.hists[project.current].doc), project.current) : p)
+  }, [update, project.current])
+  /** The open harness as it is at this moment, which may be newer than the `doc` last drawn. */
+  const now = useCallback(() => latest.current.hists[latest.current.current].doc, [])
+  useEffect(watchFields, [])
   const checkpoint = useCallback(() => { update(checkpointDoc) }, [update])
   const live = useCallback((doc: Doc) => { update(p => edit(p, h => (doc === h.doc ? h : { ...h, doc }))) }, [update])
   const undo = useCallback(() => { update(undoDoc) }, [update])
@@ -166,7 +175,7 @@ export function useDocStore() {
     try { localStorage.removeItem(docKey(id)) } catch { /* nothing to remove */ }
   }, [update])
 
-  return { doc: hist.doc, saveState, commit, checkpoint, live, undo, redo, canUndo: hist.past.length > 0, canRedo: hist.future.length > 0,
+  return { doc: hist.doc, now, saveState, commit, checkpoint, live, undo, redo, canUndo: hist.past.length > 0, canRedo: hist.future.length > 0,
            ticket, commitAt, place,
            harnesses, all: project.order.map(id => project.hists[id].doc), current: project.current, select, add, addBatch, members, duplicate, move, rename, discard }
 }

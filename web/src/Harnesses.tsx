@@ -1,5 +1,6 @@
 // The list of harnesses kept in the editor: pick the one to work on, add, rename, copy, remove.
 import { useState } from 'react'
+import { useTyped } from './Field'
 import { Icon } from './Icons'
 import type { HarnessInfo } from './store'
 
@@ -23,11 +24,6 @@ const count = (n: number, what: string) => `${n} ${what}${n === 1 ? '' : 's'}`
 export function Harnesses({ items, current, onSelect, onNew, onOpen, onRename, onDuplicate, onRemove, onMove, onClose, action, onAction }: Props) {
   const [editing, setEditing] = useState<string | null>(null)
   const [dragged, setDragged] = useState<string | null>(null)
-  const finish = (id: string, value: string) => {
-    const name = value.trim()
-    if (name) onRename(id, name)
-    setEditing(null)
-  }
   return (
     <aside className="parts fd fd-side harnesses" aria-label="Harnesses">
       <header className="fd-top">
@@ -46,13 +42,7 @@ export function Harnesses({ items, current, onSelect, onNew, onOpen, onRename, o
               onDragOver={e => { if (dragged && dragged !== h.id) { e.preventDefault(); onMove(dragged, h.id) } }}
               onDragEnd={() => setDragged(null)}>
             {editing === h.id ? (
-              <input className="hl-name" autoFocus defaultValue={h.name} aria-label="Harness name"
-                     onFocus={e => e.target.select()} onBlur={e => finish(h.id, e.target.value)}
-                     onKeyDown={e => {
-                       if (e.key === 'Enter') finish(h.id, e.currentTarget.value)
-                       else if (e.key === 'Escape') setEditing(null)
-                       e.stopPropagation()
-                     }} />
+              <NameField name={h.name} onRename={name => onRename(h.id, name)} done={() => setEditing(null)} />
             ) : (
               <button className="hl-pick" onClick={() => onSelect(h.id)} onDoubleClick={() => setEditing(h.id)}
                       onKeyDown={e => { if (e.key === 'F2') setEditing(h.id) }}
@@ -72,4 +62,10 @@ export function Harnesses({ items, current, onSelect, onNew, onOpen, onRename, o
       <p className="hl-note">Each harness is a design of its own, saved in this browser. Save as YAML to keep a file.</p>
     </aside>
   )
+}
+
+function NameField({ name, onRename, done }: { name: string; onRename: (name: string) => void; done: () => void }) {
+  const typed = useTyped(name, text => { if (text) onRename(text) })
+  return <input {...typed} className="hl-name" autoFocus aria-label="Harness name" onFocus={e => e.target.select()}
+                onBlur={() => { typed.onBlur(); done() }} onKeyDown={e => { typed.onKeyDown(e); e.stopPropagation() }} />
 }

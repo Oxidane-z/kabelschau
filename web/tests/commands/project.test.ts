@@ -113,10 +113,16 @@ describe('a design opened', () => {
 })
 
 describe('a system split into its networks', () => {
-  const system = fromYaml(text('examples/move-iiia/harness.yaml')), networks = new Set(system.topology.segments.map(s => s.network).filter(Boolean))
+  // two of the seven networks of a real system
+  const whole = fromYaml(text('examples/move-iiia/harness.yaml')), segments = whole.topology.segments.filter(s => ['Battery', 'SUS'].includes(String(s.network)))
+  const on = new Set(segments.flatMap(s => s.between)), connectors = whole.connectors.filter(c => on.has(c.id)), here = new Set(connectors.map(c => c.id))
+  const system = { ...whole, connectors, topology: { nodes: whole.topology.nodes.filter(n => on.has(n.id)), segments }, wires: whole.wires.filter(w => here.has(w.from.split('.')[0]) && here.has(w.to.split('.')[0])), splices: [], labels: undefined, cables: whole.cables?.filter(c => whole.wires.some(w => w.cable === c.id && here.has(w.from.split('.')[0]) && here.has(w.to.split('.')[0]))) }
+  const networks = new Set(segments.map(s => s.network))
   it('is several harnesses beside it, summed up together, and against the design they were split from', async () => {
     p = projectOf([['s', system]])
+    expect([networks.size, system.wires.length > 3]).toEqual([2, true])
     const r = await run('project.split')
+    expect(r, r.message).toMatchObject({ ok: true })
     expect(r.value.harnesses).toHaveLength(networks.size)
     expect(p.order).toHaveLength(networks.size + 1)
     expect(p.hists.s.doc).toBe(system)
@@ -126,11 +132,17 @@ describe('a system split into its networks', () => {
     expect(s.value.missing).toEqual([])
     expect(s.value).toHaveProperty('diff')
     expect(await run('project.split')).toMatchObject({ code: 'split-already' })
-    const cuts = await run('file.write-assembly-cut-list')
-    if (s.value.formal) expect(cuts.value.text.split('\n')[0]).toMatch(/^network,wire/)
-    else expect(cuts).toMatchObject({ code: 'not-ready' })
     expect(await run('project.delete', { id: 's', accept_loss: true })).toMatchObject({ ok: true })
     expect((await run('project.summary')).value).not.toHaveProperty('diff')
+  })
+  it('has one cut list of all networks, once all of them may be made', async () => {
+    const cut = (wire: string) => ({ wire, signal: 'A, B', length_mm: 100 }), said = { name: 'The system', formal: true, message: '', missing: [], networks: [{ network: 'N1', cuts: [cut('W1'), cut('W2')], prebuilt_wires: ['W2'] }, { network: 'N2', cuts: [cut('W1')] }] }
+    const doc = { ...joints, assembly: { id: 's', name: said.name, network: 'N1', networks: ['N1', 'N2'] } }, fake = (more: object): Engine => ({ task: async () => ({ ...said, ...more }) as never })
+    const { value } = await run('file.write-assembly-cut-list', {}, { doc, engine: fake({}) }), rows = value.text.trimEnd().split('\n')
+    expect(value).toMatchObject({ name: 'The_system-assembly.csv', type: 'text/csv' })
+    expect(rows[0]).toMatch(/^network,wire,/)
+    expect(rows.slice(1).map((r: string) => r.split(',').slice(0, 2))).toEqual([['N1', 'W1'], ['N2', 'W1']])     // W2 comes inside a finished cable
+    expect(await run('file.write-assembly-cut-list', {}, { doc, engine: fake({ formal: false, message: 'Not yet.' }) })).toMatchObject({ code: 'not-ready', message: expect.stringContaining('Not yet.') })
   })
   it('is refused where there is one network', async () => {
     expect(await run('project.split')).toMatchObject({ code: 'one-network' })

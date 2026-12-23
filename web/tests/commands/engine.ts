@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import type { Engine } from '../../src/commands/types'
+import { emptyDoc } from '../../src/model/types'
 import { type TestEngine, startEngine } from '../engine'
 
 // The engine as a command asks it, in a test: the operations of engine.worker.ts on the real Python, but for
@@ -21,5 +22,6 @@ export async function commandEngine(): Promise<{ engine: Engine; python: TestEng
     if (own) return own<T>(op, data, file)
     return JSON.parse(python.call<string>(`_kp_project(a[0], a[1]${file ? ', _File(a[2])' : ''})`, op, JSON.stringify(data), file && Buffer.from(file).toString('base64'))) as T
   } }
+  python.report(emptyDoc())                               // the first check reads all the rules: here, not in the first test
   return { engine, python, asked }
 }

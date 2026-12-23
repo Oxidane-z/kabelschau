@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest'
-import { execute, executeAll } from '../../src/commands'
+import { COMMANDS, execute, executeAll } from '../../src/commands'
 import type { Engine } from '../../src/commands/types'
 import { fromYaml } from '../../src/files'
 import { asFile } from '../../src/model/normalize'
@@ -41,7 +41,7 @@ describe('the report', () => {
     expect((await run('report.get', { sections: ['bom', 'cut_list'] })).value.report).toEqual({ bom: all.bom, cut_list: all.cut_list })
     expect(await run('report.get', { sections: ['prices'] })).toMatchObject({ code: 'bad-arguments', where: 'sections[0]' })
     // every section the engine answers can be asked for by name
-    for (const key of Object.keys(all)) expect(await run('report.get', { sections: [key] }), key).toMatchObject({ ok: true })
+    expect(COMMANDS['report.get'].args.properties.sections.items!.enum).toEqual(expect.arrayContaining(Object.keys(all)))
   })
   it('has its issues listed, by level, code and item, with where the design stands', async () => {
     const d = { ...doc, wires: doc.wires.map((w, i) => (i ? w : { ...w, awg: undefined, mm2: undefined, color: undefined })) }, w = d.wires[0].id

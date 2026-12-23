@@ -13,7 +13,7 @@ import './systemview/systemview.css'
 // each two of them some net joins. It draws the engine's connectivity graph (report.system) and keeps
 // nothing of it: moving a box changes only where the box is drawn (`system_view`). Picking a network,
 // a net, a connection, a board or a board pin picks its wires, which the Harness view lights and
-// Manufacturing lists the terminations and continuity tests of. Ctrl-click (or Shift-click) adds.
+// the tables under it list the terminations and continuity tests of. Ctrl-click (or Shift-click) adds.
 // Several networks are drawn each in a frame, which closes to one box; with many boxes they start closed.
 // One panel stands beside the diagram and shows one thing at a time: a list of the networks, nets or
 // connections, or the pins of one board or connector, or one pin. A pin can be declared there for the

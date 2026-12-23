@@ -1,5 +1,6 @@
 import { fileURLToPath } from 'node:url'
 import { type Page, expect, test } from '@playwright/test'
+import { type Table, openTable } from './dock'
 
 // Wire to another connector, in the inspector, when the two are wired already: A to B through a
 // two-core cable that carries a part number, cores, terminals, labels, a route and extra length,
@@ -20,8 +21,8 @@ const wire = (d: Draft, id: string) => d.wires.find(w => w.id === id)!
 /** Select a connector: a click on the margin round its body, clear of its pins. */
 const select = (page: Page, id: string) => page.locator(`g.conn[data-node="${id}"] rect.conn-halo`).click({ position: { x: 14, y: 3 } })
 /** The rows of a table in the dock below the canvas. */
-async function rows(page: Page, tab: RegExp) {
-  await page.getByRole('button', { name: tab }).click()
+async function rows(page: Page, table: Table) {
+  await openTable(page, table)
   return page.locator('.bottom-body tr').allInnerTexts()
 }
 
@@ -35,7 +36,7 @@ for (const [file, atB] of [['rewire-forward.yaml', 'to'], ['rewire-reversed.yaml
     const name = file === 'rewire-forward.yaml' ? 'Rewire forward' : 'Rewire reversed'
     await expect.poll(async () => (await draft(page))?.name).toBe(name)
     const before = await draft(page)
-    const bom = await rows(page, /^BOM/)
+    const bom = await rows(page, 'Parts list')
     expect(bom.join('\n')).toContain('0034302')
 
     await select(page, 'A')
@@ -72,9 +73,9 @@ for (const [file, atB] of [['rewire-forward.yaml', 'to'], ['rewire-reversed.yaml
     const ends = (d: Draft) => ({ ...d, wires: d.wires.map(w => (['W1', 'W2'].includes(w.id) ? { ...w, [atB]: '' } : w)) })
     expect(ends(after)).toEqual(ends(before))
     // once the engine has checked the new wiring, the bill of materials is as it was
-    await page.getByRole('button', { name: /^Cut list/ }).click()
+    await openTable(page, 'Cut list')
     await expect(page.locator('.bottom-body tr').filter({ has: page.locator('td:first-child', { hasText: /^W1$/ }) })).toContainText('B.2', ENGINE)
-    expect(await rows(page, /^BOM/)).toEqual(bom)
+    expect(await rows(page, 'Parts list')).toEqual(bom)
 
     // one undo takes all of it back
     await page.getByRole('button', { name: 'Undo' }).click()

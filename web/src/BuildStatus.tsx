@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { type Build, choices, countsText, filtered, networkOf, setStatus, statusOf } from './build'
 import type { Doc, Segment, Sel } from './doc'
+import { useRows } from './dock/rows'
 import type { Change } from './project'
 
 // How far building is, run by run: shown, set for one or for all that are ticked, and counted for each
@@ -25,12 +26,13 @@ export function BuildTab({ doc, build, commit, setSel }: { doc: Doc; build?: Bui
   const [ticked, setTicked] = useState<Set<string>>(new Set()), [to, setTo] = useState('installed')
   const rows = filtered(doc, status ? status.slice(1) : null, network ? network.slice(1) : null)
   const networks = [...new Set(doc.topology.segments.map(networkOf))]
+  const row = useRows(rows.length), networkRow = useRows(build?.networks.length ?? 0)
   const chosen = rows.filter(s => ticked.has(s.id)).map(s => s.id)              // never one that is not shown
   const tick = (ids: string[], on: boolean) => setTicked(was => { const next = new Set(was); for (const id of ids) if (on) next.add(id); else next.delete(id); return next })
   return <div className="build">
     {build && build.networks.some(n => Object.keys(n.counts).length > 0) && <table aria-label="Progress by network">
       <thead><tr><th>Network</th><th>Installed</th><th>So far</th></tr></thead>
-      <tbody>{build.networks.map(n => <tr key={n.network} onClick={() => setNetwork(network === `=${n.network}` ? '' : `=${n.network}`)}>
+      <tbody>{build.networks.map((n, i) => <tr key={n.network} {...networkRow(i, () => setNetwork(network === `=${n.network}` ? '' : `=${n.network}`))}>
         <td>{n.network || 'no network'}</td><td>{n.installed} of {n.segments}</td><td>{countsText(n)}</td></tr>)}</tbody>
     </table>}
     <div className="build-tools">
@@ -48,7 +50,7 @@ export function BuildTab({ doc, build, commit, setSel }: { doc: Doc; build?: Bui
       <thead><tr><th><input type="checkbox" aria-label="Tick all shown" checked={rows.length > 0 && chosen.length === rows.length}
                             onChange={e => tick(rows.map(s => s.id), e.target.checked)} /></th>
         <th>Segment</th><th>Between</th><th>Network</th><th>Status</th></tr></thead>
-      <tbody>{rows.map(s => <tr key={s.id} onClick={() => setSel({ kind: 'segment', id: s.id })}>
+      <tbody>{rows.map((s, i) => <tr key={s.id} {...row(i, () => setSel({ kind: 'segment', id: s.id }))}>
         <td onClick={e => e.stopPropagation()}><input type="checkbox" aria-label={`Tick ${s.id}`} checked={ticked.has(s.id)}
                                                       onChange={e => tick([s.id], e.target.checked)} /></td>
         <td>{s.id}</td><td>{s.between[0]} ↔ {s.between[1]}</td><td>{networkOf(s)}</td>

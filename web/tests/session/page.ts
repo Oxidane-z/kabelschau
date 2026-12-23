@@ -26,17 +26,18 @@ export interface Page {
  *  canvas.css, dock.css, narrow.css and systemview.css. */
 function rectOf(root: FakeElement, e: FakeElement, [W, H]: readonly [number, number]): [number, number, number, number] | null {
   const is = (c: string) => (e.getAttribute('class') ?? '').split(' ').includes(c), has = (sel: string) => !!root.querySelector(sel)
-  const phone = W <= 720, top = phone ? 48 : 54, rail = phone ? 40 : 48, dock = 44, system = has('.system-view')
-  const parts = has('.parts') && !(system && !has('.harnesses')) ? 268 : 0, inspector = has('.app.with-inspector') && !system && !(W <= 960 && has('.app.with-parts')) ? 286 : 0
+  const phone = W <= 720, top = phone ? 48 : 54, rail = phone ? 40 : 48, system = has('.system-view')
+  const dock = Number.parseFloat((root.querySelector('.app')?.style as unknown as Record<string, string> | undefined)?.['--dock'] ?? '44')      // dock/Dock.tsx sets it
+  const parts = has('.parts') && !(system && !has('.harnesses')) ? 268 : 0, inspector = has('.app.with-inspector') && !system ? 286 : 0
   const left = rail + (phone ? 0 : parts), right = W - (phone ? 0 : inspector)
   if (is('stage') || is('canvas')) return [left, top, right, H - dock]
-  if (is('bottom')) return [left, is('open') ? H - Math.min(295, H * 0.44) : H - dock, right, H]
+  if (is('bottom')) return [left, H - dock, right, H]
   if (is('right')) return inspector ? [W - (phone ? 268 : inspector), top, W, H] : [0, 0, 0, 0]
   if (is('parts')) return parts ? [rail, top, rail + parts, H] : [0, 0, 0, 0]
   return null
 }
 /** Puts the parts of the page at their places, and tells who watches the size of one when it changes. */
-function layOut(root: FakeElement, size: readonly [number, number]): (to?: readonly [number, number]) => void {
+function layOut(root: FakeElement, size: readonly [number, number], tell: () => void): (to?: readonly [number, number]) => void {
   const plain = FakeElement.prototype.getBoundingClientRect, watched = new Set<{ e: FakeElement; fn: () => void; was: string }>()
   let window_ = size
   FakeElement.prototype.getBoundingClientRect = function (this: FakeElement) {
@@ -51,7 +52,7 @@ function layOut(root: FakeElement, size: readonly [number, number]): (to?: reado
   } })
   return (to = window_) => {
     window_ = to
-    Object.assign(globalThis, { innerWidth: to[0], innerHeight: to[1] })
+    if (to[0] !== innerWidth || to[1] !== innerHeight) { Object.assign(globalThis, { innerWidth: to[0], innerHeight: to[1] }); tell() }
     for (const w of watched) { const now = sizeOf(w.e); if (now !== w.was) { w.was = now; w.fn() } }
   }
 }
@@ -72,7 +73,7 @@ export async function openEditor(docs: Doc[], { flags = {}, answers = {}, size }
   docs.forEach((d, i) => storage.setItem(`kabelschau.harness.h${i + 1}`, draftOf(d)))
   storage.setItem('kabelschau.project.v1', JSON.stringify({ order: docs.map((_, i) => `h${i + 1}`), current: 'h1' }))
   for (const [k, v] of Object.entries(flags)) storage.setItem(k, v)
-  const flush = (await import('react-dom')).flushSync, resize = size ? layOut(root, size) : () => {}
+  const flush = (await import('react-dom')).flushSync, resize = size ? layOut(root, size, () => flush(() => { fire(window, 'resize') })) : () => {}
   const act = (step: () => void) => { flush(step); flush(() => resize()) }
   const { createElement } = await import('react'), { createRoot } = await import('react-dom/client'), { App } = await import('../../src/App')
   act(() => createRoot(root as unknown as Element).render(createElement(App)))

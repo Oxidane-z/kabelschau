@@ -66,7 +66,6 @@ export function App() {
   const [panKey, setPanKey] = useState(false)                          // the hand, while Space is held
   const [trueLength, setTrueLength] = useState(false)
   const [menu, setMenu] = useState<Open | null>(null)
-  const [showRows, setShowRows] = useState(0)                          // a request to show the manufacturing rows of what is lit
   const [clip, setClip] = useState<string[]>([])
   const asked = useDialog()
   // the routes to review may all be right by now: then that dialog is not there, and holds no key
@@ -149,7 +148,7 @@ export function App() {
     const made = await withPart(store.now, part, library.mine, to, canvas.spot)
     if (!made) return say('That model could not be loaded.')
     step(made.doc, made.sel)
-    if (window.innerWidth <= 720) panels.show('parts', false)
+    panels.putAway()
     if (made.sel.kind === 'connector' && (!to || made.pair)) canvas.fit()
   }
 
@@ -207,11 +206,11 @@ export function App() {
         {preview && <ScaleNote preview={preview} zoom={canvas.view.k} exit={() => setTrueLength(false)} />}
         {blank && <Welcome browse={parts ? undefined : panels.findPart} demo={() => { store.commit(demoDoc()); select(null); canvas.fit() }} open={() => file.current?.click()} />}
         {viewing && !preview && <ReleaseNote revision={viewing.info.revision} revise={() => void releasing.revise(viewing.info)} close={() => setViewing(null)} />}
-        {view === 'harness' && focus && !preview && <LitNote focus={focus} rows={() => setShowRows(n => n + 1)}
+        {view === 'harness' && focus && !preview && <LitNote focus={focus} rows={() => run('view.dock', { table: 'ends' })}
                   system={() => run('view.open', { view: 'system' })} clear={() => setFocus(null)} />}
         {view === 'system' && <SystemView key={store.current} id={store.current} keys={systemKeys} doc={doc} report={report} engine={engine} focus={focus} setFocus={setFocus}
           live={store.live} checkpoint={store.checkpoint} commit={store.commit} addBoard={viewing ? undefined : () => file.current?.click()}
-          harness={() => (focus ? reveal(focus, { inspect: false, zoom: 'fit' }) : setView('harness'))} manufacture={() => setShowRows(n => n + 1)} />}
+          harness={() => (focus ? reveal(focus, { inspect: false, zoom: 'fit' }) : setView('harness'))} manufacture={() => run('view.dock', { table: 'ends' })} />}
         <Kept store={store} />
         {notices.toast && <div className="toast" role="status">{notices.toast}</div>}
       </div>
@@ -225,7 +224,7 @@ export function App() {
         </fieldset>
       </div>}
 
-      <Bottom doc={doc} report={report} setSel={reveal} engine={engine} stale={engine.stale} commit={store.commit} focus={focus} show={showRows} clearFocus={() => setFocus(null)}
+      <Bottom doc={doc} report={report} setSel={reveal} engine={engine} stale={engine.stale} commit={store.commit} run={run} dock={panels.dock} focus={focus} clearFocus={() => setFocus(null)}
               light={(label, key, wires, mates = []) => {
                 setFocus({ label, keys: [key], wires, ...(mates.length ? { mates } : {}) })
                 reveal({ wires, mates }, { inspect: false, zoom: 'fit' })

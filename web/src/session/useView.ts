@@ -25,10 +25,10 @@ export function useView({ stage, doc, report, tables, preview, holds }: Uses) {
   const least = preview ? LEAST_TRUE : LEAST
 
   const size = () => { const r = stage.current!.getBoundingClientRect(); return [r.width, r.height] as const }
-  /** The stage without what lies over it: the open tables, and on a narrow page a drawer. */
+  /** The stage without what lies over it: on a narrow page a drawer. It ends where the tables under it begin. */
   const room = (): Box => {
     const s = stage.current!.getBoundingClientRect()
-    return roomOf([s.width, s.height], [...stage.current!.parentElement?.querySelectorAll('.bottom, .right, .parts') ?? []]
+    return roomOf([s.width, s.height], [...stage.current!.parentElement?.querySelectorAll('.right, .parts') ?? []]
       .map(e => e.getBoundingClientRect()).map(r => [r.left - s.left, r.top - s.top, r.right - s.left, r.bottom - s.top]))
   }
   const loads = report?.segment_load
@@ -53,9 +53,13 @@ export function useView({ stage, doc, report, tables, preview, holds }: Uses) {
     else settle(view, shows.current.all, what)
   }, [asked])
 
-  const resized = useRef(showAll)
+  const resized = useRef(showAll), was = useRef('')
   resized.current = () => {
     const { all, at } = shows.current, still = at && holds(at.to) ? at : undefined
+    // only the tables under it have opened or closed, or are higher or lower: a view moved by hand stays as it is
+    const besides = `${size()[0]} ${window.innerHeight}`, below = was.current === besides
+    was.current = besides
+    if (below && !all && !still) return
     settle(all || !still ? everything() : view, all || !still, still)
   }
   useLayoutEffect(() => {

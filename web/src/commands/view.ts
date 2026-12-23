@@ -8,11 +8,28 @@ import type { ArgSchema, Command, None, RevealHow, Schema, Viewer } from './type
 // (session/entrance.ts); for the interface it is drawn a moment later.
 
 /** What can be shown and hidden by itself. */
-export const PANELS = ['inspector', 'parts', 'harnesses', 'pin-tables', 'true-length'] as const
+export const PANELS = ['inspector', 'parts', 'harnesses', 'pin-tables', 'true-length', 'dock'] as const
 export type Panel = typeof PANELS[number]
 /** The dialogs that need nothing more to open (session/dialogs.ts has them all). */
 export const DIALOGS = ['help', 'library', 'releases', 'package', 'pin-table', 'soldered-ends', 'route-fixes'] as const
 export type Openable = typeof DIALOGS[number]
+
+/** The tables under the canvas: each tab of the dock with what is in it. */
+export const DOCK = {
+  problems: ['problems'], wires: ['cut-list', 'ends', 'labels', 'nets'], 'parts-list': ['parts-list'],
+  'tests-and-build': ['tests', 'build'], calculations: ['calculations'],
+} as const
+export type DockTab = keyof typeof DOCK
+export type DockTable = typeof DOCK[DockTab][number]
+export const DOCK_TABS = Object.keys(DOCK) as DockTab[]
+export const DOCK_TABLES: DockTable[] = DOCK_TABS.flatMap(tab => [...DOCK[tab]])
+export const tabOf = (table: DockTable): DockTab => DOCK_TABS.find(tab => (DOCK[tab] as readonly string[]).includes(table))!
+/** What they were called while each had a tab of its own. These names are still taken, and no longer said. */
+export const DOCK_WAS: Record<string, DockTable> = { issues: 'problems', cut: 'cut-list', bom: 'parts-list', calc: 'calculations', mfg: 'tests' }
+const DOCK_NAMES = [...new Set<string>([...DOCK_TABS, ...DOCK_TABLES])]
+/** The tab or table of this name, an old one too. */
+export const dockNamed = (name: unknown): DockTab | DockTable | undefined =>
+  typeof name !== 'string' ? undefined : DOCK_NAMES.includes(name) ? name as DockTab : Object.hasOwn(DOCK_WAS, name) ? DOCK_WAS[name] : undefined
 
 /** What is on the screen, as plain JSON. */
 export interface Screen {
@@ -23,6 +40,7 @@ export interface Screen {
   tool: 'select' | 'hand'
   look: 'light' | 'dark'
   shown: Panel[]
+  /** the tables under the canvas, which are open if `shown` has the dock: which one it is, and how high in pixels */ dock: { table: DockTable; height: number }
   /** the dialog that is open, or 'none' */ dialog: string
 }
 
@@ -70,7 +88,7 @@ const reveal: Command<{ target: Target } & RevealHow, { selected: Sel }> = {
 
 const get: Command<None, Screen> = {
   id: 'view.get', title: 'What is on the screen', kind: 'view',
-  args: args<None>('Says what the person has on the screen: the view, what is selected or lit, the zoom, what is shown beside the canvas, and the open dialog.', {}),
+  args: args<None>('Says what the person has on the screen: the view, what is selected or lit, the zoom, what is shown beside the canvas, the table under it, and the open dialog.', {}),
   run: ({ view }) => ({ ok: true, value: view!.now() }),
 }
 
@@ -91,8 +109,8 @@ const zoom = moves<{ to?: number; by?: number }>('view.zoom', 'Zoom',
   })
 
 const show = moves<{ what: Panel; on?: boolean }>('view.show', 'Show or hide',
-  args('Shows or hides what stands beside the canvas, the pin tables of every connector, or the harness at true length.', {
-    what: oneOf(PANELS, 'parts and harnesses share one place: showing one hides the other'), on: { type: 'boolean', description: 'true to show, false to hide; the other of the two if not given' } }, ['what']),
+  args('Shows or hides what stands beside the canvas, the pin tables of every connector, the harness at true length, or the tables under the canvas (dock). What stands beside the canvas is remembered: a window too small for all of it hides some, and shows it again once it is larger.', {
+    what: oneOf(PANELS, 'parts and harnesses share one place: showing one hides the other; which table the dock shows is said by view.dock'), on: { type: 'boolean', description: 'true to show, false to hide; the other of the two if not given' } }, ['what']),
   ({ view }, { what, on }) => {
     const next = on ?? !view!.now().shown.includes(what)
     if (next && what === 'true-length' && !view!.canScale()) return refuse('no-length', 'Enter a positive segment length first.')
@@ -102,6 +120,20 @@ const show = moves<{ what: Panel; on?: boolean }>('view.show', 'Show or hide',
 const open = moves<{ view: Screen['view'] }>('view.open', 'Harness or System',
   args('Goes to the harness (its connectors, runs and wires) or to the system (the boards, and what joins them).', { view: oneOf(['harness', 'system'], 'which') }, ['view']),
   (ctx, { view }) => does(ctx.view!.open(view)))
+
+const dock: Command<{ table?: string; height?: number }, Screen['dock']> = {
+  id: 'view.dock', title: 'Open a table', kind: 'view',
+  args: { ...args<{ table?: string; height?: number }>('Opens one of the tables under the canvas, or makes them higher or lower. The canvas has the room above them, and keeps what it needs: value says the height it came to. view.show closes them.', {
+    table: { description: 'which; wires and tests-and-build open what was last looked at there', anyOf: [
+      oneOf(DOCK_NAMES, 'wires has cut-list, ends, labels and nets; parts-list is the bill of materials; tests-and-build has tests (of continuity) and build (how far building is)'),
+      oneOf(Object.keys(DOCK_WAS), 'names from before, still taken') ] },
+    height: { type: 'number', exclusiveMinimum: 0, description: 'pixels, the row of tabs included' },
+  }), minProperties: 1 },
+  run: ({ view }, { table, height }) => {
+    view!.dock({ ...(table !== undefined && { table: dockNamed(table)! }), ...(height !== undefined && { height }) })
+    return { ok: true, value: view!.now().dock }
+  },
+}
 
 const tool = moves<{ tool: Screen['tool'] }>('view.tool', 'Select or pan',
   args('What dragging on the canvas does: select, or move the view.', { tool: oneOf(['select', 'hand'], 'which') }, ['tool']),
@@ -134,6 +166,6 @@ const back = moves<None>('view.back', 'Close', args('Closes what is on top, one 
   ({ view }) => does(view!.back()))
 
 export const view = {
-  'view.reveal': reveal, 'view.get': get, 'view.fit': fit, 'view.zoom': zoom, 'view.show': show, 'view.open': open, 'view.tool': tool,
+  'view.reveal': reveal, 'view.get': get, 'view.fit': fit, 'view.zoom': zoom, 'view.show': show, 'view.dock': dock, 'view.open': open, 'view.tool': tool,
   'view.look': look, 'view.select': select, 'view.dialog': dialog, 'view.find-part': findPart, 'view.back': back,
 }

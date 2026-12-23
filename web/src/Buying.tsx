@@ -33,7 +33,7 @@ export function WirePart({ w, report, ...p }: Props & { w: Wire }) {
     {(kind == null || kind === 'loose' || w.maker || w.part) && <PartFields kind="wire" id={w.id} maker={w.maker} part={w.part} {...p} />}
     <p className="muted">{kind === 'inside' ? 'It comes inside a finished cable: nothing of it is bought or cut on its own.'
       : kind === 'core' ? `It comes with cable ${w.cable}, whose part number is below.`
-      : 'What the wire is ordered as. The BOM tab adds up the length of each part number, and gives one to several wires at once.'}</p>
+      : 'What the wire is ordered as. The Parts list adds up the length of each part number, and gives one to several wires at once.'}</p>
   </>
 }
 

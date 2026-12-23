@@ -38,7 +38,7 @@ test.beforeEach(async ({ page }) => {
 /** Pick a pin in the pin table of a board's connector, to declare it. */
 async function pick(page: Page, board: string, pin: string) {
   await page.locator(`g.sys-box[data-box="device:${board}"]`).click()
-  await side(page).getByRole('table', { name: `Pins of ${pin.split('.')[0]}` }).locator(`tbody tr[data-node="${pin}"]`).click()
+  await side(page).getByRole('grid', { name: `Pins of ${pin.split('.')[0]}` }).locator(`tbody tr[data-node="${pin}"]`).click()
 }
 /** The list of the nets again, from the pin that is shown instead of it. */
 async function toNets(page: Page) {

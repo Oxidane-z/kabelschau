@@ -23,13 +23,14 @@ def _write_text(path: Path, text: str) -> None:
         out.write(text)
 
 
-_V1, _V2, _V3, _V4 = "kabelschau-1", "kabelschau-2", "kabelschau-3", "kabelschau-4"
+_V1, _V2, _V3, _V4, _V5 = "kabelschau-1", "kabelschau-2", "kabelschau-3", "kabelschau-4", "kabelschau-5"
 _OTHER = {_V1: "a format 1 cable list: convert it first with 'kabelschau convert'",
           "wireviz": "a WireViz harness: open it in the editor, which imports it "
                      "(from Python: kabelschau.wireviz.import_wireviz; export_wireviz writes one)",
           _V2: "a format 2 design, and this command reads format 1 cable lists",
           _V3: "a format 3 design, and this command reads format 1 cable lists",
           _V4: "a format 4 design, and this command reads format 1 cable lists",
+          _V5: "a format 5 design, and this command reads format 1 cable lists",
           "kicad-pcb": "a KiCad board: open it in the editor to plan a harness between two boards "
                        "(from Python: kabelschau.kicad.read_board)",
           "kicad-netlist": "a KiCad netlist: open it in the editor to plan a harness between two boards "
@@ -45,7 +46,7 @@ def _read(path, want: str):
     else (the other format, WireViz, a board, an empty or broken file) stops the command."""
     from .file_format import detect_bytes
     found = detect_bytes(Path(path).read_bytes())
-    if found["format"] == want or (want == _V2 and found["format"] in (_V3, _V4)):   # format 2, and more
+    if found["format"] == want or (want == _V2 and found["format"] in (_V3, _V4, _V5)):   # format 2, and more
         return found["data"]
     if found["status"] == "supported":
         raise ValueError("%s is %s" % (path, _OTHER[found["format"]]))

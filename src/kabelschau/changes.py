@@ -89,6 +89,8 @@ def _touched(design, section: str, key: str) -> list:
         return design.segment_load().get(key, [])
     if section == "cables":
         return [w["id"] for w in design.wires if str(w.get("cable") or "") == key]
+    if section == "finished_cables":
+        return [w for a in design.assemblies() if a["id"] == key for w in a["wires"]]
     if section == "splices":
         return [w["id"] for w in design.wires if key in (w["_from"]["splice"], w["_to"]["splice"])]
     if section == "loose_ends":

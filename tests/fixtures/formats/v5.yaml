@@ -1,0 +1,20 @@
+# Format 5: a format 4 design that lists cables bought finished, which an older Kabelschau would cut and
+# crimp. F1 is one thing to buy, 12 inches long on a run of 305 mm; W3 is made here, of wire with a part number.
+kabelschau: 5
+name: finished cables
+styles:
+  - { id: Plug, model: Plug, maker: Acme, part: P-3, pincount: 3 }
+connectors:
+  - { id: A, style: Plug }
+  - { id: B, style: Plug }
+  - { id: C, style: Plug }
+topology:
+  segments:
+    - { id: S1, between: [A, B], length_mm: 305 }
+    - { id: S2, between: [B, C], length_mm: 100, covering: braided sleeve, covering_maker: Acme, covering_part: SL-6 }
+finished_cables:
+  - { id: F1, ends: [A, B], maker: Samtec, part: ARC6-08-12.0-LU-LU-3-1, length_mm: 304.8 }
+wires:
+  - { id: W1, from: A.1, to: B.1 }
+  - { id: W2, from: A.2, to: B.2 }
+  - { id: W3, from: B.3, to: C.1, awg: 24, color: RD, maker: Acme, part: 001224-RD }

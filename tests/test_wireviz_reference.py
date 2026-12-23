@@ -132,7 +132,6 @@ def records(h) -> dict:
 CHANGED = {
     "ex05.yml": {"cable-parts": "not-kept"},        # the type (I2C) of the wires of bundles W1 and W2
     "ex09.yml": {"connectors": "pins"},             # X1 lists 13 of its 25 pins, out of order: written as 1 to 25
-    "tutorial08.yml": {"cable-parts": "not-kept"},  # the maker and part of each wire of bundle W2
 }
 
 
@@ -160,7 +159,7 @@ def test_a_copy_says_again_what_the_file_says_or_the_import_names_what_it_leaves
 
 def test_how_the_24_files_fare():
     kinds = {p.name: outcome(p)[0] for p in FILES}
-    assert Counter(kinds.values()) == {"same": 21, "preview": 3}
+    assert Counter(kinds.values()) == {"same": 22, "preview": 2}
     assert sorted(n for n, k in kinds.items() if k == "preview") == sorted(CHANGED)
     assert sorted(n for n, k in kinds.items() if k == "refused") == sorted(REFUSED)
     strict = [p.name for p in FILES if p.name not in REFUSED and export_wireviz(

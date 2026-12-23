@@ -22,6 +22,8 @@ import looseSource from '../../src/kabelschau/loose.py?raw'
 import revisionSource from '../../src/kabelschau/revision.py?raw'
 import changesSource from '../../src/kabelschau/changes.py?raw'
 import calcSource from '../../src/kabelschau/calc.py?raw'
+import boughtSource from '../../src/kabelschau/bought.py?raw'
+import solderedSource from '../../src/kabelschau/soldered.py?raw'
 import namesSource from '../../src/kabelschau/names.py?raw'
 import pintableSource from '../../src/kabelschau/pintable.py?raw'
 import progressSource from '../../src/kabelschau/progress.py?raw'
@@ -47,7 +49,7 @@ const ready = (async () => {
   for (const [file, source] of Object.entries({ __init__: '', design: designSource, model: modelSource,
     convert: convertSource, assembly: assemblySource, wireviz: wirevizSource, reader: readerSource,
     sexpr: sexprSource, kicad: kicadSource, altium: altiumSource, altium_wiring: altiumWiringSource, file_format: formatSource, system: systemSource, rules: rulesSource, erc: ercSource,
-    revision: revisionSource, changes: changesSource, calc: calcSource, loose: looseSource, names: namesSource, progress: progressSource, pintable: pintableSource,
+    revision: revisionSource, changes: changesSource, calc: calcSource, bought: boughtSource, soldered: solderedSource, loose: looseSource, names: namesSource, progress: progressSource, pintable: pintableSource,
     quote: quoteSource, drawing: drawingSource, sheets: sheetsSource, runs: runsSource })) py.FS.writeFile(`kabelschau/${file}.py`, source)
   py.FS.writeFile('kabelschau/fields.json', fieldsSource)
   py.FS.writeFile('kabelschau/letters.json', lettersSource)
@@ -67,6 +69,11 @@ def _kp_project(op, data, file=None):
         return json.dumps(export_wireviz(payload["doc"], payload.get("gauges"), payload.get("accept_loss") is True))
     if op == "kicad":
         return json.dumps(_kp_kicad(payload, file))
+    if op == "soldered":           # one-pin connectors that may be soldered wire ends, and those chosen made so
+        from kabelschau import soldered
+        if payload["action"] == "list":
+            return json.dumps(soldered.candidates(payload["doc"]))
+        return json.dumps(soldered.convert(payload["doc"], payload["connectors"], payload.get("at"), payload.get("accept_loss") is True))
     if op == "pin-table":          # a CSV file, as its bytes, against the design
         from kabelschau.pintable import pin_table
         return json.dumps(pin_table(payload["doc"], file.to_bytes(), payload["choices"]))

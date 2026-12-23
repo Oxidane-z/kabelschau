@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { type Doc, type Style, asFile, center } from './doc'
-import { type Board, type BoardPinState, type Housing, netText } from './BoardHarness'
+import { type Board, type BoardPinState, type Housing, NotProposed, RulesSwitch, netText } from './BoardHarness'
 import { type EngineIssue, issueText } from './ImportReport'
 import type { Ticket } from './project'
-import { type Wires, latestOnly } from './requests'
-import { baseName, freeId, harnessPins, idOf, likelyPartner, placeAdded, proposeOnto, sameDesign } from './boards'
+import { type Proposal, type Wires, latestOnly, withRules } from './requests'
+import { baseName, freeId, harnessPins, idOf, likelyPartner, partOf, placeAdded, proposeOnto, sameDesign } from './boards'
 
 // One more board connector in the open harness (kicad.add_board in src/kabelschau/kicad.py): a third
 // board, another board of a design the harness has already, or another connector of a board in it.
@@ -50,10 +50,14 @@ export function AddBoard({ boards, doc, library, task, resolve, ticket, apply, c
   const [to, setTo] = useState('')
   const [at, setAt] = useState('')
   const [wires, setWires] = useState<Wires>({})
+  const [rules, setRules] = useState(true)
+  const [proposal, setProposal] = useState<Proposal | null>(null)
+  const [proposals] = useState(latestOnly)
+  const whole = useRef(false)          // the person set every wire at once: a late proposal adds nothing
   const [length, setLength] = useState('')
   const [busy, setBusy] = useState(false)
   const [adds] = useState(latestOnly)
-  useEffect(() => () => adds.stop(), [])
+  useEffect(() => () => { adds.stop(); proposals.stop() }, [])
 
   useEffect(() => {
     let live = true
@@ -82,7 +86,19 @@ export function AddBoard({ boards, doc, library, task, resolve, ticket, apply, c
     const partner = likelyPartner(doc, b, part.pins)
     setTo(partner); setAt(partner)
   }, [b, part])
-  useEffect(() => { setWires(part ? proposeOnto(pins, part.pins) : {}) }, [part, pins])
+  // the nets of one name at once; the rules for the rest are the engine's, and fill what is free when it answers
+  useEffect(() => {
+    const current = proposals.start()
+    setProposal(null); whole.current = false
+    setWires(part ? proposeOnto(pins, part.pins) : {})
+    if (!part || !pins.length) return
+    task<Proposal>('kicad', { action: 'propose', a: partOf(pins), b: part }).then(p => {
+      if (!current()) return
+      setProposal(p)
+      if (rules && !whole.current) setWires(w => withRules(w, p, true))
+    }, e => current() && setError(String(e)))
+  }, [part, pins])
+  const setEvery = (w: Wires) => { whole.current = true; setWires(w); setRules(false) }
 
   const pairs = pins.flatMap(p => (wires[p.pin]?.to ? [[p.pin, wires[p.pin].to]] : []))
   const taken = new Set(pairs.map(([, x]) => x))
@@ -159,13 +175,14 @@ export function AddBoard({ boards, doc, library, task, resolve, ticket, apply, c
           {part && to && <>
             <h4>Wires</h4>
             <div className="bh-tools"><span className="muted">Propose:</span>
-              <button onClick={() => setWires(proposeOnto(pins, part.pins))}>Same net names</button>
-              <button onClick={() => setWires(Object.fromEntries(pins.filter(p => part.pins.some(q => q.pin === p.pin)).map(p => [p.pin, { to: p.pin, basis: 'pin to pin' }])))}>Pin to pin</button>
-              <button onClick={() => setWires({})}>None</button></div>
+              <button onClick={() => setEvery(proposeOnto(pins, part.pins))}>Same net names</button>
+              <button onClick={() => setEvery(Object.fromEntries(pins.filter(p => part.pins.some(q => q.pin === p.pin)).map(p => [p.pin, { to: p.pin, basis: 'pin to pin' }])))}>Pin to pin</button>
+              <button onClick={() => setEvery({})}>None</button>
+              <RulesSwitch on={rules} ready={!!proposal} set={on => { setRules(on); setWires(w => withRules(w, proposal!, on)) }} /></div>
             <table className="bh-wires">
               <thead><tr><th>{to} pin</th><th>Carries</th><th>{part.ref} pin</th><th>On the board</th><th>Why</th></tr></thead>
               <tbody>{pins.map(p => {
-                const w = wires[p.pin], q = w ? part.pins.find(x => x.pin === w.to) : undefined, odd = doubt(p.name, q)
+                const w = wires[p.pin], q = w ? part.pins.find(x => x.pin === w.to) : undefined, odd = w?.rule ? w.basis : doubt(p.name, q)
                 return <tr key={p.pin}>
                   <th>{p.pin}</th>
                   <td>{p.name || <span className="muted">{p.wires.length ? 'no name' : 'no wire'}</span>}</td>
@@ -178,7 +195,8 @@ export function AddBoard({ boards, doc, library, task, resolve, ticket, apply, c
                 </tr>
               })}</tbody>
             </table>
-            <p className="muted">A pin of {to} that has a wire already takes a second one, as a bus does. A net name only proposes a wire; it says
+            <NotProposed proposal={proposal} wires={wires} />
+            <p className="muted">A pin of {to} that has a wire already takes a second one, as a bus does. A net name only proposes a wire; it proves
               nothing about voltage or direction.</p>
           </>}
         </>}

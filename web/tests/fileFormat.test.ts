@@ -28,7 +28,7 @@ describe('shared fixtures', () => {
         expect(['error', 'warning']).toContain(issue.level)
       }
       expect(got.label).toBeTruthy()
-      expect(got.status === 'supported').toBe(['kabelschau-1', 'kabelschau-2', 'kabelschau-3', 'kabelschau-4', 'wireviz', 'kicad-pcb', 'kicad-netlist'].includes(got.format ?? '') && !got.issues.some(i => i.level === 'error'))
+      expect(got.status === 'supported').toBe(['kabelschau-1', 'kabelschau-2', 'kabelschau-3', 'kabelschau-4', 'kabelschau-5', 'wireviz', 'kicad-pcb', 'kicad-netlist'].includes(got.format ?? '') && !got.issues.some(i => i.level === 'error'))
       if (got.status !== 'supported') expect(got.issues.some(i => i.level === 'error')).toBe(true)
     })
   }
@@ -65,7 +65,7 @@ describe('detectText', () => {
     expect(detectText(text('mixed-v1-v2.yaml')).issues[0].message)
       .toBe('It matches more than one format: Kabelschau format 2 (topology), Kabelschau format 1 (cables).')
     expect(detectText(text('unknown-version.yaml')).issues[0].message)
-      .toBe("'kabelschau: 5' is not a version this Kabelschau reads (it reads 2, 3 and 4).")
+      .toBe("'kabelschau: 99' is not a version this Kabelschau reads (it reads 2, 3, 4 and 5).")
   })
 })
 

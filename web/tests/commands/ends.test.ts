@@ -68,6 +68,7 @@ describe('connectors that are soldered ends', () => {
     expect(r.doc.loose_ends).toContainEqual({ id: 'CELL-1', at: 'CELL', finish: 'soldered', goes_to: 'cell 1 +' })
     expect(r.doc.last).toEqual({ W: 40 })                        // the numbers that are not given again are not in a file
   })
+  refuses('loose.candidates', one, [['without the engine', {}, 'no-engine']])
   const doubtful = { task: async () => ({ document: null, converted: [], issues: [{ level: 'warning', code: 'confirmation-void', where: 'W9', message: 'The confirmation of W9 no longer holds.' }] }) as never }
   refuses('loose.from_connectors', one, [['one that has more pins', { connectors: ['J1'] }, 'not-soldered', 'J1'], ['one that is not there', { connectors: ['J9'] }, 'not-found', 'J9']], () => ({ engine }))
   refuses('loose.from_connectors', one, [['to let a confirmation lapse unasked', { connectors: ['CELL'] }, 'would-lose', 'accept_loss']], () => ({ engine: doubtful }))

@@ -139,6 +139,7 @@ describe('the library', () => {
     expect(model(r.doc, 'x').terminals).toEqual(pico.terminals)
     expect(await did(r.doc, 'style.catalogue_figures', {})).toMatchObject({ same: true, value: { styles: [] } })
   })
+  refuses('style.catalogue_figures', doc, [['what it does not know', { id: 'cs1' }, 'bad-arguments', 'id']])
   refuses('style.take', doc, [
     ['a part number it does not have', { catalogue: '503764' }, 'not-found', '503764'], ['a blank one', { catalogue: ' ' }, 'not-found'], ['neither', {}, 'bad-arguments', 'catalogue'], ['both', { catalogue: 'x', style: { id: 'x' } }, 'bad-arguments', 'style'],
     ['to replace a copy that differs unasked', { style: { id: 'cs1', pincount: 9 } }, 'would-lose', 'accept_loss']])

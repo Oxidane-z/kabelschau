@@ -68,6 +68,17 @@ describe('connector.set', () => {
   ])
 })
 
+describe('connector.rotate', () => {
+  it('turns it by a quarter, and back with four', async () => {
+    let d = doc
+    const seen = new Set<string>()
+    for (let i = 0; i < 4; i++) { d = (await did(d, 'connector.rotate', { id: 'J1' })).doc; seen.add(exitOf(d, connector(d, 'J1'))) }
+    expect(seen.size).toBe(4)
+    expect(exitOf(d, connector(d, 'J1'))).toBe('right')
+  })
+  refuses('connector.rotate', doc, [['a connector that is not there', { id: 'J9' }, 'not-found', 'J9']])
+})
+
 describe('connector.delete', () => {
   it('takes all that hangs on it, and says what', async () => {
     const r = await did(patchWire(doc, 'W5', { via: ['S3', 'J1'] }), 'connector.delete', { id: 'J1' })

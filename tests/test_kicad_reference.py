@@ -141,7 +141,7 @@ def test_our_boards_saved_again_by_kicad_read_the_same(path):
     again = read(path)
     original = read_board((FIXTURES / path.name.replace(".upgraded", "")).read_text(encoding="utf-8"), path.name)
     assert again["board"]["source"]["version"] in TESTED and again["issues"] == []
-    keep = ("ref", "value", "footprint", "part", "maker", "uuid", "connector", "why", "pins", "mechanical", "dnp")
+    keep = ("ref", "value", "footprint", "part", "maker", "uuid", "connector", "why", "pins", "mechanical", "dnp", "dnp_by")
     assert [{k: p[k] for k in keep} for p in again["board"]["parts"]] == [{k: p[k] for k in keep} for p in original["board"]["parts"]]
 
 

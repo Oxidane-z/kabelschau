@@ -15,6 +15,8 @@ import { type Board, BoardHarness, type BoardRead } from './BoardHarness'
 import { UpdateFromKicad } from './UpdateFromKicad'
 import { AddBoard } from './AddBoard'
 import { SystemView } from './SystemView'
+import { ReviewRelease } from './ReviewRelease'
+import { type Difference, type ReleaseInfo, Taken, designOf, infoOf, keep, keptPackage, makeRelease, standing, useReleases } from './releases'
 import type { Focus } from './system'
 import { applyRouteFixes, routeFixes } from './routeFixes'
 import { Icon } from './Icons'
@@ -27,7 +29,7 @@ import {
 import { type Paper, formboard } from './formboard'
 import { placeOf } from './loose'
 import { draftWords, refusal } from './release'
-import { archiveFiles, download, isBlank, projectStem, slug, toYaml, useDocStore, useEngine } from './store'
+import { archiveFiles, download, forEngine, isBlank, projectStem, slug, toYaml, useDocStore, useEngine } from './store'
 import { zip } from './zip'
 
 const CUT_COLS = ['wire', 'signal', 'color', 'awg', 'mm2', 'cable', 'from', 'to', 'length_mm', 'cut_mm', 'route', 'from_terminal', 'to_terminal'] as const
@@ -83,8 +85,25 @@ function useFlag(key: string, initial: boolean): [boolean, (v: boolean) => void]
   return [v, (next: boolean) => { set(next); localStorage.setItem(key, next ? '1' : '0') }]
 }
 
+/** A release open to be looked at: its design, and its source file as it was written. */
+interface Viewing { info: ReleaseInfo; doc: Doc; source: string }
+/** The store while a release is open: the release in place of the open harness, which is left as it is.
+ *  Changes are refused, each with a word; going to a harness, or adding one, puts the release away. */
+function released(store: ReturnType<typeof useDocStore>, view: Viewing, refuse: () => void, leave: () => void): typeof store {
+  const away = <A extends unknown[], R>(f: (...a: A) => R) => (...a: A) => { leave(); return f(...a) }
+  return { ...store, doc: view.doc, current: `release:${view.info.key}`, members: [], canUndo: false, canRedo: false,
+    commit: refuse, live: refuse, checkpoint: () => {}, undo: refuse, redo: refuse, commitAt: () => { refuse(); return false },
+    select: away(store.select), add: away(store.add), addBatch: away(store.addBatch), place: away(store.place), duplicate: away(store.duplicate) }
+}
+
 export function App() {
-  const store = useDocStore()
+  const own = useDocStore()
+  const [viewing, setViewing] = useState<Viewing | null>(null)
+  const readOnly = () => { say(`Revision ${viewing?.info.revision} is released and cannot be changed. Make a new revision of it.`); return true }
+  const store = viewing ? released(own, viewing, readOnly, () => setViewing(null)) : own
+  const releases = useReleases()
+  const [releasing, setReleasing] = useState(false)                    // the Review and release dialog
+  const [trouble, setTrouble] = useState('')                           // a release this browser could not keep
   const { doc } = store
   const engine = useEngine(doc)
   const [trueLength, setTrueLength] = useState(false)
@@ -98,7 +117,7 @@ export function App() {
   const [planning, setPlanning] = useState<Board[] | null>(null)       // boards to plan a harness between
   const [updating, setUpdating] = useState<Board[] | null>(null)       // revised boards to compare with the design
   const [adding, setAdding] = useState<Board[] | null>(null)           // boards to add a connector of to the design
-  const fixes = useMemo(() => (engine.stale ? [] : routeFixes(doc, engine.report)), [doc, engine.report, engine.stale])
+  const fixes = useMemo(() => (engine.stale || viewing ? [] : routeFixes(doc, engine.report)), [doc, engine.report, engine.stale, viewing])
   const [busy, setBusy] = useState('')
   // a WireViz copy of the design, written and waiting to be saved
   const [wirevizCopy, setWirevizCopy] = useState<WirevizExport | null>(null)
@@ -172,6 +191,7 @@ export function App() {
   latest.current = doc
   const styleIds = doc.styles.map(x => x.id).join('|')
   useEffect(() => {
+    if (viewing) return                                  // a release keeps the models it was made with
     let stop = false
     refreshBuiltins(latest.current).then(d => {
       if (stop || !d) return
@@ -303,6 +323,7 @@ export function App() {
   /** Put a part on the canvas: where it was dropped (`at`, its middle), or at the nearest free spot. */
   const place = async (part: Part, at?: Pos) => {
     if (preview) { say('Turn off True length to place parts.'); return }
+    if (viewing) { readOnly(); return }
     if (part.kind === 'node') {
       const [x, y] = at ?? (() => { const [sx, sy] = spot(60, 60); return [sx + 30, sy + 30] as Pos })()
       const [d, id] = addNode(doc, [Math.round(x), Math.round(y)])
@@ -362,7 +383,7 @@ export function App() {
   }
   const dup = (ids: string[] = group) => {
     const live = ids.filter(id => doc.connectors.some(c => c.id === id) || doc.topology.nodes.some(n => n.id === id))
-    if (!live.length) return
+    if (!live.length || (viewing && readOnly())) return
     const [d, made] = duplicate(doc, live)
     store.commit(d)
     if (made.length === 1) setSel({ kind: d.connectors.some(c => c.id === made[0]) ? 'connector' : 'node', id: made[0] })
@@ -370,7 +391,7 @@ export function App() {
   }
   const lineUp = (how: Align) => store.commit(align(doc, multi, how))
   const selectAll = () => setMulti([...doc.connectors, ...doc.topology.nodes].map(x => x.id))
-  const save = () => download(`${projectStem(doc)}.yaml`, toYaml(doc), 'text/yaml')
+  const save = () => download(`${projectStem(doc)}.yaml`, viewing ? viewing.source : toYaml(doc), 'text/yaml')
   /** Select something and put the cursor in the field you most likely want to type in. */
   const open = (s: NonNullable<Sel>) => {
     setSel(s)
@@ -446,6 +467,7 @@ export function App() {
       if (planning) { if (e.key === 'Escape') setPlanning(null); return }
       if (updating) { if (e.key === 'Escape') setUpdating(null); return }
       if (adding) { if (e.key === 'Escape') setAdding(null); return }
+      if (releasing) { if (e.key === 'Escape') setReleasing(false); return }
       if (wirevizCopy) { if (e.key === 'Escape') setWirevizCopy(null); return }
       if (library || help) {
         if (e.key === 'Escape') { setLibrary(false); setHelp(false) }
@@ -559,7 +581,7 @@ export function App() {
   }
 
   const networkCount = new Set(doc.topology.segments.map(s => s.network).filter(Boolean)).size
-  const networkAction = doc.assembly ? 'Assembly summary' : networkCount > 1 ? `Split into ${networkCount} networks` : ''
+  const networkAction = viewing ? '' : doc.assembly ? 'Assembly summary' : networkCount > 1 ? `Split into ${networkCount} networks` : ''
   const networks = async () => {
     setBusy(doc.assembly ? 'Checking all networks…' : 'Creating independent projects…')
     try {
@@ -567,7 +589,9 @@ export function App() {
         const members = store.members.map(({ doc }) => ({ ...asFile(doc), styles: doc.styles.map(({ image, ...s }) => s) }))
         const report = await engine.task<Summary>('summary', members)
         // the design these were split from stays in the list as a snapshot: say what has changed since
-        const original = store.all.find(d => !d.assembly && d.name === doc.assembly!.name && d.topology.segments.some(s => s.network))
+        // (several revisions of it may be: the one of this revision, if it is there)
+        const originals = store.all.filter(d => !d.assembly && d.name === doc.assembly!.name && d.topology.segments.some(s => s.network))
+        const original = originals.find(d => d.meta?.revision === doc.meta?.revision) ?? originals[0]
         const diff = original && await engine.task<Diff>('compare', { members,
           original: { ...asFile(original), styles: original.styles.map(({ image, ...s }) => s) } }).catch(() => undefined)
         setSummary({ ...report, diff })
@@ -668,6 +692,70 @@ export function App() {
     }
   }
 
+  // ---- review, release, and the next revision (releases.ts; the engine decides what may be done) ----
+  const stands = standing(engine.report?.release, doc.name, releases.list)
+  const unchecked = engine.stale || !engine.report || !!engine.error
+  const bare = (d: Doc) => JSON.parse(forEngine(d)) as unknown          // without its pictures, which the engine ignores
+  const attempt = async (what: string, work: () => Promise<void>) => {
+    setBusy(what)
+    try { await work() } catch (e) { say(message(e)) } finally { setBusy('') }
+  }
+  const zipped = (name: string, data: Uint8Array) => download(`${name}.zip`, data, 'application/zip')
+  const reviewIt = async (by: string, why: string) => {
+    const from = store.ticket(), d = new Date(), two = (n: number) => String(n).padStart(2, '0')
+    try {
+      const { document, issues } = await engine.task<{ document: Doc | null; issues: EngineIssue[] }>('review', { doc: bare(from.doc), by, why,
+        date: `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}` })
+      if (!document) return say(issues[0].message)
+      if (!store.commitAt(from, { ...from.doc, review: document.review })) say('Not reviewed: the design changed meanwhile. Look at it again.')
+    } catch (e) { say(message(e)) }
+  }
+  const releaseIt = () => attempt('Making the release…', async () => {
+    const { info, zip: data } = await makeRelease(doc, d => engine.task<Report>('report', bare(d)))
+    try { await keep(info, data); setTrouble('') } catch (e) {
+      if (e instanceof Taken) { await releases.reload(); throw e }
+      setTrouble(`This browser could not keep revision ${info.revision} of ${info.name}: ${(e as Error).message}. The package just downloaded, `
+        + `${info.stem}.zip, is the only copy: put it somewhere safe. Add it here once there is room, so that this revision is not released twice.`)
+    }
+    zipped(info.stem, data)
+    await releases.reload()
+    say(`Released revision ${info.revision} of ${info.name}.`)
+  })
+  const openRelease = (info: ReleaseInfo) => attempt('Opening the release…', async () => {
+    const got = await designOf(await keptPackage(info))
+    setReleasing(false)
+    setViewing({ info, ...got })
+  })
+  const revise = (info: ReleaseInfo) => attempt('Making a new revision…', async () => {
+    const { doc: from } = await designOf(await keptPackage(info)), same = (n: string) => n.trim().toLowerCase() === info.name.trim().toLowerCase()
+    const { document, issues } = await engine.task<{ document: Doc | null; issues: EngineIssue[] }>('new-revision', { doc: asFile(from),
+      parent: { source_sha256: info.source_sha256, package_sha256: info.sha256 },
+      taken: [...releases.list, ...store.harnesses].filter(r => same(r.name)).map(r => r.revision) })
+    if (!document) throw new Error(issues[0].message)
+    store.add(normalize(document))
+    setReleasing(false)
+    say(`Revision ${document.meta?.revision} of ${document.name}, made from revision ${info.revision}. It has to be reviewed on its own.`)
+  })
+  const addRelease = (f: File) => attempt('Reading the package…', async () => {
+    const data = new Uint8Array(await f.arrayBuffer()), info = await infoOf(data)
+    await keep(info, data)
+    setTrouble('')
+    await releases.reload()
+  })
+  const verifyRelease = async (info: ReleaseInfo) => {
+    try {
+      const read = await infoOf(await keptPackage(info))
+      return read.source_sha256 === info.source_sha256 ? '' : 'Its source file is not the one released.'
+    } catch (e) { return (e as Error).message }
+  }
+  /** What the open design changed against the release it was made from, which has to be here to compare with. */
+  const compareParent = async (): Promise<Difference> => {
+    const p = engine.report!.release!.parent!
+    const info = releases.list.find(r => r.sha256 === p.package_sha256 || r.source_sha256 === p.source_sha256)
+    if (!info) throw new Error(`Revision ${p.revision} is not kept in this browser. Add its released package to see what changed.`)
+    return engine.task<Difference>('difference', { parent: bare((await designOf(await keptPackage(info))).doc), doc: bare(doc) })
+  }
+
   const blank = doc.connectors.length + doc.topology.nodes.length === 0
   const scaleMark = preview ? 10 ** Math.floor(Math.log10(140 / (preview.scale * view.k))) : 1
   const hint = mode === 'system' ? 'Drag a box to lay out the system · pick a network, net or board to find its wires · Ctrl-click adds'
@@ -685,13 +773,15 @@ export function App() {
       <header className="top">
         <strong className="brand"><img src={mark} width={51} height={29} alt="" /><span>Kabelschau</span><small>v{version}</small></strong>
         <span className="sep" />
-        <input className="docname" value={doc.name} aria-label="Design name" title="Design name"
+        <input className="docname" value={doc.name} aria-label="Design name" title="Design name" readOnly={!!viewing}
                onChange={e => store.live({ ...doc, name: e.target.value })} onFocus={store.checkpoint}
                onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }} />
         <button className={`ghost save-state ${store.saveState}`} onClick={save} title="Save a YAML file (Ctrl+S)">
           <Icon name={store.saveState === 'failed' ? 'warning' : 'save'} size={15} />
           <span>{store.saveState === 'saved' ? 'Saved locally' : store.saveState === 'saving' ? 'Saving…' : 'Save failed · download YAML'}</span>
         </button>
+        {!blank && <button className={`ghost rev-state ${stands.state}`} onClick={() => setReleasing(true)} title="Review and release: where this design stands, and what is in the way">
+          {doc.meta?.revision ? `Rev. ${doc.meta.revision}` : 'No revision'} · {unchecked && !viewing ? 'checking' : viewing ? 'released' : stands.state}</button>}
         <span className="sep" />
         <button className="ghost icon-only" disabled={!store.canUndo} onClick={store.undo} title="Undo (Ctrl+Z)" aria-label="Undo"><Icon name="undo" /></button>
         <button className="ghost icon-only" disabled={!store.canRedo} onClick={store.redo} title="Redo (Ctrl+Shift+Z)" aria-label="Redo"><Icon name="redo" /></button>
@@ -716,6 +806,7 @@ export function App() {
           { label: 'Save as YAML', keys: 'Ctrl+S', run: save },
           { label: `Save all ${store.all.length} harnesses (ZIP)`, run: saveAll },
           { label: 'Save a WireViz copy…', run: () => void exportWireviz() },
+          { label: 'Review and release…', run: () => setReleasing(true) },
           ...(networkAction ? [{ label: networkAction, run: networks }] : []),
           ...(fixes.length ? [{ label: `Review ${fixes.length} cable route${fixes.length > 1 ? 's' : ''}…`, run: () => setReview(true) }] : []),
           null,
@@ -799,6 +890,11 @@ export function App() {
             </div>
             </div>
         )}
+        {viewing && !preview && <div className="scale-note viewing" role="region" aria-label="Released, read-only">
+          <span>Revision {viewing.info.revision} as released: read-only</span>
+          <button className="ghost" onClick={() => revise(viewing.info)}>New revision</button>
+          <button className="ghost" onClick={() => setViewing(null)}>Close</button>
+        </div>}
         {mode === 'harness' && focus && !preview && <div className="scale-note focus-note" role="group" aria-label="Picked in the system">
           <span>{focus.label}: {focus.wires.length} wire{focus.wires.length === 1 ? '' : 's'}</span>
           <button className="ghost" onClick={() => setShowRows(n => n + 1)}>Terminations and tests</button>
@@ -814,8 +910,10 @@ export function App() {
         <div className="inspector-head"><Icon name="inspector" size={16}/> Inspector<span className="grow" />
           <button className="ghost icon-only" onClick={toggleInspector} title="Hide inspector (I)" aria-label="Hide inspector"><Icon name="close" size={16}/></button>
         </div>
+        <fieldset className="plain" disabled={!!viewing}>
         <Inspector key={sel ? sel.kind + sel.id : 'design'} doc={doc} sel={sel} multi={multi} report={engine.report} commit={store.commit} setSel={setSel} say={say}
                    onAlign={lineUp} onDuplicate={() => dup()} onDelete={deleteSel} />
+        </fieldset>
       </div>}
 
       <Bottom doc={doc} report={engine.report} setSel={setSel} engine={engine} stale={engine.stale} commit={store.commit}
@@ -853,6 +951,11 @@ export function App() {
         </aside>
       )}
       {busy && <div className="modal-back"><div className="toast" role="status">{busy}</div></div>}
+      {releasing && !busy && <ReviewRelease doc={doc} release={engine.report?.release} stale={unchecked} standing={stands} kept={releases.list}
+        trouble={[trouble, releases.error].filter(Boolean).join(' ')} viewing={viewing?.info ?? null} close={() => setReleasing(false)}
+        onReview={reviewIt} onWithdraw={() => { const { review: _r, ...rest } = doc; store.commit(rest) }} onRelease={() => void releaseIt()}
+        onOpen={r => void openRelease(r)} onRevise={r => void revise(r)} onAdd={f => void addRelease(f)} verify={verifyRelease} compare={compareParent}
+        onDownload={r => void keptPackage(r).then(data => zipped(r.stem, data), e => say(message(e)))} />}
       {summary && <Assembly report={summary} close={() => setSummary(null)} download={() => combinedCsv(summary)}
         open={network => {
           const item = store.members.find(m => m.doc.assembly?.network === network)
@@ -865,8 +968,8 @@ export function App() {
       }} />}
       {imported && <ImportReport rows={imported} close={() => setImported(null)}
         open={docs => { setImported(null); openDocs(docs) }} plan={boards => { setImported(null); setPlanning(boards) }}
-        update={doc.devices?.length ? boards => { setImported(null); setUpdating(boards) } : undefined}
-        add={doc.connectors.length ? boards => { setImported(null); setAdding(boards) } : undefined} />}
+        update={doc.devices?.length && !viewing ? boards => { setImported(null); setUpdating(boards) } : undefined}
+        add={doc.connectors.length && !viewing ? boards => { setImported(null); setAdding(boards) } : undefined} />}
       {adding && <AddBoard boards={adding} doc={doc} library={housingLibrary} task={engine.task} resolve={fullStyle} ticket={store.ticket}
         close={() => setAdding(null)} apply={(from, next, note) => {
           setAdding(null)

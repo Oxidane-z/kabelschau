@@ -191,7 +191,8 @@ def check(design) -> list:
     level, code, where, message, wires, refs, endpoints, evidence, fingerprint}``; a finding about a
     net has the ``net`` too, ``where`` its first wire, ``endpoints`` the pins it is about and
     ``evidence`` what each says and where that came from, and a finding of erc.py the ``path``
-    between its two pins."""
+    between its two pins, and ``nets`` where a board carries it on from one net to another. A net's names
+    are read on the harness alone: only what is declared is followed through a board."""
     if not design.bindings and not erc.applies(design):
         return []
     g, nodes = _graph(design)
@@ -209,22 +210,25 @@ def check(design) -> list:
 
 
 def states(design) -> dict:
-    """``{net: {state, rules, missing}}`` for each net of the graph, once the findings are settled
-    with the confirmations: ``state`` is ``error`` (a block finding on the net), ``review`` (a review
-    finding no one has confirmed), ``not-enough-data`` (nothing found, but a rule could not be decided
-    for want of what is declared: ``missing`` says what), ``confirmed`` (every finding confirmed) or
-    ``verified`` (every rule decided, nothing found). A finding about a board connector rather than a
-    net (:func:`board_connectors`) counts on each net whose wires it names. ``rules`` are the rules of
-    the findings left on it; how a segment is bent says nothing about a net, and is left out. Empty for a design with no board and nothing declared, which these rules
-    do not apply to."""
+    """``{net: {state, rules, missing, unchecked, through}}`` for each net of the graph, once the findings
+    are settled with the confirmations: ``state`` is ``error`` (a block finding on the net), ``review`` (a
+    review finding no one has confirmed), ``not-enough-data`` (nothing found, but a rule could not be
+    decided for want of what is declared: ``missing`` says what), ``confirmed`` (every finding confirmed)
+    or ``verified`` (every rule decided, nothing found). A finding about a board connector rather than a
+    net (:func:`board_connectors`) counts on each net whose wires it names, and one whose way goes through
+    a board on every net on its way (``nets``); how a segment is bent says nothing about a net, and is
+    left out. ``rules`` are the rules of the findings left on it.
+    ``unchecked`` are the optional rules nothing on the net asks for, which hold no state back, and
+    ``through`` the boards that carry the net on to others (:func:`erc.verdicts`). Empty for a design with
+    no board and nothing declared, which these rules do not apply to."""
     if not design.bindings and not erc.applies(design):
         return {}
     from .system import core
     wires = {n["name"]: set(n["wires"]) for n in core(design)["nets"]}
-    missing = erc.gaps(design)
     out = {}
-    for net, needs in missing.items():
-        mine = [r for r in design.risks if r.get("net") == net
+    for net, said in erc.verdicts(design).items():
+        needs = said["missing"]
+        mine = [r for r in design.risks if net in (r.get("nets") or [r.get("net")])
                 or (r.get("net") is None and r["rule"] not in BENDS and wires[net] & set(r.get("wires") or ()))]
         left = [r for r in mine if not r.get("confirmed")]
         state = ("error" if any(r["severity"] == BLOCK for r in left) else "review" if left
@@ -233,7 +237,7 @@ def states(design) -> dict:
         for r in left:
             if r["rule"] not in rules:
                 rules.append(r["rule"])
-        out[net] = {"state": state, "rules": rules, "missing": needs}
+        out[net] = dict(said, state=state, rules=rules)
     return out
 
 

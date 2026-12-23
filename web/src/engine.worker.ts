@@ -13,6 +13,8 @@ import systemSource from '../../src/kabelschau/system.py?raw'
 import rulesSource from '../../src/kabelschau/rules.py?raw'
 import ercSource from '../../src/kabelschau/erc.py?raw'
 import looseSource from '../../src/kabelschau/loose.py?raw'
+import revisionSource from '../../src/kabelschau/revision.py?raw'
+import changesSource from '../../src/kabelschau/changes.py?raw'
 import calcSource from '../../src/kabelschau/calc.py?raw'
 import fieldsSource from '../../src/kabelschau/fields.json?raw'
 import pyodidePackage from 'pyodide/package.json'
@@ -36,7 +38,7 @@ const ready = (async () => {
   for (const [file, source] of Object.entries({ __init__: '', design: designSource, model: modelSource,
     convert: convertSource, assembly: assemblySource, wireviz: wirevizSource, reader: readerSource,
     sexpr: sexprSource, kicad: kicadSource, system: systemSource, rules: rulesSource, erc: ercSource,
-    calc: calcSource, loose: looseSource })) py.FS.writeFile(`kabelschau/${file}.py`, source)
+    revision: revisionSource, changes: changesSource, calc: calcSource, loose: looseSource })) py.FS.writeFile(`kabelschau/${file}.py`, source)
   py.FS.writeFile('kabelschau/fields.json', fieldsSource)
   py.runPython(`
 from kabelschau.design import Design
@@ -56,6 +58,14 @@ def _kp_project(op, data):
         return json.dumps(_kp_kicad(payload))
     if op == "split":
         return json.dumps(split_networks(payload))
+    if op == "report":             # of exactly the design handed over, whatever is open by the time it is made
+        return json.dumps(Design(payload).report())
+    if op in ("review", "new-revision"):
+        from kabelschau import revision
+        return json.dumps((revision.review if op == "review" else revision.new_revision)(**payload))
+    if op == "difference":
+        from kabelschau.changes import difference
+        return json.dumps(difference(payload["parent"], payload["doc"]))
     if op == "compare":
         return json.dumps(compare(payload["original"], payload["members"]))
     return json.dumps(summarize(payload))

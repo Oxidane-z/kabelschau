@@ -1,5 +1,6 @@
 import type { Doc, Report } from './doc'
 import { version } from '../package.json'
+import type { ReleaseMark } from './releases'
 import { fromYaml, projectStem, toYaml } from './store'
 import { unzip, zip } from './zip'
 
@@ -9,7 +10,7 @@ import { unzip, zip } from './zip'
 // written and the archive reads back as its manifest says.
 
 /** A design as it was when it was checked, and what the engine found then. Later edits do not reach it. */
-export interface Frozen { doc: Doc; report: Report; at: string }
+export interface Frozen { doc: Doc; report: Report; at: string; /** for the package of a release (releases.ts) */ release?: ReleaseMark }
 
 export function freeze(doc: Doc, report: Report, at = new Date().toISOString()): Frozen {
   return structuredClone({ doc, report, at })
@@ -27,6 +28,7 @@ export interface Manifest {
   status: 'draft' | 'formal'
   units: Record<string, string>
   check: { formal: boolean; faults: number; blocking: number; review: number; confirmed: number; summary: string }
+  /** the review it was released with, where this is the package of a release */ release?: ReleaseMark
   /** the board files the design was read from, as it records them */
   sources: { device: string; source: Record<string, unknown> }[]
   files: { name: string; bytes: number; sha256: string; about: string }[]
@@ -67,6 +69,7 @@ export async function buildPackage(frozen: Frozen, makers: Maker[] = MAKERS): Pr
     tool: { name: 'kabelschau', version }, created: at, status: release.formal ? 'formal' : 'draft', units: UNITS,
     check: { formal: release.formal, faults: release.faults, blocking: release.blocking.length, review: release.review.length,
       confirmed: release.confirmed.length, summary: release.summary },
+    ...(frozen.release ? { release: frozen.release } : {}),
     sources: (doc.devices ?? []).flatMap(d => (d.sources ?? (d.source ? [d.source] : [])).map(source => ({ device: d.id, source }))),
     files: await Promise.all(files.map(async f => ({ name: f.name, bytes: f.data.length, sha256: await sha256(f.data), about: f.about }))),
   }

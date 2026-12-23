@@ -71,13 +71,29 @@ export interface Label { id: string; text: string; where: string; at_mm?: number
 export const LABEL_KINDS = ['flag', 'sleeve', 'wrap'] as const
 
 /** What a person declares about a pin for the electrical rules (src/kabelschau/erc.py), each optional:
- *  what it is, the voltages it puts on its net or is rated for, its supply domain, how it drives, and
- *  the differential pair it is half of. */
+ *  what it is, the voltages it puts on its net or is rated for, its supply domain, how it drives, the
+ *  differential pair it is half of, the pull-up its board has on it, and its logic levels. */
 export const PIN_ROLES = ['supply-out', 'supply-in', 'ground', 'output', 'input', 'bidirectional', 'passive', 'nc'] as const
 export const PIN_DRIVES = ['push-pull', 'open-drain', 'tri-state'] as const
-export const PIN_DATA = ['role', 'volts', 'domain', 'drive', 'pair', 'polarity'] as const
+export const PIN_DATA = ['role', 'volts', 'domain', 'drive', 'pair', 'polarity', 'pull_up', 'voh', 'vol', 'vih', 'vil'] as const
 export interface PinData { role?: typeof PIN_ROLES[number]; /** [min, max], or one number for both */ volts?: number | [number, number]
-  domain?: string; drive?: typeof PIN_DRIVES[number]; pair?: string; polarity?: 'P' | 'N' }
+  domain?: string; drive?: typeof PIN_DRIVES[number]; pair?: string; polarity?: 'P' | 'N'
+  /** what its pull-up pulls up to, or true where there is one and that is not known */ pull_up?: true | { volts?: number | [number, number]; domain?: string }
+  /** the lowest high and the highest low it drives, in volts */ voh?: number; vol?: number
+  /** the level it reads as a high from, and as a low up to */ vih?: number; vil?: number }
+/** Voltages for a person, "3.3 V" or "3.2 to 3.4 V", and as typed: a number, or two with "to" or "-"
+ *  between. `null` for text that is neither. */
+export const voltsText = (v: number | [number, number] | undefined) => v == null ? '' : !Array.isArray(v) ? `${v} V`
+  : v[0] === v[1] ? `${v[0]} V` : `${v[0]} to ${v[1]} V`
+export function readVolts(text: string): number | [number, number] | null {
+  const m = /^([+-]?\d+(?:\.\d+)?)(?:\s*(?:to|-|–)\s*([+-]?\d+(?:\.\d+)?))?\s*V?$/i.exec(text.trim())
+  if (!m) return null
+  const [a, b] = [Number(m[1]), Number(m[2] ?? m[1])]
+  return a > b ? null : a === b ? a : [a, b]
+}
+/** What a pin's type on its board usually means here. Only a hint to the person: nothing is declared from it. */
+export const TYPE_HINTS: Record<string, string> = { input: 'input', output: 'output, push-pull', bidirectional: 'bidirectional', tri_state: 'output, tri-state',
+  open_collector: 'output, open-drain', power_in: 'supply-in or ground', power_out: 'supply-out', no_connect: 'nc' }
 /** A pin of a connector that mates no board, and what is declared about it. */
 export interface PinRow extends PinData { pin: string; [k: string]: unknown }
 /** One pin of a board connector as the board was read (src/kabelschau/kicad.py): its net, or `nc`
@@ -203,6 +219,10 @@ export interface Doc {
   system_view?: SystemView
   /** A person's confirmations of review findings of the electrical rules: each holds only while the checks find exactly it. */
   confirmations?: Confirmation[]
+  /** A person's review of the design: it holds only while the design, the rules and the exceptions are those reviewed. */
+  review?: ReviewRecord
+  /** The release this design is a new revision of. */
+  parent?: ParentRecord
   /** Connectors mated to each other with no wire between them (format 4). */
   mates?: Mate[]
   /** Currents through known pins, for the voltage drop and loss in the wires (src/kabelschau/calc.py). */
@@ -219,13 +239,25 @@ export type Sel =
 // What the Python engine derives from a Doc (Design.report()).
 /** Who confirmed a review finding of the electrical rules, why, and exactly what (its rule and fingerprint). */
 export interface Confirmation { rule: string; wires: string[]; fingerprint: string; by: string; why: string; date?: string; [k: string]: unknown }
+/** Who reviewed a design, why, and of exactly what: ids of what is made and of the rules, and the exceptions
+ *  confirmed then (src/kabelschau/revision.py). */
+export interface ReviewRecord { by: string; why: string; date?: string; fingerprint: string; rules: string; exceptions?: Confirmation[]; [k: string]: unknown }
+/** A release by its name and revision, and the checksums of its source file and package. */
+export interface ParentRecord { name?: string; revision: string; source_sha256?: string; package_sha256?: string; [k: string]: unknown }
 /** A finding as the release lists it. */
 export interface Finding { rule: string; severity: 'block' | 'review'; where: string; wires: string[]; message: string; fingerprint: string
   confirmed?: { by: string; why: string; date: string } }
 /** Whether the design may be made (Design.release): what stands in the way, what is confirmed, which confirmations are void. */
 export interface Release { formal: boolean; faults: number; blocking: Finding[]; review: Finding[]; confirmed: Finding[]
   void: { index: number; rule: string; wires: string[]; fingerprint: string; by: string; why: string; date: string; reason: string }[]
-  /** short, for a stamp: "2 to fix, 1 to confirm" */ summary: string; /** a sentence, "" when it may be made */ message: string }
+  /** short, for a stamp: "2 to fix, 1 to confirm" */ summary: string; /** a sentence, "" when it may be made */ message: string
+  /** where it stands on the way to a release, the next state and what that needs, a sentence each
+   *  (src/kabelschau/revision.py standing; a release itself is kept beside the designs, see releases.ts) */
+  state?: 'draft' | 'checked' | 'reviewed'; next?: 'checked' | 'reviewed' | 'released'; needs?: string[]
+  /** what a review of it now would be of: an id of what decides what is made, and one of the rules */ fingerprint?: string; rules?: string
+  reviewed?: { by: string; why: string; date: string; fingerprint: string; rules: string; exceptions: Confirmation[]
+    state: 'holds' | 'void' | 'bad'; reason: string } | null
+  revision?: string; parent?: ParentRecord | null }
 export interface Issue { level: 'error' | 'warning'; code: string; where: string; message: string
   /** what an electrical rule found (src/kabelschau/rules.py): the rule, how it blocks, the wires and board pins of
    * the net, each name it is given and where that came from, and a fingerprint of exactly what was found */
@@ -236,8 +268,23 @@ export interface Issue { level: 'error' | 'warning'; code: string; where: string
   evidence?: { basis: 'board' | 'signal' | 'fitting' | 'pin' | 'mating' | 'declared' | 'bend' | 'none'; name?: string; net?: string
     role?: string | null; why?: string; at?: string; wire?: string; device?: string | null; ref?: string; pin?: string; file?: string
     version?: string; type?: string; [k: string]: unknown }[]
-  /** the net it is on, and for a finding about two pins, the pins, splices and wires between them */
-  net?: string; path?: { from: string; to: string; nodes: string[]; wires: string[]; /** pins mated with no wire on the way */ mates?: string[] } }
+  /** the net it is on (and every net on its way, where a board carries it on), and for a finding about two
+   *  pins, the pins, splices and wires between them */
+  net?: string; nets?: string[]; path?: FindingPath }
+/** The way between two pins: `mates` are the pins mated with no wire on it, `boards` the boards it goes
+ *  through by their own copper, each with its net and the two pins it goes in and out by. */
+export interface FindingPath { from: string; to: string; nodes: string[]; wires: string[]; mates?: string[]
+  boards?: { device: string; net: string; from: string; to: string }[] }
+/** That way in words: "a-J1.1 – W1 – hub-J1.1 – board hub (SIG) – hub-J2.1 – W3 – c-J1.1". */
+export function pathText(p: FindingPath): string {
+  const wires = [...p.wires], mates = new Set(p.mates)
+  return p.nodes.map((n, i) => {
+    const next = p.nodes[i + 1]
+    if (next === undefined) return n
+    const board = p.boards?.find(b => b.from === n && b.to === next)
+    return `${n} – ${board ? `board ${board.device} (${board.net})` : mates.has(`${n}=${next}`) || mates.has(`${next}=${n}`) ? 'mated' : wires.shift() ?? ''} – `
+  }).join('')
+}
 export interface Net { name: string; pins: string[]; splices: string[]; /** the loose ends in it */ loose?: string[]; wires: string[]; signals: string[]
   /** the cables whose shield is terminated in this net at one end only */ shields?: string[] }
 /** A wire's size: `awg` and `mm2` as numbers (null where not given), and `gauge` as text, such as AWG 24 or 0.5 mm². */
@@ -1489,6 +1536,9 @@ export function normalize(raw: unknown): Doc {
     ...(bindings.length ? { bindings } : {}),
     ...(readView(r.system_view) ? { system_view: readView(r.system_view) } : {}),
     ...(confirmations.length ? { confirmations } : {}),
+    // as written, whatever that is: the engine says what is wrong with one it cannot read
+    ...(r.review != null && r.review !== '' ? { review: r.review as ReviewRecord } : {}),
+    ...(r.parent != null && r.parent !== '' ? { parent: r.parent as ParentRecord } : {}),
     ...(list(r.mates).length ? { mates: list(r.mates).map(m => ({ ...m, from: String(m.from ?? ''), to: String(m.to ?? '') })) as Mate[] } : {}),
     ...(list(r.loads).length ? { loads: list(r.loads).map((l, i) => ({ ...l, id: String(l.id ?? `LD${i + 1}`) })) as Load[] } : {}),
     ...(Object.keys(extra).length ? { extra } : {}),

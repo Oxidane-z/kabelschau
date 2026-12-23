@@ -56,7 +56,7 @@ function initial(): Project {
   return projectOf(old ? [[newId(), old]] : [])
 }
 
-export interface HarnessInfo { id: string; name: string; connectors: number; wires: number }
+export interface HarnessInfo { id: string; name: string; revision: string; connectors: number; wires: number }
 
 /** A design with nothing in it yet: opening a file puts the file in its place. */
 export const isBlank = (d: Doc) => !d.connectors.length && !d.topology.nodes.length && !d.wires.length
@@ -126,7 +126,7 @@ export function useDocStore() {
 
   const harnesses: HarnessInfo[] = project.order.map(id => {
     const d = project.hists[id].doc
-    return { id, name: d.name, connectors: d.connectors.length, wires: d.wires.length }
+    return { id, name: d.name, revision: String(d.meta?.revision ?? '').trim(), connectors: d.connectors.length, wires: d.wires.length }
   })
   const select = useCallback((id: string) => { update(p => selectDoc(p, id)) }, [update])
   const add = useCallback((doc: Doc) => { update(p => addDoc(p, doc)) }, [update])
@@ -223,7 +223,8 @@ export function useEngine(doc: Doc) {
     worker.current.postMessage({ seq: id, doc, op, draw: op ? undefined : new Date().toISOString().slice(0, 10) })
   })
   const draw = (d: Doc) => request(forEngine(d))
-  const task = async <T>(op: 'convert' | 'split' | 'summary' | 'compare' | 'import-wireviz' | 'kicad', data: unknown): Promise<T> =>
+  const task = async <T>(op: 'convert' | 'split' | 'summary' | 'compare' | 'import-wireviz' | 'kicad'
+    | 'report' | 'review' | 'new-revision' | 'difference', data: unknown): Promise<T> =>
     JSON.parse(await request(JSON.stringify(data), op))
   /** The design as a WireViz file (src/kabelschau/wireviz.py export_wireviz), with what it leaves out. A cable
    *  whose wires differ in size is written only with a size chosen for it in `gauges`, and the loss accepted. */
@@ -264,6 +265,7 @@ export function toYaml(doc: Doc): string {
           // one line per box of the System view
           ...(doc.system_view ? [part('system_view', 3)] : []),
           ...(doc.confirmations?.length ? [part('confirmations', 2)] : []),
+          ...(doc.review ? [part('review', 3)] : []), ...(doc.parent ? [part('parent', 2)] : []),
           ...(doc.extra && Object.keys(doc.extra).length
             ? [yaml.dump(doc.extra, { flowLevel: 3, lineWidth: 160, noRefs: true })] : [])].join('')
 }

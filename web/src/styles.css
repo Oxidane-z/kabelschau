@@ -602,12 +602,41 @@ details.more h4 { display: none; }
 .pin-data p { margin: 0; font-size: 12px; }
 .pin-data label { display: flex; align-items: center; gap: 6px; font-size: 12px; }
 .pin-data input, .pin-data select { font: inherit; font-size: 12px; padding: 2px 5px; }
+.pin-data .line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12px; }
+.issues small.way { display: block; color: var(--muted); font-family: var(--mono); }
 .issues code.rule { color: var(--muted); white-space: nowrap; }
 p.erc-note { margin: 0; padding: 6px 14px; border-bottom: 1px solid var(--soft); }
 .focus-note { color: var(--hot); z-index: 2; flex-wrap: nowrap; }
 .mfg h4 { margin: 4px 0 0; font-size: 10.5px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); }
 .mfg h4.pad { padding: 8px 14px 4px; }
 button.link.inline { display: inline; }
+
+/* review and release: the four states in a row, then what is in the way, and the releases kept */
+.modal.releases { width: min(980px, 96vw); }
+.rl-states { list-style: none; display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 4px 0 12px; padding: 0; }
+.rl-states li { padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; color: var(--muted); font-size: 12px; }
+.rl-states b { display: block; font-size: 13px; }
+.rl-states .past b { color: var(--accent); }
+.rl-states .now { border-color: var(--accent); background: var(--accent-soft); color: var(--ink); }
+.releases p, .rl-needs { margin: 6px 0; font-size: 13px; }
+.rl-needs { padding-left: 18px; }
+.rl-review.void { color: var(--hot); }
+.rl-review button { font-size: 11px; padding: 1px 8px; margin-left: 8px; }
+.rl-form, .rl-go { display: flex; gap: 8px; margin: 10px 0; align-items: center; flex-wrap: wrap; }
+.rl-form input { padding: 5px 8px; min-width: 160px; border: 1px solid var(--line); border-radius: 7px; background: var(--card); }
+.rl-form input + input { flex: 1; }
+.releases table.diff { margin-bottom: 12px; }
+.releases table.diff th, .releases table.diff td { text-align: left; white-space: normal; overflow-wrap: anywhere; vertical-align: top; }
+.releases table.diff tbody tr { cursor: default; }
+.rl-acts { display: inline-flex; flex-wrap: wrap; gap: 10px; margin-left: 10px; }
+@media (max-width: 720px) { .rl-states { grid-template-columns: 1fr 1fr; } }
+button.rev-state { font-size: 11.5px; white-space: nowrap; padding: 5px; color: var(--muted); }
+button.rev-state.reviewed, button.rev-state.released { color: var(--accent); }
+@media (max-width: 960px) { button.rev-state { display: none; } }
+.scale-note.viewing { color: var(--ink); }
+fieldset.plain { display: contents; }
+fieldset.plain:disabled input, fieldset.plain:disabled select, fieldset.plain:disabled textarea { opacity: .6; }
+
 .calc h4 { margin: 0; padding: 10px 14px 4px; font-size: 10.5px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); }
 .calc-load { border-bottom: 1px solid var(--line); padding-bottom: 6px; }
 .calc-inputs { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 6px 14px; }

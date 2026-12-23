@@ -88,6 +88,11 @@ mismatch nobody has confirmed) gives no cut list or other manufacturing table; i
 formboard are drafts, to look at, stamped NOT FOR MANUFACTURE (on the command line, `draw --draft`).
 See [Ready to be made](docs/format-v2.md#ready-to-be-made).
 
+**File > Review and release…** keeps a record of what was sent: a person reviews the design as it is,
+and the release freezes it with its package and checksums. A later change starts a new revision,
+which lists the wires and tests it changed. The review is a name and a reason typed in, not a
+signature. See [Reviewed, released, and the next revision](docs/format-v2.md#reviewed-released-and-the-next-revision).
+
 ## Working in the editor
 
 **Keys.** `/` search Parts · `R` rotate the selected connector · `F` fit the drawing · `Shift+F`

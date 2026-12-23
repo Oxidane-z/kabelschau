@@ -120,6 +120,8 @@ def split_networks(doc: dict) -> list[dict]:
                               for i, raw in enumerate(doc["labels"], 1)
                               if str(raw.get("where") or "") in here
                               or str(raw.get("where") or "").rsplit(".", 1)[0] in here]
+        for key in ("review", "parent"):                 # of the whole design: no project is the one reviewed, or
+            part.pop(key, None)                          # a revision of the release it was made from
         part["kabelschau"] = format_version(part)        # what this part holds, not what the whole did
         check = Design(part)
         if check.faults:
@@ -180,6 +182,21 @@ def _same(a, b) -> bool:
     return norm(a) == norm(b)
 
 
+def changed_rows(before: dict, after: dict, keys, fields=_COMPARED):
+    """Each wire of two cut lists (rows by key) that is not the same in both, as ``(key, change)``:
+    ``change`` ``added``, ``removed`` or ``changed``, the ``fields`` that differ and their ``values``."""
+    for key in keys:
+        old, new = before.get(key), after.get(key)
+        differ = [] if old is None or new is None else [f for f in fields if not _same(old.get(f), new.get(f))]
+        if old is not None and new is not None and not differ:
+            continue
+        row = new or old
+        yield key, {"change": "added" if old is None else "removed" if new is None else "changed",
+                    "fields": differ, "values": [{"field": f, "before": old.get(f), "after": new.get(f)} for f in differ],
+                    "before_mm": None if old is None else old["cut_mm"], "after_mm": None if new is None else new["cut_mm"],
+                    "signal": row["signal"], "from": row["from"], "to": row["to"]}
+
+
 def compare(original: dict, docs: list[dict]) -> dict:
     """What the network projects changed against the whole design they were split from. Wires are
     matched by network and id, which a split keeps. Networks with no project open are left out.
@@ -203,18 +220,8 @@ def compare(original: dict, docs: list[dict]) -> dict:
     after = {(n["network"], r["wire"]): r for n in report["networks"] for r in n["cuts"]}
     if not before:
         raise ValueError("The original design shares no network with these projects.")
-    changes = []
-    for key in sorted(before.keys() | after.keys()):
-        old, new = before.get(key), after.get(key)
-        fields = [] if old is None or new is None else [f for f in _COMPARED if not _same(old[f], new[f])]
-        if old is not None and new is not None and not fields:
-            continue
-        changes.append({"network": key[0], "wire": key[1],
-                        "change": "added" if old is None else "removed" if new is None else "changed",
-                        "fields": fields, "values": [{"field": f, "before": old[f], "after": new[f]} for f in fields],
-                        "before_mm": None if old is None else old["cut_mm"],
-                        "after_mm": None if new is None else new["cut_mm"],
-                        "signal": (new or old)["signal"], "from": (new or old)["from"], "to": (new or old)["to"]})
+    changes = [dict({"network": key[0], "wire": key[1]}, **row)
+               for key, row in changed_rows(before, after, sorted(before.keys() | after.keys()))]
 
     def total(rows):
         return round(sum(r["cut_mm"] or 0 for r in rows), 4)

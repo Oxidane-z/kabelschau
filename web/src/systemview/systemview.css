@@ -34,6 +34,8 @@
 .sys-link path.hit { stroke: transparent; stroke-width: 14; cursor: pointer; }
 .sys-link.hot path:not(.hit) { stroke: var(--hot); stroke-width: 3.5; }
 .sys-link.selected path:not(.hit) { stroke: var(--accent); }
+.sys-link { outline: none; }
+.sys-link:focus-visible path.hit { stroke: var(--accent); stroke-width: 8; }
 .sys-link text { font: 11px var(--mono); fill: var(--muted); paint-order: stroke; stroke: var(--bg); stroke-width: 3px; pointer-events: none; }
 
 /* ---- the panel: a page that scrolls, and what is picked below it ---- */
@@ -71,7 +73,7 @@
 .sys-panel .sys-pins tbody tr { cursor: pointer; }
 .sys-panel .sys-pins tbody tr:hover td { background: var(--soft); }
 .sys-panel .sys-pins tr.on td { background: var(--hot-soft); }
-.sys-panel .sys-pins button.link { font-family: var(--mono); text-align: left; }
+.sys-panel .sys-pins td:first-child { font-family: var(--mono); color: var(--accent); }
 
 .sys-pin { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
 .sys-pin p { margin: 0; font-size: 12px; }

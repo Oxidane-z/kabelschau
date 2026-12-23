@@ -13,6 +13,7 @@ from kabelschau.assembly import split_networks
 from kabelschau.cli import main
 from kabelschau.design import Design
 from kabelschau.writer import dump
+from test_kicad_add import fc_and_sensor_a, with_sensor_b
 from test_release import confirmed, crossed, save
 
 FIXTURE = Path(__file__).parent / "fixtures" / "editor" / "release.yaml"
@@ -277,6 +278,13 @@ def test_a_part_of_a_split_design_is_neither_reviewed_nor_a_revision_of_the_whol
         assert "review" not in p and "parent" not in p
         assert standing(p)["reviewed"] is None and standing(p)["parent"] is None
     assert whole["review"] and whole["parent"]                   # the whole keeps its own
+
+
+def test_a_board_added_to_a_reviewed_design_is_not_what_was_reviewed():
+    doc = dict(fc_and_sensor_a(), meta={"revision": "A"})
+    done = reviewed(doc)
+    more = with_sensor_b(done)["document"]
+    assert standing(done)["state"] == "reviewed" and standing(more)["reviewed"]["state"] == "void"
 
 
 # ---- the next revision ------------------------------------------------------------------------------------

@@ -7,6 +7,7 @@ import yaml from 'js-yaml'
 import { load } from './yamlRead'
 import catalogue from './builtin/connectors.json?raw'
 import { type Doc, type Style } from './doc'
+import { sha256 } from './package'
 
 const KEY = 'kabelschau.library.v1'
 const MAX_SIDE = 640      // pictures are scaled down to this before being stored
@@ -62,6 +63,10 @@ export const BUILTIN: Builtin[] = (JSON.parse(catalogue) as (Style & { image?: s
     url: image ? pictures[`./builtin/${image}`] : undefined, iso: thumb ? pictures[`./builtin/${thumb}`] : undefined,
   }))
   .sort((a, b) => a.model.localeCompare(b.model, undefined, { numeric: true }))
+
+/** An id of the built-in models as they are: another one once any of them is changed. */
+export const catalogueId = async (): Promise<string> =>
+  (await sha256(new TextEncoder().encode(catalogue.replace(/\r\n/g, '\n')))).slice(0, 16)
 
 /** A built-in model as a full style, with its picture loaded and embedded. */
 export async function fromBuiltin(b: Builtin): Promise<Style> {

@@ -197,6 +197,10 @@ export interface Doc {
   system_view?: SystemView
   /** A person's confirmations of review findings of the electrical rules: each holds only while the checks find exactly it. */
   confirmations?: Confirmation[]
+  /** A person's review of the design: it holds only while the design, the rules and the exceptions are those reviewed. */
+  review?: ReviewRecord
+  /** The release this design is a new revision of. */
+  parent?: ParentRecord
   /** Connectors mated to each other with no wire between them (format 4). */
   mates?: Mate[]
   /** Sections of a file this editor does not know (notes of its own, a revision log): written back
@@ -211,13 +215,25 @@ export type Sel =
 // What the Python engine derives from a Doc (Design.report()).
 /** Who confirmed a review finding of the electrical rules, why, and exactly what (its rule and fingerprint). */
 export interface Confirmation { rule: string; wires: string[]; fingerprint: string; by: string; why: string; date?: string; [k: string]: unknown }
+/** Who reviewed a design, why, and of exactly what: ids of what is made and of the rules, and the exceptions
+ *  confirmed then (src/kabelschau/revision.py). */
+export interface ReviewRecord { by: string; why: string; date?: string; fingerprint: string; rules: string; exceptions?: Confirmation[]; [k: string]: unknown }
+/** A release by its name and revision, and the checksums of its source file and package. */
+export interface ParentRecord { name?: string; revision: string; source_sha256?: string; package_sha256?: string; [k: string]: unknown }
 /** A finding as the release lists it. */
 export interface Finding { rule: string; severity: 'block' | 'review'; where: string; wires: string[]; message: string; fingerprint: string
   confirmed?: { by: string; why: string; date: string } }
 /** Whether the design may be made (Design.release): what stands in the way, what is confirmed, which confirmations are void. */
 export interface Release { formal: boolean; faults: number; blocking: Finding[]; review: Finding[]; confirmed: Finding[]
   void: { index: number; rule: string; wires: string[]; fingerprint: string; by: string; why: string; date: string; reason: string }[]
-  /** short, for a stamp: "2 to fix, 1 to confirm" */ summary: string; /** a sentence, "" when it may be made */ message: string }
+  /** short, for a stamp: "2 to fix, 1 to confirm" */ summary: string; /** a sentence, "" when it may be made */ message: string
+  /** where it stands on the way to a release, the next state and what that needs, a sentence each
+   *  (src/kabelschau/revision.py standing; a release itself is kept beside the designs, see releases.ts) */
+  state?: 'draft' | 'checked' | 'reviewed'; next?: 'checked' | 'reviewed' | 'released'; needs?: string[]
+  /** what a review of it now would be of: an id of what decides what is made, and one of the rules */ fingerprint?: string; rules?: string
+  reviewed?: { by: string; why: string; date: string; fingerprint: string; rules: string; exceptions: Confirmation[]
+    state: 'holds' | 'void' | 'bad'; reason: string } | null
+  revision?: string; parent?: ParentRecord | null }
 export interface Issue { level: 'error' | 'warning'; code: string; where: string; message: string
   /** what an electrical rule found (src/kabelschau/rules.py): the rule, how it blocks, the wires and board pins of
    * the net, each name it is given and where that came from, and a fingerprint of exactly what was found */
@@ -1455,6 +1471,9 @@ export function normalize(raw: unknown): Doc {
     ...(bindings.length ? { bindings } : {}),
     ...(readView(r.system_view) ? { system_view: readView(r.system_view) } : {}),
     ...(confirmations.length ? { confirmations } : {}),
+    // as written, whatever that is: the engine says what is wrong with one it cannot read
+    ...(r.review != null && r.review !== '' ? { review: r.review as ReviewRecord } : {}),
+    ...(r.parent != null && r.parent !== '' ? { parent: r.parent as ParentRecord } : {}),
     ...(list(r.mates).length ? { mates: list(r.mates).map(m => ({ ...m, from: String(m.from ?? ''), to: String(m.to ?? '') })) as Mate[] } : {}),
     ...(Object.keys(extra).length ? { extra } : {}),
   }

@@ -447,6 +447,66 @@ confirmed, by whom and why, each net with not enough data and what it needs, how
 electrical rules verified (`electrical rules: 4 net(s): 3 verified, 1 error`), and ends with the same
 sentence, or "Ready for manufacture as far as the checks can tell."
 
+### Reviewed, released, and the next revision
+
+A design that may be made is **checked**. A person's review of it makes it **reviewed**, and a reviewed
+design can be **released**; one that may not be made is a **draft**. The engine says which
+(`Design.release()`: `state`, the `next` one and what it `needs`), and `kabelschau check` prints it. None
+of the exports above asks for a review or a release.
+
+```yaml
+review:
+  by: R. Viewer
+  why: Compared with the pinout of both boards.
+  date: '2026-12-23'
+  fingerprint: d36204e732efe3eb        # of the design
+  rules: e8e5644eaa414a57              # of the rules it was checked by
+  exceptions:                          # the findings confirmed then, as in confirmations
+    - {rule: net-mismatch, wires: [W2], fingerprint: 5e1f0c2a9b7d3e48, by: A. Tester, why: The sensor names its pins from its own side., date: '2026-12-22'}
+parent:                                # the release this design is a new revision of
+  name: Sensor cable
+  revision: A
+  source_sha256: 5b0c…                 # of the design's file in its package
+  package_sha256: 91fe…
+```
+
+A review is of exactly one design, one set of rules and the exceptions confirmed then. When any of the
+three is another, it is void: `review-void` (warning) says which, and it has to be reviewed again.
+
+- `fingerprint` is of everything in the design that decides what is made: its wires, ends, terminals, the
+  models its connectors use, lengths, boards and what was read from them, mates, labels, name and title
+  block, and every field Kabelschau does not know. Left out are where things are drawn (`pos`, `rot`,
+  `exit`, `flip`, `fold`, a model's pictures, `system_view`), the models no connector uses, the format's
+  number, and `confirmations`, `review` and `parent` themselves. Moving a part voids nothing.
+- `rules` is of the code that checks a design and works out its tables, so it is another id whenever a
+  rule is added, taken away or changed. A newer Kabelschau may ask for a review again for a change that
+  judges nothing.
+
+A review needs `by`, `why`, `fingerprint` and `rules`, else it is ignored (`bad-review`, warning); a
+`parent` needs a `revision` and one of the checksums (`bad-parent`, warning). A design needs a revision
+in its title block to be reviewed, and not that of its parent. A split drops both, as no project is the
+design that was reviewed; so does **Duplicate** in the editor. Both are optional, and do not make a
+design format 4: an older Kabelschau keeps them as sections it does not know.
+
+In the editor, **Review and release** (File, or the state beside the name) shows the state and what is
+in the way, and takes the review: who, and why. **Release and download the package** freezes the design
+as it is then, has it checked once more, and writes its package, whose manifest has the review, the
+fingerprint and rules, the parent, the board files, the version of Kabelschau and an id of its connector
+library, with a checksum for each file. The browser keeps each release apart from the drafts, by name
+and revision. It is written once: neither an edit nor another tab writes over it. It opens read-only,
+downloads as the same bytes, and can be verified against its checksums. The downloaded package is the
+copy to rely on. When the browser cannot keep a release, the editor says so; a package can be added back
+later.
+
+**New revision** copies a release into a new draft with the next revision (`A`, `B`; `1.2`, `1.3`), its
+`parent`, and no review. Findings confirmed stay so while the checks find exactly them. Against its
+parent, a revision lists each wire that differs and how, the continuity tests to do (new, gone, or
+to repeat because a wire on the way is not as it was), everything else that differs with the wires
+it touches, and the changes in the bill of materials.
+
+From Python: `kabelschau.revision.review(doc, by, why, date)` and `new_revision(doc, parent, taken)` return
+`{document, issues}`, and `kabelschau.changes.difference(parent_doc, doc)` what changed, as plain data.
+
 A split into network projects keeps each binding with its connector and each device with the
 interfaces bound in that project; a device bound in none stays in every project. A WireViz copy
 leaves devices and bindings out, and says so (`not-written`).
@@ -589,7 +649,7 @@ its pins, and connectors mated with no wire (`mates`). Everything else is as in 
 so an older Kabelschau opens it; a format 4 file it refuses (an unknown version). Formats 2 and 3 stay
 readable, and a file opened in one of them is saved in it again unless something of format 4 is
 added. A file that has either under an older number opens with the warning `format-version`, and is
-saved as 4. `confirmations`, `system_view` and a board connector's `dnp` do not make a design format
+saved as 4. `confirmations`, `review`, `parent`, `system_view` and a board connector's `dnp` do not make a design format
 4: a reader that drops them keeps every wire, pin and net. Without `confirmations` it reports each
 finding again, without `system_view` it lays the boxes out itself, and without `dnp` it takes each
 board connector as fitted, as it did before `dnp` was read.

@@ -18,9 +18,22 @@ system_view:
     X9: [640, 40]
 confirmations:
   - {rule: net-mismatch, wires: [W1], fingerprint: 0123abcd0123abcd, by: A. Tester, why: names differ only, date: '2026-12-22'}
+review:
+  by: R. Viewer
+  why: checked against both boards
+  date: '2026-12-23'
+  fingerprint: 4567abcd4567abcd
+  rules: 89abcdef89abcdef
+  exceptions:
+    - {rule: net-mismatch, wires: [W1], fingerprint: 0123abcd0123abcd, by: A. Tester, why: names differ only, date: '2026-12-22'}
+parent:
+  name: Sensor cable
+  revision: A
+  source_sha256: a1b2
+  package_sha256: c3d4
 `
 
-it('writes the mates after the wires, and the System view and the confirmations after the bindings, as the command line does', () => {
+it('writes the mates after the wires, and the System view, the confirmations, the review and the parent after the bindings, as the command line does', () => {
   // the editor adds the sections every design has (name, connectors, topology ...); from the wires on, the text is the same
   const from = (text: string) => text.slice(text.indexOf('wires:'))
   expect(from(toYaml(fromYaml(LATER_SECTIONS)))).toBe(from(LATER_SECTIONS))

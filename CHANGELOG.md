@@ -31,9 +31,9 @@ What changed for someone who uses the editor or the Python package. The number a
   pick a connector on each, take a recommended housing and check the wires it proposes. [#5], [#14]
 - **Wires between nets whose names differ** are proposed too, by fixed rules: a serial TX with an RX, `+3V3` with
   `VDD_3V3`, two grounds, `I2C1_SDA` with `SDA`. Each says which rule it is from, and one switch takes them all out. What
-  fits in more than one way is listed and left to you.
+  fits in more than one way is listed and left to you. [#15]
 - **Altium harness wiring diagrams** (`.WirDoc`) open as a design to be completed, after a list of what is in doubt and
-  what is left out. They have no lengths. They were not compared with Altium's own wiring list.
+  what is left out. They have no lengths. They were not compared with Altium's own wiring list. [#15]
 - **When a board is revised**, Update from boards lists each difference with the wires and tests it touches, and takes
   only what you choose. A connector that is not fitted, another part or another pin type is a difference of its own.
   [#6], [#9], [#10], [#14]
@@ -45,21 +45,21 @@ What changed for someone who uses the editor or the Python package. The number a
 - **WireViz harnesses** open in the editor, and a design can be saved as a WireViz copy, with the maker and part number of
   each wire of a bundle. Both list what they leave out first. [#3], [#4], [#10], [#13]
 - **Pin tables from CSV**: File > Import a pin table takes signals, colours, sizes and where wires go into the open
-  harness, after showing what each row would do and why a row is not taken.
+  harness, after showing what each row would do and why a row is not taken. [#15]
 - **Cables bought finished**: say which connectors are on one cable, with its part number and the length you order. It is
-  one item to buy, nothing of it is cut or crimped, and one that is too short for its run is an error.
+  one item to buy, nothing of it is cut or crimped, and one that is too short for its run is an error. [#15]
 - **Part numbers for wire, cables and coverings.** The bill of materials adds up the length of each, says what a row still
-  lacks, and takes a number for all the wires in a row at once.
+  lacks, and takes a number for all the wires in a row at once. [#15]
 - **Soldered wire ends**: File > Soldered wire ends makes connectors with one pin loose ends that are soldered, so they are
-  no longer counted as housings to buy. It asks before a confirmation lapses.
+  no longer counted as housings to buy. It asks before a confirmation lapses. [#15]
 - **Large designs answer at once.** In MOVE-IIIa (99 connectors, 241 wires) an edit in the inspector took 0.4 s, and the
-  check after it held the page up as long again. Now neither can be noticed.
+  check after it held the page up as long again. Now neither can be noticed. [#15]
 - **The System view uses its width and shows a large system by network**, each of which opens and closes. It has zoom, and its
-  links no longer pass behind boxes.
+  links no longer pass behind boxes. [#15]
 - **When the checking engine does not start**, the System view and Problems say why and start it again. If a newer editor was
-  published in the meantime, they save your work and load that.
+  published in the meantime, they save your work and load that. [#15]
 - **Build status**: the Build tab shows, filters and sets how far each run is, and counts each network; the assembly
-  summary counts each project. It changes no check and no review.
+  summary counts each project. It changes no check and no review. [#15]
 - **Manufacturing package**: one ZIP with the formboard and drawing as PDF, a list of every pin, `BOM.xlsx`, cut list,
   wire ends, labels, tests, the design and checksums. Given an earlier design it also lists what changed. [#13]
 - **Review and release**: a release freezes a design with its package, and a later change starts the next revision. [#13]
@@ -79,9 +79,9 @@ What changed for someone who uses the editor or the Python package. The number a
 - **The drawing comes on sheets of A3 or A4**, with a border, title block, sheet numbers and a revision table, one set for
   each network. A table that is too long goes on to the next sheet. Export > Drawing sheets saves each as an SVG file and all
   as one PDF; on the command line it is `kabelschau draw --sheets FOLDER --paper A4`. Without `--sheets`, `-o` writes them
-  into one SVG, one below the other.
+  into one SVG, one below the other. [#15]
 - **What is missing for a quote** is listed on the last sheet: lengths, gauges, part numbers, quantities, tolerance and
-  workmanship.
+  workmanship. [#15]
 - Find numbers with balloons, numbered notes, a row of cavities under each pin table, and the length tolerance and
   workmanship you state.
 - Wire sizes in mm² as well as AWG, never converted from one to the other. [#3], [#4]
@@ -99,7 +99,7 @@ What changed for someone who uses the editor or the Python package. The number a
 - Extra items of a design split into its networks are counted once, not once in each project. An item can name its
   `network`; one that names none goes into the first project, which says what it is for.
 - `CAN_H` joined to `CAN_P`, or a line to one with the name of its bus written after it (`SDA` and `SDA_I2C1`), is no
-  longer asked about.
+  longer asked about. [#15]
 - Rewiring two connectors keeps each wire's cable, core, terminals, route and labels where only the far ends move. [#10]
 - Every bend on the canvas has a least radius, a folded run is as long on the formboard as its segment says, and sheets
   past column Z have names of their own. [#10]
@@ -140,3 +140,4 @@ What changed for someone who uses the editor or the Python package. The number a
 [#12]: https://github.com/Oxidane-z/kabelschau/pull/12
 [#13]: https://github.com/Oxidane-z/kabelschau/pull/13
 [#14]: https://github.com/Oxidane-z/kabelschau/pull/14
+[#15]: https://github.com/Oxidane-z/kabelschau/pull/15

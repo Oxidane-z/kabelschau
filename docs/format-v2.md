@@ -147,7 +147,8 @@ unless they carry an `id`.
 printed in the drawing's title block, and `meta.notes` (a list) above its standard notes.
 `meta.length_tolerance` (text, such as `+5/-0 mm`) is printed on the drawing and the formboard in
 place of the default, +3 mm or +2 %, whichever is more, and -0. `meta.workmanship` (text, such as
-`IPC/WHMA-A-620 Class 2`) is printed as a note; nothing is assumed where it is absent.
+`IPC/WHMA-A-620 Class 2`) is printed as a note; nothing is assumed where it is absent. The title block says
+"not given" for each of these that is.
 
 Every row of the bill of materials has a `find` number, which the drawing's balloons refer to, and
 `refs`, the connectors, pins, wires, cables, segments, splices or labels it is used for.
@@ -258,7 +259,8 @@ it is cut, and a wire's own `extra_mm` adds to that wire only (a service loop, s
 | **Test table** | `kabelschau testtable`: per net, a continuity check from its first pin to each of its others; every numbered pin without a wire is listed as `open`. `probe` says how a loose end is reached, by hand. Then one `isolated` row per net of several pins: its first pin joins no pin of another net. With the `open` rows that is every check between nets, without a row for every two of them (`report()["isolation"]`). |
 | **Changes** | What a design changes against an earlier one (`changes.py`): wires, pins, parts and everything else that decides what is made, each field before and after, and the checks that are new, gone or to make again. |
 | **System** | One connectivity graph of the boards and the harness (`system.py`; `report()["system"]`): each board pin a harness pin meets, with its net on the board; each harness pin and splice, with the net it is on; each wire, with its route; the nets with every pin and wire in them; each continuity test with the wires it goes through; what joins each two boards; and the network projects the segments are labelled with. The editor's System view draws it. See "The system" below. |
-| **Drawing** | `kabelschau draw` puts all of the above on one sheet, with the layout drawn square and dimensioned. Runs are drawn in proportion where the labels leave room, but the sheet is not to scale. A segment that closes a loop is drawn dashed. |
+| **Drawing** | `kabelschau draw`: all of the above on sheets of A3 or A4, with the layout drawn square and dimensioned. Runs are drawn in proportion where the labels leave room, but the sheets are not to scale. A segment that closes a loop is drawn dashed. See "The drawing" below. |
+| **Missing for a quote** | `report()["missing_for_quote"]` (`quote.py`), and on the drawing's last sheet: what a harness maker needs and the design does not say, `{need, code, where, message, confirmed}`. Lengths, gauges and colours come from the checks and part numbers from the bill of materials; then the terminals of housings whose model names none, open quantities, tolerance, workmanship, part number, revision, and how many to make, which no design says. It stops nothing: whether a design may be made is `release` alone. |
 
 ## Checks
 
@@ -542,14 +544,14 @@ be confirmed); confirm or fix W2 (net-mismatch)." Refused, nothing is written:
 | --- | --- |
 | `cutlist`, `bom`, `testtable`, `ends`; Export > Cut list, Bill of materials, Wire ends, Labels to print, Continuity test table | refused (exit 1) |
 | `summary -o`; the assembly's Combined CSV | refused while any project may not be made |
-| `draw`; Export > Manufacturing drawing, Print | `draw` refuses unless given `--draft`; the editor saves a draft (`…-drawing-draft.svg`). A draft is stamped NOT FOR MANUFACTURE with what stands in the way (`2 TO FIX, 1 TO CONFIRM`), and its notes say what to do |
+| `draw`; Export > Drawing sheets, Manufacturing drawing, Print | `draw` refuses unless given `--draft`; the editor saves a draft (`…-drawing-draft.svg`, `…-drawing-A4-draft.zip`). Every sheet of a draft is stamped NOT FOR MANUFACTURE with what stands in the way (`2 TO FIX, 1 TO CONFIRM`), and its notes say what to do |
 | Export > Formboard | a draft (`…-formboard-A4-draft.zip`), every sheet stamped |
 | Export > Manufacturing package | a draft (`…-package-draft.zip`): see below |
 | The design itself (Save, Save all, the YAML) | always saved, with its confirmations |
 | A WireViz copy | refused while the design has errors, a `power-conflict` among them |
 
 **The manufacturing package** is one ZIP made from one checked copy of the design: `Formboard.pdf` (1:1 on A4
-or A3), `Drawing.pdf`, `ICD.pdf` (every pin of every connector with its net, wire, far end and terminal),
+or A3), `Drawing.pdf` (its sheets on A3 or A4, and each as an SVG file too if asked), `ICD.pdf` (every pin of every connector with its net, wire, far end and terminal),
 `Changes.pdf` when an earlier design is given, `BOM.xlsx`, `Cutlist.csv`, `Cables.csv` (each cable to
 cut, once), `Termination.csv` (the wire ends),
 `Labels.csv`, `Continuity.csv` (the test table), `Source.yaml` and `manifest.json` with the SHA-256 of each.
@@ -628,6 +630,26 @@ From Python: `kabelschau.revision.review(doc, by, why, date)` and `new_revision(
 A split into network projects keeps each binding with its connector and each device with the
 interfaces bound in that project; a device bound in none stays in every project. A WireViz copy
 leaves devices and bindings out, and says so (`not-written`).
+
+### The drawing
+
+`kabelschau draw design.yaml --sheets FOLDER [--paper A4]` and Export > Drawing sheets write an SVG file for each
+sheet (the editor one PDF of them as well); `-o` and Export > Manufacturing drawing write all of them in one SVG, one
+below the other. In code: `kabelschau.drawing.sheets(design, date, paper, releases)`, a list of `{sheet, of, network, svg}`,
+and `draw(...)` with the same arguments.
+
+- A sheet is landscape A3 (the default) or A4, with a border, a title block (name, part number, revision, date, author, length
+  tolerance, workmanship, sheet n of m) and no text smaller than 2.5 mm (7 pt). Print it at 100 %.
+- A design whose segments name a `network` has a set of sheets for each, then one for what is bought for all of them.
+- A set starts with its layout, separate runs side by side. What is too large for a sheet is cut at a node, and both
+  parts say on which sheet the other is. A connector names the sheet of its pin table, and that the sheet of its layout.
+- A table goes on in the next column and on the next sheet under the same headings, and says where it comes from and
+  goes. The bill of materials names the sheets each number in a circle is on.
+- A text too long for its place ends in "…" there and is a note in full.
+- REVISIONS has what is recorded and nothing else: this revision and its state, with its review while that holds, and
+  the release it was made from (`parent`). With the `releases` kept in the editor it also has their dates, who
+  released them and why, and what each was made from.
+- MISSING FOR A QUOTE is last (see "What is derived").
 
 ### The system
 

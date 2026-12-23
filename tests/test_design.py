@@ -226,7 +226,7 @@ def test_report_is_json_serialisable():
     rep = json.loads(json.dumps(Design.load(DEMO).report()))
     assert rep["routes"]["W5"] == ["S3", "S4"] and rep["issues"] == []
     assert sorted(rep) == ["bom", "cables", "calculations", "coverings", "cut_cables", "cut_list", "cut_summary", "double_crimps", "ends",
-                           "isolation", "issues", "labels", "nets", "plugs", "prebuilt_wires", "release", "routes", "segment_load", "segments", "system", "test_table"]
+                           "isolation", "issues", "labels", "missing_for_quote", "nets", "plugs", "prebuilt_wires", "release", "routes", "segment_load", "segments", "system", "test_table"]
     assert rep["release"]["formal"] is True
 
 
@@ -365,9 +365,9 @@ def test_test_table_chains_each_net_and_lists_open_pins():
 def test_title_block_bom_and_cli_tables(tmp_path, capsys):
     from kabelschau.drawing import draw
     svg = draw(Design(_bom_doc()))
-    for needle in ("P/N H-001", "Rev B", "ZZ", "Tin the splice.", "BILL OF MATERIALS", ">T-1<"):
+    for needle in (">H-001<", ">B<", "ZZ", "Tin the splice.", "BILL OF MATERIALS", ">T-1<"):
         assert needle in svg, needle
-    assert "P/N" not in draw(Design.load(DEMO))
+    assert ">PART NUMBER</text><text" in svg and draw(Design.load(DEMO)).count(">not given<") >= 4
     path = tmp_path / "d.yaml"
     path.write_text(yaml.safe_dump(_bom_doc()), encoding="utf-8")
     assert main(["bom", str(path)]) == 0
@@ -536,7 +536,7 @@ def test_bom_rows_are_numbered_and_say_where_they_are_used():
     assert "Workmanship: IPC/WHMA-A-620 Class 2." in svg
     assert "Test every harness built" in svg
     # a balloon for each housing, the covered run and the splice
-    assert svg.count('r="8" fill="#fff"') == 3 + 1 + 1
+    assert svg.count("<g data-find=") == 3 + 1 + 1
     # without the fields, the default tolerance and no claim about workmanship
     plain = draw(Design({"kabelschau": 2, "name": "t", "connectors": [{"id": "J1", "pincount": 1}, {"id": "J2", "pincount": 1}],
                          "topology": {"segments": [{"id": "S1", "between": ["J1", "J2"], "length_mm": 80}]},

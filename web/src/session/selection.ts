@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { isThere, matedPairs } from '../model/there'
 import type { Doc, Sel } from '../model/types'
 import type { Focus } from '../system'
 
@@ -51,30 +52,41 @@ export const picked = (held: Held, id: string, from: From): Held => {
  *  selected by itself. */
 export function present(doc: Doc, held: Held): Held {
   const { sel, many } = held
-  if (sel || !(countOf(many) || held.rows.length)) return held
+  if (sel) return isThere(doc, sel) ? held : EMPTY
+  if (!(countOf(many) || held.rows.length)) return held
   const at = new Set([...doc.connectors, ...doc.topology.nodes].map(x => x.id)), on = new Set(doc.wires.map(w => w.id))
   const ids = many.ids.filter(id => at.has(id)), wires = many.wires.filter(id => on.has(id)), rows = held.rows.filter(id => on.has(id)), n = ids.length + wires.length
   if (n === 1 && !rows.length) return { ...EMPTY, sel: ids.length ? placed(doc, ids[0]) : { kind: 'wire', id: wires[0] } }
   return n === countOf(many) && rows.length === held.rows.length ? held : { ...held, many: { ids, wires }, rows }      // the same lists, so that nothing is drawn again for them
 }
 
+/** What of a lit way is in the design: it goes out once nothing of it is. The same object if all of it is there. */
+export function litNow(doc: Doc, focus: Focus | null): Focus | null {
+  if (!focus) return null
+  const on = new Set(doc.wires.map(w => w.id)), wires = focus.wires.filter(id => on.has(id)), pairs = focus.mates?.length ? matedPairs(doc) : null
+  const mates = pairs ? focus.mates!.filter(m => pairs.has(m)) : focus.mates
+  if (wires.length === focus.wires.length && mates?.length === focus.mates?.length) return focus
+  return wires.length || mates?.length ? { ...focus, wires, ...(mates && { mates }) } : null
+}
+
 /** What is selected: one item, or several connectors, nodes and wires together; and the wires and mates that are
  *  lit, as picked in the System view or by a problem. What is lit stays so while something is selected. */
 export function useSelection(doc: Doc) {
   const [held, setHeld] = useState(EMPTY)
-  const [focus, setFocus] = useState<Focus | null>(null)
-  const { sel, many, rows } = useMemo(() => present(doc, held), [doc.connectors, doc.topology.nodes, doc.wires, held])
+  const [lit, setFocus] = useState<Focus | null>(null)
+  // whatever took something away: a person, a program or a step back
+  const { sel, many, rows } = useMemo(() => present(doc, held), [doc, held]), focus = useMemo(() => litNow(doc, lit), [doc.wires, doc.mates, doc.connectors, lit])
   const { ids: multi, wires } = many
   const select: Select = (s, from) => setHeld(h => (from && from.rows.length > 1 && s?.kind === 'wire' ? picked(h, s.id, from) : { ...EMPTY, sel: s }))
   const selectMany = (ids: string[], wires: string[] = []) => {
     if (ids.length + wires.length === 1) return select(ids.length ? placed(doc, ids[0]) : { kind: 'wire', id: wires[0] })
     setHeld({ ...EMPTY, many: { ids, wires } })
   }
-  /** Light a way. One that is lit already keeps the name it was given. */
-  const light = (wires: string[], mates: string[]) => {
+  /** Light a way. One that is lit already keeps the name it was given, if it is given no other. */
+  const light = (wires: string[], mates: string[], label?: string) => {
     select(null)
-    setFocus(f => (f && alike(f.wires, wires) && alike(f.mates, mates) ? f
-      : { label: 'Shown', keys: [], wires, ...(mates.length ? { mates } : {}) }))
+    setFocus(f => (f && alike(f.wires, wires) && alike(f.mates, mates) && (label ?? f.label) === f.label ? f
+      : { label: label ?? 'Shown', keys: [], wires, ...(mates.length ? { mates } : {}) }))
   }
   /** Whether this is what is selected or lit now. */
   const holds = (at: NonNullable<Sel> | { wires: string[]; mates?: string[] }) =>

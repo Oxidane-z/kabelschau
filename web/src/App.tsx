@@ -223,11 +223,7 @@ export function App() {
       </div>}
 
       <Bottom doc={doc} report={report} setSel={reveal} engine={engine} stale={engine.stale} run={run} dock={panels.dock} focus={focus} clearFocus={() => setFocus(null)}
-              select={select} picked={sel?.kind === 'wire' ? [sel.id] : wires}
-              light={(label, key, wires, mates = []) => {
-                setFocus({ label, keys: [key], wires, ...(mates.length ? { mates } : {}) })
-                reveal({ wires, mates }, { inspect: false, zoom: 'fit' })
-              }} />
+              select={select} picked={sel?.kind === 'wire' ? [sel.id] : wires} />
       {view === 'harness' && <StatusBar run={run} zoom={canvas.view.k} trueLength={!!preview} canScale={canScale} blank={blank} sel={sel} multi={multi} wires={wires} />}
 
       {menu && <CanvasMenu menu={menu} close={() => setMenu(null)} />}

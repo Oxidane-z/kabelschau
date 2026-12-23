@@ -16,7 +16,7 @@ import { useWindow } from '../session/useWindow'
 import { type Focus, focusCount } from '../system'
 import { CutList } from './CutList'
 import { EndList } from './EndList'
-import { Issues, type Light, SetAside } from './Issues'
+import { Issues, SetAside } from './Issues'
 import { LabelList } from './LabelList'
 import { NetList } from './NetList'
 import type { PickWire } from './rows'
@@ -33,14 +33,12 @@ const TAB: Record<DockTab, { label: string; icon: string; title: string }> = {
 const VIEW: Partial<Record<DockTable, string>> = { 'cut-list': 'Cut list', ends: 'Ends', labels: 'Labels', nets: 'Nets', tests: 'Continuity tests', build: 'Build status' }
 
 /** The dock under the canvas: the tables made from the engine's report. The canvas has what it leaves (room.ts). */
-export function Dock({ doc, report, setSel, engine, stale, run, dock, focus = null, clearFocus, light, select, picked }: {
+export function Dock({ doc, report, setSel, engine, stale, run, dock, focus = null, clearFocus, select, picked }: {
   doc: Doc; report: Report | null; setSel: (s: Sel) => void
   /** picks one more wire of a table */ select: Select; /** the wires that are selected */ picked: string[]
   engine: EngineShown; stale: boolean
   run: Run; /** which table is open, and how high */ dock: State
   /** what is picked in the System view or by a problem, whose ends and tests are shown alone */ focus?: Focus | null; clearFocus?: () => void
-  /** light these wires in the harness, as the System view's Show in harness does: the path of a finding */
-  light?: Light
 }) {
   const state = useSyncExternalStore(dock.listen, dock.now), { open, table } = state, tab = tabOf(table)
   const [confirming, setConfirming] = useState('')         // the fingerprint of the finding being confirmed
@@ -72,7 +70,7 @@ export function Dock({ doc, report, setSel, engine, stale, run, dock, focus = nu
   const pick: PickWire = (e, id, rows) => { const more = adds(e); if (more) select({ kind: 'wire', id }, { rows, range: e.shiftKey, apart: true }); return more }
   const shown = (r: Report) => {
     switch (table) {
-      case 'problems': return <Issues doc={doc} report={r} issues={issues} stale={stale} run={run} light={light} confirming={confirming} setConfirming={setConfirming} />
+      case 'problems': return <Issues doc={doc} report={r} issues={issues} stale={stale} run={run} confirming={confirming} setConfirming={setConfirming} />
       case 'cut-list': return <CutList report={r} setSel={setSel} pick={pick} picked={picked} />
       case 'ends': return <>{ofFocus('Ends', 'tests', 'Their continuity tests')}<EndList doc={doc} report={r} focus={focus} setSel={setSel} pick={pick} picked={picked} /></>
       case 'labels': return <LabelList doc={doc} report={r} setSel={setSel} />

@@ -1410,7 +1410,7 @@ Says where the System view draws boards and connectors. It changes that drawing 
 
 Go to: kind `view`.
 
-Goes to something in the harness: selects it, opens the inspector on it, and brings it into view if it is out of view or too small to read. From the System view it goes to the harness. With field, a person can type there at once: call it with the kind, id and field of what a problem needs.
+Goes to something in the harness: selects it, opens the inspector on it, and brings it into view if it is out of view or too small to read. From the System view it goes to the harness. With field, a person can type there at once: call it with the kind, id and field of what a problem needs. A way is lit, not selected, and stays lit until view.back or another way: value.selected is what is selected then, value.lit what was lit.
 
 - `target` (text or null or object, needed): what to go to: an id as the problems name it; an item as {kind, id}; the way of some wires as {wires}; null to select nothing
   - either:
@@ -1419,6 +1419,7 @@ Goes to something in the harness: selects it, opens the inspector on it, and bri
   - either:
     - `wires` (list of text, needed): the wires to light
     - `mates` (list of text): two pins mated without a wire, as J1.1=J2.1
+    - `label` (text): what the page calls it, as the net or the problem it is of; "Shown" if not given
 - `field` (text): the field of the item to put the cursor in, as needs of a problem names it: awg, length_mm. Refused with no-field where the inspector has none, and says why
 - `inspect` (true or false): false to leave the inspector closed if it is
 - `zoom` (`"fit"`, `"if-hidden"`, `"none"`): fit: as large as it goes; none: leave the view as it is; if-hidden if not given: only where it is needed
@@ -1427,7 +1428,7 @@ Goes to something in the harness: selects it, opens the inspector on it, and bri
 
 What is on the screen: kind `view`.
 
-Says what the person has on the screen: the view, what is selected or lit, the zoom, what is shown beside the canvas, the table under it, and the open dialog.
+Says what the person has on the screen: the view, what is selected or lit, the zoom, what is shown beside the canvas, the table under it, and the open dialog. dock names the table and the height they have when the tables are open: they are open only if shown has dock.
 
 It takes no arguments.
 

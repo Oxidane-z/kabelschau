@@ -40,7 +40,7 @@ export type ArgSchema<A = any> = Omit<Schema, 'type' | 'properties' | 'required'
 export type None = Record<string, never>
 
 /** What to go to, and how (session/reveal.ts). */
-export type RevealTarget = Sel | { wires: string[]; mates?: string[] }
+export type RevealTarget = Sel | { wires: string[]; mates?: string[]; /** what it is called on the page */ label?: string }
 export interface RevealHow { inspect?: boolean; zoom?: 'fit' | 'if-hidden' | 'none'; /** the mark of the field of the inspector to put the cursor in (needs.ts) */ cursor?: string }
 
 /** The checking engine, as a command asks it (`task` of engine.ts). */

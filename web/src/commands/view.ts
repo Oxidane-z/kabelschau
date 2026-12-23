@@ -1,5 +1,5 @@
-import { pinConnector } from '../model/geometry'
-import type { Doc, Sel } from '../model/types'
+import { KINDS, isThere, matedPairs } from '../model/there'
+import type { Sel } from '../model/types'
 import { itemOf, placeOf } from '../needs'
 import { notFound, refuse } from './refuse'
 import type { ArgSchema, Command, None, RevealHow, Schema, Viewer } from './types'
@@ -53,26 +53,21 @@ const moves = <A>(id: string, title: string, a: ArgSchema<A>, run: Command<A, vo
 /** Answers that it is done, whatever the page says. */
 const does = (_: void) => ({ ok: true }) as const
 
-const KINDS: Record<NonNullable<Sel>['kind'], (d: Doc) => readonly { id: string }[]> = {
-  connector: d => d.connectors, node: d => d.topology.nodes, segment: d => d.topology.segments, wire: d => d.wires,
-  splice: d => d.splices, loose: d => d.loose_ends ?? [], pin: d => d.connectors,
-}
 const shownOn = (item: Item): item is Extract<Item, { kind: keyof typeof SHOWN_ON }> => Object.hasOwn(SHOWN_ON, item.kind)
-const isThere = (d: Doc, { kind, id }: NonNullable<Sel>) => KINDS[kind](d).some(x => x.id === (kind === 'pin' ? pinConnector(id) : id))
 
 /** What a problem names that is shown on something else: a cable on a wire in it, a label on its run (needs.ts). */
 const SHOWN_ON = { loose_end: 'loose end', cable: 'cable with a wire in it', finished_cable: 'finished cable', mate: 'mate', label: 'label' } as const
 type Item = NonNullable<Sel> | { kind: keyof typeof SHOWN_ON; id: string }
-export type Target = string | Item | null | { wires: string[]; mates?: string[] }
+export type Target = string | Item | null | { wires: string[]; mates?: string[]; label?: string }
 type Reveal = { target: Target; field?: string } & Omit<RevealHow, 'cursor'>
 const NO_FIELD = 'A field is of one item, with the inspector open on it: give the item as target, and leave inspect out.'
-const reveal: Command<Reveal, { selected: Sel }> = {
+const reveal: Command<Reveal, { selected: Sel; lit?: { wires: string[]; mates?: string[] } }> = {
   id: 'view.reveal', title: 'Go to', kind: 'view',
-  args: args<Reveal>('Goes to something in the harness: selects it, opens the inspector on it, and brings it into view if it is out of view or too small to read. From the System view it goes to the harness. With field, a person can type there at once: call it with the kind, id and field of what a problem needs.', {
+  args: args<Reveal>('Goes to something in the harness: selects it, opens the inspector on it, and brings it into view if it is out of view or too small to read. From the System view it goes to the harness. With field, a person can type there at once: call it with the kind, id and field of what a problem needs. A way is lit, not selected, and stays lit until view.back or another way: value.selected is what is selected then, value.lit what was lit.', {
     target: { description: 'what to go to: an id as the problems name it; an item as {kind, id}; the way of some wires as {wires}; null to select nothing', anyOf: [
       { type: 'string', minLength: 1 }, { type: 'null' },
       { type: 'object', required: ['kind', 'id'], additionalProperties: false, properties: { kind: oneOf([...Object.keys(KINDS), ...Object.keys(SHOWN_ON)], 'what it is, as needs of a problem names it too'), id: { type: 'string', description: 'as J1; a pin as J1.3; a mate as J1-J2' } } },
-      { type: 'object', required: ['wires'], additionalProperties: false, properties: { wires: ids('the wires to light'), mates: ids('two pins mated without a wire, as J1.1=J2.1') } },
+      { type: 'object', required: ['wires'], additionalProperties: false, properties: { wires: ids('the wires to light'), mates: ids('two pins mated without a wire, as J1.1=J2.1'), label: { type: 'string', minLength: 1, description: 'what the page calls it, as the net or the problem it is of; "Shown" if not given' } } },
     ] },
     field: { type: 'string', minLength: 1, description: 'the field of the item to put the cursor in, as needs of a problem names it: awg, length_mm. Refused with no-field where the inspector has none, and says why' },
     inspect: { type: 'boolean', description: 'false to leave the inspector closed if it is' },
@@ -84,8 +79,12 @@ const reveal: Command<Reveal, { selected: Sel }> = {
     if (target && typeof target === 'object' && 'wires' in target) {
       const gone = target.wires.find(id => !doc.wires.some(w => w.id === id))
       if (gone !== undefined) return notFound('wire', gone)
+      const pairs = target.mates?.length ? matedPairs(doc) : null, apart = target.mates?.find(m => !pairs!.has(m))
+      if (apart !== undefined) return refuse('not-found', `No two pins are mated as ${apart}.`, apart)
+      if (!target.wires.length && !pairs) return refuse('bad-arguments', 'Name a wire or a mate to light.', 'target.wires')
       v.reveal(target, how)
-      return { ok: true, value: { selected: null } }
+      const { wires, mates } = target
+      return { ok: true, value: { selected: null, lit: { wires, ...(mates?.length && { mates }) } } }
     }
     const item = typeof target === 'string' ? v.locate(target) : target
     if (typeof target === 'string' && !item) return refuse('not-found', `There is nothing called ${target} in the harness.`, target)
@@ -103,7 +102,7 @@ const reveal: Command<Reveal, { selected: Sel }> = {
 
 const get: Command<None, Screen> = {
   id: 'view.get', title: 'What is on the screen', kind: 'view',
-  args: args<None>('Says what the person has on the screen: the view, what is selected or lit, the zoom, what is shown beside the canvas, the table under it, and the open dialog.', {}),
+  args: args<None>('Says what the person has on the screen: the view, what is selected or lit, the zoom, what is shown beside the canvas, the table under it, and the open dialog. dock names the table and the height they have when the tables are open: they are open only if shown has dock.', {}),
   run: ({ view }) => ({ ok: true, value: view!.now() }),
 }
 

@@ -34,6 +34,7 @@ describe('the view commands', () => {
     ['goes to an item', 'view.reveal', { target: { kind: 'wire', id: 'W1' } }, ['reveal', { kind: 'wire', id: 'W1' }, {}]],
     ['goes to what a problem names', 'view.reveal', { target: 'J1.1', zoom: 'fit' }, ['reveal', { kind: 'pin', id: 'J1.1' }, { zoom: 'fit' }]],
     ['lights a way', 'view.reveal', { target: { wires: ['W1'] }, inspect: false }, ['reveal', { wires: ['W1'] }, { inspect: false }]],
+    ['lights a way under a name', 'view.reveal', { target: { wires: ['W1'], label: 'the supply' } }, ['reveal', { wires: ['W1'], label: 'the supply' }, {}]],
     ['selects nothing', 'view.reveal', { target: null }, ['reveal', null, {}]],
     ['selects wires', 'view.select', { wires: ['W1', 'W1'] }, ['select', [], ['W1']]],
     ['selects wires with connectors', 'view.select', { ids: ['J1'], wires: ['W1'] }, ['select', ['J1'], ['W1']]],
@@ -66,6 +67,10 @@ describe('the view commands', () => {
     expect([answer.ok, told]).toEqual([true, [tells]])
   })
   it('fits the group of what is selected', async () => expect((await call('view.fit', { group: true }, { screen: { selected: { kind: 'wire', id: 'W1' } } })).told).toEqual([['fit', 'group']]))
+  it('says what it lit, and what it selected', async () => {
+    expect((await call('view.reveal', { target: { wires: ['W1'] } })).answer).toEqual({ ok: true, value: { selected: null, lit: { wires: ['W1'] } } })
+    expect((await call('view.reveal', { target: { kind: 'wire', id: 'W1' } })).answer).toEqual({ ok: true, value: { selected: { kind: 'wire', id: 'W1' } } })
+  })
   it('says what is on the screen', async () => expect((await call('view.get')).answer).toEqual({ ok: true, value: SCREEN }))
 
   it.each<[string, string, unknown, object, Parameters<typeof call>[2]?]>([
@@ -74,6 +79,9 @@ describe('the view commands', () => {
     ['a pin of no connector', 'view.reveal', { target: { kind: 'pin', id: 'J9.1' } }, refused('not-found', 'J9.1')],
     ['a wire that is not there', 'view.reveal', { target: { wires: ['W1', 'W9'] } }, refused('not-found', 'W9')],
     ['no target', 'view.reveal', {}, refused('bad-arguments', 'target')],
+    ['a mate that is not there', 'view.reveal', { target: { wires: ['W1'], mates: ['J1.1=J2.2'] } }, refused('not-found', 'J1.1=J2.2')],
+    ['the way of nothing', 'view.reveal', { target: { wires: [] } }, refused('bad-arguments', 'target.wires')],
+    ['a pin its connector does not have', 'view.reveal', { target: { kind: 'pin', id: 'J1.7' } }, refused('not-found', 'J1.7')],
     ['a cable with no wire in it', 'view.reveal', { target: { kind: 'cable', id: 'C2' } }, refused('not-found', 'C2')],
     ['a field the inspector does not have', 'view.reveal', { target: { kind: 'segment', id: 'S1' }, field: 'between' }, { ...refused('no-field', 'between'), message: expect.stringMatching(/on the canvas/) }],
     ['a field there is not', 'view.reveal', { target: 'J1.1', field: 'taste' }, refused('no-field', 'taste')],

@@ -15,7 +15,7 @@
 // keeps its radius and the canvas marks the run as passing through a housing.
 import type { Curve, Pos } from './doc'
 
-export type Bounds = [number, number, number, number]
+export type Bounds = readonly [number, number, number, number]
 export const LANE = 3.6
 /** The tightest radius a single wire is bent to, anywhere on the canvas. */
 export const BEND = 14
@@ -35,7 +35,7 @@ const padded = ([l, t, r, b]: Bounds, margin: number): Bounds => [l - margin, t 
 
 // For connectors almost touching, reserve room for both fans instead of extending each
 // throat through the opposite body. Keep the port on the connector's own exit axis.
-export function port(rim: Pos, dir: Pos, reach: number, boxes: Bounds[]): Pos {
+export function port(rim: Pos, dir: Pos, reach: number, boxes: readonly Bounds[]): Pos {
   const axis = dir[0] ? 0 : 1, across = 1 - axis
   for (const box of boxes) {
     if (rim[across] < box[across] || rim[across] > box[across + 2]) continue
@@ -142,7 +142,7 @@ const cubicAt = (c: Curve, t: number): Pos => {
 /** The shortest way from `start` to `end` that passes through none of the `boxes`: straight from
  *  one box's corner to the next, as a string pulled taut between the two would lie. Every point it
  *  turns at is a corner it is wrapped round. Null if an end is inside a box or shut in. */
-function around(start: Pos, end: Pos, boxes: Bounds[]): Pos[] | null {
+function around(start: Pos, end: Pos, boxes: readonly Bounds[]): Pos[] | null {
   const free = (p: Pos) => !boxes.some(box => inside(p, box))
   if (!free(start) || !free(end)) return null
   const nodes = [start, end, ...boxes.flatMap(([l, t, r, b]): Pos[] => [[l, t], [r, t], [r, b], [l, b]]).filter(free)]
@@ -178,7 +178,7 @@ const STUB = 8
  *  In order of preference: an easy curve where one fits, the gentlest arcs that stay clear of the
  *  housings, a way round them, and at last the shortest line whatever is in the way. Each of them
  *  starts along `a.dir`, ends along `b.dir` and keeps the bundle's radius. */
-function link(a: Pose, b: Pose, obstacles: Bounds[], half: number, least = 0): Pos[] {
+function link(a: Pose, b: Pose, obstacles: readonly Bounds[], half: number, least = 0): Pos[] {
   const start = a.at, end = b.at, span = distance(start, end)
   if (span < 0.01) return [start, end]
   const r = Math.max(bendRadius(half), least)
@@ -187,12 +187,23 @@ function link(a: Pose, b: Pose, obstacles: Bounds[], half: number, least = 0): P
   const l = Math.min(start[0], end[0]) - margin, right = Math.max(start[0], end[0]) + margin
   const t = Math.min(start[1], end[1]) - margin, bottom = Math.max(start[1], end[1]) + margin
   const nearby = obstacles.filter(box => box[0] < right && box[2] > l && box[1] < bottom && box[3] > t)
+  // The same ends with the same housings about them give the same line, and one edit moves few of them.
+  // (A heading of -0 turns the other way than one of 0, which text would not tell apart.)
+  const key = [half, least, ...a.at, ...a.dir, ...b.at, ...b.dir, ...nearby.flat()].map(v => Object.is(v, -0) ? '-0' : v).join()
+  const known = links.get(key)
+  if (known) return known
+  let local = true
+  const keep = (line: Pos[]) => {
+    if (links.size > 4000) links.clear()
+    if (local) links.set(key, line)
+    return line
+  }
   // A wide bundle must still leave its own port. Limit inflation locally at either end.
   const inflate = (box: Bounds, gap: number) => {
     const room = ([x, y]: Pos) => Math.max(box[0] - x, x - box[2], box[1] - y, y - box[3])
     return padded(box, Math.min(gap, Math.max(1, Math.min(room(start), room(end)) - 1)))
   }
-  const clear = (pts: Pos[], boxes: Bounds[]) => !pts.some((p, i) => boxes.some(box => inside(p, box) || (i > 0 && crosses(pts[i - 1], p, box))))
+  const clear = (pts: Pos[], boxes: readonly Bounds[]) => !pts.some((p, i) => boxes.some(box => inside(p, box) || (i > 0 && crosses(pts[i - 1], p, box))))
   const safe = nearby.map(box => inflate(box, 8 + half))
 
   // An easy curve, as a cable lies when nothing asks more of it.
@@ -202,13 +213,13 @@ function link(a: Pose, b: Pose, obstacles: Bounds[], half: number, least = 0): P
   // curve stays on the curve, and how tightly the line is bent can be read off its points
   const fine = Math.min(400, Math.max(40, Math.ceil(3 * Math.max(k, distance(curve[1], curve[2])) / 5)))
   const easy = Array.from({ length: fine + 1 }, (_, i) => cubicAt(curve, i / fine))
-  if (easy.every((p, i) => !i || dot(unit(easy[i - 1], p), forward) >= -0.02) && tightest(easy) >= r && clear(easy, safe)) return easy
+  if (easy.every((p, i) => !i || dot(unit(easy[i - 1], p), forward) >= -0.02) && tightest(easy) >= r && clear(easy, safe)) return keep(easy)
 
   // Arcs and a straight. Of the shortest ways that stay clear, the one with the widest arcs that
   // does not turn much further for it.
   const stub = Math.min(STUB, span / 5)
   const from: Pose = { at: step(start, a.dir, stub), dir: a.dir }, to: Pose = { at: step(end, b.dir, -stub), dir: b.dir }
-  const whole = (pts: Pos[]) => resample([start, ...pts, end], 7)
+  const whole = (pts: Pos[]) => resample([start, ...pts, end])
   const ways = dubins(from, to, r)
   const direct = ways.find(w => w.length <= ways[0].length * 1.6 + 40 && clear(whole(w.pts), safe))
   if (direct) {
@@ -216,9 +227,9 @@ function link(a: Pose, b: Pose, obstacles: Bounds[], half: number, least = 0): P
       const w = dubins(from, to, r * wider).find(w => w.word === direct.word)
       if (!w || w.turn > direct.turn + 0.8) continue
       const pts = whole(w.pts)
-      if (clear(pts, safe)) return pts
+      if (clear(pts, safe)) return keep(pts)
     }
-    return whole(direct.pts)
+    return keep(whole(direct.pts))
   }
 
   // A way round. A string pulled taut from a little way out of one end to a little way out of the
@@ -239,6 +250,7 @@ function link(a: Pose, b: Pose, obstacles: Bounds[], half: number, least = 0): P
     const first = out(start, a.dir, 1), last = out(end, b.dir, -1)
     let string = around(first, last, boxes)
     if (string && nearby.length !== obstacles.length && string.some(([x, y]) => x < l + gap || x > right - gap || y < t + gap || y > bottom - gap)) {
+      local = false
       boxes = obstacles.map(box => inflate(box, gap)); held = obstacles.map(box => inflate(box, Math.min(gap, half + 3)))
       string = around(first, last, boxes)
     }
@@ -254,17 +266,19 @@ function link(a: Pose, b: Pose, obstacles: Bounds[], half: number, least = 0): P
       }),
       to,
     ], r))).filter(pts => clear(pts, held))
-    if (laid.length) return laid.sort((u, v) => distances(u)[u.length - 1] - distances(v)[v.length - 1])[0]
+    if (laid.length) return keep(laid.sort((u, v) => distances(u)[u.length - 1] - distances(v)[v.length - 1])[0])
   }
   // No room to go round with this radius. The radius is kept; the canvas marks the run.
-  return ways.length ? whole(ways[0].pts) : [start, end]
+  return keep(ways.length ? whole(ways[0].pts) : [start, end])
 }
+const links = new Map<string, Pos[]>()
 
 /** A line through `poses` in turn: it has each pose's heading where it passes it, is bent no tighter
  *  than a bundle `half` wide on each side may be, and stays out of the `obstacles` where it can. */
 /** `least` asks for a centre line bent no tighter than that, where the bundle's own radius is less:
  *  a drawing at full size has the bundle's least bend radius in its own units. */
-export function route(poses: Pose[], obstacles: Bounds[] = [], half = 0, least = 0): Pos[] {
+export function route(poses: Pose[], obstacles: readonly Bounds[] = [], half = 0, least = 0): Pos[] {
+  if (poses.length === 2) return link(poses[0], poses[1], obstacles, half, least)
   const out: Pos[] = []
   for (let i = 1; i < poses.length; i++) {
     const leg = link(poses[i - 1], poses[i], obstacles, half, least)
@@ -275,8 +289,10 @@ export function route(poses: Pose[], obstacles: Bounds[] = [], half = 0, least =
 
 /** Equal arc-length spacing along long straights gives lane changes room to happen. A stretch
  *  shorter than the spacing is left as it is, so the points of a curve are not moved off it. */
-export function resample(points: Pos[], spacing = 7): Pos[] {
-  const pts = [points[0]]
+export function resample(points: Pos[]): Pos[] {
+  const known = evened.get(points)
+  if (known) return known
+  const spacing = 7, pts = [points[0]]
   for (const p of points.slice(1)) {
     const prev = pts[pts.length - 1], len = distance(prev, p)
     if (len < 0.001) continue
@@ -284,8 +300,11 @@ export function resample(points: Pos[], spacing = 7): Pos[] {
     for (let i = 1; i < steps; i++) pts.push(step(prev, v, len * i / steps))
     pts.push(p)
   }
-  return pts.length > 1 ? pts : [points[0], points[points.length - 1]]
+  const out = pts.length > 1 ? pts : [points[0], points[points.length - 1]]
+  evened.set(points, out)
+  return out
 }
+const evened = new WeakMap<Pos[], Pos[]>()
 
 export function distances(pts: Pos[]): number[] {
   const lengths = [0]
@@ -381,10 +400,13 @@ export function joinRuns(parts: Stretch[]): Pos[] {
 /** Does any part of a bundle `half` wide on each side of `pts` lie inside a housing? Checks the
  *  centre line and both outer lanes, and each lane between its samples, so a thin part cannot slip
  *  between two of them. A box an end of the run sits in is the part it comes out of. */
-export function sleeveHits(pts: Pos[], half: number, boxes: Bounds[]): boolean {
+export function sleeveHits(pts: Pos[], half: number, boxes: readonly Bounds[]): boolean {
   if (pts.length < 2) return false
+  // most housings are nowhere near the run: only those its outermost lane can reach are looked at closely
+  const [l, t, r, b] = padded(extent(pts), half)
+  const others = boxes.filter(o => o[0] < r && o[2] > l && o[1] < b && o[3] > t && !inside(pts[0], o) && !inside(pts[pts.length - 1], o))
+  if (!others.length) return false
   const lengths = distances(pts)
-  const others = boxes.filter(b => !inside(pts[0], b) && !inside(pts[pts.length - 1], b))
   for (const off of half > 0.5 ? [0, half, -half] : [0]) {
     const lane = off ? offsetPath(pts, lengths, off) : pts
     for (let i = 0; i < lane.length; i++) for (const box of others) {
@@ -392,6 +414,16 @@ export function sleeveHits(pts: Pos[], half: number, boxes: Bounds[]): boolean {
     }
   }
   return false
+}
+
+/** Whether two boxes are clear of each other. */
+const apart = (a: Bounds, b: Bounds) => a[2] < b[0] || b[2] < a[0] || a[3] < b[1] || b[3] < a[1]
+
+/** The smallest box round some points. */
+function extent(pts: Pos[]): Bounds {
+  const e: [...Bounds] = [Infinity, Infinity, -Infinity, -Infinity]
+  for (const [x, y] of pts) { e[0] = Math.min(e[0], x); e[1] = Math.min(e[1], y); e[2] = Math.max(e[2], x); e[3] = Math.max(e[3], y) }
+  return e
 }
 
 // ---- one run lying over another ---------------------------------------------------------------
@@ -405,13 +437,19 @@ export interface Crossing { over: string; under: string; at: Pos; along: number;
  *  neither do two that run nearly side by side (under about 17 degrees), where no top can be shown. */
 export function crossings(paths: [string, Pos[]][]): Crossing[] {
   const out: Crossing[] = []
-  const boxes = paths.map(([, p]) => p.reduce((b, q) => [Math.min(b[0], q[0]), Math.min(b[1], q[1]), Math.max(b[2], q[0]), Math.max(b[3], q[1])], [Infinity, Infinity, -Infinity, -Infinity]))
+  const boxes = paths.map(([, p]) => extent(p))
+  // a line that never turns back on the way from its start to its end cannot cross itself
+  const onward = (p: Pos[]) => { const to = unit(p[0], p[p.length - 1]); return p.every((q, i) => !i || dot([q[0] - p[i - 1][0], q[1] - p[i - 1][1]], to) > 0) }
   const lens = paths.map(([, p]) => distances(p))
+  const PIECE = 16, pieces = paths.map(([, p]) => Array.from({ length: Math.ceil(p.length / PIECE) }, (_, i) => extent(p.slice(i * PIECE, (i + 1) * PIECE + 1))))
+  const far = (p: Pos, q: Pos, [l, t, r, b]: Bounds) => (p[0] < l && q[0] < l) || (p[0] > r && q[0] > r) || (p[1] < t && q[1] < t) || (p[1] > b && q[1] > b)
   for (let a = 0; a < paths.length; a++) for (let b = a; b < paths.length; b++) {
     const A = paths[a][1], B = paths[b][1], la = lens[a], lb = lens[b]
     if (A.length < 2 || B.length < 2) continue
-    if (a !== b && (boxes[a][2] < boxes[b][0] || boxes[b][2] < boxes[a][0] || boxes[a][3] < boxes[b][1] || boxes[b][3] < boxes[a][1])) continue
-    for (let i = 0; i + 1 < A.length; i++) for (let j = a === b ? i + 2 : 0; j + 1 < B.length; j++) {
+    if (a === b ? onward(A) : apart(boxes[a], boxes[b])) continue
+    for (let i = 0; i + 1 < A.length; i++) for (let j = a === b ? i + 2 : far(A[i], A[i + 1], boxes[b]) ? B.length : 0; j + 1 < B.length; j++) {
+      // only the pieces of one run that come near the other can cross it: the rest is passed over, a stretch at a time
+      if (j % PIECE === 0 && far(A[i], A[i + 1], pieces[b][j / PIECE])) { j += PIECE - 1; continue }
       const p = A[i], r: Pos = [A[i + 1][0] - p[0], A[i + 1][1] - p[1]], q = B[j], s: Pos = [B[j + 1][0] - q[0], B[j + 1][1] - q[1]]
       const den = r[0] * s[1] - r[1] * s[0]
       if (Math.abs(den) < 1e-9) continue

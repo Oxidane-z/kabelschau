@@ -443,7 +443,7 @@ export function pinLocal(doc: Doc, c: Connector, pin: string, index: number, cou
 }
 
 export function pinWorld(doc: Doc, key: string): Pos | null {
-  const c = doc.connectors.find(c => c.id === pinConnector(key))
+  const id = pinConnector(key), c = doc.connectors.find(c => c.id === id)
   if (!c) return null
   const pins = pinsOf(doc, c), i = pins.indexOf(pinName(pinKey(doc, key)))
   if (i < 0) return null
@@ -552,7 +552,7 @@ const PARALLEL_GAP = 90     // how far apart the control points of parallel runs
  *  and a branch peels away from it instead of meeting it at a corner. Given the housings, a
  *  connector's end is its port, drawn in where another part stands close in front of it. `bow` is
  *  how far this run is pushed aside to part it from others between the same two ends. */
-function runEnds(doc: Doc, seg: Segment, boxes?: Bounds[]): { a: Pose; b: Pose; bow: Pos } | null {
+function runEnds(doc: Doc, seg: Segment, boxes?: readonly Bounds[]): { a: Pose; b: Pose; bow: Pos } | null {
   const at = (id: string): Pos | null => {
     const c = doc.connectors.find(c => c.id === id)
     if (c) return runPort(doc, c, seg)
@@ -610,12 +610,19 @@ export function segCurve(doc: Doc, seg: Segment): Curve | null {
     [b[0] - e.b.dir[0] * k + bx, b[1] - e.b.dir[1] * k + by], b]
 }
 
-export function housings(doc: Doc): Bounds[] {
-  return doc.connectors.map(c => {
+/** Every connector's body. The same list comes back, not to be written to, until one is moved or changes size. */
+export function housings(doc: Doc): readonly Bounds[] {
+  const kept = bodies.get(doc.connectors)
+  if (kept && PIN_PARTS.every(k => kept.doc[k] === doc[k])) return kept.boxes
+  let boxes: readonly Bounds[] = doc.connectors.map((c): Bounds => {
     const [x, y] = c.pos ?? [0, 0], { w, h } = bodyOf(doc, c)
     return [x, y, x + w, y + h]
   })
+  if (kept && boxes.every((b, i) => b.every((v, k) => v === kept.boxes[i][k]))) boxes = kept.boxes
+  bodies.set(doc.connectors, { doc, boxes })
+  return boxes
 }
+const bodies = new WeakMap<Connector[], { doc: Doc; boxes: readonly Bounds[] }>()
 
 /** The radius a wire is bent to where its cable is folded over: the tightest any wire is bent. */
 export const FOLD_R = BEND
@@ -678,7 +685,7 @@ export function segPath(doc: Doc, seg: Segment, count = 0, boxes = housings(doc)
 type FoldHint = 'auto' | 'up' | 'down'
 
 /** Keep the crease and its rolled edge clear while dragging. Alt allows exact placement. */
-export function freeFold(point: Pos, boxes: Bounds[], count: number): Pos {
+export function freeFold(point: Pos, boxes: readonly Bounds[], count: number): Pos {
   const gap = Math.ceil(FOLD_R + 12 + count * LANE / 2)
   const [x, y] = point
   const clear = ([u, v]: Pos) => !boxes.some(([l, t, r, b]) =>
@@ -828,27 +835,32 @@ export const pinConnector = (key: string): string | null =>
   key.includes('.') ? key.slice(0, key.lastIndexOf('.')) : null
 export const pinName = (key: string) => key.slice(key.lastIndexOf('.') + 1)
 
-// Moving a connector leaves the immutable wire list alone. Avoid scanning every wire
-// again for each pin, housing measurement and lane comparison during a drag.
-const pinLists = new WeakMap<Wire[], Map<string, string[]>>()
+/** What the pins of a connector follow from, besides the connector itself. */
+const PIN_PARTS = ['styles', 'wires', 'cables', 'mates', 'splices'] as const
+// A connector's pins are asked for by every measurement of its housing and every line to it. They are
+// worked out again only once one of those parts has changed; moving another connector changes none.
+const pinLists = new WeakMap<Connector, { doc: Doc; pins: string[] }>()
+const wireEnds = new WeakMap<Wire[], Map<string | null, string[]>>()
 /** The pins to draw for a connector: 1..pincount, then any named pins its wires, the ends of
  *  shields, or its mates use. */
 export function pinsOf(doc: Doc, c: Connector): string[] {
-  let lists = pinLists.get(doc.wires)
-  if (!lists) { lists = new Map(); pinLists.set(doc.wires, lists) }
-  const names = cavityNames(doc, c), key = c.id + ':' + names.join(',')
-  let out = lists.get(key)
-  if (!out) {
-    out = [...names]
+  const kept = pinLists.get(c)
+  if (kept && PIN_PARTS.every(k => kept.doc[k] === doc[k])) return kept.pins
+  let ends = wireEnds.get(doc.wires)
+  if (!ends) {
+    ends = new Map()
     for (const w of doc.wires) for (const end of [w.from, w.to]) {
-      const pin = pinConnector(end) === c.id ? pinName(pinKey(doc, end)) : null
-      if (pin != null && !out.includes(pin)) out.push(pin)
+      const id = pinConnector(end), list = ends.get(id)
+      if (list) list.push(end); else ends.set(id, [end])
     }
-    lists.set(key, out)
+    wireEnds.set(doc.wires, ends)
   }
-  const more = [...new Set([...shieldEnds(doc).keys(), ...doc.mates?.length ? matedPins(doc).keys() : []])]
-    .filter(k => pinConnector(k) === c.id && !out!.includes(pinName(k)))
-  return more.length ? [...out, ...more.map(pinName)] : out
+  const pins = cavityNames(doc, c)
+  for (const k of [...(ends.get(c.id) ?? []).map(end => pinKey(doc, end)), ...shieldEnds(doc).keys(), ...doc.mates?.length ? matedPins(doc).keys() : []]) {
+    if (pinConnector(k) === c.id && !pins.includes(pinName(k))) pins.push(pinName(k))
+  }
+  pinLists.set(c, { doc, pins })
+  return pins
 }
 
 /** Centre of a connector's body, or a branch node's position. */
@@ -1644,7 +1656,7 @@ export function packComponents(doc: Doc): Doc {
   const components = connectedGroups(doc)
   if (components.length < 2) return doc
   const rects = housings(doc)
-  const bounds = new Map(doc.connectors.map((c, i) => [c.id, rects[i]]))
+  const bounds = new Map(doc.connectors.map((c, i): [string, [...Bounds]] => [c.id, [...rects[i]]]))      // its own copies: they are widened below
   for (const n of doc.topology.nodes) {
     const [x, y] = n.pos!
     bounds.set(n.id, [x - 20, y - 20, x + 20, y + 20])

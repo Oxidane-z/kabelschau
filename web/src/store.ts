@@ -4,6 +4,7 @@ import { load } from './yamlRead'
 import { dump } from './yamlWrite'
 import { putBack } from './unread'
 import { commitFields, watchFields } from './Field'
+import { carry } from './keep'
 import { keeper, storage } from './persist'
 import type { Changes } from './documents'
 import type { WirevizExport } from './ImportReport'
@@ -162,7 +163,7 @@ export function useEngine(doc: Doc) {
       else if (m.ready) setState('ready')
       else if (m.fatal) { setState('failed'); setError(m.fatal) }
       else if (m.seq === seq.current) {
-        if (m.report) { setReport(m.report); setError('') }
+        if (m.report) { setReport(was => carry(was, m.report)); setError('') }
         else { setReport(null); setError(m.error) }
         setStale(false)
       }

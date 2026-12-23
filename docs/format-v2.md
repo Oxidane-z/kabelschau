@@ -186,12 +186,13 @@ it is cut, and a wire's own `extra_mm` adds to that wire only (a service loop, s
 | **Nets** | The groups of pins joined by wires and splices, named after the wires' `signal`. |
 | **Segment load** | Which wires run through each segment. |
 | **Cut list** | One row per wire: ends, colour, gauge, routed length, cut length, route, and the terminal at each end. |
-| **Wire ends** | `kabelschau ends`: one row per wire end with its pin or splice, terminal, seal, strip length and the other wires crimped into the same terminal. |
+| **Wire ends** | `kabelschau ends`: one row per wire end with its pin or splice, terminal, seal, strip length and the other wires crimped into the same terminal; then one row per empty cavity with the plug that closes it, where the model names one. |
 | **Bundle diameter** | Per segment, estimated from the wires' AWG (typical insulated diameters, packed), and the minimum bend radius that follows from it: 6 diameters. A rule of thumb, not a measurement. |
 | **Coverings, cables** | The length of each covering, and of each cable (its longest core), to order. |
-| **Bill of materials** | `kabelschau bom`: connectors by model, terminals, seals and cavity plugs, loose wire by gauge and colour and cable by part number, or by type and spec (both as cut), coverings, splices and `parts`. The cores of a described cable are not counted again as loose wire. |
+| **Bill of materials** | `kabelschau bom`: connectors by model, terminals, seals and cavity plugs, loose wire by gauge and colour and cable by part number, or by type and spec (both as cut), coverings, splices and `parts`. The cores of a described cable are not counted again as loose wire. A finished cable assembly (its ends `prebuilt`, joined by the wires inside it) is one thing to buy, noted with its ends and length; those wires are in no cut list, wire ends table or total. `refs` lists where each row is used. |
 | **Labels** | One row per label with its text filled in, its kind, where it is and its distance. In the editor: the Labels tab and Export > Labels to print (CSV). |
-| **Test table** | `kabelschau testtable`: per net, a continuity check from its first pin to each of its others; every numbered pin without a wire is listed as `open`. |
+| **Test table** | `kabelschau testtable`: per net, a continuity check from its first pin to each of its others; every numbered pin without a wire is listed as `open`. Then one `isolated` row per net of several pins: its first pin joins no pin of another net. With the `open` rows that is every check between nets, without a row for every two of them (`report()["isolation"]`). |
+| **Changes** | What a design changes against an earlier one (`changes.py`): connectors, wires and pins with each field before and after, and the checks that are new, gone, on another net or to make again. |
 | **System** | One connectivity graph of the boards and the harness (`system.py`; `report()["system"]`): each board pin a harness pin meets, with its net on the board; each harness pin and splice, with the net it is on; each wire, with its route; the nets with every pin and wire in them; each continuity test with the wires it goes through; what joins each two boards; and the network projects the segments are labelled with. The editor's System view draws it. See "The system" below. |
 | **Drawing** | `kabelschau draw` puts all of the above on one sheet, with the layout drawn square and dimensioned. Runs are drawn in proportion where the labels leave room, but the sheet is not to scale. A segment that closes a loop is drawn dashed. |
 
@@ -439,8 +440,20 @@ be confirmed); confirm or fix W2 (net-mismatch)." Refused, nothing is written:
 | `summary -o`; the assembly's Combined CSV | refused while any project may not be made |
 | `draw`; Export > Manufacturing drawing, Print | `draw` refuses unless given `--draft`; the editor saves a draft (`…-drawing-draft.svg`). A draft is stamped NOT FOR MANUFACTURE with what stands in the way (`2 TO FIX, 1 TO CONFIRM`), and its notes say what to do |
 | Export > Formboard | a draft (`…-formboard-A4-draft.zip`), every sheet stamped |
+| Export > Manufacturing package | a draft (`…-package-draft.zip`): see below |
 | The design itself (Save, Save all, the YAML) | always saved, with its confirmations |
 | A WireViz copy | refused while the design has errors, a `power-conflict` among them |
+
+**The manufacturing package** is one ZIP made from one checked copy of the design: `Formboard.pdf` (1:1 on A4
+or A3), `Drawing.pdf`, `ICD.pdf` (every pin of every connector with its net, wire, far end and terminal),
+`Changes.pdf` when an earlier design is given, `BOM.xlsx`, `Cutlist.csv`, `Termination.csv` (the wire ends),
+`Labels.csv`, `Continuity.csv` (the test table), `Source.yaml` and `manifest.json` with the SHA-256 of each.
+A table has the same columns and rows as exported alone or by the command line (`tables.json`). A pin has
+the same name in all of them. What is left out, and what is not to scale, is in the manifest's `notes`.
+In a draft each file name but `Source.yaml` and `manifest.json` ends in `-draft`, each page is stamped,
+each table has a first column NOT FOR MANUFACTURE filled in every row, and the manifest has
+`status: draft` and a `warning`. If any file fails, there is no package. Opening a package in the editor
+checks it against its manifest. The checksums show a file changed or lost; they do not show who made it.
 
 `kabelschau check` prints each finding with its rule (`… (rule over-voltage)`), lists what is
 confirmed, by whom and why, each net with not enough data and what it needs, how many nets the
@@ -684,8 +697,8 @@ networks keeps each mate with its connectors, and refuses one across two network
 - Connector pictures at any angle other than quarter turns.
 - A wire end soldered to a board or a cell, with no housing. It is written as a one-pin connector
   today, and the bill of materials lists it as one.
-- A finished cable assembly as one thing to order with its length variant. Its ends are counted
-  per end; what runs inside it (its cores, its pairs, the joints of its shield) is not counted.
+- The length variant of a finished cable assembly as an order code of its own. The bill of materials
+  counts the assembly once and notes its length.
 - Build progress per cable. The MOVE-IIIa design keeps the cable list's `status` on each segment as
   a key of its own, which the editor keeps but does not show.
 

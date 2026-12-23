@@ -328,9 +328,12 @@ export function board(source: Doc, report: Report | null): Board | null {
       `<path d="M${n2(tx)},${n2(ty + ROW)} h${n2(tw)}" stroke="#000" stroke-width="0.2"/>`)
     rows.forEach((row, j) => { let x = tx + CHAR * 0.75; row.forEach((cell, i) => { if (cell) out.push(text(x, ty + j * ROW + ROW - 0.8, cell, 2.1, j ? '' : 'font-weight="700"')); x += widths[i] }) })
     tables.push({ id: c.id, rows })
-    const xs = [...shape.map(p => p[0]), tx, tx + tw, flat ? t[0] + (dir[0] > 0 ? 1 : -1) * name.length * 1.85 : t[0] - name.length * 0.93, flat ? t[0] : t[0] + name.length * 0.93], ys = [...shape.map(p => p[1]), t[1] - 3, ty, ty + th]
-    outlines.push({ id: c.id, box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] })
-    reach.push([Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)])
+    const xs = [...shape.map(p => p[0]), flat ? t[0] + (dir[0] > 0 ? 1 : -1) * name.length * 1.85 : t[0] - name.length * 0.93, flat ? t[0] : t[0] + name.length * 0.93], ys = [...shape.map(p => p[1]), t[1] - 3]
+    // the housing and its table on one sheet, unless the table is too far away for that: then each on one
+    const table: Box = [tx, dx || dy ? ty - 3 : ty, tx + tw, ty + th], housing: Box = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]
+    const both: Box = [Math.min(housing[0], table[0]), Math.min(housing[1], table[1]), Math.max(housing[2], table[2]), Math.max(housing[3], table[3])]
+    outlines.push(...(Math.abs(dx) + Math.abs(dy) > 60 ? [{ id: c.id, box: housing }, { id: `the table of ${c.id}`, box: table }] : [{ id: c.id, box: both }]))
+    reach.push([both[0], both[1]], [both[2], both[3]])
   }
   if (!reach.length) return null
   // move everything so the outermost part is PAD from the top left, with room for the texts beside runs

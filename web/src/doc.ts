@@ -234,9 +234,11 @@ export interface Net { name: string; pins: string[]; splices: string[]; wires: s
   /** the cables whose shield is terminated in this net at one end only */ shields?: string[] }
 /** A wire's size: `awg` and `mm2` as numbers (null where not given), and `gauge` as text, such as AWG 24 or 0.5 mm². */
 export interface Gauge { awg: number | null; mm2: number | null; gauge: string }
-export interface CutRow extends Gauge { wire: string; signal: string; color: string; cable: string; from: string; to: string; length_mm: number | null; cut_mm: number | null; route: string; from_terminal: string; to_terminal: string }
+export interface CutRow extends Gauge { wire: string; signal: string; color: string; cable: string; from: string; to: string; length_mm: number | null; cut_mm: number | null; route: string; from_terminal: string; to_terminal: string
+  /** it comes inside a finished cable assembly, and is not cut */ prebuilt?: boolean }
 /** What to do to one end of a wire. `at` is its pin or splice; `shared` the other wires in the same terminal. */
-export interface EndRow extends Gauge { wire: string; /** a shield terminated at one end only has its own row, `W1.s` */ end: 'from' | 'to' | 'shield'; at: string; signal: string; color: string; terminal: string; seal: string; strip_mm: number | null; shared: string }
+export interface EndRow extends Gauge { wire: string; /** a shield terminated at one end only has its own row, `W1.s` */ end: 'from' | 'to' | 'shield'; at: string; signal: string; color: string; terminal: string; seal: string; strip_mm: number | null; shared: string
+  /** the wire comes inside a finished cable assembly: nothing is done to this end */ prebuilt?: boolean }
 /** A label as printed: its text filled in, and where it sits along its segment or wire. */
 export interface LabelRow { label: string; text: string; kind: string; where: string; at_mm: number | null; run_mm: number | null; part: string; maker: string }
 export interface Report {
@@ -253,7 +255,9 @@ export interface Report {
   cables: { cable: string; type: string; shield: boolean; twisted: boolean; wires: string[]; length_mm: number | null; cut_mm: number | null }[]
   bom: BomRow[]
   test_table: { net: string; from: string; to: string; expect: string }[]
+  /** one row per net of several pins: its first pin must be joined to no other net */ isolation: { net: string; from: string; to: string; expect: string }[]
   ends: EndRow[]
+  /** each empty cavity its model names a plug for */ plugs: { end: 'plug'; at: string; plug: string; maker: string }[]
   labels: LabelRow[]
   /** boards, harness and wires as one connectivity graph (src/kabelschau/system.py) */
   system?: SystemGraph

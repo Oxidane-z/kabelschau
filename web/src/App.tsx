@@ -25,12 +25,13 @@ import {
   emptyDoc, addLabel, exitOf, footprint, housings, segPath, moveBy, remove, removeMany, rotate, normalize, connectedGroups, pinConnector, packComponents,
 } from './doc'
 import { type Paper, formboard } from './formboard'
+import { MANIFEST, freeze, makePackage, sha256, verifyPackage } from './package'
+import { type Checked, MakePackage, PackageCheck } from './PackageDialog'
+import { TABLES, type Table, csv, csvText } from './tables'
 import { draftWords, refusal } from './release'
 import { archiveFiles, download, isBlank, projectStem, slug, toYaml, useDocStore, useEngine } from './store'
 import { zip } from './zip'
 
-const CUT_COLS = ['wire', 'signal', 'color', 'awg', 'mm2', 'cable', 'from', 'to', 'length_mm', 'cut_mm', 'route', 'from_terminal', 'to_terminal'] as const
-const cell = (v: unknown) => { const s = v == null ? '' : String(v); return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s }
 const message = (error: unknown) => String(error).trim().split('\n').at(-1)?.replace(/^(?:ValueError|Error): /, '') ?? 'Could not process networks.'
 
 type MenuItem = { label: string; keys?: string; danger?: boolean; run: () => void } | null
@@ -101,6 +102,8 @@ export function App() {
   const [busy, setBusy] = useState('')
   // a WireViz copy of the design, written and waiting to be saved
   const [wirevizCopy, setWirevizCopy] = useState<WirevizExport | null>(null)
+  const [packing, setPacking] = useState(false)                        // what to make a manufacturing package with
+  const [checked, setChecked] = useState<(Checked & { doc: Doc | null }) | null>(null)      // a package that was opened
   // say so once for each harness that has cables routed off their own run, not on every edit
   const told = useRef(new Set<string>())
   useEffect(() => {
@@ -446,6 +449,8 @@ export function App() {
       if (updating) { if (e.key === 'Escape') setUpdating(null); return }
       if (adding) { if (e.key === 'Escape') setAdding(null); return }
       if (wirevizCopy) { if (e.key === 'Escape') setWirevizCopy(null); return }
+      if (checked) { if (e.key === 'Escape') setChecked(null); return }
+      if (packing) { if (e.key === 'Escape') setPacking(false); return }
       if (library || help) {
         if (e.key === 'Escape') { setLibrary(false); setHelp(false) }
         return
@@ -529,6 +534,28 @@ export function App() {
     return { wireviz: result, ...(result.document ? { doc: normalize(result.document) } : {}) }
   }
 
+  /** A manufacturing package, or null if these files are not one: a ZIP, or every file of one unpacked. */
+  const packageOf = async (files: File[]): Promise<Uint8Array | null> => {
+    if (files.some(f => f.name === MANIFEST))
+      return zip(await Promise.all(files.map(async f => ({ name: f.name, data: new Uint8Array(await f.arrayBuffer()) }))))
+    if (files.length !== 1) return null
+    const head = new Uint8Array(await files[0].slice(0, 4).arrayBuffer())
+    return head[0] === 0x50 && head[1] === 0x4b ? new Uint8Array(await files[0].arrayBuffer()) : null
+  }
+
+  /** An earlier design to compare with: a design file, or the design in a package that is as it was made. */
+  const earlier = async (file: File): Promise<Doc> => {
+    const packed = await packageOf([file])
+    if (packed) {
+      const { problems, doc } = await verifyPackage(packed)
+      if (problems.length || !doc) throw new Error(`${file.name} is not a package as it was made. ${problems.join(' ')}`)
+      return prepare({ data: doc } as Detection, file.name)
+    }
+    const found = detectText(await file.text())
+    if (found.status !== 'supported' || !found.format?.startsWith('kabelschau')) throw new Error(`${file.name} is not a Kabelschau design (${found.label}).`)
+    return prepare(found, file.name)
+  }
+
   /** Each file is recognised by its content first. One design that can be opened opens at once;
    *  anything else, and every WireViz file, is listed file by file with what it holds, and nothing
    *  is opened until that list is confirmed. */
@@ -536,6 +563,11 @@ export function App() {
     const rows: ImportRow[] = []
     setBusy('Opening designs…')
     try {
+      const packed = await packageOf(files).catch(() => null)      // one that cannot be read says so below
+      if (packed) {
+        const { problems, manifest, doc } = await verifyPackage(packed)
+        return setChecked({ name: files.length === 1 ? files[0].name : `${files.length} files`, sha256: await sha256(packed), problems, manifest, doc, readable: !!doc })
+      }
       for (const f of files) {
         let row: ImportRow, text = ''
         try { text = await f.text(); row = { name: f.name, detection: detectText(text) } }
@@ -582,8 +614,9 @@ export function App() {
 
   const combinedCsv = (report: Summary) => {
     if (report.formal === false) return say(`${report.message} The combined CSV is not exported until then.`)
-    const rows = report.networks.flatMap(n => n.cuts.map(r => [cell(n.network), ...CUT_COLS.map(k => cell(r[k]))].join(',')))
-    download(`${slug(report.name)}-assembly.csv`, ['network,' + CUT_COLS.join(','), ...rows].join('\n') + '\n', 'text/csv')
+    const cols = TABLES.cut_list.cols
+    const rows = report.networks.flatMap(n => n.cuts.filter(r => !r.prebuilt).map(r => [n.network, ...cols.map(k => (r as unknown as Record<string, unknown>)[k])]))
+    download(`${slug(report.name)}-assembly.csv`, csvText(['network', ...cols], rows), 'text/csv')
   }
 
   const saveAll = () => {
@@ -593,13 +626,32 @@ export function App() {
   }
 
   /** One of the engine's tables as a CSV file, once the design has been checked and has no errors. */
-  const exportTable = <K extends 'bom' | 'test_table' | 'ends' | 'labels'>(key: K, cols: readonly (keyof Report[K][number])[], stem: string, what: string) => {
-    if (engine.error || engine.state === 'failed') return say(`The ${what} is unavailable. Check Problems for details.`)
+  const exportTable = (t: Table) => {
+    if (engine.error || engine.state === 'failed') return say(`The ${t.what} is unavailable. Check Problems for details.`)
     if (!engine.report || engine.stale) return say('Still checking the wiring. Try again when the check finishes.')
-    const refused = refusal(engine.report, what)              // the engine's judgement, as the command line's
+    const refused = refusal(engine.report, t.what)            // the engine's judgement, as the command line's
     if (refused) return say(refused)
-    const rows = (engine.report[key] as Report[K][number][]).map(r => cols.map(c => cell(r[c])).join(','))
-    download(`${projectStem(doc)}-${stem}.csv`, [cols.join(','), ...rows].join('\n') + '\n', 'text/csv')
+    download(`${projectStem(doc)}-${t.stem}.csv`, csv(t, engine.report), 'text/csv')
+  }
+
+  const packageDialog = () => {
+    if (engine.error || engine.state === 'failed') return say('The package is unavailable. Check Problems for details.')
+    if (!engine.report || engine.stale) return say('Still checking the wiring. Try again when the check finishes.')
+    setPacking(true)
+  }
+  /** The whole package as one file, or why there is none. */
+  const savePackage = async (paper: Paper, previous: File | null): Promise<string> => {
+    try {
+      if (!engine.report || engine.stale) return 'the wiring is still being checked. Try again when the check finishes.'
+      setBusy('Making the package…')
+      const frozen = freeze(doc, engine.report)                // what follows takes time, and an edit must not reach it
+      const made = await makePackage(frozen, engine, { paper, previous: previous ? await earlier(previous) : undefined })
+      download(`${made.stem}.zip`, made.zip, 'application/zip')
+      setPacking(false)
+      say(`${made.formal ? 'Package' : 'A draft, not for manufacture'}: ${made.files.length} files and their checksums in ${made.stem}.zip.`
+        + (made.manifest.notes.length ? ` ${made.manifest.notes.join(' ')}` : ''))
+      return ''
+    } catch (err) { return message(err) } finally { setBusy('') }
   }
 
   /** The layout at full size, cut into sheets of paper, as a ZIP of SVG files. */
@@ -637,15 +689,6 @@ export function App() {
     }
   }
 
-  const exportCsv = () => {
-    if (engine.error || engine.state === 'failed') return say('The cut list is unavailable. Check Problems for details.')
-    if (!engine.report || engine.stale) return say('Still checking the wiring. Try again when the check finishes.')
-    const refused = refusal(engine.report, 'cut list')
-    if (refused) return say(refused)
-    const rows = engine.report.cut_list.map(r => CUT_COLS.map(c => cell(r[c])).join(','))
-    download(`${projectStem(doc)}-cutlist.csv`, [CUT_COLS.join(','), ...rows].join('\n') + '\n', 'text/csv')
-  }
-
   // The manufacturing drawing: saved as an SVG file, or opened in a new tab to print (or save as PDF).
   const drawing = async (print: boolean) => {
     if (engine.state !== 'ready') return say(engine.state === 'failed' ? 'The drawing needs the checking engine, which could not start.' : 'The engine is still starting; try again in a moment.')
@@ -679,7 +722,13 @@ export function App() {
     : 'Drag parts in from the left · drag ⊕ to run the harness · drag pin to pin to wire'
 
   return (
-    <div className={`app${parts || list ? ' with-parts' : ''}${inspect ? ' with-inspector' : ''}`} onPointerDown={() => menu && setMenu(null)}>
+    <div className={`app${parts || list ? ' with-parts' : ''}${inspect ? ' with-inspector' : ''}`} onPointerDown={() => menu && setMenu(null)}
+         onDragOver={e => { if (e.dataTransfer.types.includes('Files')) e.preventDefault() }}
+         onDrop={e => {                                       // a file dropped anywhere is opened, not shown by the browser in place of the editor
+           if (!e.dataTransfer.files.length) return
+           e.preventDefault()
+           if (!e.currentTarget.querySelector('.modal-back')) void onImport([...e.dataTransfer.files])
+         }}>
       <header className="top">
         <strong className="brand"><img src={mark} width={51} height={29} alt="" /><span>Kabelschau</span><small>v{version}</small></strong>
         <span className="sep" />
@@ -732,18 +781,19 @@ export function App() {
         <button className="ghost icon-only" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
                 title={theme === 'dark' ? 'Light look' : 'Dark look'} aria-label="Light or dark look"><Icon name={theme === 'dark' ? 'sun' : 'moon'} /></button>
         <button className={`ghost icon-only${help ? ' on' : ''}`} onClick={() => setHelp(!help)} title="How to, and shortcuts (?)" aria-label="Help"><Icon name="help" /></button>
-        <Menu label="Export" icon="export" title="Drawing, print, cut list" items={[
+        <Menu label="Export" icon="export" title="Package, drawing, print, cut list" items={[
+          { label: 'Manufacturing package (ZIP)…', run: packageDialog },
           { label: 'Manufacturing drawing (SVG)', run: () => void drawing(false) },
           { label: 'Print, or save as PDF…', run: () => void drawing(true) },
           { label: 'Formboard 1:1, A4 sheets (ZIP)', run: () => exportFormboard('A4') },
           { label: 'Formboard 1:1, A3 sheets (ZIP)', run: () => exportFormboard('A3') },
-          { label: 'Cut list (CSV)', run: exportCsv },
-          { label: 'Bill of materials (CSV)', run: () => exportTable('bom', ['find', 'kind', 'item', 'maker', 'part', 'qty', 'unit', 'note'], 'bom', 'bill of materials') },
-          { label: 'Wire ends: terminals and strip lengths (CSV)', run: () => exportTable('ends', ['wire', 'end', 'at', 'signal', 'color', 'awg', 'mm2', 'terminal', 'seal', 'strip_mm', 'shared'], 'ends', 'wire ends table') },
-          { label: 'Labels to print (CSV)', run: () => exportTable('labels', ['label', 'text', 'kind', 'where', 'at_mm', 'part', 'maker'], 'labels', 'label list') },
-          { label: 'Continuity test table (CSV)', run: () => exportTable('test_table', ['net', 'from', 'to', 'expect'], 'testtable', 'test table') },
+          { label: 'Cut list (CSV)', run: () => exportTable(TABLES.cut_list) },
+          { label: 'Bill of materials (CSV)', run: () => exportTable(TABLES.bom) },
+          { label: 'Wire ends: terminals and strip lengths (CSV)', run: () => exportTable(TABLES.ends) },
+          { label: 'Labels to print (CSV)', run: () => exportTable(TABLES.labels) },
+          { label: 'Continuity test table (CSV)', run: () => exportTable(TABLES.test_table) },
         ]} />
-        <input ref={file} type="file" accept=".yaml,.yml,.kicad_pcb,.kicad_sch,.net" multiple hidden
+        <input ref={file} type="file" accept=".yaml,.yml,.zip,.kicad_pcb,.kicad_sch,.net" multiple hidden
                onChange={e => { void onImport([...(e.target.files ?? [])]); e.target.value = '' }} />
       </header>
 
@@ -882,6 +932,12 @@ export function App() {
       {wirevizCopy && <WirevizCopy key={wirevizCopy.text ?? 'mixed'} result={wirevizCopy} name={doc.name} close={() => setWirevizCopy(null)}
         choose={gauges => void exportWireviz(gauges)}
         save={() => { download(`${projectStem(doc)}.wireviz.yml`, wirevizCopy.text ?? '', 'text/yaml'); setWirevizCopy(null) }} />}
+      {packing && <MakePackage name={doc.name} draft={draftWords(engine.report)} make={savePackage} close={() => setPacking(false)} />}
+      {checked && <PackageCheck checked={checked} close={() => setChecked(null)} open={() => {
+        const { doc, name } = checked
+        setChecked(null)
+        if (doc) void prepare({ data: doc } as Detection, name).then(d => openDocs([d]), err => say(message(err)))
+      }} />}
       {library && <Library doc={doc} commit={store.commit} onClose={() => setLibrary(false)} say={say} mine={mine} setMine={setMine} />}
     </div>
   )

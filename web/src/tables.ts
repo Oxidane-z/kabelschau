@@ -1,0 +1,40 @@
+import COLUMNS from '../../src/kabelschau/tables.json'
+import type { Report } from './doc'
+
+// The tables a harness is made from, as a file has them. One definition for each, whether it is exported
+// alone, goes in a manufacturing package or is printed by the command line (tables.json has the columns).
+
+type Row = Record<string, unknown>
+export interface Table {
+  /** how its file is named when exported alone, and in a package */ stem: string; file: string
+  /** what a message calls it, and what the package's manifest says of it */ what: string; about: string
+  cols: string[]
+  /** the parts of the report it is made of, and its rows from them */ from: (keyof Report)[]; rows: (r: Report) => Row[]
+}
+
+export const TABLES = {
+  // what comes inside a finished cable assembly is neither cut nor crimped: the assembly is in the bill of materials
+  bom: { stem: 'bom', file: 'BOM', what: 'bill of materials', cols: COLUMNS.bom, from: ['bom'], rows: r => r.bom as unknown as Row[],
+    about: 'What to buy. refs says where each row is used.' },
+  cut_list: { stem: 'cutlist', file: 'Cutlist', what: 'cut list', cols: COLUMNS.cut_list, from: ['cut_list'],
+    rows: r => r.cut_list.filter(x => !x.prebuilt) as unknown as Row[], about: 'Every wire to cut, with its length and its two ends.' },
+  ends: { stem: 'ends', file: 'Termination', what: 'wire ends table', cols: COLUMNS.ends, from: ['ends', 'plugs'],
+    rows: r => [...r.ends.filter(x => !x.prebuilt), ...r.plugs] as unknown as Row[],
+    about: 'What to do at every wire end, and the plug of every empty cavity. Wires that share a terminal name each other.' },
+  labels: { stem: 'labels', file: 'Labels', what: 'label list', cols: COLUMNS.labels, from: ['labels'], rows: r => r.labels as unknown as Row[],
+    about: 'The labels to print, and the segment or wire end each goes on.' },
+  test_table: { stem: 'testtable', file: 'Continuity', what: 'test table', cols: COLUMNS.test_table, from: ['test_table', 'isolation'],
+    rows: r => [...r.test_table, ...r.isolation],
+    about: 'What to test. continuity: from and to are joined. isolated: from is joined to no pin of another net. open: from is joined to nothing.' },
+} satisfies Record<string, Table>
+
+/** The table with, on a draft, a first column that says so in its head and in every row. */
+export function grid(t: Table, report: Report, draft = ''): { cols: string[]; rows: unknown[][] } {
+  const rows = t.rows(report).map(r => t.cols.map(c => (Array.isArray(r[c]) ? (r[c] as unknown[]).join(', ') : r[c])))
+  return draft ? { cols: [DRAFT_COLUMN, ...t.cols], rows: rows.map(r => [`DRAFT: ${draft}`, ...r]) } : { cols: t.cols, rows }
+}
+export const DRAFT_COLUMN = 'NOT FOR MANUFACTURE'
+
+export const cell = (v: unknown) => { const s = v == null ? '' : String(v); return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s }
+export const csvText = (cols: string[], rows: unknown[][]): string => [cols, ...rows].map(r => r.map(cell).join(',')).join('\n') + '\n'
+export const csv = (t: Table, report: Report, draft = ''): string => { const g = grid(t, report, draft); return csvText(g.cols, g.rows) }

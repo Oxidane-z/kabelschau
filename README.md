@@ -124,6 +124,13 @@ centre of a branch point to the datum line of a housing, the face its wires ente
 overlap by 10 mm and carry marks to join them by, and the names of the sheets beside them. Columns
 are named A to Z, then AA, AB and on, so no two files in the ZIP have one name.
 
+**Manufacturing package.** Export > Manufacturing package saves one ZIP with everything a harness is
+made from: the formboard as a PDF at full size on A4 or A3, the drawing, a list of every pin, the bill
+of materials as an Excel file, the cut list, wire ends, labels and tests, the design, and a manifest
+with a checksum of each. Give it an earlier design, or an earlier package, and it also lists what
+changed and which tests to make again. While the design is not ready it is a draft, and every page and
+table says so. Open or drop a package in the editor to check that it is complete and unchanged.
+
 ### Several networks as separate projects
 
 Open a v1 cable list or a newly converted whole design. In **Harnesses** (L), click **Split into

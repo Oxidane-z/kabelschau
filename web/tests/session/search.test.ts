@@ -43,6 +43,12 @@ describe('Ctrl+F', () => {
     expect(press('f', ctrl).defaultPrevented).toBe(false)
     expect(has('.design-search')).toBe(false)
     expect(p.key('f', ctrl).defaultPrevented).toBe(true)                     // and the next one is ours again
+    // a browser has drawn the page without the search before the page's own keys hear of the press: they must not, or it opens again
+    const heard: string[] = [], hear = (e: Event) => { heard.push((e as KeyboardEvent).key) }
+    window.addEventListener('keydown', hear)
+    press('ArrowDown'); press('f', ctrl)
+    window.removeEventListener('keydown', hear)
+    expect(heard).toEqual(['ArrowDown'])
   })
   it('opens it from the System view, and in place of the help card, which names it', () => {
     p.click(p.button('System')); p.key('f', ctrl); expect(has('.design-search')).toBe(true); press('Escape')

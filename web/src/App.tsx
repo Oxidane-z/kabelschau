@@ -23,9 +23,9 @@ import { reachOf, useEntrance } from './session/entrance'
 import type { At, Does, Local } from './session/keys'
 import { useFreshModels, useLibrary } from './session/library'
 import { useNotices } from './session/notices'
-import { LitNote, ReleaseNote, ScaleNote, Welcome } from './session/OnStage'
+import { LitNote, ReleaseNote, ScaleNote } from './session/OnStage'
 import { OpenDialog } from './session/OpenDialog'
-import { opening as openingOf } from './session/opening'
+import { chooseFiles, opening as openingOf } from './session/opening'
 import { useLook, usePanels } from './session/panels'
 import { withPart } from './session/placing'
 import { useReleases } from './session/releases'
@@ -42,6 +42,7 @@ import { groupOf } from './session/view'
 import { viewerOf } from './session/viewer'
 import { useDocStore, useEngine } from './store'
 import { SystemView } from './SystemView'
+import { Welcome } from './Welcome'
 
 export function App() {
   // ---- the design, and what checks it ----
@@ -94,7 +95,7 @@ export function App() {
     if (which === 'pin-table') return viewing || !doc.connectors.length ? 'There is no connector to read a pin table for.' : askPinTable()
     dialogs.open({ kind: which })
   }
-  const at: At = { busy: !!busy, dialog: dialog.kind !== 'none', system: view === 'system', trueLength: !!preview, menu: !!menu, lit: !!focus,
+  const at: At = { busy: !!busy, dialog: dialog.kind !== 'none', help: dialog.kind === 'help', system: view === 'system', trueLength: !!preview, menu: !!menu, lit: !!focus,
     connector: sel?.kind === 'connector' ? sel.id : undefined, items: group, selection: !!sel || multi.length > 0 }
   const viewer = viewerOf({ doc, at, reveal, selection, panels, canvas, system: systemKeys, open: view, setOpen: setView, tool, setTool, look, setLook,
     trueLength: !!preview, setTrueLength, canScale, dialog: dialog.kind, closeDialog: () => dialogs.close(), openDialog, closeMenu: () => setMenu(null) })
@@ -213,7 +214,8 @@ export function App() {
                 onMenu={onMenu} onOpen={edit} showPins={panels.tables} focus={focus?.wires} mates={focus?.mates}
                 view={canvas.view} setView={canvas.move} commit={store.commit} live={store.live} checkpoint={store.checkpoint} say={say} />
         {preview && <ScaleNote preview={preview} zoom={canvas.view.k} exit={() => setTrueLength(false)} />}
-        {blank && <Welcome browse={parts ? undefined : panels.findPart} demo={() => { store.commit(demoDoc()); select(null); canvas.fit() }} open={() => file.current?.click()} />}
+        {blank && <Welcome key={store.current} choose={kinds => chooseFiles(file.current, kinds)} parts={() => run('view.find-part', {})}
+                           demo={() => { store.commit(demoDoc()); select(null); canvas.fit() }} />}
         {viewing && !preview && <ReleaseNote revision={viewing.info.revision} revise={() => void releasing.revise(viewing.info)} close={() => setViewing(null)} />}
         {view === 'harness' && focus && !preview && <LitNote focus={focus} rows={() => setShowRows(n => n + 1)}
                   system={() => run('view.open', { view: 'system' })} clear={() => setFocus(null)} />}
@@ -243,7 +245,7 @@ export function App() {
 
       {menu && <CanvasMenu menu={menu} close={() => setMenu(null)} />}
       {busy && <div className="modal-back"><div className="toast" role="status">{busy}</div></div>}
-      <OpenDialog state={dialogs} added={canvas.fit} {...{ busy, say, store, engine, library, fixes, opening, saving, releasing, viewing }} />
+      <OpenDialog state={dialogs} added={canvas.fit} {...{ busy, say, run, store, engine, library, fixes, opening, saving, releasing, viewing }} />
     </div>
   )
 }

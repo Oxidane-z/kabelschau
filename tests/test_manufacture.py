@@ -420,6 +420,25 @@ def test_a_cable_list_keeps_its_shields_and_a_wire_its_own_gauge():
     assert codes(Design(v1_to_v2({"cables": [cable(wires=[dict(pins, gauge="thick")])]})), "bad-awg") == [("error", "bad-awg", "W1")]
 
 
+def test_segments_without_ids_keep_route_length_and_labels_through_a_split():
+    def seg(a, b, mm, network):
+        return {"between": [a, b], "length_mm": mm, "network": network}
+    doc = {"kabelschau": 2, "name": "t", "connectors": [{"id": c, "pincount": 1} for c in "ABCD"],
+           "topology": {"segments": [seg("A", "B", 50, "N1"), seg("C", "D", 200, "N2"), seg("C", "D", 300, "N2")]},
+           "wires": [{"from": "A.1", "to": "B.1", "awg": 24, "color": "RD"},
+                     {"from": "C.1", "to": "D.1", "awg": 24, "color": "BK", "via": ["S2"], "cable": "S2"}],
+           "labels": [{"text": "{segment}", "where": "S2"}, {"text": "{wire}", "where": "W2.to"}]}
+    whole = Design(copy.deepcopy(doc))
+    assert whole.faults == [] and whole.wire_length(whole.wires[1]) == 200
+    parts = split_networks(doc)
+    part = Design(parts[1])
+    assert [(r["wire"], r["route"], r["length_mm"]) for r in part.cut_list()] == [("W2", "S2", 200)]      # 300 mm before
+    assert [s["id"] for p in parts for s in p["topology"]["segments"]] == ["S1", "S2", "S3"]
+    assert [(r["label"], r["text"], r["where"]) for r in part.labels()] == [("L1", "S2", "S2"), ("L2", "W2", "W2.to")]
+    assert compare(doc, parts)["changes"] == []
+    assert "id" not in doc["topology"]["segments"][0]              # the design given is left as it was
+
+
 def test_the_totals_of_an_assembly_of_projects_leave_out_what_is_not_cut():
     doc = load(MOVE.read_text(encoding="utf-8"))
     parts = split_networks(doc)

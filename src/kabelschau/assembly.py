@@ -19,7 +19,10 @@ def split_networks(doc: dict) -> list[dict]:
             raise ValueError("Cannot split shared endpoint %s across system networks." % key)
 
     groups = {}
-    for s in doc["topology"]["segments"]:
+    # an id by position is another one in a part with fewer segments: written out, so that via, cable
+    # and labels name the same segment there
+    for raw, seg in zip(doc["topology"]["segments"], design.segments):
+        s = dict(raw, id=seg["id"])
         network = str(s.get("network") or "").strip()
         if not network:
             raise ValueError("Missing system network. Reconvert the original cable list.")

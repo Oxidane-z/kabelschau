@@ -261,7 +261,8 @@ different networks blocks a split until the conflicting endpoint names are resol
 
 `convert --split-dir` writes independent v2 designs alongside the requested whole file.
 Each child carries `assembly` metadata with a shared `id`, assembly `name`, original `network`
-and expected `networks`. Keep that metadata when saving edits. Repeated splits receive separate
+and expected `networks`. Keep that metadata when saving edits. Segments without an `id` are given the one
+they have by position in the whole design, so that `via` and labels name the same segment. Repeated splits receive separate
 assembly IDs. The editor detaches duplicates so they cannot silently increase the totals.
 
 Summaries use only the child designs. They recalculate routes and allowances within each

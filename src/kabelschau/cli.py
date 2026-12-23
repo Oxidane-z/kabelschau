@@ -107,17 +107,24 @@ def _cmd_check(args) -> int:
                                                   c["why"]))
     nets = d.nets()
     if d.erc:                       # the electrical rules (rules.states): what they could not decide, and a count
-        first = {n["name"]: n["wires"][0] for n in nets}
+        first = {n["name"]: (n["wires"] + n["pins"])[0] for n in nets}          # a net of a mate alone has no wire
         for name, s in d.erc.items():
             if s["state"] == "not-enough-data":
-                print("not enough data: [%s] net %s: %s" % (first[name], name, "; ".join(
-                    "%s needs %s" % (m["pin"], m["needs"]) for m in s["missing"])))
+                needs = ["%s needs %s" % (m["pin"], m["needs"]) for m in s["missing"] if "net" not in m]
+                on = list(dict.fromkeys(m["net"] for m in s["missing"] if "net" in m))
+                if on:                      # said in full on the nets they are on
+                    needs.append("a board carries it on to %s, which %s more data" % (", ".join(on), "needs" if len(on) == 1 else "need"))
+                print("not enough data: [%s] net %s: %s" % (first[name], name, "; ".join(needs)))
         counts = {}
         for s in d.erc.values():
             counts[s["state"]] = counts.get(s["state"], 0) + 1
         print("electrical rules: %d net(s): %s" % (len(d.erc), ", ".join(
             "%d %s" % (counts[k], k.replace("-", " ")) for k in ("verified", "confirmed", "not-enough-data", "review", "error")
             if counts.get(k))))
+        unread = [name for name, s in d.erc.items() if s["unchecked"]]
+        if unread:
+            print("not checked: the logic levels of %d net(s) (%s): voh, vol, vih and vil are optional, and one or both "
+                  "pairs are declared on no pin there" % (len(unread), ", ".join(unread[:8]) + (", ..." if len(unread) > 8 else "")))
     print("%s: %d connectors, %d branch nodes, %d segments, %d wires, %d nets, %d splices, "
           "%d double-crimped pins"
           % (d.name, len(d.connectors), len(d.nodes) - len(d.connectors), len(d.segments),

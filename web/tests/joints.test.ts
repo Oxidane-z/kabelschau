@@ -107,7 +107,7 @@ const full = (pins: string[] = [], style = 'trs', at = (n: number) => String(n))
     connectors: d.connectors.map(c => (c.id === k ? { ...c, electrical: [{ pin: at(1), role: 'ground' }, { pin: at(2), role: 'passive' }] } : c)),
     mates: [{ from: k, to: 'X', pins: { [at(1)]: 2 } }, { from: 'Z', to: k, pins: { 1: at(2) } }],
     bindings: [{ interface: 'fc-J1', connector: k, pins: { 1: at(1), 2: at(2) } }],
-    labels: [{ id: 'L1', text: '{here}', where: 'W1.from' }] })
+    labels: [{ id: 'L1', text: '{here}', where: 'W1.from' }], loads: [{ id: 'LD1', supply: [`${k}.${at(1)}`, 'X.1'], return: ['X.2', `${k}.${at(2)}`] }] })
 }
 /** Where each reference to a pin of `k` is, by the number of its cavity. */
 const cavities = (d: Doc, k: string): Record<string, string[]> => {
@@ -117,9 +117,10 @@ const cavities = (d: Doc, k: string): Record<string, string[]> => {
     bindings: d.bindings!.flatMap(b => Object.values(b.pins!)).map(n), shields: d.cables![0].shield_ends!.map(e => n(e.to!.slice(k.length + 1))),
     mates: d.mates!.flatMap(m => (m.from === k ? Object.keys(m.pins!) : Object.values(m.pins!))).map(n),
     declared: d.connectors.find(c => c.id === k)!.electrical!.map(r => n(r.pin)),
+    loads: d.loads!.flatMap(l => [...l.supply, ...l.return]).filter(e => e.startsWith(`${k}.`)).map(e => n(e.slice(k.length + 1))),
   }
 }
-const SAME = { wires: ['1', '2'], bindings: ['1', '2'], shields: ['1'], mates: ['1', '2'], declared: ['1', '2'] }
+const SAME = { wires: ['1', '2'], bindings: ['1', '2'], shields: ['1'], mates: ['1', '2'], declared: ['1', '2'], loads: ['1', '2'] }
 
 describe('the names of pins', () => {
   it('given to a model by its number leave every reference on its cavity, as it was written', () => {
@@ -137,7 +138,7 @@ describe('the names of pins', () => {
     ['one taken away', ['1', 'R', 'S'], ['K.1', 'X.1', 'X.2', 'K.R']],
     ['the last taken away', ['T'], ['K.T', 'X.1', 'X.2', 'K.2']],
     ['all taken away', [], ['K.1', 'X.1', 'X.2', 'K.2']],
-  ])('%s: wires, bindings, shield ends, mates and declared pins stay on their cavities', (_, to, ends) => {
+  ])('%s: wires, bindings, shield ends, mates, declared pins and loads stay on their cavities', (_, to, ends) => {
     const d = full(['T', 'R', 'S'], 'trs', n => 'TRS'[n - 1]), next = setPinNames(d, 'trs', to)
     expect(cavities(d, 'K')).toEqual(SAME)
     expect(cavities(next, 'K')).toEqual(SAME)

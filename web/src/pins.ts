@@ -1,5 +1,6 @@
 // The names a model gives its cavities (`styles[].pins`, format 4), and what changing them takes:
 // everything in the design that names a pin stays on the cavity it named before.
+import { legOf } from './calc'
 import { type Connector, type Doc, type Style, cavitiesOf, formatOf, pinConnector, pinName } from './doc'
 
 const NUMBER = /^[0-9]+$/
@@ -33,7 +34,7 @@ export function asPins(fields: string[]): string[] {
 }
 
 /** `after` with every reference to a pin on the cavity it was on in `before`: wire ends, bindings,
- *  shield ends, mates and declared pins of each connector whose cavities are named otherwise now. A
+ *  shield ends, mates, loads and declared pins of each connector whose cavities are named otherwise now. A
  *  reference that still finds its cavity is left as it is written; the others take the cavity's name,
  *  or its number where it has none. One that named no cavity, or could be either of two, is left for
  *  the engine to say so. Labels name wires and segments, and are printed with the pin's name as it is. */
@@ -65,6 +66,7 @@ export function keepCavities(before: Doc, after: Doc): Doc {
       : { ...c, electrical: c.electrical.map(r => { const pin = now(c.id, r.pin); return pin == null ? r : { ...r, pin } }) }) }
   if (after.cables) next.cables = after.cables.map(c => !Array.isArray(c.shield_ends) ? c
     : { ...c, shield_ends: c.shield_ends.map(e => (e.to == null || e.to === '' ? e : { ...e, to: end(String(e.to)) })) })
+  if (after.loads) next.loads = after.loads.map(l => ({ ...l, ...Object.fromEntries((['supply', 'return'] as const).filter(leg => Array.isArray(l[leg])).map(leg => [leg, legOf(l, leg).map(end)])) }))
   if (after.bindings) next.bindings = after.bindings.map(b => !b.pins || !changed.has(b.connector) ? b
     : { ...b, pins: Object.fromEntries(Object.entries(b.pins).map(([bp, hp]) => { const pin = now(b.connector, hp); return [bp, pin == null ? hp : number(pin)] })) as Record<string, number> })
   if (after.mates) next.mates = after.mates.map(m => {
@@ -104,6 +106,7 @@ export function strayPins(doc: Doc, id: string): string[] {
   for (const w of doc.wires) for (const e of [w.from, w.to]) if (!splices.has(e)) look(w.id, pinConnector(e), pinName(e))
   for (const c of doc.cables ?? []) for (const e of Array.isArray(c.shield_ends) ? c.shield_ends : []) if (e.to && !splices.has(String(e.to))) look(`${c.id}.s`, pinConnector(String(e.to)), pinName(String(e.to)))
   for (const m of doc.mates ?? []) for (const [a, b] of Object.entries(m.pins ?? {})) { look(`mate ${m.from}-${m.to}`, m.from, a); look(`mate ${m.from}-${m.to}`, m.to, b) }
+  for (const l of doc.loads ?? []) for (const e of [...legOf(l, 'supply'), ...legOf(l, 'return')]) if (!splices.has(e)) look(`load ${l.name || l.id}`, pinConnector(e), pinName(e))
   for (const b of doc.bindings ?? []) for (const p of Object.values(b.pins ?? {})) look(`the board pin of ${b.interface}`, b.connector, p)
   for (const c of mine.values()) for (const r of Array.isArray(c.electrical) ? c.electrical : []) look('declared data', c.id, r.pin)
   return [...new Set(out)]

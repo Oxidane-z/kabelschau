@@ -12,7 +12,7 @@ import { Bottom, Inspector } from './Panels'
 import { Library } from './Library'
 import { Review } from './Review'
 import { type Detection, detectText, isCompound } from './fileFormat'
-import { type EngineIssue, ImportReport, type ImportRow, type WirevizExport, type WirevizImport, WirevizCopy, issueText } from './ImportReport'
+import { type EngineIssue, ImportReport, type ImportRow, type WirevizExport, type WirevizImport, WirevizCopy, altiumRow, issueText } from './ImportReport'
 import { type Board, BoardHarness, type BoardRead } from './BoardHarness'
 import { UpdateFromBoards } from './UpdateFromBoards'
 import { AddBoard } from './AddBoard'
@@ -560,9 +560,9 @@ export function App() {
 
   /** A WireViz file is read by the engine, with PyYAML as WireViz reads it, into a design and what
    *  was left out or refused. Nothing in the file is fetched or run. */
-  const importWireviz = async (text: string, fileName: string): Promise<Pick<ImportRow, 'doc' | 'wireviz'>> => {
+  const importWireviz = async (text: string, fileName: string): Promise<Pick<ImportRow, 'doc' | 'imported'>> => {
     const result = await engine.task<WirevizImport>('import-wireviz', { text, name: fileName.replace(/\.ya?ml$/i, '') })
-    return { wireviz: result, ...(result.document ? { doc: normalize(result.document) } : {}) }
+    return { imported: result, ...(result.document ? { doc: normalize(result.document) } : {}) }
   }
 
   /** A manufacturing package, or null if these files are not one: a ZIP, or every file of one unpacked. */
@@ -588,8 +588,8 @@ export function App() {
   }
 
   /** Each file is recognised by its content first. One design that can be opened opens at once;
-   *  anything else, and every WireViz file, is listed file by file with what it holds, and nothing
-   *  is opened until that list is confirmed. */
+   *  anything else, and every WireViz file and Altium wiring diagram, is listed file by file with what it
+   *  holds, and nothing is opened until that list is confirmed. */
   const onImport = async (files: File[]) => {
     const rows: ImportRow[] = []
     setBusy('Opening designs…')
@@ -603,9 +603,8 @@ export function App() {
         let row: ImportRow, text = ''
         try {
           const bytes = new Uint8Array(await f.arrayBuffer())
-          if (isCompound(bytes)) {                                    // not text: the engine says which Altium document, and reads a board
-            const { detection, ...board } = await engine.task<BoardRead & { detection: Detection }>('kicad', { action: 'read', name: f.name }, bytes)
-            rows.push({ name: f.name, detection, ...(detection.status === 'supported' ? { board } : {}) })
+          if (isCompound(bytes)) {                                    // not text: the engine says which Altium document, and reads it
+            rows.push(altiumRow(f.name, await engine.task('kicad', { action: 'read', name: f.name }, bytes)))
             continue
           }
           text = new TextDecoder().decode(bytes)
@@ -625,7 +624,7 @@ export function App() {
         rows.push(row)
       }
     } finally { setBusy('') }
-    if (rows.length === 1 && rows[0].doc && rows[0].detection.format !== 'wireviz') openDocs([rows[0].doc])
+    if (rows.length === 1 && rows[0].doc && !rows[0].imported) openDocs([rows[0].doc])
     else if (rows.length) setImported(rows)
   }
 
@@ -907,7 +906,7 @@ export function App() {
           { label: 'Labels to print (CSV)', run: () => exportTable(TABLES.labels) },
           { label: 'Continuity test table (CSV)', run: () => exportTable(TABLES.test_table) },
         ]} />
-        <input ref={file} type="file" accept=".yaml,.yml,.zip,.kicad_pcb,.kicad_sch,.net,.PcbDoc,.SchDoc" multiple hidden
+        <input ref={file} type="file" accept=".yaml,.yml,.zip,.kicad_pcb,.kicad_sch,.net,.PcbDoc,.SchDoc,.WirDoc" multiple hidden
                onChange={e => { void onImport([...(e.target.files ?? [])]); e.target.value = '' }} />
       </header>
 

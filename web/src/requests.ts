@@ -1,6 +1,6 @@
 // Requests to the engine from a dialog, and what may be done with a reply that comes after the
 // person has moved on. Nothing here talks to the engine.
-import type { Doc, Style } from './doc'
+import type { Doc, Style, Terminal } from './doc'
 import { COLOR_NAMES } from './model/colors'
 
 /** Of several requests, only the one started last counts. `start` gives a check that stays true
@@ -90,14 +90,15 @@ export function harnessEnds<B extends { name?: string }>(boards: B[], ends: Boar
   return { boards: used.map(b => boards[b]), ends: sent, devices }
 }
 
-// What two boards do not say of the wires between them: the gauge and the colour. The person gives
-// them, or leaves them open; one left open is not sent, and the checks ask for it.
+// What two boards do not say of the wires between them: the gauge, the diameter over the insulation and
+// the colour. The person gives them, or leaves them open; one left open is not sent, and the checks ask for it.
 
 /** What one wire is: its AWG size and colour, '' where it is not given. */
 export interface WireLook { gauge: string; color: string }
-/** What is chosen in a dialog: one gauge for all wires, whether to colour them, and what single wires have instead, by end 1 pin. */
-export interface Look { gauge: string; colour: boolean; own: Record<string, Partial<WireLook>> }
-export const NO_LOOK: Look = { gauge: '', colour: false, own: {} }
+/** What is chosen in a dialog: one gauge and one diameter over the insulation (`od`, in mm) for all wires, whether to
+ *  colour them, and what single wires have instead, by end 1 pin. */
+export interface Look { gauge: string; od: string; colour: boolean; own: Record<string, Partial<WireLook>> }
+export const NO_LOOK: Look = { gauge: '', od: '', colour: false, own: {} }
 
 /** The inspector's palette (WIRE_COLORS), in the order the wires take them. */
 export const COLOURS: Record<string, string> = Object.fromEntries('BU YE GN WH OG VT BN GY PK TQ RD BK'.split(' ').map(c => [c, COLOR_NAMES[c]]))
@@ -135,32 +136,56 @@ export function looksOf(l: Look, pins: { pin: string; net: string; color?: strin
   return Object.fromEntries(wired.map(p => [p, { gauge: l.own[p]?.gauge ?? l.gauge, color: l.own[p]?.color ?? colours[p] ?? '' }]))
 }
 
-/** The wires as the engine takes them (`pairs`): two pins, and what is given for the wire where something is. */
-export const pairsOf = (wired: string[][], looks: Record<string, WireLook>) => wired.map(([a, b]) => {
+/** The wires as the engine takes them (`pairs`): two pins, and what is given for the wire where something is.
+ *  `od`: the diameter of all of them, sent as it was typed, for the engine to refuse one that is none. */
+export const pairsOf = (wired: string[][], looks: Record<string, WireLook>, od = '') => wired.map(([a, b]) => {
   const { gauge, color } = looks[a]
-  return gauge || color ? [a, b, { ...(color && { color }), ...(gauge && { awg: Number(gauge) }) }] : [a, b]
+  return gauge || color || od ? [a, b, { ...(color && { color }), ...(gauge && { awg: Number(gauge) }), ...(od && { od_mm: Number(od) }) }] : [a, b]
 })
 
 const USUAL = [10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30, 32]
+/** The terminals a person crimps in a housing: those of a finished cable come with it. */
+const crimped = (s: Style | undefined) => (s && !s.prebuilt ? s.terminals ?? [] : [])
+const spanOf = (awg: Terminal['awg']) => { const n = [awg].flat().map(Number); return [Math.min(...n), Math.max(...n)] }
+const modelsOf = (styles: (Style | undefined)[]) => [...new Map(styles.flatMap(s => (s ? [[s.id, s] as const] : []))).values()]
 /** The AWG sizes a housing's terminals are listed for, as [from, to]; none where they set no limit. */
 function listed(s: Style | undefined): number[][] {
-  const awg = s && !s.prebuilt ? (s.terminals ?? []).map(t => t.awg) : []
-  return awg.some(a => a == null) ? [] : awg.map(a => { const n = [a].flat().map(Number); return [Math.min(...n), Math.max(...n)] })
+  const awg = crimped(s).map(t => t.awg)
+  return awg.some(a => a == null) ? [] : awg.map(spanOf)
 }
 /** The AWG sizes to offer for wires that end in these housings: the usual ones, or those with a terminal
  *  listed in each. `limits` says which housing takes only some. Which terminal it then is, the engine says. */
 export function gaugesFor(styles: (Style | undefined)[]): { sizes: number[]; limits: { model: string; sizes: number[] }[] } {
-  const limited = [...new Map(styles.flatMap(s => (s && listed(s).length ? [[s.id, s] as const] : []))).values()]
+  const limited = modelsOf(styles).filter(s => listed(s).length)
   const all = [...new Set([...USUAL, ...limited.flatMap(s => listed(s).flat())])].sort((x, y) => x - y)
   const limits = limited.map(s => ({ model: s.model ?? s.id, sizes: all.filter(n => listed(s).some(([from, to]) => from <= n && n <= to)) }))
   return { sizes: (limits.length ? all : USUAL).filter(n => limits.every(l => l.sizes.includes(n))), limits }
 }
 
-/** What a harness made of these choices will still lack, in words. `bare`: the board connectors with no housing chosen. */
-export function stillMissing(length: boolean, looks: WireLook[], bare: string[]): string[] {
+const ANY = [[0, Infinity]]
+const inBoth = (a: number[][], b: number[][]) => a.flatMap(x => b.map(y => [Math.max(x[0], y[0]), Math.min(x[1], y[1])])).filter(([from, to]) => from <= to)
+const inEither = (ranges: number[][]) => [...ranges].sort((x, y) => x[0] - y[0]).reduce<number[][]>((out, [from, to]) => {
+  const last = out[out.length - 1]
+  return last && from <= last[1] ? [...out.slice(0, -1), [last[0], Math.max(last[1], to)]] : [...out, [from, to]]
+}, [])
+/** The diameters over the insulation, as [from, to] in mm, that the terminals of these housings take for wires of these
+ *  gauges, one diameter for all: `taken` at both ends, and in `limits` by each housing that takes only some. `asked`:
+ *  one of the terminals has a range, so the checks ask for the diameter. Whether a wire fits, the engine says. */
+export function insulationFor(styles: (Style | undefined)[], looks: WireLook[]): { asked: boolean; taken: number[][]; gauges: string[]; limits: { model: string; taken: number[][] }[] } {
+  const gauges = looks.length ? [...new Set(looks.map(l => l.gauge))] : ['']
+  const mine = (s: Style, gauge: string) => crimped(s).filter(t => !gauge || t.awg == null || (spanOf(t.awg)[0] <= Number(gauge) && Number(gauge) <= spanOf(t.awg)[1]))
+  const takes = (s: Style, gauge: string) => { const od = mine(s, gauge).map(t => t.od_mm); return od.length && od.every(r => !!r) ? inEither(od) : ANY }
+  const models = modelsOf(styles)
+  const limits = models.map(s => ({ model: s.model ?? s.id, taken: gauges.map(g => takes(s, g)).reduce(inBoth, ANY) })).filter(l => l.taken[0]?.[1] !== Infinity)
+  return { asked: models.some(s => gauges.some(g => mine(s, g).some(t => t.od_mm))), taken: limits.map(l => l.taken).reduce(inBoth, ANY), gauges, limits }
+}
+
+/** What a harness made of these choices will still lack, in words. `bare`: the board connectors with no housing
+ *  chosen; `insulation`: its diameter is asked for and not given. */
+export function stillMissing(length: boolean, looks: WireLook[], bare: string[], insulation = false): string[] {
   const without = (what: keyof WireLook) => {
     const n = looks.filter(l => !l[what]).length, all = looks.length
     return n ? [`the ${what === 'color' ? 'colour' : what} of ${n < all ? `${n} of ${all} wires` : all === 1 ? 'the wire' : `all ${all} wires`}`] : []
   }
-  return [...(length ? [] : ['the length']), ...without('gauge'), ...without('color'), ...bare.map(x => `a housing for ${x}`)]
+  return [...(length ? [] : ['the length']), ...without('gauge'), ...without('color'), ...(insulation ? ['the insulation diameter'] : []), ...bare.map(x => `a housing for ${x}`)]
 }

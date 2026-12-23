@@ -28,8 +28,11 @@ import re
 
 from . import sexpr
 from .erc import ATTRIBUTES
+from .formats import format_version
 from .names import fitting, net_role
+from .problems import issue as _issue
 from .rules import dnp_state
+from .values import _known_color, _num
 
 TESTED = {"20241229": "KiCad 9", "20260206": "KiCad 10"}       # .kicad_pcb versions read in tests
 TESTED_TOOLS = ("Eeschema 9.", "Eeschema 10.")                  # netlists
@@ -48,10 +51,6 @@ _KICAD_ESCAPES = {"dblquote": '"', "quote": "'", "lt": "<", "gt": ">", "backslas
                   "bar": "|", "comma": ",", "colon": ":", "space": " ", "dollar": "$", "tab": "\t",
                   "return": "\n", "brace": "{"}
 _ESCAPED = re.compile(r"(?<![$~^_])\{(%s)\}" % "|".join(_KICAD_ESCAPES))
-
-
-def _issue(code: str, message: str, where: str = "", level: str = "warning", refs=()) -> dict:
-    return {"level": level, "code": code, "where": where, "message": message, "refs": list(refs)}
 
 
 def unescape(name: str) -> str:
@@ -582,7 +581,6 @@ def _look(raw, k: int) -> tuple:
     """``(fields, code, message)``: what pair ``k`` gives for its wire, ``{awg or mm2, od_mm, color}``, by what the
     design's checks take. One that is left out, None or "" stays unset, for the checks to ask for;
     anything else that is no gauge, diameter or colour is refused, with the code and why."""
-    from .design import _known_color, _num
     if not isinstance(raw, dict) or set(raw) - {"color", "awg", "mm2", "od_mm"}:
         return {}, "bad-spec", "Pair %d: a wire is given its awg or mm2, its od_mm and its color, and nothing else (found %r)." % (k, raw)
     given = {key: raw[key] for key in ("color", "awg", "mm2", "od_mm") if raw.get(key) not in (None, "")}
@@ -957,7 +955,6 @@ def add_board(doc: dict, spec: dict, styles: list = ()) -> dict:
         dev["interfaces"] = [record]
         out.setdefault("devices", []).append(dev)
     out.setdefault("bindings", []).append({"interface": iid, "connector": cid, "pins": dict(bmap)})
-    from .design import format_version
     out["kabelschau"] = format_version(out)               # 3, or 4 if the design holds what format 4 adds
     known = {str(i) for i in design.faults}              # what the rules find is reported, not refused
     after = [i for i in Design(out).faults if str(i) not in known]
@@ -1699,6 +1696,5 @@ def _apply(doc: dict, cmp: dict, boards: list, decisions: dict, design=None) -> 
     if not out["devices"] and not out["bindings"]:
         out.pop("devices", None)
         out.pop("bindings", None)
-    from .design import format_version
     out["kabelschau"] = format_version(out)      # 4 if it holds what format 4 adds, else 3 with boards, else 2
     return out

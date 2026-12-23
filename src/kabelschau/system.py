@@ -67,11 +67,8 @@ from __future__ import annotations
 from collections import deque
 
 from .design import Design
+from .problems import issue as _issue
 from .rules import dnp_state
-
-
-def _issue(code: str, message: str, where: str = "", level: str = "warning", refs=()) -> dict:
-    return {"level": level, "code": code, "where": where, "message": message, "refs": list(refs)}
 
 
 def _files(dev: dict) -> str:

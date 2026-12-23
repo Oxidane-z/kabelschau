@@ -30,6 +30,7 @@ from __future__ import annotations
 
 from . import names, rules
 from .problems import need
+from .values import _DEFAULT_OD_MM, _number, BEND_FACTOR, wire_area, wire_gauge, wire_od
 
 FIGURES = {"ohm_per_m": "ohm per metre", "g_per_m": "grams per metre", "od_mm": "mm", "min_bend_mm": "mm"}
 UNITS = {"loop_ohm": "ohm", "ohm": "ohm", "drop_v": "V", "loss_w": "W", "amps": "A", "ohm_per_m": "ohm/m", "length_mm": "mm",
@@ -38,13 +39,6 @@ UNITS = {"loop_ohm": "ohm", "ohm": "ohm", "drop_v": "V", "loss_w": "W", "amps": 
 PACKING = 1.2           # a bundle of round wires is this many times the root of the sum of their diameters squared
 FILL_PERCENT = 69       # which leaves its circle this full of wire: 1 / 1.2^2
 CURRENT = ("supply", "return")
-
-
-def _number(v, zero: bool = False):
-    """A number above 0 (or from 0), or None. One too large for the sums (1e999) is not one."""
-    if isinstance(v, bool) or not isinstance(v, (int, float)) or not v <= 1e300:
-        return None
-    return float(v) if v > 0 or (zero and v == 0) else None
 
 
 def _tidy(v):
@@ -399,7 +393,6 @@ def bundles(design) -> list:
     (``estimated_min_mm``). ``diameter_is`` and ``min_bend_is`` are ``given`` or ``estimate``, ``""`` for an
     empty segment. ``verdict`` is on ``bend_radius_mm``, the radius it is installed at: ``pass``,
     ``too-tight`` (below one given), ``below-estimate``, or ``""`` where none is given."""
-    from .design import BEND_FACTOR, _DEFAULT_OD_MM, wire_area, wire_gauge, wire_od
     by_id, out = {w["id"]: w for w in design.wires}, []
     for sid, ids in design.segment_load().items():
         parts, given, lacking, ods, assumes, bare, sizeless, done = [], [], [], [], [], [], [], set()

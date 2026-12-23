@@ -29,8 +29,10 @@ from __future__ import annotations
 import re
 import struct
 
-from .kicad import _MAKER_FIELDS, _PART_FIELDS, _REF_CONNECTOR, _issue, _pins, _summary
+from .formats import issue, result
+from .kicad import _MAKER_FIELDS, _PART_FIELDS, _REF_CONNECTOR, _pins, _summary
 from .names import net_role
+from .problems import issue as _issue
 
 SIGNATURE = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"
 TESTED = ((20, 0), (24, 4))             # the oldest and newest file format read in tests, by Altium's release
@@ -150,14 +152,13 @@ def _kind(store: Storage):
 
 def detect(data: bytes) -> dict:
     """What an OLE compound file is, in the words of ``file_format.detect``."""
-    from .file_format import _issue as issue, _result
     try:
         kind = _kind(Storage(data))
     except Damaged as e:
-        return _result(None, [issue("damaged-file", "An OLE compound file, as Altium writes, but %s." % e)])
+        return result(None, [issue("damaged-file", "An OLE compound file, as Altium writes, but %s." % e)])
     if kind is None:
-        return _result(None, [issue("unknown-structure", "An OLE compound file, but not an Altium document Kabelschau knows.")])
-    return _result(kind, [])
+        return result(None, [issue("unknown-structure", "An OLE compound file, but not an Altium document Kabelschau knows.")])
+    return result(kind, [])
 
 
 # ---- records -------------------------------------------------------------------------------------

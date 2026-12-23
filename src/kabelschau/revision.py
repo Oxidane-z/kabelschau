@@ -21,6 +21,9 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+from .names import fingerprint as _fingerprint
+from .problems import refused
+
 # Where things are drawn, by section. Every other field counts, those not known here too: a field added to
 # the format later is covered without a word here, and one left out by mistake would hide a change.
 DRAWN = {"styles": ("image", "image_size", "thumb", "pin_at", "exit"), "connectors": ("pos", "exit", "rot", "flip"),
@@ -73,7 +76,6 @@ def made(doc) -> dict:
 
 def fingerprint(doc) -> str:
     """An id of what in a design decides what is made (:func:`made`): the same while none of it changes."""
-    from .names import fingerprint as _fingerprint
     return _fingerprint(made(doc))
 
 
@@ -204,10 +206,6 @@ def standing(design, release: dict) -> dict:
                 reviewed=seen, revision=revision, parent=parent)
 
 
-def _refuse(code: str, message: str) -> dict:
-    return {"document": None, "issues": [{"level": "error", "code": code, "where": "", "message": message, "refs": []}]}
-
-
 def review(doc: dict, by: str, why: str, date: str = None) -> dict:
     """``{document, issues}``: ``doc`` with a person's review of it as it is now, in place of any before,
     as a new document. Refused, with no document: ``bad-review`` without who (``by``) or why,
@@ -217,12 +215,12 @@ def review(doc: dict, by: str, why: str, date: str = None) -> dict:
     from .design import Design
     by, why = str(by or "").strip(), str(why or "").strip()
     if not by or not why:
-        return _refuse("bad-review", "Say who reviewed it, and why it is right.")
+        return refused("bad-review", "Say who reviewed it, and why it is right.")
     now = Design(doc).release()
     if now["state"] == "draft":
-        return _refuse("not-ready", now["message"])
+        return refused("not-ready", now["message"])
     if len(now["needs"]) > (now["state"] == "checked"):          # more than the review it is about to get
-        return _refuse("no-revision", now["needs"][0])
+        return refused("no-revision", now["needs"][0])
     out = copy.deepcopy(doc)
     out["review"] = {"by": by, "why": why, **({"date": str(date)} if date else {}),
                      "fingerprint": now["fingerprint"], "rules": now["rules"]}
@@ -264,10 +262,10 @@ def new_revision(doc: dict, parent: dict, taken=()) -> dict:
     meta = doc.get("meta") if isinstance(doc.get("meta"), dict) else {}
     was = str(meta.get("revision") or "").strip()
     if not was:
-        return _refuse("no-revision", "The design has no revision to count on from.")
+        return refused("no-revision", "The design has no revision to count on from.")
     sums = {k: str(parent[k]) for k in ("source_sha256", "package_sha256") if parent.get(k)}
     if not sums:
-        return _refuse("bad-parent", "A new revision needs the checksum of the release it is made from.")
+        return refused("bad-parent", "A new revision needs the checksum of the release it is made from.")
     seen = {str(t).strip().lower() for t in taken or ()} | {was.lower()}
     revision = next_revision(was)
     while revision.lower() in seen:

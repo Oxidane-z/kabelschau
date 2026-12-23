@@ -3,7 +3,8 @@ from __future__ import annotations
 
 from uuid import uuid4
 
-from .design import Design, format_version
+from .design import Design
+from .formats import format_version
 from .progress import count
 
 

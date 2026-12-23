@@ -12,30 +12,28 @@ SOURCES = {p.stem: p.read_text(encoding="utf-8")
 # Every import that is part of a circle, those inside a function too: there it is only hidden. One more closes
 # another circle. Task A7 of docs/architecture-and-ui-review.md takes them apart.
 CIRCLES = {
-    "altium": ["file_format", "kicad"],
-    "bought": ["design", "rules"],
-    "calc": ["design", "rules", "system"],
-    "design": ["bought", "calc", "erc", "loose", "quote", "revision", "rules", "system", "terminals"],
+    "altium": ["kicad"],
+    "bought": ["rules"],
+    "calc": ["rules", "system"],
+    "design": ["bought", "calc", "erc", "quote", "revision", "rules", "system", "terminals"],
     "erc": ["system"],
-    "file_format": ["altium"],
     "kicad": ["altium", "design", "erc", "rules"],
-    "loose": ["design"],
     "quote": ["rules"],
     "revision": ["design"],
     "rules": ["design", "erc", "kicad", "system"],
     "system": ["design", "rules"],
-    "terminals": ["calc", "design", "rules", "system"],
+    "terminals": ["rules", "system"],
 }
 
 LINES = 600
 # Longer than that already, and how long.
 LONG = {
     "altium_wiring": 730,
-    "design": 1905,
+    "design": 1750,
     "erc": 740,
-    "kicad": 1704,
+    "kicad": 1700,
     "render": 1249,
-    "rules": 831,
+    "rules": 829,
     "wireviz": 1599,
 }
 

@@ -27,6 +27,7 @@ import math
 import re
 
 from . import bought
+from .formats import format_version
 
 WIREVIZ_VERSION = "0.4.1"
 MAX_BYTES = 1_000_000           # WireViz files are a few kilobytes
@@ -839,7 +840,6 @@ class _Reader:
                 wires.append(w)
                 source["wires"][wid] = {"cable": designator, "core": core, "sets": sets}
 
-        from .design import format_version
         doc = {"kabelschau": 2, "name": self.name}
         meta = self._meta(data, doc)
         if meta:

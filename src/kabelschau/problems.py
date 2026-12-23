@@ -45,6 +45,16 @@ class Issue:
         return "%s: %s%s%s" % (self.level, ("[%s] " % self.where) if self.where else "", self.message, rule)
 
 
+def issue(code: str, message: str, where: str = "", level: str = "warning", refs=()) -> dict:
+    """A problem that is not of a design's own, as plain data: of a board that was read, or of what was asked."""
+    return {"level": level, "code": code, "where": where, "message": message, "refs": list(refs)}
+
+
+def refused(code: str, message: str) -> dict:
+    """The answer where nothing was made of what was asked."""
+    return {"document": None, "issues": [issue(code, message, level="error")]}
+
+
 # ---- what a problem needs --------------------------------------------------------------------------------
 
 def need(kind: str, iid, field: str) -> dict:

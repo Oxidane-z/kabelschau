@@ -14,6 +14,9 @@ given. Declaring the cable says both.
 """
 from __future__ import annotations
 
+from .problems import need
+from .values import _fmt_len, _num, _size, gauge_cells, meant, size_text
+
 SAME_MM = 1.0           # makers' lengths are in inches as often as not: 12 in is 304.8 or 305 mm
 OPEN = "xx"             # how a catalogue writes the length in a part number that leaves it open: ARC6-08-xx.x-LU
 
@@ -33,8 +36,6 @@ def parse(design, raw: list) -> dict:
     """``{id: finished cable}`` of the section, with ``ends`` as a list of ids and ``length_mm`` as a number,
     or None where it is not given. One that does not name its ends is reported and left out: the harness
     is then checked as if it were made here."""
-    from .design import _num, meant
-    from .problems import need
     out, on = {}, {}
     for it in raw:
         fid = str(it.get("id") or "")
@@ -101,7 +102,6 @@ def findings(design) -> list:
     not reach along its run, ``finished-length`` (review) for one that is longer, and
     ``incomplete-finished`` (review) for one without a part number or a length."""
     from . import names, rules
-    from .design import _fmt_len
     out, runs = [], {a["id"]: a for a in design.assemblies() if a["id"]}
     for fid, f in design.finished.items():
         a, length = runs[fid], f["length_mm"]
@@ -134,13 +134,11 @@ def findings(design) -> list:
 
 def _size_of(w: dict):
     """``(unit, number)`` of a wire's size, or None without one."""
-    from .design import _size
     a, m = _size(w.get("awg")), _size(w.get("mm2"))
     return ("awg", float(a)) if a is not None else ("mm2", float(m)) if m is not None else None
 
 
 def _text(size) -> str:
-    from .design import size_text
     return size_text(size)
 
 
@@ -149,7 +147,6 @@ def reels(design) -> list:
     maker, part, wires, total_mm, unknown}]``, ``wires`` the ids, ``total_mm`` what is cut of it and
     ``unknown`` how many of them have no known length. Wire of one part number and colour is one kind; a
     wire that gives no size then has that of the others. Without a part number it goes by size and colour."""
-    from .design import gauge_cells
     loose, size = design.loose_wires(), {}
     for w in loose:
         if number(w) and _size_of(w):

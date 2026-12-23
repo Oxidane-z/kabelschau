@@ -58,6 +58,7 @@ import re
 from . import erc
 from .names import alike, base as _base, direction, fingerprint as _fingerprint, join as _join, key as _key, known, made_up, \
     net_role, places as _places, source as _source
+from .problems import refused
 
 POWER_CONFLICT, NET_MISMATCH, SIGNAL_CONFLICT = "power-conflict", "net-mismatch", "signal-conflict"
 NO_LENGTH, INCOMPLETE_WIRE = "no-length", "incomplete-wire"
@@ -623,17 +624,14 @@ def confirm(doc: dict, fingerprint: str, by: str, why: str, date: str = None) ->
     for a ``block`` finding, which only fixing the wiring clears."""
     import copy
     from .design import Design
-
-    def refuse(code, message):
-        return {"document": None, "issues": [{"level": "error", "code": code, "where": "", "message": message, "refs": []}]}
     by, why = str(by or "").strip(), str(why or "").strip()
     if not by or not why:
-        return refuse("bad-confirmation", "Say who confirms it, and why.")
+        return refused("bad-confirmation", "Say who confirms it, and why.")
     found = next((r for r in Design(doc).risks if r["fingerprint"] == fingerprint), None)
     if found is None:
-        return refuse("no-such-finding", "The checks find nothing with the fingerprint %s now: check the design again." % fingerprint)
+        return refused("no-such-finding", "The checks find nothing with the fingerprint %s now: check the design again." % fingerprint)
     if found["severity"] == BLOCK:
-        return refuse("cannot-confirm", found["message"])
+        return refused("cannot-confirm", found["message"])
     out = copy.deepcopy(doc)
     entry = {"rule": found["rule"], "wires": list(found["wires"]), "fingerprint": fingerprint, "by": by, "why": why}
     if date:

@@ -1204,69 +1204,60 @@ class Design:
         self._ways[key] = why
         return why
 
-    def _shortest(self, start: str, goal: str, avoid: str | None = None) -> list | None:
-        """Shortest path of segments from one node to another (by length, then fewest segments,
-        then file order), not through segment ``avoid``. A segment without a length counts as zero."""
-        if start == goal:
-            return []
-        best: dict = {start: (0.0, 0)}
+    def _shortest(self, start: str, goal: str, via=(), avoid: str | None = None) -> list | None:
+        """Shortest walk of segments from one node to another (by length, then fewest segments, then
+        file order) that uses each node and segment of ``via`` in order, and never segment ``avoid``.
+        A segment without a length counts as zero. A segment ``via`` asks for is run along once: the
+        walk goes back over it only where nothing else leads on, however much longer the way round."""
+        runs = {s["id"] for s in self.segments}
+
+        def met(done: int, node: str) -> int:   # how many places of via are behind a walk that is at node
+            while done < len(via) and via[done] not in runs and via[done] == node:
+                done += 1
+            return done
+
+        asked = [None]                          # by places behind it: the segment last asked for
+        for v in via:
+            asked.append(v if v in runs else asked[-1])
+        first, last = (met(0, start), start), (len(via), goal)
+        best: dict = {first: (0, 0.0, 0)}       # (times back over a segment asked for, length, segments)
         prev: dict = {}
-        heap = [(0.0, 0, 0, start)]
-        tick = 0                               # keeps heap entries comparable and the order stable
+        heap = [(best[first], 0, first)]
+        tick = 0                                # keeps heap entries comparable and the order stable
         while heap:
-            dist, hops, _t, node = heapq.heappop(heap)
-            if node == goal:
+            cost, _t, at = heapq.heappop(heap)
+            if at == last:
                 break
-            if (dist, hops) > best[node]:
+            if cost > best[at]:
                 continue
+            done, node = at
             for nxt, seg in self._adj.get(node, []):
                 if seg["id"] == avoid:
                     continue
-                cand = (dist + (seg["length_mm"] or 0.0), hops + 1)
-                if nxt not in best or cand < best[nxt]:
-                    best[nxt] = cand
-                    prev[nxt] = (node, seg)
+                due = done < len(via) and via[done] == seg["id"]      # the segment asked for next
+                to = (met(done + due, nxt), nxt)
+                cand = (cost[0] + (not due and seg["id"] == asked[done]), cost[1] + (seg["length_mm"] or 0.0), cost[2] + 1)
+                if to not in best or cand < best[to]:
+                    best[to] = cand
+                    prev[to] = (at, seg)
                     tick += 1
-                    heapq.heappush(heap, (cand[0], cand[1], tick, nxt))
-        if goal not in prev:
+                    heapq.heappush(heap, (cand, tick, to))
+        if last not in best:
             return None
-        path, node = [], goal
-        while node != start:
-            node, seg = prev[node]
+        path, at = [], last
+        while at != first:
+            at, seg = prev[at]
             path.append(seg)
         return path[::-1]
 
     def route(self, wire: dict) -> list | None:
-        """The segments a wire runs through, in order from its ``from`` end: the shortest path,
-        made to pass through each node or segment in the wire's ``via`` in turn. ``[]`` when both
+        """The segments a wire runs through, in order from its ``from`` end: the shortest walk that
+        uses each node or segment in the wire's ``via`` in turn (see ``_shortest``). ``[]`` when both
         ends sit at the same node and there is no ``via``; None when nothing connects them."""
         wid = wire["id"]
         if wid in self._routes:
             return self._routes[wid]
-        by_id = {s["id"]: s for s in self.segments}
-        at, path = wire["_from"]["node"], []
-        for v in wire.get("_via") or []:
-            if v in by_id:                      # a segment: reach its nearer end, then cross it
-                seg = by_id[v]
-                a, b = seg["between"]
-                legs = [(self._shortest(at, a), b), (self._shortest(at, b), a)]
-                legs = [(leg, far) for leg, far in legs if leg is not None]
-                if not legs:
-                    path = None
-                    break
-                leg, far = min(legs, key=lambda x: (sum(s["length_mm"] or 0.0 for s in x[0]), len(x[0])))
-                path += leg + [seg]
-                at = far
-            else:                               # a node: pass through it
-                leg = self._shortest(at, v)
-                if leg is None:
-                    path = None
-                    break
-                path += leg
-                at = v
-        if path is not None:
-            last = self._shortest(at, wire["_to"]["node"])
-            path = None if last is None else path + last
+        path = self._shortest(wire["_from"]["node"], wire["_to"]["node"], wire.get("_via") or ())
         self._routes[wid] = path
         return path
 

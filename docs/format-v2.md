@@ -140,7 +140,9 @@ Segment and wire ids are optional (`S1`, `S2`, … and `W1`, `W2`, … by positi
 describe. A node is usually a branch point but may sit mid-run, for example to place a splice or
 split a segment into two lengths. A wire takes the **shortest** path between its ends (by length,
 then by fewest segments), unless it has `via`: a list of node or segment ids it must pass, in
-order. It then takes the shortest path from each to the next.
+order. It then takes the shortest way that uses each in turn. A segment in `via` is run along once:
+the wire does not turn back over the one it was just asked to use unless there is no other way on, as
+for a stub. At a node in `via` it may turn round.
 
 **Wire ends** are `CONNECTOR.PIN` or a splice id. Pins are numbers or names (`J1.A1`). A numbered
 pin beyond the connector's `pincount` is an error. A number is a cavity however it is written:

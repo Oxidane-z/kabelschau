@@ -12,16 +12,14 @@ SOURCES = {p.stem: p.read_text(encoding="utf-8")
 # Every import that is part of a circle, those inside a function too: there it is only hidden. One more closes
 # another circle. Task A7 of docs/architecture-and-ui-review.md takes them apart.
 CIRCLES = {
-    "altium": ["kicad"],
     "bought": ["rules"],
     "calc": ["rules", "system"],
     "design": ["bought", "calc", "erc", "quote", "revision", "rules", "system", "terminals"],
     "erc": ["system"],
-    "kicad": ["altium", "design", "erc", "rules"],
     "quote": ["rules"],
     "revision": ["design"],
-    "rules": ["design", "erc", "kicad", "system"],
-    "system": ["design", "rules"],
+    "rules": ["design", "erc", "system"],
+    "system": ["design"],
     "terminals": ["rules", "system"],
 }
 
@@ -31,10 +29,10 @@ LONG = {
     "altium_wiring": 730,
     "design": 1750,
     "erc": 740,
-    "kicad": 1700,
+    "kicad": 1598,
     "render": 1249,
-    "rules": 829,
-    "wireviz": 1599,
+    "rules": 791,
+    "wireviz": 1598,
 }
 
 

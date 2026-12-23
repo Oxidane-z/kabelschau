@@ -23,7 +23,7 @@ from __future__ import annotations
 import json
 import re
 
-from . import reader
+from . import altium, reader
 from .formats import NATIVE, VERSIONS, issue as _issue, result as _result
 
 _NAMES = {"kabelschau-5": "Kabelschau format 5", "kabelschau-4": "Kabelschau format 4", "kabelschau-3": "Kabelschau format 3", "kabelschau-2": "Kabelschau format 2",
@@ -35,7 +35,6 @@ _TOKEN = re.compile(r'"(?:[^"\\]|\\[\s\S])*"|[()]|[^\s()"]+|"')
 
 def detect_bytes(data: bytes) -> dict:
     """The format of a file as it is on disk: a text (:func:`detect`), or an Altium document."""
-    from . import altium
     return altium.detect(data) if data[:8] == altium.SIGNATURE else detect(data.decode("utf-8"))
 
 

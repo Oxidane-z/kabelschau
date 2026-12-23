@@ -5,6 +5,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from . import model
+from .reader import load as read
 from .render import build_svg
 
 _PHOTO_KEYS = ("housing_photo", "socket_photo")
@@ -78,7 +79,6 @@ def load(path: str | Path, connectors: str | Path | None = None,
     Connector styles come from the file's own ``styles:`` list and/or a separate style library:
     ``connectors`` if given, else a ``connectors.yaml`` next to the harness file if one exists.
     Relative photo paths resolve against ``asset_root`` (default: the harness file's directory)."""
-    from .reader import load as read
 
     path = Path(path)
     doc = read(path.read_text(encoding="utf-8"), "cables-v1") or {}

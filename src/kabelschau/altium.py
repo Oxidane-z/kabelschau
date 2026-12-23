@@ -29,8 +29,8 @@ from __future__ import annotations
 import re
 import struct
 
+from .boards import _MAKER_FIELDS, _PART_FIELDS, _pins, _REF_CONNECTOR, _summary
 from .formats import issue, result
-from .kicad import _MAKER_FIELDS, _PART_FIELDS, _REF_CONNECTOR, _pins, _summary
 from .names import net_role
 from .problems import issue as _issue
 

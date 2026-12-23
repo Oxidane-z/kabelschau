@@ -22,8 +22,9 @@ from __future__ import annotations
 import re
 
 from .altium import Damaged, Storage, _blocks, _fields, _kind, _overbar
+from .boards import _field, _MAKER_FIELDS, _PART_FIELDS
+from .design import Design
 from .formats import format_version
-from .kicad import _MAKER_FIELDS, _PART_FIELDS, _field
 from .values import MAX_PINS
 
 TESTED = ("6", "11")            # the minor versions of the format read in tests
@@ -712,7 +713,6 @@ def import_wiring(data: bytes, name: str = "harness") -> dict:
     except Exception as e:                  # a file no rule above foresaw: refuse it, do not crash the editor
         r.note("not-readable", "The file could not be read (%s: %s)." % (type(e).__name__, e), level="error")
     if doc is not None:
-        from .design import Design
         for issue in Design(doc).errors:
             if issue.code == "bad-loose-end":       # an end marked unresolved, and said above
                 continue

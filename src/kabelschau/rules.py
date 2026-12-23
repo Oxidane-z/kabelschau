@@ -56,6 +56,7 @@ from __future__ import annotations
 import re
 
 from . import erc
+from .boards import _board_count, _said, dnp_state, dnp_words, mates
 from .names import alike, base as _base, direction, fingerprint as _fingerprint, join as _join, key as _key, known, made_up, \
     net_role, places as _places, source as _source
 from .problems import refused
@@ -651,52 +652,13 @@ UNBOUND_PIN = "unbound-pin"
 RULES.update({DNP_WIRED: BLOCK, DNP_CONFLICT: REVIEW, PIN_TYPE_CHANGED: REVIEW, MATING_UNVERIFIED: REVIEW, UNBOUND_PIN: REVIEW})
 
 
-def dnp_state(value) -> str:
-    """Whether a board connector is fitted, from its ``dnp`` as a design records it: ``{file format:
-    true or false}``, each file read saying whether the part is not fitted (DNP). ``yes`` (not
-    fitted), ``no`` (fitted), ``conflict`` (the files disagree) or ``unknown`` (nothing recorded, or
-    no file could say). ``true`` or ``false`` alone, as a person may write it, is taken as said."""
-    if isinstance(value, bool):
-        return "yes" if value else "no"
-    said = {v for v in value.values() if isinstance(v, bool)} if isinstance(value, dict) else set()
-    if not said:
-        return "unknown"
-    return "conflict" if len(said) > 1 else "yes" if True in said else "no"
-
-
-def _said(value) -> str:
-    """What each file said: ``kicad-pcb: not fitted, kicad-netlist: fitted``."""
-    said = value.items() if isinstance(value, dict) else ()
-    return ", ".join("%s: %s" % (k, "not fitted" if v else "fitted") for k, v in said if isinstance(v, bool))
-
-
-def dnp_words(value) -> str:
-    """A board connector's ``dnp`` for a person: ``not fitted, as kicad-pcb says``."""
-    state = dnp_state(value)
-    said = [k for k, v in value.items() if isinstance(v, bool)] if isinstance(value, dict) else []
-    if state == "conflict":
-        return "fitted or not: the files disagree (%s)" % _said(value)
-    if state == "unknown":
-        return "not recorded"
-    word = "not fitted" if state == "yes" else "fitted"
-    return "%s, as %s %s" % (word, _join(said), "say" if len(said) > 1 else "says") if said else word
-
-
-def _board_count(pins) -> int:
-    """The pins a mating housing needs (as kicad.electrical_count): up to the highest pin number when
-    every pin is numbered, otherwise one for each pin."""
-    pins = [str(p) for p in pins]
-    return max(int(p) for p in pins) if pins and all(re.fullmatch(r"[0-9]{1,9}", p) for p in pins) else len(pins)
-
-
 def mating(design, connector: str, itf: dict) -> dict:
     """``{state, why}``: whether harness connector ``connector`` is known to mate the board connector
     ``itf`` (an interface as the design records it, or as a board has it now). ``mates`` when its
     housing has the board connector's pins and lists, among what it mates, the board's part number or
-    a part its footprint names (kicad.mates); ``unverified`` otherwise, ``why`` saying what is missing
+    a part its footprint names (boards.mates); ``unverified`` otherwise, ``why`` saying what is missing
     or does not match. Nothing else is guessed: a housing the library says nothing about is not taken
     to mate."""
-    from .kicad import mates
     c = design.connectors.get(connector) or {}
     style = design.styles.get(str(c.get("style"))) if c.get("style") not in (None, "") else None
     model = str((style or {}).get("model") or (style or {}).get("id") or c.get("model") or connector)

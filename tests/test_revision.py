@@ -241,7 +241,7 @@ def test_every_rule_is_in_the_rule_set(engine):
     """Whatever judges, a change to it is another rule set: every module with an issue or a rule in it."""
     from kabelschau.revision import rule_set
     was = rule_set(engine)
-    for name in ("design.py", "rules.py", "erc.py", "calc.py", "system.py", "kicad.py", "reader.py", "revision.py"):
+    for name in ("design.py", "rules.py", "erc.py", "calc.py", "system.py", "boards.py", "reader.py", "revision.py"):
         with (engine / name).open("a", encoding="utf-8") as f:
             f.write("\nADDED = 1\n")
         now = rule_set(engine)

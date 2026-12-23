@@ -16,6 +16,8 @@ from __future__ import annotations
 import copy
 import re
 
+from .design import Design
+
 _SAYS = re.compile(r"solder", re.I)
 _BOUGHT = (("part", "it has a part number"), ("terminal", "its model has a terminal"), ("terminals", "its model has terminals"),
            ("seal", "its model has a seal"), ("plug", "its model has a cavity plug"), ("prebuilt", "it comes on a finished cable"),
@@ -57,7 +59,6 @@ def candidates(doc: dict) -> list:
     """The connectors of a design with one pin and a wire on it, which may be soldered ends: ``[{connector,
     label, model, wires, says_solder, blocked}]``. ``says_solder`` where its label or model speaks of
     solder; ``blocked`` says why it cannot be converted, "" where it can. Those that say so come first."""
-    from .design import Design
     design = Design(doc)
     held: dict = {}
     for w, side, ep in design._held():
@@ -82,7 +83,6 @@ def convert(doc: dict, connectors: list, at: dict = None, accept_loss: bool = Fa
     loose_ends}]``. All of them or none: with an error in ``issues``, ``document`` is None. A warning names
     each confirmation that no longer holds, as what it was about ends otherwise now; ``document`` is then
     None too, unless ``accept_loss`` says that they may lapse."""
-    from .design import Design
     offered, issues = {r["connector"]: r for r in candidates(doc)}, []
     chosen = [str(c) for c in dict.fromkeys(connectors or [])]
     for cid in chosen:

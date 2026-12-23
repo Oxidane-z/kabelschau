@@ -45,7 +45,8 @@ _POWER_TYPES = {"power_in", "power_out"}
 
 
 def base(net: str) -> str:
-    """A net's name without the sheet path KiCad puts before a local label (as kicad.base_name)."""
+    """A net's name without the sheet path KiCad puts before a local label (``/power/VIN`` is ``VIN``).
+    A path starts with a slash; one further on is part of the name (``MOSI/SDA``)."""
     return net.rsplit("/", 1)[-1] if net and net.startswith("/") else net or ""
 
 

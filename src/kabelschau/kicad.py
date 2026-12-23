@@ -24,14 +24,19 @@ Nothing is inferred from a net's name: a match by name is a suggestion for the u
 """
 from __future__ import annotations
 
+import copy
+import hashlib
+import json
 import re
 
-from . import sexpr
+from . import altium, sexpr
+from .boards import _field, _MAKER_FIELDS, _natural, _PART_FIELDS, _pins, _REF_CONNECTOR, _summary, dnp_state, dnp_words, electrical_count, mates
+from .design import Design
 from .erc import ATTRIBUTES
 from .formats import format_version
-from .names import fitting, net_role
+from .names import base as base_name, fitting, net_role
 from .problems import issue as _issue
-from .rules import dnp_state
+from .rules import MAKING, board_pin, mating
 from .values import _known_color, _num
 
 TESTED = {"20241229": "KiCad 9", "20260206": "KiCad 10"}       # .kicad_pcb versions read in tests
@@ -43,10 +48,7 @@ _SKIP = frozenset((
     "dimension target image generated table barcode point fp_line fp_arc fp_circle fp_rect fp_poly fp_curve "
     "fp_text_box model teardrops setup layers stackup primitives embedded_files").split())
 _MECHANICAL = re.compile(r"(?:MP|MH|SH)\d*\Z", re.I)
-_REF_CONNECTOR = re.compile(r"(?:J|P|X|CN|CON|XS|XP|XJ|JK)\d", re.I)
 _NOT_CONNECTOR = re.compile(r"(?:MountingHole|TestPoint|Fiducial|NetTie|Jumper|Symbol|Mounting_Wuerth)", re.I)  # library, or name start
-_PART_FIELDS = ("mpn", "manufacturerpartnumber", "mfrpartnumber", "mfrpn", "mfrno", "partnumber", "pn")
-_MAKER_FIELDS = ("manufacturer", "mfr", "manufacturername", "maker", "mfg")
 _KICAD_ESCAPES = {"dblquote": '"', "quote": "'", "lt": "<", "gt": ">", "backslash": "\\", "slash": "/",
                   "bar": "|", "comma": ",", "colon": ":", "space": " ", "dollar": "$", "tab": "\t",
                   "return": "\n", "brace": "{"}
@@ -56,29 +58,6 @@ _ESCAPED = re.compile(r"(?<![$~^_])\{(%s)\}" % "|".join(_KICAD_ESCAPES))
 def unescape(name: str) -> str:
     """A net or field name as KiCad shows it: ``{slash}`` is ``/``."""
     return _ESCAPED.sub(lambda m: _KICAD_ESCAPES[m.group(1)], name) if "{" in name else name
-
-
-def base_name(net: str) -> str:
-    """A net's name without the sheet path KiCad puts before a local label (``/power/VIN`` is ``VIN``).
-    A path starts with a slash; one further on is part of the name (``MOSI/SDA``)."""
-    return net.rsplit("/", 1)[-1] if net and net.startswith("/") else net or ""
-
-
-def _natural(pin: str):
-    return [(0, int(t), "") if t.isdigit() else (1, 0, t) for t in re.findall(r"\d+|\D+", pin)] or [(2, 0, "")]
-
-
-def _field(props: dict, names: tuple) -> str:
-    for k, v in props.items():
-        if re.sub(r"[^a-z]", "", k.lower()) in names and str(v).strip() not in ("", "~"):
-            return str(v).strip()
-    return ""
-
-
-def _summary(board) -> dict:
-    parts = board["parts"] if board else []
-    return {"parts": len(parts), "connectors": sum(1 for p in parts if p["connector"]),
-            "nets": len({q.get("net") for p in parts for q in p["pins"] if q.get("net")})}
 
 
 def read_board(text: str, name: str = "board") -> dict:
@@ -117,7 +96,6 @@ def read_board(text: str, name: str = "board") -> dict:
 
 def read_board_bytes(data: bytes, name: str = "board") -> dict:
     """``read_board`` for a file as it is on disk: an Altium .PcbDoc, which is not text, or a KiCad file."""
-    from . import altium
     if bytes(data[:8]) == altium.SIGNATURE:
         return altium.read_board(data, name)
     return read_board(bytes(data).decode("utf-8-sig", "replace"), name)
@@ -134,37 +112,6 @@ def _major(tool: str) -> int:
     """The major version of the program that wrote a netlist (``Eeschema 9.0.6`` is 9), or 0."""
     m = re.search(r"(\d+)\.", tool or "")
     return int(m.group(1)) if m else 0
-
-
-def _pins(pads: dict, counts: dict, ref: str, issues: list, auto=()) -> list:
-    """``pads``: pin number -> [(net or None, function, type)]. One pin per number. ``auto`` are nets the
-    board's program named itself, besides those that KiCad's own names show."""
-    out = []
-    for num in sorted(pads, key=_natural):
-        entries = pads[num]
-        nets = sorted({n for n, _, _ in entries if n})
-        function = next((f for _, f, _ in entries if f), "")
-        ptype = next((t for _, _, t in entries if t), "")
-        pin: dict = {"pin": num}
-        if len(nets) > 1:
-            pin.update(state="conflict", conflict=[{"net": n, "source": "pad"} for n in nets])
-            issues.append(_issue("pad-net-conflict", "Pads %s of %s are on different nets: %s." % (num, ref, ", ".join(nets)),
-                                 ref, refs=[ref]))
-        elif not nets:
-            pin["state"] = "nc" if "no_connect" in ptype else "none"
-        elif nets[0].startswith("unconnected-(") or "no_connect" in ptype:
-            pin["state"] = "nc"
-        else:
-            pin["state"] = "unnamed" if nets[0].startswith("Net-(") or nets[0] in auto else "net"
-            pin["net"] = nets[0]
-            if counts.get(nets[0], 0) <= 1:
-                pin["alone"] = True                    # the net reaches nothing else on this board
-        if function:
-            pin["function"] = function
-        if ptype:
-            pin["type"] = ptype
-        out.append(pin)
-    return out
 
 
 def _pcb(tree: list, name: str):
@@ -428,42 +375,6 @@ def _shown(pin: dict) -> str:
 
 # ---- from two board connectors to a harness ------------------------------------------------------
 
-def _norm(s) -> str:
-    return re.sub(r"[^0-9A-Z]", "", str(s or "").upper())
-
-
-def electrical_count(part: dict) -> int:
-    """The pins a mating housing needs: up to the highest pin number when every pin is numbered,
-    otherwise one for each pin."""
-    pins = [p["pin"] for p in part["pins"]]
-    return max(int(p) for p in pins) if pins and all(p.isdigit() for p in pins) else len(pins)
-
-
-def _series(mates) -> list:
-    """The board parts a housing mates, as written in a library: ``503763``, ``SM04B-SRSS-TB (side) /
-    BM04B-SRSS-TB (top)``, ``214525 / 505567``. Each as ``(written, normalised)``."""
-    out = []
-    for alt in re.split(r"/|,|;|\bor\b", re.sub(r"\([^)]*\)", " ", str(mates or ""))):
-        n = _norm(alt)
-        if len(n) >= 4:
-            out.append((alt.strip(), n))
-    return out
-
-
-def mates(style: dict, part: dict) -> tuple:
-    """``(basis, score)``: why the housing ``style`` mates the board part ``part`` (``{part, footprint}``),
-    from what it lists as mating (``mates``): one of them is the board's part number (score 3) or is
-    named in its footprint (score 2). ``("", 0)`` when none is."""
-    board_part, footprint = _norm(part.get("part")), _norm(str(part.get("footprint") or "").split(":")[-1])
-    basis, score = "", 0.0
-    for written, series in _series((style or {}).get("mates")):
-        if board_part and board_part.startswith(series):
-            return "mates %s, and the board's part is %s" % (written, part["part"]), 3.0
-        if series in footprint and not basis:
-            basis, score = "mates %s, which the footprint %s names" % (written, str(part["footprint"]).split(":")[-1]), 2.0
-    return basis, score
-
-
 def housings(part: dict, styles: list, limit: int = 6) -> list:
     """Wire-side housings in ``styles`` that mate a board connector, best first, each with the
     reasons: ``{style, model, maker, part, pincount, basis, score}``. A housing is offered only
@@ -624,7 +535,6 @@ def board_harness(spec: dict, styles: list = ()) -> dict:
     device is never two different boards, and a connector is never wired to itself. The length is the
     user's: it is never taken from where the connectors sit on two separate boards.
     """
-    import json
     issues: list = []
     fail = lambda code, msg: {"format": None, "document": None,                  # noqa: E731
                               "issues": issues + [_issue(code, msg, level="error")]}
@@ -762,7 +672,6 @@ def board_harness(spec: dict, styles: list = ()) -> dict:
     doc["bindings"] = [{"interface": r["interface"], "connector": r["connector"],
                         "pins": {p: h for p, h in r["map"].items()}} for r in resolved]
 
-    from .design import Design
     d = Design(doc)
     if d.faults:                    # what the harness joins is the person's choice; the checks then report it
         return fail(*_faulty(d.faults[0], "The harness made from these boards does not pass Kabelschau's checks: %s. "
@@ -804,8 +713,6 @@ def add_board(doc: dict, spec: dict, styles: list = ()) -> dict:
     longer in the design, by its prefix (``{"W": 12}``), for one that knows; no new item takes it again.
 
     ``added`` says what was made: ``{device, interface, connector, segment, wires}``."""
-    import copy
-    from .design import Design
     issues: list = []
     fail = lambda code, msg: {"format": None, "document": None, "added": None,           # noqa: E731
                               "issues": issues + [_issue(code, msg, level="error")]}
@@ -1063,8 +970,6 @@ def _token(doc, boards: list, links: dict, out: dict) -> str:
     """A name for one comparison: the design, each board compared (its files, their versions and the
     tools that wrote them), the choices made and every difference found. Two comparisons share it only
     if all of these are the same, whatever the order in which Python keeps them."""
-    import hashlib
-    import json
     seen = {"design": doc, "links": links,
             "boards": [{"name": b.get("name"), "title": b.get("title"),
                         "sources": [b.get("source")] + list(b.get("sources") or [])} for b in boards],
@@ -1109,7 +1014,6 @@ def compare(doc: dict, boards: list, links: dict = None, styles: list = ()) -> d
     that do. Taken, each is what the rules (rules.py) then check: a wired connector not fitted blocks,
     a pin's change and a housing not known to mate wait for a person to confirm them.
     """
-    from .design import Design
     links = links if isinstance(links, dict) else {}
     dev_links = links.get("devices") if isinstance(links.get("devices"), dict) else {}
     itf_links = links.get("interfaces") if isinstance(links.get("interfaces"), dict) else {}
@@ -1276,8 +1180,6 @@ def _affected(doc, design, out, boards, tests) -> None:
     (``as_wired``, what keeping the record leaves the harness facing on the revised boards, and what
     taking it records), and with every change that can be followed followed (``followed``, given only
     where this change can be). None where they would find nothing."""
-    from .design import Design
-    from .rules import MAKING, board_pin
     for c in out["changes"]:
         c["affected"] = []
     if not any(c["wires"] for c in out["changes"]):
@@ -1331,7 +1233,6 @@ def _join(words) -> str:
 
 
 def _changes(did, itf, part, row, binding, on, tests, design, library, board) -> list:
-    from .rules import dnp_words, mating
     iid, conn = row["interface"], row["connector"]
     # harness pins as cavities (Design.cavity), as the wire ends in `on` and the tests are
     bmap = {str(k): design.cavity(conn, v) for k, v in ((binding or {}).get("pins") or {}).items()}
@@ -1537,7 +1438,6 @@ def apply_update(doc: dict, boards: list, links: dict = None, decisions: dict = 
     then ask a person to confirm. No wire is removed: a wire whose board pin is
     gone stays, and the design's checks then say it meets no board pin. A device whose changes were
     all taken records the new board's files as its source."""
-    from .design import Design
     issues: list = []
     fail = lambda code, msg: {"format": None, "document": None, "applied": [], "kept": [],   # noqa: E731
                               "issues": issues + [_issue(code, msg, level="error")]}
@@ -1582,8 +1482,6 @@ def _apply(doc: dict, cmp: dict, boards: list, decisions: dict, design=None) -> 
     """``doc`` with the changes of the comparison ``cmp`` made as ``decisions`` choose (each one a
     choice among its options; a change not named takes its default), as a new document. ``design``:
     ``Design(doc)``, if it is at hand."""
-    import copy
-    from .design import Design
     out = copy.deepcopy(doc)
     boards = [b for b in boards or [] if isinstance(b, dict) and isinstance(b.get("parts"), list)]
     devices = {str(d.get("id")): d for d in out.get("devices") or [] if isinstance(d, dict)}

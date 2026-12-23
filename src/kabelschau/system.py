@@ -66,9 +66,9 @@ from __future__ import annotations
 
 from collections import deque
 
+from .boards import dnp_state
 from .design import Design
 from .problems import issue as _issue
-from .rules import dnp_state
 
 
 def _files(dev: dict) -> str:

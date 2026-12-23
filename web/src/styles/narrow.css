@@ -1,36 +1,22 @@
-/* The name of the design needs its room in the top bar, and Export must not be cut off. */
-@media (max-width: 1280px) { .top .brand span, .issue-link span, .save-state:not(.failed) span { display: none; } }
-@media (max-width: 1100px) {
-  .hintline, .bottom button svg { display: none; }
-  .engine { padding: 0 5px; }
-  .bottom nav { gap: 0; }
-  .bottom nav button { gap: 4px; padding: 5px; }
-}
-@media (max-width: 1000px) { .top .brand small { display: none; } }
-@media (max-width: 960px) {
-  .app.with-parts .right { display: none; }
-  .app.with-parts { --inspector: 0px; }
-  .docname { width: 130px; }
-}
+/* Narrow and low windows. What of the panels, the tabs and the top bar there is room for is worked out in
+   session/room.ts, and is not on the page where it is not shown; here is only how the rest is set. */
+.top.dense { gap: 1px; padding: 0 5px; }
+.top.dense .sep { display: none; }
+.top.dense button.ghost { padding: 6px; gap: 3px; }
+.top.dense .primary { padding: 7px 6px; }
+.top.plain .menu > button .icon { display: none; }
+@media (max-width: 1100px) { .hintline { display: none; } }
 @media (max-width: 720px) {
   :root { --rail: 40px; --top: 48px; }
-  .top { gap: 1px; padding: 0 5px; }
-  .top .sep, .top .brand, .top .save-state:not(.failed), .top button[aria-label="Help"], .top button[aria-haspopup] .icon:last-child { display: none; }
-  .top .primary, .top button.ghost { padding: 6px; margin: 0; gap: 3px; }
   .rail { padding: 6px 2px; }
   .app.with-inspector { --inspector: 0px; }
   .app.with-parts { --parts: 0px; }
   .parts, .right { width: min(268px, calc(100vw - var(--rail))); box-shadow: var(--shadow); }
-  .bottom nav { overflow-x: auto; white-space: nowrap; }
-  .bottom nav .engine { font-size: 0; }
-  .popup:not(.context) { position: fixed; top: var(--top); right: 6px; }
+  .top .popup { position: fixed; top: var(--top); right: 6px; }
   .helpcard { width: calc(100vw - 24px); }
   .lib { grid-template-columns: 1fr; grid-template-rows: 45% 55%; }
   .lib-fields .field { width: 100%; }
   .lib .lib-iso { float: none; }
 }
-@media (max-width: 490px) {
-  .top button[aria-label="Light or dark look"], .top button[aria-haspopup] svg { display: none; }
-  .docname { width: 100px; }
-}
+@media (max-width: 490px) { .zoom button.ghost { padding: 4px; } }
 @media (max-height: 510px) { .welcome .example { display: none; } }

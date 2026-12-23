@@ -19,7 +19,6 @@
 @media (max-width: 720px) { .rl-states { grid-template-columns: 1fr 1fr; } }
 button.rev-state { font-size: 11.5px; white-space: nowrap; padding: 5px; color: var(--muted); }
 button.rev-state.reviewed, button.rev-state.released { color: var(--accent); }
-@media (max-width: 960px) { button.rev-state { display: none; } }
 .scale-note.viewing { color: var(--ink); }
 fieldset.plain { display: contents; }
 fieldset.plain:disabled input, fieldset.plain:disabled select, fieldset.plain:disabled textarea { opacity: .6; }

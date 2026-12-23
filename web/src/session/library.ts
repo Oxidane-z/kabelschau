@@ -32,11 +32,17 @@ export function useFreshModels(doc: Doc, released: boolean, live: (d: Doc) => vo
   useEffect(() => {
     if (released) return
     let stop = false
-    void refreshBuiltins(latest.current).then(d => {
+    const { current: from } = latest
+    void refreshBuiltins(from).then(d => {
       if (stop || !d) return
-      const n = d.styles.filter((x, i) => x !== latest.current.styles[i]).length
-      live({ ...latest.current, styles: d.styles })
-      say(`Updated ${n} built-in connector${n > 1 ? 's' : ''} in this design to the current library.`)
+      // a model changed meanwhile stays as it is by now
+      const fresh = new Map(d.styles.flatMap((x, i) => (x !== from.styles[i] ? [[from.styles[i], x] as const] : [])))
+      const was = latest.current.styles, styles = was.map(x => fresh.get(x) ?? x), changed = styles.filter((x, i) => x !== was[i])
+      if (!changed.length) return
+      live({ ...latest.current, styles })
+      // a picture that was only missing is no news
+      const n = styles.filter((x, i) => x !== was[i] && JSON.stringify({ ...x, image: 0 }) !== JSON.stringify({ ...was[i], image: 0 })).length
+      if (n) say(`Updated ${n} built-in connector${n > 1 ? 's' : ''} in this design to the current library.`)
     })
     return () => { stop = true }
   }, [doc.styles.map(x => x.id).join('|')])   // eslint-disable-line react-hooks/exhaustive-deps

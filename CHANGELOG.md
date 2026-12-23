@@ -134,9 +134,12 @@ What changed for someone who uses the editor or the Python package. The number a
 ### For programs and AI
 
 - **What the editor does can be called by name**, as `window.kabelschau.execute('board.harness', {…})` in its page: reading
-  boards and files, making and changing harnesses, the problems found, moving the view, and every file it exports.
+  boards and files, every edit the canvas, the inspector and the library make, the problems found, moving the view, and
+  every file it exports. An answer says what was made, what else went with it, and why something was refused.
   `docs/commands.md` lists the commands with their arguments. Each change is one step that a person sees and can undo.
   Nothing outside the page can reach it. [#19]
+- **The same said of many wires in one step**, with `wires.set`: gauge, insulation diameter, colour and more, for wires
+  by their ids, for all of a cable, connector, pin, run or signal, or for all that have none yet. [#19]
 - **A program cannot sign.** Confirming a finding, recording a review and making a release are refused with
   `needs-person`, and so is opening a file that brings such a statement with it, unless it is left out. [#19]
 

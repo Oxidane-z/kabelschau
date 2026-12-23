@@ -1,18 +1,40 @@
 import { board } from './board'
+import { buying } from './buying'
+import { cable } from './cable'
+import { calculation } from './calculation'
 import { connector } from './connector'
+import { design } from './design'
 import { file } from './file'
+import { items } from './items'
+import { label } from './label'
+import { mate } from './mate'
+import { node } from './node'
 import { project } from './project'
 import { read } from './read'
 import { review } from './review'
+import { splice } from './splice'
+import { style } from './style'
 import type { Table } from './types'
 import { view } from './view'
 import { wire } from './wire'
+import { wires } from './wires'
 
 /** Every command, by its id: each area has a file of its own, with a line here. What is handed to others is
  *  made of this in index.ts; besides it only session/run.ts reads it. */
 export const TABLE = {
-  ...wire,
+  ...design,
   ...connector,
+  ...items,
+  ...node,
+  ...splice,
+  ...wire,
+  ...wires,
+  ...cable,
+  ...label,
+  ...mate,
+  ...style,
+  ...calculation,
+  ...buying,
   ...board,
   ...project,
   ...file,

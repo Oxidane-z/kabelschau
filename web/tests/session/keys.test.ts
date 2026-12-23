@@ -59,7 +59,7 @@ describe('the table', () => {
   it('calls commands with arguments they take', () => {
     const calls = KEYS.filter(k => real(k.does))
     expect(calls.length).toBeGreaterThan(15)
-    for (const k of calls) expect([k.on, check(TABLE[k.does as keyof typeof TABLE].args, { ...(k.of === 'connector' && { id: 'J1' }), ...k.args })]).toEqual([k.on, null])
+    for (const k of calls) expect([k.on, check(TABLE[k.does as keyof typeof TABLE].args, { ...(k.of === 'connector' ? { id: 'J1' } : (k.of || k.does === 'items.duplicate') && { ids: ['J1'] }), ...k.args })]).toEqual([k.on, null])
   })
   it('is all in the help card, and the help card names no other key', () => {
     const named = HELP.flatMap(([how]) => how.flatMap(x => (typeof x === 'string' ? [] : x.keys)))

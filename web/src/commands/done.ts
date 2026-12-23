@@ -1,0 +1,78 @@
+import { retire } from '../ids'
+import type { Doc, Sel } from '../model/types'
+import { cavityNames, pinConnector, pinKey, pinName, pinsOf } from '../model/geometry'
+import { listed } from '../model/rewire'
+import { notFound, refuse } from './refuse'
+import type { Refusal, Result } from './types'
+
+// What the edits share: how one that was done answers, and how what a call names is found.
+
+/** The answer of an edit that was done. The number of what it took away is not given again, whoever calls;
+ *  `false` among the notes is none. */
+export function done<R = void>(before: Doc, after: Doc, more: { value?: R; select?: Sel; notes?: (string | false | undefined)[] } = {}): Result<R> {
+  const { notes, ...rest } = more, said = (notes ?? []).filter((n): n is string => !!n)
+  return { ok: true, doc: retire(before, after), ...rest, ...(said.length && { notes: said }) }
+}
+/** The answer where the design is already as it was to be. */
+export const already = <R = void>(note: string, value?: R): Result<R> => ({ ok: true, ...(value !== undefined && { value }), notes: [note] })
+
+/** `3 wires`, `1 wire`. */
+export const count = (n: number, what: string) => `${n} ${what}${n === 1 ? '' : 's'}`
+/** The first of a list in words, and how many more there are. */
+export const some = (list: string[], most = 12) => (list.length > most ? `${list.slice(0, most).join(', ')} and ${list.length - most} more` : listed(list))
+
+const LISTS = {
+  connector: (d: Doc) => d.connectors, node: (d: Doc) => d.topology.nodes, segment: (d: Doc) => d.topology.segments,
+  splice: (d: Doc) => d.splices, 'loose end': (d: Doc) => d.loose_ends ?? [], wire: (d: Doc) => d.wires, cable: (d: Doc) => d.cables ?? [],
+  label: (d: Doc) => d.labels ?? [], load: (d: Doc) => d.loads ?? [], 'finished cable': (d: Doc) => d.finished_cables ?? [], model: (d: Doc) => d.styles,
+} satisfies Record<string, (d: Doc) => { id: string }[]>
+export type What = keyof typeof LISTS
+
+export const has = (doc: Doc, what: What, id: string): boolean => (LISTS[what](doc) as { id: string }[]).some(x => x.id === id)
+/** A refusal if one of these is not there, else null. */
+export function missing(doc: Doc, what: What, ...ids: string[]): Refusal | null {
+  const id = ids.find(x => !has(doc, what, x))
+  return id === undefined ? null : notFound(what, id)
+}
+/** A refusal if one of these is neither a connector nor a node, else null: what stands on the canvas and has runs. */
+export function noPlace(doc: Doc, ...ids: string[]): Refusal | null {
+  const id = ids.find(x => !has(doc, 'connector', x) && !has(doc, 'node', x))
+  return id === undefined ? null : refuse('not-found', `There is no connector or node ${id}.`, id)
+}
+
+/** A wire end as the design keeps it: a pin (`J1.03` is `J1.3`, and `J1.C` where the model names pin 3 so),
+ *  a splice or a loose end. */
+export function endOf(doc: Doc, end: string): { ok: true; end: string } | Refusal {
+  if (has(doc, 'splice', end) || has(doc, 'loose end', end)) return { ok: true, end }
+  const c = doc.connectors.find(k => k.id === pinConnector(end))
+  if (!c) return refuse('not-found', `There is no pin, splice or loose end ${end}. A pin is written with its connector, as J1.3.`, end)
+  const key = pinKey(doc, end)
+  return pinsOf(doc, c).includes(pinName(key)) ? { ok: true, end: key } : refuse('not-found', `${c.id} has no pin ${pinName(end)}. Its pins are ${some(cavityNames(doc, c), 24)}.`, end)
+}
+/** The same for several, in order. */
+export function endsOf(doc: Doc, ends: string[]): { ok: true; ends: string[] } | Refusal {
+  const out: string[] = []
+  for (const e of ends) { const r = endOf(doc, e); if (!r.ok) return r; out.push(r.end) }
+  return { ok: true, ends: out }
+}
+
+/** What a design has that another does not, by the section of the file it is in. */
+export type Gone = Partial<Record<'connectors' | 'nodes' | 'segments' | 'splices' | 'loose_ends' | 'wires' | 'cables' | 'labels' | 'loads' | 'finished_cables' | 'mates' | 'boards', string[]>>
+const SECTION: Partial<Record<What, keyof Gone>> = { connector: 'connectors', node: 'nodes', segment: 'segments', splice: 'splices', 'loose end': 'loose_ends', wire: 'wires',
+  cable: 'cables', label: 'labels', load: 'loads', 'finished cable': 'finished_cables' }
+export function goneFrom(before: Doc, after: Doc): Gone {
+  const without = (was: string[], now: string[]) => { const here = new Set(now); return was.filter(x => !here.has(x)) }
+  const all: [string, string[]][] = (Object.entries(SECTION) as [What, keyof Gone][]).map(([what, key]) => {
+    const of = (d: Doc) => (LISTS[what](d) as { id: string }[]).map(x => x.id)
+    return [key, without(of(before), of(after))]
+  })
+  const mates = (d: Doc) => (d.mates ?? []).map(m => `${m.from}-${m.to}`), boards = (d: Doc) => (d.devices ?? []).map(b => b.id)
+  return Object.fromEntries([...all, ['mates', without(mates(before), mates(after))], ['boards', without(boards(before), boards(after))]].filter(([, list]) => list.length)) as Gone
+}
+const NAMES: Record<keyof Gone, string> = { connectors: 'connector', nodes: 'node', segments: 'segment', splices: 'splice', loose_ends: 'loose end', wires: 'wire', cables: 'cable', labels: 'label',
+  loads: 'load', finished_cables: 'finished cable', mates: 'mate', boards: 'board' }
+/** That in words: `wires W1 and W2, label L1`. `but` is what was asked for, and is not said. */
+export const goneText = (gone: Gone, but: string[] = []): string => (Object.entries(gone) as [keyof Gone, string[]][]).flatMap(([key, list]) => {
+  const more = list.filter(x => !but.includes(x))
+  return more.length ? [`${NAMES[key]}${more.length > 1 ? 's' : ''} ${some(more)}`] : []
+}).join(', ')

@@ -1,17 +1,12 @@
 // The acceptance test of the command layer (docs/architecture-and-ui-review.md, A2): from nothing, with commands
 // alone, a small harness that the engine finds nothing missing in.
 import { describe, expect, it } from 'vitest'
-import { COMMANDS, execute, executeAll } from '../../src/commands'
+import { execute, executeAll } from '../../src/commands'
 import type { Context } from '../../src/commands/types'
 import { emptyDoc } from '../../src/model/types'
 import { commandEngine } from './engine'
 
-const NEEDS = ['connector.add', 'run.connect', 'wire.add', 'wires.set'], missing = NEEDS.filter(id => !Object.hasOwn(COMMANDS, id))
-
-// WAITING: the commands that edit a design are made beside these (A2a). Until all four are in the table this is
-// skipped, and its name says which are missing. Their arguments below are what is expected of them: put them
-// right once they are here.
-describe.skipIf(missing.length > 0)(`a harness made by commands alone${missing.length ? ` (waits for ${missing.join(', ')})` : ''}`, () => {
+describe('a harness made by commands alone', () => {
   it('has two connectors, a run with a length and four wires, and no wire is incomplete', async () => {
     const { engine } = await commandEngine()
     let ctx: Context = { doc: emptyDoc(), engine }
@@ -21,12 +16,15 @@ describe.skipIf(missing.length > 0)(`a harness made by commands alone${missing.l
       if (r.doc) ctx = { ...ctx, doc: r.doc }
       return r.value
     }
-    const a = await done('connector.add', { model: 'jst-sh-04' }), b = await done('connector.add', { model: 'jst-sh-04' })
-    await done('run.connect', { from: a.id, to: b.id, length_mm: 250 })
+    const { style } = await done('style.take', { catalogue: 'jst-sh-04' })
+    const { connector: a } = await done('connector.add', { style }), { connector: b } = await done('connector.add', { style })
+    await done('segment.add', { from: a, to: b, length_mm: 250 })
     const signals = ['3V3', 'SDA', 'SCL', 'GND'], colours = ['RD', 'BU', 'YE', 'BK']
     const wires: string[] = []
-    for (const [i, signal] of signals.entries()) wires.push((await done('wire.add', { from: `${a.id}.${i + 1}`, to: `${b.id}.${i + 1}`, signal })).id)
+    for (const [i, signal] of signals.entries()) wires.push((await done('wire.add', { from: `${a}.${i + 1}`, to: `${b}.${i + 1}`, signal })).wire)
     await done('wires.set', { ids: wires, awg: 28 })
+    await done('wire.figures', { id: wires[0], od_mm: 0.7 })                  // the terminal takes insulation of 0.4 to 0.8 mm
+    expect((await done('wire.share-figures', { id: wires[0] })).wires).toEqual(wires.slice(1))
     const all = await executeAll(ctx, wires.map((id, i) => ({ id: 'wires.set', args: { ids: [id], color: colours[i] } })))
     expect(all).toMatchObject({ ok: true })
     ctx = { ...ctx, doc: (all as { doc: Context['doc'] }).doc }

@@ -78,7 +78,21 @@ puts the file where it belongs. What is in a file is data. Nothing in it is run 
 | [`board.add`](#boardadd) | Add a board… | engine |
 | [`board.compare`](#boardcompare) | Compare with revised boards | engine |
 | [`board.update`](#boardupdate) | Update from boards | engine |
+| [`cable.set`](#cableset) | Change a cable | edit |
+| [`cable.shield`](#cableshield) | Say whether a cable is shielded | edit |
+| [`cable.shield-end`](#cableshield-end) | Say what a shield does at one end | edit |
+| [`cable.figures`](#cablefigures) | Give the figures of a cable | edit |
+| [`connector.add`](#connectoradd) | Add a connector | edit |
+| [`connector.set`](#connectorset) | Change a connector | edit |
 | [`connector.rotate`](#connectorrotate) | Rotate | edit |
+| [`connector.connect`](#connectorconnect) | Wire to another connector | edit |
+| [`connector.delete`](#connectordelete) | Delete connector | edit |
+| [`design.rename`](#designrename) | Rename the design | edit |
+| [`design.set`](#designset) | Change the title block | edit |
+| [`design.allowance`](#designallowance) | Change the cut allowance | edit |
+| [`design.route-fixes`](#designroute-fixes) | Find wires beside their run | engine |
+| [`design.fix-routes`](#designfix-routes) | Send wires along their run | engine |
+| [`design.remove-unread`](#designremove-unread) | Remove what was kept and not used | edit |
 | [`design.get`](#designget) | The design | read |
 | [`file.read`](#fileread) | Read a file | file |
 | [`file.write-yaml`](#filewrite-yaml) | Save as YAML | read |
@@ -92,7 +106,34 @@ puts the file where it belongs. What is in a file is data. Nothing in it is run 
 | [`find`](#find) | Find | read |
 | [`finding.confirm`](#findingconfirm) | Confirm a finding (a person signs) | engine |
 | [`finding.withdraw`](#findingwithdraw) | Withdraw a confirmation | edit |
+| [`finished.add`](#finishedadd) | Say that a cable is bought finished | edit |
+| [`finished.set`](#finishedset) | Change a finished cable | edit |
+| [`finished.delete`](#finisheddelete) | Made here, not bought finished | edit |
 | [`issues.list`](#issueslist) | Problems | engine |
+| [`items.delete`](#itemsdelete) | Delete | edit |
+| [`items.duplicate`](#itemsduplicate) | Duplicate | edit |
+| [`items.move`](#itemsmove) | Move | edit |
+| [`items.align`](#itemsalign) | Line up | edit |
+| [`label.add`](#labeladd) | Add a label | edit |
+| [`label.set`](#labelset) | Change a label | edit |
+| [`label.wire-ends`](#labelwire-ends) | Label the wire ends | edit |
+| [`label.delete`](#labeldelete) | Remove a label | edit |
+| [`layout.tidy`](#layouttidy) | Tidy up the layout | edit |
+| [`load.add`](#loadadd) | Add load | edit |
+| [`load.set`](#loadset) | Change a load | edit |
+| [`load.delete`](#loaddelete) | Remove load | edit |
+| [`loose.add`](#looseadd) | Add a wire with a loose end | edit |
+| [`loose.set`](#looseset) | Change a loose end | edit |
+| [`loose.join`](#loosejoin) | Put a loose end in a connector | edit |
+| [`loose.delete`](#loosedelete) | Delete with its wire | edit |
+| [`loose.candidates`](#loosecandidates) | Find connectors that are soldered ends | engine |
+| [`loose.from-connectors`](#loosefrom-connectors) | Make connectors soldered wire ends | engine |
+| [`mate.set`](#mateset) | Mate two connectors | edit |
+| [`mate.delete`](#matedelete) | Remove the mate | edit |
+| [`node.add`](#nodeadd) | Add a branch node | edit |
+| [`node.delete`](#nodedelete) | Delete node | edit |
+| [`part.give`](#partgive) | Give a part number | edit |
+| [`pin.declare`](#pindeclare) | Declare what a pin carries | edit |
 | [`project.list`](#projectlist) | Harnesses | read |
 | [`project.new`](#projectnew) | New harness | file |
 | [`project.open`](#projectopen) | Open… | file |
@@ -112,6 +153,21 @@ puts the file where it belongs. What is in a file is data. Nothing in it is run 
 | [`report.get`](#reportget) | The report | engine |
 | [`review.record`](#reviewrecord) | Review this design (a person signs) | engine |
 | [`review.withdraw`](#reviewwithdraw) | Withdraw the review | edit |
+| [`segment.add`](#segmentadd) | Add a segment | edit |
+| [`segment.set`](#segmentset) | Change a segment | edit |
+| [`segment.fold`](#segmentfold) | Fold this run | edit |
+| [`segment.unfold`](#segmentunfold) | Remove the fold | edit |
+| [`segment.delete`](#segmentdelete) | Delete segment | edit |
+| [`segments.status`](#segmentsstatus) | Say how far building is | edit |
+| [`splice.add`](#spliceadd) | Add splice here | edit |
+| [`splice.set`](#spliceset) | Change a splice | edit |
+| [`splice.delete`](#splicedelete) | Delete splice | edit |
+| [`style.add`](#styleadd) | New model | edit |
+| [`style.set`](#styleset) | Change a model | edit |
+| [`style.pin-names`](#stylepin-names) | Name the pins of a model | edit |
+| [`style.delete`](#styledelete) | Delete model | edit |
+| [`style.take`](#styletake) | Take a model from the library | edit |
+| [`style.catalogue-figures`](#stylecatalogue-figures) | Take the catalogue's figures | edit |
 | [`view.reveal`](#viewreveal) | Go to | view |
 | [`view.get`](#viewget) | What is on the screen | view |
 | [`view.fit`](#viewfit) | Show everything | view |
@@ -124,7 +180,16 @@ puts the file where it belongs. What is in a file is data. Nothing in it is run 
 | [`view.dialog`](#viewdialog) | Open a dialog | view |
 | [`view.find-part`](#viewfind-part) | Find a part | view |
 | [`view.back`](#viewback) | Close | view |
+| [`wire.add`](#wireadd) | Add a wire | edit |
 | [`wire.set`](#wireset) | Change a wire | edit |
+| [`wire.detach`](#wiredetach) | Detach an end of a wire | edit |
+| [`wire.pair`](#wirepair) | Pair two wires | edit |
+| [`wire.unpair`](#wireunpair) | Take a wire out of its pair | edit |
+| [`wire.delete`](#wiredelete) | Delete wire | edit |
+| [`wire.figures`](#wirefigures) | Give the figures of a wire | edit |
+| [`wire.share-figures`](#wireshare-figures) | Give the other wires of this size its figures | edit |
+| [`wires.set`](#wiresset) | Change several wires | edit |
+| [`wires.find`](#wiresfind) | Find wires | engine |
 
 The kinds:
 
@@ -264,7 +329,86 @@ Takes over the changes of revised boards that board.compare found, as decided: i
 - `token` (text, needed): the token board.compare answered, called with the same boards and links
 - `decisions` (object; each value: `"keep"`, `"accept"`, `"follow"`): by the id of the change: what to do about it, one of its options. A change not named takes its default
 
+## Cable
+
+### cable.set
+
+Change a cable: kind `edit`.
+
+Says what a cable is, and leaves the rest. null, or an empty text, takes a value away. Its shield has commands of its own.
+
+- `id` (text, needed): the cable, as C1
+- `type` (text or null): what it is, as 2-core shielded
+- `twisted` (true or false): whether its cores are twisted
+- `pair` (true or false): whether its two cores are a differential pair
+- `maker` (text or null): who makes it
+- `part` (text or null): its part number, to order it by
+
+### cable.shield
+
+Say whether a cable is shielded: kind `edit`.
+
+Says that a cable has a shield, or has none. What the shield does at each end goes with it.
+
+- `id` (text, needed): the cable, as C1
+- `on` (true or false, needed): whether it has one
+- `accept_loss` (true or false): true to go ahead although something is lost or in doubt. Without it such a call is refused with would-lose, and says what
+
+### cable.shield-end
+
+Say what a shield does at one end: kind `edit`.
+
+Says what the shield of a cable does where the cable ends: on a pin or splice, insulated and left floating, or not given. A shield that is on a pin at both ends is a wire of the cable (core s): with the second end that wire is made, and value.wire is its id.
+
+- `id` (text, needed): the cable, as C1
+- `at` (text, needed): the end of the cable: the connector or node its wires end at, as J1
+- `on` (text): the pin or splice it is on, as J1.3 or SP1
+- `insulated` (`true`): true if it is cut back and insulated there
+- `not_given` (`true`): true to take away what is said of this end
+- `terminal` (text or null): part number of the terminal crimped on it, where it is on a pin
+
+### cable.figures
+
+Give the figures of a cable: kind `edit`.
+
+Gives what the calculations need of one cable. From its datasheet or a measurement: what is not known is left out, and shown as unknown or estimated. null takes a value away.
+
+- `id` (text, needed): the cable, as C1
+- `ohm_per_m` (number or null, more than 0): resistance of each core (not the shield), in ohm per metre
+- `g_per_m` (number or null, more than 0): mass of the whole cable, in grams per metre
+- `od_mm` (number or null, more than 0): outer diameter of the whole cable over its insulation, in mm
+- `min_bend_mm` (number or null, more than 0): the least radius the whole cable may be bent to, in mm
+
 ## Connector
+
+### connector.add
+
+Add a connector: kind `edit`.
+
+Adds a connector: of a model of the design (style), or a plain one (pins). A model that is bought as a finished cable comes with both its ends, the segment between them and the wires its maker puts in it. value.connector is its id, value.far that of the other end.
+
+- `style` (text): the id of a model in the design; style.take puts one there
+- `pins` (whole number, 1 or more): the number of pins of a plain connector, up to 200
+- `label` (text): what it is, as Power board J3
+- `exit` (`"up"`, `"right"`, `"down"`, `"left"`): the side its wires leave from on the canvas; the editor turns it towards its first run if not given
+- `at` (object): where its middle goes, whatever is there. The canvas is measured in its own units, x to the right and y down; a connector is about 180 wide
+  - `x` (number, needed): to the right
+  - `y` (number, needed): down
+- `near` (object): it goes to the free place nearest to this; to the middle of the drawing if neither is given. The canvas is measured in its own units, x to the right and y down; a connector is about 180 wide
+  - `x` (number, needed): to the right
+  - `y` (number, needed): down
+
+### connector.set
+
+Change a connector: kind `edit`.
+
+Changes what is given of one connector and leaves the rest. With another model, each wire stays on the cavity it is in, whatever the model calls it.
+
+- `id` (text, needed): the connector, as J1
+- `label` (text or null): what it is, as Power board J3; null for none
+- `style` (text or null): the id of a model in the design; null for a plain connector with as many pins as it has now
+- `pins` (whole number, 1 or more): the number of pins, up to 200; only of a plain connector, since a model has its own
+- `exit` (`"up"`, `"right"`, `"down"`, `"left"`): the side its wires leave from on the canvas
 
 ### connector.rotate
 
@@ -275,7 +419,81 @@ Turns a connector a quarter turn clockwise on the canvas, about its middle.
 - `id` (text, needed): the connector, as J1
 - `back` (true or false): anticlockwise
 
+### connector.connect
+
+Wire to another connector: kind `edit`.
+
+Wires two connectors pin by pin, by a mapping, over the pins the smaller one has. Where they are wired otherwise, it is wired anew: a wire that only moves to another pin of `to` keeps its id and all it has. value says what is added, moved, removed and changed. Two connectors with no segment yet get one between them.
+
+- `from` (text, needed): the first connector, as J1
+- `to` (text, needed): the second, as J2; only wire ends at this one are moved
+- `mapping` (text): straight (1 to 1, 2 to 2), reversed (1 to N, 2 to N-1), or for the two ends of a finished cable the name of one of the ways its maker wires it. If not given: as they are wired now, else the first on offer
+- `dry_run` (true or false): true to change nothing, and only answer what it would do
+- `accept_loss` (true or false): true to go ahead although something is lost or in doubt. Without it such a call is refused with would-lose, and says what
+
+### connector.delete
+
+Delete connector: kind `edit`, takes something away.
+
+Deletes a connector, with its wires, runs, labels, mates and loads. The answer lists all that went, by section, in value.gone.
+
+- `id` (text, needed): the connector, as J1
+
 ## Design
+
+### design.rename
+
+Rename the design: kind `edit`.
+
+- `name` (text, needed): the new name, as the drawing and the files carry it
+
+### design.set
+
+Change the title block: kind `edit`.
+
+Changes what the manufacturing drawing says of the design and leaves the rest. null, or an empty text, takes a value away.
+
+- `part_number` (text or null): the part number of the harness
+- `revision` (text or null): its revision, as A
+- `author` (text or null): who drew it
+- `date` (text or null): the date on the drawing, as 2026-05-01
+- `length_tolerance` (text or null): what a length may be off by, as printed: ±10 mm
+- `workmanship` (text or null): the standard and class to build to, as printed: IPC/WHMA-A-620 class 2
+- `notes` (list of text or null): the notes printed on the drawing, a text each, in place of those there are
+
+### design.allowance
+
+Change the cut allowance: kind `edit`.
+
+What every wire is cut longer by than the way it takes.
+
+- `per_end_mm` (number or null, 0 or more): added at each end of a wire, in mm; null for none
+- `percent` (number or null, 0 or more): and in percent of its length; null for none
+
+### design.route-fixes
+
+Find wires beside their run: kind `engine`.
+
+Lists the runs whose wires take another way: wires named after a run (their cable is its id) that are routed by a shorter one beside it. For each: run, wires, current (the segments they take now), currentMm and runMm. Changes nothing.
+
+It takes no arguments.
+
+### design.fix-routes
+
+Send wires along their run: kind `engine`.
+
+Sends the wires that design.route-fixes lists along their own run, by their via. value.wires are those changed.
+
+- `runs` (list of text): the runs to do it for, as S1; all that are listed if not given
+
+### design.remove-unread
+
+Remove what was kept and not used: kind `edit`, takes something away.
+
+Removes one thing the file has that the editor cannot use, and has kept to write it back as it was: a wire with no far end, a field of the wrong kind. It is then gone from the file too.
+
+- `where` (text, needed): where it is, as wires[3] or W1: awg. A call with a place that has none answers with all there are
+- `says` (text): what stands there, where several are at one place
 
 ### design.get
 
@@ -402,6 +620,39 @@ Takes away a person's confirmation of a finding, which then waits for a review a
 
 - `fingerprint` (text, needed): the confirmed finding, by its fingerprint in "confirmed" of issues.list
 
+## Finished
+
+### finished.add
+
+Say that a cable is bought finished: kind `edit`.
+
+Says that connectors and what is between them come as one cable, bought ready-made: they are one thing to order, and nothing of it is cut or crimped here. value.finished_cable is its id.
+
+- `ends` (list of text, needed): two or more places: connectors on it (J1), or nodes where it ends in bare leads (B1)
+- `maker` (text or null): who makes it
+- `part` (text or null): its part number
+- `length_mm` (number or null, more than 0): the length it is ordered in, in mm
+
+### finished.set
+
+Change a finished cable: kind `edit`.
+
+Changes what is given of one finished cable and leaves the rest. null takes a value away.
+
+- `id` (text, needed): the finished cable, as FC1
+- `ends` (list of text): two or more places: connectors on it (J1), or nodes where it ends in bare leads (B1)
+- `maker` (text or null): who makes it
+- `part` (text or null): its part number
+- `length_mm` (number or null, more than 0): the length it is ordered in, in mm
+
+### finished.delete
+
+Made here, not bought finished: kind `edit`, takes something away.
+
+Says that a cable is made here after all. Its connectors and wires stay, and each is bought and cut on its own. Its maker, part number and length go.
+
+- `id` (text, needed): the finished cable, as FC1
+
 ## Issues
 
 ### issues.list
@@ -413,6 +664,270 @@ Has the open design checked and lists what is wrong or missing. "state" is how f
 - `level` (`"error"`, `"warning"`): only these
 - `code` (text): only those with this code
 - `where` (text): only those about this item, by its id: a wire (W3), a connector (X1, with its pins), a run (S2), a splice
+
+## Items
+
+### items.delete
+
+Delete: kind `edit`, takes something away.
+
+Deletes items of any kind, with everything that cannot be without them: a connector takes its wires, runs, labels, mates and loads with it. The answer lists all that went, by section, in value.gone.
+
+- `ids` (list of text, needed): connectors (J1), nodes (B1), segments (S1), splices (SP1), loose ends (LE1), wires (W1), or a pin (J1.3) for all the wires on it
+
+### items.duplicate
+
+Duplicate: kind `edit`.
+
+Copies connectors and nodes, with the segments between two of them. Wires are not copied: they belong to the pins they are on. value.ids are the copies, in the order given, and value.segments the new segments.
+
+- `ids` (list of text, needed): connectors and nodes, as J1 and B1
+- `dx` (number): how far to the right of the originals, in canvas units; 40 if not given
+- `dy` (number): how far below them; 40 if not given
+
+### items.move
+
+Move: kind `edit`.
+
+Moves connectors and nodes on the canvas, all by the same amount. It changes the drawing only: no length and no wire.
+
+- `ids` (list of text, needed): connectors and nodes, as J1 and B1
+- `dx` (number, needed): to the right, in canvas units; negative to the left
+- `dy` (number, needed): down; negative up
+
+### items.align
+
+Line up: kind `edit`.
+
+Lines up connectors and nodes by their middles, or spaces them evenly. It changes the drawing only.
+
+- `ids` (list of text, needed): two or more connectors and nodes, as J1 and B1
+- `how` (`"left"`, `"center"`, `"right"`, `"top"`, `"middle"`, `"bottom"`, `"across"`, `"down"`, needed): left, center, right: one above the other; top, middle, bottom: side by side; across, down: evenly spaced between the outermost two, of three or more
+
+## Label
+
+### label.add
+
+Add a label: kind `edit`.
+
+Adds a printed label. value.label is its id.
+
+- `where` (text, needed): what it is on: a segment (S1), or one end of a wire (W1.from or W1.to)
+- `text` (text): what is printed. Words in braces are filled in: {part_number} {revision} {name}, on a segment {segment} {from} {to}, on a wire end {wire} {signal} {color} {here} {there} {from} {to}. If not given: {part_number} on a segment, {wire} {here} on a wire end
+- `at_mm` (number or null, 0 or more): how far along it sits, in mm: from the first end of the segment, or from that end of the wire; null for the usual place
+- `kind` (`"flag"`, `"sleeve"`, `"wrap"`): flag, sleeve or wrap; a flag if not given
+- `part` (text or null): its part number, if it is bought
+- `maker` (text or null): who makes it
+
+### label.set
+
+Change a label: kind `edit`.
+
+Changes what is given of one label and leaves the rest. null takes a value away.
+
+- `id` (text, needed): the label, as L1
+- `text` (text): what is printed. Words in braces are filled in: {part_number} {revision} {name}, on a segment {segment} {from} {to}, on a wire end {wire} {signal} {color} {here} {there} {from} {to}
+- `at_mm` (number or null, 0 or more): how far along it sits, in mm: from the first end of the segment, or from that end of the wire; null for the usual place
+- `kind` (`"flag"`, `"sleeve"`, `"wrap"`): flag, sleeve or wrap; a flag if not given
+- `part` (text or null): its part number, if it is bought
+- `maker` (text or null): who makes it
+
+### label.wire-ends
+
+Label the wire ends: kind `edit`.
+
+Adds a label to each end of the wires that has none yet, with the wire and the pin it goes to. value.labels are those added.
+
+- `wires` (list of text): the wires, as W1; all of the design if not given
+
+### label.delete
+
+Remove a label: kind `edit`, takes something away.
+
+- `id` (text, needed): the label, as L1
+
+## Layout
+
+### layout.tidy
+
+Tidy up the layout: kind `edit`, takes something away.
+
+Places every connector and node anew, each connected part from left to right. Where they were put by hand is lost. It changes the drawing only: no length and no wire.
+
+It takes no arguments.
+
+## Load
+
+### load.add
+
+Add load: kind `edit`.
+
+Adds a direct current through known pins, for the voltage drop and the loss in the wires. value.load is its id.
+
+- `supply` (list of text, needed): the way out, from the source to the load: two pins with a wire on them, or loose ends, as ["J1.1", "J2.1"]
+- `return` (list of text, needed): the way back, from the load to the source: two pins with a wire on them, or loose ends, as ["J1.1", "J2.1"]
+- `name` (text or null): what draws the current, as Fan
+- `amps` (number or null, 0 or more): the direct current, in amperes
+- `contact_ohm` (number or null, 0 or more): the resistance of one contact, in ohm; left out of the sum if not given
+
+### load.set
+
+Change a load: kind `edit`.
+
+Changes what is given of one load and leaves the rest. null takes a value away.
+
+- `id` (text, needed): the load, as LD1
+- `supply` (list of text): the way out, from the source to the load: two pins with a wire on them, or loose ends, as ["J1.1", "J2.1"]
+- `return` (list of text): the way back, from the load to the source: two pins with a wire on them, or loose ends, as ["J1.1", "J2.1"]
+- `name` (text or null): what draws the current, as Fan
+- `amps` (number or null, 0 or more): the direct current, in amperes
+- `contact_ohm` (number or null, 0 or more): the resistance of one contact, in ohm; left out of the sum if not given
+
+### load.delete
+
+Remove load: kind `edit`, takes something away.
+
+- `id` (text, needed): the load, as LD1
+
+## Loose
+
+### loose.add
+
+Add a wire with a loose end: kind `edit`.
+
+Adds a wire from a pin or splice that ends in no connector: left free, or soldered to something outside the harness. value has the ids of the wire, of its loose end, of the node it hangs at, and of the segment to that node if one was added.
+
+- `from` (text, needed): the pin or splice it starts at, as J1.3 or SP1
+- `at` (text or object, needed): the id of the node it ends at, or a point {x, y} for a new node there
+  - a new node is put here for it to end at. The canvas is measured in its own units, x to the right and y down; a connector is about 180 wide:
+    - `x` (number, needed): to the right
+    - `y` (number, needed): down
+
+### loose.set
+
+Change a loose end: kind `edit`.
+
+Says how a wire end in no connector is finished, and leaves the rest. null takes a value away: it is then shown as not given.
+
+- `id` (text, needed): the loose end, as LE1
+- `finish` (`"cut"`, `"stripped"`, `"tinned"`, `"soldered"`, `"insulated"`, `null`): what is done to it. cut and insulated bare no conductor, so its strip length goes
+- `strip_mm` (number or null, 0 or more): how much of the conductor is bared, in mm; not for one that is cut or insulated
+- `goes_to` (text or null): what it is joined to outside the harness, as cell 1 +
+
+### loose.join
+
+Put a loose end in a connector: kind `edit`.
+
+Takes the wire that ends at a loose end to a pin or splice. The loose end is gone then; the wire keeps its id and all it has. value.wire is that wire, value.segment a segment added for it.
+
+- `id` (text, needed): the loose end, as LE1
+- `to` (text, needed): the pin or splice, as J2.1 or SP1
+
+### loose.delete
+
+Delete with its wire: kind `edit`, takes something away.
+
+Deletes a loose end with the wire that ends there, which would otherwise end nowhere. The answer lists all that went, by section, in value.gone.
+
+- `id` (text, needed): the loose end, as LE1
+
+### loose.candidates
+
+Find connectors that are soldered ends: kind `engine`.
+
+Lists the connectors with one pin, any of which may stand for a wire soldered to something: with its label, model and wires, says_solder if its text says so, and in blocked why it cannot be made a loose end. Nothing in a file tells a solder pad from a ring terminal: a person knows. Changes nothing.
+
+It takes no arguments.
+
+### loose.from-connectors
+
+Make connectors soldered wire ends: kind `engine`.
+
+Makes connectors with one pin into what they stand for: each becomes a node of the same id, and each wire on it a loose end that is soldered there. They are no longer bought. Runs, routes and lengths stay. value.converted has the loose ends of each.
+
+- `connectors` (list of text, needed): connectors that loose.candidates lists, and does not say are blocked
+- `accept_loss` (true or false): true to go ahead although something is lost or in doubt. Without it such a call is refused with would-lose, and says what
+
+## Mate
+
+### mate.set
+
+Mate two connectors: kind `edit`.
+
+Says that two connectors of the harness are plugged together, with no wire between them, and which pin meets which; or changes that. Pins that meet conduct, and nothing is cut or crimped for it.
+
+- `from` (text, needed): one connector, as J1
+- `to` (text, needed): the other, as J2
+- `pins` (`"direct"`, `null` or object): direct: 1 on 1, 2 on 2, over the pins the smaller one has (so if not given, for two that are not mated yet); an object, as {"1": "3"}: the pin of from with the pin of to it meets, in place of all said before; null: they are mated, and which pin meets which is not known
+
+### mate.delete
+
+Remove the mate: kind `edit`, takes something away.
+
+Says that two connectors are not plugged together after all. Both stay.
+
+- `from` (text, needed): one connector, as J1
+- `to` (text, needed): the other, as J2
+
+## Node
+
+### node.add
+
+Add a branch node: kind `edit`.
+
+Adds a branch node: a point where runs of the harness meet, or one ends with no connector. It joins no wires; a splice does. value.node is its id.
+
+- `at` (object): where it goes, whatever is there. The canvas is measured in its own units, x to the right and y down; a connector is about 180 wide
+  - `x` (number, needed): to the right
+  - `y` (number, needed): down
+- `near` (object): it goes to the free place nearest to this; to the middle of the drawing if neither is given. The canvas is measured in its own units, x to the right and y down; a connector is about 180 wide
+  - `x` (number, needed): to the right
+  - `y` (number, needed): down
+
+### node.delete
+
+Delete node: kind `edit`, takes something away.
+
+Deletes a branch node, with the runs that end there and the splices and loose ends on it, and their wires. The answer lists all that went, by section, in value.gone.
+
+- `id` (text, needed): the node, as B1
+
+## Part
+
+### part.give
+
+Give a part number: kind `edit`.
+
+Gives one maker and part number to several wires, cables, coverings or finished cables. Of the two, one left out stays as it is. The number of a housing is that of its model (style.set), and that of a terminal is the terminal itself.
+
+- `kind` (`"wire"`, `"cable"`, `"covering"`, `"finished"`, needed): what the ids are: covering is what is around a segment
+- `ids` (list of text, needed): wires (W1), cables (C1), segments for their covering (S1), or finished cables (FC1)
+- `maker` (text or null): who makes it; null for none
+- `part` (text or null): its part number; null for none
+
+## Pin
+
+### pin.declare
+
+Declare what a pin carries: kind `edit`.
+
+Says what a pin is, for the electrical rules, and leaves the rest; null takes a value away. It is a statement about the part or the board, from its datasheet or schematic: what is not known is left out, and shown as missing. value says where it is kept: with the pin of the board this one plugs into, or with the connector.
+
+- `pin` (text, needed): the pin, as J1.3
+- `role` (`"supply-out"`, `"supply-in"`, `"ground"`, `"output"`, `"input"`, `"bidirectional"`, `"passive"`, `"nc"`, `null`): what it is, as seen from the board or part: supply-out feeds the harness, supply-in is fed by it
+- `volts` (number or null or list of number): the voltage it puts on its net, or is rated for: a number, or [lowest, highest]
+- `domain` (text or null): the supply it belongs to, as 3V3_MCU: pins of one domain are powered together
+- `drive` (`"push-pull"`, `"open-drain"`, `"tri-state"`, `null`): how it drives; open-drain is open collector too
+- `pair` (text or null): the name of the differential pair it is half of, the same at both halves
+- `polarity` (`"P"`, `"N"`, `null`): which half of the pair
+- `pull_up` (true or false or null or object): the pull-up on the board: true where there is one and no more is known, or {volts, domain}, in place of all said of it before; false or null for none
+  - either:
+    - `volts` (number or null or list of number): the voltage it pulls up to
+    - `domain` (text or null): the supply it pulls up to
+- `voh` (number or null): the lowest high it drives, in volts
+- `vol` (number or null): the highest low it drives, in volts
+- `vih` (number or null): the level it reads as a high from, in volts
+- `vil` (number or null): the level it reads as a low up to, in volts
 
 ## Project
 
@@ -584,6 +1099,188 @@ Takes the review of a person out of the open design, which then has to be review
 
 It takes no arguments.
 
+## Segment
+
+### segment.add
+
+Add a segment: kind `edit`.
+
+Adds a segment: a run of the harness that wires can take, from a connector or node to another, or to a new node. It adds no wire. value.segment is its id, value.node that of the new node.
+
+- `from` (text, needed): the connector or node it starts at, as J1 or B1
+- `to` (text): the one it ends at
+- `at` (object): instead of to: a new node is put here for it to end at. The canvas is measured in its own units, x to the right and y down; a connector is about 180 wide
+  - `x` (number, needed): to the right
+  - `y` (number, needed): down
+- `length_mm` (number or null, 0 or more): its length in mm; null for not known
+
+### segment.set
+
+Change a segment: kind `edit`.
+
+Changes what is given of one segment and leaves the rest. null, or an empty text, takes a value away. The length of a wire is that of the segments it runs through.
+
+- `id` (text, needed): the segment, as S1
+- `length_mm` (number or null, 0 or more): its length in mm; null for not known
+- `covering` (text or null): what is around it, as braid or heat-shrink 6 mm
+- `covering_maker` (text or null): who makes the covering
+- `covering_part` (text or null): its part number, to order it by
+- `bend_radius_mm` (number or null, 0 or more): the radius it is bent to where it is installed, in mm: checked against the least its wires allow
+- `status` (text or null): how far building it is: not-started, arrived, to-crimp, crimped-1side, crimped, installed, or a word of your own; null for not given
+
+### segment.fold
+
+Fold this run: kind `edit`.
+
+Folds a run over, as a flat cable is: it turns a right angle there, and its wires come out in the opposite order. A run that is folded already is folded anew. value is where the fold is.
+
+- `id` (text, needed): the segment, as S1
+- `side` (`"up"`, `"down"`): which way the fold goes on the canvas; the freer one if not given
+- `at` (object): instead of side: where the fold is. The canvas is measured in its own units, x to the right and y down; a connector is about 180 wide
+  - `x` (number, needed): to the right
+  - `y` (number, needed): down
+
+### segment.unfold
+
+Remove the fold: kind `edit`.
+
+- `id` (text, needed): the segment, as S1
+
+### segment.delete
+
+Delete segment: kind `edit`, takes something away.
+
+Deletes a run and the labels on it. Its wires stay, and take another way if there is one. The answer lists all that went, by section, in value.gone.
+
+- `id` (text, needed): the segment, as S1
+
+## Segments
+
+### segments.status
+
+Say how far building is: kind `edit`.
+
+Gives several segments one build status.
+
+- `ids` (list of text, needed): the segments, as S1
+- `status` (text or null, needed): how far building it is: not-started, arrived, to-crimp, crimped-1side, crimped, installed, or a word of your own; null for not given
+
+## Splice
+
+### splice.add
+
+Add splice here: kind `edit`.
+
+Adds a splice: a joint of several wires. It joins nothing until wires end on it: wire.add takes its id as an end. value.splice is its id.
+
+- `at` (text, needed): the connector or node it sits at, as J1 or B1
+- `label` (text): what it is, as GND star
+
+### splice.set
+
+Change a splice: kind `edit`.
+
+- `id` (text, needed): the splice, as SP1
+- `label` (text or null, needed): what it is; null for none
+
+### splice.delete
+
+Delete splice: kind `edit`, takes something away.
+
+Deletes a splice with the wires on it. The answer lists all that went, by section, in value.gone.
+
+- `id` (text, needed): the splice, as SP1
+
+## Style
+
+### style.add
+
+New model: kind `edit`.
+
+Adds a connector model to the design, for connector.add. Look in the catalogue first: style.take has over 200 with their pins and terminals. If not given it is called New connector and has 4 pins. value.style is its id.
+
+- `model` (text): what it is called, as Pico-Lock 1.00 mm, 4 circuits
+- `pins` (whole number, 1 or more): how many pins it has, up to 200
+- `maker` (text or null): who makes it
+- `part` (text or null): its part number, to order it by
+- `prebuilt` (true or false): true if it comes only on a finished cable, which is bought and not made here
+- `exit` (`"up"`, `"right"`, `"down"`, `"left"`, `null`): the side of the picture its cable leaves by; null for not known
+- `terminals` (list of object or null): the crimp terminals it takes, in place of those listed now; null for none. The one for a wire is chosen by the size and the diameter of the wire
+  - `part` (text, needed): its part number
+  - `maker` (text): who makes it, if not the maker of the housing
+  - `seal` (text): part number of the wire seal
+  - `awg` (number or list of number): the wire it is for: one AWG size, or two for a range, as [22, 26]
+  - `od_mm` (list of number, 0 or more): the diameters over the insulation it takes, in mm, as [0.8, 1.4]; [0, 1.4] where only the largest is known
+  - `strip_mm` (number, 0 or more): how much of the wire is bared for it, in mm
+- `picture` (object or null): a picture of it, looking into the wire side; the pins marked on the one before are gone. null for none
+  - `data` (text, needed): a PNG or JPEG as a data URL: data:image/png;base64,…
+  - `width` (whole number, 1 or more, needed): in pixels, up to 640
+  - `height` (whole number, 1 or more, needed): in pixels, up to 640
+- `pin_marks` (object; each value: object or null): where pins are on the picture, by pin: {"1": {"x": 0.25, "y": 0.5}} is a quarter from the left and half way down; null takes a mark away
+
+### style.set
+
+Change a model: kind `edit`.
+
+Changes what is given of one model and leaves the rest, for every connector of the design that has it. null takes a value away.
+
+- `id` (text, needed): the model, by its id in the design, as cs1
+- `model` (text): what it is called, as Pico-Lock 1.00 mm, 4 circuits
+- `pins` (whole number, 1 or more): how many pins it has, up to 200
+- `maker` (text or null): who makes it
+- `part` (text or null): its part number, to order it by
+- `prebuilt` (true or false): true if it comes only on a finished cable, which is bought and not made here
+- `exit` (`"up"`, `"right"`, `"down"`, `"left"`, `null`): the side of the picture its cable leaves by; null for not known
+- `terminals` (list of object or null): the crimp terminals it takes, in place of those listed now; null for none. The one for a wire is chosen by the size and the diameter of the wire
+  - `part` (text, needed): its part number
+  - `maker` (text): who makes it, if not the maker of the housing
+  - `seal` (text): part number of the wire seal
+  - `awg` (number or list of number): the wire it is for: one AWG size, or two for a range, as [22, 26]
+  - `od_mm` (list of number, 0 or more): the diameters over the insulation it takes, in mm, as [0.8, 1.4]; [0, 1.4] where only the largest is known
+  - `strip_mm` (number, 0 or more): how much of the wire is bared for it, in mm
+- `picture` (object or null): a picture of it, looking into the wire side; the pins marked on the one before are gone. null for none
+  - `data` (text, needed): a PNG or JPEG as a data URL: data:image/png;base64,…
+  - `width` (whole number, 1 or more, needed): in pixels, up to 640
+  - `height` (whole number, 1 or more, needed): in pixels, up to 640
+- `pin_marks` (object; each value: object or null): where pins are on the picture, by pin: {"1": {"x": 0.25, "y": 0.5}} is a quarter from the left and half way down; null takes a mark away
+
+### style.pin-names
+
+Name the pins of a model: kind `edit`.
+
+Names the pins of a model as its housing does, such as T, R, S. What is on a pin stays on its cavity: J1.1 and J1.T are then the same pin.
+
+- `id` (text, needed): the model, by its id in the design, as cs1
+- `pins` (list of text or null, needed): the names, pin 1 first; an empty one goes by its number. null for all by number
+
+### style.delete
+
+Delete model: kind `edit`, takes something away.
+
+Deletes a model that no connector of the design has.
+
+- `id` (text, needed): the model, by its id in the design, as cs1
+
+### style.take
+
+Take a model from the library: kind `edit`.
+
+Puts a connector model into the design, for connector.add: one of the catalogue that comes with the editor, or one given whole. value.style is its id. One of the catalogue that is in the design already stays as it is there.
+
+- `catalogue` (text): a model of the catalogue, by its part number (503764-0401) or its id
+- `style` (object): instead: a whole model, as another design or a library file has it under styles
+  - `id` (text, needed): its id; a model of the design with the same id is replaced
+- `keep_names` (true or false): true to keep the names the design gives its pins, where the new one names none
+- `accept_loss` (true or false): true to go ahead although something is lost or in doubt. Without it such a call is refused with would-lose, and says what
+
+### style.catalogue-figures
+
+Take the catalogue's figures: kind `edit`.
+
+Takes the wire sizes, insulation diameters and strip lengths of the terminals of every model from the catalogue, where it has the model and says otherwise. Which terminals are listed stays. value.styles are the models changed.
+
+It takes no arguments.
+
 ## View
 
 ### view.reveal
@@ -695,6 +1392,25 @@ It takes no arguments.
 
 ## Wire
 
+### wire.add
+
+Add a wire: kind `edit`.
+
+Joins two ends by a wire. What is not given it takes from a wire on the same pin, or from the pinout of the connector's model. Two connectors with no segment yet get one between them (value.segment). An end that is a loose end is joined instead: the wire that ended there goes on to the other end, and value.joined names the loose end that is gone.
+
+- `from` (text, needed): a pin (J1.3), a splice (SP1) or a loose end (LE1)
+- `to` (text, needed): the other end, written the same way
+- `signal` (text or null): the name of its signal
+- `color` (text or null): a colour code, as RD or GNYE
+- `awg` (number or null): its size as AWG, from 0 to 50. A wire has one size: this takes mm2 away
+- `mm2` (number or null): its size as a cross-section in mm², in place of awg, which this takes away
+- `od_mm` (number or null, more than 0): its diameter over the insulation in mm, measured or from its data sheet. With the size it decides which terminal fits
+- `cable` (text or null): the id of the cable it is a core of, as C1. A name no cable has yet makes one: say what it is with cable.set
+- `via` (list of text or null): ids of the nodes and segments it has to pass, in order; none for the shortest way
+- `extra_mm` (number or null): length added to the way it takes, in mm
+- `from_terminal` (text or null): part number of the terminal at its first end, in place of the one chosen by size
+- `to_terminal` (text or null): the same at its other end
+
 ### wire.set
 
 Change a wire: kind `edit`.
@@ -704,10 +1420,108 @@ Changes what is given of one wire and leaves the rest. null, or an empty text, t
 - `id` (text, needed): the wire, as W1
 - `signal` (text or null): the name of its signal
 - `color` (text or null): a colour code, as RD or GNYE
-- `awg` (number or null): its size as AWG; a wire has this or mm2, not both
-- `mm2` (number or null): its size as a cross-section in mm²
-- `cable` (text or null): the id of the cable it is a core of
+- `awg` (number or null): its size as AWG, from 0 to 50. A wire has one size: this takes mm2 away
+- `mm2` (number or null): its size as a cross-section in mm², in place of awg, which this takes away
+- `od_mm` (number or null, more than 0): its diameter over the insulation in mm, measured or from its data sheet. With the size it decides which terminal fits
+- `cable` (text or null): the id of the cable it is a core of, as C1. A name no cable has yet makes one: say what it is with cable.set
 - `via` (list of text or null): ids of the nodes and segments it has to pass, in order; none for the shortest way
 - `extra_mm` (number or null): length added to the way it takes, in mm
 - `from_terminal` (text or null): part number of the terminal at its first end, in place of the one chosen by size
 - `to_terminal` (text or null): the same at its other end
+
+### wire.detach
+
+Detach an end of a wire: kind `edit`.
+
+Takes one end of a wire off its pin or splice and leaves it loose where it was, so that the wire keeps its length. A terminal named for that end goes. value.loose is the loose end.
+
+- `id` (text, needed): the wire, as W1
+- `end` (`"from"`, `"to"`, needed): which end of it
+
+### wire.pair
+
+Pair two wires: kind `edit`.
+
+Makes two wires a differential pair: a cable of their own, whose id is value.cable. A pair either was in is no longer one. They have to run between the same two places.
+
+- `id` (text, needed): one wire, as W1
+- `with` (text, needed): the wire that carries the other half of the signal, as W2
+- `accept_loss` (true or false): true to go ahead although something is lost or in doubt. Without it such a call is refused with would-lose, and says what
+
+### wire.unpair
+
+Take a wire out of its pair: kind `edit`.
+
+Makes the two wires of a pair single wires again.
+
+- `id` (text, needed): either wire of the pair, as W1
+- `accept_loss` (true or false): true to go ahead although something is lost or in doubt. Without it such a call is refused with would-lose, and says what
+
+### wire.delete
+
+Delete wire: kind `edit`, takes something away.
+
+Deletes a wire, with its labels, its loose ends, and a cable no other wire is in. The answer lists all that went, by section, in value.gone.
+
+- `id` (text, needed): the wire, as W1
+
+### wire.figures
+
+Give the figures of a wire: kind `edit`.
+
+Gives what the calculations need of one wire. From its datasheet or a measurement: what is not known is left out, and shown as unknown or estimated. null takes a value away. Of a core of a cable only its resistance and diameter are its own.
+
+- `id` (text, needed): the wire, as W1
+- `ohm_per_m` (number or null, more than 0): resistance of its conductor, in ohm per metre
+- `g_per_m` (number or null, more than 0): mass of the wire, in grams per metre
+- `od_mm` (number or null, more than 0): outer diameter of the wire over its insulation, in mm
+- `min_bend_mm` (number or null, more than 0): the least radius the wire may be bent to, in mm
+
+### wire.share-figures
+
+Give the other wires of this size its figures: kind `edit`.
+
+Copies the figures of a wire to every other single wire of the same size, where it has none. value.wires are those that got some.
+
+- `id` (text, needed): the wire they are taken from, as W1
+
+## Wires
+
+### wires.set
+
+Change several wires: kind `edit`.
+
+Changes the same thing of several wires, in one step, and leaves the rest of each. Say which by ids, or by where. null, or an empty text, takes a value away. value.wires are the wires meant, value.changed those that were not like that already. If no wire is meant it is refused.
+
+- `ids` (list of text): the wires, as W1
+- `where` (object): which wires: those that all of these are true of
+  - `all` (`true`): true for every wire of the design
+  - `cable` (text): the wires in this cable, as C1
+  - `connector` (text): those with an end on this connector, as J1
+  - `pin` (text): those on this pin, as J1.3
+  - `segment` (text): those that run through this segment, as S1
+  - `signal` (text): those with exactly this signal
+  - `has_none` (list of `"size"`, `"awg"`, `"mm2"`, `"od_mm"`, `"color"`, `"signal"`, `"cable"`, `"via"`, `"extra_mm"`, `"part"`): those where none of these is given; size is awg and mm2 together
+- `signal` (text or null): the name of its signal
+- `color` (text or null): a colour code, as RD or GNYE
+- `awg` (number or null): its size as AWG, from 0 to 50. A wire has one size: this takes mm2 away
+- `mm2` (number or null): its size as a cross-section in mm², in place of awg, which this takes away
+- `od_mm` (number or null, more than 0): its diameter over the insulation in mm, measured or from its data sheet. With the size it decides which terminal fits
+- `cable` (text or null): the id of the cable it is a core of, as C1. A name no cable has yet makes one: say what it is with cable.set
+- `via` (list of text or null): ids of the nodes and segments it has to pass, in order; none for the shortest way
+- `extra_mm` (number or null): length added to the way it takes, in mm
+
+### wires.find
+
+Find wires: kind `engine`.
+
+Lists the wires that something is true of, by their ids in value.wires, for wires.set and other commands that take ids. It knows the way of every wire, by its length. Changes nothing.
+
+- `where` (object, needed): which wires: those that all of these are true of
+  - `all` (`true`): true for every wire of the design
+  - `cable` (text): the wires in this cable, as C1
+  - `connector` (text): those with an end on this connector, as J1
+  - `pin` (text): those on this pin, as J1.3
+  - `segment` (text): those that run through this segment, as S1
+  - `signal` (text): those with exactly this signal
+  - `has_none` (list of `"size"`, `"awg"`, `"mm2"`, `"od_mm"`, `"color"`, `"signal"`, `"cable"`, `"via"`, `"extra_mm"`, `"part"`): those where none of these is given; size is awg and mm2 together

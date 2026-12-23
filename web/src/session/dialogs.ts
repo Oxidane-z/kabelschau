@@ -14,6 +14,7 @@ interface Checked extends Awaited<ReturnType<typeof verifyPackage>> { name: stri
 export type Dialog =
   | { kind: 'none' }
   | { kind: 'help' }
+  /** the search in the design */ | { kind: 'search' }
   | { kind: 'library' }
   | { kind: 'summary'; summary: Networks }
   | { kind: 'route-fixes' }

@@ -550,11 +550,15 @@ details.more h4 { display: none; }
 /* the crimp terminals of a connector model */
 .terminals { margin: 10px 0 14px; }
 .terminals h4 { margin: 0 0 6px; }
-.terminal-row { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; flex-wrap: wrap; }
+.terminal-table { width: auto; margin-bottom: 8px; border-collapse: collapse; }
+.terminal-table th { padding: 0 8px 4px 0; text-align: left; font-weight: normal; color: var(--muted); }
+.terminal-table td { padding: 0 8px 6px 0; border: 0; white-space: nowrap; }
 .terminal-row span { color: var(--muted); }
-.terminal-row input { padding: 5px 7px; border: 1px solid var(--line); border-radius: 7px; background: var(--card); min-width: 0; width: 150px; }
-.terminal-row input[type=number] { width: 62px; }
+.terminal-row input { padding: 5px 7px; border: 1px solid var(--line); border-radius: 7px; background: var(--card); min-width: 0; width: 130px; }
+.terminal-row td:nth-child(5) input { width: 90px; }
+.terminal-row input[type=number] { width: 58px; }
 .terminal-row input:disabled { opacity: 0.5; }
+.terminal-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 
 /* printed labels: a band across the run, and on a segment its text */
 .label-band { stroke: var(--card); stroke-width: 6; stroke-linecap: butt; fill: none; filter: drop-shadow(0 0 0.6px var(--ink)) drop-shadow(0 0 0.6px var(--ink)); }

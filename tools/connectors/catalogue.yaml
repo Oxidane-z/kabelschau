@@ -67,27 +67,27 @@ rf:
   UMRF: &umrf {<<: *rf, family: UMRF, note: 'UMRF (Würth: the equivalent of MHF 1 and U.FL): snap-on, 50 Ω, 30 mating cycles.'}
 
 connectors:
-- {counts: 2-6, model: 'Pico-Lock 1.00 mm, {n} circuits', maker: Molex, part: '503764-{n:02}01', family: Pico-Lock 1.00, category: Wire-to-board, pitch_mm: 1.0, terminals: [{part: 503765-0098, awg: [28, 30], strip_mm: 1.1}], mates: '503763', view: top, pin_y: 0.6, exit: down,
+- {counts: 2-6, model: 'Pico-Lock 1.00 mm, {n} circuits', maker: Molex, part: '503764-{n:02}01', family: Pico-Lock 1.00, category: Wire-to-board, pitch_mm: 1.0, terminals: [{part: 503765-0098, awg: [28, 30], od_mm: [0.5, 0.7], strip_mm: 1.1}], mates: '503763', view: top, pin_y: 0.6, exit: down,
     each: {2: {id: cs-9f1a27d8, photo: examples/move-iiia/assets/connectors/cs-9f1a27d8-housing.png}, 3: {id: cs-b9f167e1, photo: examples/move-iiia/assets/connectors/cs-b9f167e1-housing.png},
       4: {id: cs-8634b461, photo: examples/move-iiia/assets/connectors/cs-8634b461-housing.png}, 5: {id: cs-0452e5bb, photo: examples/move-iiia/assets/connectors/cs-0452e5bb-housing.png},
       6: {id: cs-6bc3b5bc, photo: examples/move-iiia/assets/connectors/cs-6bc3b5bc-housing.png}}}
-- {id: cs-68d83ca2, model: 'Pico-Lock 1.50 mm, 7 circuits', maker: Molex, part: 504051-0701, family: Pico-Lock 1.50, category: Wire-to-board, pins: 7, pitch_mm: 1.5, terminals: [{part: 504052-0098, awg: [24, 28]}, {part: 504052-0298, awg: [30, 32]}], mates: '504050',
+- {id: cs-68d83ca2, model: 'Pico-Lock 1.50 mm, 7 circuits', maker: Molex, part: 504051-0701, family: Pico-Lock 1.50, category: Wire-to-board, pins: 7, pitch_mm: 1.5, terminals: [{part: 504052-0098, awg: [24, 28], od_mm: [0.8, 1.15]}, {part: 504052-0298, awg: [30, 32], od_mm: [0.54, 0.8]}], mates: '504050',
     view: top, pin_y: 0.6, exit: down, photo: examples/move-iiia/assets/connectors/cs-68d83ca2-housing.png}
-- {id: cs-bec1d5ec, model: 'Pico-Lock 2.00 mm, 2 circuits', maker: Molex, part: 205341-0202, family: Pico-Lock 2.00, category: Wire-to-board, pins: 2, pitch_mm: 2.0, terminals: [{part: 205342-5028, awg: [20, 22]}, {part: 205342-5128, awg: [24, 26]}], mates: '205338',
+- {id: cs-bec1d5ec, model: 'Pico-Lock 2.00 mm, 2 circuits', maker: Molex, part: 205341-0202, family: Pico-Lock 2.00, category: Wire-to-board, pins: 2, pitch_mm: 2.0, terminals: [{part: 205342-5028, awg: [20, 22], od_mm: [1.2, 1.5]}, {part: 205342-5128, awg: [24, 26], od_mm: [0.85, 1.3]}], mates: '205338',
     view: top, pin_y: 0.6, exit: down, photo: examples/move-iiia/assets/connectors/cs-bec1d5ec-housing.png}
-- {id: cs-0f3be9ee, model: 'Pico-Lock 2.00 mm, 6 circuits', maker: Molex, part: 205341-0206, family: Pico-Lock 2.00, category: Wire-to-board, pins: 6, pitch_mm: 2.0, terminals: [{part: 205342-5028, awg: [20, 22]}, {part: 205342-5128, awg: [24, 26]}], mates: '205338',
+- {id: cs-0f3be9ee, model: 'Pico-Lock 2.00 mm, 6 circuits', maker: Molex, part: 205341-0206, family: Pico-Lock 2.00, category: Wire-to-board, pins: 6, pitch_mm: 2.0, terminals: [{part: 205342-5028, awg: [20, 22], od_mm: [1.2, 1.5]}, {part: 205342-5128, awg: [24, 26], od_mm: [0.85, 1.3]}], mates: '205338',
     view: top, pin_y: 0.6, exit: down, photo: examples/move-iiia/assets/connectors/cs-0f3be9ee-housing.png}
-- {id: cs-a8970112, model: 'Micro-Lock Plus 1.25 mm, 2 circuits, plug', maker: Molex, part: 214525-2021, family: Micro-Lock Plus 1.25, category: Wire-to-board, pins: 2, pitch_mm: 1.25, terminals: [{part: 214524-1000, awg: [26, 30]}],
+- {id: cs-a8970112, model: 'Micro-Lock Plus 1.25 mm, 2 circuits, plug', maker: Molex, part: 214525-2021, family: Micro-Lock Plus 1.25, category: Wire-to-board, pins: 2, pitch_mm: 1.25, terminals: [{part: 214524-1000, awg: [26, 30], od_mm: [0.78, 1.02]}],
     mates: 204532 / 505565, view: top, turns: 2, pin1: right, pin_y: 0.7, exit: down, photo: examples/move-iiia/assets/connectors/cs-a8970112-housing.png}
-- {id: cs-7937f936, model: 'Micro-Lock Plus 1.25 mm, 3 circuits, plug', maker: Molex, part: 214525-2031, family: Micro-Lock Plus 1.25, category: Wire-to-board, pins: 3, pitch_mm: 1.25, terminals: [{part: 214524-1000, awg: [26, 30]}],
+- {id: cs-7937f936, model: 'Micro-Lock Plus 1.25 mm, 3 circuits, plug', maker: Molex, part: 214525-2031, family: Micro-Lock Plus 1.25, category: Wire-to-board, pins: 3, pitch_mm: 1.25, terminals: [{part: 214524-1000, awg: [26, 30], od_mm: [0.78, 1.02]}],
     mates: 204532 / 505565, view: top, turns: 2, pin1: right, pin_y: 0.7, exit: down, photo: examples/move-iiia/assets/connectors/cs-7937f936-housing.png}
-- {id: cs-5074e47f, model: 'Micro-Lock Plus 1.25 mm, 2 circuits, receptacle', maker: Molex, part: 505565-0201, family: Micro-Lock Plus 1.25, category: Wire-to-board, pins: 2, pitch_mm: 1.25, terminals: [{part: 505431-1100, awg: [26, 30]}],
+- {id: cs-5074e47f, model: 'Micro-Lock Plus 1.25 mm, 2 circuits, receptacle', maker: Molex, part: 505565-0201, family: Micro-Lock Plus 1.25, category: Wire-to-board, pins: 2, pitch_mm: 1.25, terminals: [{part: 505431-1100, awg: [26, 30], od_mm: [0.78, 1.02]}],
     mates: 214525 / 505567 / 505568, view: bottom, pin1: right, pin_y: 0.7, exit: down, photo: examples/move-iiia/assets/connectors/cs-5074e47f-housing.png}
-- {id: cs-49ef4ebb, model: 'Micro-Lock Plus 1.25 mm, 3 circuits, receptacle', maker: Molex, part: 505565-0301, family: Micro-Lock Plus 1.25, category: Wire-to-board, pins: 3, pitch_mm: 1.25, terminals: [{part: 505431-1100, awg: [26, 30]}],
+- {id: cs-49ef4ebb, model: 'Micro-Lock Plus 1.25 mm, 3 circuits, receptacle', maker: Molex, part: 505565-0301, family: Micro-Lock Plus 1.25, category: Wire-to-board, pins: 3, pitch_mm: 1.25, terminals: [{part: 505431-1100, awg: [26, 30], od_mm: [0.78, 1.02]}],
     mates: 214525 / 505567 / 505568, view: bottom, pin1: right, pin_y: 0.7, exit: down, photo: examples/move-iiia/assets/connectors/cs-49ef4ebb-housing.png}
-- {id: cs-a531963f, model: 'Gecko 1.25 mm, 26 contacts, cable housing with latches', maker: Harwin, part: G125-2042696L0, family: Gecko G125, category: Wire-to-board, terminals: [{part: G125-0010005, awg: 26, strip_mm: 1.6}, {part: G125-0020005, awg: [28, 32], strip_mm: 1.6}], pins: 26, rows: 2, pitch_mm: 1.25,
+- {id: cs-a531963f, model: 'Gecko 1.25 mm, 26 contacts, cable housing with latches', maker: Harwin, part: G125-2042696L0, family: Gecko G125, category: Wire-to-board, terminals: [{part: G125-0010005, awg: 26, od_mm: [0, 0.84], strip_mm: 1.6}, {part: G125-0020005, awg: [28, 32], od_mm: [0, 0.74], strip_mm: 1.6}], pins: 26, rows: 2, pitch_mm: 1.25,
     row_pitch_mm: 1.25, looking: along, view: top, exit: down, photo: examples/move-iiia/assets/connectors/cs-a531963f-housing.png}
-- {counts: [13, 17, 25], maker: Harwin, family: Gecko G125, category: Wire-to-board, terminals: [{part: G125-0010005, awg: 26, strip_mm: 1.6}, {part: G125-0020005, awg: [28, 32], strip_mm: 1.6}], pins: =2*n, rows: 2, pitch_mm: 1.25, row_pitch_mm: 1.25, looking: along, view: top, exit: down, each: {13: {id: cs-39c904ad,
+- {counts: [13, 17, 25], maker: Harwin, family: Gecko G125, category: Wire-to-board, terminals: [{part: G125-0010005, awg: 26, od_mm: [0, 0.84], strip_mm: 1.6}, {part: G125-0020005, awg: [28, 32], od_mm: [0, 0.74], strip_mm: 1.6}], pins: =2*n, rows: 2, pitch_mm: 1.25, row_pitch_mm: 1.25, looking: along, view: top, exit: down, each: {13: {id: cs-39c904ad,
         model: 'Gecko 1.25 mm, 26 contacts, panel mount', part: G125-2242696F5, view: front, photo: examples/move-iiia/assets/connectors/cs-39c904ad-housing.png}, 17: {id: cs-e5e128c5,
         model: 'Gecko 1.25 mm, 34 contacts, cable housing with latches', part: G125-2043496L0, photo: examples/move-iiia/assets/connectors/cs-e5e128c5-housing.png}, 25: {id: cs-e1aaeff0,
         model: 'Gecko 1.25 mm, 50 contacts, cable housing with latches', part: G125-2045096L0, photo: examples/move-iiia/assets/connectors/cs-e1aaeff0-housing.png}}}
@@ -119,26 +119,26 @@ connectors:
 
 # ---- crimp housings in many circuit counts: pictures from the makers' models, see research/ ----
 - {counts: 2-10, id: 'jst-sh-{n:02}', model: 'JST SH 1.0 mm, {n} circuits', family: JST SH 1.0, category: Wire-to-board, maker: JST, part: 'SHR-{n:02}V-S-B', from: {part: SHR-05V-S-B, pins: 5}, view: top,
-    pin_y: 0.5, pitch_mm: 1, body_mm: [=1*n+1, 5, 2.8], pin1: right, exit: down, terminals: [{part: SSH-003T-P0.2-H, awg: [28, 32]}], mates: 'SM{n:02}B-SRSS-TB (side) / BM{n:02}B-SRSS-TB (top)', note: 'Without
+    pin_y: 0.5, pitch_mm: 1, body_mm: [=1*n+1, 5, 2.8], pin1: right, exit: down, terminals: [{part: SSH-003T-P0.2-H, awg: [28, 32], od_mm: [0.4, 0.8]}], mates: 'SM{n:02}B-SRSS-TB (side) / BM{n:02}B-SRSS-TB (top)', note: 'Without
       the ears: SHR-{n:02}V-S. AWG 32-28.'}
 - {counts: 2-10, id: 'jst-gh-{n:02}', model: 'JST GH 1.25 mm, {n} circuits', family: JST GH 1.25, category: Wire-to-board, maker: JST, part: 'GHR-{n:02}V-S', view: back, pin_y: 0.7, pitch_mm: 1.25, body_mm: [
-      =1.25*n+1.25, 5.7, 4.15], pin1: left, exit: down, terminals: [{part: SSHL-002T-P0.2, awg: [26, 30]}], mates: 'SM{n:02}B-GHS-TB (side) / BM{n:02}B-GHS-TBT (top)', lock: true, note: Seen from the
+      =1.25*n+1.25, 5.7, 4.15], pin1: left, exit: down, terminals: [{part: SSHL-002T-P0.2, awg: [26, 30], od_mm: [0.76, 1.0]}], mates: 'SM{n:02}B-GHS-TB (side) / BM{n:02}B-GHS-TBT (top)', lock: true, note: Seen from the
       latch side. Locking; AWG 30-26. Does not mate with Molex PicoBlade (also 1.25 mm)., each: {'5,7-9': {from: {part: GHR-06V-S, pins: 6}}}}
 - {counts: 2-10, id: 'jst-zh-{n:02}', model: 'JST ZH 1.5 mm, {n} circuits', family: JST ZH 1.5, category: Wire-to-board, maker: JST, part: 'ZHR-{n}', view: front, pin_y: 0.45, pitch_mm: 1.5, body_mm: [
-      =1.5*n+1.5, 4.8, 3.4], pin1: right, exit: down, terminals: [{part: SZH-002T-P0.5, awg: [26, 28]}, {part: SZH-003T-P0.5, awg: [28, 32]}], mates: 'S{n}B-ZR (side) / B{n}B-ZR (top)', note: Circuit numbers are moulded on
+      =1.5*n+1.5, 4.8, 3.4], pin1: right, exit: down, terminals: [{part: SZH-002T-P0.5, awg: [26, 28], od_mm: [0.8, 1.1]}, {part: SZH-003T-P0.5, awg: [28, 32], od_mm: [0.5, 0.9]}], mates: 'S{n}B-ZR (side) / B{n}B-ZR (top)', note: Circuit numbers are moulded on
       the housing; no latch. AWG 28-26 (SZH-002T) or 32-28 (SZH-003T)., each: {7-9: {from: {part: ZHR-6, pins: 6}}}}
 - {counts: 2-10, id: 'jst-ph-{n:02}', model: 'JST PH 2.0 mm, {n} circuits', family: JST PH 2.0, category: Wire-to-board, maker: JST, part: 'PHR-{n}', view: front, pin_y: 0.45, pitch_mm: 2, body_mm: [
-      =2*n+1.8, 6.85, 4.5], pin1: right, exit: down, terminals: [{part: SPH-002T-P0.5S, awg: [24, 30]}, {part: SPH-004T-P0.5S, awg: [28, 32]}], mates: 'S{n}B-PH-K-S (side) / B{n}B-PH-K-S (top)', note: 'The housing has no circuit-1 mark (the
+      =2*n+1.8, 6.85, 4.5], pin1: right, exit: down, terminals: [{part: SPH-002T-P0.5S, awg: [24, 30], od_mm: [0.8, 1.5]}, {part: SPH-004T-P0.5S, awg: [28, 32], od_mm: [0.5, 0.9]}], mates: 'S{n}B-PH-K-S (side) / B{n}B-PH-K-S (top)', note: 'The housing has no circuit-1 mark (the
       header has). AWG 30-24. Not the Grove connector, which is also 2.0 mm.', each: {7-8: {from: {part: PHR-6, pins: 6}}, 9: {from: {part: PHR-10, pins: 10}}}}
 - {id: qwiic, model: 'Qwiic / STEMMA QT (JST SH, 4 circuits)', family: Qwiic / Grove, category: Wire-to-board, maker: JST, part: SHR-04V-S, from: {part: SHR-05V-S-B, pins: 5}, view: top, pin_y: 0.5,
-    pins: 4, pitch_mm: 1.0, body_mm: [5, 5, 2.8], pin1: right, exit: down, terminals: [{part: SSH-003T-P0.2-H, awg: [28, 32]}], mates: SM04B-SRSS-TB (side) / BM04B-SRSS-TB (top), signals: [GND, 3V3, SDA,
+    pins: 4, pitch_mm: 1.0, body_mm: [5, 5, 2.8], pin1: right, exit: down, terminals: [{part: SSH-003T-P0.2-H, awg: [28, 32], od_mm: [0.4, 0.8]}], mates: SM04B-SRSS-TB (side) / BM04B-SRSS-TB (top), signals: [GND, 3V3, SDA,
       SCL], colors: [BK, RD, BU, YE], note: 'I2C on a 4-way JST SH. Qwiic (SparkFun) is 3.3 V only; STEMMA QT (Adafruit) uses the same pins and colours with 3-5 V on pin 2.'}
 - {id: grove, model: 'Grove, 4 pins, 2.0 mm', family: Qwiic / Grove, category: Wire-to-board, maker: Seeed, draw: housing, pins: 4, pitch_mm: 2.0, body_mm: [8, 8, 5], lock: true, exit: down, mates: 110990030
       (vertical socket) / 110990037 (right angle), signals: [SIG1, SIG2, VCC, GND], colors: [YE, WH, RD, BK], note: 'Seeed publishes no drawing of the cable-end housing: this
       outline is approximate and which end is pin 1 is NOT verified. On a real cable the yellow wire is pin 1. Pins 1-2 are D/D, A/A, RX/TX or SCL/SDA by port type; pin 3 VCC,
       pin 4 GND. Bought as finished cables; does not mate with JST PH.'}
 - {counts: 2-10, id: 'picoblade-{n:02}', model: 'PicoBlade 1.25 mm, {n} circuits', family: PicoBlade 1.25, category: Wire-to-board, maker: Molex, part: '51021-{n:02}00', mates: '53048-{n:02}10 (right angle) / 53047-{n:02}10 (vertical)', view: top, turns: 2, pin_y: 0.42, pitch_mm: 1.25, body_mm: [
-      =1.25*n+1.75, 3.95, 3.2], pin1: left, exit: down, terminals: [{part: 50079-8000, awg: [26, 28], strip_mm: 1.65}, {part: 50058-8000, awg: [28, 32], strip_mm: 1.65}], note: Friction lock. A moulded 1 marks circuit 1. Does not
+      =1.25*n+1.75, 3.95, 3.2], pin1: left, exit: down, terminals: [{part: 50079-8000, awg: [26, 28], od_mm: [0.67, 1.0], strip_mm: 1.65}, {part: 50058-8000, awg: [28, 32], od_mm: [0.67, 1.0], strip_mm: 1.65}], note: Friction lock. A moulded 1 marks circuit 1. Does not
       mate with JST GH (also 1.25 mm)., each: {2: {from: {part: 51021-0400, pins: 4}}, 10: {from: {part: 51021-0900, pins: 9}}}}
 
 # ---- RF coaxial: Würth Elektronik's cable connectors, series by series (research/wurth-rf.yaml). One entry per look:

@@ -28,7 +28,7 @@ import heapq
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import bought, calc, erc, loose, names, progress, quote, revision, rules
+from . import bought, calc, erc, loose, names, progress, quote, revision, rules, terminals
 from .reader import section_keys
 
 FORMAT_VERSION = 2
@@ -328,7 +328,7 @@ class Design:
             elif str(sid) in self.styles:
                 self._issue("error", "duplicate-id", sid, "duplicate style id")
             else:
-                self.styles[str(sid)] = dict(s, _terminals=self._parse_terminals(s, str(sid)),
+                self.styles[str(sid)] = dict(s, _terminals=terminals.parse(self, s, str(sid)),
                                              _pins=self._parse_pin_names(s, str(sid)))
 
         taken: dict = {}
@@ -427,7 +427,7 @@ class Design:
         for level, code, where, message in calc.problems(self):
             self._issue(level, code, where, message)
         self._check_keys(doc, topo)
-        self.risks = rules.check(self) + calc.bend_findings(self) + bought.findings(self)
+        self.risks = rules.check(self) + calc.bend_findings(self) + bought.findings(self) + terminals.findings(self)
         self.confirmations = rules.settle(self, doc.get("confirmations"))
         self.erc = rules.states(self)
         for it in self.risks:
@@ -768,42 +768,6 @@ class Design:
                             "sits %s mm along %s, which is only %s mm long"
                             % (_fmt_len(row["at_mm"]), row["where"], _fmt_len(row["run_mm"])))
 
-    def _parse_terminals(self, style: dict, sid: str) -> list:
-        """A style's terminals as ``[{part, lo, hi, strip_mm, seal, maker}]``. ``lo``..``hi`` is the
-        range of AWG numbers the terminal takes (None for any). The short form, one ``terminal`` for
-        the whole style, is a single entry for any gauge."""
-        raw = style.get("terminals")
-        if raw is None:
-            if style.get("terminal") in (None, ""):
-                return []
-            return [{"part": str(style["terminal"]), "lo": None, "hi": None,
-                     "strip_mm": _num(style.get("strip_mm")), "seal": str(style.get("seal") or ""),
-                     "maker": str(style.get("maker") or "")}]
-        out = []
-        if not isinstance(raw, list):
-            self._issue("error", "bad-terminal", sid, "'terminals' must be a list")
-            return out
-        for i, t in enumerate(raw):
-            where = "%s terminals[%d]" % (sid, i)
-            if not isinstance(t, dict) or t.get("part") in (None, ""):
-                self._issue("error", "bad-terminal", where, "a terminal needs a 'part' number")
-                continue
-            awg = t.get("awg")
-            sizes = awg if isinstance(awg, list) else [] if awg is None else [awg]
-            if len(sizes) > 2 or any(_num(a) is None for a in sizes):
-                self._issue("error", "bad-terminal", where,
-                            "awg must be one size or [from, to] (found %r)" % (awg,))
-                continue
-            if t.get("strip_mm") is not None and _num(t.get("strip_mm")) is None:
-                self._issue("error", "bad-terminal", where,
-                            "strip_mm must be a non-negative number (found %r)" % t.get("strip_mm"))
-                continue
-            out.append({"part": str(t["part"]), "lo": min(sizes) if sizes else None,
-                        "hi": max(sizes) if sizes else None, "strip_mm": _num(t.get("strip_mm")),
-                        "seal": str(t.get("seal") or style.get("seal") or ""),
-                        "maker": str(t.get("maker") or style.get("maker") or "")})
-        return out
-
     def _parse_segments(self, raw: list) -> None:
         seen_ids: set = set()
         for i, s in enumerate(raw, 1):
@@ -1082,19 +1046,7 @@ class Design:
             if n > 2:
                 self._issue("warning", "crowded-pin", key,
                             "%d wires share this pin; more than two rarely fit one terminal" % n)
-        for key, t in self.pin_terminals().items():
-            if t["problem"] == "gauge":
-                size = "AWG %s" % _fmt_len(t["awg"]) if t["awg"] is not None else "%s mm²" % _fmt_len(t["mm2"])
-                self._issue("error", "no-terminal-for-gauge", key, "none of the connector's terminals takes %s (%s)"
-                            % (size, ", ".join(t["offered"])))
-            elif t["problem"] == "unknown":
-                self._issue("warning", "terminal-needs-gauge", key,
-                            "the connector has several terminals, chosen by wire size, and the wire has no awg "
-                            "or mm2 to choose by")
-            elif t["problem"] == "area":
-                self._issue("warning", "double-crimp-area", key,
-                            "%d wires of %s mm2 together exceed what terminal %s takes (%s mm2)"
-                            % (len(t["wires"]), round(t["area"], 3), t["part"], round(t["limit"], 3)))
+        terminals.check(self)
         for sid, n in per_splice.items():
             if n < 2:
                 self._issue("warning", "idle-splice", sid, "splice joins %d wire(s)" % n)
@@ -1481,54 +1433,14 @@ class Design:
         it, chosen for its thickest wire from the terminals its connector's style offers, unless a
         wire names one itself (``from_terminal`` / ``to_terminal``). ``part`` is "" where the style
         offers none or none fits; ``problem`` says why: "gauge" (no terminal takes this size),
-        "unknown" (several to choose from and no awg), "area" (the wires together are too much for
-        the terminal). Pins of pre-built cable assemblies are left out. A shield terminated on a pin
-        is crimped there as a wire is, as ``W1.s``, with no size of its own: its ``terminal``, if it
-        names one, is the one it takes."""
-        per: dict = {}
-        for w, side, ep in self._held():
-            if ep["connector"]:
-                per.setdefault(ep["key"], []).append((w, side))
-        out = {}
-        for key, ends in per.items():
-            cid = key.rsplit(".", 1)[0]
-            style = self.styles.get(str(self.connectors[cid].get("style"))) or {}
-            if self._prebuilt(cid) is not None:
-                continue
-            offered = style.get("_terminals") or []
-            sizes = [float(w["awg"]) for w, _ in ends if _size(w.get("awg")) is not None]
-            awg = min(sizes) if sizes else None          # the thickest wire in the pin, by AWG
-            areas = [wire_area(w) for w, _ in ends]
-            thick = max((a for a in areas if a is not None), default=None)   # by cross-section
-            seal = str(style.get("seal") or "")          # the housing's, whatever terminal goes in with it
-            row = {"part": "", "seal": seal, "strip_mm": None, "maker": "", "problem": "",
-                   "wires": [w["id"] for w, _ in ends], "awg": awg,
-                   "offered": [t["part"] for t in offered]}
-            named = [str(w[side + "_terminal"]) for w, side in ends if w.get(side + "_terminal") not in (None, "")]
-            pick = None
-            if named:
-                pick = next((t for t in offered if t["part"] == named[0]), None) or \
-                    {"part": named[0], "lo": None, "hi": None, "strip_mm": None, "seal": seal, "maker": ""}
-            elif offered:
-                # a terminal for AWG lo..hi takes a wire whose cross-section lies between theirs, so a
-                # wire sized in mm² is matched as well as one sized in AWG
-                fits = [t for t in offered if t["lo"] is None or (thick is not None and
-                        wire_area_mm2(t["hi"]) * 0.999 <= thick <= wire_area_mm2(t["lo"]) * 1.001)]
-                if fits:
-                    pick = fits[0]
-                elif thick is None:
-                    row["problem"] = "unknown"
-                else:
-                    row["problem"] = "gauge"
-                    row["mm2"] = round(thick, 3)
-            if pick:
-                row.update(part=pick["part"], seal=pick["seal"], strip_mm=pick["strip_mm"], maker=pick["maker"])
-                if len(ends) > 1 and pick["lo"] is not None and all(a is not None for a in areas):
-                    row["area"], row["limit"] = sum(areas), wire_area_mm2(pick["lo"])
-                    if row["area"] > row["limit"] * 1.001:
-                        row["problem"] = "area"
-            out[key] = row
-        return out
+        "diameter" (none takes its insulation), "unknown" (several to choose from and no awg), "area" (the
+        wires together are too much for the terminal). Where several take the wire, ``choice`` lists them, the first
+        is taken and a person is asked (``terminals.findings``); ``refuses`` says what speaks against one named by hand:
+        "gauge", "diameter", or "list" (the housing does not list it). ``takes`` is what the terminal is for,
+        ``no_od`` the wires whose insulation diameter is not given. Pins of pre-built cable assemblies are left out. A
+        shield terminated on a pin is crimped there as a wire is, as ``W1.s``, with no size of its own: its
+        ``terminal``, if it names one, is the one it takes."""
+        return terminals.at_pins(self)
 
     def ends(self) -> list:
         """One row per wire end, what to do to it: ``[{wire, end, at, signal, color, awg, terminal,
@@ -1867,7 +1779,7 @@ class Design:
             if cid not in whole:
                 add("connector", said(cid, "model"), 1, maker=said(cid, "maker"), part=said(cid, "part"), ref=cid)
                 for p in plugs.get(cid, []):
-                    add("cavity plug", p["plug"], 1, maker=p["maker"], ref=p["at"])
+                    add("cavity plug", p["plug"], 1, maker=p["maker"], part=p["plug"], ref=p["at"])
             elif cid == whole[cid]["connectors"][0]:       # one assembly with all its ends, where the first of them is
                 finished(whole[cid])
         for a in self.assemblies():
@@ -1875,10 +1787,10 @@ class Design:
                 finished(a)
         for pin, t in self.pin_terminals().items():      # one terminal to a pin, however many wires
             if t["part"]:
-                add("terminal", t["part"], 1, maker=t["maker"], ref=pin)
+                add("terminal", t["part"], 1, maker=t["maker"], part=t["part"], ref=pin)
             if t["seal"]:
                 style = self.styles.get(str(self.connectors[pin.rsplit(".", 1)[0]].get("style"))) or {}
-                add("seal", t["seal"], 1, maker=t["maker"] or style.get("maker") or "", ref=pin)
+                add("seal", t["seal"], 1, maker=t["maker"] or style.get("maker") or "", part=t["seal"], ref=pin)
         for row in self.cut_cables():
             spec = self.cables[row["cable"]]
             name = str(spec.get("type") or "cable %s" % row["cable"])
@@ -1913,8 +1825,8 @@ class Design:
         return [{"find": n, "kind": r["kind"], "item": r["item"], "maker": r["maker"], "part": r["part"],
                  "qty": _fmt_len(r["qty"]), "unit": r["unit"], "note": "; ".join(r["notes"]), "refs": r["refs"],
                  "finished": r["finished"], "length_mm": r["length_mm"], "unknown": r["unknown"],
-                 # of a terminal, seal or plug the item is the number; how a splice is made the format does not say
-                 "missing": [k for k, no in (("part", not r["part"] and r["kind"] not in ("terminal", "seal", "cavity plug", "splice")),
+                 # how a splice is made the format does not say
+                 "missing": [k for k, no in (("part", not r["part"] and r["kind"] != "splice"),
                                              ("length", r["unknown"])) if no]}
                 for n, r in enumerate(rows.values(), 1)]
 

@@ -94,7 +94,7 @@ In this order unless something asks for another:
    loops and parallel runs of lengths that do not fit.
 6. **One of each**: the colour table is kept three times (editor, drawing, cable renderer).
 7. **Housings to check against the maker's drawing**: pin 1 of Grove and the latch side of ARC6. What was not verified of
-   the terminals is in [terminals.md](../tools/connectors/research/terminals.md).
+   the terminals (strip lengths, mostly) is in [terminals.md](../tools/connectors/research/terminals.md).
 
 **The user's to decide:**
 

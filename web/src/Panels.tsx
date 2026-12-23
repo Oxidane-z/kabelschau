@@ -497,7 +497,7 @@ export function Inspector({ doc, sel, multi, report, commit, setSel, say, onAlig
               if (made) { commit(made[0]); setSel({ kind: 'loose', id: made[1] }) }
             }}>Detach from {w[side]}</button>
       })}</div>
-      <p className="muted">The terminal at each end is chosen from the connector model by the wire's gauge. Type a part number to use another.
+      <p className="muted">The terminal at each end is chosen from the connector model by the wire's gauge and its diameter, where that is given below. Type a part number to use another.
         {report?.ends.filter(r => r.wire === w.id && r.strip_mm != null).map(r => ` Strip ${r.strip_mm} mm at ${r.at}.`)}</p>
       <Labels doc={doc} commit={commit} report={report} spots={[{ where: w.id + '.from', add: `Label the ${w.from} end` }, { where: w.id + '.to', add: `Label the ${w.to} end` }]} />
       <h4>Routing</h4>

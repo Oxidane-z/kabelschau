@@ -13,7 +13,9 @@ export type Pos = [number, number]
 
 /** A connector model. `image` is a data URL of a photo or render; `pin_at` says where each pin is on
  *  it, as fractions of the image's width and height, so a pin can be pointed at on the real part. */
-export interface Terminal { part: string; /** one AWG size, or the range [from, to] */ awg?: number | [number, number]; strip_mm?: number; seal?: string; maker?: string }
+export interface Terminal { part: string; /** one AWG size, or the range [from, to] */ awg?: number | [number, number]
+  /** the diameters over the insulation it takes, [from, to] in mm; [0, to] where only the largest is known */ od_mm?: [number, number]
+  strip_mm?: number; seal?: string; maker?: string }
 export interface Style { exit?: Exit;
   id: string; model?: string; pincount?: number
   image?: string; image_size?: [number, number]; pin_at?: Record<string, [number, number]>
@@ -285,7 +287,7 @@ export interface Issue { level: 'error' | 'warning'; code: string; where: string
   endpoints?: { at: string; device: string | null; interface: string | null; ref: string; pin: string; wires: string[] }[]
   /** what each pin or board connector is given as, and by whom: the board (its net, its pin type, whether it
    *  is fitted, what it mates), a wire's signal, or a person's declaration */
-  evidence?: { basis: 'board' | 'signal' | 'fitting' | 'pin' | 'mating' | 'declared' | 'bend' | 'none'; name?: string; net?: string
+  evidence?: { basis: 'board' | 'signal' | 'fitting' | 'pin' | 'mating' | 'declared' | 'bend' | 'terminal' | 'none'; name?: string; net?: string
     role?: string | null; why?: string; at?: string; wire?: string; device?: string | null; ref?: string; pin?: string; file?: string
     version?: string; type?: string; [k: string]: unknown }[]
   /** the net it is on (and every net on its way, where a board carries it on), and for a finding about two

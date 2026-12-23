@@ -1,7 +1,7 @@
 // What a pin table changes in a design. The engine reads the table and says what each row is
 // (src/kabelschau/pintable.py); what it returns as `edits` is all this needs, as plain data.
 import { type Doc, type Wire, addSegment, patchWire, pinConnector } from './doc'
-import type { EngineIssue } from './ImportReport'
+import type { EngineIssue } from './model/operations.generated'
 import { nextId } from './ids'
 
 export type Role = 'connector' | 'pin' | 'signal' | 'color' | 'gauge' | 'to_connector' | 'to'

@@ -36,6 +36,8 @@ before is listed there: **the lists only get shorter**. Never add to them, or ra
 - **One dialog state**: the union in `web/src/session/dialogs.ts`, at most one open. No `useState` for another dialog.
 - **Fingerprints stay.** Files hold confirmations by the fingerprint of a finding (`names.fingerprint`). What goes into one
   does not change: look whether a text does before you reword it. The `code` of a problem is stable too.
+- **The report has one description**, `src/kabelschau/report.schema.json`, and what the engine can be asked one table,
+  `OPERATIONS` in `bridge.py`. After a change there run `python -X utf8 tools/engine_types.py`: it writes the editor's types.
 - **A new Python module goes into `web/src/engine.worker.ts`**, imported and written into Pyodide. Without it the engine
   fails in the browser only. The engine has to run in Python 3.9 and in Pyodide.
 - **What is not known is said to be unknown**: no guessed length, gauge or colour, and nothing done in silence.

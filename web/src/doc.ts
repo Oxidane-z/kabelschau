@@ -2,6 +2,7 @@ import FIELDS from '../../src/kabelschau/fields.json'
 import { type Bounds, type Pose, BEND, LANE, distances, port, resample, route } from './routing'
 import { type SystemGraph, type SystemView, readView } from './system'
 import { type Calculations, type Figures, type Load, dropLoads, pruneLoads } from './calc'
+import type { Build } from './build'
 import { nextId } from './ids'
 import { UNREAD, type Unread, plain, putBack, takeOut } from './unread'
 
@@ -44,6 +45,7 @@ export interface Connector { id: string; label?: string; style?: string; model?:
   [k: string]: unknown }
 export interface TNode { id: string; pos?: Pos; [k: string]: unknown }
 export interface Segment { id: string; between: [string, string]; length_mm?: number | null; covering?: string; /** what the covering is ordered as */ covering_maker?: string; covering_part?: string; /** the bend radius it is installed at */ bend_radius_mm?: number
+  /** how far building it is, one of STATUSES in build.ts or any other word */ status?: string
   /** Where the run is folded over, as a flat cable is: it turns a right angle there and its wires come out in the opposite order. */
   fold?: Pos; [k: string]: unknown }
 export interface Splice { id: string; at: string; label?: string; [k: string]: unknown }
@@ -340,6 +342,7 @@ export interface Report {
   system?: SystemGraph
   /** voltage drop and loss, wire mass, bundle diameters and bend radii (src/kabelschau/calc.py) */
   calculations?: Calculations
+  /** how far building is, by segment and network (src/kabelschau/progress.py) */ build?: Build
 }
 /** `find` numbers the rows as the drawing's balloons do; `refs` lists where the row is used. `missing` is
  *  what is still to be given before it can be ordered; `finished`, a cable bought ready-made. */
@@ -1286,7 +1289,8 @@ export function duplicate(doc: Doc, ids: string[], dx = 40, dy = 40): [Doc, stri
     if (!twin.has(a) || !twin.has(b)) continue
     const sid = nextId(next, 'S')
     const fold = s.fold ? { fold: [s.fold[0] + dx, s.fold[1] + dy] as Pos } : {}
-    next = { ...next, topology: { ...next.topology, segments: [...next.topology.segments, { ...s, ...fold, id: sid, between: [twin.get(a)!, twin.get(b)!] }] } }
+    const { status: _, ...run } = s                       // the copy is another run, and nobody has built it
+    next = { ...next, topology: { ...next.topology, segments: [...next.topology.segments, { ...run, ...fold, id: sid, between: [twin.get(a)!, twin.get(b)!] }] } }
   }
   return [next, [...twin.values()]]
 }

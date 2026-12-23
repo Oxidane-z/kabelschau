@@ -21,6 +21,21 @@ jobs:
       - run: pip install -e ".[dev]"
       - run: pytest
 
+  package:
+    # The package a release would have, installed alone and run away from the repository: the tests run from
+    # src/, and would not notice a file it lacks. Nothing is uploaded.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install build twine
+      - run: python -m build --outdir "$RUNNER_TEMP/dist"
+      - run: twine check --strict "$RUNNER_TEMP"/dist/*
+      - run: pip install "$RUNNER_TEMP"/dist/*.whl
+      - run: cp -r examples "$RUNNER_TEMP" && cd "$RUNNER_TEMP" && kabelschau check examples/picolock-demo/harness.yaml && kabelschau render examples/move-iiia/cables.yaml -o out
+
   wireviz-reference:
     # The WireViz import against WireViz itself, on its examples and tutorial. WireViz is GPL, so
     # it is fetched here and never kept in this repository. See docs/compatibility.md.

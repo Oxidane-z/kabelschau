@@ -44,8 +44,8 @@ export const LABELS: Record<FileFormat | 'null', string> = {
   'altium-text': 'an Altium document saved as text',
   null: 'an unrecognized file',
 }
-/** What the editor opens: designs, cable lists (converted), WireViz files (imported) and boards (read). */
-export const SUPPORTED: FileFormat[] = ['kabelschau-5', 'kabelschau-4', 'kabelschau-3', 'kabelschau-2', 'kabelschau-1', 'wireviz', 'kicad-pcb', 'kicad-netlist', 'altium-pcb']
+/** What the editor opens: designs, cable lists (converted), WireViz files and Altium wiring diagrams (imported) and boards (read). */
+export const SUPPORTED: FileFormat[] = ['kabelschau-5', 'kabelschau-4', 'kabelschau-3', 'kabelschau-2', 'kabelschau-1', 'wireviz', 'kicad-pcb', 'kicad-netlist', 'altium-pcb', 'altium-wiring']
 const NAMES: Record<string, string> = { 'kabelschau-5': 'Kabelschau format 5', 'kabelschau-4': 'Kabelschau format 4', 'kabelschau-3': 'Kabelschau format 3', 'kabelschau-2': 'Kabelschau format 2', 'kabelschau-1': 'Kabelschau format 1', wireviz: 'WireViz' }
 const UNSUPPORTED: Record<string, string> = {
   'kicad-sch': "Recognized as a KiCad schematic. Kabelschau reads a board's netlist: export it from KiCad (File > Export > Netlist, KiCad format), or open the board (.kicad_pcb).",

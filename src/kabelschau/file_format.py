@@ -48,7 +48,7 @@ LABELS = {
     None: "an unrecognized file",
 }
 SUPPORTED = ("kabelschau-5", "kabelschau-4", "kabelschau-3", "kabelschau-2", "kabelschau-1", "wireviz", "kicad-pcb", "kicad-netlist",
-             "altium-pcb")
+             "altium-pcb", "altium-wiring")
 _NAMES = {"kabelschau-5": "Kabelschau format 5", "kabelschau-4": "Kabelschau format 4", "kabelschau-3": "Kabelschau format 3", "kabelschau-2": "Kabelschau format 2",
           "kabelschau-1": "Kabelschau format 1", "wireviz": "WireViz"}
 _UNSUPPORTED = {"kicad-sch": "Recognized as a KiCad schematic. Kabelschau reads a board's netlist: export it from KiCad (File > Export > Netlist, KiCad format), or open the board (.kicad_pcb).",

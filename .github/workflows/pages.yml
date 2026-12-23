@@ -1,27 +1,35 @@
 # Publishes the editor (web/) to GitHub Pages. It is a static site: nothing runs on a server.
 # Turn it on under Settings > Pages > Source: GitHub Actions.
+# It runs when CI has finished on main, or by hand, and publishes the newest commit on main whose CI passed.
 name: Pages
 
 on:
-  push:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
     branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: read
 
+# A run that publishes nothing (CI failed, or ran for a pull request from another repository's main) is in a
+# group of its own, so that it does not stop one that does.
 concurrency:
-  group: pages
+  group: ${{ (github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')) && 'pages' || github.run_id }}
   cancel-in-progress: true
 
 jobs:
   check:
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
     runs-on: ubuntu-latest
     permissions:
       contents: read
       pages: read
+      actions: read
     outputs:
       enabled: ${{ steps.site.outputs.enabled }}
+      commit: ${{ steps.commit.outputs.sha }}
     steps:
       - name: Check Pages publishing source
         id: site
@@ -47,6 +55,27 @@ jobs:
           echo "enabled=false" >> "$GITHUB_OUTPUT"
           echo "::notice::$message"
           echo "$message" >> "$GITHUB_STEP_SUMMARY"
+      - name: Find the newest commit on main whose CI passed
+        # Not always the one this run was started for: where a later commit passed first, an older one must not
+        # replace it. The list may lag behind the run that has just finished.
+        id: commit
+        if: steps.site.outputs.enabled == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FINISHED_NUMBER: ${{ github.event.workflow_run.run_number }}
+          FINISHED_SHA: ${{ github.event.workflow_run.head_sha }}
+        shell: bash
+        run: |
+          passed=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?branch=main&event=push&status=success&per_page=1" \
+            --jq '.workflow_runs[0] // {} | "\(.run_number // 0) \(.head_sha // "")"')
+          read -r number sha <<< "$passed"
+          if (( ${FINISHED_NUMBER:-0} > number )); then sha=$FINISHED_SHA; fi
+          if [[ -z "$sha" ]]; then
+            echo "::error::No commit on main has passed CI."
+            exit 1
+          fi
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "Publishing $sha, the newest commit on main whose CI passed." >> "$GITHUB_STEP_SUMMARY"
 
   build:
     needs: check
@@ -58,6 +87,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ needs.check.outputs.commit }}
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -65,7 +95,6 @@ jobs:
           cache: npm
           cache-dependency-path: web/package-lock.json
       - run: npm ci
-      - run: npm test
       - run: npm run build
       - uses: actions/upload-pages-artifact@v3
         with:

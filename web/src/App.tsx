@@ -14,10 +14,11 @@ import { Review } from './Review'
 import { SolderedEnds } from './SolderedEnds'
 import { mayBeSoldered } from './bought'
 import { type Detection, detectText, isCompound } from './fileFormat'
-import { type EngineIssue, ImportReport, type ImportRow, type WirevizExport, type WirevizImport, WirevizCopy, issueText } from './ImportReport'
+import { type EngineIssue, ImportReport, type ImportRow, type WirevizExport, type WirevizImport, WirevizCopy, altiumRow, issueText } from './ImportReport'
 import { type Board, BoardHarness, type BoardRead } from './BoardHarness'
 import { UpdateFromBoards } from './UpdateFromBoards'
 import { AddBoard } from './AddBoard'
+import { ImportPinTable } from './ImportPinTable'
 import { SystemView } from './SystemView'
 import { ReviewRelease } from './ReviewRelease'
 import { type Difference, type ReleaseInfo, Taken, designOf, infoOf, keep, keptPackage, makeRelease, standing, useReleases } from './releases'
@@ -124,6 +125,7 @@ export function App() {
   const [planning, setPlanning] = useState<Board[] | null>(null)       // boards to plan a harness between
   const [updating, setUpdating] = useState<Board[] | null>(null)       // revised boards to compare with the design
   const [adding, setAdding] = useState<Board[] | null>(null)           // boards to add a connector of to the design
+  const [pinTable, setPinTable] = useState<string | null>(null)        // importing one: the connector it is of, '' for several
   const fixes = useMemo(() => (engine.stale || viewing ? [] : routeFixes(doc, engine.report)), [doc, engine.report, engine.stale, viewing])
   const [busy, setBusy] = useState('')
   // a WireViz copy of the design, written and waiting to be saved
@@ -482,6 +484,7 @@ export function App() {
       if (planning) { if (e.key === 'Escape') setPlanning(null); return }
       if (updating) { if (e.key === 'Escape') setUpdating(null); return }
       if (adding) { if (e.key === 'Escape') setAdding(null); return }
+      if (pinTable != null) { if (e.key === 'Escape') setPinTable(null); return }
       if (releasing) { if (e.key === 'Escape') setReleasing(false); return }
       if (wirevizCopy) { if (e.key === 'Escape') setWirevizCopy(null); return }
       if (checked) { if (e.key === 'Escape') setChecked(null); return }
@@ -564,9 +567,9 @@ export function App() {
 
   /** A WireViz file is read by the engine, with PyYAML as WireViz reads it, into a design and what
    *  was left out or refused. Nothing in the file is fetched or run. */
-  const importWireviz = async (text: string, fileName: string): Promise<Pick<ImportRow, 'doc' | 'wireviz'>> => {
+  const importWireviz = async (text: string, fileName: string): Promise<Pick<ImportRow, 'doc' | 'imported'>> => {
     const result = await engine.task<WirevizImport>('import-wireviz', { text, name: fileName.replace(/\.ya?ml$/i, '') })
-    return { wireviz: result, ...(result.document ? { doc: normalize(result.document) } : {}) }
+    return { imported: result, ...(result.document ? { doc: normalize(result.document) } : {}) }
   }
 
   /** A manufacturing package, or null if these files are not one: a ZIP, or every file of one unpacked. */
@@ -592,8 +595,8 @@ export function App() {
   }
 
   /** Each file is recognised by its content first. One design that can be opened opens at once;
-   *  anything else, and every WireViz file, is listed file by file with what it holds, and nothing
-   *  is opened until that list is confirmed. */
+   *  anything else, and every WireViz file and Altium wiring diagram, is listed file by file with what it
+   *  holds, and nothing is opened until that list is confirmed. */
   const onImport = async (files: File[]) => {
     const rows: ImportRow[] = []
     setBusy('Opening designs…')
@@ -607,9 +610,8 @@ export function App() {
         let row: ImportRow, text = ''
         try {
           const bytes = new Uint8Array(await f.arrayBuffer())
-          if (isCompound(bytes)) {                                    // not text: the engine says which Altium document, and reads a board
-            const { detection, ...board } = await engine.task<BoardRead & { detection: Detection }>('kicad', { action: 'read', name: f.name }, bytes)
-            rows.push({ name: f.name, detection, ...(detection.status === 'supported' ? { board } : {}) })
+          if (isCompound(bytes)) {                                    // not text: the engine says which Altium document, and reads it
+            rows.push(altiumRow(f.name, await engine.task('kicad', { action: 'read', name: f.name }, bytes)))
             continue
           }
           text = new TextDecoder().decode(bytes)
@@ -629,7 +631,7 @@ export function App() {
         rows.push(row)
       }
     } finally { setBusy('') }
-    if (rows.length === 1 && rows[0].doc && rows[0].detection.format !== 'wireviz') openDocs([rows[0].doc])
+    if (rows.length === 1 && rows[0].doc && !rows[0].imported) openDocs([rows[0].doc])
     else if (rows.length) setImported(rows)
   }
 
@@ -877,6 +879,7 @@ export function App() {
         <Menu label="File" icon="file" title="New, open, save" items={[
           { label: 'New harness', run: newHarness },
           { label: 'Open…', keys: 'Ctrl+O', run: () => file.current?.click() },
+          ...(doc.connectors.length && !viewing ? [{ label: 'Import a pin table (CSV)…', run: () => setPinTable(sel?.kind === 'connector' ? sel.id : sel?.kind === 'pin' ? pinConnector(sel.id) ?? '' : '') }] : []),
           { label: 'Save as YAML', keys: 'Ctrl+S', run: save },
           { label: `Save all ${store.all.length} harnesses (ZIP)`, run: saveAll },
           { label: 'Save a WireViz copy…', run: () => void exportWireviz() },
@@ -912,7 +915,7 @@ export function App() {
           { label: 'Labels to print (CSV)', run: () => exportTable(TABLES.labels) },
           { label: 'Continuity test table (CSV)', run: () => exportTable(TABLES.test_table) },
         ]} />
-        <input ref={file} type="file" accept=".yaml,.yml,.zip,.kicad_pcb,.kicad_sch,.net,.PcbDoc,.SchDoc" multiple hidden
+        <input ref={file} type="file" accept=".yaml,.yml,.zip,.kicad_pcb,.kicad_sch,.net,.PcbDoc,.SchDoc,.WirDoc" multiple hidden
                onChange={e => { void onImport([...(e.target.files ?? [])]); e.target.value = '' }} />
       </header>
 
@@ -1058,6 +1061,11 @@ export function App() {
           const added = store.commitAt(from, next)
           say(added ? note : 'Not added: the harness changed while the board was being added. Add it again.')
           if (added) requestAnimationFrame(() => fit(next, false))      // the new connector in view, with the rest
+        }} />}
+      {pinTable != null && <ImportPinTable doc={doc} connector={pinTable} task={engine.task} ticket={store.ticket} close={() => setPinTable(null)}
+        apply={(from, next, note) => {
+          setPinTable(null)
+          say(store.commitAt(from, next) ? note : 'Not imported: the harness changed while the table was being read. Import it again.')
         }} />}
       {updating && <UpdateFromBoards boards={updating} doc={doc} library={housingLibrary} task={engine.task} ticket={store.ticket}
         close={() => setUpdating(null)} apply={(from, next, note) => {

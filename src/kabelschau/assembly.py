@@ -4,6 +4,7 @@ from __future__ import annotations
 from uuid import uuid4
 
 from .design import Design, format_version
+from .progress import count
 
 
 def split_networks(doc: dict) -> list[dict]:
@@ -185,7 +186,7 @@ def summarize(docs: list[dict]) -> dict:
         rows[name] = dict(network=name, name=d.name, connectors=len(d.connectors),
                           segments=len(d.segments), wires=len(cuts),
                           known_mm=round(sum(mm or 0 for mm in made), 4),
-                          unknown=sum(mm is None for mm in made), cuts=cuts, prebuilt_wires=inside,
+                          unknown=sum(mm is None for mm in made), cuts=cuts, prebuilt_wires=inside, build=count(d.segments),
                           release={k: release[k] for k in ("formal", "summary", "message")})
     networks = [rows[n] for n in sorted(rows)]
     return dict(name=meta["name"], networks=networks, missing=sorted(expected - rows.keys()),

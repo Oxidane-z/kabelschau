@@ -19,6 +19,7 @@ import { confirmFinding, confirmable, withdraw } from './release'
 import { COVERED, FINISHES, detachEnd, endSel, looseEnd, looseWords, terminalCell } from './loose'
 import { CableFigures, CalculationsTab, WireFigures } from './Calculations'
 import { BomTable, CablePart, CoveringPart, FinishedCables, WirePart } from './Buying'
+import { BuildField, BuildTab } from './BuildStatus'
 
 /** The labels on a segment, or on the two ends of a wire: their text, place and kind. */
 function Labels({ doc, commit, report, spots }: { doc: Doc; commit: (d: Change) => void; report: Report | null; spots: { where: string; add: string }[] }) {
@@ -392,6 +393,7 @@ export function Inspector({ doc, sel, multi, report, commit, setSel, say, onAlig
         <Field label="Bend radius (mm)" type="number" value={s.bend_radius_mm} placeholder="not given"
                onCommit={v => commit(d => patchSegment(d, s.id, { bend_radius_mm: num(v) }))} />
         <p className="muted">The radius it is installed at, checked against the least its wires allow.</p>
+        <BuildField doc={doc} s={s} commit={commit} />
         <h4>Fold</h4>
         {s.fold
           ? <button onClick={() => commit(setFold(doc, s.id, null))}>Remove the fold</button>
@@ -581,7 +583,7 @@ export function Bottom({ doc, report, setSel, engine, stale, commit, focus = nul
   /** light these wires in the harness, as the System view's Show in harness does: the path of a finding */
   light?: (label: string, key: string, wires: string[], mates?: string[]) => void
 }) {
-  const [tab, setTab] = useState<'issues' | 'cut' | 'ends' | 'labels' | 'bom' | 'nets' | 'calc' | 'mfg'>('issues')
+  const [tab, setTab] = useState<'issues' | 'cut' | 'ends' | 'labels' | 'bom' | 'nets' | 'calc' | 'build' | 'mfg'>('issues')
   const [open, setOpen] = useState(false)
   useEffect(() => { if (show) { setTab('mfg'); setOpen(true) } }, [show])
   const [confirming, setConfirming] = useState('')         // the fingerprint of the finding being confirmed
@@ -686,6 +688,8 @@ export function Bottom({ doc, report, setSel, engine, stale, commit, focus = nul
     body = <Manufacturing report={report} focus={focus} setSel={setSel} clear={clearFocus} />
   } else if (tab === 'calc') {
     body = <CalculationsTab doc={doc} report={report} commit={commit} setSel={setSel} />
+  } else if (tab === 'build') {
+    body = <BuildTab doc={doc} build={report.build} commit={commit} setSel={setSel} />
   } else if (tab === 'bom') {
     body = <BomTable doc={doc} report={report} commit={commit} stale={stale} />
   } else {
@@ -713,6 +717,7 @@ export function Bottom({ doc, report, setSel, engine, stale, commit, focus = nul
         <button className={open && tab === 'bom' ? 'on' : ''} onClick={() => pick('bom')}><Icon name="parts" size={15}/>BOM{report && <b>{report.bom.length}</b>}</button>
         <button className={open && tab === 'nets' ? 'on' : ''} onClick={() => pick('nets')}><Icon name="nets" size={15}/>Nets{report && <b>{report.nets.length}</b>}</button>
         <button className={open && tab === 'calc' ? 'on' : ''} onClick={() => pick('calc')}><Icon name="calc" size={15}/>Calculations{report?.calculations && report.calculations.loads.length > 0 && <b>{report.calculations.loads.length}</b>}</button>
+        <button className={open && tab === 'build' ? 'on' : ''} onClick={() => pick('build')}><Icon name="table" size={15}/>Build</button>
         <button className={open && tab === 'mfg' ? 'on' : ''} onClick={() => pick('mfg')}><Icon name="table" size={15}/>Manufacturing{focus && <b>{focus.wires.length}</b>}</button>
         <span className={`engine ${engine.error ? 'failed' : engine.state}`} role="status">
           {engine.state === 'loading' ? 'Starting…' : engine.error || engine.state === 'failed' ? 'Engine unavailable' : stale ? 'Checking…' : errors ? 'Check errors' : 'Checked'}

@@ -15,7 +15,7 @@ recognises a KiCad or an Altium schematic, saying what to open instead. Why desi
 | **Editable** | Everything read becomes an ordinary design: edit it like any other |
 | **Writable** | All of the above, from any design (File > Save a WireViz copy). What a WireViz file cannot say is listed first; see below |
 | **Kept only in Kabelschau** | Branch points and shared runs, splices (written as one-pin connectors), terminals, seals and mating parts, coverings, printed labels, allowance, a wire's extra length, positions and pictures |
-| **Refused on reading** | Named pins, mating arrows, loops, open ends, split wires, cables back to their own connector, cables with more than two ends |
+| **Refused on reading** | Loops, split wires, a mating arrow at the start or end of a connection, a pin name with a dot or a space, cables back to their own connector, cables with more than two ends |
 
 | KiCad | |
 | --- | --- |

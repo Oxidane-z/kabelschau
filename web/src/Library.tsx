@@ -6,6 +6,7 @@ import { TypedInput } from './Field'
 import { Icon } from './Icons'
 import { PinNames } from './PinNames'
 import { namesOf, styleCount } from './pins'
+import { Dialog } from './session/Dialog'
 import {
   EMPTY_QUERY, FamilyBrowser, FinderBar, FinderEmpty, type FinderQuery, FinderRow, FinderSection,
   differs, finderKeys, isActive, matches, modelItem,
@@ -192,8 +193,7 @@ export function Library({ doc, commit, onClose, say, mine, setMine }: {
   const count = design.length + own.length + found
 
   return (
-    <div className="modal-back" onPointerDown={e => { if (e.target === e.currentTarget) onClose() }}>
-      <div className="modal" role="dialog" aria-label="Connector library">
+    <Dialog name="Connector library" close={onClose}>
         <header>
           <h3>Connector library</h3>
           <button onClick={onClose}>Done</button>
@@ -312,7 +312,6 @@ export function Library({ doc, commit, onClose, say, mine, setMine }: {
             </section>
           )}
         </div>
-      </div>
-    </div>
+    </Dialog>
   )
 }

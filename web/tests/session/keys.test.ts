@@ -22,12 +22,13 @@ describe('a press', () => {
     expect([press('F', {}, shift), press('V', {}, shift), press('z', {}, { ...mod, ...shift })]).toEqual([['view.fit', { group: true }], ['view.tool', { tool: 'select' }], ['project.redo', {}]])
   })
   it('of the browser stays the browser’s, with Ctrl and with the Cmd of a Mac', () => {
-    for (const k of ['r', 'f', 'l', 'i', 'Delete', 'Escape', 'q']) expect([k, press(k, J1, mod)]).toEqual([k, null])
+    for (const k of ['r', 'l', 'i', 'Delete', 'Escape', 'q']) expect([k, press(k, J1, mod)]).toEqual([k, null])
     expect(press('z', {}, { metaKey: true })).toEqual(['project.undo', {}])
   })
-  it('in a field is text, but for saving and opening', () => {
+  it('in a field is text, but for saving, opening and the search', () => {
     const meant = KEYS.filter(k => { const [key, ...m] = k.on[0].split('+').reverse(); return press(key, J1, { ...field, ctrlKey: m.includes('mod'), shiftKey: m.includes('shift') }) })
-    expect(meant.map(k => k.does)).toEqual(['file.write-yaml', 'project.open'])
+    expect(meant.map(k => k.does)).toEqual(['file.write-yaml', 'project.open', 'view.dialog'])
+    expect(press('f', {}, { ...field, ...mod })).toEqual(['view.dialog', { dialog: 'search' }])
   })
   it('in the System view changes nothing on the canvas', () => {
     const left = new Set(KEYS.filter(k => k.system).map(k => k.does))
@@ -41,6 +42,13 @@ describe('a press', () => {
   it('is nothing under a dialog, but for Escape, also from a field of it', () => {
     for (const k of KEYS) { const [key, ...m] = k.on[0].split('+').reverse(); if (key !== 'escape') expect([k.on[0], press(key, { ...J1, dialog: true }, { ctrlKey: m.includes('mod'), shiftKey: m.includes('shift') })]).toEqual([k.on[0], null]) }
     expect(press('Escape', { dialog: true }, field)).toEqual(['view.back', {}])
+  })
+  it('under the help card, which covers nothing, opens another dialog in its place, and else is nothing too', () => {
+    const at = { ...J1, dialog: true, help: true }
+    expect([press('f', at, mod), press('?', at, shift), press('Escape', at)]).toEqual([['view.dialog', { dialog: 'search' }], ['view.dialog', { dialog: 'help' }], ['view.back', {}]])
+    expect(['f', 'r', 'Delete', '/', 'v'].map(k => press(k, at))).toEqual([null, null, null, null, null])
+  })
+  it('Escape in a field is the field\'s, where no dialog is open', () => {
     expect(press('Escape', {}, field)).toBeNull()
   })
 })
@@ -70,7 +78,8 @@ describe('the table', () => {
   it('is written as it is on the keyboard', () => {
     expect(['mod+shift+z', 'mod+=', 'mod+-', 'mod+0', 'escape', 'r', '?', 'delete'].map(written)).toEqual(['Ctrl+Shift+Z', 'Ctrl +', 'Ctrl −', 'Ctrl+0', 'Esc', 'R', '?', 'Del'])
     expect([keyFor('connector.rotate', { back: true }), keyFor('project.undo'), keyFor('view.show', { what: 'true-length' })]).toEqual(['Shift+R', 'Ctrl+Z', ''])
-    expect(HELP.map(([how]) => by(how)).slice(-4)).toEqual(['Del', 'Ctrl+Z / Ctrl+Shift+Z', 'Ctrl+S · Ctrl+O', 'C · L · T · ?'])
+    expect(HELP.map(([how]) => by(how)).slice(-7)).toEqual(['Del', 'Ctrl+Z / Ctrl+Shift+Z', 'Ctrl+S · Ctrl+O', 'C · L · T · ?',
+      'Tab to the canvas, then ↓ ↑ → ←', 'Enter · Esc', 'S · Shift+S · Shift+F10'])
   })
   it('finds what is pressed', () => expect(keyOf({ key: '+', ctrlKey: true, shiftKey: true })?.does).toBe('view.zoom'))
 })

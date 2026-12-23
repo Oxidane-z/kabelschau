@@ -60,7 +60,7 @@ for each wave, and each is merged with the user's yes. The layers and the rules 
   to go to something, problems that name their cause and what would fix them, one specification of the report, and how
   long a check takes in the browser. With them the board wizard asks for gauge and colour, the System view is less
   crowded, and labels are no longer cut without a sign.
-- **Wave 2: what a person sees.** A first page that starts from boards, gauge and colour for many wires at once, problems
+- **Wave 2: what a person sees** (done, 2026-12-23). A first page that starts from boards, gauge and colour for many wires at once, problems
   grouped by cause that lead to the field, a search for connectors, wires and nets, fewer tabs, narrow windows, plain
   words, keyboard and screen reader, and the Python modules without import cycles.
 - **Wave 3: keep it so.** Every action of the interface goes through a command, and the whole is tried as a new user and
@@ -145,7 +145,7 @@ matching nets with a language model.
 - **Wires between nets of different names are proposed by fixed rules only.** Each says that the names differ and which
   rule it is, and one switch takes them out. What fits in more than one way is listed and none is chosen. A supply is
   never matched with a ground, another voltage, or a supply whose name gives no voltage.
-- **One connectivity graph** (`system.py`) for the checks, the System view and the tests. The System view keeps only where
+- **One connectivity graph** (`graph.py`) for the checks, the System view and the tests. The System view keeps only where
   it draws its boxes.
 - **Release is a record, not a signature.** The reviewer is a typed name, and a checksum shows that a file changed, not
   who changed it.

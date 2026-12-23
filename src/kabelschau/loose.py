@@ -14,6 +14,9 @@ A loose end takes no terminal, seal or housing. A continuity tester reaches it b
 """
 from __future__ import annotations
 
+from .problems import need
+from .values import _fmt_len, _num
+
 FINISHES = ("cut", "stripped", "tinned", "soldered", "insulated")
 COVERED = ("cut", "insulated")          # no conductor is bared: it has no strip length, and nothing to touch
 NOT_GIVEN = "not given"
@@ -22,8 +25,6 @@ NOT_GIVEN = "not given"
 def parse(design, raw: list, taken: dict) -> dict:
     """``{id: loose end}`` of the section, as the design records it. What is wrong with one is an
     issue; the field at fault is then not given, so that the wire on it is still followed."""
-    from .design import _num
-    from .problems import need
     out = {}
     for it in raw:
         lid = design._claim_id(it, "loose_ends", taken)
@@ -72,7 +73,6 @@ def cells(end) -> dict:
 
 def probe(end: dict) -> str:
     """How a tester reaches a loose end: by hand, with what is known of the conductor there."""
-    from .design import _fmt_len
     known = [end["finish"] or "finish not given"]
     if end["finish"] in COVERED:
         known.append("no bare conductor to touch")

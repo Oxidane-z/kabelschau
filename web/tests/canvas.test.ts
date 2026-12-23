@@ -68,8 +68,8 @@ const conn = (id: string) => `g.conn[data-node="${id}"]`, pin = (key: string) =>
 describe('what is drawn again', () => {
   /** A design that counts how often the colour of a wire is asked for: once at least for each wire drawn. */
   const counted = () => {
-    const doc = demo(), count = { wires: 0 }
-    const wires = doc.wires.map(({ color, ...w }) => Object.defineProperty(w, 'color', { enumerable: true, get: () => { count.wires++; return color } }) as D.Wire)
+    const doc = demo(), count = { wires: 0, of: new Set<string>() }
+    const wires = doc.wires.map(({ color, ...w }) => Object.defineProperty(w, 'color', { enumerable: true, get: () => { count.wires++; count.of.add(w.id); return color } }) as D.Wire)
     return { doc: { ...doc, wires }, count }
   }
   it('no wire on a pan, a zoom step or a pointer move', () => {
@@ -83,6 +83,39 @@ describe('what is drawn again', () => {
     s.send('pointerup', null, 5, 5)
     s.send('pointerdown', pin(D.pinKey(doc, doc.wires[0].from)), 100, 100)
     nothing('a wire pulled out of a pin', () => { s.send('pointermove', null, 160, 160); s.send('pointermove', null, 200, 220) })
+  })
+  it('and by a step of the keyboard only the one wire it comes to, a second time on top', () => {
+    const { doc, count } = counted(), s = open(doc), canvas = s.el.querySelector('svg.canvas') as FakeElement
+    const drawn = () => canvas.childNodes.filter((g: FakeElement) => g.getAttribute?.('aria-hidden')).map((g: FakeElement) => g.html).join(), before = drawn()
+    expect(canvas.childNodes.filter((g: FakeElement) => g.getAttribute?.('aria-hidden'))).toHaveLength(2)
+    const step = (key: string) => { count.of.clear(); s.send('keydown', null, 0, 0, { key }); return [...count.of] }
+    s.send('focusin', null); canvas.focus()
+    expect(s.el.querySelectorAll('.ring')).toHaveLength(1)
+    expect(doc.connectors.flatMap(() => step('ArrowDown'))).toEqual([])
+    const at = () => s.el.querySelector('.ring').getAttribute('aria-label') as string
+    step('Home'); step('ArrowRight')
+    let wires = 0
+    for (let i = 0; i < 12; i++) { const read = step('ArrowDown'), id = /^Wire (\w+)/.exec(at())?.[1]; expect(read).toEqual(id ? [id] : []); if (id) wires++ }
+    expect(wires).toBeGreaterThan(1)
+    expect(s.el.querySelectorAll('.ring')).toHaveLength(1)
+    expect(drawn()).toBe(before)
+  })
+  it('and leaves what is written readable: the lengths and pins are over the ring, a name is in it or beside it', () => {
+    const was = demo(), doc = { ...was, connectors: was.connectors.map((c, i) => (i ? c : { ...c, exit: 'up' as const })) }       // one with its name to the left
+    const s = open(doc), canvas = s.el.querySelector('svg.canvas') as FakeElement
+    s.send('focusin', null); canvas.focus()
+    const all = s.el.querySelectorAll('.wires, .ring, .seg-label, .pin-dot').map(e => /\b(wires|ring|seg-label|pin-dot)\b/.exec(e.getAttribute('class')!)![1])
+    expect(all.filter((c, i) => c !== all[i - 1])).toEqual(['wires', 'ring', 'seg-label', 'pin-dot'])
+    const seen = new Set<boolean>()
+    for (const c of doc.connectors) {
+      s.send('keydown', null, 0, 0, { key: 'Home' })
+      for (let i = 0; i < 20 && !s.el.querySelector('.ring').getAttribute('aria-label')!.startsWith(`Connector ${c.id},`); i++) s.send('keydown', null, 0, 0, { key: 'ArrowDown' })
+      const [x, y] = /^M(\S+),(\S+) h/.exec(s.el.querySelector('.ring-line').getAttribute('d')!)!.slice(1).map(Number)
+      const tag = s.el.querySelector(`${conn(c.id)} .conn-tag`), above = tag.getAttribute('text-anchor') === 'middle'
+      seen.add(above)
+      expect(above ? Number(tag.getAttribute('y')) - 13 - y : x - Number(tag.getAttribute('x')), c.id).toBeGreaterThan(5)
+    }
+    expect(seen.size).toBe(2)
   })
   it('and each of them when one is picked', () => {
     const { doc, count } = counted(), s = open(doc)

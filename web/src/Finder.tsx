@@ -158,13 +158,15 @@ export function modelItem(scope: string, s: ModelLike,
 const scopeOf = (el: Element) => el.closest('[data-fd-scope]')
 
 /** Arrow keys for a list of finder rows (put it on the element that scrolls): up and down walk the
- *  rows, Home and End jump, right opens a family and left closes it or goes back to its heading. */
+ *  rows, Home and End jump, right opens a family and left closes it or goes back to its heading. One
+ *  that leads nowhere is the list's all the same: it would move what is selected on the canvas. */
 export function finderKeys(e: KeyboardEvent<HTMLElement>) {
   const at = e.target as HTMLElement
   if (!at.matches?.('[data-fd-row]') || e.altKey || e.ctrlKey || e.metaKey) return
   const rows = [...e.currentTarget.querySelectorAll<HTMLElement>('[data-fd-row]')]
   const i = rows.indexOf(at)
-  const go = (el: HTMLElement | null | undefined) => { if (el) { e.preventDefault(); el.focus() } }
+  const go = (el: HTMLElement | null | undefined) => el?.focus()
+  if (/^(Arrow(Down|Up|Left|Right)|Home|End)$/.test(e.key)) e.preventDefault(); else return
   const head = at.hasAttribute('data-fd-head'), open = at.getAttribute('aria-expanded') === 'true'
   switch (e.key) {
     case 'ArrowDown': return go(rows[i + 1])
@@ -172,10 +174,10 @@ export function finderKeys(e: KeyboardEvent<HTMLElement>) {
     case 'Home': return go(rows[0])
     case 'End': return go(rows[rows.length - 1])
     case 'ArrowRight':
-      if (head && !open) { e.preventDefault(); at.click() }
+      if (head && !open) at.click()
       return
     case 'ArrowLeft':
-      if (head) { if (open) { e.preventDefault(); at.click() } return }
+      if (head) { if (open) at.click(); return }
       return go(at.closest('.fd-fam')?.querySelector<HTMLElement>('[data-fd-head]'))
   }
 }

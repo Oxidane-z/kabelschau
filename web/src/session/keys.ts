@@ -44,6 +44,7 @@ export const KEYS: Key[] = [
   { on: ['v'], does: 'view.tool', args: { tool: 'select' } },
   { on: ['h'], does: 'view.tool', args: { tool: 'hand' } },
   { on: ['space'], does: 'view.hold-hand', prevents: true },
+  { on: ['mod+f'], does: 'view.dialog', args: { dialog: 'search' }, prevents: true, typing: true, system: true },      // pressed again in it, the browser has it (Search.tsx)
   { on: ['/'], does: 'view.find-part', prevents: true },
   { on: ['i'], does: 'view.show', args: { what: 'inspector' } },
   { on: ['c'], does: 'view.show', args: { what: 'parts' } },
@@ -63,7 +64,7 @@ export const keyOf = (e: Press): Key | undefined => pressed(e).map(on => KEYS.fi
 
 /** What is open and selected, as far as a key depends on it. */
 export interface At {
-  busy: boolean; dialog: boolean; system: boolean; trueLength: boolean; menu: boolean; lit: boolean
+  busy: boolean; dialog: boolean; /** the dialog is the help card, which covers nothing */ help?: boolean; system: boolean; trueLength: boolean; menu: boolean; lit: boolean
   /** the one connector that is selected */ connector?: string
   /** the connectors and nodes that are */ items: string[]
   /** anything is */ selection: boolean
@@ -74,8 +75,9 @@ const FIELDS = ['INPUT', 'SELECT', 'TEXTAREA']
 export function meant(e: Press & { defaultPrevented?: boolean; target?: unknown }, at: At): { key: Key; args: object } | null {
   const key = keyOf(e)
   if (!key || e.defaultPrevented || at.busy) return null
-  // a dialog has the keyboard to itself: only Escape is the page's, also from a field with something typed in it
-  if (at.dialog) return key.does === 'view.back' ? { key, args: {} } : null
+  // a dialog has the keyboard to itself: only Escape is the page's, also from a field with something typed in it.
+  // What the help card says opens another in its place does so from there too
+  if (at.dialog && !(at.help && key.does === 'view.dialog')) return key.does === 'view.back' ? { key, args: {} } : null
   if (!key.typing && FIELDS.includes((e.target as { tagName?: string } | null)?.tagName ?? '')) return null
   if ((at.system && !key.system) || (at.trueLength && key.scaled === false)) return null
   if (key.of === 'connector') return at.connector === undefined ? null : { key, args: { id: at.connector, ...key.args } }
@@ -109,10 +111,11 @@ export const HELP: [by: (string | { keys: string[]; as?: string })[], does: stri
   [['Drag a part from the left'], 'place a connector or branch node'],
   [['Drag the ⊕ on a connector or node'], 'run a harness segment; let go on empty canvas for a new branch node'],
   [['Drag pin to pin'], 'add a wire and join two loose parts'],
+  [[{ keys: ['mod+f'] }], 'find a connector, wire, cable, signal or net; twice for the browser’s own search'],
   [[{ keys: ['/'] }], 'search all connector families'],
   [[{ keys: ['i'] }], 'show or hide the inspector'],
   [['Double-click a segment'], 'type its length'],
-  [['Drag on empty canvas', 'Shift+click'], 'select several'],
+  [['Drag on empty canvas', 'Ctrl or Shift+click'], 'select several parts or wires, also in the wire tables'],
   [[{ keys: ['space'], as: 'Space+drag' }, 'middle button', { keys: ['h'] }], 'pan'],
   [[{ keys: ['v'] }], 'select and move'],
   [['Wheel', { keys: ['mod+=', 'mod+-'], as: 'Ctrl +/−' }, { keys: ['mod+0'] }, { keys: ['f'] }], 'zoom, 100 %, show everything'],
@@ -126,5 +129,9 @@ export const HELP: [by: (string | { keys: string[]; as?: string })[], does: stri
   [[{ keys: ['mod+z', 'mod+shift+z'] }], 'undo / redo'],
   [[{ keys: ['mod+s'] }, { keys: ['mod+o'] }], 'save · open'],
   [[{ keys: ['c'] }, { keys: ['l'] }, { keys: ['t'] }, { keys: ['?'] }], 'parts · harnesses · pin tables · this list'],
+  // on the canvas by keyboard alone (canvas/Keyboard.ts)
+  [['Tab to the canvas, then ↓ ↑ → ←'], 'go from thing to thing while nothing is selected; with Ctrl always'],
+  [['Enter', 'Esc'], 'open it in the inspector · come back'],
+  [['S', 'Shift+S', 'Shift+F10'], 'select it · take it together with others · its menu'],
 ]
 export const by = (how: typeof HELP[number][0]): string => how.map(x => (typeof x === 'string' ? x : x.as ?? x.keys.map(written).join(' / '))).join(' · ')

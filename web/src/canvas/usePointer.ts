@@ -5,9 +5,12 @@ import {
 } from '../doc'
 import { endSel, joinEnd, looseEnd, looseWire, placeOf } from '../loose'
 import { type Bounds, distances } from '../routing'
+import { adds, countOf, toggled, togetherOf } from '../session/selection'
+import { framed } from './frame'
 import { polyD } from './lines'
 import { endPoint, looseAt, splicePos } from './places'
 import type { CanvasProps, Drag, Target } from './types'
+import type { WirePath } from './wireLines'
 
 /** What a pointer event landed on, read from the data-* attributes the canvas writes. */
 function hit(el: Element | null): Target {
@@ -23,18 +26,20 @@ function hit(el: Element | null): Target {
   return { kind: 'seg', id: d.seg! }
 }
 
-type Uses = Pick<CanvasProps, 'unscaled' | 'doc' | 'report' | 'sel' | 'setSel' | 'multi' | 'setMulti' | 'tool' | 'panKey' | 'onMenu' | 'onOpen' | 'view' | 'setView' | 'commit' | 'live' | 'checkpoint' | 'say'> & {
+type Uses = Pick<CanvasProps, 'unscaled' | 'doc' | 'report' | 'sel' | 'setSel' | 'multi' | 'wires' | 'setMulti' | 'tool' | 'panKey' | 'onMenu' | 'onOpen' | 'view' | 'setView' | 'commit' | 'live' | 'checkpoint' | 'say'> & {
   svg: RefObject<SVGSVGElement | null>
   bodies: readonly Bounds[]
   curves: Map<string, Pos[] | null>
+  wirePaths: readonly WirePath[]
 }
 
 /** The drag going on, what it would join, and the listeners for the canvas. While `preview` is on the
  *  page, a drag draws there only what it moves, and the design is changed once, when it is let go. */
-export function usePointer({ svg, bodies, curves, unscaled, doc, report, sel, setSel, multi, setMulti, tool, panKey, onMenu, onOpen, view, setView, commit, live, checkpoint, say }: Uses) {
+export function usePointer({ svg, bodies, curves, wirePaths, unscaled, doc, report, sel, setSel, multi, wires = [], setMulti, tool, panKey, onMenu, onOpen, view, setView, commit, live, checkpoint, say }: Uses) {
   const [drag, setDrag] = useState<Drag | null>(null)
   const preview = useRef<SVGPathElement>(null)
   const pending = useRef<Doc | null>(null)
+  const together = togetherOf(sel, { ids: multi, wires }), some = countOf(together) > 0
 
   const world = (e: { clientX: number; clientY: number }): Pos => {
     const r = svg.current!.getBoundingClientRect()
@@ -61,20 +66,21 @@ export function usePointer({ svg, bodies, curves, unscaled, doc, report, sel, se
     } else if (e.button !== 0) {
       return
     } else if (!h) {
-      setDrag({ type: 'marquee', start: p, at: p, add: e.shiftKey })
+      setDrag({ type: 'marquee', start: p, at: p, add: adds(e) })
     } else if (h.kind === 'handle') {
       setDrag({ type: 'segment', from: h.id, start: center(doc, h.id) ?? p, at: p })
     } else if (h.kind === 'pin' || h.kind === 'splice') {
       setDrag({ type: 'wire', from: h.id, start: endPoint(doc, h.id) ?? p, at: p, moved: false })
+    } else if (adds(e) && (h.kind === 'wire' || h.kind === 'node')) {
+      const next = toggled(together, h.kind === 'wire' ? 'wire' : 'placed', h.id)
+      setMulti(next.ids, next.wires)
+    } else if (adds(e) && some) {
+      return                                              // a run or a loose end, hit beside the wire that was meant: what is picked stays
     } else if (h.kind === 'seg') {
       setSel({ kind: 'segment', id: h.id })
     } else if (h.kind === 'wire') {
       setSel({ kind: 'wire', id: h.id })
-    } else if (e.shiftKey) {                             // add to, or take out of, the group
-      const cur = multi.length ? multi : sel && (sel.kind === 'connector' || sel.kind === 'node') ? [sel.id] : []
-      const next = cur.includes(h.id) ? cur.filter(i => i !== h.id) : [...cur, h.id]
-      setMulti(next)
-    } else if (multi.length > 1 && multi.includes(h.id)) {
+    } else if (multi.length + wires.length > 1 && multi.includes(h.id)) {
       setDrag({ type: 'group', ids: multi, base: doc, start: p, moved: false })
     } else {
       // a loose end is moved with the branch point or connector it hangs at
@@ -193,15 +199,6 @@ export function usePointer({ svg, bodies, curves, unscaled, doc, report, sel, se
     }
   }
 
-  /** The connectors and branch nodes whose middle lies inside a rectangle. */
-  const inside = (a: Pos, b: Pos): string[] => {
-    const x0 = Math.min(a[0], b[0]), x1 = Math.max(a[0], b[0]), y0 = Math.min(a[1], b[1]), y1 = Math.max(a[1], b[1])
-    return [...doc.connectors, ...doc.topology.nodes].map(x => x.id).filter(id => {
-      const c = center(doc, id)
-      return !!c && c[0] >= x0 && c[0] <= x1 && c[1] >= y0 && c[1] <= y1
-    })
-  }
-
   /** What a wire or a run being dragged would join. */
   const over = drag?.type === 'segment' || drag?.type === 'wire' ? drag.over : undefined
 
@@ -218,11 +215,10 @@ export function usePointer({ svg, bodies, curves, unscaled, doc, report, sel, se
     if (d.type === 'pan') {
       if (!d.moved && tool !== 'hand' && !panKey) setSel(null)
     } else if (d.type === 'marquee') {
-      const tiny = Math.hypot(d.at[0] - d.start[0], d.at[1] - d.start[1]) < 4 / view.k
-      const ids = tiny ? [] : inside(d.start, d.at)
-      const all = d.add ? [...new Set([...multi, ...ids])] : ids
-      if (all.length === 1) { setSel({ kind: doc.connectors.some(c => c.id === all[0]) ? 'connector' : 'node', id: all[0] }) }
-      else if (all.length) setMulti(all)
+      const at = world(e), tiny = Math.hypot(at[0] - d.start[0], at[1] - d.start[1]) < 4 / view.k      // to where it is let go: the last move may not be drawn yet
+      const had = d.add ? together : { ids: [], wires: [] }, now = tiny ? { ids: [], wires: [] } : framed(doc, wirePaths, d.start, at)
+      const ids = [...new Set([...had.ids, ...now.ids])], on = [...new Set([...had.wires, ...now.wires])]
+      if (ids.length + on.length) setMulti(ids, on)
       else if (!d.add) setSel(null)
     } else if (d.type === 'wire') {
       const to = wireAt(e, d.from), here = placeOf(doc, d.from)
@@ -236,7 +232,7 @@ export function usePointer({ svg, bodies, curves, unscaled, doc, report, sel, se
         say(`${made.wire} ends loose at ${looseEnd(next, made.loose)!.at}, as ${made.loose}. Say on the right how it is finished${made.run ? ', and set the length of its new segment' : ''}.`)
       } else if (!d.moved || !to) {
         if (d.moved && h?.id !== d.from) say('Drop a wire on a pin or a splice, or on open canvas to leave its end loose.')
-        setSel(endSel(doc, d.from))
+        if (!(adds(e) && some)) setSel(endSel(doc, d.from))
       } else if (looseEnd(doc, to) && doc.wires.some(w => w.from === to || w.to === to)) {
         // the wire that ended there now ends at this pin or splice
         const joined = joinEnd(doc, to, d.from)

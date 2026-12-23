@@ -1,0 +1,18 @@
+/* The first page (Welcome.tsx), over the empty canvas and clear of the zoom buttons. What does not fit is scrolled to. */
+.start { position: absolute; inset: 0 0 52px; display: flex; overflow: auto; padding: 12px; pointer-events: none; }
+.start > * { margin: auto; pointer-events: auto; text-align: center; background: radial-gradient(ellipse, var(--bg) 62%, transparent 78%); }
+.start > section { width: min(480px, 100%); }
+.start .example { width: min(210px, 70%); color: var(--ink); }
+.start h2 { margin: 6px 0 14px; font-size: 24px; font-weight: 650; letter-spacing: -.03em; }
+.start .way { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 1px 14px; width: 100%; margin-bottom: 8px; padding: 11px 16px; border-radius: 12px; text-align: left; }
+.start .way .icon { grid-row: span 2; color: var(--accent); }
+.start .way strong { font-size: 14px; }
+.start .way span { color: var(--muted); overflow-wrap: anywhere; }
+.start .way:hover { border-color: var(--accent); }
+.start .drop { margin: 6px 0 0; padding: 9px 12px; border: 1px dashed var(--faint); border-radius: 12px; color: var(--muted); }
+.start .examples { margin: 12px 0 0; color: var(--muted); }
+.start .examples button { display: inline-flex; align-items: center; gap: 7px; margin-left: 6px; padding: 7px 12px; color: var(--ink); font-weight: 600; vertical-align: middle; }
+.start .begun { max-width: 300px; color: var(--muted); }
+.start .begun .link { margin: 6px auto 0; }
+@media (max-width: 720px), (max-height: 720px) { .start .example { display: none; } }
+@media (max-width: 720px) { .start h2 { margin: 2px 0 10px; font-size: 20px; } .start .way { padding: 10px 12px; } }

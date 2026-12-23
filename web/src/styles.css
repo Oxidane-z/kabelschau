@@ -6,9 +6,10 @@
 @import './styles/dock.css';              /* the tabs under the canvas, their tables, the list of problems */
 @import './styles/dialogs.css';           /* the frame of a dialog, and the library */
 @import './styles/inspector-colours.css'; /* the colour picker */
+@import './styles/inspector-multi.css';   /* several things selected at once */
 @import './styles/dark.css';              /* the dark look, and the pictures it turns inside out */
 @import './styles/topbar.css';            /* the top bar, its menus, the tool rail, the parts panel */
-@import './styles/canvas-tools.css';      /* pointers, handles, what a drag will join, the welcome */
+@import './styles/canvas-tools.css';      /* pointers, handles, what a drag will join */
 @import './styles/inspector-pins.css';    /* the pins of a connector, one line each */
 @import './styles/canvas-status.css';     /* the status line, the zoom, the help card */
 @import './styles/narrow.css';            /* narrow and low screens */
@@ -22,6 +23,9 @@
 @import './styles/canvas-bridges.css';    /* one run over another */
 @import './styles/inspector-board.css';   /* the board a connector plugs into */
 @import './styles/system.css';            /* the System view */
-@import './styles/dock-issues.css';       /* the way and the rule of a finding, Manufacturing */
+@import './styles/dock-issues.css';       /* the way and the rule of a finding */
 @import './styles/dialogs-releases.css';  /* review and release */
 @import './styles/dock-calculations.css'; /* Calculations and Build */
+@import './styles/canvas-keyboard.css';   /* the canvas while it has the keyboard */
+@import './styles/welcome.css';           /* the first page */
+@import './styles/search.css';            /* the search in the design */

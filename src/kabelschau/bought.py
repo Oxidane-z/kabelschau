@@ -14,6 +14,11 @@ given. Declaring the cable says both.
 """
 from __future__ import annotations
 
+from .findings import finding, FINISHED_LENGTH, FINISHED_SHORT, INCOMPLETE_FINISHED
+from .names import join
+from .problems import need
+from .values import _fmt_len, _num, _size, gauge_cells, meant, size_text
+
 SAME_MM = 1.0           # makers' lengths are in inches as often as not: 12 in is 304.8 or 305 mm
 OPEN = "xx"             # how a catalogue writes the length in a part number that leaves it open: ARC6-08-xx.x-LU
 
@@ -33,8 +38,6 @@ def parse(design, raw: list) -> dict:
     """``{id: finished cable}`` of the section, with ``ends`` as a list of ids and ``length_mm`` as a number,
     or None where it is not given. One that does not name its ends is reported and left out: the harness
     is then checked as if it were made here."""
-    from .design import _num, meant
-    from .problems import need
     out, on = {}, {}
     for it in raw:
         fid = str(it.get("id") or "")
@@ -97,11 +100,9 @@ def check(design) -> None:
 
 
 def findings(design) -> list:
-    """What rules.py finds of the declared finished cables: ``finished-short`` (block) for one that does
+    """What the rules find of the declared finished cables: ``finished-short`` (block) for one that does
     not reach along its run, ``finished-length`` (review) for one that is longer, and
     ``incomplete-finished`` (review) for one without a part number or a length."""
-    from . import names, rules
-    from .design import _fmt_len
     out, runs = [], {a["id"]: a for a in design.assemblies() if a["id"]}
     for fid, f in design.finished.items():
         a, length = runs[fid], f["length_mm"]
@@ -110,22 +111,22 @@ def findings(design) -> list:
                 "length_mm": None if length is None else _fmt_len(length), "run_mm": run}
 
         def found(rule, message):
-            out.append(rules._finding(rule, fid, message, list(wires), f["ends"] + wires, [said], dict(said, wires=sorted(wires))))
+            out.append(finding(rule, fid, message, list(wires), f["ends"] + wires, [said], dict(said, wires=sorted(wires))))
 
         lacks = [word for word, no in (("part number (part)", not a["part"]), ("length (length_mm)", length is None)) if no]
         if lacks:
-            found(rules.INCOMPLETE_FINISHED, "Finished cable %s has no %s: %s. Give %s, or confirm why not." % (
+            found(INCOMPLETE_FINISHED, "Finished cable %s has no %s: %s. Give %s, or confirm why not." % (
                 fid, " and no ".join(lacks), "it cannot be ordered" if not a["part"] else
                 "whether it reaches along its run%s is not known" % ("" if run is None else " of %s mm" % run),
                 "it" if len(lacks) == 1 else "them"))
         if length is None or run is None or abs(length - run) <= SAME_MM:
             continue
-        both = "Finished cable %s (%s) is %s mm long, and its run is %s mm" % (fid, names.join(f["ends"]), _fmt_len(length), run)
+        both = "Finished cable %s (%s) is %s mm long, and its run is %s mm" % (fid, join(f["ends"]), _fmt_len(length), run)
         if length < run:
-            found(rules.FINISHED_SHORT, "%s: it is %s mm too short. Choose a longer one, or correct the lengths of the run: "
+            found(FINISHED_SHORT, "%s: it is %s mm too short. Choose a longer one, or correct the lengths of the run: "
                   "this cannot be confirmed." % (both, _fmt_len(run - length)))
         else:
-            found(rules.FINISHED_LENGTH, "%s: %s mm are left over. Choose another length, correct the run, or confirm where "
+            found(FINISHED_LENGTH, "%s: %s mm are left over. Choose another length, correct the run, or confirm where "
                   "the rest of it goes." % (both, _fmt_len(length - run)))
     return out
 
@@ -134,13 +135,11 @@ def findings(design) -> list:
 
 def _size_of(w: dict):
     """``(unit, number)`` of a wire's size, or None without one."""
-    from .design import _size
     a, m = _size(w.get("awg")), _size(w.get("mm2"))
     return ("awg", float(a)) if a is not None else ("mm2", float(m)) if m is not None else None
 
 
 def _text(size) -> str:
-    from .design import size_text
     return size_text(size)
 
 
@@ -149,7 +148,6 @@ def reels(design) -> list:
     maker, part, wires, total_mm, unknown}]``, ``wires`` the ids, ``total_mm`` what is cut of it and
     ``unknown`` how many of them have no known length. Wire of one part number and colour is one kind; a
     wire that gives no size then has that of the others. Without a part number it goes by size and colour."""
-    from .design import gauge_cells
     loose, size = design.loose_wires(), {}
     for w in loose:
         if number(w) and _size_of(w):

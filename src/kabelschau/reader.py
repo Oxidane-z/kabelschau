@@ -74,7 +74,7 @@ def _loader():
 
 def parse(text: str):
     """The text as a tree of mappings, lists and text, before any value is typed. Raises yaml.YAMLError."""
-    import yaml
+    import yaml                 # not at the top: see _loader
     return yaml.load(text, Loader=_loader())
 
 

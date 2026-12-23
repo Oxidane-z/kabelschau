@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { Board, BoardRead } from './BoardHarness'
 import { type Doc, normalize } from './doc'
 import type { Detection } from './fileFormat'
+import { Dialog } from './session/Dialog'
 
 /** A finding of the engine's readers: what it is about, in `where` and `refs`. */
 export interface EngineIssue { level: 'error' | 'warning'; code: string; where: string; message: string; refs: string[] }
@@ -66,8 +67,7 @@ export function ImportReport({ rows, open, plan, update, add, close }: { rows: I
   /** offered when the open design has connectors: plug a connector of one of these into it */ add?: (boards: Board[]) => void; close: () => void }) {
   const ready = rows.flatMap(r => (r.doc ? [r.doc] : []))
   const boards = rows.flatMap(r => (r.board?.board ? [r.board.board] : []))
-  return <div className="modal-back" onClick={close}>
-    <section className="modal assembly import-report" role="dialog" aria-modal="true" aria-label="Files to open" onClick={e => e.stopPropagation()}>
+  return <Dialog name="Files to open" className="assembly import-report" close={close}>
       <header><div><span className="muted">{rows.length} file{rows.length === 1 ? '' : 's'} chosen</span><h3>Files to open</h3></div>
         <button onClick={close}>{ready.length ? 'Cancel' : 'Close'}</button></header>
       <div className="assembly-scroll">
@@ -99,8 +99,7 @@ export function ImportReport({ rows, open, plan, update, add, close }: { rows: I
             Plan a harness between boards…</button>}
           {ready.length > 0 && <button className="primary" autoFocus onClick={() => open(ready)}>
             Open {ready.length} design{ready.length === 1 ? '' : 's'}</button>}</span></footer>
-    </section>
-  </div>
+  </Dialog>
 }
 
 /** A WireViz copy of the open design, before it is saved: what it holds, and what it leaves out. A cable
@@ -112,8 +111,7 @@ export function WirevizCopy({ result, name, save, choose, close }: { result: Wir
   const [picked, setPicked] = useState<Record<string, string>>({})
   const [accepted, setAccepted] = useState(false)
   const ready = accepted && result.mixed.every(m => picked[m.cable])
-  return <div className="modal-back" onClick={close}>
-    <section className="modal assembly import-report" role="dialog" aria-modal="true" aria-label="WireViz copy" onClick={e => e.stopPropagation()}>
+  return <Dialog name="WireViz copy" className="assembly import-report" close={close}>
       <header><div><span className="muted">WireViz {result.version}</span><h3>A WireViz copy of {name}</h3></div>
         <button onClick={close}>Cancel</button></header>
       <div className="assembly-scroll">
@@ -145,6 +143,5 @@ export function WirevizCopy({ result, name, save, choose, close }: { result: Wir
         {refused
           ? <button className="primary" disabled={!ready} onClick={() => choose(picked)}>Write the copy</button>
           : <button className="primary" autoFocus onClick={save}>Save the copy</button>}</footer>
-    </section>
-  </div>
+  </Dialog>
 }

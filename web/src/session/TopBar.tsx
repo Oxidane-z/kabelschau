@@ -13,9 +13,11 @@ import { Menu, type MenuItem } from './Menu'
 import { message } from './notices'
 import type { Opening } from './opening'
 import type { Panels } from './panels'
+import { type BarPart, barAt, barKey } from './room'
 import type { Releasing } from './releasing'
 import type { Run } from './run'
 import type { Saving } from './saving'
+import { useWindow } from './useWindow'
 
 /** The tip of a button: what it does, and its key from keys.ts. */
 export const tip = (says: string, does: Does, args?: object) => `${says} (${keyFor(does, args)})`
@@ -29,40 +31,61 @@ interface Props {
   attempt: (what: string, work: () => Promise<unknown>) => Promise<void>
 }
 
-/** The bar along the top: the design and where it stands, the two views, the menus. */
+const ISSUES = `https://github.com/Oxidane-z/kabelschau/issues/new?body=Kabelschau%20v${version}%0A%0A`
+
+/** The bar along the top: the design and where it stands, the two views, the menus. The name of the design and Export
+ *  are there in every window; what has no room (room.ts) is in the File menu. */
 export function TopBar({ store, run, open, help, view, look, panels, opening, saving, releasing, viewing, file, more, pinTable, newHarness, listHarnesses, attempt }: Props) {
   const { doc, saveState } = store, { stands, unchecked } = releasing
+  const revision = doc.meta?.revision ? `Rev. ${doc.meta.revision}` : 'No revision', about = { revision, failed: saveState === 'failed' }
+  const bar = useWindow(w => barKey(barAt(w, about))).split(' '), has = (part: BarPart) => bar.includes(part)
   const View = ({ of, title, children }: { of: Screen['view']; title: string; children: string }) =>
     <button className={`ghost${view === of ? ' on' : ''}`} aria-pressed={view === of} onClick={() => run('view.open', { view: of })} title={title}>{children}</button>
+  const saved = saveState === 'saved' ? 'Saved locally' : saveState === 'saving' ? 'Saving…' : 'Save failed · download YAML'
+  const turnLook = () => run('view.look', { look: look === 'dark' ? 'light' : 'dark' }), otherLook = look === 'dark' ? 'Light look' : 'Dark look'
+  const askHelp = () => run('view.dialog', { dialog: help ? 'none' : 'help' }), pinTables = () => run('view.show', { what: 'pin-tables' })
+  const find = () => run('view.dialog', { dialog: 'search' })
+  /** What the bar has no room for, and no line of the menu's own does. */
+  const away = [
+    ...(has('search') ? [] : [{ label: 'Find in the design…', keys: keyFor('view.dialog', { dialog: 'search' }), run: find }]),
+    ...(has('pin-tables') ? [] : [{ label: panels.tables ? 'Pin tables: only the selected connector’s' : 'Pin tables: show all', keys: keyFor('view.show', { what: 'pin-tables' }), run: pinTables }]),
+    ...(has('look') ? [] : [{ label: otherLook, run: turnLook }]),
+    ...(has('help') ? [] : [{ label: 'How to, and shortcuts', keys: keyFor('view.dialog', { dialog: 'help' }), run: askHelp }]),
+    ...(has('issue') ? [] : [{ label: 'Report an issue on GitHub ↗', run: () => { window.open(ISSUES, '_blank', 'noopener,noreferrer') } }]),
+  ]
   return (
-    <header className="top">
-      <strong className="brand"><img src={mark} width={51} height={29} alt="" /><span>Kabelschau</span><small>v{version}</small></strong>
+    <header className={`top${has('space') ? '' : ' dense'}${has('signs') ? '' : ' plain'}`}>
+      {has('brand') && <strong className="brand"><img src={mark} width={51} height={29} alt="" />{has('brand-words') && <span>Kabelschau</span>}{has('version') && <small>v{version}</small>}</strong>}
       <span className="sep" />
-      <TypedInput key={store.current} className="docname" value={doc.name} aria-label="Design name" title="Design name" readOnly={viewing}
-                  onCommit={name => { if (name) store.commit(d => ({ ...d, name })) }} />
-      <button className={`ghost save-state ${saveState}`} onClick={saving.yaml} title={tip('Save a YAML file', 'file.write-yaml')}>
-        <Icon name={saveState === 'failed' ? 'warning' : 'save'} size={15} />
-        <span>{saveState === 'saved' ? 'Saved locally' : saveState === 'saving' ? 'Saving…' : 'Save failed · download YAML'}</span>
-      </button>
-      {doc.connectors.length + doc.topology.nodes.length > 0 && <button className={`ghost rev-state ${stands.state}`} onClick={() => open({ kind: 'releases' })}
+      <TypedInput key={store.current} className="docname" value={doc.name} aria-label="Design name" title={`Design name: ${doc.name}`} readOnly={viewing}
+                  onCommit={name => { if (name) run('design.rename', { name }) }} />
+      {has('save') && <button className={`ghost save-state ${saveState}`} onClick={saving.yaml} title={has('save-words') ? tip('Save a YAML file', 'file.write-yaml') : `${saved}. ${tip('Save a YAML file', 'file.write-yaml')}`}
+                              aria-label={has('save-words') ? undefined : saved}>
+        <Icon name={saveState === 'failed' ? 'warning' : 'save'} size={15} />{has('save-words') && <span>{saved}</span>}
+      </button>}
+      {has('revision') && doc.connectors.length + doc.topology.nodes.length > 0 && <button className={`ghost rev-state ${stands.state}`} onClick={() => open({ kind: 'releases' })}
         title="Review and release: where this design stands, and what is in the way">
-        {doc.meta?.revision ? `Rev. ${doc.meta.revision}` : 'No revision'} · {unchecked && !viewing ? 'checking' : viewing ? 'released' : stands.state}</button>}
+        {revision} · {unchecked && !viewing ? 'checking' : viewing ? 'released' : stands.state}</button>}
       <span className="sep" />
       <button className="ghost icon-only" disabled={!store.canUndo} onClick={store.undo} title={tip('Undo', 'project.undo')} aria-label="Undo"><Icon name="undo" /></button>
       <button className="ghost icon-only" disabled={!store.canRedo} onClick={store.redo} title={tip('Redo', 'project.redo')} aria-label="Redo"><Icon name="redo" /></button>
       <span className="sep" />
       <span className="views" role="group" aria-label="View">
-        {View({ of: 'harness', title: 'The harness: its connectors, runs and wires', children: 'Harness' })}
-        {View({ of: 'system', title: 'The system: the boards, and what joins them', children: 'System' })}
+        {has('both-views') && View({ of: 'harness', title: 'The harness: its connectors, runs and wires', children: 'Harness' })}
+        {has('both-views') ? View({ of: 'system', title: 'The system: the boards, and what joins them', children: 'System' })
+          : <button className={`ghost${view === 'system' ? ' on' : ''}`} aria-pressed={view === 'system'} onClick={() => run('view.open', { view: view === 'system' ? 'harness' : 'system' })}
+                    title={view === 'system' ? 'Back to the harness' : 'The system: the boards, and what joins them'}>System</button>}
       </span>
+      {has('search') && <button className="ghost icon-only" onClick={find} title={tip('Find in the design', 'view.dialog', { dialog: 'search' })}
+              aria-label="Find in the design"><Icon name="search" /></button>}
       <span className="grow" />
-      <a className="issue-link" href={`https://github.com/Oxidane-z/kabelschau/issues/new?body=Kabelschau%20v${version}%0A%0A`}
+      {has('issue') && <a className="issue-link" href={ISSUES}
          target="_blank" rel="noopener noreferrer" title={`Report an issue on GitHub (v${version})`} aria-label="Report an issue on GitHub">
         <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
           <circle cx="8" cy="8" r="6.5" stroke="currentColor" strokeWidth="1.5" fill="none" /><circle cx="8" cy="8" r="2" />
         </svg>
-        <span>GitHub Issue &#8599;</span>
-      </a>
+        {has('issue-words') && <span>GitHub Issue &#8599;</span>}
+      </a>}
       <Menu label="File" icon="file" title="New, open, save" items={[
         { label: 'New harness', run: newHarness },
         { label: 'Open…', keys: keyFor('project.open'), run: () => file.current?.click() },
@@ -79,18 +102,18 @@ export function TopBar({ store, run, open, help, view, look, panels, opening, sa
           opening.openDoc(d)
           listHarnesses()
         }) },
+        ...(away.length ? [null, ...away] : []),
       ]} />
       <button className={`ghost icon-only${panels.inspector ? ' on' : ''}`} aria-pressed={panels.inspector} onClick={() => run('view.show', { what: 'inspector' })}
               title={tip('Inspector', 'view.show', { what: 'inspector' })} aria-label="Inspector"><Icon name="inspector" /></button>
       <span className="sep" />
-      <button className={`ghost icon-only${panels.tables ? ' on' : ''}`} aria-pressed={panels.tables} onClick={() => run('view.show', { what: 'pin-tables' })}
+      {has('pin-tables') && <button className={`ghost icon-only${panels.tables ? ' on' : ''}`} aria-pressed={panels.tables} onClick={pinTables}
               title={tip(panels.tables ? 'Pin tables: all shown. Click to show only the selected connector’s'
                 : 'Pin tables: only the selected connector’s. Click to show all', 'view.show', { what: 'pin-tables' })}
-              aria-label="Pin tables"><Icon name="table" /></button>
-      <button className="ghost icon-only" onClick={() => run('view.look', { look: look === 'dark' ? 'light' : 'dark' })}
-              title={look === 'dark' ? 'Light look' : 'Dark look'} aria-label="Light or dark look"><Icon name={look === 'dark' ? 'sun' : 'moon'} /></button>
-      <button className={`ghost icon-only${help ? ' on' : ''}`} onClick={() => run('view.dialog', { dialog: help ? 'none' : 'help' })}
-              title={tip('How to, and shortcuts', 'view.dialog', { dialog: 'help' })} aria-label="Help"><Icon name="help" /></button>
+              aria-label="Pin tables"><Icon name="table" /></button>}
+      {has('look') && <button className="ghost icon-only" onClick={turnLook} title={otherLook} aria-label="Light or dark look"><Icon name={look === 'dark' ? 'sun' : 'moon'} /></button>}
+      {has('help') && <button className={`ghost icon-only${help ? ' on' : ''}`} onClick={askHelp}
+              title={tip('How to, and shortcuts', 'view.dialog', { dialog: 'help' })} aria-label="Help"><Icon name="help" /></button>}
       <Menu label="Export" icon="export" title="Package, drawing, print, cut list" items={[
         { label: 'Manufacturing package (ZIP)…', run: saving.askPackage },
         { label: 'Drawing sheets, A4 (SVG and PDF, ZIP)', run: () => void saving.sheets('A4') },

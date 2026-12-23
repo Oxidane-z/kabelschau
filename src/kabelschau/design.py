@@ -21,98 +21,22 @@ the derived results they touch, ``warnings`` do not). See ``docs/format-v2.md`` 
 """
 from __future__ import annotations
 
+import difflib
+import heapq
 import json
 import re
-
-import heapq
 from pathlib import Path
 
-from . import bought, calc, erc, loose, names, problems, progress, quote, revision, rules, terminals
+from . import bought, calc, checks, erc, findings, loose, problems, report, standing, terminals
+from .boards import dnp_state, dnp_words
+from .formats import BOARD_FORMAT_VERSION, END_FORMAT_VERSION, FINISHED_FORMAT_VERSION, FORMAT_VERSION, format_version
+from .graph import graph
 from .problems import Issue, need
-from .reader import section_keys
+from .reader import load, section_keys
+from .values import _count, _fmt_len, _known_color, _num, _NUMBER, _pin_count, _size, COLOR_CODES, gauge_cells, meant, spec_text
 
-FORMAT_VERSION = 2
-BOARD_FORMAT_VERSION = 3        # format 2 with devices (boards) and the bindings of their connectors
-END_FORMAT_VERSION = 4          # format 3 with what it would drop: shield ends, pin names
-FINISHED_FORMAT_VERSION = 5     # format 4 with cables bought finished, which it would cut and crimp
 LABEL_KINDS = ("flag", "sleeve", "wrap")
 WIRE_LABEL_AT_MM = 20.0        # where a label on a wire end sits when the design does not say
-
-
-def format_version(doc: dict) -> int:
-    """The lowest format that holds everything ``doc`` says: 5 when it lists finished cables, else 4 when
-    a cable lists the ends of its shield, a connector model names its pins or connectors are mated, else 3
-    when it records boards, else 2. A Kabelschau after 0.2.0 refuses a version it does not know, rather than
-    reading the file without what it cannot hold; 0.2.0 itself only warns."""
-    doc = doc if isinstance(doc, dict) else {}
-    listed = lambda key, field: any(isinstance(x, dict) and x.get(field) not in (None, [], "")   # noqa: E731
-                                    for x in (doc.get(key) if isinstance(doc.get(key), list) else []))
-    if doc.get("finished_cables"):
-        return FINISHED_FORMAT_VERSION
-    if listed("cables", "shield_ends") or listed("styles", "pins") or doc.get("mates"):
-        return END_FORMAT_VERSION
-    return BOARD_FORMAT_VERSION if doc.get("devices") or doc.get("bindings") else FORMAT_VERSION
-
-
-def _num(v):
-    """A non-negative number, or None. Infinity, not-a-number and an integer past any float are none."""
-    if isinstance(v, bool) or not isinstance(v, (int, float)) or not 0 <= v <= 1e300:
-        return None
-    return float(v)
-
-
-MAX_PINS = 10000                        # more is a mistake in the file, and every cavity is counted through
-_NUMBER = re.compile(r"[0-9]+")         # a cavity number; str.isdigit() also takes ² and other digits int() refuses
-
-
-def _count(v):
-    """A whole number from 1, or None."""
-    return v if isinstance(v, int) and not isinstance(v, bool) and v >= 1 else None
-
-
-def _pin_count(v):
-    """A number of pins, also as JSON or another program may give it (``4.0``, ``"4"``), or None."""
-    if isinstance(v, float) and v.is_integer() or isinstance(v, str) and _NUMBER.fullmatch(v.strip()):
-        v = int(v)
-    return v if _count(v) and v <= MAX_PINS else None
-
-
-_LOOKALIKE = str.maketrans("lio", "110", " _-")
-
-
-def meant(name, known) -> str:
-    """The end of a message on a ``name`` that names nothing: ``; did you mean 'C1'?`` where one of
-    ``known`` is close to it, or the same but for what the eye confuses (Cl for C1, case, ``-`` for ``_``)."""
-    import difflib
-    plain = lambda x: str(x).lower().translate(_LOOKALIKE)          # noqa: E731
-    near = [k for k in known if plain(k) == plain(name)] or difflib.get_close_matches(str(name), list(known), n=1, cutoff=0.75)
-    return "; did you mean %r?" % near[0] if near else ""
-
-
-def _fmt_len(v: float) -> float | int:
-    return int(v) if float(v).is_integer() else round(v, 3)
-
-
-# Typical outside diameter of an insulated hook-up wire, in mm, by AWG. An ESTIMATE for sizing
-# bundles: real wire varies with insulation type, so treat the derived diameters as a guide.
-_WIRE_OD_MM = {32: 0.6, 30: 0.8, 28: 0.9, 26: 1.0, 24: 1.2, 22: 1.4, 20: 1.6, 18: 2.0, 16: 2.4,
-               14: 2.9, 12: 3.6, 10: 4.5}
-_DEFAULT_OD_MM = 1.0        # a wire with no (or an unlisted) AWG
-BEND_FACTOR = 6             # minimum bend radius = this many bundle diameters (rule of thumb)
-
-
-# colour codes (DIN 47100 / IEC 60757 and the further ones the drawings know)
-COLOR_CODES = ("BK", "WH", "GY", "PK", "RD", "OG", "YE", "GN", "TQ", "BU", "VT", "BN",
-               "OL", "LB", "BG", "IV", "SL", "CU", "SN", "SR", "GD")
-
-
-def _known_color(color) -> bool:
-    """A hex colour, or one or more codes: RD, or RD/WH or RD:WH for a stripe."""
-    c = str(color).strip()
-    if c.startswith("#"):
-        return True
-    parts = [p for p in c.replace(":", "/").replace("-", "/").split("/") if p]
-    return bool(parts) and all(p.upper() in COLOR_CODES for p in parts)
 
 
 # the fields of each section (fields.json, which the editor reads too), to tell a misspelt one from
@@ -120,83 +44,6 @@ def _known_color(color) -> bool:
 _KEYS = {s: section_keys(s) for s in ("top", "meta", "allowance", "connectors", "nodes", "segments",
                                       "splices", "loose_ends", "wires", "cables", "finished_cables", "labels", "parts", "devices", "bindings",
                                       "confirmations", "review", "parent", "loads")}
-
-
-def wire_area_mm2(awg) -> float | None:
-    """Conductor cross-section of an AWG size in mm2, or None if `awg` is not a number."""
-    try:
-        n = float(awg)
-    except (TypeError, ValueError, OverflowError):
-        return None
-    return None if n != n else 0.012668 * 92 ** ((36 - max(-150.0, min(n, 1000.0))) / 19.5)     # a mistyped size stays finite
-
-
-def _size(v) -> float | None:
-    return None if isinstance(v, bool) else _num(v)
-
-
-def wire_gauge(w: dict) -> str:
-    """A wire's size as text, for reading: ``AWG 24``, ``0.5 mm²``, or "" if it has neither. The
-    numbers themselves are in the rows' ``awg`` and ``mm2``."""
-    if _size(w.get("awg")) is not None:
-        return "AWG %s" % _fmt_len(float(w["awg"]))
-    if _size(w.get("mm2")) is not None:
-        return "%s mm²" % _fmt_len(float(w["mm2"]))
-    return ""
-
-
-def gauge_cells(w: dict) -> dict:
-    """``{awg, mm2, gauge}`` for a row: the two sizes as numbers (None where not given) and the text."""
-    a, m = _size(w.get("awg")), _size(w.get("mm2"))
-    return {"awg": None if a is None else _fmt_len(a), "mm2": None if m is None else _fmt_len(m),
-            "gauge": wire_gauge(w)}
-
-
-def size_text(size) -> str:
-    """A size as ``(unit, number)`` (see ``Design.cable_spec``) as text: ``24 AWG``, ``0.5 mm²`` or ``no size``."""
-    unit, v = size
-    return "%s AWG" % _fmt_len(v) if unit == "awg" else "%s mm²" % _fmt_len(v) if unit == "mm2" else "no size"
-
-
-def spec_text(spec: dict) -> str:
-    """A cable's spec (``Design.cable_spec``) as text: ``2 x 24 AWG, shielded``, or ``3 cores: 22 AWG,
-    24 AWG`` where its wires differ in size."""
-    n, sizes = spec["cores"], spec["sizes"]
-    if len(sizes) == 1 and sizes[0][0]:
-        head = "%d x %s" % (n, size_text(sizes[0]))
-    else:
-        head = "%d core%s" % (n, "" if n == 1 else "s") + (": " + ", ".join(map(size_text, sizes))
-                                                           if any(s[0] for s in sizes) else "")
-    return ", ".join([head] + [word for word, on in (("shielded", spec["shield"]), ("twisted", spec["twisted"]),
-                                                    ("pair", spec["pair"])) if on])
-
-
-def wire_area(w: dict) -> float | None:
-    """A wire's conductor cross-section in mm2: its ``mm2`` if given, else from its AWG."""
-    m = w.get("mm2")
-    if _num(m) is not None and not isinstance(m, bool) and float(m) > 0:
-        return float(m)
-    return wire_area_mm2(w.get("awg"))
-
-
-def wire_od_mm(awg) -> float:
-    try:
-        return _WIRE_OD_MM.get(int(float(awg)), _DEFAULT_OD_MM)
-    except (TypeError, ValueError, OverflowError):
-        return _DEFAULT_OD_MM
-
-
-def wire_od(w: dict) -> float:
-    """Estimated outside diameter of a wire in mm: by its AWG where the table lists it, else from its
-    conductor's cross-section (0.4 mm + 1.56 x the conductor's diameter, which matches the table
-    within 0.1 mm), else 1 mm."""
-    a = _size(w.get("awg"))
-    if a is not None and float(a).is_integer() and int(a) in _WIRE_OD_MM:
-        return _WIRE_OD_MM[int(a)]
-    area = wire_area(w)
-    if area:
-        return round(0.4 + 1.56 * (4 * area / 3.141592653589793) ** 0.5, 2)
-    return _DEFAULT_OD_MM
 
 
 class Design:
@@ -225,13 +72,13 @@ class Design:
         self.devices: dict = {}        # boards the harness connects, by id (format 3)
         self.interfaces: dict = {}     # their connectors, by id: what the board said about each pin
         self.bindings: list = []       # which harness connector mates which board connector, pin by pin
-        self.risks: list = []          # what the electrical rules found (rules.py), worked out on each check
+        self.risks: list = []          # what the electrical rules found (findings.py), worked out on each check
         self.confirmations: list = []  # a person's confirmations of those, each matched with what is found now
-        self.erc: dict = {}            # each net's verdict of the electrical rules, and what they still need (rules.states)
-        self._graph = None             # the connectivity graph the rules read (system.core), worked out once
+        self.erc: dict = {}            # each net's verdict of the electrical rules, and what they still need (checks.states)
+        self._graph = None             # the connectivity graph the rules read (graph.core), worked out once
         self.shield_ends: list = []    # an end of a cable's shield each, as its cable lists it (format 4)
         self.mates: list = []          # connectors mated to each other, with no wire (format 4)
-        self.fingerprint: str = ""     # an id of what in the design decides what is made (revision.py)
+        self.fingerprint: str = ""     # an id of what in the design decides what is made (standing.py)
         self.review: dict | None = None   # a person's review of it, and whether that still holds
         self.parent: dict | None = None   # the release it is a new revision of
         self.loads: list = []          # currents through known pins, for the calculations (calc.py)
@@ -247,7 +94,6 @@ class Design:
     # ---- loading -------------------------------------------------------------------------------
     @classmethod
     def load(cls, path: str | Path) -> "Design":
-        from .reader import load
         return cls(load(Path(path).read_text(encoding="utf-8")))
 
     def _issue(self, level: str, code: str, where, message: str, needs=(), also="") -> None:
@@ -415,40 +261,7 @@ class Design:
         for level, code, where, message in calc.problems(self):
             self._issue(level, code, where, message)
         self._check_keys(doc, topo)
-        self.risks = rules.check(self) + calc.bend_findings(self) + bought.findings(self) + terminals.findings(self)
-        self.confirmations = rules.settle(self, doc.get("confirmations"))
-        self.erc = rules.states(self)
-        for it in self.risks:
-            if not it.get("confirmed"):             # a confirmed one is listed by release(), not as a problem
-                self.issues.append(Issue(it["level"], it["code"], it["where"], it["message"], item=it))
-        for c in self.confirmations:
-            where = c["wires"][0] if c["wires"] else "confirmations[%d]" % c["index"]
-            if c["state"] == "bad":
-                self._issue("warning", "bad-confirmation", where, "a confirmation needs a rule, a fingerprint, who "
-                            "confirmed it (by) and why; confirmations[%d] is ignored: %s" % (c["index"], c["reason"]),
-                            [need("confirmation", "confirmations[%d]" % c["index"], k) for k in rules._NEEDED if not c[k]])
-            elif c["state"] == "void":
-                self.issues.append(Issue("warning", "confirmation-void", where, "The confirmation of %s (%s) by %s no "
-                                         "longer holds: %s." % (names.join(c["wires"], 8) or "a finding about no wire", c["rule"],
-                                                                c["by"], c["reason"]),
-                                         item={"rule": c["rule"], "wires": c["wires"], "refs": c["wires"],
-                                               "fingerprint": c["fingerprint"]}))
-        self.fingerprint = revision.fingerprint(doc)
-        self.review = seen = revision.settle(self, doc.get("review"))
-        if seen and seen["state"] == revision.BAD:
-            self._issue("warning", "bad-review", "review", "A review needs who made it (by), why, and what it was of "
-                        "(fingerprint and rules); this one is ignored: %s." % seen["reason"],
-                        [need("review", "", k) for k in ("by", "why", "fingerprint", "rules") if not seen[k]])
-        elif seen and seen["state"] == revision.VOID:
-            self._issue("warning", "review-void", "review", "The review by %s%s no longer holds: %s."
-                        % (seen["by"], " (%s)" % seen["date"] if seen["date"] else "", seen["reason"]))
-        self.parent = revision.origin(doc.get("parent"))
-        if self.parent is None and doc.get("parent"):
-            self._issue("warning", "bad-parent", "parent", "parent names the release a design was made from: its revision "
-                        "and the checksum of its source or package. This one does not say which release that is.",
-                        [need("parent", "", k) for k in ("revision", "source_sha256")
-                        if not (isinstance(doc["parent"], dict) and doc["parent"].get(k))])
-        self.issues = problems.settle(self)
+        report.judge(self, doc)
 
     def _sources(self, d: dict, did: str) -> dict:
         """A device with the files it was read from as the rest reads them: ``source`` a mapping, ``sources``
@@ -509,7 +322,7 @@ class Design:
                         isinstance(dnp, dict) and all(isinstance(v, bool) for v in dnp.values())):
                     self._issue("warning", "bad-interface", iid, "dnp of interface %s says, for each file read, whether the "
                                 "board leaves it out (true) or fits it (false), such as {kicad-pcb: false}; %r is read as "
-                                "%s" % (iid, dnp, rules.dnp_words(dnp)))
+                                "%s" % (iid, dnp, dnp_words(dnp)))
                 self.interfaces[iid] = dict(it, id=iid, _device=did, _pins=pins)
         bound_interfaces, bound_connectors = set(), set()        # two kinds of id, which may be spelled alike
         for i, b in enumerate(self._items(doc.get("bindings"), "bindings")):
@@ -555,16 +368,16 @@ class Design:
     def _check_boards(self) -> None:
         """A wire on a pin the board marks not connected, or that its files disagree on; and, only as a
         note, a board connector the board does not fit that nothing meets (with a wire on it, the rules
-        report it, as they do a wire on a pin that meets no board pin: rules.board_connectors)."""
+        report it, as they do a wire on a pin that meets no board pin: mating.board_connectors)."""
         on = {ep.get("connector") for _owner, _side, ep in self._held() if ep}      # wire ends and shield ends
         on |= {c for m in self.mates for c in (m["from"], m["to"])}
         for b in self.bindings:
             itf = self.interfaces[b["interface"]]
-            state = rules.dnp_state(itf.get("dnp"))
+            state = dnp_state(itf.get("dnp"))
             if state in ("yes", "conflict") and b["connector"] not in on:
                 self._issue("warning", "dnp-unwired", b["connector"], "%s plugs into %s of %s, which is %s. No wire "
                             "ends on it." % (b["connector"], itf.get("ref") or itf["id"], itf["_device"],
-                                             rules.dnp_words(itf.get("dnp"))))
+                                             dnp_words(itf.get("dnp"))))
         by_connector = {b["connector"]: b for b in self.bindings}
         for w, _side, ep in self._held():
             b = by_connector.get(ep.get("connector"))
@@ -617,7 +430,7 @@ class Design:
                 self._issue("warning", "unknown-color", w["id"],
                             "colour %r is not a known code (%s) or a hex colour such as #ff8000"
                             % (color, " ".join(sorted(COLOR_CODES))))
-        needed = rules.lengths_needed(self)           # these the rules hold for review; what they lack too (rules.unfinished)
+        needed = checks.lengths_needed(self)           # these the rules hold for review; what they lack too (checks.unfinished)
         for sid in self.unmeasured:
             if sid not in needed:
                 self._issue("warning", "no-length", sid, "segment has no length_mm; no wire that needs it runs through it",
@@ -675,7 +488,6 @@ class Design:
         """A field the format does not know is kept and ignored, so that a file may carry notes of
         its own. One that is nearly the name of a known field is most likely that field misspelt,
         and is reported."""
-        import difflib
 
         def look(where, item, known):
             for key in item:
@@ -1120,9 +932,9 @@ class Design:
         return [i for i in self.errors if i.item is None]
 
     def release(self) -> dict:
-        """Whether the design may be made, and if not, what stands in the way (rules.release); and where it
-        stands on the way to a release: its state, and what the next one needs (revision.standing)."""
-        return revision.standing(self, rules.release(self))
+        """Whether the design may be made, and if not, what stands in the way (findings.release); and where it
+        stands on the way to a release: its state, and what the next one needs (standing.py)."""
+        return standing.standing(self, findings.release(self))
 
     @property
     def warnings(self) -> list[Issue]:
@@ -1871,35 +1683,8 @@ class Design:
 
     def report(self) -> dict:
         """Everything derived, as plain JSON-serialisable data (what an editor needs to show)."""
-        out = {
-            "issues": [i.row() for i in self.issues],
-            "release": self.release(),
-            "nets": self.nets(),
-            "routes": {w["id"]: (None if self.route(w) is None else [s["id"] for s in self.route(w)])
-                       for w in self.wires},
-            "segment_load": self.segment_load(),
-            "double_crimps": self.double_crimps(),
-            "cut_list": self.cut_list(),
-            "prebuilt_wires": self.prebuilt_wires(),
-            "cut_summary": self.cut_summary(),
-            "segments": self.segment_info(),
-            "coverings": self.coverings(),
-            "cables": self.cable_list(),
-            "cut_cables": self.cut_cables(),
-            "bom": self.bom(),
-            "test_table": self.test_table(),
-            "isolation": self.isolation(),
-            "ends": self.ends(),
-            "plugs": self.plugs(),
-            "labels": self.labels(),
-            "system": self.system(),
-            "calculations": calc.calculations(self),
-            "build": progress.build(self.segments),
-        }
-        out["missing_for_quote"] = quote.missing(self, out)
-        return out
+        return report.report(self)
 
     def system(self) -> dict:
-        """The connectivity graph of boards, harness and wires as one (``system.py``)."""
-        from .system import graph
+        """The connectivity graph of boards, harness and wires as one (``graph.py``)."""
         return graph(self)

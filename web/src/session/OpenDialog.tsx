@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { type ReactNode, useLayoutEffect } from 'react'
 import { AddBoard } from '../AddBoard'
 import { Assembly } from '../Assembly'
 import { BoardHarness } from '../BoardHarness'
@@ -11,26 +11,38 @@ import { draftWords } from '../release'
 import { Review } from '../Review'
 import { ReviewRelease } from '../ReviewRelease'
 import { type RouteFix, applyRouteFixes } from '../routeFixes'
+import { Search } from '../Search'
 import { SolderedEnds } from '../SolderedEnds'
 import { download, projectStem, type useDocStore } from '../store'
 import { UpdateFromBoards } from '../UpdateFromBoards'
+import { Busy, useGivenBack } from './Dialog'
 import type { Dialogs } from './dialogs'
+import { give } from './focus'
 import { HelpCard } from './HelpCard'
 import type { Shelf } from './library'
 import { message } from './notices'
 import type { Opening } from './opening'
 import type { Releasing, Viewing } from './releasing'
+import type { Run } from './run'
 import type { Saving } from './saving'
 
 interface Props {
-  state: Dialogs; busy: string; say: (what: string) => void
+  state: Dialogs; busy: string; say: (what: string) => void; run: Run
   store: ReturnType<typeof useDocStore>; engine: ReturnType<typeof useEngine>; library: Shelf; fixes: RouteFix[]
   opening: Opening; saving: Saving; releasing: Releasing; viewing: Viewing | null
   /** a board's connector is there now: show it with the rest */ added: () => void
 }
 
-/** The one place that draws the open dialog. Each closes by `state.close`, whatever it was opened by. */
-export function OpenDialog({ state: { dialog, open, close: shut }, busy, say, store, engine, library, fixes, opening, saving, releasing, viewing, added }: Props): ReactNode {
+/** The one place that draws what is open over the page, and that it is busy. What had the keyboard gets it back after. */
+export function OpenDialog(props: Props) {
+  const { busy, state: { dialog } } = props, help = dialog.kind === 'help'
+  const toCanvas = useGivenBack(!!busy || dialog.kind !== 'none')
+  useLayoutEffect(() => { if (help) give(document.querySelector('.helpcard button')) }, [help])      // it stands beside the canvas, which can be used meanwhile
+  return <>{busy && <Busy what={busy} />}{opened(props, toCanvas)}</>
+}
+
+/** The open dialog. Each closes by `state.close`, whatever it was opened by. */
+function opened({ state: { dialog, open, close: shut }, busy, say, run, store, engine, library, fixes, opening, saving, releasing, viewing, added }: Props, found: () => void): ReactNode {
   const { doc } = store, close = () => shut()
   /** What a dialog worked out goes in as one step, if the design is as it was when it started. */
   const put = (otherwise: string, after?: () => void) => (from: ReturnType<typeof store.ticket>, next: typeof doc, note: string) => {
@@ -43,6 +55,7 @@ export function OpenDialog({ state: { dialog, open, close: shut }, busy, say, st
   switch (dialog.kind) {
     case 'none': return null
     case 'help': return <HelpCard close={close} />
+    case 'search': return <Search doc={doc} nets={engine.stale ? undefined : engine.report?.nets} run={run} close={close} found={found} />
     case 'library': return <Library doc={doc} commit={store.commit} onClose={close} say={say} mine={library.mine} setMine={library.setMine} />
     case 'releases': return busy ? null : <ReviewRelease doc={doc} release={engine.report?.release} stale={releasing.unchecked} standing={releasing.stands} kept={releasing.list}
       trouble={releasing.trouble} viewing={viewing?.info ?? null} close={close}

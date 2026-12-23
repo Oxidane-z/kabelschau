@@ -3,7 +3,7 @@ import { Field } from '../Field'
 import { Mates } from '../MateEditor'
 import { patchConnector } from '../model/edit'
 import { exitOf, pinConnector, pinCount } from '../model/geometry'
-import { keepCavities } from '../pins'
+import { sets } from '../needs'
 import { isoFor, partOf } from '../shelf'
 import { BoardMate } from './BoardMate'
 import { DeleteButton, SpliceButton } from './Buttons'
@@ -21,9 +21,9 @@ export function ConnectorPanel({ doc, sel, report, run, commit, setSel, say }: S
   return (
     <aside className="inspector">
       <h3>Connector {k.id}</h3>
-      <Field label="Label" value={k.label} placeholder="e.g. Power board J3" onCommit={v => commit(d => patchConnector(d, k.id, { label: v }))} />
+      <Field label="Label" sets={sets('connector', k.id, 'label')} value={k.label} placeholder="e.g. Power board J3" onCommit={label => run('connector.set', { id: k.id, label })} />
       <label className="field"><span>Model</span>
-        <select value={k.style ?? ''} onChange={e => commit(keepCavities(doc, patchConnector(doc, k.id, { style: e.target.value, pincount: e.target.value ? undefined : pinCount(doc, k) })))}>
+        <select data-sets={sets('connector', k.id, 'style')} value={k.style ?? ''} onChange={e => run('connector.set', { id: k.id, style: e.target.value || null })}>
           <option value="">Plain (no picture)</option>
           {doc.styles.map(s => <option key={s.id} value={s.id}>{s.model || s.id}</option>)}
         </select></label>

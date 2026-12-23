@@ -28,7 +28,12 @@ class FakeNode {
     return node
   }
   appendChild(node: Any) { return this.insertBefore(node, null) }
-  removeChild(node: Any) { this.childNodes.splice(this.childNodes.indexOf(node), 1); node.parentNode = null; return node }
+  removeChild(node: Any) {
+    // what has the keyboard and is taken off the page loses it to the page, and hears nothing of it
+    const doc = this.ownerDocument
+    if (doc?.activeElement && doc.activeElement !== doc.body && node.contains(doc.activeElement)) doc.activeElement = doc.body
+    this.childNodes.splice(this.childNodes.indexOf(node), 1); node.parentNode = null; return node
+  }
   contains(node: Any): boolean { for (let n = node; n; n = n.parentNode) if (n === this) return true; return false }
   get textContent(): string { return this.nodeType === 3 ? this.data : this.childNodes.map(c => c.textContent).join('') }
   set textContent(text: string) {
@@ -63,9 +68,21 @@ export class FakeElement extends FakeNode {
   setAttributeNS(_: string, k: string, v: Any) { this.setAttribute(k, v) }
   getBoundingClientRect() { return { left: 0, top: 0, x: 0, y: 0, right: this.clientWidth, bottom: this.clientHeight, width: this.clientWidth, height: this.clientHeight } }
   setPointerCapture() {}
-  focus() { this.ownerDocument.activeElement = this; fire(this, 'focusin') }
+  /** What a browser gives the keyboard to: a control that is not disabled, or anything with a tabindex. */
+  get focusable() {
+    return (this.hasAttribute('tabindex') || (/^(button|input|select|textarea|summary|a|iframe)$/i.test(this.nodeName) && !this.hasAttribute('disabled') && !this.closest('fieldset[disabled]')))
+      && this.ownerDocument.contains(this)
+  }
+  focus() {
+    const doc = this.ownerDocument, was = doc.activeElement
+    if (was === this || !this.focusable) return
+    if (was && was !== doc.body) fire(was, 'focusout', { relatedTarget: this })
+    doc.activeElement = this
+    fire(this, 'focusin', { relatedTarget: was === doc.body ? null : was })
+  }
   blur() { if (this.ownerDocument.activeElement === this) { this.ownerDocument.activeElement = this.ownerDocument.body; fire(this, 'focusout') } }
   select() {}
+  click() { fire(this, 'click') }
   matches(sel: string) { return sel.split(',').some(s => one(s.trim())(this)) }
   closest(sel: string): Any { for (let e: Any = this; e; e = e.parentElement) if (e.matches(sel)) return e; return null }
   findAll(pred: (e: FakeElement) => boolean, out: FakeElement[] = []): FakeElement[] {

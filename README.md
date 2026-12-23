@@ -42,9 +42,10 @@ There is no server and no account: a design never leaves your machine.
    RF coaxial holds Würth Elektronik's cable connectors from MMCX and U.FL-size UMRF to N-type.
 3. Drag from a pin of one to a pin of the other. That makes the wire and, if there is none yet, the
    segment between the two connectors.
-4. Double-click the segment's label and give its length in millimetres. Select the wire and give it
-   a gauge and a colour.
-5. Look at **Problems** at the bottom. When it is empty, take what you need from **Export**:
+4. Double-click the segment's label and give its length in millimetres. Select the wire, or several with
+   `Ctrl` and click, and give a gauge and a colour.
+5. Look at **Problems** at the bottom: a click on one goes to what is missing. When it is empty, take
+   what you need from **Export**:
    **Manufacturing package** is everything at once.
 
 Add a **branch node** from Parts where the harness forks, and a splice on it where wires join.
@@ -118,9 +119,10 @@ signature. See [Reviewed, released, and the next revision](https://github.com/Ox
 
 ## Working in the editor
 
-**Keys.** `/` search Parts · `R` rotate the selected connector · `F` fit the drawing · `Shift+F`
+**Keys.** `Ctrl+F` find something in the design · `/` search Parts · `R` rotate the selected connector · `F` fit the drawing · `Shift+F`
 fit the group of the selected wire or connector · `I` inspector · `T` all pin tables · `L` the list
-of harnesses · `Esc` leave a mode.
+of harnesses · `Esc` leave a mode · `?` all keys. Without a mouse: `Tab` to the canvas, then the arrow
+keys go from thing to thing, `Enter` opens one in the inspector and `Esc` comes back.
 
 **Parts.** A set of common connectors is built in, drawn from the makers' CAD models with their
 part numbers and terminals (see [tools/connectors](https://github.com/Oxidane-z/kabelschau/blob/main/tools/connectors/README.md)). You can add your
@@ -155,7 +157,7 @@ is an error; one with length left over is for you to confirm.
 loose end that is soldered. In a design that has a connector with one pin there instead, File > Soldered
 wire ends lists these connectors and makes the ones you tick loose ends.
 
-**Build status.** The **Build** tab at the bottom shows how far each run is (not started, arrived, to
+**Build status.** **Tests and build > Build status** at the bottom shows how far each run is (not started, arrived, to
 crimp, crimped on one side, crimped, installed), filters by it, sets it for all you tick, and counts
 each network. It records what has been done, so it changes no check, and
 [a review stays valid](https://github.com/Oxidane-z/kabelschau/blob/main/docs/format-v2.md#how-far-building-is).

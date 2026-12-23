@@ -21,3 +21,5 @@
 .muted.note { color: var(--hot); }
 
 .lib { grid-template-columns: min(290px, 42%) 1fr; }
+/* the frame itself has the keyboard when a dialog opens and none of its fields has asked for it */
+.modal:focus { outline: none; }

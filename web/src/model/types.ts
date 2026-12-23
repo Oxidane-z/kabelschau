@@ -117,7 +117,7 @@ export interface BoardPin extends PinData { pin: string; net?: string; auto?: bo
 export interface Interface { id: string; ref?: string; uuid?: string; footprint?: string; part?: string; maker?: string; value?: string
   dnp?: Record<string, boolean>
   pins?: BoardPin[]; /** pads that are not pins: mounting tabs and holes */ mechanical?: string[]; [k: string]: unknown }
-/** Whether the board fits a board connector, as the design records it (rules.dnp_state in src/kabelschau/rules.py). */
+/** Whether the board fits a board connector, as the design records it (dnp_state in src/kabelschau/boards.py). */
 export function fitting(iface: Pick<Interface, 'dnp'>): 'yes' | 'no' | 'conflict' | 'unknown' {
   const dnp: unknown = iface.dnp
   if (typeof dnp === 'boolean') return dnp ? 'yes' : 'no'
@@ -140,7 +140,7 @@ export function mateOf(doc: Doc, connector: string): { binding: Binding; device:
  *  connector that mates no board (the connector and its harness pin). */
 export type PinPlace = { interface: string; pin: string } | { connector: string; pin: string }
 
-/** The format a design is written in, as src/kabelschau/design.py format_version: 5 when it has cables
+/** The format a design is written in, as src/kabelschau/formats.py format_version: 5 when it has cables
  *  that are bought finished, 4 when a cable
  *  lists the ends of its shield or a model names its pins, else 3 when it records boards; what an
  *  older Kabelschau would lose, so that it refuses the file instead. */

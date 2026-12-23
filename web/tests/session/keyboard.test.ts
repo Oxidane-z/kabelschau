@@ -100,7 +100,7 @@ describe('a key', () => {
     expect(p.stored()).toEqual(before)
   })
   it('of the browser is left to it', () => {
-    for (const [k, more] of [['r', ctrl], ['f', ctrl], ['l', ctrl], ['ArrowLeft', {}], ['q', {}], ['Tab', {}], ['Enter', {}]] as [string, object][]) expect([k, p.key(k, more).defaultPrevented]).toEqual([k, false])
+    for (const [k, more] of [['r', ctrl], ['l', ctrl], ['ArrowLeft', {}], ['q', {}], ['Tab', {}], ['Enter', {}]] as [string, object][]) expect([k, p.key(k, more).defaultPrevented]).toEqual([k, false])
     expect([picked(), has('.harnesses')]).toEqual([[], false])
   })
   it('typed in a field is text, but for saving and opening', () => {

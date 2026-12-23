@@ -22,8 +22,10 @@ from __future__ import annotations
 import re
 
 from .altium import Damaged, Storage, _blocks, _fields, _kind, _overbar
-from .design import MAX_PINS
-from .kicad import _MAKER_FIELDS, _PART_FIELDS, _field
+from .boards import _field, _MAKER_FIELDS, _PART_FIELDS
+from .design import Design
+from .formats import format_version
+from .values import MAX_PINS
 
 TESTED = ("6", "11")            # the minor versions of the format read in tests
 UNRESOLVED = "unresolved"       # the finish of an end the file leaves in doubt: none loose.FINISHES knows
@@ -620,7 +622,6 @@ class _Reader:
 
     # ---- the design ------------------------------------------------------------------------------
     def _document(self) -> dict:
-        from .design import format_version
         about = {_key(k): v for k, v in self.about.items()}
         meta = {k: about[k] for k in ("revision", "author", "date") if about.get(k) and not about[k].startswith("=")}
         texts = [t.replace("~1", "\n") for k in _TEXTS for r in self._all(k) for t in (_given(r.get("TEXT")),) if t and t[0] != "="]
@@ -712,7 +713,6 @@ def import_wiring(data: bytes, name: str = "harness") -> dict:
     except Exception as e:                  # a file no rule above foresaw: refuse it, do not crash the editor
         r.note("not-readable", "The file could not be read (%s: %s)." % (type(e).__name__, e), level="error")
     if doc is not None:
-        from .design import Design
         for issue in Design(doc).errors:
             if issue.code == "bad-loose-end":       # an end marked unresolved, and said above
                 continue

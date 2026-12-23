@@ -56,6 +56,23 @@ What changed for someone who uses the editor or the Python package. The number a
 - **A click on a problem, a table row or a net goes there.** It is selected, the inspector opens on it, and it comes into
   view large enough to read, also from the System view and with the tables open. In a large harness such a click seemed
   to do nothing before. [#19]
+- **The first page says how a harness can start**: from KiCad or Altium boards, empty, or from a file, and which files
+  each takes. Files can be dropped anywhere on it. [#20]
+- **Problems are grouped by what is missing**, what keeps the harness from being made first, each with a short title in
+  plain words. A click or Enter on one goes to the field that is missing, ready to type. Where several wires lack the
+  same thing, one value can be given to all of them. [#20]
+- **Several wires at once.** Select them with Ctrl or Shift and click, with a frame, in the cut list, or from the context
+  menu by connector, segment, cable or net, and give them a gauge, insulation diameter, colour, signal, cable or extra
+  length together. One undo takes it back. [#20]
+- **Ctrl+F finds** connectors, wires, cables, signals, nets and part numbers in the design, and goes there. Pressed twice,
+  it is the browser's own search. [#20]
+- **The tables under the canvas are in five tabs**: Problems, Wires (cut list, ends, labels, nets), Parts list (the bill of
+  materials), Tests and build, Calculations. The canvas makes room for them, and their height can be dragged. [#20]
+- **Narrow windows**, down to a phone's: the name of the design and Export stay in the top bar, what has no room is in the
+  File menu or under More, and a panel that was hidden for lack of room comes back when there is room. [#20]
+- **By keyboard and with a screen reader.** Tab goes to the canvas, the arrow keys go from thing to thing, Enter opens it in
+  the inspector and Esc comes back. Each thing is named with what it joins and what it lacks. Dialogs, menus and tables
+  keep the keyboard and give it back to where it was. [#20]
 - The help card also names the keys for Select (V) and Harnesses (L). [#19]
 - In a window 960 to 1300 pixels wide the name of the design has room again, and Export is not cut off. [#19]
 - **Electrical checks.** Say what a pin is (supply, ground, voltage, drive, pair) and the checks find a supply on a
@@ -81,7 +98,7 @@ What changed for someone who uses the editor or the Python package. The number a
   links no longer pass behind boxes. [#15]
 - **When the checking engine does not start**, the System view and Problems say why and start it again. If a newer editor was
   published in the meantime, they save your work and load that. [#15]
-- **Build status**: the Build tab shows, filters and sets how far each run is, and counts each network; the assembly
+- **Build status**: Tests and build > Build status shows, filters and sets how far each run is, and counts each network; the assembly
   summary counts each project. It changes no check and no review. [#15]
 - **Manufacturing package**: one ZIP with the formboard and drawing as PDF, a list of every pin, `BOM.xlsx`, cut list,
   wire ends, labels, tests, the design and checksums. Given an earlier design it also lists what changed. [#13]
@@ -186,3 +203,4 @@ What changed for someone who uses the editor or the Python package. The number a
 [#15]: https://github.com/Oxidane-z/kabelschau/pull/15
 [#16]: https://github.com/Oxidane-z/kabelschau/pull/16
 [#19]: https://github.com/Oxidane-z/kabelschau/pull/19
+[#20]: https://github.com/Oxidane-z/kabelschau/pull/20

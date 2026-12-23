@@ -1,5 +1,5 @@
 """What a net's name says, and whether two names may be of one net. With the words and the fingerprint
-every finding is made with, so that rules.py, erc.py and what follows them share one small module that
+every finding is made with, so that checks.py, erc.py and what follows them share one small module that
 imports none of them.
 
     net_role(name, pin_type)   ``ground``, ``supply`` (and its voltage), ``other`` or ``unknown``
@@ -45,7 +45,8 @@ _POWER_TYPES = {"power_in", "power_out"}
 
 
 def base(net: str) -> str:
-    """A net's name without the sheet path KiCad puts before a local label (as kicad.base_name)."""
+    """A net's name without the sheet path KiCad puts before a local label (``/power/VIN`` is ``VIN``).
+    A path starts with a slash; one further on is part of the name (``MOSI/SDA``)."""
     return net.rsplit("/", 1)[-1] if net and net.startswith("/") else net or ""
 
 

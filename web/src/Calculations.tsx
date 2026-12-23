@@ -1,10 +1,12 @@
 import { Fragment, useState } from 'react'
 import { type Doc, type Report, type Sel, type Wire, matedPins, patchCable, patchWire, pinKey } from './doc'
 import { type Figures, type Load, type Need, FIGURES, addLoad, coreOf, patchLoad, removeLoad, shareFigures, sizeOf } from './calc'
+import { useRows } from './dock/rows'
 import { Field } from './Field'
 import { legOf } from './ids'
 import { num } from './inspector/common'
 import { looseEnd } from './loose'
+import { sets } from './needs'
 import type { Change } from './project'
 
 // The inputs of the harness calculations, and the tab that shows what the engine makes of them. A value
@@ -13,10 +15,10 @@ import type { Change } from './project'
 const LABEL: Record<typeof FIGURES[number], string> = { ohm_per_m: 'Ω per m', g_per_m: 'g per m', od_mm: 'Outer ⌀ (mm)', min_bend_mm: 'Min. bend (mm)' }
 export const shown = (v: number | null | undefined, unit: string) => v == null ? 'unknown' : `${Number(v.toPrecision(6))} ${unit}`
 
-function FigureFields({ name, it, keys, hint, set }: { name: string; it: Figures; keys: readonly (typeof FIGURES[number])[]
+function FigureFields({ kind, id, it, keys, hint, set }: { kind: 'wire' | 'cable'; id: string; it: Figures; keys: readonly (typeof FIGURES[number])[]
   hint?: string; set: (p: Partial<Figures>) => void }) {
-  return <div role="group" aria-label={`Figures of ${name}`}>{keys.map(k =>
-    <Field key={k} label={LABEL[k]} type="number" value={it[k]} placeholder={k === 'ohm_per_m' && hint ? hint : 'not given'} onCommit={v => set({ [k]: num(v) })} />)}</div>
+  return <div role="group" aria-label={`Figures of ${kind} ${id}`}>{keys.map(k =>
+    <Field key={k} sets={sets(kind, id, k)} label={LABEL[k]} type="number" value={it[k]} placeholder={k === 'ohm_per_m' && hint ? hint : 'not given'} onCommit={v => set({ [k]: num(v) })} />)}</div>
 }
 
 /** What a wire's datasheet says, for the calculations. A core of a cable has only its resistance. */
@@ -26,7 +28,7 @@ export function WireFigures({ doc, w, commit, say }: { doc: Doc; w: Wire; commit
   const keys = cable ? FIGURES.filter(k => k === 'ohm_per_m' || (k === 'od_mm' && w.core !== 's') || w[k] != null) : FIGURES
   return <>
     <h4>For calculations</h4>
-    <FigureFields name={`wire ${w.id}`} it={w} keys={keys} hint={cable?.ohm_per_m != null && String(w.core) !== 's' ? `${cable.ohm_per_m}, of the cable` : undefined}
+    <FigureFields kind="wire" id={w.id} it={w} keys={keys} hint={cable?.ohm_per_m != null && String(w.core) !== 's' ? `${cable.ohm_per_m}, of the cable` : undefined}
                   set={p => commit(d => patchWire(d, w.id, p))} />
     <p className="muted">{cable ? `Its mass and least bend radius are those of cable ${cable.id}, below. The diameter is that of this core, over its own insulation: whether a terminal takes it is judged by it.`
       : 'From the datasheet. Whether a terminal takes the wire is judged by its diameter. Left empty, a diameter or bend radius is estimated for the bundle and says so; a resistance or a mass is unknown.'}</p>
@@ -37,7 +39,7 @@ export function WireFigures({ doc, w, commit, say }: { doc: Doc; w: Wire; commit
 
 export function CableFigures({ doc, id, commit }: { doc: Doc; id: string; commit: (d: Change) => void }) {
   return <>
-    <FigureFields name={`cable ${id}`} it={doc.cables?.find(c => c.id === id) ?? {}} keys={FIGURES} set={p => commit(d => patchCable(d, id, p))} />
+    <FigureFields kind="cable" id={id} it={doc.cables?.find(c => c.id === id) ?? {}} keys={FIGURES} set={p => commit(d => patchCable(d, id, p))} />
     <p className="muted">Ω per m is of each core (not the shield); the others are of the whole cable, and are counted once.</p>
   </>
 }
@@ -94,7 +96,7 @@ const Values = ({ of, rows }: { of: string; rows: [string, string][] }) =>
   <dl className="calc-values" aria-label={`Results of ${of}`}>{rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd className={v.startsWith('unknown') ? 'warn' : ''}>{v}</dd></div>)}</dl>
 
 function LoadCard({ doc, load, report, commit, setSel }: { doc: Doc; load: Load; report: Report; commit: (d: Change) => void; setSel: (s: Sel) => void }) {
-  const row = report.calculations?.loads.find(r => r.id === load.id), pins = wiredPins(doc)
+  const row = report.calculations?.loads.find(r => r.id === load.id), pins = wiredPins(doc), tr = useRows(row?.wires.length ?? 0)
   const put = (leg: 'supply' | 'return', i: number, v: string) => { const ends = [...legOf(load, leg)]; ends[i] = v; commit(patchLoad(doc, load.id, { [leg]: ends })) }
   return <section className="calc-load" aria-label={`Load ${load.id}`}>
     <div className="calc-inputs">
@@ -110,7 +112,7 @@ function LoadCard({ doc, load, report, commit, setSel }: { doc: Doc; load: Load;
       <Missing of={load.id} needs={row.missing} />
       {row.wires.length > 0 && <table aria-label={`Wires of ${load.id}`}>
         <thead><tr><th>Leg</th><th>Wire</th><th>Length as cut</th><th>Routed</th><th>Ω per m</th><th>From</th><th>Resistance</th><th>Current</th></tr></thead>
-        <tbody>{row.wires.map((w, i) => <tr key={i} onClick={() => setSel({ kind: 'wire', id: w.wire })}>
+        <tbody>{row.wires.map((w, i) => <tr key={i} {...tr(i, () => setSel({ kind: 'wire', id: w.wire }))}>
           <td>{w.leg}</td><td>{w.wire}</td><td>{shown(w.length_mm, 'mm')}</td><td>{shown(w.routed_mm, 'mm')}</td><td>{shown(w.ohm_per_m, 'Ω/m')}</td><td>{w.ohm_per_m_from}</td>
           <td>{shown(w.ohm, 'Ω')}</td><td>{shown(w.amps, 'A')}{w.amps_from.length > 1 ? ` (${w.amps_from.join(', ')})` : ''}</td></tr>)}</tbody></table>}
       <Assumes of={load.id} items={row.assumes} />
@@ -121,9 +123,10 @@ function LoadCard({ doc, load, report, commit, setSel }: { doc: Doc; load: Load;
 const VERDICT = { pass: 'fits', 'too-tight': 'too tight', 'below-estimate': 'below the estimate: to confirm', '': '' }
 
 export function CalculationsTab({ doc, report, commit, setSel }: { doc: Doc; report: Report; commit: (d: Change) => void; setSel: (s: Sel) => void }) {
-  const c = report.calculations
+  const c = report.calculations, runs = c?.bundles.filter(b => b.wires) ?? []
+  const massRow = useRows(c?.mass.rows.length ?? 0), runRow = useRows(runs.length)
   if (!c) return <p className="muted pad">Checking…</p>
-  const { mass } = c, runs = c.bundles.filter(b => b.wires)
+  const { mass } = c
   return <div className="calc">
     <h4>Loads: resistance, voltage drop and loss</h4>
     {(doc.loads ?? []).map(l => <LoadCard key={l.id} doc={doc} load={l} report={report} commit={commit} setSel={setSel} />)}
@@ -133,7 +136,7 @@ export function CalculationsTab({ doc, report, commit, setSel }: { doc: Doc; rep
       <Values of="wire mass" rows={[['Wires and cables', mass.complete ? shown(mass.total_g, 'g') : `unknown; ${shown(mass.known_g, 'g')} without what is missing`]]} />
       <Missing of="wire mass" needs={mass.missing} />
       <table aria-label="Wire mass"><thead><tr><th>Item</th><th>Length as cut</th><th>g per m</th><th>From</th><th>Mass</th><th>Note</th></tr></thead>
-        <tbody>{mass.rows.map(r => <tr key={r.kind + r.item} onClick={() => setSel({ kind: 'wire', id: r.wires[0] })}>
+        <tbody>{mass.rows.map((r, i) => <tr key={r.kind + r.item} {...massRow(i, () => setSel({ kind: 'wire', id: r.wires[0] }))}>
           <td>{r.kind} {r.item}</td><td>{shown(r.length_mm, 'mm')}</td><td>{shown(r.g_per_m, 'g/m')}</td><td>{r.g_per_m_from}</td>
           <td className={r.grams == null ? 'warn' : ''}>{shown(r.grams, 'g')}</td><td>{r.note}</td></tr>)}</tbody></table>
       <Assumes of="wire mass" items={mass.assumes} />
@@ -141,7 +144,7 @@ export function CalculationsTab({ doc, report, commit, setSel }: { doc: Doc; rep
     {runs.length > 0 && <>
       <h4>Bundles: diameter and bend radius</h4>
       <table aria-label="Bundles"><thead><tr><th>Segment</th><th>Wires</th><th>Outer ⌀</th><th>Least bend radius</th><th>Installed at</th><th /></tr></thead>
-        <tbody>{runs.map(b => <Fragment key={b.segment}><tr onClick={() => setSel({ kind: 'segment', id: b.segment })}>
+        <tbody>{runs.map((b, i) => <Fragment key={b.segment}><tr {...runRow(i, () => setSel({ kind: 'segment', id: b.segment }))}>
           <td>{b.segment}</td><td>{b.wires}</td><td title={b.parts.map(p => `${p.of}: ${p.od_mm} mm, ${p.from}`).join('\n')}>{shown(b.diameter_mm, 'mm')} ({b.diameter_is})</td>
           <td>{shown(b.min_bend_mm, 'mm')} ({b.min_bend_is === 'given' ? `given: ${b.min_bend_from}` : 'estimate'})</td>
           <td>{b.bend_radius_mm == null ? 'not given' : shown(b.bend_radius_mm, 'mm')}</td>

@@ -5,7 +5,7 @@ import { projectStem, slug } from './files'
 import { unzip } from './zip'
 
 // Releases: designs a person reviewed, frozen with their packages. The engine says whether a design is
-// ready to be one (Design.release, src/kabelschau/revision.py); this module makes the package, and
+// ready to be one (Design.release, src/kabelschau/standing.py); this module makes the package, and
 // session/releases.ts keeps it.
 
 /** What a package says of the release it is of (`release` in its manifest). */

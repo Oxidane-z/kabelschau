@@ -5,15 +5,17 @@ import { inkOf } from './lines'
 import { type Lit, isSel } from './lit'
 import type { Bridge, WirePath } from './wireLines'
 
-interface Shown { cables?: Cable[]; sel: Sel; hot: Lit; dim: boolean }
+interface Shown { cables?: Cable[]; sel: Sel; /** wires selected together */ picked?: string[]; hot: Lit; dim: boolean }
+/** The wires that are selected, one or several. */
+const chosen = (sel: Sel, picked?: string[]) => { const is = isSel(sel), on = new Set(picked); return (id: string) => is('wire', id) || on.has(id) }
 
-export const Wires = memo(function Wires({ paths, cables, sel, hot, dim }: Shown & { paths: WirePath[] }) {
-  const is = isSel(sel)
+export const Wires = memo(function Wires({ paths, cables, sel, picked, hot, dim }: Shown & { paths: WirePath[] }) {
+  const is = chosen(sel, picked)
   return (
     <g className={dim ? 'wires dim' : 'wires'}>
       {paths.map(({ w, d, bar, preview, fades }, wi) => (
         <g key={w.id} data-wire={w.id}
-           className={`wire${preview ? ' preview' : ''}${bar ? ' bar' : ''}${is('wire', w.id) ? ' selected' : ''}${hot.wires.has(w.id) ? ' hot' : ''}`}>
+           className={`wire${preview ? ' preview' : ''}${bar ? ' bar' : ''}${is(w.id) ? ' selected' : ''}${hot.wires.has(w.id) ? ' hot' : ''}`}>
           <path d={d} className="wire-hit" />
           <path d={d} className="wire-case" />
           <path d={d} className="wire-core" stroke={inkOf(w, cables)} />
@@ -37,8 +39,8 @@ export const Wires = memo(function Wires({ paths, cables, sel, hot, dim }: Shown
 })
 
 /** One run over another: a shadow on what lies beneath, then the upper run again on top. */
-export const Bridges = memo(function Bridges({ bridges, cables, sel, hot, dim }: Shown & { bridges: Bridge[] }) {
-  const is = isSel(sel)
+export const Bridges = memo(function Bridges({ bridges, cables, sel, picked, hot, dim }: Shown & { bridges: Bridge[] }) {
+  const is = chosen(sel, picked)
   return (
     <g className={dim ? 'bridges wires dim' : 'bridges wires'}>
       {bridges.map(b => (
@@ -47,7 +49,7 @@ export const Bridges = memo(function Bridges({ bridges, cables, sel, hot, dim }:
           <path d={b.d} className="bridge-bed" strokeWidth={b.width} />
           <path d={b.d} className="seg-sleeve" strokeWidth={b.width} />
           {b.wires.map(({ w, d }, k) => (
-            <g key={k} className={`wire${is('wire', w.id) ? ' selected' : ''}${hot.wires.has(w.id) ? ' hot' : ''}`}>
+            <g key={k} className={`wire${is(w.id) ? ' selected' : ''}${hot.wires.has(w.id) ? ' hot' : ''}`}>
               <path d={d} className="wire-case" />
               <path d={d} className="wire-core" stroke={inkOf(w, cables)} />
             </g>

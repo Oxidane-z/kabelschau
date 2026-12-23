@@ -319,7 +319,7 @@ NOTHING_IS_MISSING = set("""
 
 def test_every_code_is_known_to_say_what_it_needs_or_to_miss_nothing():
     codes = set(RULES)
-    for name in ("design", "terminals", "bought", "loose", "calc"):
+    for name in ("design", "report", "terminals", "bought", "loose", "calc"):
         text = (SOURCE / (name + ".py")).read_text(encoding="utf-8")
         codes |= {c for _l, c in re.findall(r'\(\s*"(error|warning)", "([a-z0-9-]+)"', text)}
     assert codes == SAYS_WHAT_IT_NEEDS | NOTHING_IS_MISSING and not SAYS_WHAT_IT_NEEDS & NOTHING_IS_MISSING
@@ -388,7 +388,7 @@ def test_every_field_a_problem_can_need_is_in_the_documentation():
     for doc in DESIGNS.values():
         for i in problems(doc):
             said(i)
-    code = "".join((SOURCE / (n + ".py")).read_text(encoding="utf-8") for n in ("design", "terminals", "problems"))
+    code = "".join((SOURCE / (n + ".py")).read_text(encoding="utf-8") for n in ("design", "report", "terminals", "problems"))
     given = set(re.findall(r'need\("([a-z_]+)", (?:[^()\n]|\([^()\n]*\))*?, "([a-z_0-9]+)"\)', code))
     assert len(given) > 20 and {(k, f) for k, f in given if f not in DOCUMENTED[k] | {"id"}} == set()
     with pytest.raises(AssertionError):

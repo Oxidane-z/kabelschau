@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { type Page, expect, test } from '@playwright/test'
+import { type Table, closeTables, openTable } from './dock'
 
 // FC, Sensor A and Sensor B: a harness made between two boards, a third board added to it, and the
 // system they make, through the real engine in its worker.
@@ -29,7 +30,8 @@ const lifeSize = async (page: Page) => { await zoom(page).filter({ hasText: '%' 
 const hot = (page: Page) => page.locator('g.wire.hot[data-wire]')
 const hotIds = async (page: Page) => (await hot(page).evaluateAll(gs => gs.map(g => g.getAttribute('data-wire')))).sort()
 const dock = (page: Page) => page.locator('section.bottom')
-const rows = (page: Page, table: string) => dock(page).getByRole('table', { name: table }).locator('tbody tr')
+/** A table whose rows can be selected is a grid. */
+const rows = (page: Page, table: string) => dock(page).getByRole(table === 'Terminations' ? 'grid' : 'table', { name: table }).locator('tbody tr')
 const cells = async (page: Page, table: string) => (await rows(page, table).evaluateAll(trs => trs.map(tr =>
   [...tr.querySelectorAll('td')].map(td => td.textContent?.trim() ?? '').join(' | '))))
 
@@ -124,9 +126,11 @@ test('a net picked in the System view: its wires lit in the harness, then their 
   await expect(note).toContainText('net I2C_SDA: 2 wires')
 
   await note.getByRole('button', { name: 'Terminations and tests' }).click()
-  await expect(dock(page)).toContainText('Terminations and continuity tests of net I2C_SDA: 2 wires.')
+  await expect(dock(page)).toContainText('Ends of net I2C_SDA: 2 wires.')
   expect((await cells(page, 'Terminations')).map(r => r.split(' | ').slice(0, 3).join(' '))).toEqual(
     ['W2 from fc-J1.2', 'W2 to sensor-J1.3', 'W6 from fc-J1.2', 'W6 to sensor-b-J1.3'])
+  await dock(page).getByRole('button', { name: 'Their continuity tests' }).click()
+  await expect(dock(page)).toContainText('Continuity tests of net I2C_SDA: 2 wires.')
   expect(await cells(page, 'Continuity tests')).toEqual(
     ['I2C_SDA | fc-J1.2 | sensor-J1.3 | continuity | W2', 'I2C_SDA | fc-J1.2 | sensor-b-J1.3 | continuity | W6'])
 
@@ -144,17 +148,18 @@ test('a net picked in the System view: its wires lit in the harness, then their 
   await page.keyboard.press('Escape')                                          // nothing picked: every wire as it was
   await expect(note).toHaveCount(0)
   await expect(hot(page)).toHaveCount(0)
+  await openTable(page, 'Ends')
   await expect(rows(page, 'Terminations')).toHaveCount(16)
 })
 
-/** What the engine makes of the design, as the dock shows it: the cut list, BOM, ends and tests. */
+/** What the engine makes of the design, as the dock shows it: the cut list, the parts list, ends and tests. */
 async function derived(page: Page) {
   const out: Record<string, string> = {}
-  for (const tab of ['Cut list', 'BOM', 'Manufacturing']) {
-    await dock(page).getByRole('button', { name: new RegExp(`^${tab}`) }).click()
+  for (const table of ['Cut list', 'Parts list', 'Ends', 'Continuity tests'] satisfies Table[]) {
+    await openTable(page, table)
     await expect(dock(page).locator('.bottom-body table').first()).toBeVisible(ENGINE)
-    out[tab] = await dock(page).locator('.bottom-body').innerText()
-    await dock(page).getByRole('button', { name: new RegExp(`^${tab}`) }).click()              // closes the dock again
+    out[table] = await dock(page).locator('.bottom-body').innerText()
+    await closeTables(page)
   }
   return out
 }
@@ -183,7 +188,7 @@ test('a box moved in the System view is kept on save and reload, and nothing els
   await expect(box).toHaveAttribute('transform', 'translate(540 160)')
 
   await harnessView(page).click()
-  expect(await derived(page)).toEqual(tables)                                  // wires, lengths, BOM, ends, tests
+  expect(await derived(page)).toEqual(tables)                                  // wires, lengths, parts, ends, tests
 
   const download = page.waitForEvent('download')
   await page.keyboard.press(`${process.platform === 'darwin' ? 'Meta' : 'Control'}+s`)
@@ -283,5 +288,6 @@ test('the board pins K28 plugs into: their two wires, and nothing else of the 24
   await expect.poll(() => hotIds(page)).toEqual(['K28-1', 'K28-2'])
   await page.getByRole('group', { name: 'Picked in the system' }).getByRole('button', { name: 'Terminations and tests' }).click()
   expect((await cells(page, 'Terminations')).map(r => r.split(' | ')[0])).toEqual(['K28-1', 'K28-1', 'K28-2', 'K28-2'])
+  await dock(page).getByRole('button', { name: 'Their continuity tests' }).click()
   expect((await cells(page, 'Continuity tests')).every(r => /\| K28-[12]$/.test(r))).toBe(true)
 })

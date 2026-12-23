@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { type Page, expect, test } from '@playwright/test'
+import { openTable } from './dock'
 
 const connectors = (page: Page) => page.locator('g.conn[data-node]')
 const mod = process.platform === 'darwin' ? 'Meta' : 'Control'
@@ -97,16 +98,16 @@ test('the engine checks the demo and lists what to buy', async ({ page }) => {
   await demo(page)
   await expect(page.locator('.engine')).toHaveText('Checked', { timeout: 80_000 })
   await expect(page.getByRole('button', { name: /^Problems/ })).toContainText('0')
-  await page.getByRole('button', { name: /^Ends/ }).click()
+  await openTable(page, 'Ends')
   const end = page.locator('.bottom-body tr').filter({ hasText: 'J1.1' }).first()
   await expect(end).toContainText('503765-0098')            // the terminal for its gauge
   await expect(end).toContainText('1.1 mm')
   await expect(page.locator('.bottom-body tr').filter({ hasText: 'SP2' }).first()).toContainText('splice')   // a spliced end takes no terminal
-  await page.getByRole('button', { name: /^Labels/ }).click()
+  await openTable(page, 'Labels')
   await expect(page.locator('.bottom-body tr').filter({ hasText: 'L1' }).first()).toContainText('KS-DEMO-01 rev A')   // braces filled in
   await expect(page.locator('.bottom-body tr').filter({ hasText: 'W11.to' })).toContainText('TACH J5.3')
   await expect(page.locator('g.label-mark')).toHaveCount(5)
-  await page.getByRole('button', { name: /^BOM/ }).click()
+  await openTable(page, 'Parts list')
   await expect(page.locator('.bottom-body tr').filter({ hasText: '503764-0601' })).toBeVisible()
   await page.getByRole('button', { name: 'Export' }).click()
   const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('menuitem', { name: 'Bill of materials (CSV)' }).click()])
@@ -127,14 +128,14 @@ test('the engine checks the demo and lists what to buy', async ({ page }) => {
 test('MOVE-IIIa opens whole from the File menu and splits into its seven networks', async ({ page }) => {
   test.slow()      // the first load fetches Pyodide
   await page.goto('/')
-  await page.getByRole('button', { name: 'File' }).click()
+  await page.getByRole('button', { name: 'File', exact: true }).click()      // the first page has "Open a file"
   await page.getByRole('menuitem', { name: /Load MOVE-IIIa/ }).click()
   await expect(connectors(page)).toHaveCount(99)
   await expect(page.getByLabel('Design name')).toHaveValue('MOVE-IIIa')
   await expect(page.locator('.engine')).toHaveText('Checked', { timeout: 80_000 })
   await page.getByRole('button', { name: /^Problems/ }).click()
   await expect(page.locator('ul.issues li').filter({ hasText: 'no-length' }).locator('code:not(.rule)')).toHaveText(['K03', 'K46', 'K47'])
-  await page.getByRole('button', { name: /^Ends/ }).click()
+  await openTable(page, 'Ends')
   await expect(page.locator('.bottom-body tr').filter({ hasText: 'CDH-4.17' }).first()).toContainText('G125-0020005')
   await page.getByRole('button', { name: 'Split into 7 networks' }).click()
   await expect(page.getByRole('button', { name: 'Assembly summary' })).toBeVisible({ timeout: 30_000 })

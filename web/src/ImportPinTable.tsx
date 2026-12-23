@@ -4,6 +4,7 @@ import { issueText } from './ImportReport'
 import { type PinTableChoices, type PinTablePlan, type Role, ROLES, assign, setText, takePinTable } from './pinTable'
 import type { Ticket } from './project'
 import { latestOnly } from './requests'
+import { Dialog } from './session/Dialog'
 import { forEngine } from './store'
 
 // A pin table (CSV) into the open harness. The engine reads the file and says what each row is; this shows
@@ -45,8 +46,7 @@ export function ImportPinTable({ doc, connector, task, ticket, apply, close }: {
     apply(read.from, next, `Imported ${file?.name}: ${count(adds, 'new wire')}, ${changes} changed`
       + `${plan.skipped.length ? `, ${count(plan.skipped.length, 'row')} not taken` : ''}.`)
   }
-  return <div className="modal-back" onClick={close}>
-    <section className="modal assembly board-harness pin-table" role="dialog" aria-modal="true" aria-label="Import a pin table" onClick={e => e.stopPropagation()}>
+  return <Dialog name="Import a pin table" className="assembly board-harness pin-table" close={close}>
       <header><div><span className="muted">{doc.name}</span><h3>Import a pin table</h3></div>
         <button onClick={close}>Cancel</button></header>
       <div className="assembly-scroll">
@@ -106,6 +106,5 @@ export function ImportPinTable({ doc, connector, task, ticket, apply, close }: {
       </div>
       <footer><span className="muted">{plan ? `${count(adds, 'new wire')}, ${changes} changed. ` : ''}Importing is one step you can undo. An empty cell changes nothing.</span>
         <button className="primary" disabled={!plan || !now || !(adds + changes)} onClick={take}>Import</button></footer>
-    </section>
-  </div>
+  </Dialog>
 }

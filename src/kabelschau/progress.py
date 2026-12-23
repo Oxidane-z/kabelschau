@@ -2,7 +2,7 @@
 
 A segment is a run between two places, which in a harness of plain cables is a cable. Its status says
 what has been done, not what is to be made: it is in no check, and changes neither whether a design may
-be made nor what a review of it is of (``revision.made`` leaves it out). A status that is not one of
+be made nor what a review of it is of (``standing.made`` leaves it out). A status that is not one of
 ``STATUSES`` is somebody's own word: it is shown as written and counted as itself, never as one of these.
 """
 from __future__ import annotations

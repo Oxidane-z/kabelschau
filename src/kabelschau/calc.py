@@ -9,7 +9,7 @@ installed at; and ``loads``, each a direct current through known pins. Nothing i
     loads(design)            loop resistance, voltage drop and loss of each load
     mass(design)             the mass of the wires and cables, as cut
     bundles(design)          outside diameter and least bend radius of each segment
-    bend_findings(design)    segments bent tighter than they may be, for rules.py
+    bend_findings(design)    segments bent tighter than they may be, as findings of the rules
 
 Every result says which inputs it used and where each came from, what it takes for granted
 (``assumes``) and what it would still need (``missing``, ``[{what, of, message}]``). A value that needs
@@ -28,8 +28,11 @@ one ``maker`` and ``part`` that give different ones contradict each other (``cab
 """
 from __future__ import annotations
 
-from . import names, rules
+from . import names
+from .findings import BEND_ESTIMATE, BEND_RADIUS, finding
+from .graph import _adjacency, _tree, _walk, core
 from .problems import need
+from .values import _DEFAULT_OD_MM, _number, BEND_FACTOR, wire_area, wire_gauge, wire_od
 
 FIGURES = {"ohm_per_m": "ohm per metre", "g_per_m": "grams per metre", "od_mm": "mm", "min_bend_mm": "mm"}
 UNITS = {"loop_ohm": "ohm", "ohm": "ohm", "drop_v": "V", "loss_w": "W", "amps": "A", "ohm_per_m": "ohm/m", "length_mm": "mm",
@@ -38,13 +41,6 @@ UNITS = {"loop_ohm": "ohm", "ohm": "ohm", "drop_v": "V", "loss_w": "W", "amps": 
 PACKING = 1.2           # a bundle of round wires is this many times the root of the sum of their diameters squared
 FILL_PERCENT = 69       # which leaves its circle this full of wire: 1 / 1.2^2
 CURRENT = ("supply", "return")
-
-
-def _number(v, zero: bool = False):
-    """A number above 0 (or from 0), or None. One too large for the sums (1e999) is not one."""
-    if isinstance(v, bool) or not isinstance(v, (int, float)) or not v <= 1e300:
-        return None
-    return float(v) if v > 0 or (zero and v == 0) else None
 
 
 def _tidy(v):
@@ -204,7 +200,7 @@ def loads(design) -> list:
     """What each load loses on its way out and back: ``{id, name, state, supply, return, amps, loop_ohm,
     drop_v, loss_w, wires, contacts, contact_ohm, splices, assumes, missing}``.
 
-    The way of each leg is that of the connectivity graph (system.py), through splices and mated pins.
+    The way of each leg is that of the connectivity graph (graph.py), through splices and mated pins.
     The current in a wire is what is drawn beyond it, as the loads say: each other pin or loose end
     there must have a load too (one of 0 A where it draws nothing), else its current is ``missing``, and is not guessed.
     Wires side by side share a current in a way the design does not say, so theirs is missing as well.
@@ -214,7 +210,6 @@ def loads(design) -> list:
     ``drop_v`` and ``loss_w`` what the currents in them make of it."""
     if not design.loads:
         return []
-    from .system import _adjacency, _tree, _walk, core
     g = core(design)
     adj, nodes, edges = _adjacency(g), {n["id"]: n for n in g["nodes"]}, {e["id"]: e for e in g["edges"]}
     by_id = {w["id"]: w for w in design.wires}
@@ -399,7 +394,6 @@ def bundles(design) -> list:
     (``estimated_min_mm``). ``diameter_is`` and ``min_bend_is`` are ``given`` or ``estimate``, ``""`` for an
     empty segment. ``verdict`` is on ``bend_radius_mm``, the radius it is installed at: ``pass``,
     ``too-tight`` (below one given), ``below-estimate``, or ``""`` where none is given."""
-    from .design import BEND_FACTOR, _DEFAULT_OD_MM, wire_area, wire_gauge, wire_od
     by_id, out = {w["id"]: w for w in design.wires}, []
     for sid, ids in design.segment_load().items():
         parts, given, lacking, ods, assumes, bare, sizeless, done = [], [], [], [], [], [], [], set()
@@ -467,25 +461,25 @@ def bundles(design) -> list:
 
 
 def bend_findings(design) -> list:
-    """The segments installed at a radius below their least, as findings of rules.py: ``bend-radius``
+    """The segments installed at a radius below their least, as findings: ``bend-radius``
     (block) below one that is given, ``bend-estimate`` (review) below one that is only estimated, which
     a person may confirm."""
     out, load = [], design.segment_load()
     for r in bundles(design):
         sid, bend = r["segment"], r["bend_radius_mm"]
         if r["verdict"] == "too-tight":
-            rule, least = rules.BEND_RADIUS, r["given_min_mm"]
+            rule, least = BEND_RADIUS, r["given_min_mm"]
             message = ("%s is bent to a radius of %s mm, and %s may not be bent below %s mm. Open the bend: this cannot be confirmed."
                        % (sid, bend, r["given_min_from"], least))
         elif r["verdict"] == "below-estimate":
-            rule, least = rules.BEND_ESTIMATE, r["estimated_min_mm"]
+            rule, least = BEND_ESTIMATE, r["estimated_min_mm"]
             message = ("%s is bent to a radius of %s mm. No least radius is given for %s; an estimate, by a rule of thumb, is %s mm. "
                        "Give the maker's (min_bend_mm), open the bend, or confirm it." % (sid, bend, _join(r["estimated_for"]), least))
         else:
             continue
         ev = {"basis": "bend", "segment": sid, "bend_radius_mm": bend, "min_bend_mm": least,
-              "from": r["given_min_from"] if rule == rules.BEND_RADIUS else "estimate"}
-        out.append(rules._finding(rule, sid, message, list(load[sid]), [sid] + load[sid], [ev], dict(ev, wires=sorted(load[sid]))))
+              "from": r["given_min_from"] if rule == BEND_RADIUS else "estimate"}
+        out.append(finding(rule, sid, message, list(load[sid]), [sid] + load[sid], [ev], dict(ev, wires=sorted(load[sid]))))
     return out
 
 

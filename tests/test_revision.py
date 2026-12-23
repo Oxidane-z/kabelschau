@@ -220,9 +220,9 @@ def test_the_rule_set_is_known_by_the_code_that_judges(engine):
     from kabelschau.revision import rule_set
     was = rule_set(engine)
     assert was == rule_set() and re.fullmatch("[0-9a-f]{16}", was)
-    text = (engine / "rules.py").read_text(encoding="utf-8")
+    text = (engine / "checks.py").read_text(encoding="utf-8")
     seen = {was}
-    for name, old, new in (("rules.py", "\ndef check(", "\nLIMIT = 7\n\n\ndef check("),              # added
+    for name, old, new in (("checks.py", "\ndef check(", "\nLIMIT = 7\n\n\ndef check("),              # added
                            ("erc.py", "from __future__ import annotations", "from __future__ import annotations\nfrom . import extra"),
                            ("fields.json", '"rule": "text"', '"rule": "word"')):                    # what a field may be
         if name == "erc.py":
@@ -233,7 +233,7 @@ def test_the_rule_set_is_known_by_the_code_that_judges(engine):
         seen.add(rule_set(engine))
     swap(engine / "extra.py", "return []", "return [1]")         # and the rule in it changed
     assert rule_set(engine) not in seen
-    (engine / "rules.py").write_text(text, encoding="utf-8")
+    (engine / "checks.py").write_text(text, encoding="utf-8")
     seen.add(rule_set(engine))
 
 
@@ -241,7 +241,8 @@ def test_every_rule_is_in_the_rule_set(engine):
     """Whatever judges, a change to it is another rule set: every module with an issue or a rule in it."""
     from kabelschau.revision import rule_set
     was = rule_set(engine)
-    for name in ("design.py", "rules.py", "erc.py", "calc.py", "system.py", "kicad.py", "reader.py", "revision.py"):
+    for name in ("design.py", "report.py", "checks.py", "erc.py", "calc.py", "bought.py", "loose.py", "terminals.py", "mating.py", "findings.py",
+                 "graph.py", "boards.py", "values.py", "reader.py", "standing.py"):
         with (engine / name).open("a", encoding="utf-8") as f:
             f.write("\nADDED = 1\n")
         now = rule_set(engine)
@@ -252,7 +253,7 @@ def test_every_rule_is_in_the_rule_set(engine):
 def test_words_about_the_code_and_line_ends_are_not_the_rules(engine):
     from kabelschau.revision import rule_set
     was = rule_set(engine)
-    path = engine / "rules.py"
+    path = engine / "checks.py"
     text = path.read_text(encoding="utf-8")
     path.write_bytes(("# a word\n\n" + text.replace('"""', '"""Another word. ', 1)).replace("\n", "\r\n").encode("utf-8"))
     assert rule_set(engine) == was
@@ -263,9 +264,8 @@ def test_words_about_the_code_and_line_ends_are_not_the_rules(engine):
 
 
 def test_another_rule_set_voids_the_review(monkeypatch):
-    from kabelschau import revision
     done = reviewed(cable())
-    monkeypatch.setattr(revision, "_RULE_SET", ["0123456789abcdef"])
+    monkeypatch.setattr("kabelschau.standing._RULE_SET", ["0123456789abcdef"])
     r = standing(done)
     assert r["state"] == "checked" and r["reviewed"]["state"] == "void" and r["rules"] == "0123456789abcdef"
     assert "rules it was checked by have changed" in r["reviewed"]["reason"] and "review-void" in codes(done)

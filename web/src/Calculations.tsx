@@ -1,9 +1,10 @@
 import { Fragment, useState } from 'react'
 import { type Doc, type Report, type Sel, type Wire, matedPins, patchCable, patchWire, pinKey } from './doc'
-import { type Figures, type Load, type Need, FIGURES, addLoad, coreOf, legOf, patchLoad, removeLoad, shareFigures, sizeOf } from './calc'
+import { type Figures, type Load, type Need, FIGURES, addLoad, coreOf, patchLoad, removeLoad, shareFigures, sizeOf } from './calc'
 import { Field } from './Field'
+import { legOf } from './ids'
+import { num } from './inspector/common'
 import { looseEnd } from './loose'
-import { num } from './Panels'
 import type { Change } from './project'
 
 // The inputs of the harness calculations, and the tab that shows what the engine makes of them. A value

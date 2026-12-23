@@ -17,10 +17,10 @@ There is no server and no account: a design never leaves your machine.
 
 | | |
 |---|---|
-| **Checks as you draw** | A pin that does not exist, a wire with no way through, a gauge no terminal of the connector takes, two wires too thick for one terminal, a wire with no gauge or colour, a misspelt field. Each says where it is. |
+| **Checks as you draw** | A pin that does not exist, a wire with no way through, a gauge or an insulation no terminal of the connector takes, two wires too thick for one terminal, a wire with no gauge or colour, a misspelt field. Each says where it is. |
 | **Electrical checks** | A supply on a ground, 5 V on a 3.6 V input, two outputs on one net, a swapped pair, from the boards' nets and from what you say a pin is. |
 | **Cut list** | Every wire with its route and length, plus the allowance you set. |
-| **Wire ends** | Which terminal to crimp on each end, chosen by the wire's gauge from those the connector model lists, and how far to strip. |
+| **Wire ends** | Which terminal to crimp on each end, chosen by the wire's gauge and its insulation from those the connector model lists, and how far to strip. Where two fit, or one named by hand does not, you are asked. |
 | **Bill of materials** | Housings, terminals and cavity plugs; wire, cables and coverings by part number, or by gauge, colour and type without one; cables bought finished; splices, labels and your own extra parts. A row that cannot be ordered yet says what it lacks. Rows are numbered; the drawing's balloons refer to them. |
 | **Test table** | The continuity checks to make on the finished harness, and the pins that must stay open. |
 | **Drawing** | The layout drawn square with every run dimensioned, a pin table and a row of cavities per connector, the tables above, numbered notes and what is missing for a quote, on A3 or A4 sheets with a title block, a set for each network. SVG and PDF. |

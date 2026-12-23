@@ -7,7 +7,7 @@ import { load } from './yamlRead'
 import { dump } from './yamlWrite'
 import { putBack } from './unread'
 import catalogue from './builtin/connectors.json?raw'
-import { type Doc, type Style, formatOf } from './doc'
+import { type Doc, type Style, type Terminal, formatOf } from './doc'
 import { sha256 } from './package'
 import { keepCavities } from './pins'
 
@@ -65,6 +65,24 @@ export const BUILTIN: Builtin[] = (JSON.parse(catalogue) as (Style & { image?: s
     url: image ? pictures[`./builtin/${image}`] : undefined, iso: thumb ? pictures[`./builtin/${thumb}`] : undefined,
   }))
   .sort((a, b) => a.model.localeCompare(b.model, undefined, { numeric: true }))
+
+/** The terminals of a design's model with the figures the catalogue has for them now, or null where that changes
+ *  nothing. Which terminals the model lists, and in which order, stays; one that lists none gets the catalogue's. */
+export function catalogueTerminals(s: Style): Terminal[] | null {
+  const named = (x: Style) => `${x.maker ?? ''} ${x.part ?? ''}`.trim().toLowerCase()
+  const known = s.part && !s.prebuilt ? BUILTIN.find(b => b.terminals && named(b) === named(s))?.terminals : undefined
+  if (!known || (!s.terminals && s.terminal)) return null
+  const own = s.terminals ?? [], next = own.length ? own.map(t => ({ ...t, ...known.find(k => k.part === String(t.part).trim()) })) : known
+  const text = (list: Terminal[]) => JSON.stringify(list.map(t => Object.entries(t).sort(([a], [b]) => a.localeCompare(b))))
+  return text(next) === text(own) ? null : next
+}
+
+/** The design with those figures in every model that lacks them, and how many models that is. */
+export function withCatalogueTerminals(doc: Doc): [Doc, number] {
+  let n = 0
+  const styles = doc.styles.map(s => { const terminals = catalogueTerminals(s); if (terminals) n++; return terminals ? { ...s, terminals } : s })
+  return n ? [{ ...doc, styles }, n] : [doc, 0]
+}
 
 /** An id of the built-in models as they are: another one once any of them is changed. */
 export const catalogueId = async (): Promise<string> =>

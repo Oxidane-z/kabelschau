@@ -106,8 +106,9 @@ Rules:
 - Commands that wait for the engine use the store's `ticket` and `commitAt`, so a late reply is
   refused if the design changed.
 - A released revision stays read-only for commands too: same refusal, `code: 'released'`.
-- Dragging keeps `checkpoint` and `live` for the frames in between, and uses the same pure function
-  as the command.
+- A drag changes nothing in the design until it ends. What is shown meanwhile is what the command would
+  make of it (`wouldBe` in `session/run.ts`), and the end of the drag is one call of that command. So a
+  drag that is given up leaves nothing.
 - **`person: true`**: confirming a finding, recording a review and releasing a revision are statements
   signed by a person. They are in the catalogue, but every caller that is not the interface gets
   `code: 'needs-person'`: through `window.kabelschau`, in Node, and inside `executeAll`. A caller cannot

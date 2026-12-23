@@ -115,6 +115,7 @@ ROUTED = {
     "tests/fixtures/editor/malformed-saved.yaml": 200,
     "tests/fixtures/editor/malformed.yaml": 200,
     "tests/fixtures/editor/mate-finding.yaml": 900,
+    "tests/fixtures/editor/package-fc.yaml": 1000,
     "tests/fixtures/editor/release.yaml": 500,
     "tests/fixtures/editor/rewire-forward.yaml": 940,
     "tests/fixtures/editor/rewire-reversed.yaml": 940,

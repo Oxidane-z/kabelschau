@@ -317,13 +317,16 @@ export interface Report {
   cut_list: CutRow[]
   /** wires inside a finished cable assembly: in the cut list's table, but not cut */
   prebuilt_wires?: string[]
+  /** the rows of `cables` that are cut here: not one inside a finished assembly */ cut_cables?: Report['cables']
   cut_summary: (Gauge & { color: string; wires: number; total_mm: number; unknown: number })[]
   segments: Record<string, { wires: number; diameter_mm: number; min_bend_mm: number }>
   coverings: { covering: string; segments: string[]; total_mm: number; unknown: number }[]
   cables: { cable: string; type: string; shield: boolean; twisted: boolean; wires: string[]; length_mm: number | null; cut_mm: number | null }[]
   bom: BomRow[]
   test_table: { net: string; from: string; to: string; expect: string; /** how a loose end is reached, "" between pins */ probe?: string }[]
+  /** one row per net of several pins: its first pin must be joined to no other net */ isolation: { net: string; from: string; to: string; expect: string; probe?: string }[]
   ends: EndRow[]
+  /** each empty cavity its model names a plug for */ plugs: { end: 'plug'; at: string; plug: string; maker: string }[]
   labels: LabelRow[]
   /** boards, harness and wires as one connectivity graph (src/kabelschau/system.py) */
   system?: SystemGraph

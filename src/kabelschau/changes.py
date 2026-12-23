@@ -5,11 +5,12 @@ everything else that decides what is made.
 of split projects does (assembly.changed_rows) and the board pins they meet are named as the update of
 a board names them (kicad.py); added here are the ends' seals and strip lengths, the shields, the tests,
 the bill of materials, and every other field two designs with different fingerprints differ in, so
-that a difference is never without a row that says it.
+that a difference is never without a row that says it. :func:`changes` is the same comparison with what
+each pin was and is, and the isolation checks, for the list of changes in a manufacturing package.
 """
 from __future__ import annotations
 
-from .assembly import _COMPARED, changed_rows
+from .assembly import _COMPARED, _same, changed_rows
 from .calc import loads
 from .design import Design
 from .revision import made
@@ -128,11 +129,11 @@ def _items(old, new, before: dict, after: dict) -> list:
     return out
 
 
-def _tests(old, new, touched: set) -> list:
-    """The continuity tests to look at again: ``added``, ``removed``, or ``repeat`` for one that is as it was
+def _tests(old, new, touched: set, rows=lambda design: design.system()["tests"]) -> list:
+    """The continuity tests (or other checks, given as ``rows``) to look at again: ``added``, ``removed``, or ``repeat`` for one that is as it was
     but goes through a wire that is not. Each is a row of the test table with the ``wires`` it proves."""
     def table(design):
-        return {(tuple(sorted((t["from"], t["to"]))), t["expect"]): t for t in design.system()["tests"]}
+        return {(tuple(sorted((t["from"], t["to"]))), t["expect"]): t for t in rows(design)}
     before, after = table(old), table(new)
     out = [dict(t, change="added" if key not in before else "repeat") for key, t in after.items()
            if key not in before or touched & set(t["wires"])]
@@ -183,3 +184,57 @@ def difference(parent: dict, doc: dict) -> dict:
             "after": {"revision": str(new.meta.get("revision") or ""), "fingerprint": new.fingerprint},
             "same": old.fingerprint == new.fingerprint, "wires": wires, "tests": _tests(old, new, touched), "items": items,
             "bom": _bom(old, new), "before_mm": total(a), "after_mm": total(b), "issues": issues}
+
+
+_PIN = ("signal", "on", "to", "terminal", "seal", "plug", "board_pin", "board_net")
+
+
+def _pins(d) -> dict:
+    """What each pin is, by its id. A net nobody named goes by ``net-3``, a number that moves as wires are
+    added: such a name is not compared."""
+    g = d.system()
+    named = {n["name"]: ", ".join(n["signals"]) or (n["name"] if n["shields"] else "") for n in g["nets"]}
+    nodes = {n["id"]: n for n in g["nodes"]}
+    far = {}
+    for e in g["edges"]:
+        far.setdefault(e["from"], []).append(e["to"])
+        far.setdefault(e["to"], []).append(e["from"])
+    crimps, plugs = d.pin_terminals(), {p["at"]: p["plug"] for p in d.plugs()}
+    pins = {}
+    for cid in d.connectors:
+        for pin in dict.fromkeys(list(d.pin_names(cid)) + d.populated()[cid]):
+            key = "%s.%s" % (cid, pin)
+            n, t = nodes.get(key) or {}, crimps.get(key) or {}
+            on = list(n.get("wires") or []) + list(n.get("shields") or []) + list(n.get("mates") or [])
+            pins[key] = {"signal": named.get(n.get("net"), ""), "on": ", ".join(on), "to": ", ".join(far.get(key, [])),
+                         "terminal": t.get("part", ""), "seal": t.get("seal", ""), "plug": plugs.get(key, ""),
+                         "board_pin": str((n.get("board_pin") or {}).get("pin") or ""), "board_net": str(n.get("board_net") or ""),
+                         "wires": list(n.get("wires") or [])}
+    return pins
+
+
+def _isolation(d) -> list:
+    """The isolation rows of a design with the wires of the net each is about."""
+    on = {n["name"]: n["wires"] for n in d.system()["nets"]}
+    return [dict(r, wires=list(on.get(r["net"], []))) for r in d.isolation()]
+
+
+def changes(before: dict, after: dict) -> dict:
+    """:func:`difference` with, besides, ``pins``: ``{pin, change, fields, values, wires}`` for each pin
+    that is not what it was (its signal, what is ``on`` it, where that leads ``to``, its terminal, seal
+    or plug, and the board pin it meets), with the ``wires`` on it before or after. ``tests`` has the
+    isolation checks as well, and ``before`` and ``after`` the ``name`` and ``part_number`` of each."""
+    out, old, new = difference(before, after), Design(before), Design(after)
+    was, now = _pins(old), _pins(new)
+    pins = []
+    for key in list(now) + [k for k in was if k not in now]:
+        a, b = was.get(key), now.get(key)
+        differ = [f for f in _PIN if a and b and not _same(a[f], b[f])]
+        if differ or not a or not b:
+            pins.append({"pin": key, "change": "added" if not a else "removed" if not b else "changed", "fields": differ,
+                         "values": [{"field": f, "before": a[f], "after": b[f]} for f in differ],
+                         "wires": list(dict.fromkeys((a or {}).get("wires", []) + (b or {}).get("wires", [])))})
+    touched = {w for p in pins for w in p["wires"]} | {w["wire"] for w in out["wires"]}
+    for side, d in (("before", old), ("after", new)):
+        out[side] = dict(out[side], name=d.name, part_number=str(d.meta.get("part_number") or ""))
+    return dict(out, pins=pins, tests=out["tests"] + _tests(old, new, touched, _isolation))

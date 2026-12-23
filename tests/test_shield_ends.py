@@ -69,7 +69,7 @@ def test_a_terminated_end_takes_a_terminal_and_no_plug_and_the_other_cavity_keep
     d = Design(native(shield_ends=[{"to": "A.3", "terminal": "T-1"}]))
     assert not d.issues
     bom = {b["item"]: b for b in d.bom()}
-    assert bom["P-1"]["qty"] == 1 and bom["P-1"]["refs"] == ["B"]          # B.3 only
+    assert bom["P-1"]["qty"] == 1 and bom["P-1"]["refs"] == ["B.3"]          # B.3 only
     assert bom["T-1"]["qty"] == 5                                         # four wire ends and the shield
     assert d.pin_terminals()["A.3"]["wires"] == ["W1.s"]
     # a shield has no size to choose its terminal by, so one it does not name is not guessed

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { Doc, ParentRecord, Release, Report, ReviewRecord } from './doc'
-import { SOURCE, buildPackage, freeze, sha256, verifyPackage } from './package'
+import { type Frozen, type Package, SOURCE, buildPackage, freeze, sha256, verifyPackage } from './package'
 import { catalogueId } from './shelf'
 import { projectStem, slug } from './store'
 import { unzip } from './zip'
@@ -58,11 +58,12 @@ export async function infoOf(zip: Uint8Array): Promise<ReleaseInfo> {
   }
 }
 
-/** The design as a release: frozen, checked once more as it is then, and packed. Nothing is kept yet. */
-export async function makeRelease(doc: Doc, check: (doc: Doc) => Promise<Report>): Promise<{ info: ReleaseInfo; zip: Uint8Array }> {
+/** The design as a release: frozen, checked once more as it is then, and packed by `pack` (makePackage, with
+ *  the engine to draw it and compare it). Nothing is kept yet. */
+export async function makeRelease(doc: Doc, check: (doc: Doc) => Promise<Report>, pack: (frozen: Frozen) => Promise<Package> = f => buildPackage(f)): Promise<{ info: ReleaseInfo; zip: Uint8Array }> {
   const mine = structuredClone(doc), report = await check(mine), r = report.release
   if (r?.state !== 'reviewed' || r.needs?.length || !mine.review) throw new Error(r?.needs?.[0] ?? 'The design has not been checked.')
-  const { zip } = await buildPackage({ ...freeze(mine, report), release: { fingerprint: r.fingerprint!, rules: r.rules!,
+  const { zip } = await pack({ ...freeze(mine, report), release: { fingerprint: r.fingerprint!, rules: r.rules!,
     library: await catalogueId(), review: mine.review, ...(r.parent ? { parent: r.parent } : {}) } })
   return { info: await infoOf(zip), zip }
 }

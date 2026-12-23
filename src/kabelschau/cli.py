@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import json
 import sys
 from pathlib import Path
 
@@ -156,8 +157,15 @@ def _released(d: Design, what: str) -> bool:
     return False
 
 
-_CUT_COLS = ("wire", "signal", "color", "awg", "mm2", "cable", "from", "to", "length_mm", "cut_mm", "route",
-             "from_terminal", "to_terminal")
+# the columns of each table, which the editor's exports have too
+_COLS = json.loads(Path(__file__).with_name("tables.json").read_text(encoding="utf-8"))
+_CUT_COLS = _COLS["cut_list"]
+
+
+def _cells(row: dict, cols) -> dict:
+    """A row of a table as its CSV has it: nothing for what is unknown, and a list as text."""
+    shown = lambda v: "" if v is None else ", ".join(map(str, v)) if isinstance(v, list) else v      # noqa: E731
+    return {k: shown(row.get(k)) for k in cols}
 
 
 def _cmd_cutlist(args) -> int:
@@ -165,7 +173,7 @@ def _cmd_cutlist(args) -> int:
     if not _released(d, "cut list"):
         return 1
     inside = set(d.prebuilt_wires())            # these come with a finished cable assembly: not cut
-    rows = [{k: ("" if r[k] is None else r[k]) for k in _CUT_COLS} for r in d.cut_list() if r["wire"] not in inside]
+    rows = [_cells(r, _CUT_COLS) for r in d.cut_list() if r["wire"] not in inside]
     if args.out:
         with open(args.out, "w", encoding="utf-8", newline="") as f:
             w = csv.DictWriter(f, fieldnames=_CUT_COLS)
@@ -189,7 +197,7 @@ def _table(args, cols, rows_of, what, title) -> int:
     d = Design(_read(args.design, _V2))
     if not _released(d, title):
         return 1
-    rows = [{k: ("" if r[k] is None else r[k]) for k in cols} for r in rows_of(d)]
+    rows = [_cells(r, cols) for r in rows_of(d)]
     if args.out:
         with open(args.out, "w", encoding="utf-8", newline="") as f:
             w = csv.DictWriter(f, fieldnames=cols)
@@ -203,22 +211,16 @@ def _table(args, cols, rows_of, what, title) -> int:
     return 0
 
 
-_BOM_COLS = ("kind", "item", "maker", "part", "qty", "unit", "note")
-_TEST_COLS = ("net", "from", "to", "expect", "probe")
-_END_COLS = ("wire", "end", "at", "signal", "color", "awg", "mm2", "terminal", "seal", "strip_mm", "shared",
-             "kind", "finish", "goes_to")
-
-
 def _cmd_bom(args) -> int:
-    return _table(args, _BOM_COLS, lambda d: d.bom(), "BOM line(s)", "bill of materials")
+    return _table(args, _COLS["bom"], lambda d: d.bom(), "BOM line(s)", "bill of materials")
 
 
 def _cmd_testtable(args) -> int:
-    return _table(args, _TEST_COLS, lambda d: d.test_table(), "check(s)", "test table")
+    return _table(args, _COLS["test_table"], lambda d: d.test_table() + d.isolation(), "check(s)", "test table")
 
 
 def _cmd_ends(args) -> int:
-    return _table(args, _END_COLS, lambda d: d.ends(), "wire end(s)", "wire ends table")
+    return _table(args, _COLS["ends"], lambda d: d.ends() + d.plugs(), "wire end(s) and plug(s)", "wire ends table")
 
 
 def _cmd_draw(args) -> int:
@@ -284,12 +286,11 @@ def _cmd_summary(args) -> int:
         return 1
     if args.out:
         with open(args.out, "w", encoding="utf-8", newline="") as out:
-            writer = csv.DictWriter(out, fieldnames=("network",) + _CUT_COLS)
+            writer = csv.DictWriter(out, fieldnames=["network"] + _CUT_COLS)
             writer.writeheader()
             for row in networks:
                 for cut in (c for c in row["cuts"] if c["wire"] not in row["prebuilt_wires"]):
-                    writer.writerow({"network": row["network"],
-                                     **{k: "" if cut[k] is None else cut[k] for k in _CUT_COLS}})
+                    writer.writerow({"network": row["network"], **_cells(cut, _CUT_COLS)})
     if args.against:
         from .assembly import compare
         diff = compare(_read(args.against, _V2), [_read(p, _V2) for p in files])
@@ -348,12 +349,12 @@ def main(argv: list[str] | None = None) -> int:
     b.add_argument("-o", "--out", help="CSV file (default: print to stdout)")
     b.set_defaults(fn=_cmd_bom)
 
-    t = sub.add_parser("testtable", help="continuity checks (CSV) of a branching design")
+    t = sub.add_parser("testtable", help="continuity and isolation checks (CSV) of a branching design")
     t.add_argument("design", help="design YAML file")
     t.add_argument("-o", "--out", help="CSV file (default: print to stdout)")
     t.set_defaults(fn=_cmd_testtable)
 
-    e = sub.add_parser("ends", help="what to do to each wire end (CSV): terminal, seal, strip length")
+    e = sub.add_parser("ends", help="what to do to each wire end (CSV): terminal, seal, strip length; and the cavities to plug")
     e.add_argument("design", help="path to a design YAML file")
     e.add_argument("-o", "--out", help="write CSV here instead of stdout")
     e.set_defaults(fn=_cmd_ends)

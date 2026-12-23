@@ -5,6 +5,7 @@ import { dump } from './yamlWrite'
 import { putBack } from './unread'
 import { commitFields, watchFields } from './Field'
 import { keeper, storage } from './persist'
+import type { Changes } from './documents'
 import type { WirevizExport } from './ImportReport'
 import { type Change, type Project, type Ticket, addDoc, checkpointDoc, commitDoc, duplicateDoc, edit, holds, moveDoc, redoDoc, removeDoc, renameDoc, selectDoc, ticketOf, undoDoc } from './project'
 
@@ -183,13 +184,13 @@ export function useEngine(doc: Doc) {
     return () => clearTimeout(t)
   }, [input])
 
-  const request = (doc: string, op?: string) => new Promise<string>((ok, fail) => {
+  const request = (doc: string, op?: string, date = new Date().toISOString().slice(0, 10)) => new Promise<string>((ok, fail) => {
     if (!worker.current || state === 'failed') return fail(new Error('Engine unavailable'))
     const id = --requestId.current
     pending.current.set(id, { ok, fail })
-    worker.current.postMessage({ seq: id, doc, op, draw: op ? undefined : new Date().toISOString().slice(0, 10) })
+    worker.current.postMessage({ seq: id, doc, op, draw: op ? undefined : date })
   })
-  const draw = (d: Doc) => request(forEngine(d))
+  const draw = (d: Doc, date?: string) => request(forEngine(d), undefined, date)
   const task = async <T>(op: 'convert' | 'split' | 'summary' | 'compare' | 'import-wireviz' | 'kicad'
     | 'report' | 'review' | 'new-revision' | 'difference', data: unknown): Promise<T> =>
     JSON.parse(await request(JSON.stringify(data), op))
@@ -198,7 +199,11 @@ export function useEngine(doc: Doc) {
   const exportWireviz = async (d: Doc, gauges?: Record<string, string>): Promise<WirevizExport> =>
     JSON.parse(await request(`{"doc":${forEngine(d)}${gauges ? `,"gauges":${JSON.stringify(gauges)},"accept_loss":true` : ''}}`, 'export-wireviz'))
 
-  return { state, error, report, stale, draw, task, exportWireviz }
+  /** What `after` changes against `before` (src/kabelschau/changes.py). */
+  const changes = async (before: Doc, after: Doc): Promise<Changes> =>
+    JSON.parse(await request(`{"before":${forEngine(before)},"after":${forEngine(after)}}`, 'changes'))
+
+  return { state, error, report, stale, draw, task, exportWireviz, changes }
 }
 
 /** The document as the engine needs it: without the pictures, which it ignores and which are large,

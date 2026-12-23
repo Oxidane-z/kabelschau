@@ -80,7 +80,7 @@ def test_the_bill_of_materials_counts_terminals_and_leaves_the_finished_assembly
     # K25 is a Samtec assembly: its pairs, its grounds and its shield joints come with it
     assert not any(r["kind"] in ("splice",) or r["item"] in ("wire", "twinax, 100 ohm, 34 AWG") for r in bom)
     assert not any(ref.startswith("K25") for r in bom if r["kind"] in ("wire", "cable") for ref in r["refs"])
-    assert qty[("connector", "AcceleRate cable, 8 differential pairs")] == 2
+    assert qty[("connector", "AcceleRate cable, 8 differential pairs")] == 1       # bought once, with both its ends
 
 
 def test_it_splits_into_its_seven_networks_with_their_labels():

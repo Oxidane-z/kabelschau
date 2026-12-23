@@ -483,7 +483,7 @@ def draw(d, date: str = "") -> str:
     if any(e["terminal"] for e in ends):
         notes.append("Crimp every terminal with the tool, and to the crimp height, that its maker gives for the wire's gauge; "
                      "strip lengths are in WIRE ENDS.")
-    tests = d.test_table()
+    tests = d.test_table() + d.isolation()
     if tests:
         notes.append("Test every harness built: continuity along each net, and none between nets or to a pin "
                      "listed open (%d checks in the test table)." % len(tests)

@@ -59,6 +59,9 @@ def _kp_project(op, data):
         return json.dumps(_kp_kicad(payload))
     if op == "split":
         return json.dumps(split_networks(payload))
+    if op == "changes":            # what a design changes against an earlier one, by wire, pin and check
+        from kabelschau.changes import changes
+        return json.dumps(changes(payload["before"], payload["after"]))
     if op == "report":             # of exactly the design handed over, whatever is open by the time it is made
         return json.dumps(Design(payload).report())
     if op in ("review", "new-revision"):

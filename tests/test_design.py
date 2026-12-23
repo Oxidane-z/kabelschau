@@ -225,8 +225,8 @@ def test_report_is_json_serialisable():
     import json
     rep = json.loads(json.dumps(Design.load(DEMO).report()))
     assert rep["routes"]["W5"] == ["S3", "S4"] and rep["issues"] == []
-    assert sorted(rep) == ["bom", "cables", "calculations", "coverings", "cut_list", "cut_summary", "double_crimps", "ends",
-                           "issues", "labels", "nets", "prebuilt_wires", "release", "routes", "segment_load", "segments", "system", "test_table"]
+    assert sorted(rep) == ["bom", "cables", "calculations", "coverings", "cut_cables", "cut_list", "cut_summary", "double_crimps", "ends",
+                           "isolation", "issues", "labels", "nets", "plugs", "prebuilt_wires", "release", "routes", "segment_load", "segments", "system", "test_table"]
     assert rep["release"]["formal"] is True
 
 
@@ -448,8 +448,8 @@ def test_one_terminal_for_the_whole_style_still_works_and_prebuilt_ends_are_left
     path.write_text(yaml.safe_dump(doc), encoding="utf-8")
     assert main(["ends", str(path)]) == 0
     out = capsys.readouterr().out.splitlines()
-    assert out[0] == "wire,end,at,signal,color,awg,mm2,terminal,seal,strip_mm,shared,kind,finish,goes_to"
-    assert out[1] == "W1,from,A.1,,BK,28,,T-FINE,,1.5,,pin,,"
+    assert out[0] == "wire,end,at,signal,color,awg,mm2,terminal,seal,strip_mm,shared,kind,finish,goes_to,plug"
+    assert out[1] == "W1,from,A.1,,BK,28,,T-FINE,,1.5,,pin,,,"
 
 
 def _label_doc(labels):

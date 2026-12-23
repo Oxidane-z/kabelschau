@@ -11,7 +11,7 @@
 .board-harness .bh-look { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 22px; }
 .board-harness .bh-look label { margin: 0; }
 .board-harness .bh-look .field > span { width: auto; }
-.board-harness .bh-look input[type=number] { flex: none; width: 84px; }
+.board-harness .bh-look input[type=number] { flex: none; width: 104px; }
 .board-harness .bh-look .field select { flex: none; }
 .board-harness .bh-look .bh-name { flex: 1 1 240px; }
 

@@ -115,6 +115,8 @@ test('review, release A, reload, make B and swap two pins: A stays as released, 
   await page.keyboard.press('Delete')
   await expect(toast(page, 'Revision A is released and cannot be changed.')).toBeVisible()
   await expect(page.locator('g.conn[data-node]')).toHaveCount(2)
+  await expect(page.locator('aside.inspector').getByRole('heading', { name: 'Connector B' })).toBeVisible()      // refused: it stays selected
+  await page.keyboard.press('Escape')
   await expect(page.locator('aside.inspector label.field', { hasText: /^Revision/ }).locator('input')).toBeDisabled()
   expect((await saved(page)).text).toBe(source)
 

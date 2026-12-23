@@ -135,8 +135,8 @@ class Store {
 }
 
 /** The page put in place of Node's globals. Call it before React is imported. `worker` answers what the
- *  editor posts to its engine. */
-export function openPage(worker: (message: Any, reply: (data: unknown) => void) => void = () => {}): { root: FakeElement; storage: Store } {
+ *  editor posts to its engine; `started`, each start of it. */
+export function openPage(worker: (message: Any, reply: (data: unknown) => void) => void = () => {}, started: (w: Any) => void = () => {}): { root: FakeElement; storage: Store } {
   const doc: Any = Object.assign(new FakeNode(), { nodeType: 9, nodeName: '#document', visibilityState: 'visible' })
   const make = (name: string, ns?: string) => Object.assign(new FakeElement(), { nodeName: ns?.endsWith('svg') ? name : name.toUpperCase(), ownerDocument: doc, ...(ns ? { namespaceURI: ns } : {}) })
   Object.assign(doc, { ownerDocument: null, createElement: (n: string) => make(n), createElementNS: (ns: string, n: string) => make(n, ns), createTextNode: (t: string) => textNode(doc, t),
@@ -166,6 +166,7 @@ export function openPage(worker: (message: Any, reply: (data: unknown) => void) 
     },
     Worker: class {
       onmessage: Any; onerror: Any; alive = true
+      constructor() { setTimeout(() => { if (this.alive) started(this) }) }
       postMessage(m: unknown) { worker(m, data => { if (this.alive) this.onmessage?.({ data }) }) }
       terminate() { this.alive = false }
     },

@@ -112,7 +112,7 @@ export function App() {
   const [releasing, setReleasing] = useState(false)                    // the Review and release dialog
   const [trouble, setTrouble] = useState('')                           // a release this browser could not keep
   const { doc } = store
-  const engine = useEngine(doc)
+  const engine = useEngine(doc, store.save)
   const [trueLength, setTrueLength] = useState(false)
   const canScale = doc.topology.segments.some(measured)
   const preview = useMemo(() => trueLength && canScale ? lengthPreview(doc, engine.report?.segment_load) : null,

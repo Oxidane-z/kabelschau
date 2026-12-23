@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from 'react'
 import { type Doc, type PinData, type PinPlace, type Pos, type Report, type Sel, PIN_DRIVES, PIN_ROLES, TYPE_HINTS, declarePin, pinData, readVolts, voltsText,
          wireCss } from './doc'
+import { type EngineShown, EngineTrouble } from './EngineTrouble'
 import { TypedInput } from './Field'
 import { terminalCell } from './loose'
 import type { Change } from './project'
@@ -22,14 +23,14 @@ const centre = (b: Box): Pos => [b.pos[0] + b.w / 2, b.pos[1] + b.h / 2]
 const HEAD = 50          // the first interface row of a board's box
 
 export function SystemView({ doc, report, engine, focus, setFocus, live, checkpoint, commit, harness, manufacture }: {
-  doc: Doc; report: Report | null; engine: { state: string; error: string }; focus: Focus | null; setFocus: (f: Focus | null) => void
+  doc: Doc; report: Report | null; engine: EngineShown; focus: Focus | null; setFocus: (f: Focus | null) => void
   live: (d: Doc) => void; checkpoint: () => void; commit: (d: Change) => void
   /** go to the Harness view with the focus */ harness: () => void; /** open the focus's manufacturing rows */ manufacture: () => void
 }) {
   const g = report?.system
-  if (!g) return <div className="system-view"><p className="muted pad" role="status">{engine.state === 'failed' || engine.error
-    ? `The System view cannot be shown: the checking engine ${engine.state === 'failed' ? 'did not start' : 'could not check this design'} (${engine.error}). The harness can still be edited and saved in the Harness view; reload the page to try again.`
-    : 'Working out the system…'}</p></div>
+  if (!g) return <div className="system-view">{engine.state === 'failed' || engine.error
+    ? <EngineTrouble engine={engine} what="The System view cannot be shown" still="The harness can still be edited and saved in the Harness view." />
+    : <p className="muted pad" role="status">Working out the system…</p>}</div>
   return <Drawn doc={doc} g={g} focus={focus} setFocus={setFocus} live={live} checkpoint={checkpoint} commit={commit} harness={harness} manufacture={manufacture} />
 }
 

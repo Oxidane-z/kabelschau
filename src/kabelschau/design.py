@@ -27,7 +27,7 @@ import json
 import re
 from pathlib import Path
 
-from . import bought, calc, checks, erc, findings, loose, names, problems, progress, quote, revision, terminals
+from . import bought, calc, checks, erc, findings, loose, names, problems, progress, quote, standing, terminals
 from .boards import dnp_state, dnp_words
 from .formats import BOARD_FORMAT_VERSION, END_FORMAT_VERSION, FINISHED_FORMAT_VERSION, FORMAT_VERSION, format_version
 from .graph import graph
@@ -78,7 +78,7 @@ class Design:
         self._graph = None             # the connectivity graph the rules read (graph.core), worked out once
         self.shield_ends: list = []    # an end of a cable's shield each, as its cable lists it (format 4)
         self.mates: list = []          # connectors mated to each other, with no wire (format 4)
-        self.fingerprint: str = ""     # an id of what in the design decides what is made (revision.py)
+        self.fingerprint: str = ""     # an id of what in the design decides what is made (standing.py)
         self.review: dict | None = None   # a person's review of it, and whether that still holds
         self.parent: dict | None = None   # the release it is a new revision of
         self.loads: list = []          # currents through known pins, for the calculations (calc.py)
@@ -279,16 +279,16 @@ class Design:
                                                                 c["by"], c["reason"]),
                                          item={"rule": c["rule"], "wires": c["wires"], "refs": c["wires"],
                                                "fingerprint": c["fingerprint"]}))
-        self.fingerprint = revision.fingerprint(doc)
-        self.review = seen = revision.settle(self, doc.get("review"))
-        if seen and seen["state"] == revision.BAD:
+        self.fingerprint = standing.fingerprint(doc)
+        self.review = seen = standing.settle(self, doc.get("review"))
+        if seen and seen["state"] == standing.BAD:
             self._issue("warning", "bad-review", "review", "A review needs who made it (by), why, and what it was of "
                         "(fingerprint and rules); this one is ignored: %s." % seen["reason"],
                         [need("review", "", k) for k in ("by", "why", "fingerprint", "rules") if not seen[k]])
-        elif seen and seen["state"] == revision.VOID:
+        elif seen and seen["state"] == standing.VOID:
             self._issue("warning", "review-void", "review", "The review by %s%s no longer holds: %s."
                         % (seen["by"], " (%s)" % seen["date"] if seen["date"] else "", seen["reason"]))
-        self.parent = revision.origin(doc.get("parent"))
+        self.parent = standing.origin(doc.get("parent"))
         if self.parent is None and doc.get("parent"):
             self._issue("warning", "bad-parent", "parent", "parent names the release a design was made from: its revision "
                         "and the checksum of its source or package. This one does not say which release that is.",
@@ -966,8 +966,8 @@ class Design:
 
     def release(self) -> dict:
         """Whether the design may be made, and if not, what stands in the way (findings.release); and where it
-        stands on the way to a release: its state, and what the next one needs (revision.standing)."""
-        return revision.standing(self, findings.release(self))
+        stands on the way to a release: its state, and what the next one needs (standing.py)."""
+        return standing.standing(self, findings.release(self))
 
     @property
     def warnings(self) -> list[Issue]:

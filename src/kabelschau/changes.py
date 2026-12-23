@@ -16,7 +16,7 @@ from .checks import _graph, board_pin
 from .design import Design
 from .kicad import _words
 from .mating import _on
-from .revision import made
+from .standing import made
 
 _KEYS = ("id", "interface", "pin", "part", "item", "name", "file")      # what an item of a list is known by, the first it has
 

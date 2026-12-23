@@ -9,12 +9,8 @@ from pathlib import Path
 SOURCES = {p.stem: p.read_text(encoding="utf-8")
            for p in sorted((Path(__file__).resolve().parents[1] / "src" / "kabelschau").glob("*.py"))}
 
-# Every import that is part of a circle, those inside a function too: there it is only hidden. One more closes
-# another circle. Task A7 of docs/architecture-and-ui-review.md takes them apart.
-CIRCLES = {
-    "design": ["revision"],
-    "revision": ["design"],
-}
+# Every import that is part of a circle, those inside a function too: there it is only hidden. There is none left.
+CIRCLES: dict = {}
 
 LINES = 600
 # Longer than that already, and how long.

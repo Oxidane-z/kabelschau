@@ -241,7 +241,8 @@ def test_every_rule_is_in_the_rule_set(engine):
     """Whatever judges, a change to it is another rule set: every module with an issue or a rule in it."""
     from kabelschau.revision import rule_set
     was = rule_set(engine)
-    for name in ("design.py", "checks.py", "erc.py", "calc.py", "bought.py", "terminals.py", "mating.py", "findings.py", "graph.py", "boards.py", "reader.py", "revision.py"):
+    for name in ("design.py", "checks.py", "erc.py", "calc.py", "bought.py", "loose.py", "terminals.py", "mating.py", "findings.py",
+                 "graph.py", "boards.py", "values.py", "reader.py", "standing.py"):
         with (engine / name).open("a", encoding="utf-8") as f:
             f.write("\nADDED = 1\n")
         now = rule_set(engine)
@@ -263,9 +264,8 @@ def test_words_about_the_code_and_line_ends_are_not_the_rules(engine):
 
 
 def test_another_rule_set_voids_the_review(monkeypatch):
-    from kabelschau import revision
     done = reviewed(cable())
-    monkeypatch.setattr(revision, "_RULE_SET", ["0123456789abcdef"])
+    monkeypatch.setattr("kabelschau.standing._RULE_SET", ["0123456789abcdef"])
     r = standing(done)
     assert r["state"] == "checked" and r["reviewed"]["state"] == "void" and r["rules"] == "0123456789abcdef"
     assert "rules it was checked by have changed" in r["reviewed"]["reason"] and "review-void" in codes(done)

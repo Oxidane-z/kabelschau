@@ -40,7 +40,7 @@ test('what a design lacks is one finding each, given where it leads or confirmed
   await expect(mated).toContainText('The mate P1.1=P2.1 joins a ground and a supply: +5V (P1 pin 1) and GND (P2 pin 1).')
   await expect(mated.getByRole('button', { name: 'Confirm…' })).toHaveCount(0)
   await mated.click()
-  await expect(page.locator('.inspector')).toContainText('P1')
+  await expect(page.getByRole('group', { name: 'Picked in the system' })).toContainText('power-conflict on P1.1=P2.1: 1 mate')   // its line, lit
 
   const length = problems(page).filter({ hasText: 'no-length' })
   const bare = problems(page).filter({ hasText: 'incomplete-wire' })

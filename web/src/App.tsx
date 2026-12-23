@@ -16,6 +16,7 @@ import { type EngineIssue, ImportReport, type ImportRow, type WirevizExport, typ
 import { type Board, BoardHarness, type BoardRead } from './BoardHarness'
 import { UpdateFromBoards } from './UpdateFromBoards'
 import { AddBoard } from './AddBoard'
+import { ImportPinTable } from './ImportPinTable'
 import { SystemView } from './SystemView'
 import { ReviewRelease } from './ReviewRelease'
 import { type Difference, type ReleaseInfo, Taken, designOf, infoOf, keep, keptPackage, makeRelease, standing, useReleases } from './releases'
@@ -121,6 +122,7 @@ export function App() {
   const [planning, setPlanning] = useState<Board[] | null>(null)       // boards to plan a harness between
   const [updating, setUpdating] = useState<Board[] | null>(null)       // revised boards to compare with the design
   const [adding, setAdding] = useState<Board[] | null>(null)           // boards to add a connector of to the design
+  const [pinTable, setPinTable] = useState<string | null>(null)        // importing one: the connector it is of, '' for several
   const fixes = useMemo(() => (engine.stale || viewing ? [] : routeFixes(doc, engine.report)), [doc, engine.report, engine.stale, viewing])
   const [busy, setBusy] = useState('')
   // a WireViz copy of the design, written and waiting to be saved
@@ -478,6 +480,7 @@ export function App() {
       if (planning) { if (e.key === 'Escape') setPlanning(null); return }
       if (updating) { if (e.key === 'Escape') setUpdating(null); return }
       if (adding) { if (e.key === 'Escape') setAdding(null); return }
+      if (pinTable != null) { if (e.key === 'Escape') setPinTable(null); return }
       if (releasing) { if (e.key === 'Escape') setReleasing(false); return }
       if (wirevizCopy) { if (e.key === 'Escape') setWirevizCopy(null); return }
       if (checked) { if (e.key === 'Escape') setChecked(null); return }
@@ -873,6 +876,7 @@ export function App() {
         <Menu label="File" icon="file" title="New, open, save" items={[
           { label: 'New harness', run: newHarness },
           { label: 'Open…', keys: 'Ctrl+O', run: () => file.current?.click() },
+          ...(doc.connectors.length && !viewing ? [{ label: 'Import a pin table (CSV)…', run: () => setPinTable(sel?.kind === 'connector' ? sel.id : sel?.kind === 'pin' ? pinConnector(sel.id) ?? '' : '') }] : []),
           { label: 'Save as YAML', keys: 'Ctrl+S', run: save },
           { label: `Save all ${store.all.length} harnesses (ZIP)`, run: saveAll },
           { label: 'Save a WireViz copy…', run: () => void exportWireviz() },
@@ -1048,6 +1052,11 @@ export function App() {
           const added = store.commitAt(from, next)
           say(added ? note : 'Not added: the harness changed while the board was being added. Add it again.')
           if (added) requestAnimationFrame(() => fit(next, false))      // the new connector in view, with the rest
+        }} />}
+      {pinTable != null && <ImportPinTable doc={doc} connector={pinTable} task={engine.task} ticket={store.ticket} close={() => setPinTable(null)}
+        apply={(from, next, note) => {
+          setPinTable(null)
+          say(store.commitAt(from, next) ? note : 'Not imported: the harness changed while the table was being read. Import it again.')
         }} />}
       {updating && <UpdateFromBoards boards={updating} doc={doc} library={housingLibrary} task={engine.task} ticket={store.ticket}
         close={() => setUpdating(null)} apply={(from, next, note) => {

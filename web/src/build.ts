@@ -23,8 +23,8 @@ export const filtered = (doc: Doc, status: string | null, network: string | null
   doc.topology.segments.filter(s => (status == null || statusOf(s) === status) && (network == null || networkOf(s) === network))
 
 /** These segments with one status, or with none for `''`. */
-export function setStatus(doc: Doc, ids: Iterable<string>, status: string): Doc {
-  const on = new Set(ids)
+export function setStatus(doc: Doc, { segments, status }: { segments: string[]; status: string }): Doc {
+  const on = new Set(segments)
   return { ...doc, topology: { ...doc.topology, segments: doc.topology.segments.map(s => {
     if (!on.has(s.id) || statusOf(s) === status) return s
     const { status: _, ...rest } = s

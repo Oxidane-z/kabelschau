@@ -16,7 +16,7 @@ function StatusPick({ doc, value, label, set }: { doc: Doc; value: string; label
 /** The status of one segment, in the inspector. */
 export function BuildField({ doc, s, commit }: { doc: Doc; s: Segment; commit: (d: Change) => void }) {
   return <label className="field"><span>Build status</span>
-    <StatusPick doc={doc} label={`Build status of ${s.id}`} value={statusOf(s)} set={v => commit(d => setStatus(d, [s.id], v))} /></label>
+    <StatusPick doc={doc} label={`Build status of ${s.id}`} value={statusOf(s)} set={v => commit(d => setStatus(d, { segments: [s.id], status: v }))} /></label>
 }
 
 export function BuildTab({ doc, build, commit, setSel }: { doc: Doc; build?: Build; commit: (d: Change) => void; setSel: (s: Sel) => void }) {
@@ -41,7 +41,7 @@ export function BuildTab({ doc, build, commit, setSel }: { doc: Doc; build?: Bui
         <option value="">all</option>{networks.map(x => <option key={x} value={`=${x}`}>{x || 'no network'}</option>)}</select></label>}
       <span className="muted">{rows.length} of {doc.topology.segments.length} segments</span>
       <label>Set the ticked to <StatusPick doc={doc} label="Status for the ticked" value={to} set={setTo} /></label>
-      <button disabled={!chosen.length} onClick={() => { commit(d => setStatus(d, chosen, to)); setTicked(new Set()) }}>
+      <button disabled={!chosen.length} onClick={() => { commit(d => setStatus(d, { segments: chosen, status: to })); setTicked(new Set()) }}>
         Set {chosen.length || ''} segment{chosen.length === 1 ? '' : 's'}</button>
     </div>
     <table aria-label="Build status">
@@ -52,7 +52,7 @@ export function BuildTab({ doc, build, commit, setSel }: { doc: Doc; build?: Bui
         <td onClick={e => e.stopPropagation()}><input type="checkbox" aria-label={`Tick ${s.id}`} checked={ticked.has(s.id)}
                                                       onChange={e => tick([s.id], e.target.checked)} /></td>
         <td>{s.id}</td><td>{s.between[0]} ↔ {s.between[1]}</td><td>{networkOf(s)}</td>
-        <td onClick={e => e.stopPropagation()}><StatusPick doc={doc} label={`Status of ${s.id}`} value={statusOf(s)} set={v => commit(d => setStatus(d, [s.id], v))} /></td>
+        <td onClick={e => e.stopPropagation()}><StatusPick doc={doc} label={`Status of ${s.id}`} value={statusOf(s)} set={v => commit(d => setStatus(d, { segments: [s.id], status: v }))} /></td>
       </tr>)}</tbody>
     </table>
     <p className="muted pad">What has been built, not what is to be: setting it changes no check, and a review stays valid.</p>

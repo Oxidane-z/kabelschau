@@ -34,12 +34,12 @@ it('keeps a status, one of ours or not, in the file, the draft, the archive and 
 })
 
 it('sets one status on several segments, and takes it away', () => {
-  const doc = fromYaml(TEXT), all = setStatus(doc, ['S1', 'S2'], 'crimped')
+  const doc = fromYaml(TEXT), all = setStatus(doc, { segments: ['S1', 'S2'], status: 'crimped' })
   expect(all.topology.segments.map(statusOf)).toEqual(['crimped', 'crimped', ''])
   expect(all.topology.segments[2]).toBe(doc.topology.segments[2])
   expect(doc.topology.segments.map(statusOf)).toEqual(['installed', 'waiting for heat shrink', ''])
-  expect('status' in setStatus(doc, ['S1'], '').topology.segments[0]).toBe(false)
-  expect(toYaml(setStatus(doc, ['S3'], 'arrived'))).toBe(TEXT.replace('network: N2}', 'network: N2, status: arrived}'))
+  expect('status' in setStatus(doc, { segments: ['S1'], status: '' }).topology.segments[0]).toBe(false)
+  expect(toYaml(setStatus(doc, { segments: ['S3'], status: 'arrived' }))).toBe(TEXT.replace('network: N2}', 'network: N2, status: arrived}'))
 })
 
 it('offers the known statuses in order and then those the design has of its own, and filters by any', () => {
@@ -58,7 +58,7 @@ it('counts in the engine by network, with the same statuses, and changes neither
   expect(build.statuses).toEqual(STATUSES)
   expect(build.networks.map(n => [n.network, n.installed, n.segments, countsText(n)])).toEqual([
     ['N1', 1, 2, '1 installed, 1 waiting for heat shrink'], ['N2', 0, 1, '1 not given']])
-  expect(engine.report(setStatus(doc, ['S1', 'S2', 'S3'], 'arrived')).release).toEqual(engine.report(doc).release)
+  expect(engine.report(setStatus(doc, { segments: ['S1', 'S2', 'S3'], status: 'arrived' })).release).toEqual(engine.report(doc).release)
 })
 
 it('does not say that a copied run is built', () => {

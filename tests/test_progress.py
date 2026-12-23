@@ -80,6 +80,14 @@ def test_no_status_changes_what_may_be_made_or_what_was_reviewed(status):
     assert fingerprint(after) != fingerprint(doc) and Design(after).release()["state"] == "checked"
 
 
+def test_a_finding_confirmed_stays_confirmed_while_the_harness_is_built():
+    whole = reader.load((MOVE / "harness.yaml").read_text(encoding="utf-8"))
+    prints = lambda doc: [(i["code"], i["where"], i.get("fingerprint")) for i in Design(doc).report()["issues"]]   # noqa: E731
+    before = prints(whole)
+    assert sum(1 for x in before if x[2]) > 3
+    assert prints(built(whole, *["installed"] * len(whole["topology"]["segments"]))) == before
+
+
 def test_building_on_is_not_a_change_of_the_design():
     doc, on = cable(), built(cable(), "installed")
     assert changes(doc, on)["items"] == [] == difference(doc, on)["items"]

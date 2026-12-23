@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import yaml from 'js-yaml'
 import { type Doc, type Report, asFile, formatOf, normalize } from './doc'
 import { load } from './yamlRead'
+import { dump } from './yamlWrite'
 import type { WirevizExport } from './ImportReport'
 import { type Project, type Ticket, addDoc, checkpointDoc, commitAt as commitAtProject, commitDoc, duplicateDoc, edit, moveDoc,
          newId, projectOf, redoDoc, removeDoc, renameDoc, selectDoc, ticketOf, undoDoc } from './project'
@@ -247,10 +247,9 @@ export const forEngine = ({ extra, system_view: _view, ...doc }: Doc): string =>
 // ---- files -----------------------------------------------------------------------------------
 /** YAML in the documented layout: one compact line per item, sections in the documented order. */
 export function toYaml(doc: Doc): string {
-  const part = (key: keyof Doc, flowLevel: number) =>
-    yaml.dump({ [key]: doc[key] }, { flowLevel, lineWidth: 160, noRefs: true })
+  const part = (key: keyof Doc, flowLevel: number) => dump({ [key]: doc[key] }, flowLevel)
   const meta = doc.meta && Object.keys(doc.meta).length ? [part('meta', 2)] : []
-  const version = yaml.dump({ kabelschau: formatOf(doc) })
+  const version = dump({ kabelschau: formatOf(doc) }, -1)
   return [version, part('name', -1), ...meta, ...(doc.assembly ? [part('assembly', 2)] : []),
           part('styles', 2), part('connectors', 2),
           part('topology', 3), part('splices', 2), ...(doc.cables?.length ? [part('cables', 2)] : []),
@@ -264,7 +263,7 @@ export function toYaml(doc: Doc): string {
           ...(doc.system_view ? [part('system_view', 3)] : []),
           ...(doc.confirmations?.length ? [part('confirmations', 2)] : []),
           ...(doc.extra && Object.keys(doc.extra).length
-            ? [yaml.dump(doc.extra, { flowLevel: 3, lineWidth: 160, noRefs: true })] : [])].join('')
+            ? [dump(doc.extra, 3)] : [])].join('')
 }
 
 export const fromYaml = (text: string): Doc => normalize(load(text))

@@ -51,6 +51,11 @@ gauges, pin counts) is a number when it reads as one; a flag (`shield`, `twisted
 same as a number, true/false or null. A key given twice in one mapping is refused; `<<: *anchor`
 merges another mapping in. A wire end that is not text (data handed in as JSON) is `bad-endpoint`.
 
+**How they are written.** The command line and the editor write the same text: one line per item, and
+in quotes whatever another YAML reader would take for something else (`'01'`, `'1e3'`, `'ON'`,
+`'2026-12-22'`, `'a?b'` inside braces), whether that reader follows YAML 1.1 or 1.2. A text with a line
+break stays on its line, in double quotes: `"first\nsecond"`.
+
 **Your own fields and sections.** Fields the format does not know are kept on every item, and
 sections it does not know (a revision log, notes) are kept too: the editor writes them back after
 the known sections, at the top where the file had them, and keeps them so in the copy the browser

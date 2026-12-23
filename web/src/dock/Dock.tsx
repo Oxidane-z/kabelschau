@@ -7,6 +7,7 @@ import { Icon } from '../Icons'
 import type { Report } from '../model/report'
 import type { Doc, Sel } from '../model/types'
 import type { Change } from '../project'
+import type { Run } from '../session/run'
 import type { Focus } from '../system'
 import { Manufacturing } from './Manufacturing'
 import { CutList } from './CutList'
@@ -16,8 +17,8 @@ import { LabelList } from './LabelList'
 import { NetList } from './NetList'
 
 /** The dock under the canvas: a tab for each table made from the engine's report. */
-export function Dock({ doc, report, setSel, engine, stale, commit, focus = null, show = 0, clearFocus, light }: {
-  doc: Doc; report: Report | null; setSel: (s: Sel) => void
+export function Dock({ doc, report, run, setSel, engine, stale, commit, focus = null, show = 0, clearFocus, light }: {
+  doc: Doc; report: Report | null; run: Run; setSel: (s: Sel) => void
   engine: EngineShown; stale: boolean; commit: (d: Change) => void
   /** wires picked in the System view, whose rows Manufacturing shows; `show` changes to open it */
   focus?: Focus | null; show?: number; clearFocus?: () => void
@@ -38,7 +39,7 @@ export function Dock({ doc, report, setSel, engine, stale, commit, focus = null,
   } else if (!report) {
     body = <p className="muted pad">Starting the checking engine (first load downloads about 10 MB)…</p>
   } else if (tab === 'issues') {
-    body = <Issues doc={doc} report={report} issues={issues} stale={stale} commit={commit} setSel={setSel} light={light}
+    body = <Issues doc={doc} report={report} issues={issues} stale={stale} run={run} light={light}
                    confirming={confirming} setConfirming={setConfirming} />
   } else if (tab === 'cut') {
     body = <CutList report={report} setSel={setSel} />

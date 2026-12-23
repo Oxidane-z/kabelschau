@@ -1,5 +1,9 @@
 import { useEffect, useState } from 'react'
+import { Field } from './Field'
 import { Icon } from './Icons'
+import { Mates } from './MateEditor'
+import { keepCavities } from './pins'
+import { Shield } from './ShieldEnds'
 import { isoFor, partOf } from './shelf'
 import type { Focus } from './system'
 import { Manufacturing } from './SystemView'
@@ -7,7 +11,7 @@ import {
   type Align, type Doc, type Issue, type Label, type Report, type Rewiring, type Sel, type Wire,
   LABEL_KINDS, addLabel, labelWireEnds, patchLabel, removeLabel,
   WIRE_COLORS, joinLooseParts, drawnRatio, exitOf, rotate, addSplice, rewire, mappingOf, mappingsFor, pairMates, setFold, setPair, wiresBetween, patchCable, patchConnector, patchSegment, patchSplice, patchWire,
-  fitting, mateOf, matedPins, matesOf, pinConnector, pinCount, pinKey, pinsOf, remove, shieldEnds, wireCss,
+  fitting, mateOf, matedPins, pinConnector, pinCount, pinKey, pinsOf, remove, shieldEnds, wireCss,
 } from './doc'
 import { confirmFinding, confirmable, withdraw } from './release'
 
@@ -42,25 +46,6 @@ function Labels({ doc, commit, report, spots }: { doc: Doc; commit: (d: Doc) => 
 }
 
 interface Common { doc: Doc; commit: (d: Doc) => void; setSel: (s: Sel) => void }
-
-/** A text/number field that commits on blur or Enter, so typing is one undo step, not one per key. */
-function Field({ label, value, onCommit, type = 'text', placeholder }: {
-  label: string; value: string | number | null | undefined; onCommit: (v: string) => void
-  type?: 'text' | 'number'; placeholder?: string
-}) {
-  const shown = value == null ? '' : String(value)
-  const [text, setText] = useState(shown)
-  useEffect(() => setText(shown), [shown])
-  const done = () => { if (text !== shown) onCommit(text.trim()) }
-  return (
-    <label className="field">
-      <span>{label}</span>
-      <input type={type} value={text} placeholder={placeholder} min={type === 'number' ? 0 : undefined}
-             onChange={e => setText(e.target.value)} onBlur={done}
-             onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }} />
-    </label>
-  )
-}
 
 const COLOR_NAMES: Record<string, string> = {
   BK: 'black', WH: 'white', GY: 'grey', PK: 'pink', RD: 'red', OG: 'orange', YE: 'yellow', GN: 'green',
@@ -332,7 +317,7 @@ export function Inspector({ doc, sel, multi, report, commit, setSel, say, onAlig
         <h3>Connector {k.id}</h3>
         <Field label="Label" value={k.label} placeholder="e.g. Power board J3" onCommit={v => commit(patchConnector(doc, k.id, { label: v }))} />
         <label className="field"><span>Model</span>
-          <select value={k.style ?? ''} onChange={e => commit(patchConnector(doc, k.id, { style: e.target.value, pincount: e.target.value ? undefined : pinCount(doc, k) }))}>
+          <select value={k.style ?? ''} onChange={e => commit(keepCavities(doc, patchConnector(doc, k.id, { style: e.target.value, pincount: e.target.value ? undefined : pinCount(doc, k) })))}>
             <option value="">Plain (no picture)</option>
             {doc.styles.map(s => <option key={s.id} value={s.id}>{s.model || s.id}</option>)}
           </select></label>
@@ -346,13 +331,6 @@ export function Inspector({ doc, sel, multi, report, commit, setSel, say, onAlig
           </p>
         )}
         {!!model?.note && <details className="more"><summary>Model notes</summary><p className="muted">{String(model.note)}</p></details>}
-        {matesOf(doc, k.id).map(({ other, mate, pins }, i) => (
-          <p key={i} className="muted mate-of">Mated with {other}, with no wire: {pins.length
-            ? <>pin to pin, {pins.map(([a, b]) => `${a}–${b}`).join(', ')}.</>
-            : <>as a whole; which pin meets which is not given, so no pins are joined.</>}
-            {mate.direction && mate.direction !== 'none' ? <> Drawn {mate.direction === 'both' ? 'both ways' : mate.direction === 'forward' ? `from ${mate.from} to ${mate.to}` : `from ${mate.to} to ${mate.from}`}.</> : null}
-          </p>
-        ))}
         <BoardMate doc={doc} id={k.id} />
         {!k.style && (
           <Field label="Pins" type="number" value={pinCount(doc, k)}
@@ -367,6 +345,7 @@ export function Inspector({ doc, sel, multi, report, commit, setSel, say, onAlig
         <h4>Pins</h4>
         <PinGrid id={k.id} sel={sel} {...c} />
         <MapTo doc={doc} from={k.id} commit={commit} say={say} />
+        <Mates doc={doc} id={k.id} report={report} commit={commit} say={say} />
         <details className="more"><summary>Wires ({wires.length}): gauge, delete</summary>
           <Wires wires={wires} title="Wires" sel={sel} {...c} /></details>
       </aside>
@@ -501,15 +480,9 @@ export function Inspector({ doc, sel, multi, report, commit, setSel, say, onAlig
         return (
           <>
             <Field label="Type" value={cable?.type} placeholder="e.g. 2-core shielded" onCommit={v => commit(patchCable(doc, w.cable!, { type: v }))} />
-            <label className="check"><input type="checkbox" checked={!!cable?.shield} onChange={e => commit(patchCable(doc, w.cable!, { shield: e.target.checked }))} /> Shielded</label>
             <label className="check"><input type="checkbox" checked={!!cable?.twisted} onChange={e => commit(patchCable(doc, w.cable!, { twisted: e.target.checked }))} /> Twisted</label>
             <label className="check"><input type="checkbox" checked={!!cable?.pair} onChange={e => commit(patchCable(doc, w.cable!, { pair: e.target.checked || undefined }))} /> Differential pair</label>
-            {cable?.shield && (
-              <p className="muted shield-ends">Shield: {cable.shield_ends?.length
-                ? cable.shield_ends.map(e => e.insulated ? `insulated at ${e.at}` : `terminated on ${e.to}${e.terminal ? ` (${e.terminal})` : ''}`).join('; ')
-                  + (cable.shield_ends.length < 2 && !doc.wires.some(x => x.cable === w.cable && String(x.core) === 's') ? '; the other end is not given.' : '.')
-                : doc.wires.some(x => x.cable === w.cable && String(x.core) === 's') ? 'a wire of the cable (core s).' : 'its ends are not given.'}</p>
-            )}
+            <Shield key={w.cable} doc={doc} cable={w.cable!} report={report} commit={commit} setSel={setSel} say={say} />
             <p className="muted">Every wire with the same cable name is a core of one cable: {doc.wires.filter(x => x.cable === w.cable).map(x => x.id).join(', ')}.</p>
           </>
         )

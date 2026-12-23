@@ -70,6 +70,7 @@ def test_the_nine_problems_of_a_new_harness_between_two_boards_have_one_cause():
     assert said(one(doc, "incomplete-wire")) == ["wire W%d %s" % (n, f) for n in (1, 2, 3, 4) for f in ("awg", "color")]
     # only the one keeps it from being made, so that it can be shown first
     assert [i["code"] for i in problems(doc) if i["blocks"]] == ["incomplete-wire"]
+    assert {i["level"] for i in problems(doc)} == {"warning"}               # which the level does not tell
 
 
 def test_giving_what_a_cause_needs_clears_every_problem_of_it_and_no_other():
@@ -165,6 +166,13 @@ def test_what_each_doubt_about_a_terminal_needs(wire, code, cause, needs, blocks
 def test_a_choice_that_the_diameter_decides_asks_for_the_diameter():
     doc = lead({"od_mm": None}, {"od_mm": None})
     assert (one(doc, "terminal-choice")["cause"], said(one(doc, "terminal-choice"))) == ("wire-diameter:W1", ["wire W1 od_mm", "wire W2 od_mm"])
+
+
+def test_what_does_as_well_as_the_field_a_need_names():
+    assert problems(lead({"awg": None, "mm2": 0.08})) == []
+    named = {"from_terminal": FINE, "to_terminal": FINE}                   # which terminal, but not what the wire is
+    assert [i["code"] for i in problems(lead(dict(named, awg=None)))] == ["incomplete-wire"]
+    assert [i["code"] for i in problems(lead(dict(named, od_mm=None)))] == ["terminal-diameter-unknown"]
 
 
 def test_wires_in_one_pin_that_name_different_terminals_need_one_name():

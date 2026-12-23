@@ -393,15 +393,17 @@ An interface may rely on this:
   An item that lacks its id has the `field` `id` and is itself named `""`; a part and a confirmation, which have none, are
   named by their place, `parts[0]`. There can be more kinds and fields later: show a problem whose need you do not know
   without a way to the field.
-* A need names the usual field, and another may do as well. For `awg` that is `mm2` or, for the terminal alone, the
-  terminal's name; `mm2` is named where the size is written so. For `od_mm` it is the name of the terminal.
+* A need names the usual field, and another may do as well. For `awg` that is `mm2`, which is named itself where the size
+  is written so. The terminal's name (`from_terminal`, `to_terminal`) settles which terminal it is without a gauge or a
+  diameter, but not that the wire has none: that stays a problem of its own.
 * The field may hold a value already: one that cannot be read, or one that does not fit, such as a gauge no terminal of
   the housing takes.
 * A problem without `needs` is a contradiction or a mistake: its message says what is wrong, and `where` and `refs` lead to
   it.
 * **A design may be made exactly if no problem `blocks`**: that is `release.formal`. An error in the design blocks, and so
-  does a finding until it is settled or, where it can be, confirmed. A warning does not. For a release a design also has to
-  have a revision of its own and a review that holds. Those are no problems: `release.needs` says them
+  does a finding until it is settled or, where it can be, confirmed. The `level` does not tell: a finding that waits for a
+  person is a `warning` and blocks (`incomplete-wire`), and other warnings do not. For a release a design also has to have
+  a revision of its own and a review that holds. Those are no problems: `release.needs` says them
   (see [Reviewed, released, and the next revision](#reviewed-released-and-the-next-revision)).
 
 ## Converting a point-to-point cable list

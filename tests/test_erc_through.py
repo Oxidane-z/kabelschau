@@ -15,7 +15,7 @@ from kabelschau.kicad import apply_update
 from kabelschau.rules import confirm
 from kabelschau.system import connectivity, path
 from test_erc import declared as fc_and_sensor
-from test_erc import pin
+from test_erc import ROOT, pin
 from test_kicad import board
 
 OUT5 = {"role": "output", "drive": "push-pull", "volts": [0, 5]}
@@ -273,6 +273,16 @@ def test_a_pull_up_over_what_another_pin_may_take_is_an_over_voltage():
     assert found(hub(up(OD, 5), PASS, PASS, OD)) == [("over-voltage", ["a-J1.1", "c-J1.1"])]    # through a board
 
 
+def test_a_5_v_tolerant_open_drain_output_puts_on_the_net_what_the_pull_up_does():
+    tolerant = {"role": "output", "drive": "open-drain", "volts": [0, 5.5]}
+    assert found(two(up(tolerant, 3.3), IN3)) == [] and states(two(up(tolerant, 3.3), IN3))["net-1"] == "verified"
+    assert found(two(tolerant, up(IN3, 3.3))) == []                                    # wherever the pull-up is
+    assert found(hub(tolerant, up(PASS, 3.3), PASS, IN3)) == []
+    assert found(two(up(tolerant, 5), IN3)) == [("over-voltage", ["a-J1.1", "hub-J1.1"])]
+    assert found(two(tolerant, IN3))[0] == ("over-voltage", ["a-J1.1", "hub-J1.1"])      # not said what it is pulled up to: as before
+    assert found(two(up(tolerant), IN3)) == [("over-voltage", ["a-J1.1", "hub-J1.1"])]
+
+
 def test_a_pull_up_whose_voltage_is_not_known_is_not_enough_data_and_a_domain_may_decide_it():
     d = Design(two(up(OD), OD))
     assert (d.erc["net-1"]["state"], d.erc["net-1"]["missing"]) == (
@@ -410,3 +420,12 @@ def test_the_command_line_says_what_a_board_carries_on_and_what_was_not_checked(
     out = capsys.readouterr().out
     assert "error: [W1] W1, W3 and board hub (its net SIG, J1 pin 1 to J2 pin 1) join a J1 pin 1" in out and "(rule over-voltage)" in out
     assert "not checked: the logic levels of 2 net(s) (net-1, net-3)" in out
+
+
+def test_the_editors_three_boards_are_verified_or_not_by_what_is_declared_at_both_ends():
+    """tests/fixtures/editor/erc-through.yaml, which web/e2e/ercThrough.e2e.ts opens in the editor."""
+    doc = reader.load((ROOT / "tests" / "fixtures" / "editor" / "erc-through.yaml").read_text(encoding="utf-8"))
+    assert states(doc) == {"UART_TX": "not-enough-data", "GND": "verified", "UART_TX#2": "not-enough-data", "GND#2": "verified"}
+    pin(doc, "mcu-J1", "1").update(OUT5)
+    pin(doc, "radio-J1", "1").update(IN3)
+    assert found(doc) == [("over-voltage", ["mcu-J1.1", "radio-J1.1"])] and risks(doc)[0]["path"]["boards"][0]["device"] == "hub"

@@ -18,16 +18,31 @@ export interface SystemNet { name: string; nodes: string[]; pins: string[]; spli
   signals: string[]; devices: string[]; board_pins: { node: string; device: string; interface: string; pin: string; net: string | null }[]
   /** the electrical rules' verdict on the net (rules.states), for a design with boards or declared pins */ erc?: NetCheck }
 /** `verified` only when every rule could be decided and none found anything; `missing` says what is
- *  still to be declared where a rule could not be decided. */
+ *  still to be declared where a rule could not be decided (`net`: on that other net, which a board
+ *  carries this one on to). `unchecked` are the optional rules that nothing on the net asks for: they
+ *  were not made, and hold nothing back. `through` are the boards that carry the net on to others. */
 export interface NetCheck { state: 'verified' | 'confirmed' | 'not-enough-data' | 'review' | 'error'; rules: string[]
-  missing: { at: string; pin: string; needs: string }[] }
+  missing: { at: string; pin: string; needs: string; net?: string }[]
+  unchecked: string[]; through: { device: string; net: string; nets: string[] }[] }
 export const CHECK_WORDS: Record<NetCheck['state'], string> = { verified: 'verified', confirmed: 'confirmed',
   'not-enough-data': 'not enough data', review: 'to review', error: 'to fix' }
+/** What a verdict leaves unsaid, in a sentence each: which optional checks were not made, and which
+ *  boards carry the net on. */
+export function checkNotes(c: NetCheck): string[] {
+  const levels = ([['logic-high', 'high', 'VOH and VIH'], ['logic-low', 'low', 'VOL and VIL']] as const).filter(([r]) => c.unchecked.includes(r))
+  return [
+    ...(levels.length ? [`Logic ${levels.map(l => l[1]).join(' and ')} levels are not checked: no pin on it declares ${levels.map(l => l[2]).join(', ')}.`] : []),
+    ...c.through.map(t => `Board ${t.device} carries it on (${t.net}) to ${t.nets.join(', ')}.`),
+  ]
+}
+/** The pins of one board on one net of it, which its own copper joins: no part of the harness, so no
+ *  net, link or picking here follows it, only the electrical rules. */
+export interface SystemCopper { id: string; kind: 'board'; device: string; net: string; nodes: string[] }
 export interface SystemTest { net: string; from: string; to: string; expect: string; wires: string[] }
 export type Place = { device: string } | { connector: string }
 export interface SystemLink { id: string; between: [Place, Place]; interfaces: string[]; connectors: string[]; nets: string[]; wires: string[]; mates: string[] }
 export interface SystemNetwork { name: string; segments: string[]; nodes: string[]; connectors: string[]; splices: string[]; wires: string[]; devices: string[] }
-export interface SystemGraph { devices: SystemDevice[]; connectors: SystemConnector[]; nodes: SystemNode[]; edges: SystemEdge[]; nets: SystemNet[]
+export interface SystemGraph { devices: SystemDevice[]; connectors: SystemConnector[]; nodes: SystemNode[]; edges: SystemEdge[]; copper: SystemCopper[]; nets: SystemNet[]
   tests: SystemTest[]; links: SystemLink[]; networks: SystemNetwork[]; issues: { level: string; code: string; where: string; message: string; refs: string[] }[] }
 
 /** Where the System view draws each board and each connector that mates none: the top-left of its box. */

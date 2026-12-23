@@ -10,8 +10,9 @@ harness connector that mates no board, on a pin of the connector (``connectors[]
               connected)
 ``volts``     ``[min, max]``, or one number for both: for a ``supply-out``, an ``output`` and a
               push-pull ``bidirectional`` pin, the voltages it puts on the net; for a ``supply-in``, an
-              ``input`` and a ``bidirectional`` pin, the voltages it is rated for (and for an open-drain
-              ``output``, what its net may be pulled up to)
+              ``input`` and a ``bidirectional`` pin, the voltages it is rated for. An open-drain
+              ``output`` puts no high on the net: where a pull-up says what the net goes up to, these are
+              what it may be pulled up to, and until then the most the net is taken to reach
 ``domain``    the supply domain the pin belongs to, such as ``3V3`` or ``VBAT``
 ``drive``     how an ``output`` or ``bidirectional`` pin drives: ``push-pull``, ``open-drain`` (an open
               collector too) or ``tri-state``
@@ -367,11 +368,17 @@ def _evaluate(mine: list) -> tuple:
                     if not e["volts"] and not e["domain"]:
                         need(e, "its voltages or domain")
 
-    # what one pin puts on the net, against what another is rated for
+    # what one pin puts on the net, against what another is rated for. What an open-drain pin says stands for
+    # the net's level only until a pull-up says it: a 5 V tolerant one on a 3.3 V pull-up puts 3.3 V on it
+    pulls = [e for e in mine if e["pull_up"] and e["role"] != "nc"]
+    pulled = any(p["pull_up"]["volts"] or p["pull_up"]["domain"] for p in pulls)
+
+    def level(e):
+        return _level(e) and not (pulled and e["role"] == "output" and e["drive"] == "open-drain")
     decided, over = set(), set()
     takers = [e for e in known if e["role"] in _TAKERS]
     for s in known:
-        for r in takers if _level(s) else ():
+        for r in takers if level(s) else ():
             if s is r or not _met(s, r):
                 continue
             if s["volts"] and r["volts"]:
@@ -391,11 +398,10 @@ def _evaluate(mine: list) -> tuple:
     several = len({e["domain"] for e in known if e["domain"]}) > 1
     for a, b in _pairs(known, lambda e: e["domain"]) if several else ():
         if a["domain"] != b["domain"] and frozenset((a["at"], b["at"])) not in decided \
-                and not a["role"] == b["role"] == "supply-out" and (_near(a, b) or _level(a) or _level(b)):
+                and not a["role"] == b["role"] == "supply-out" and (_near(a, b) or level(a) or level(b)):
             add("domain-mismatch", a, b, "domains %s and %s" % (a["domain"], b["domain"]))
 
     # what a pull-up pulls the net up to, against what another pin is rated for, by the same judgement
-    pulls = [e for e in mine if e["pull_up"] and e["role"] != "nc"]
     for p in pulls:
         up = p["pull_up"]
         for r in known:

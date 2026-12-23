@@ -591,6 +591,8 @@ details.more h4 { display: none; }
 .pin-data p { margin: 0; font-size: 12px; }
 .pin-data label { display: flex; align-items: center; gap: 6px; font-size: 12px; }
 .pin-data input, .pin-data select { font: inherit; font-size: 12px; padding: 2px 5px; }
+.pin-data .line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12px; }
+.issues small.way { display: block; color: var(--muted); font-family: var(--mono); }
 .issues code.rule { color: var(--muted); white-space: nowrap; }
 p.erc-note { margin: 0; padding: 6px 14px; border-bottom: 1px solid var(--soft); }
 .focus-note { color: var(--hot); z-index: 2; flex-wrap: nowrap; }

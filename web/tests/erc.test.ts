@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { type Doc, PIN_DATA, PIN_DRIVES, PIN_ROLES, asFile, declarePin, pinData } from '../src/doc'
+import { type Doc, PIN_DATA, PIN_DRIVES, PIN_ROLES, TYPE_HINTS, asFile, declarePin, pathText, pinData, readVolts, voltsText } from '../src/doc'
 import { draftOf, forEngine, fromDraft, fromYaml, toYaml } from '../src/store'
+import { type NetCheck, checkNotes } from '../src/system'
 import { load } from '../src/yamlRead'
 
 // What a person declares about a pin for the electrical rules (src/kabelschau/erc.py): kept with the
@@ -57,5 +58,53 @@ describe('what is declared about a pin', () => {
     const sent = JSON.parse(forEngine(d)) as { devices: Doc['devices']; connectors: Doc['connectors'] }
     expect(sent.devices).toEqual(asFile(d).devices)
     expect(sent.connectors[2].electrical).toEqual(d.connectors[2].electrical)
+  })
+
+  it('has a pull-up and logic levels, saved, drafted, read back and handed to the engine in their order', () => {
+    let d = declarePin(doc(), { interface: 'fc-J1', pin: '2' }, { vil: 0.8, vih: 2, pull_up: { volts: [3.2, 3.4], domain: '3V3' }, vol: 0.4 })
+    d = declarePin(d, { connector: 'X1', pin: '1' }, { pull_up: true })                  // there is one, and to what is not known
+    const text = toYaml(d)
+    expect(text).toContain("- {pin: '2', net: /I2C_SDA, type: passive, role: bidirectional, volts: [0, 3.6], drive: open-drain, "
+      + 'pull_up: {volts: [3.2, 3.4], domain: 3V3}, vol: 0.4, vih: 2, vil: 0.8}')
+    expect(text).toContain("{pin: '1', role: supply-in, volts: [3, 5.5], domain: 3V3, pull_up: true}")
+    expect(fromYaml(text)).toEqual(d)
+    expect(fromDraft(draftOf(d))).toEqual(d)
+    const sent = JSON.parse(forEngine(d)) as Doc
+    expect(pinData(sent, { interface: 'fc-J1', pin: '2' })).toEqual(pinData(d, { interface: 'fc-J1', pin: '2' }))
+    expect(sent.connectors[2].electrical![0].pull_up).toBe(true)
+    const cleared = declarePin(d, { interface: 'fc-J1', pin: '2' }, { pull_up: undefined, vol: undefined, vih: undefined, vil: undefined })
+    expect(pinData(cleared, { interface: 'fc-J1', pin: '2' })).toEqual(pinData(doc(), { interface: 'fc-J1', pin: '2' }))
+  })
+
+  it('takes voltages as one number or a range, and nothing else', () => {
+    expect(['3.3', '3.2 to 3.4', '3.2-3.4 V', '-0.3 to 3.6', '5 to 5'].map(readVolts)).toEqual([3.3, [3.2, 3.4], [3.2, 3.4], [-0.3, 3.6], 5])
+    expect(['', 'high', '3.4 to 3.2', '3,3', '3.3 5'].map(readVolts)).toEqual([null, null, null, null, null])
+    expect([voltsText(undefined), voltsText(3.3), voltsText([3.2, 3.4]), voltsText([5, 5])]).toEqual(['', '3.3 V', '3.2 to 3.4 V', '5 V'])
+  })
+
+  it('is never taken from a KiCad pin type, which is only a hint', () => {
+    const d = doc()
+    board(d, 'sensor-J1', '4').type = 'open_collector'
+    expect(TYPE_HINTS.open_collector).toBe('output, open-drain')
+    expect(pinData(d, { interface: 'sensor-J1', pin: '4' })).toEqual({})
+    expect(pinData(fromYaml(toYaml(d)), { interface: 'sensor-J1', pin: '4' })).toEqual({})
+  })
+})
+
+describe('what a finding and a verdict say', () => {
+  it('names the board a way goes through, and a mate with no wire on it', () => {
+    const boards = [{ device: 'hub', net: 'SIG', from: 'hub-J1.1', to: 'hub-J2.1' }], nodes = ['a-J1.1', 'hub-J1.1', 'hub-J2.1', 'c-J1.1']
+    expect(pathText({ from: nodes[0], to: nodes[3], nodes, wires: ['W1', 'W3'], boards }))
+      .toBe('a-J1.1 – W1 – hub-J1.1 – board hub (SIG) – hub-J2.1 – W3 – c-J1.1')
+    expect(pathText({ from: nodes[0], to: nodes[3], nodes, wires: ['W3'], mates: ['hub-J1.1=a-J1.1'], boards }))
+      .toBe('a-J1.1 – mated – hub-J1.1 – board hub (SIG) – hub-J2.1 – W3 – c-J1.1')
+  })
+
+  it('says which optional checks were not made and where a board carries the net on', () => {
+    const c: NetCheck = { state: 'verified', rules: [], missing: [], unchecked: [], through: [] }
+    expect(checkNotes(c)).toEqual([])
+    expect(checkNotes({ ...c, unchecked: ['logic-high', 'logic-low'], through: [{ device: 'hub', net: 'SIG', nets: ['net-3'] }] })).toEqual([
+      'Logic high and low levels are not checked: no pin on it declares VOH and VIH, VOL and VIL.', 'Board hub carries it on (SIG) to net-3.'])
+    expect(checkNotes({ ...c, unchecked: ['logic-low'] })).toEqual(['Logic low levels are not checked: no pin on it declares VOL and VIL.'])
   })
 })

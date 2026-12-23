@@ -1,6 +1,7 @@
 # FC's J1 to the sensor's J1, an I2C bus and its supply, with a fan module (X1, a connector on no board)
 # hung off the supply and ground at a branch point. Every pin but the sensor's ground (J1 pin 4) is
-# declared (role, voltages, domain, drive, the sensor's pull-ups): every net but GND is verified, and GND has not enough data.
+# declared (role, voltages, domain, drive, the sensor's pull-ups): every net but GND is verified, and
+# GND has not enough data.
 # Both board connectors are SM04B-SRSS-TB, which the housing says it mates. Used by tests/test_erc.py
 # and web/e2e/erc.e2e.ts: declaring X1's supply pin a ground is a supply-to-ground along W1 and W5,
 # through the splice SP1.

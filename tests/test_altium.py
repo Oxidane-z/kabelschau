@@ -304,7 +304,7 @@ def test_a_harness_between_an_altium_board_and_a_kicad_one():
     assert [b["name"] for b in got["boards"]] == ["sensor", "obc"]                           # neither is left out
     doc = harness(read(OBC)["board"], got["boards"][0])
     assert {d["source"]["format"] for d in doc["devices"]} == {"altium-pcb", "kicad-pcb"}
-    assert {w["signal"] for w in doc["wires"]} >= {"GND"}
+    assert {w.get("signal") for w in doc["wires"]} >= {"GND"}
     third = add_board(doc, {"boards": [read(SENSOR, "sensor2.PcbDoc")["board"]], "end": {"board": 0, "ref": "CAN 1"}, "to": "obc-J1", "pairs": [["4", "1"]]},
                       LIBRARY)
     assert third["added"]["device"] == "sensor2" and third["document"]["wires"][-1]["signal"] == "GND"

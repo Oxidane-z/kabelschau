@@ -52,6 +52,7 @@ export function PackageCheck({ checked: { name, sha256, problems, manifest, read
           <dl>
             <dt>Design</dt><dd>{[d.name, d.part_number && `P/N ${d.part_number}`, d.revision && `rev ${d.revision}`].filter(Boolean).join(', ')}</dd>
             <dt>Status</dt><dd>{manifest.status}</dd>
+            {manifest.release?.review && <><dt>Released</dt><dd>reviewed by {manifest.release.review.by}: {manifest.release.review.why}</dd></>}
             <dt>Made</dt><dd>{String(manifest.created).slice(0, 16).replace('T', ' ')} UTC by {manifest.tool?.name} {manifest.tool?.version}</dd>
             {manifest.previous && <><dt>Changes against</dt><dd>{[manifest.previous.name, manifest.previous.revision && `rev ${manifest.previous.revision}`].filter(Boolean).join(', ')}</dd></>}
             <dt>Files</dt><dd>{count(manifest.files.length, 'file')}: {manifest.files.map(f => f.name).join(', ')}</dd>

@@ -93,6 +93,9 @@ test('review, release A, reload, make B and swap two pins: A stays as released, 
   expect(manifest).toMatchObject({ status: 'formal', design: { name: 'Sensor cable', revision: 'A' }, tool: { name: 'kabelschau' },
     release: { fingerprint: PRINT, review: { by: 'R. Viewer' } }, sources: [{ device: 'fc', source: { file: 'fc.kicad_pcb' } }] })
   expect(manifest.release.library).toMatch(/^[0-9a-f]{16}$/)
+  // everything it is made from, as Export > Manufacturing package has it; there is nothing before it to compare with
+  expect(files.map(f => f.name).sort()).toEqual(['BOM.xlsx', 'Continuity.csv', 'Cutlist.csv', 'Drawing.pdf', 'Formboard.pdf', 'ICD.pdf', 'Labels.csv',
+    'Source.yaml', 'Termination.csv', 'manifest.json'])
   const source = text('Source.yaml')
   await expect(now(page)).toHaveText('released', ENGINE)
   await expect(row(page, 'A').locator('code')).toHaveText(sha256(a).slice(0, 12))
@@ -150,7 +153,11 @@ test('review, release A, reload, make B and swap two pins: A stays as released, 
   await dialog(page).getByLabel('What makes it right').fill('The sensor names its pins from its own side.')
   await dialog(page).getByRole('button', { name: 'Review', exact: true }).click()
   await expect(now(page)).toHaveText('reviewed', ENGINE)
-  await downloaded(page, () => releaseButton(page).click())
+  // its package says what it changed against A, which this browser keeps
+  const second = unzip(await bytes(await downloaded(page, () => releaseButton(page).click())))
+  expect(second.map(f => f.name)).toContain('Changes.pdf')
+  expect(JSON.parse(new TextDecoder().decode(second.find(f => f.name === 'manifest.json')!.data)))
+    .toMatchObject({ previous: { name: 'Sensor cable', revision: 'A', fingerprint: PRINT }, release: { parent: { revision: 'A' } } })
   await expect(row(page, 'B')).toContainText('after A')
   await expect(row(page, 'A').locator('code')).toHaveText(sha256(a).slice(0, 12))
 })

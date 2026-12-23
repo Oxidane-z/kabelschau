@@ -755,7 +755,8 @@ export function App() {
     } catch (e) { say(message(e)) }
   }
   const releaseIt = () => attempt('Making the release…', async () => {
-    const { info, zip: data } = await makeRelease(doc, d => engine.task<Report>('report', bare(d)))
+    const previous = await parentOf()
+    const { info, zip: data } = await makeRelease(doc, d => engine.task<Report>('report', bare(d)), f => makePackage(f, engine, { previous }))
     try { await keep(info, data); setTrouble('') } catch (e) {
       if (e instanceof Taken) { await releases.reload(); throw e }
       setTrouble(`This browser could not keep revision ${info.revision} of ${info.name}: ${(e as Error).message}. The package just downloaded, `
@@ -792,12 +793,16 @@ export function App() {
       return read.source_sha256 === info.source_sha256 ? '' : 'Its source file is not the one released.'
     } catch (e) { return (e as Error).message }
   }
-  /** What the open design changed against the release it was made from, which has to be here to compare with. */
+  /** The release the open design was made from, where this browser keeps it. */
+  const parentOf = async (): Promise<Doc | undefined> => {
+    const p = engine.report?.release?.parent, info = p && releases.list.find(r => r.sha256 === p.package_sha256 || r.source_sha256 === p.source_sha256)
+    return info ? (await designOf(await keptPackage(info))).doc : undefined
+  }
+  /** What the open design changed against that release, which has to be here to compare with. */
   const compareParent = async (): Promise<Difference> => {
-    const p = engine.report!.release!.parent!
-    const info = releases.list.find(r => r.sha256 === p.package_sha256 || r.source_sha256 === p.source_sha256)
-    if (!info) throw new Error(`Revision ${p.revision} is not kept in this browser. Add its released package to see what changed.`)
-    return engine.task<Difference>('difference', { parent: bare((await designOf(await keptPackage(info))).doc), doc: bare(doc) })
+    const parent = await parentOf()
+    if (!parent) throw new Error(`Revision ${engine.report!.release!.parent!.revision} is not kept in this browser. Add its released package to see what changed.`)
+    return engine.task<Difference>('difference', { parent: bare(parent), doc: bare(doc) })
   }
 
   const blank = doc.connectors.length + doc.topology.nodes.length === 0

@@ -218,7 +218,7 @@ export function App() {
           <button className="ghost icon-only" onClick={() => panels.show('inspector', false)} title="Hide inspector (I)" aria-label="Hide inspector"><Icon name="close" size={16} /></button>
         </div>
         <fieldset className="plain" disabled={!!viewing}>
-          <Inspector key={store.current + (sel ? sel.kind + sel.id : 'design')} doc={doc} sel={sel} many={{ ids: multi, wires }} rows={selection.rows} report={report} run={run} commit={store.commit} setSel={select} say={say} />
+          <Inspector key={store.current + (sel ? sel.kind + sel.id : 'design')} doc={doc} sel={sel} many={{ ids: multi, wires }} rows={selection.rows} report={report} run={run} setSel={select} />
         </fieldset>
       </div>}
 

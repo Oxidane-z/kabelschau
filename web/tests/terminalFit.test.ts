@@ -1,7 +1,7 @@
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { WireFigures } from '../src/Calculations'
+import { WireFigures } from '../src/inspector/Figures'
 import { patchStyle, patchWire } from '../src/doc'
 import { Library, diameters } from '../src/Library'
 import { BUILTIN, catalogueTerminals, withCatalogueTerminals } from '../src/shelf'
@@ -47,7 +47,7 @@ describe('the insulation a terminal takes', () => {
   })
 
   it('can be given for a core of a cable, over its own insulation, and not for the shield', () => {
-    const fields = (n: number) => renderToStaticMarkup(createElement(WireFigures, { doc, w: doc.wires[n], commit: () => {}, say: () => {} }))
+    const fields = (n: number) => renderToStaticMarkup(createElement(WireFigures, { doc, w: doc.wires[n], run: () => ({ ok: true }) }))
     expect(fields(0)).toContain('Outer ⌀')
     expect(fields(1)).not.toContain('Outer ⌀')
   })

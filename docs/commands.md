@@ -375,7 +375,7 @@ Say what a shield does at one end: kind `edit`.
 Says what the shield of a cable does where the cable ends: on a pin or splice, insulated and left floating, or not given. A shield that is on a pin at both ends is a wire of the cable (core s): with the second end that wire is made, and value.wire is its id.
 
 - `id` (text, needed): the cable, as C1
-- `at` (text, needed): the end of the cable: the connector or node its wires end at, as J1
+- `at` (text, needed): the end of the cable: the connector or node its wires end at, as J1. An empty text for an end that a file gives no place
 - `on` (text): the pin or splice it is on, as J1.3 or SP1
 - `insulated` (`true`): true if it is cut back and insulated there
 - `not_given` (`true`): true to take away what is said of this end
@@ -437,7 +437,7 @@ Turns a connector a quarter turn clockwise on the canvas, about its middle.
 
 Wire to another connector: kind `edit`.
 
-Wires two connectors pin by pin, by a mapping, over the pins the smaller one has. Where they are wired otherwise, it is wired anew: a wire that only moves to another pin of `to` keeps its id and all it has. value says what is added, moved, removed and changed. Two connectors with no segment yet get one between them.
+Wires two connectors pin by pin, by a mapping, over the pins the smaller one has. Where they are wired otherwise, it is wired anew: a wire that only moves to another pin of `to` keeps its id and all it has. value says what is added, moved, removed and changed. A segment is made between them only if neither has one yet (value.segment). If either has one, none is made, even where nothing leads from one to the other: a note then says which wires have no way, and segment.add makes them one.
 
 - `from` (text, needed): the first connector, as J1
 - `to` (text, needed): the second, as J2; only wire ends at this one are moved
@@ -688,7 +688,7 @@ Delete: kind `edit`, takes something away.
 
 Deletes items of any kind, with everything that cannot be without them: a connector takes its wires, runs, labels, mates and loads with it. The answer lists all that went, by section, in value.gone.
 
-- `ids` (list of text or object, needed): connectors (J1), nodes (B1), segments (S1), splices (SP1), loose ends (LE1), wires (W1), or a pin (J1.3) for all the wires on it. An id that two of them have means the first of these
+- `ids` (list of text or object, needed): connectors (J1), nodes (B1), segments (S1), splices (SP1), loose ends (LE1), wires (W1), or a pin (J1.3) for all the wires and shields on it. An id that two of them have means the first of these
   - either:
     - `kind` (`"connector"`, `"node"`, `"segment"`, `"splice"`, `"loose"`, `"wire"`, `"pin"`, needed): what it is
     - `id` (text, needed): its id
@@ -877,6 +877,7 @@ Says that two connectors of the harness are plugged together, with no wire betwe
 - `from` (text, needed): one connector, as J1
 - `to` (text, needed): the other, as J2
 - `pins` (`"direct"`, `null` or object): direct: 1 on 1, 2 on 2, over the pins the smaller one has (so if not given, for two that are not mated yet); an object, as {"1": "3"}: the pin of from with the pin of to it meets, in place of all said before; null: they are mated, and which pin meets which is not known
+- `nth` (whole number, 1 or more): which of their mates, from 1 in the order of the design, where a file has several between the same two
 
 ### mate.delete
 
@@ -886,6 +887,7 @@ Says that two connectors are not plugged together after all. Both stay.
 
 - `from` (text, needed): one connector, as J1
 - `to` (text, needed): the other, as J2
+- `nth` (whole number, 1 or more): which of their mates, from 1 in the order of the design, where a file has several between the same two
 
 ## Node
 
@@ -1531,12 +1533,12 @@ It takes no arguments.
 
 Add a wire: kind `edit`.
 
-Joins two ends by a wire. What is not given it takes from a wire on the same pin, or from the pinout of the connector's model. Two connectors with no segment yet get one between them (value.segment). An end that is a loose end is joined instead: the wire that ended there goes on to the other end, and value.joined names the loose end that is gone.
+Joins two ends by a wire. What is not given it takes from a wire on the same pin, or from the pinout of the connector's model. A segment is made between two connectors only if neither of them has one yet (value.segment). If either has one, none is made, even where nothing leads from one to the other: a note then says that the wire has no way, and segment.add makes it one. An end that is a loose end is joined instead: the wire that ended there goes on to the other end, and value.joined names the loose end that is gone; a connector there with no segment yet gets one to where the loose end was.
 
 - `from` (text, needed): a pin (J1.3), a splice (SP1) or a loose end (LE1)
 - `to` (text, needed): the other end, written the same way
 - `signal` (text or null): the name of its signal
-- `color` (text or null): a colour code, as RD or GNYE
+- `color` (text or null): its colour as a code: BK black, WH white, GY grey, PK pink, RD red, OG orange, YE yellow, GN green, TQ turquoise, BU blue, VT violet, BN brown, OL olive, LB light blue, BG beige, IV ivory, SL slate, CU copper, SN tin, SR silver, GD gold. Two with a stroke between them where it has a stripe, as GN/YE. A hex colour, as #ff8000, is taken too
 - `awg` (number or null): its size as AWG, from 0 to 50. A wire has one size: this takes mm2 away
 - `mm2` (number or null): its size as a cross-section in mm², in place of awg, which this takes away
 - `od_mm` (number or null, more than 0): its diameter over the insulation in mm, measured or from its data sheet. With the size it decides which terminal fits
@@ -1554,7 +1556,7 @@ Changes what is given of one wire and leaves the rest. null, or an empty text, t
 
 - `id` (text, needed): the wire, as W1
 - `signal` (text or null): the name of its signal
-- `color` (text or null): a colour code, as RD or GNYE
+- `color` (text or null): its colour as a code: BK black, WH white, GY grey, PK pink, RD red, OG orange, YE yellow, GN green, TQ turquoise, BU blue, VT violet, BN brown, OL olive, LB light blue, BG beige, IV ivory, SL slate, CU copper, SN tin, SR silver, GD gold. Two with a stroke between them where it has a stripe, as GN/YE. A hex colour, as #ff8000, is taken too
 - `awg` (number or null): its size as AWG, from 0 to 50. A wire has one size: this takes mm2 away
 - `mm2` (number or null): its size as a cross-section in mm², in place of awg, which this takes away
 - `od_mm` (number or null, more than 0): its diameter over the insulation in mm, measured or from its data sheet. With the size it decides which terminal fits
@@ -1636,9 +1638,10 @@ Changes the same thing of several wires, in one step, and leaves the rest of eac
   - `pin` (text): those on this pin, as J1.3
   - `segment` (text): those that run through this segment, as S1
   - `signal` (text): those with exactly this signal
+  - `net` (text): those on this net, which is all that is electrically joined: its name, as GND, or a pin on it, as J1.3. Only wires.find works that out: ask it, and give the ids to the other
   - `has_none` (list of `"size"`, `"awg"`, `"mm2"`, `"od_mm"`, `"color"`, `"signal"`, `"cable"`, `"via"`, `"extra_mm"`, `"part"`): those where none of these is given; size is awg and mm2 together
 - `signal` (text or null): the name of its signal
-- `color` (text or null): a colour code, as RD or GNYE
+- `color` (text or null): its colour as a code: BK black, WH white, GY grey, PK pink, RD red, OG orange, YE yellow, GN green, TQ turquoise, BU blue, VT violet, BN brown, OL olive, LB light blue, BG beige, IV ivory, SL slate, CU copper, SN tin, SR silver, GD gold. Two with a stroke between them where it has a stripe, as GN/YE. A hex colour, as #ff8000, is taken too
 - `awg` (number or null): its size as AWG, from 0 to 50. A wire has one size: this takes mm2 away
 - `mm2` (number or null): its size as a cross-section in mm², in place of awg, which this takes away
 - `od_mm` (number or null, more than 0): its diameter over the insulation in mm, measured or from its data sheet. With the size it decides which terminal fits
@@ -1650,7 +1653,7 @@ Changes the same thing of several wires, in one step, and leaves the rest of eac
 
 Find wires: kind `engine`.
 
-Lists the wires that something is true of, by their ids in value.wires, for wires.set and other commands that take ids. It knows the way of every wire, by its length. Changes nothing.
+Lists the wires that something is true of, by their ids in value.wires, for wires.set and other commands that take ids. It knows the way of every wire, by its length, and the nets. Changes nothing.
 
 - `where` (object, needed): which wires: those that all of these are true of
   - `all` (`true`): true for every wire of the design
@@ -1659,4 +1662,5 @@ Lists the wires that something is true of, by their ids in value.wires, for wire
   - `pin` (text): those on this pin, as J1.3
   - `segment` (text): those that run through this segment, as S1
   - `signal` (text): those with exactly this signal
+  - `net` (text): those on this net, which is all that is electrically joined: its name, as GND, or a pin on it, as J1.3. Only wires.find works that out: ask it, and give the ids to the other
   - `has_none` (list of `"size"`, `"awg"`, `"mm2"`, `"od_mm"`, `"color"`, `"signal"`, `"cable"`, `"via"`, `"extra_mm"`, `"part"`): those where none of these is given; size is awg and mm2 together

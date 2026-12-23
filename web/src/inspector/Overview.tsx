@@ -1,12 +1,11 @@
 import { Field } from '../Field'
-import { labelWireEnds, patchAllowance } from '../model/edit'
 import type { Report } from '../model/report'
 import type { Doc } from '../model/types'
-import type { Change } from '../project'
+import type { Run } from '../session/run'
 import { num } from './common'
 
 /** Nothing selected: the design as a whole. */
-export function OverviewPanel({ doc, report, commit, say }: { doc: Doc; report: Report | null; commit: (d: Change) => void; say: (m: string) => void }) {
+export function OverviewPanel({ doc, report, run }: { doc: Doc; report: Report | null; run: Run }) {
   return (
     <aside className="inspector slim">
       <h3>Design overview</h3>
@@ -19,25 +18,16 @@ export function OverviewPanel({ doc, report, commit, say }: { doc: Doc; report: 
       </dl>
       <h4>Cut allowance</h4>
       <Field label="Each end" type="number" value={doc.allowance?.per_end_mm} placeholder="0 mm"
-             onCommit={v => commit(d => patchAllowance(d, { per_end_mm: num(v) }))} />
+             onCommit={v => run('design.allowance', { per_end_mm: num(v) ?? null })} />
       <Field label="Plus" type="number" value={doc.allowance?.percent} placeholder="0 %"
-             onCommit={v => commit(d => patchAllowance(d, { percent: num(v) }))} />
+             onCommit={v => run('design.allowance', { percent: num(v) ?? null })} />
       <p className="muted">Applied to each wire when you export the cut list.</p>
       <h4>Title block</h4>
       {([['Part no.', 'part_number'], ['Revision', 'revision'], ['Author', 'author']] as const).map(([label, key]) =>
-        <Field key={key} label={label} value={doc.meta?.[key]} onCommit={v => commit(d => {
-          const { [key]: _, ...rest } = d.meta ?? {}
-          const meta = v ? { ...rest, [key]: v } : rest
-          const { meta: __, ...bare } = d
-          return Object.keys(meta).length ? { ...d, meta } : bare
-        })} />)}
+        <Field key={key} label={label} value={doc.meta?.[key]} onCommit={v => run('design.set', { [key]: v })} />)}
       <p className="muted">Printed on the manufacturing drawing.</p>
       <h4>Labels</h4>
-      <div className="row"><button disabled={!doc.wires.length} onClick={() => {
-        const [next, n] = labelWireEnds(doc)
-        if (n) commit(next)
-        say(n ? `Added ${n} label${n > 1 ? 's' : ''}: one on each wire end that had none.` : 'Every wire end already has a label.')
-      }}>Label every wire end</button></div>
+      <div className="row"><button disabled={!doc.wires.length} onClick={() => run('label.wire-ends', {})}>Label every wire end</button></div>
       <p className="muted">{doc.labels?.length ?? 0} label{doc.labels?.length === 1 ? '' : 's'} in this design. Select a segment or a wire to add one or change it.</p>
       <h4>Canvas controls</h4>
       <ul className="gestures">

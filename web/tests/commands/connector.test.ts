@@ -1,5 +1,6 @@
 // Connectors: added, changed, and wired to one another by a mapping.
 import { describe, expect, it } from 'vitest'
+import { wiring } from '../../src/commands/connector'
 import { patchConnector, patchWire } from '../../src/model/edit'
 import { exitOf, footprint, pinKey } from '../../src/model/geometry'
 import { mapPins, mappingsFor } from '../../src/model/rewire'
@@ -103,6 +104,12 @@ describe('connector.connect', () => {
     expect(r.value).toMatchObject({ mapping: '1 to 1', segment: 'S1', added: ['W1', 'W2', 'W3', 'W4'] })
     expect(r.notes[1]).toBe('Added segment S1 between them: set its length.')
   })
+  it('adds none where one of the two has a run already, and says that the wires have no way', async () => {
+    const more = { ...bare, connectors: [...bare.connectors, { id: 'J4', pincount: 2, pos: [0, 700], exit: 'right' }] } as Doc
+    const r = await did(more, 'connector.connect', { from: 'J4', to: 'J3' })
+    expect([r.value.segment, r.doc.topology]).toEqual([undefined, more.topology])
+    expect(r.notes).toEqual(['Added 2 wires to J3.', 'No segments lead from J4 to J3 yet, so W1 and W2 have no way to go: add a segment.'])
+  })
   it('moves only the ends at the second connector where that is all, and each wire keeps what it has', async () => {
     const straight = patchWire(mapPins(bare, 'J1', 'J3', mappingsFor(bare, 'J1', 'J3')[0])[0], 'W1', { awg: 20, part: 'P' })
     expect(await did(straight, 'connector.connect', { from: 'J1', to: 'J3' })).toMatchObject({ same: true, value: { kind: 'none', added: [] }, notes: ['J1 and J3 are wired 1 to 1 already.'] })
@@ -118,6 +125,13 @@ describe('connector.connect', () => {
     const r = await did(doubled, 'connector.connect', { from: 'J1', to: 'J3', mapping: 'straight', accept_loss: true })
     expect(r.value).toEqual(plan.value)
     expect(r.doc.wires.map(w => w.id)).toEqual(['W1', ...r.value.added])
+  })
+  it('is what the inspector shows before it asks for it', async () => {
+    for (const [d, from, to] of [[doubled, 'J1', 'J3'], [apart, 'J1', 'J2']] as const) {
+      const plan = wiring(d, from, to, mappingsFor(d, from, to)[0]), r = await did(d, 'connector.connect', { from, to, mapping: 'straight', accept_loss: true })
+      expect(r.doc.wires).toEqual(plan.doc.wires)
+      expect(r.value).toMatchObject({ ...(plan.segment && { segment: plan.segment }), added: plan.added.map(w => w.id), removed: plan.removed.map(w => w.id), doubts: plan.doubts })
+    }
   })
   refuses('connector.connect', doubled, [
     ['to take a wire away unasked', { from: 'J1', to: 'J3', mapping: 'straight' }, 'would-lose', 'accept_loss'], ['a connector with itself', { from: 'J1', to: 'J1' }, 'same-place'],

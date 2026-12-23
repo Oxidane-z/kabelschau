@@ -1,8 +1,10 @@
 // Wires, one and many.
 import { beforeAll, describe, expect, it } from 'vitest'
 import type { Doc } from '../../src/model/types'
+import { COLOR_NAMES, knownColor } from '../../src/model/colors'
 import { patchWire } from '../../src/model/edit'
 import { execute } from '../../src/commands'
+import { pairingLoses } from '../../src/commands/wire'
 import { type TestEngine, startEngine } from '../engine'
 import { did, harness, refuses, wireOf } from './help'
 
@@ -42,6 +44,40 @@ describe('wire.set: a wire has one size', () => {
     expect((await did(doc, 'wire.set', { id: 'W1', cable: 'C1' })).notes).toEqual([expect.stringContaining('Cable C1 is new')])
     expect((await did(doc, 'wire.set', { id: 'W1', cable: 'S1' })).notes).toEqual([])                  // a run: loose wires listed with it
   })
+  it('takes a colour it does not know, and says which are known', async () => {
+    for (const color of ['red', 'ZZTOP', 'GNYE', '/']) {
+      const r = await did(doc, 'wire.set', { id: 'W1', color })
+      expect(wireOf(r.doc, 'W1').color).toBe(color)
+      expect(r.notes).toEqual([`${color} is no colour code that is known. Known are ${Object.keys(COLOR_NAMES).join(', ')}, two with a stroke between them as GN/YE, and a hex colour as #ff8000.`])
+    }
+    expect((await did(doc, 'wires.set', { ids: ['W1', 'W2'], color: 'red' })).notes[1]).toContain('red is no colour code')
+    expect((await did(doc, 'wire.add', { from: 'J1.3', to: 'J3.2', color: 'red' })).notes).toEqual([expect.stringContaining('red is no colour code')])
+    for (const color of ['BU', 'gn/ye', 'RD:WH', 'WH-BN', '#ff8000', null]) expect((await did(doc, 'wire.set', { id: 'W1', color })).notes).toEqual([])
+  })
+  it('takes a diameter the terminals do not take, and says what they take', async () => {
+    const t = (part: string, awg: [number, number], od_mm?: [number, number]) => ({ part, awg, ...(od_mm && { od_mm }) })
+    const with_ = (terminals: unknown[], more = {}) => harness({ styles: [{ id: 'cs1', model: 'Pico', pincount: 4, terminals }],
+      connectors: doc.connectors.map(c => (c.id === 'J3' ? c : { ...c, style: 'cs1', pincount: undefined })), ...more })
+    const notes = async (d: Doc, od_mm: number, id = 'W1', more = {}) => (await did(d, 'wire.set', { id, od_mm, ...more })).notes
+    const both = with_([t('T-1', [24, 20], [1, 1.7])])
+    expect(await notes(both, 1.9)).toEqual(['The terminals of J1 and J2 take insulation of 1 to 1.7 mm, not 1.9 mm.'])
+    expect(await notes(both, 0.9)).toHaveLength(1)
+    for (const od of [1, 1.5, 1.7]) expect(await notes(both, od)).toEqual([])
+    expect((await did(both, 'wires.set', { ids: ['W1', 'W3'], od_mm: 1.9 })).notes).toEqual(['Changed 2 wires: W1 and W3.', 'The terminals of J1 and J2 take insulation of 1 to 1.7 mm, not 1.9 mm.'])
+    expect((await did(both, 'wire.add', { from: 'J1.3', to: 'J3.2', awg: 22, od_mm: 1.9 })).notes).toEqual(['The terminals of J1 take insulation of 1 to 1.7 mm, not 1.9 mm.'])
+    // two wires fill a terminal together: one of them alone is not too thin
+    expect((await did(both, 'wire.add', { from: 'J1.1', to: 'J3.2', od_mm: 0.9 })).notes).toEqual([])
+    // one of them takes it, or does not say; the one for this size decides; and one that is named, alone
+    const two = with_([t('T-1', [24, 20], [1, 1.7]), t('T-2', [30, 26], [0, 1])])
+    expect(await notes(two, 1.9)).toEqual(['The terminals of J1 and J2 take insulation of 1 to 1.7 mm, not 1.9 mm.'])
+    expect(await notes(two, 1.2, 'W1', { awg: 28 })).toEqual(['The terminals of J1 and J2 take insulation of at most 1 mm, not 1.2 mm.'])
+    expect(await notes(two, 1.9, 'W1', { awg: null })).toEqual(['The terminals of J1 and J2 take insulation of 1 to 1.7 mm or at most 1 mm, not 1.9 mm.'])
+    expect(await notes(two, 1.2, 'W1', { awg: null })).toEqual([])
+    expect(await notes(two, 1.2, 'W1', { from_terminal: 'T-2', to_terminal: 'T-9' })).toEqual(['The terminals of J1 take insulation of at most 1 mm, not 1.2 mm.'])
+    expect(await notes(with_([t('T-1', [24, 20], [1, 1.7]), t('T-3', [24, 20])]), 1.9)).toEqual([])
+    expect(await notes(with_([t('T-1', [24, 20], [1, 1.7])], { finished_cables: [{ id: 'FC1', ends: ['J1', 'J2'] }] }), 1.9)).toEqual([])
+    expect([await notes(doc, 9), await notes(both, 9, 'W1', { awg: 10 })]).toEqual([[], []])           // none listed; none for this size
+  })
   refuses('wire.set', doc, [
     ['both sizes', { id: 'W1', awg: 22, mm2: 0.34 }, 'bad-gauge', 'mm2'],
     ['a terminal where there is no pin', { id: 'W4', to_terminal: 'T-1' }, 'no-pin', 'to_terminal'],
@@ -63,6 +99,15 @@ describe('wire.add', () => {
     expect(r.value).toEqual({ wire: 'W1', segment: 'S1' })
     expect(r.doc.topology.segments).toEqual([{ id: 'S1', between: ['J1', 'J2'], length_mm: null }])
     expect(r.notes).toEqual(['Added segment S1: set its length.'])
+  })
+  it('adds none where one of the two has a run already, and says that the wire has no way', async () => {
+    const more = harness({ connectors: [...doc.connectors, { id: 'J4', pincount: 2, pos: [0, 700], exit: 'right' }] })
+    const r = await did(more, 'wire.add', { from: 'J4.1', to: 'J1.3' })
+    expect([r.value, r.doc.topology]).toEqual([{ wire: 'W6' }, more.topology])
+    expect(r.notes).toEqual(['No segments lead from J4 to J1 yet, so W6 has no way to go: add a segment.'])
+    expect((await did(more, 'wire.add', { from: 'SP1', to: 'J4.1' })).notes).toEqual(['No segments lead from SP1 to J4 yet, so W6 has no way to go: add a segment.'])
+    expect((await did(more, 'wire.add', { from: 'LE1', to: 'J4.1' })).notes).toEqual(['W4 now ends at J4.1, and is loose there no more.', 'Added segment S4: set its length.'])                          // from where it was loose
+    expect((await did((await did(more, 'segment.add', { from: 'J4', to: 'B1' })).doc, 'wire.add', { from: 'J4.1', to: 'J1.3' })).notes).toEqual([])
   })
   it('takes a wire that ends loose on to the pin, whichever is named first', async () => {
     for (const [from, to] of [['J3.1', 'LE1'], ['LE1', 'J3.1']]) {
@@ -129,6 +174,13 @@ describe('wire.pair', () => {
   it('takes wires out of a cable of more cores only if told to', async () =>
     expect((await did(cored, 'wire.pair', { id: 'W1', with: 'W2', accept_loss: true })).doc.wires.map(w => w.cable)).toEqual(['C2', 'C2', 'C1']))
   it('drops what is said of a pair only if told to', async () => expect((await did(shielded, 'wire.unpair', { id: 'W1', accept_loss: true })).doc.cables).toEqual([]))
+  it('says what is lost in words, as the inspector does before it asks for it', async () => {
+    expect(pairingLoses(cored, 'W1', 'W2')).toBe('To pair them, W1 and W2 would leave cable C1.')
+    const said = { ...shielded, cables: [{ ...shielded.cables![0], shield_ends: [{ to: 'J1.4' }], part: 'P', od_mm: 5 }] }
+    expect(pairingLoses(said, 'W1')).toBe('With the pair, what is said of cable C1 (type, shield, ends of the shield, part number and diameter) would go.')
+    expect(await execute({ doc: said }, 'wire.unpair', { id: 'W1' })).toMatchObject({ message: `${pairingLoses(said, 'W1')} Call it with accept_loss: true to do it.` })
+    expect([pairingLoses(doc, 'W1', 'W2'), pairingLoses(doc, 'W1')]).toEqual(['', ''])
+  })
   refuses('wire.pair', doc, [
     ['a wire that is not there', { id: 'W1', with: 'W9' }, 'not-found', 'W9'], ['a wire with itself', { id: 'W1', with: 'W1' }, 'same-place'],
     ['wires between other places', { id: 'W1', with: 'W3' }, 'not-beside', 'W3']])
@@ -196,6 +248,7 @@ describe('wires.set', () => {
   refuses('wires.set', { ...doc, wires: [] }, [['a design without wires', { where: { all: true }, awg: 22 }, 'no-match']])
   refuses('wires.set', doc, [['ids with nothing to change', { ids: ['W1'] }, 'bad-arguments']])
   refuses('wires.set', ring, [['to guess the way where there are two', { where: { segment: 'S1' }, awg: 22 }, 'needs-route', 'where.segment']])
+  refuses('wires.set', doc, [['to say what is on one net', { where: { net: 'GND' }, awg: 22 }, 'needs-route', 'where.net']])
 
   describe('with the engine', () => {
     let real: TestEngine
@@ -210,6 +263,31 @@ describe('wires.set', () => {
       for (const s of doc.topology.segments.map(x => x.id)) {
         const alone = (await did(doc, 'wires.set', { where: { segment: s }, extra_mm: 1 })).value.wires
         expect(alone).toEqual((await did(doc, 'wires.find', { where: { segment: s } }, { engine })).value.wires)
+      }
+    })
+    it('wires.find knows the nets, by their name or by what is on them', async () => {
+      const mated = harness({ connectors: [...doc.connectors, { id: 'J4', pincount: 2, pos: [0, 700], exit: 'right' }], mates: [{ from: 'J3', to: 'J4', pins: { 2: '1' } }],
+        wires: [...doc.wires, { id: 'W6', from: 'J4.1', to: 'SP1' }, { id: 'W7', from: 'J4.2', to: 'J2.4', signal: 'SCL' }] })
+      const on = async (net: string, more = {}) => (await did(mated, 'wires.find', { where: { net, ...more } }, { engine })).value.wires
+      expect(real.report(mated).nets.map(n => [n.name, n.wires])).toEqual([['VCC', ['W1']], ['GND', ['W2']], ['net-3', ['W3']], ['net-4', ['W4']], ['GND#2', ['W5', 'W6']], ['SCL', ['W7']]])
+      expect([await on('GND'), await on('GND#2'), await on('J3.2'), await on('J4.01'), await on('SP1'), await on('LE1')]).toEqual([['W2'], ['W5', 'W6'], ['W5', 'W6'], ['W5', 'W6'], ['W5', 'W6'], ['W4']])
+      expect(await on('J3.2', { has_none: ['signal'] })).toEqual(['W6'])
+    })
+    refuses('wires.find', doc, [['a net that is not there', { where: { net: 'CAN_H' } }, 'not-found', 'where.net'], ['a pin with no wire', { where: { net: 'J2.4' } }, 'no-match', 'where']], () => ({ engine }))
+    it('the colours that are known are those of the engine', () => {
+      const says = (color: string) => real.report({ ...doc, wires: [{ ...doc.wires[0], color }] } as Doc).issues.find(i => i.code === 'unknown-color')?.message
+      expect(/known code \(([A-Z ]+)\)/.exec(says('red')!)![1].split(' ')).toEqual(Object.keys(COLOR_NAMES).sort())
+      for (const c of ['red', 'GNYE', 'ZZTOP', '/', 'GN/YE', 'rd', 'RD:WH', 'WH-BN', '#1', ' BK ', 'BK/', 'constructor'])
+        expect([c, knownColor(c)]).toEqual([c, says(c) === undefined])
+    })
+    it('what is said of a diameter is what the engine finds of it', async () => {
+      const d = (from: string, od: number, awg: number, named?: string) => harness({ wires: [{ id: 'W1', from, to: 'J3.1', awg, od_mm: od + 1, ...(named && { from_terminal: named }) }], loose_ends: [], labels: [],
+        connectors: doc.connectors.map(c => (c.id === 'J1' ? { ...c, style: 'cs1', pincount: undefined } : c)),
+        styles: [{ id: 'cs1', model: 'Pico', pincount: 4, terminals: [{ part: 'T-1', awg: [24, 20], od_mm: [1, 1.7] }, { part: 'T-2', awg: [30, 24], od_mm: [0, 1] }] }] })
+      for (const awg of [20, 24, 28]) for (const od of [0.5, 1, 1.3, 1.7, 2]) for (const named of [undefined, 'T-1', 'T-2']) {
+        if (named && (named === 'T-1') !== (awg <= 24)) continue                 // for another size: that is said, and not the diameter
+        const r = await did(d('J1.1', od, awg, named), 'wire.set', { id: 'W1', od_mm: od }), said = real.report(r.doc), found = said.issues.some(i => i.code === 'no-terminal-for-diameter') || [...said.release.blocking, ...said.release.review].some(f => f.rule === 'terminal-misfit')
+        expect([awg, od, named, r.notes.length > 0]).toEqual([awg, od, named, found])
       }
     })
     it('a size changed by a command is never two', async () => {

@@ -1,15 +1,11 @@
-import { addSplice, remove } from '../model/edit'
 import type { Sel } from '../model/types'
-import type { Common } from './common'
+import type { Run } from '../session/run'
+import { remove } from '../session/several'
 
-export function DeleteButton({ doc, sel, label, commit, setSel }: Common & { sel: NonNullable<Sel>; label: string }) {
-  return <button className="danger" onClick={() => { commit(remove(doc, sel)); setSel(null) }}>{label}</button>
+export function DeleteButton({ sel, label, run }: { sel: NonNullable<Sel>; label: string; run: Run }) {
+  return <button className="danger" onClick={() => remove(run, [sel])}>{label}</button>
 }
 
-export function SpliceButton({ doc, at, commit, setSel }: Common & { at: string }) {
-  return (
-    <button onClick={() => { const [d, id] = addSplice(doc, at); commit(d); setSel({ kind: 'splice', id }) }}>
-      Add splice here
-    </button>
-  )
+export function SpliceButton({ at, run }: { at: string; run: Run }) {
+  return <button onClick={() => run('splice.add', { at })}>Add splice here</button>
 }

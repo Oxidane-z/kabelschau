@@ -215,11 +215,12 @@ mates: [{ from: B, to: C, pins: { 1: 1, 2: 2 } }]
   }, 120_000)
 
   it('are not made at all when a drawing holds what the PDF cannot show', async () => {
-    const strange = { ...engine, draw: async () => '<svg width="10" height="10" viewBox="0 0 10 10"><image href="x.png"/></svg>' }
+    const one = (svg: string) => [{ sheet: 1, of: 1, network: '', svg }]
+    const strange = { ...engine, sheets: async () => one('<svg width="10" height="10" viewBox="0 0 10 10"><image href="x.png"/></svg>') }
     await expect(makePackage(freeze(before, engine.report(before), at), strange)).rejects.toThrow('does not know <image>')
-    const curved = { ...engine, draw: async () => '<svg width="10" height="10" viewBox="0 0 10 10"><path d="M0,0 C1,1 2,2 3,3" stroke="#000"/></svg>' }
+    const curved = { ...engine, sheets: async () => one('<svg width="10" height="10" viewBox="0 0 10 10"><path d="M0,0 C1,1 2,2 3,3" stroke="#000"/></svg>') }
     await expect(makePackage(freeze(before, engine.report(before), at), curved)).rejects.toThrow('path command C')
-    const unstamped = { ...engine, draw: () => engine.draw(before) }
+    const unstamped = { ...engine, sheets: () => engine.sheets(before) }
     await expect(makePackage(freeze(accepted, engine.report(accepted), at), unstamped)).rejects.toThrow('does not say that the design is a draft')
   })
 })

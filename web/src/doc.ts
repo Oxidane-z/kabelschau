@@ -333,7 +333,10 @@ export interface Report {
   system?: SystemGraph
   /** voltage drop and loss, wire mass, bundle diameters and bend radii (src/kabelschau/calc.py) */
   calculations?: Calculations
+  /** what a harness maker needs for a quote and the design does not say (src/kabelschau/quote.py) */ missing_for_quote?: MissingForQuote[]
 }
+/** `need` is what is missing (length, gauge, part number, ...), `where` the ids it is about, `confirmed` who settled it otherwise, or ''. */
+export interface MissingForQuote { need: string; code: string; where: string[]; message: string; confirmed: string }
 /** `find` numbers the rows as the drawing's balloons do; `refs` lists where the row is used. */
 export interface BomRow { find: number; refs: string[]; kind: string; item: string; maker: string; part: string; qty: number; unit: string; note: string }
 

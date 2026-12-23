@@ -31,7 +31,8 @@ import {
 } from './doc'
 import { type Paper, formboard } from './formboard'
 import { placeOf } from './loose'
-import { MANIFEST, freeze, makePackage, sha256, verifyPackage } from './package'
+import { MANIFEST, type PackageOptions, freeze, makePackage, sha256, verifyPackage } from './package'
+import { STAMP, drawingFiles, isDraft, printPage } from './drawingSheets'
 import { type Checked, MakePackage, PackageCheck } from './PackageDialog'
 import { TABLES, type Table, csv, csvText } from './tables'
 import { draftWords, refusal } from './release'
@@ -682,12 +683,12 @@ export function App() {
     setPacking(true)
   }
   /** The whole package as one file, or why there is none. */
-  const savePackage = async (paper: Paper, previous: File | null): Promise<string> => {
+  const savePackage = async (options: PackageOptions, previous: File | null): Promise<string> => {
     try {
       if (!engine.report || engine.stale) return 'the wiring is still being checked. Try again when the check finishes.'
       setBusy('Making the package…')
       const frozen = freeze(doc, engine.report)                // what follows takes time, and an edit must not reach it
-      const made = await makePackage(frozen, engine, { paper, previous: previous ? await earlier(previous) : undefined })
+      const made = await makePackage(frozen, engine, { ...options, releases: releases.list, previous: previous ? await earlier(previous) : undefined })
       download(`${made.stem}.zip`, made.zip, 'application/zip')
       setPacking(false)
       say(`${made.formal ? 'Package' : 'A draft, not for manufacture'}: ${made.files.length} files and their checksums in ${made.stem}.zip.`
@@ -731,18 +732,29 @@ export function App() {
     }
   }
 
-  // The manufacturing drawing: saved as an SVG file, or opened in a new tab to print (or save as PDF).
+  /** The manufacturing drawing on sheets of paper: an SVG file for each, and one PDF of them all, as a ZIP. */
+  const exportDrawing = (paper: Paper) => attempt('Drawing the sheets…', async () => {
+    if (engine.state !== 'ready') return say(engine.state === 'failed' ? 'The drawing needs the checking engine, which could not start.' : 'The engine is still starting; try again in a moment.')
+    const from = structuredClone(doc), got = await engine.sheets(from, { paper, releases: releases.list })
+    const made = await drawingFiles(from, got, paper)
+    download(`${made.stem}.zip`, zip(made.files), 'application/zip')
+    say([`Drawing: ${got.length} ${paper} sheet${got.length === 1 ? '' : 's'}, each as an SVG file, and one PDF of them all. Not to scale: build from the dimensions.`,
+      made.missing.length ? `The PDF prints the codes of letters it could not draw: ${made.missing.join(', ')}.` : '',
+      made.draft ? 'A draft: every sheet is stamped NOT FOR MANUFACTURE. See Problems for what stands in the way.' : ''].filter(Boolean).join(' '))
+  })
+
+  // The manufacturing drawing: saved as one SVG file, or its sheets opened in a new tab to print (or save as PDF).
   const drawing = async (print: boolean) => {
     if (engine.state !== 'ready') return say(engine.state === 'failed' ? 'The drawing needs the checking engine, which could not start.' : 'The engine is still starting; try again in a moment.')
     const tab = print ? window.open('', '_blank') : null      // opened now, while the click still allows it
     try {
-      const svg = await engine.draw(doc)
+      const sheets = print ? await engine.sheets(doc, { paper: 'A4', releases: releases.list }) : [], svg = print ? '' : await engine.draw(doc, { releases: releases.list })
       // the engine stamps a design that may not be made; such a drawing is a draft, and named so
-      const draft = svg.includes('NOT FOR MANUFACTURE')
+      const draft = print ? isDraft(sheets) : svg.includes(STAMP)
       if (draft) say('A draft: the drawing is stamped NOT FOR MANUFACTURE. See Problems for what stands in the way.')
       if (!print) return download(`${projectStem(doc)}-drawing${draft ? '-draft' : ''}.svg`, svg, 'image/svg+xml')
       if (!tab) return say('The browser blocked the print window. Allow pop-ups for this page, or save the SVG instead.')
-      tab.document.write(`<!doctype html><title>${doc.name.replace(/[<&]/g, '')}</title><style>@page{margin:8mm}body{margin:0}svg{width:100%;height:auto}</style>${svg}`)
+      tab.document.write(printPage(doc, sheets, 'A4'))
       tab.document.close()
       tab.focus()
       tab.print()
@@ -772,7 +784,7 @@ export function App() {
   }
   const releaseIt = () => attempt('Making the release…', async () => {
     const previous = await parentOf()
-    const { info, zip: data } = await makeRelease(doc, d => engine.task<Report>('report', bare(d)), f => makePackage(f, engine, { previous }))
+    const { info, zip: data } = await makeRelease(doc, d => engine.task<Report>('report', bare(d)), f => makePackage(f, engine, { previous, releases: releases.list }))
     try { await keep(info, data); setTrouble('') } catch (e) {
       if (e instanceof Taken) { await releases.reload(); throw e }
       setTrouble(`This browser could not keep revision ${info.revision} of ${info.name}: ${(e as Error).message}. The package just downloaded, `
@@ -897,6 +909,8 @@ export function App() {
         <button className={`ghost icon-only${help ? ' on' : ''}`} onClick={() => setHelp(!help)} title="How to, and shortcuts (?)" aria-label="Help"><Icon name="help" /></button>
         <Menu label="Export" icon="export" title="Package, drawing, print, cut list" items={[
           { label: 'Manufacturing package (ZIP)…', run: packageDialog },
+          { label: 'Drawing sheets, A4 (SVG and PDF, ZIP)', run: () => void exportDrawing('A4') },
+          { label: 'Drawing sheets, A3 (SVG and PDF, ZIP)', run: () => void exportDrawing('A3') },
           { label: 'Manufacturing drawing (SVG)', run: () => void drawing(false) },
           { label: 'Print, or save as PDF…', run: () => void drawing(true) },
           { label: 'Formboard 1:1, A4 sheets (ZIP)', run: () => exportFormboard('A4') },

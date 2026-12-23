@@ -34,9 +34,9 @@ export const TABLES = {
 /** Every wire end of the harness: those with something to do (`ends`), and those that come made inside a
  *  finished cable assembly, which are on its pins all the same. */
 export function wireEnds(report: Pick<Report, 'ends' | 'cut_list' | 'prebuilt_wires'>): (EndRow & { bought?: boolean })[] {
-  const bought = new Set(report.prebuilt_wires)
+  const bought = new Set(report.prebuilt_wires), here = new Set(report.ends.map(e => `${e.wire} ${e.end}`))      // a bare lead is finished here
   return [...report.ends, ...(bought.size ? report.cut_list : []).filter(r => bought.has(r.wire)).flatMap(r => (['from', 'to'] as const).map(end => (
-    { wire: r.wire, end, at: r[end], signal: r.signal, color: r.color, awg: r.awg, mm2: r.mm2, gauge: r.gauge, terminal: '', seal: '', strip_mm: null, shared: '', bought: true })))]
+    { wire: r.wire, end, at: r[end], signal: r.signal, color: r.color, awg: r.awg, mm2: r.mm2, gauge: r.gauge, terminal: '', seal: '', strip_mm: null, shared: '', bought: true }))).filter(e => !here.has(`${e.wire} ${e.end}`))]
 }
 
 /** The table with, on a draft, a first column that says so in its head and in every row. */

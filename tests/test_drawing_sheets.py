@@ -79,11 +79,31 @@ def hung():
                   loose_ends=[{"id": e, "at": "B", "finish": "tinned", "strip_mm": 5} for e in ends])
 
 
+def finished(**more):
+    """Two cables bought ready-made: F1 between housings that have a number of their own, and F2 with bare leads
+    at both ends, of which neither number nor length is given, its name on two lines under a loose end with a
+    longer one. Two wires alike come from two reels."""
+    d = design({"A1": {"style": "h"}, "A2": {"style": "h"}, "A3": {"style": "h"}},
+               [("S1", "A1", "A2", 300, {}), ("S2", "A2", "A3", 120, {"covering": "Sleeve", "covering_maker": "Acme", "covering_part": "SL-6"}),
+                ("S3", "A3", "N1", 90, {"covering": "Sleeve"}), ("S4", "N1", "N2", 200, {})],
+               [{"id": "W1", "from": "A1.1", "to": "A2.1", "awg": 26, "color": "RD"}, {"id": "W2", "from": "SP1", "to": "SP2", "awg": 26, "color": "BU"},
+                {"id": "W3", "from": "A2.2", "to": "A3.1", "awg": 26, "color": "BK", "maker": "Acme", "part": "M22759/33-26"},
+                {"id": "W4", "from": "A2.3", "to": "A3.2", "awg": 26, "color": "BK", "maker": "Acme", "part": "M22759/11-26"},
+                {"id": "W5", "from": "A3.3", "to": "SP1", "awg": 26, "color": "BK", "cable": "K1"},
+                {"id": "W6", "from": "A3.4", "to": "LE-" + "W" * 18, "awg": 26, "color": "BK", "part": "M22759/11-26", "maker": "Acme"}], ["N1", "N2"],
+               styles=[{"id": "h", "model": "Header", "maker": "Acme", "part": "H-4", "pincount": 4}], splices=[{"id": "SP1", "at": "N1"}, {"id": "SP2", "at": "N2"}],
+               cables=[{"id": "K1", "type": "one core", "maker": "Acme", "part": "C-1"}], loose_ends=[{"id": "LE-" + "W" * 18, "at": "N1", "finish": "cut"}],
+               **dict({"kabelschau": 5, "finished_cables": [{"id": "F1", "ends": ["A1", "A2"], "maker": "Samtec", "part": "ARC6-08-12.0", "length_mm": 300},
+                                                            {"id": "F2-antennenteiler", "ends": ["N1", "N2"]}]}, **more))
+    assert d.wire_classes() == {"W1": "inside", "W2": "inside", "W3": "loose", "W4": "loose", "W5": "core", "W6": "loose"}
+    return d
+
+
 def small():
     return Design.load(DEMO)
 
 
-DESIGNS = {"move": lambda: Design.load(MOVE), "small": small, "long": long_names, "star": lambda: star(30), "chain": lambda: chain(14), "ring": ring, "hung": hung,
+DESIGNS = {"move": lambda: Design.load(MOVE), "small": small, "long": long_names, "star": lambda: star(30), "chain": lambda: chain(14), "ring": ring, "hung": hung, "finished": finished,
            "empty": lambda: Design({})}
 
 
@@ -293,7 +313,7 @@ def test_a_table_goes_on_under_its_headings_and_says_where_from_and_to(move):
         for t in s.tables:
             words = [x["s"] for x in s.texts if x["table"] is t]
             if t["title"] == "CUT LIST":
-                assert words[1:11] == ["WIRE", "SIGNAL", "COLOUR", "SIZE", "CABLE", "FROM", "TO", "ROUTED mm", "CUT mm", "ROUTE"]
+                assert words[1:12] == ["WIRE", "FIND", "SIGNAL", "COLOUR", "SIZE", "CABLE", "FROM", "TO", "ROUTED mm", "CUT mm", "ROUTE"]
             back = re.search(r"continued from sheet (\d+)$", words[0])
             if back:
                 on += 1
@@ -426,6 +446,45 @@ def test_rows_of_the_bill_of_materials_are_read_by_name_and_kinds_not_known_here
     json.dumps(d.report()["missing_for_quote"])
 
 
+def cells(got, title):
+    """The rows of a table as ``{heading: text}``, a cell on several lines as one text."""
+    out = []
+    for s in printed(got):
+        for t in (t for t in s.tables if t["title"] == title):
+            mine = [x for x in s.texts if x["table"] is t]
+            out.append([x["s"] for x in mine])
+    return out
+
+
+def test_a_cable_bought_ready_made_is_shown_as_one_whatever_its_housings_are():
+    d = finished()
+    got = sheets(d, "", "A3")
+    a1, a3 = lines(printed(got)[0], "A1"), lines(printed(got)[0], "A3")
+    assert "Samtec ARC6-08-12.0 (pre-built, finished cable F1)" in a1 and "Acme H-4" not in a1 and "CAVITIES" not in a1
+    assert "Acme H-4" in a3 and "CAVITIES" in a3 and not any("pre-built" in x for x in a3)          # control: made here
+    # one with bare leads at both ends has its number at both: nothing else on the drawing would show it
+    find = {b["refs"][0]: str(b["find"]) for b in d.bom() if b["finished"]}
+    circles = [f.get("data-find") for s in printed(got) for *_xy, f in s.circles]
+    assert circles.count(find["A1"]) == circles.count(find["N1"]) == 2
+    assert not {"W1", "W2"} & {x for t in cells(got, "CUT LIST") for x in t}
+
+
+def test_wire_cable_and_covering_say_which_part_number_they_are_of():
+    d = finished()
+    got = sheets(d, "", "A3")
+    find = {ref: str(b["find"]) for b in d.bom() for ref in b["refs"] if b["kind"] in ("wire", "cable")}
+    assert find["W3"] != find["W4"]                                                                 # alike, but for the reel
+    cut, = cells(got, "CUT LIST")
+    assert "FIND" in cut and all(cut[cut.index(w) + 1] == find[w] for w in ("W3", "W4"))
+    cable, = cells(got, "CABLES")
+    assert cable[cable.index("K1") + 1] == find["K1"]
+    reel, = cells(got, "WIRE TO CUT")
+    assert {"M22759/33-26", "M22759/11-26"} <= set(reel) and reel.count("Acme") == 2
+    sleeve, = cells(got, "COVERINGS")
+    assert "SL-6" in sleeve and sleeve.count("Sleeve") == 2                                         # and one without a number
+    assert "PART NO." not in cells(sheets(small(), "", "A3"), "WIRE TO CUT")[0]                     # control: nothing has one
+
+
 # ---- revisions -------------------------------------------------------------------------------------------
 SUM = {"A": {"source_sha256": "a" * 64, "package_sha256": "1" * 64}, "B": {"source_sha256": "b" * 64, "package_sha256": "2" * 64}}
 
@@ -476,24 +535,35 @@ def test_what_a_quote_needs_and_the_design_does_not_say_is_listed_as_data_and_on
     need = d.report()["missing_for_quote"]
     json.dumps(need)
     of = lambda what: [m for m in need if m["need"] == what]                                      # noqa: E731
-    assert sorted(w for m in of("length") for w in m["where"]) == ["K03", "K46", "K47"]
+    assert sorted(w for m in of("length") if m["code"] == "no-length" for w in m["where"]) == ["K03", "K46", "K47"]
+    assert sorted(w for m in of("length") if m["code"] == "no-order-length" for w in m["where"]) == ["CDH-1", "DEDRA", "PLSB-1", "SBC-3"]      # two cables bought ready-made
     assert {w for m in of("gauge") for w in m["where"]} == {"K01-1", "K02-1", "K04-1", "K06-1", "K07-1", "K08-1", "K09-1", "K29-1"}
     assert len(of("tolerance")) == len(of("workmanship")) == 1 and any(m["code"] == "no-build-quantity" for m in of("quantity"))
     open_ = {b["find"] for b in d.bom() if not b["part"] and b["kind"] in ("connector", "cable")}
-    assert {int(re.search(r"has none \(find (\d+)\)", m["message"])[1]) for m in of("part number") if "has none (" in m["message"]} == open_
+    assert {int(re.search(r"\(find (\d+)\) has none", m["message"])[1]) for m in of("part number") if m["message"].endswith(") has none.")} == open_
     assert not any("503764-0501" in m["message"] for m in of("part number"))                     # one that is given is not asked for
     title = "MISSING FOR A QUOTE"
     assert [bool(lines(s, title)) for s in printed(got)] == [False] * (len(got) - 1) + [True] and rows(got, title) == len(need)
 
 
-def test_a_design_that_says_it_all_misses_only_how_many_to_make(monkeypatch):
+def test_what_cannot_be_ordered_is_what_the_bill_of_materials_says_and_is_judged_once(monkeypatch):
+    d = finished()
+    need = lambda d: [(m["need"], m["where"], m["confirmed"]) for m in d.report()["missing_for_quote"] if m["code"] in ("no-part-number", "no-order-length") and m["where"]]      # noqa: E731
+    assert need(d) == [("part number", ["N1", "N2"], ""), ("length", ["N1", "N2"], ""), ("part number", ["S3"], "")]
+    found = next(r for r in d.risks if r["rule"] == "incomplete-finished")
+    settled = finished(confirmations=[{"rule": found["rule"], "wires": found["wires"], "fingerprint": found["fingerprint"], "by": "R. One", "why": "ordered with the box"}])
+    assert need(settled)[:2] == [("part number", ["N1", "N2"], "R. One: ordered with the box"), ("length", ["N1", "N2"], "R. One: ordered with the box")]
+    known = d.bom()                         # what a row lacks is the row's to say, not worked out from its cells again
+    monkeypatch.setattr(d, "bom", lambda: [dict(b, missing=["part"] if b["kind"] == "cable" else []) for b in known])
+    assert need(d) == [("part number", ["K1"], "")]
+
+
+def test_a_design_that_says_it_all_misses_only_how_many_to_make():
     part = {"maker": "M", "part": "1-1", "pincount": 1}
     d = Design({"kabelschau": 2, "name": "Lead", "meta": {"part_number": "H-1", "revision": "A", "length_tolerance": "+5/-0 mm", "workmanship": "Class 2"},
                 "styles": [dict(part, id="s", model="Plug", terminals=[{"part": "T-1", "awg": [22, 24]}])], "connectors": [{"id": "A", "style": "s"}, {"id": "B", "style": "s"}],
                 "topology": {"segments": [{"id": "S1", "between": ["A", "B"], "length_mm": 100}]},
-                "wires": [{"id": "W1", "from": "A.1", "to": "B.1", "color": "RD", "awg": 22}]})
-    bom = d.bom
-    monkeypatch.setattr(d, "bom", lambda: [dict(b, part="W-1") if b["kind"] == "wire" else b for b in bom()])      # a reel with its number
+                "wires": [{"id": "W1", "from": "A.1", "to": "B.1", "color": "RD", "awg": 22, "maker": "M", "part": "W-1"}]})
     codes = lambda d: [m["code"] for m in d.report()["missing_for_quote"]]                       # noqa: E731
     assert codes(d) == ["no-build-quantity"], d.report()["missing_for_quote"]
     assert d.release()["formal"] and Design(lead("A")).release()["formal"]                        # what is missing stops nothing

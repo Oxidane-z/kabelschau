@@ -295,7 +295,7 @@ it is cut, and a wire's own `extra_mm` adds to that wire only (a service loop, s
 | **Changes** | What a design changes against an earlier one (`changes.py`): wires, pins, parts and everything else that decides what is made, each field before and after, and the checks that are new, gone or to make again. |
 | **System** | One connectivity graph of the boards and the harness (`system.py`; `report()["system"]`): each board pin a harness pin meets, with its net on the board; each harness pin and splice, with the net it is on; each wire, with its route; the nets with every pin and wire in them; each continuity test with the wires it goes through; what joins each two boards; and the network projects the segments are labelled with. The editor's System view draws it. See "The system" below. |
 | **Drawing** | `kabelschau draw`: all of the above on sheets of A3 or A4, with the layout drawn square and dimensioned. Runs are drawn in proportion where the labels leave room, but the sheets are not to scale. A segment that closes a loop is drawn dashed. See "The drawing" below. |
-| **Missing for a quote** | `report()["missing_for_quote"]` (`quote.py`), and on the drawing's last sheet: what a harness maker needs and the design does not say, `{need, code, where, message, confirmed}`. Lengths, gauges and colours come from the checks and part numbers from the bill of materials; then the terminals of housings whose model names none, open quantities, tolerance, workmanship, part number, revision, and how many to make, which no design says. It stops nothing: whether a design may be made is `release` alone. |
+| **Missing for a quote** | `report()["missing_for_quote"]` (`quote.py`), and on the drawing's last sheet: what a harness maker needs and the design does not say, `{need, code, where, message, confirmed}`. Lengths, gauges and colours come from the checks, and part numbers, order lengths and open totals from the bill of materials (`missing`); then the terminals of housings whose model names none, open quantities, tolerance, workmanship, part number, revision, and how many to make, which no design says. It stops nothing: whether a design may be made is `release` alone. |
 
 ## Checks
 
@@ -682,7 +682,9 @@ and `draw(...)` with the same arguments.
 - A set starts with its layout, separate runs side by side. What is too large for a sheet is cut at a node, and both
   parts say on which sheet the other is. A connector names the sheet of its pin table, and that the sheet of its layout.
 - A table goes on in the next column and on the next sheet under the same headings, and says where it comes from and
-  goes. The bill of materials names the sheets each number in a circle is on.
+  goes. The bill of materials names the sheets each number in a circle is on, and the cut list the FIND number of each wire.
+- A cable bought ready-made has one number, at each of its ends. The pin table of a connector on it has the cable's part number,
+  not the housing's, and no row of cavities.
 - A text too long for its place ends in "…" there and is a note in full.
 - REVISIONS has what is recorded and nothing else: this revision and its state, with its review while that holds, and
   the release it was made from (`parent`). With the `releases` kept in the editor it also has their dates, who

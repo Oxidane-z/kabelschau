@@ -5,11 +5,7 @@ judgement of each. It is a list to work through and stops nothing: whether the d
 """
 from __future__ import annotations
 
-from .rules import INCOMPLETE_WIRE, NO_LENGTH
-
-# what fits a pin has its number as the name of its row in the bill of materials
-NUMBERED = ("terminal", "seal", "cavity plug", "plug")
-MADE_HERE = ("splice",)                     # a joint, not something to order
+from .rules import INCOMPLETE_FINISHED, INCOMPLETE_WIRE, NO_LENGTH
 
 
 def missing(design) -> list:
@@ -32,14 +28,25 @@ def missing(design) -> list:
             for what in r["evidence"][0]["missing"]:
                 add(what, INCOMPLETE_WIRE, r["wires"], "The wire%s no %s." % (" has" if len(r["wires"]) == 1 else "s have", what), r.get("confirmed"))
 
-    reel = []                               # wire by gauge and colour, all of it without a number: said once
+    settled: dict = {}                      # who confirmed that a finished cable is ordered with less, by its ends
+    for r in design.risks:
+        if r["rule"] == INCOMPLETE_FINISHED:
+            for end in design.finished[r["where"]]["ends"]:
+                settled.setdefault(end, []).append(r.get("confirmed"))
+    # What a row lacks to be ordered, the row says itself: ``missing`` of Design.bom.
+    reel, totals = [], []                   # wire by gauge and colour, all of it without a number: said once
     for b in design.bom():
-        if str(b.get("part") or "").strip() or b.get("kind") in NUMBERED + MADE_HERE:
-            continue
-        if b.get("kind") == "wire":
+        lacks, refs, item = b.get("missing") or [], b.get("refs") or [], "%s (find %s)" % (b.get("item") or b.get("kind"), b.get("find"))
+        who = [c for ref in refs for c in settled.get(ref, [None])]
+        who = who[0] if b.get("finished") and who and all(who) else None
+        if "part" in lacks and b.get("kind") == "wire":
             reel.append(b)
-        else:
-            add("part number", "no-part-number", b.get("refs") or [], "%s has none (find %s)." % (str(b.get("item") or b.get("kind")), b.get("find")))
+        elif "part" in lacks:
+            add("part number", "no-part-number", refs, "%s has none." % item, who)
+        if "length" in lacks and b.get("finished"):
+            add("length", "no-order-length", refs, "%s: in which length to order it is not given." % item, who)
+        elif "length" in lacks:
+            totals.append(b)
     if reel:
         add("part number", "no-part-number", [w for b in reel for w in b.get("refs") or []],
             "Wire is given by gauge and colour only (find %s): its type, insulation and rating are open." % _spans([b.get("find") for b in reel]))
@@ -53,10 +60,11 @@ def missing(design) -> list:
     for (part, problem), pins in bare.items():
         add("terminal", "no-terminal", pins, "No terminal is known for these pins of %s: %s." % (part, why.get(problem, "its model names none")))
 
-    inside = set(design.prebuilt_wires())
-    short = [r["wire"] for r in design.cut_list() if r["cut_mm"] is None and r["wire"] not in inside]
-    if short:
-        add("quantity", "open-quantity", short, "Of unknown length, so the totals of wire, cable and covering leave %s out." % ("it" if len(short) == 1 else "them"))
+    if totals:
+        no_length = ({r["wire"] for r in design.cut_list() if r["cut_mm"] is None} | {c["cable"] for c in design.cut_cables() if c["cut_mm"] is None}
+                     | {s["id"] for s in design.segments if not s["length_mm"]})
+        add("quantity", "open-quantity", dict.fromkeys(x for b in totals for x in b["refs"] if x in no_length),
+            "Of unknown length, and not in the total to order (find %s)." % _spans([b.get("find") for b in totals]))
     add("quantity", "no-build-quantity", [], "How many harnesses to make is not part of the design: give it with the request.")
     for key, need, message in (
             ("length_tolerance", "tolerance", "No length tolerance is given: the drawing prints a default of its own."),

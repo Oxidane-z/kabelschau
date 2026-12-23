@@ -51,9 +51,14 @@ class Node:
         self.numbers = numbers
         for _kind, lines, finds, _id in self.hangs:
             self.right = max(self.right, 5 + max(width(s, SIZE_ID, True, True) for s in lines) + sum(2 * balloon_r(n) + 1 for n in finds) + 0.5)
-            self.down += max(3.6 * len(lines), 5.8 if finds else 0)
+            self.down += self._tall(lines, finds)
         if self.hangs:
             self.down += 0.8
+
+    @staticmethod
+    def _tall(lines, finds) -> float:
+        """What hangs at the node takes this much height; a number in a circle beside its first line needs more than the line."""
+        return max(3.6 * len(lines) + 1.1, 5.8) if finds else 3.6 * len(lines)
 
     def draw(self, x, y) -> str:
         out = []
@@ -82,14 +87,16 @@ class Node:
             out += [text(x, ty - 3.6 * i, name, 3, "middle", True, mono=True) for i, name in enumerate(reversed(self.names))]
         hy = y + (self.high / 2 if self.box else 1.5) + 0.8
         for kind, lines, finds, lid in self.hangs:
-            tall = max(3.6 * len(lines), 5.8 if finds else 0)
-            my = hy + (tall / 2 if finds and len(lines) == 1 else 1.8)
+            tall = self._tall(lines, finds)
+            my = hy + (2.9 if finds else 1.8)
             out.append('<g%s>' % (' data-loose="%s"' % quoted(lid) if lid else ""))
             out.append(path("M%.2f,%.2f V%.2f H%.2f" % (x, y + self.under, my, x + (1.8 if kind != "on" else 4.2))))
             if kind == "splice":
                 out.append(path("M%.2f,%.2f l1.3,-1.3 l1.3,1.3 l-1.3,1.3 Z" % (x + 1.8, my), 0.35))
             elif kind == "loose":
                 out.append('<circle cx="%.2f" cy="%.2f" r="1.1" fill="#fff" stroke="%s" stroke-width="0.35"/>' % (x + 2.9, my, INK))
+            elif kind == "bought":
+                out.append(path("M%.2f,%.2f h2.6" % (x + 1.8, my), 0.9))
             out += [text(x + 5, my + 1 + 3.6 * i, line, SIZE_ID, bold=True, mono=True) for i, line in enumerate(lines)]
             bx = x + 5.8 + max(width(s, SIZE_ID, True, True) for s in lines)
             for n in finds:
@@ -145,6 +152,12 @@ class Runs:
             self.hangs.setdefault(nid, []).extend(
                 [("loose", lines, [], i) for lines, i in zip(on[:n], ids)]
                 + ([("loose", wrap(", ".join(ids[n:]), WORDS, SIZE_ID, True, True, 4, self.short), [], " ".join(ids[n:]))] if ids[n:] else []))
+        bare: dict = {}                                                # a finished cable that ends here with no connector
+        for fid, f in d.finished.items():
+            for nid in (e for e in f["ends"] if e not in d.connectors):
+                bare.setdefault(nid, []).append(fid)
+        for nid, ids in bare.items():
+            self.hangs.setdefault(nid, []).append(("bought", wrap("cable " + ", ".join(ids), WORDS, SIZE_ID, True, True, 4, self.short), find.get(nid, []), ""))
         self.kids, self.parts = self._forest()
         self._cuts = 0
 

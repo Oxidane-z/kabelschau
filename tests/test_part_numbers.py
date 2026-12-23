@@ -91,4 +91,4 @@ def test_what_is_missing_is_listed_and_never_left_out():
 
 def test_the_drawing_takes_wire_with_a_part_number():
     svg = draw(Design(lead(WIRE, WIRE, {})))
-    assert ">M22759/33-26</text>" in svg.split("BILL OF MATERIALS")[1]
+    assert ">M22759/33-26</text>" in svg.split(">BILL OF MATERIALS<")[1]

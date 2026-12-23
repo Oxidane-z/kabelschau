@@ -2,6 +2,7 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { beforeAll, describe, expect, it } from 'vitest'
 import type { Doc } from '../src/doc'
 import { wrap } from '../src/documents'
+import { wireEnds } from '../src/tables'
 import { SOURCE, type Package, freeze, makePackage, verifyPackage } from '../src/package'
 import { pdf, textWidth } from '../src/pdf'
 import { fromYaml } from '../src/store'
@@ -128,6 +129,23 @@ mates: [{ from: B, to: C, pins: { 1: 1, 2: 2 } }]
     expect(of('Termination').filter(r => r.end !== 'plug').map(r => r.wire)).toEqual(['W1', 'W1', 'W2', 'W2'])
     expect(of('Termination').filter(r => r.end === 'plug').map(r => [r.at, r.plug])).toEqual(report.plugs.map(x => [x.at, 'P-1']))
     for (const x of report.plugs) expect(icd).toContain(x.at)
+  })
+
+  it('say which cable a housing comes on, by its own number, and list a bare lead of it once', async () => {
+    const doc = fromYaml(`kabelschau: 5
+name: Bought
+styles: [{ id: h, model: Header, maker: Acme, part: H-4, pincount: 2 }]
+connectors: [{ id: A, style: h }, { id: B, style: h }, { id: C, style: h }]
+topology: { nodes: [{ id: N1, pos: [0, 90] }], segments: [{ id: S1, between: [A, N1], length_mm: 300 }, { id: S2, between: [B, C], length_mm: 100 }] }
+loose_ends: [{ id: L1, at: N1, finish: tinned }]
+finished_cables: [{ id: F1, ends: [A, N1], maker: Samtec, part: ARC-12, length_mm: 300 }]
+wires: [{ id: W1, from: A.1, to: L1, color: RD, awg: 28 }, { id: W2, from: B.1, to: C.1, color: BK, awg: 28 }]
+`)
+    const p = await make(doc), icd = pages(p, 'ICD' + (p.formal ? '' : '-draft') + '.pdf').flatMap(words).join(' ')
+    expect(icd).toContain('Housing: Acme, H-4, Header (comes on finished cable F1: Samtec, ARC-12).')
+    expect(icd.match(/finished cable F1/g)).toHaveLength(1)                 // B and C are made here
+    expect(icd.match(/L1 N1/g)).toHaveLength(1)
+    expect(wireEnds(engine.report(doc)).map(e => [e.wire, e.at, !!e.bought]).sort()).toEqual([['W1', 'A.1', true], ['W1', 'L1', false], ['W2', 'B.1', false], ['W2', 'C.1', false]])
   })
 
   it('agree on how much there is of everything', async () => {

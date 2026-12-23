@@ -165,7 +165,7 @@ class _Drawing:
             kind, refs = b.get("kind"), [str(r) for r in b.get("refs") or []]
             if kind in ("wire", "cable", "terminal", "seal", "cavity plug", "label", "part"):
                 continue
-            of = runs if kind == "covering" else d.splices if kind == "splice" else d.connectors
+            of = runs if kind == "covering" else d.splices if kind == "splice" else d.nodes if b.get("finished") else d.connectors
             for r in [r for r in refs if r in of] or [r for r in refs if r in runs]:
                 out.setdefault(r, []).append(b["find"])
         return out
@@ -207,6 +207,7 @@ class _Drawing:
         d, flow = self.d, self.flow
         across = max(1, int((flow.width + GAP) // (PIN_TABLE + GAP)))
         wide = (flow.width + GAP) / across - GAP
+        whole = {c: a for a in d.assemblies() for c in a["connectors"]}         # those on a cable bought ready-made
         tables = []
         for cid in (n for p in parts for n in p[1] if n in d.connectors):
             c, rows = d.connectors[cid], []
@@ -218,13 +219,14 @@ class _Drawing:
                 mine += [["shield", "", "", ref, ""] for ref in self.shields.get(key, [])]
                 mine += [["mated", "", "", "", far] for far in self.mated.get(key, [])]
                 rows += [[pin if not i else ""] + r for i, r in enumerate(mine or [[""] * 5])]
-            order = " ".join(str(style[k]) for k in ("maker", "part") if style.get(k))      # what to buy, if known
+            made = whole.get(cid)
+            order = " ".join(str(v) for v in map((made or style).get, ("maker", "part")) if v)      # what to buy, if known
             tables.append((("pins", cid), Table(
                 cid + ("   " + str(c["label"]) if c.get("label") else ""),
                 [("PIN", "start"), ("SIGNAL", "start"), ("COLOUR", "start"), ("SIZE", "end"), ("WIRE", "start"), ("TO", "start")], rows, wide, flow.high,
-                sub=(order or str(style.get("model") or "")) + ("  (pre-built)" if style.get("prebuilt") else ""),
+                sub=(order or str(style.get("model") or "")) + ("" if not made else "  (pre-built, finished cable %s)" % made["id"] if made["id"] else "  (pre-built)"),
                 side="layout: sheet %d" % flow.where[("node", cid)], wide=wide,
-                extra=[] if style.get("prebuilt") else self._face(cid, wide))))
+                extra=[] if made else self._face(cid, wide))))
         for _key, t in tables:
             self.short.update(t.short)
         flow.columns(tables, wide)
@@ -277,12 +279,13 @@ class _Drawing:
                     [[e["at"], d.loose_ends[e["at"]]["at"], e["wire"], _size(e), ("color", e["color"]), e["finish"],
                       "" if e["strip_mm"] is None else fmt(e["strip_mm"]), e["goes_to"]]
                      for e in ends if e["kind"] == "loose" and d.loose_ends[e["at"]]["at"] in here])
-        self._table("CUT LIST", [("WIRE", start), ("SIGNAL", start), ("COLOUR", start), ("SIZE", end), ("CABLE", start), ("FROM", start), ("TO", start),
+        number = {ref: str(b.get("find", "")) for b in self.bom if b.get("kind") in ("wire", "cable") for ref in b.get("refs") or []}
+        self._table("CUT LIST", [("WIRE", start), ("FIND", end), ("SIGNAL", start), ("COLOUR", start), ("SIZE", end), ("CABLE", start), ("FROM", start), ("TO", start),
                                  ("ROUTED mm", end), ("CUT mm", end), ("ROUTE", start)],
-                    [[r["wire"], r["signal"], ("color", r["color"]), _size(r), r["cable"], r["from"], r["to"], fmt(r["length_mm"]), fmt(r["cut_mm"]), r["route"]]
+                    [[r["wire"], number.get(r["wire"], ""), r["signal"], ("color", r["color"]), _size(r), r["cable"], r["from"], r["to"], fmt(r["length_mm"]), fmt(r["cut_mm"]), r["route"]]
                      for r in d.cut_list() if r["wire"] in mine and r["wire"] not in self._inside()])
-        self._table("CABLES", [("CABLE", start), ("TYPE", start), ("SHIELD", start), ("TWISTED", start), ("CORES", start), ("CUT mm", end)],
-                    [[c["cable"], c["type"], "yes" if c["shield"] else "", "yes" if c["twisted"] else "", ", ".join(c["wires"]), fmt(c["cut_mm"])]
+        self._table("CABLES", [("CABLE", start), ("FIND", end), ("TYPE", start), ("SHIELD", start), ("TWISTED", start), ("CORES", start), ("CUT mm", end)],
+                    [[c["cable"], number.get(c["cable"], ""), c["type"], "yes" if c["shield"] else "", "yes" if c["twisted"] else "", ", ".join(c["wires"]), fmt(c["cut_mm"])]
                      for c in d.cut_cables() if c["wires"][0] in mine])
         ends = [e for e in ends if e["kind"] != "loose"]           # those have a table of their own
         if any(e["terminal"] or e["seal"] or e["strip_mm"] is not None for e in ends):
@@ -307,11 +310,14 @@ class _Drawing:
         some = lambda n, what: "+ %d %s of unknown length" % (n, what) if n else ""      # noqa: E731
         if not self.flow.number:
             self.flow.turn()
-        self._table("WIRE TO CUT", [("SIZE", end), ("COLOUR", start), ("WIRES", end), ("TOTAL mm", end), ("NOTE", start)],
-                    [[_size(t) or "?", ("color", t["color"]), str(t["wires"]), fmt(t["total_mm"]), "+ %d of unknown length" % t["unknown"] if t["unknown"] else ""]
-                     for t in d.cut_summary()])
-        self._table("COVERINGS", [("COVERING", start), ("ON RUNS", start), ("TOTAL mm", end), ("NOTE", start)],
-                    [[c["covering"], ", ".join(c["segments"]), fmt(c["total_mm"]), some(c["unknown"], "run" if c["unknown"] == 1 else "runs")] for c in d.coverings()])
+        reels, sleeves = d.cut_summary(), d.coverings()
+        order = lambda rows: [("MAKER", start), ("PART NO.", start)] if any(r["part"] for r in rows) else []      # noqa: E731
+        self._table("WIRE TO CUT", [("SIZE", end), ("COLOUR", start)] + order(reels) + [("WIRES", end), ("TOTAL mm", end), ("NOTE", start)],
+                    [[_size(t) or "?", ("color", t["color"])] + [t[h.split()[0].lower()] for h, _a in order(reels)]
+                     + [str(t["wires"]), fmt(t["total_mm"]), "+ %d of unknown length" % t["unknown"] if t["unknown"] else ""] for t in reels], keep=("PART NO.",))
+        self._table("COVERINGS", [("COVERING", start)] + order(sleeves) + [("ON RUNS", start), ("TOTAL mm", end), ("NOTE", start)],
+                    [[c["covering"]] + [c[h.split()[0].lower()] for h, _a in order(sleeves)]
+                     + [", ".join(c["segments"]), fmt(c["total_mm"]), some(c["unknown"], "run" if c["unknown"] == 1 else "runs")] for c in sleeves], keep=("PART NO.",))
         on: dict = {}                                              # the sheets each number in a circle is on
         for ref, numbers in self.find.items():
             at = where.get(("node", (d.splices.get(ref) or {}).get("at", ref))) or where.get(("segment", ref))

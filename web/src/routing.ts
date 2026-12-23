@@ -30,7 +30,7 @@ const unit = (a: Pos, b: Pos): Pos => {
   return [(b[0] - a[0]) / d, (b[1] - a[1]) / d]
 }
 const dot = (a: Pos, b: Pos) => a[0] * b[0] + a[1] * b[1]
-const inside = ([x, y]: Pos, [l, t, r, b]: Bounds) => x > l && x < r && y > t && y < b
+export const inside = ([x, y]: Pos, [l, t, r, b]: Bounds) => x > l && x < r && y > t && y < b
 const padded = ([l, t, r, b]: Bounds, margin: number): Bounds => [l - margin, t - margin, r + margin, b + margin]
 
 // For connectors almost touching, reserve room for both fans instead of extending each
@@ -46,7 +46,7 @@ export function port(rim: Pos, dir: Pos, reach: number, boxes: readonly Bounds[]
 }
 
 /** Does the straight line from `p` to `q` pass through the inside of `box`? */
-function crosses(p: Pos, q: Pos, [l, t, r, b]: Bounds): boolean {
+export function crosses(p: Pos, q: Pos, [l, t, r, b]: Bounds): boolean {
   let from = 0, to = 1
   for (const [at, d, lo, hi] of [[p[0], q[0] - p[0], l, r], [p[1], q[1] - p[1], t, b]]) {
     if (Math.abs(d) < 1e-9) { if (at <= lo || at >= hi) return false; continue }
@@ -142,7 +142,7 @@ const cubicAt = (c: Curve, t: number): Pos => {
 /** The shortest way from `start` to `end` that passes through none of the `boxes`: straight from
  *  one box's corner to the next, as a string pulled taut between the two would lie. Every point it
  *  turns at is a corner it is wrapped round. Null if an end is inside a box or shut in. */
-function around(start: Pos, end: Pos, boxes: readonly Bounds[]): Pos[] | null {
+export function around(start: Pos, end: Pos, boxes: readonly Bounds[]): Pos[] | null {
   const free = (p: Pos) => !boxes.some(box => inside(p, box))
   if (!free(start) || !free(end)) return null
   const nodes = [start, end, ...boxes.flatMap(([l, t, r, b]): Pos[] => [[l, t], [r, t], [r, b], [l, b]]).filter(free)]

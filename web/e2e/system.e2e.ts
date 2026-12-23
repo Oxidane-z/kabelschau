@@ -24,6 +24,8 @@ const wires = async (page: Page) => ((await stored(page))?.wires ?? []).map((w: 
 const systemView = (page: Page) => page.getByRole('group', { name: 'View' }).getByRole('button', { name: 'System' })
 const harnessView = (page: Page) => page.getByRole('group', { name: 'View' }).getByRole('button', { name: 'Harness' })
 const side = (page: Page) => page.getByRole('complementary', { name: 'System' })
+const zoom = (page: Page) => page.getByRole('group', { name: 'Zoom' }).getByRole('button')          // the view's own: the canvas's are gone with it
+const lifeSize = async (page: Page) => { await zoom(page).filter({ hasText: '%' }).click(); await expect(zoom(page).filter({ hasText: '%' })).toHaveText('100%') }
 const hot = (page: Page) => page.locator('g.wire.hot[data-wire]')
 const hotIds = async (page: Page) => (await hot(page).evaluateAll(gs => gs.map(g => g.getAttribute('data-wire')))).sort()
 const dock = (page: Page) => page.locator('section.bottom')
@@ -165,6 +167,7 @@ test('a box moved in the System view is kept on save and reload, and nothing els
   await systemView(page).click()
   const box = page.locator('g.sys-box[data-box="device:sensor"]')
   await expect(box).toBeVisible(ENGINE)
+  await lifeSize(page)
   const at = (await box.boundingBox())!
   await page.mouse.move(at.x + 40, at.y + 15)
   await page.mouse.down()
@@ -203,6 +206,7 @@ test('the move is one step to undo, and the boxes go back to where they were dra
   await systemView(page).click()
   const box = page.locator('g.sys-box[data-box="device:sensor"]')
   await expect(box).toHaveAttribute('transform', 'translate(340 40)', ENGINE)
+  await lifeSize(page)
   const at = (await box.boundingBox())!
   await page.mouse.move(at.x + 40, at.y + 15)
   await page.mouse.down()
@@ -233,7 +237,20 @@ test('MOVE-IIIa: each of its seven networks found in the harness, wire for wire'
   await systemView(page).click()
   const networks = side(page).getByRole('list', { name: 'Networks' }).getByRole('button')
   await expect(networks).toHaveCount(7, ENGINE)
+  await expect(page.locator('g.sys-net[data-network]')).toHaveCount(7)          // each closed: one box
+  await expect(page.locator('g.sys-box[data-box]')).toHaveCount(0)
+  for (let i = 0; i < 7; i++) {
+    await zoom(page).and(page.getByLabel('Show everything')).click()            // one that was opened is shown alone
+    await page.getByRole('button', { name: /^Open network / }).first().click()
+  }
   await expect(page.locator('g.sys-box[data-box]')).toHaveCount(99)
+  await zoom(page).and(page.getByLabel('Show everything')).click()
+  const room = (await page.locator('.system-svg').boundingBox())!, buttons = (await page.getByRole('group', { name: 'Zoom' }).boundingBox())!
+  for (const b of await page.locator('g.sys-box[data-box]').all()) {
+    const at = (await b.boundingBox())!
+    expect(at.x >= room.x && at.y >= room.y && at.x + at.width <= room.x + room.width && at.y + at.height <= buttons.y, 'every box is in the open').toBe(true)
+  }
+  expect((await stored(page)).system_view).toBeUndefined()                      // what is open is not in the design
   let total = 0
   for (let i = 0; i < 7; i++) {
     const label = await networks.nth(i).innerText()
@@ -251,7 +268,8 @@ test('the board pins K28 plugs into: their two wires, and nothing else of the 24
   await page.locator('input[type=file]').setInputFiles(moveWithABoard())
   await expect(page.getByLabel('Design name')).toHaveValue('MOVE-IIIa', ENGINE)
   await systemView(page).click()
-  await page.locator('g.sys-box[data-box="device:PLSB"]').click(ENGINE)
+  await page.getByRole('button', { name: 'Open network PL SB' }).click(ENGINE)
+  await page.locator('g.sys-box[data-box="device:PLSB"]').click()
   const pins = side(page).getByRole('table', { name: 'Pins of PLSB-J4' }).locator('tbody tr')
   await expect(pins).toHaveCount(6)
   await pins.nth(0).click()                                                    // pin 1, GND

@@ -1,28 +1,35 @@
-import { useMemo, useRef, useState } from 'react'
+import { type RefObject, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import type { View } from './Canvas'
 import { type Doc, type PinData, type PinPlace, type Pos, type Report, type Sel, PIN_DRIVES, PIN_ROLES, TYPE_HINTS, declarePin, pinData, readVolts, voltsText,
          wireCss } from './doc'
 import { type EngineShown, EngineTrouble } from './EngineTrouble'
 import { TypedInput } from './Field'
+import { Icon } from './Icons'
 import { terminalCell } from './loose'
 import type { Change } from './project'
-import { type Box, type Focus, type Pick, type SystemGraph, type SystemLink, type SystemNode, CHECK_WORDS, boxes, checkNotes, focusCount, manufacturing, pickInto,
-         placeBox, placeKey } from './system'
+import { type Box, type Focus, type Group, type Line, type Pick, type SystemGraph, type SystemLink, type SystemNode, CHECK_WORDS, checkNotes, closedAtFirst, fitted, focusCount,
+         layout, lineText, lines, manufacturing, pickInto, placeBox } from './system'
 
 // The System view: the boards and the harness connectors that mate none, as boxes, and a line for
 // each two of them some net joins. It draws the engine's connectivity graph (report.system) and keeps
 // nothing of it: moving a box changes only where the box is drawn (`system_view`). Picking a network,
 // a net, a connection, a board or a board pin picks its wires, which the Harness view lights and
 // Manufacturing lists the terminations and continuity tests of. Ctrl-click (or Shift-click) adds.
+// Several networks are drawn each in a frame, which closes to one box; with many boxes they start closed.
 // A pin picked in a board's (or a loose connector's) pin table can be declared for the electrical
 // rules: its role, voltages, domain, drive, pair, pull-up and logic levels. The engine checks the
 // design again on each change, and each net says whether the rules verified it, or what they still need.
 
 const count = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
 const ends = (l: SystemLink) => l.between.map(p => ('device' in p ? p.device : p.connector))
-const centre = (b: Box): Pos => [b.pos[0] + b.w / 2, b.pos[1] + b.h / 2]
 const HEAD = 50          // the first interface row of a board's box
+/** How each design's view was left, while the page is open: the networks the person opened or closed,
+ *  and what is shown: everything (''), one network, or (null) where they moved it to. */
+interface Left { choice: Record<string, boolean>; view: View; shows: string | null }
+const left = new Map<string, Left>()
 
-export function SystemView({ doc, report, engine, focus, setFocus, live, checkpoint, commit, harness, manufacture }: {
+export function SystemView({ id, keys, doc, report, engine, focus, setFocus, live, checkpoint, commit, harness, manufacture }: {
+  /** which open design it is */ id: string; /** takes the keys that zoom, and says whether one did */ keys: RefObject<((key: string) => boolean) | null>
   doc: Doc; report: Report | null; engine: EngineShown; focus: Focus | null; setFocus: (f: Focus | null) => void
   live: (d: Doc) => void; checkpoint: () => void; commit: (d: Change) => void
   /** go to the Harness view with the focus */ harness: () => void; /** open the focus's manufacturing rows */ manufacture: () => void
@@ -31,20 +38,27 @@ export function SystemView({ doc, report, engine, focus, setFocus, live, checkpo
   if (!g) return <div className="system-view">{engine.state === 'failed' || engine.error
     ? <EngineTrouble engine={engine} what="The System view cannot be shown" still="The harness can still be edited and saved in the Harness view." />
     : <p className="muted pad" role="status">Working out the system…</p>}</div>
-  return <Drawn doc={doc} g={g} focus={focus} setFocus={setFocus} live={live} checkpoint={checkpoint} commit={commit} harness={harness} manufacture={manufacture} />
+  return <Drawn id={id} keys={keys} doc={doc} g={g} focus={focus} setFocus={setFocus} live={live} checkpoint={checkpoint} commit={commit} harness={harness} manufacture={manufacture} />
 }
 
-function Drawn({ doc, g, focus, setFocus, live, checkpoint, commit, harness, manufacture }: {
+function Drawn({ id, keys, doc, g, focus, setFocus, live, checkpoint, commit, harness, manufacture }: {
+  id: string; keys: RefObject<((key: string) => boolean) | null>
   doc: Doc; g: SystemGraph; focus: Focus | null; setFocus: (f: Focus | null) => void
   live: (d: Doc) => void; checkpoint: () => void; commit: (d: Change) => void; harness: () => void; manufacture: () => void
 }) {
-  const all = useMemo(() => boxes(doc, g), [doc, g])
+  const [choice, setChoice] = useState(left.get(id)?.choice ?? {})
+  const shown = useMemo(() => layout(doc, g, new Set([...closedAtFirst(doc, g).filter(n => !choice[n]), ...Object.keys(choice).filter(n => !choice[n])])), [doc, g, choice])
+  const all = shown.boxes, links = useMemo(() => lines(g, shown), [g, shown])
+  const [view, setView] = useState<View>(left.get(id)?.view ?? { tx: 0, ty: 0, k: 1 })
+  const shows = useRef(left.has(id) ? left.get(id)!.shows : ''), svg = useRef<SVGSVGElement>(null)
+  const [size, setSize] = useState<Pos | null>(null)
   const byKey = useMemo(() => new Map(all.map(b => [b.key, b])), [all])
   const [picked, setPicked] = useState<string | null>(null)        // the box whose details are shown
   const [editing, setEditing] = useState<string | null>(null)      // the pin whose electrical data is shown
   const [half, setHalf] = useState<Record<string, [string, string] | undefined>>({})   // voltage ranges not complete yet, by pin
   const [filter, setFilter] = useState('')
-  const drag = useRef<{ key: string; start: Pos; from: Pos; moved: boolean } | null>(null)
+  /** what is dragged: a box, or with none the view */
+  const drag = useRef<{ key?: string; start: Pos; from: Pos; moved: boolean } | null>(null), panned = useRef(false)
   const order = useMemo(() => doc.wires.map(w => w.id), [doc.wires])
   const nodes = useMemo(() => new Map(g.nodes.map(n => [n.id, n])), [g])
 
@@ -67,26 +81,57 @@ function Drawn({ doc, g, focus, setFocus, live, checkpoint, commit, harness, man
   const on = (key: string) => !!focus?.keys.includes(key)
   const lit = useMemo(() => new Set([...focus?.wires ?? [], ...focus?.mates ?? []]), [focus])       // a wire's id and a mate's are never alike
 
-  const down = (e: React.PointerEvent, b: Box) => {
-    if (e.button !== 0) return
-    ;(e.currentTarget as Element).setPointerCapture?.(e.pointerId)
-    drag.current = { key: b.key, start: [e.clientX, e.clientY], from: b.pos, moved: false }
+  // It shows everything as the drawing or its room changes, until the person moves it.
+  useLayoutEffect(() => {
+    const measure = () => { const r = svg.current?.getBoundingClientRect(); if (r) setSize(s => (s && s[0] === r.width && s[1] === r.height ? s : [r.width, r.height])) }
+    const seen = new ResizeObserver(measure)
+    measure(); seen.observe(svg.current!)
+    return () => seen.disconnect()
+  }, [])
+  useLayoutEffect(() => { if (size && shows.current != null) setView(fitted(shown, size[0], size[1], shows.current)) }, [shown, size])
+  useEffect(() => { left.set(id, { choice, view, shows: shows.current }) })
+  const fit = (network = '') => { shows.current = network; if (size) setView(fitted(shown, size[0], size[1], network)) }
+  const zoom = (k: number, [x, y]: Pos = [size![0] / 2, size![1] / 2]) => {
+    const next = Math.min(3, Math.max(0.02, k))
+    shows.current = null
+    setView({ k: next, tx: x - ((x - view.tx) / view.k) * next, ty: y - ((y - view.ty) / view.k) * next })      // that point stays where it is
+  }
+  useEffect(() => {
+    keys.current = key => {
+      const act = ({ f: () => fit(), 'mod+0': () => zoom(1), 'mod+=': () => zoom(view.k * 1.25), 'mod++': () => zoom(view.k * 1.25), 'mod+-': () => zoom(view.k / 1.25) } as Record<string, () => void>)[key]
+      act?.()
+      return !!act
+    }
+    return () => { keys.current = null }
+  })
+  const setOpen = (network: string, open: boolean) => { shows.current = open ? network : ''; setChoice(c => ({ ...c, [network]: open })) }
+
+  const down = (e: React.PointerEvent) => {
+    if (e.button > 1) return                                         // the middle button moves the view from anywhere
+    const at = e.button === 0 ? (e.target as Element).closest('[data-box]') : null, b = byKey.get(at?.getAttribute('data-box') ?? '')
+    if (b) at!.setPointerCapture?.(e.pointerId)
+    drag.current = { key: b?.key, start: [e.clientX, e.clientY], from: b ? b.pos : [view.tx, view.ty], moved: false }
   }
   const moveTo = (e: React.PointerEvent) => {
     const d = drag.current
     if (!d) return
     const dx = e.clientX - d.start[0], dy = e.clientY - d.start[1]
     if (!d.moved && Math.hypot(dx, dy) < 4) return
-    if (!d.moved) { d.moved = true; checkpoint() }                   // the whole drag is one step to undo
-    live(placeBox(doc, all, d.key, [d.from[0] + dx, d.from[1] + dy]))
+    if (!d.moved) {
+      d.moved = true; shows.current = null
+      if (d.key) checkpoint()                                        // the whole drag is one step to undo
+      else svg.current!.setPointerCapture?.(e.pointerId)
+    }
+    if (d.key) live(placeBox(doc, all, d.key, [d.from[0] + dx / view.k, d.from[1] + dy / view.k]))
+    else setView({ ...view, tx: d.from[0] + dx, ty: d.from[1] + dy })
   }
   const up = (e: React.PointerEvent) => {
     const d = drag.current
     drag.current = null
-    if (d && !d.moved) { setPicked(d.key); pick(d.key, e) }
+    panned.current = !!d?.moved
+    if (d?.key && !d.moved) { setPicked(d.key); pick(d.key, e) }
   }
 
-  const width = Math.max(600, ...all.map(b => b.pos[0] + b.w + 40)), height = Math.max(400, ...all.map(b => b.pos[1] + b.h + 40))
   const box = picked ? byKey.get(picked) : undefined
   const device = box?.kind === 'device' ? g.devices.find(d => d.id === box.id) : undefined
   const shownNets = g.nets.filter(n => !filter || n.name.toLowerCase().includes(filter.toLowerCase()) || n.devices.some(d => d.includes(filter)))
@@ -107,28 +152,54 @@ function Drawn({ doc, g, focus, setFocus, live, checkpoint, commit, harness, man
   const editor = (inside: (n: SystemNode) => boolean) => edited && inside(edited) &&
     <PinEditor key={edited.id} doc={doc} node={edited} name={pinName(edited)} check={check(edited)} commit={commit}
                half={half[edited.id]} setHalf={range => setHalf(all => ({ ...all, [edited.id]: range }))} />
-  const boxHot = (b: Box) => g.nodes.some(n => (b.kind === 'device' ? n.device === b.id : n.connector === b.id) && [...n.wires, ...n.mates ?? []].some(w => lit.has(w)))
+  const isLit = (l: { wires: string[]; mates?: string[] }) => [...l.wires, ...l.mates ?? []].some(w => lit.has(w))
+  const boxHot = (b: Box) => g.nodes.some(n => (b.kind === 'device' ? n.device === b.id : n.connector === b.id) && isLit(n))
+
+  /** What a click, Enter or the space bar does to something drawn. */
+  const button = (run: (e: React.MouseEvent | React.KeyboardEvent) => void) => ({ role: 'button', tabIndex: 0, onClick: run,
+    onKeyDown: (e: React.KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); run(e) } } })
+  const pickLine = (l: Line, e: React.MouseEvent) => {
+    const add = e.ctrlKey || e.metaKey || e.shiftKey
+    setFocus(l.links.reduce((f, x, i) => pickInto(f, itemOf(`link:${x.id}`), add || i > 0, items, order), focus))
+  }
+  const network = (x: Group) => {
+    const n = g.networks.find(n => n.name === x.name), key = `network:${x.name}`
+    return <g key={x.name} className={`sys-net${x.open ? ' open' : ''}${on(key) ? ' selected' : ''}${!x.open && n && isLit({ wires: n.wires, mates: itemOf(key).mates }) ? ' hot' : ''}`}
+              data-network={x.name} transform={`translate(${x.pos[0]} ${x.pos[1]})`} onDoubleClick={() => { if (!x.open) setOpen(x.name, true) }}>
+      {x.open && <rect width={x.w} height={x.h} rx={10} />}
+      <g className="sys-net-name" {...button(e => n && pick(key, e))} aria-label={`Network ${x.name}`}>
+        {x.open ? <rect className="hit" width={Math.min(x.w, x.name.length * 8 + 60)} height={28} /> : <rect width={x.w} height={x.h} rx={10} />}
+        <text className="sys-title" x={36} y={x.open ? 21 : 24}>{x.name}</text>
+        {!x.open && n && <text className="sys-sub" x={36} y={42}>{count(n.connectors.length, 'connector')} · {count(n.wires.length, 'wire')}</text>}
+      </g>
+      <g className="sys-net-fold" {...button(() => setOpen(x.name, !x.open))} aria-expanded={x.open} aria-label={`${x.open ? 'Close' : 'Open'} network ${x.name}`}>
+        <rect className="hit" x={6} y={x.open ? 4 : 7} width={26} height={26} />
+        <path d={x.open ? 'M13 14l6 6 6-6' : 'M16 14l6 6-6 6'} />
+      </g>
+    </g>
+  }
 
   return <div className="system-view">
-    <div className="system-sheet" onPointerMove={moveTo} onPointerUp={up} onClick={e => { if (e.target === e.currentTarget) setPicked(null) }}>
-      <svg width={width} height={height} className="system-svg" aria-label="Boards and connectors of the system"
+    <div className="system-sheet">
+      <svg ref={svg} className="system-svg" aria-label="Boards and connectors of the system" onPointerDown={down} onPointerMove={moveTo} onPointerUp={up} onPointerCancel={() => { drag.current = null }}
+           onWheel={e => { const r = svg.current!.getBoundingClientRect(); zoom(view.k * (e.deltaY < 0 ? 1.1 : 1 / 1.1), [e.clientX - r.left, e.clientY - r.top]) }}
+           onClickCapture={e => { if (panned.current) { panned.current = false; e.stopPropagation() } }}      // a drag that ends on something does not pick it
            onClick={e => { if (e.target === e.currentTarget) setPicked(null) }}>
-        <g className="sys-links">{g.links.map(l => {
-          const [a, b] = l.between.map(p => byKey.get(placeKey(p)))
-          if (!a || !b) return null
-          const [p, q] = [centre(a), centre(b)], mid: Pos = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]
-          const hot = [...l.wires, ...l.mates ?? []].some(w => lit.has(w))
-          return <g key={l.id} className={`sys-link${hot ? ' hot' : ''}${on(`link:${l.id}`) ? ' selected' : ''}`} data-link={l.id}
-                    onClick={e => pick(`link:${l.id}`, e)}>
-            <line className="hit" x1={p[0]} y1={p[1]} x2={q[0]} y2={q[1]} />
-            <line x1={p[0]} y1={p[1]} x2={q[0]} y2={q[1]} />
-            <text x={mid[0]} y={mid[1] - 6} textAnchor="middle">{l.wires.length || !l.mates?.length ? count(l.wires.length, 'wire') : 'mated'}</text>
+        <g transform={`translate(${view.tx} ${view.ty}) scale(${view.k})`}>
+        {shown.groups.filter(x => x.open).map(network)}
+        <g className="sys-links">{links.map(l => {
+          const d = `M${l.path.map(p => p.join(' ')).join(' L')}`
+          return <g key={l.id} className={`sys-link${isLit(l) ? ' hot' : ''}${l.links.every(x => on(`link:${x.id}`)) ? ' selected' : ''}`} data-link={l.id} onClick={e => pickLine(l, e)}>
+            <path className="hit" d={d} />
+            <path d={d} />
+            <text x={l.label[0]} y={l.label[1]} textAnchor="middle">{lineText(l)}</text>
           </g>
         })}</g>
-        {all.map(b => {
+        {shown.groups.filter(x => !x.open).map(network)}
+        {all.filter(b => !b.hidden).map(b => {
           const d = b.kind === 'device' ? g.devices.find(x => x.id === b.id) : undefined
           return <g key={b.key} className={`sys-box ${b.kind}${boxHot(b) ? ' hot' : ''}${picked === b.key ? ' selected' : ''}`} data-box={b.key}
-                    transform={`translate(${b.pos[0]} ${b.pos[1]})`} onPointerDown={e => down(e, b)} onMouseDown={e => e.preventDefault()}
+                    transform={`translate(${b.pos[0]} ${b.pos[1]})`} onMouseDown={e => e.preventDefault()}
                     role="button" tabIndex={0} aria-label={d ? `Board ${d.id}` : `Connector ${b.id}`}
                     onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setPicked(b.key); pick(b.key, e) } }}>
             <rect width={b.w} height={b.h} rx={8} />
@@ -142,7 +213,17 @@ function Drawn({ doc, g, focus, setFocus, live, checkpoint, commit, harness, man
             </>}
           </g>
         })}
+        </g>
       </svg>
+      <div className="status">
+        <span className="hintline">Scroll to zoom · drag a box to place it, or empty space to move the view</span>
+        <div className="zoom" role="group" aria-label="Zoom">
+          <button className="ghost icon-only" onClick={() => zoom(view.k / 1.25)} title="Zoom out (Ctrl −)" aria-label="Zoom out"><Icon name="minus" size={16} /></button>
+          <button className="ghost pct" onClick={() => zoom(1)} title="Zoom to 100 % (Ctrl 0)">{Math.round(view.k * 100)}%</button>
+          <button className="ghost icon-only" onClick={() => zoom(view.k * 1.25)} title="Zoom in (Ctrl +)" aria-label="Zoom in"><Icon name="plus" size={16} /></button>
+          <button className="ghost icon-only" onClick={() => fit()} title="Show everything (F)" aria-label="Show everything"><Icon name="fit" size={16} /></button>
+        </div>
+      </div>
     </div>
     <aside className="system-list" aria-label="System">
       {focus ? <div className="sys-focus">

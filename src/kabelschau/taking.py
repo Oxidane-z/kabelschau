@@ -295,7 +295,7 @@ def take(doc: dict, spec: dict, boards=(), styles=(), data=None) -> dict:
         rows = [(r, "", 0) for r in before if connections.is_made(r) or str(r.get("id") or "") not in remove]
         if data is not None:
             read = connections.read(data, spec.get("delimiter") or "", spec.get("heading"), spec.get("columns"))
-            out["list"] = {k: read[k] for k in ("encoding", "delimiter", "heading", "columns")}
+            out["list"] = {k: read[k] for k in ("encoding", "delimiter", "heading", "columns", "top")}
             issues += read["issues"]
             if any(i["level"] == "error" for i in read["issues"]):
                 return out

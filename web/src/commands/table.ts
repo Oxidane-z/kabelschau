@@ -3,6 +3,7 @@ import { buying } from './buying'
 import { cable } from './cable'
 import { calculation } from './calculation'
 import { coaxial } from './coax'
+import { connections } from './connections'
 import { connector } from './connector'
 import { design } from './design'
 import { file } from './file'
@@ -46,6 +47,7 @@ export const TABLE = {
   ...calculation,
   ...buying,
   ...board,
+  ...connections,
   ...project,
   ...file,
   ...review,

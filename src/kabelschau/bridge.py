@@ -145,7 +145,8 @@ TYPES = {
     "Lines": _record({
         "list": _or_null(_record({
             "encoding": TEXT, "delimiter": TEXT, "heading": _said(WHOLE, "the line of the heading, 0 for none"),
-            "columns": _list(_record({"heading": TEXT, "role": _said(TEXT, "what it holds, \"\" for a column that is not read"), "unit": TEXT}))}),
+            "columns": _list(_record({"heading": TEXT, "role": _said(TEXT, "what it holds, \"\" for a column that is not read"), "unit": TEXT})),
+            "top": _list(_record({"line": WHOLE, "cells": _IDS}), "its first rows")}),
             "how the list was read, null where none was given"),
         "boards": _list(_record({
             "name": _said(TEXT, "as the list has it"), "device": _said(TEXT, "the board of the design it is"),

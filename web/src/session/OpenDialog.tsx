@@ -2,6 +2,7 @@ import { type ReactNode, useLayoutEffect } from 'react'
 import { AddBoard } from '../AddBoard'
 import { Assembly } from '../Assembly'
 import { BoardHarness } from '../BoardHarness'
+import { ConnectionList } from '../ConnectionList'
 import type { useEngine } from '../engine'
 import { ImportPinTable } from '../ImportPinTable'
 import { ImportReport, WirevizCopy } from '../ImportReport'
@@ -73,6 +74,7 @@ function opened({ state: { dialog, open, close: shut }, busy, say, run, store, e
       add={doc.connectors.length && !viewing ? boards => open({ kind: 'add-board', boards }) : undefined} />
     case 'add-board': return <AddBoard {...asks} boards={dialog.boards} library={library.housings} added={added} />
     case 'pin-table': return <ImportPinTable {...asks} connector={dialog.connector} />
+    case 'connections': return <ConnectionList doc={doc} run={run} say={say} close={close} />
     case 'update-boards': return <UpdateFromBoards {...asks} boards={dialog.boards} library={library.housings} />
     case 'plan-boards': return <BoardHarness {...asks} boards={dialog.boards} library={library.housings} created={opening.opened} />
     case 'wireviz-copy': return <WirevizCopy key={dialog.copy.text ?? 'mixed'} result={dialog.copy} name={doc.name} close={close} choose={gauges => void saving.wireviz(gauges)}

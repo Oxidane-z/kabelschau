@@ -58,6 +58,7 @@ _TWO_KINDS.update(dict.fromkeys(("pair", "pairs", "paar", "paare"), "loose or tw
 _LENGTHS = {"mm": 1, "cm": 10, "m": 1000}
 _UNITS = ("awg", "mm2", "qmm", *_LENGTHS)
 MAX_LENGTH_MM, MAX_OD_MM = 1_000_000, 100
+TOP = 10                    # so many rows are shown of a list
 
 
 # ---- headings ----------------------------------------------------------------------------------------------
@@ -218,7 +219,7 @@ def reasons(row: dict) -> list:
             out.append("the %s %s is not above 0" % (what, row[field]))
     if row.get("pins") not in (None, ""):
         out.append(pairs(str(row["pins"]))[1])
-    return [x[0].upper() + x[1:] for x in dict.fromkeys(out) if x]
+    return [x[0].upper() + x[1:] + "." for x in dict.fromkeys(out) if x]
 
 
 # ---- the list as read ---------------------------------------------------------------------------------------
@@ -249,14 +250,15 @@ def _row(said: dict, units: dict) -> dict:
 
 
 def read(data, delimiter: str = "", heading: int | None = None, columns: dict | None = None) -> dict:
-    """A list as ``{encoding, delimiter, heading, columns, rows, issues}``. ``rows`` are ``{line, row}``: the line of the
+    """A list as ``{encoding, delimiter, heading, columns, top, rows, issues}``. ``top`` are the first rows of the file, as
+    ``{line, cells}``, for a person who has to say which column is which. ``rows`` are ``{line, row}``: the line of the
     file, and the row as a design keeps it, with ``unread`` for what a cell said that could not be taken (:func:`reasons`
     says why). ``columns`` are ``{heading, role, unit}``, "" for one that is not read. What is found out may be given:
     ``delimiter``, the line of the ``heading``, and which column has what (``{"id": 0, "from_board": 1}``)."""
     table = read_table(data, _roles, _unit, _sure, "a list of connections", delimiter, heading)
     heads, issues = table["columns"], table["issues"]
     out = {k: table[k] for k in ("encoding", "delimiter", "heading")}
-    out.update(columns=heads, rows=[], issues=issues)
+    out.update(columns=heads, top=table["rows"][:TOP], rows=[], issues=issues)
     if columns is not None and heads:
         good = isinstance(columns, dict) and all(r in ROLES and isinstance(i, int) and not isinstance(i, bool) and 0 <= i < len(heads)
                                                  for r, i in columns.items()) and len(set(columns.values())) == len(columns)
@@ -270,9 +272,9 @@ def read(data, delimiter: str = "", heading: int | None = None, columns: dict | 
         return out
     at = {h["role"]: i for i, h in enumerate(heads) if h["role"]}
     lacks = ["the id"] * ("id" not in at) + ["where a cable %s" % _WAY[end] for end in ("from", "to") if not {end, end + "_board"} & set(at)]
-    if not table["heading"] or lacks:
+    if lacks:
         issues.append(issue("no-columns", "%s The list needs id, from board, from connector, to board and to connector, each with its heading." % (
-            "No column says %s." % " or ".join(lacks) if table["heading"] else "No row has the headings.")))
+            "No column says %s." % " or ".join(lacks) if table["heading"] or columns else "No row has the headings.")))
         return out
     said = [_role(h["heading"]) for h in heads]
     for h, r in zip(heads, said):
@@ -282,7 +284,7 @@ def read(data, delimiter: str = "", heading: int | None = None, columns: dict | 
     if above:
         issues.append(issue("above-heading", "Above the headings, and not read: line %s." % ", ".join(above), "warning"))
     units, width = {h["role"]: h["unit"] for h in heads if h["role"]}, len(heads)
-    head = next(len(r["cells"]) for r in table["rows"] if r["line"] == table["heading"])
+    head = next((len(r["cells"]) for r in table["rows"] if r["line"] == table["heading"]), width)
     for r in table["rows"]:
         if r["line"] <= table["heading"]:
             continue

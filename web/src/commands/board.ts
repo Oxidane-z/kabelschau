@@ -20,13 +20,14 @@ import type { Command, Context, Engine, Refusal, Schema } from './types'
 type Part = Board['parts'][number]
 interface Housing { style: string; model: string; maker: string; part: string; basis: string[] }
 interface Plan { boards: Board[]; issues: EngineIssue[]; parts: { count: number; housings: Housing[] }[][] }
-type Given = Content & { board?: object }
+export type BoardGiven = Content & { board?: object }
+type Given = BoardGiven
 interface End { board: number; ref: string; housing?: string }
 interface Wanted { from: string; to: string; color?: string; awg?: number; net?: string; other?: string; basis?: string }
 
 const object = (description: string, properties: Record<string, Schema>, required: string[]): Schema => ({ type: 'object', additionalProperties: false, description, properties, required })
 
-const BOARDS: Schema = { type: 'array', minItems: 1, description: 'the boards, one file each. A KiCad board and the netlist of the same board are put together into one. Where another argument names a board, it is by its place in the list that board.list answers, from 0',
+export const BOARDS: Schema = { type: 'array', minItems: 1, description: 'the boards, one file each. A KiCad board and the netlist of the same board are put together into one. Where another argument names a board, it is by its place in the list that board.list answers, from 0',
   items: object('one board: its file, as one of text and base64, or what file.read answered for it in "board"', { ...CONTENT, board: { type: 'object', description: 'a board as file.read answers it, in place of the file' } }, []) }
 const BOARD: Schema = { type: 'integer', minimum: 0, description: 'which board, by its place in what board.list answers, from 0' }
 const REF: Schema = { type: 'string', description: 'the reference of the connector on that board, as J1' }
@@ -45,7 +46,7 @@ const wires = (from: string, to: string): Schema => ({ type: 'array', minItems: 
     ...Object.fromEntries(['net', 'other', 'basis'].map(k => [k, { type: 'string', description: 'as board.propose answers it. It may be left in, and is not read' }])) }, ['from', 'to']) })
 
 /** The models a housing is looked for in: the design's keeper's own first, then the built-in ones, without pictures. */
-const library = (ctx: Context): Style[] => {
+export const library = (ctx: Context): Style[] => {
   const own = (ctx.library ?? []).map(({ image: _i, pin_at: _p, ...s }) => s as Style)
   return [...own, ...BUILTIN.filter(b => !own.some(s => s.id === b.id)).map(({ url: _u, iso: _s, ...s }) => s as Style)]
 }
@@ -55,7 +56,7 @@ async function full(ctx: Context, id: string): Promise<Style | undefined> {
   return ctx.library?.find(s => s.id === id) ?? (b ? fromBuiltin(b) : undefined)
 }
 
-async function boardsOf(engine: Engine, given: Given[]): Promise<Board[] | Refusal> {
+export async function boardsOf(engine: Engine, given: Given[]): Promise<Board[] | Refusal> {
   const out: Board[] = []
   for (const [i, { board, ...content }] of given.entries()) {
     if (board) {

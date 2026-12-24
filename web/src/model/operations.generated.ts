@@ -92,7 +92,7 @@ export type PinTablePlan = {
 }
 /** What a list of connections says of a design, and the design with it. Nothing is made of it yet. */
 export type Lines = {
-  /** how the list was read, null where none was given */ list: { encoding: string; delimiter: string; /** the line of the heading, 0 for none */ heading: number; columns: { heading: string; /** what it holds, "" for a column that is not read */ role: string; unit: string }[] } | null
+  /** how the list was read, null where none was given */ list: { encoding: string; delimiter: string; /** the line of the heading, 0 for none */ heading: number; columns: { heading: string; /** what it holds, "" for a column that is not read */ role: string; unit: string }[]; /** its first rows */ top: { line: number; cells: string[] }[] } | null
   /** the boards the list names */ boards: ({ /** as the list has it */ name: string; /** the board of the design it is */ device: string; /** the file that board was read from, "" for none */ file: string; /** a file given that has the same name, "" for none */ proposed: string; state: 'new' | 'known' | 'added' | 'differs' | 'no-file'; /** how many of its connectors the design has then */ connectors: number; message: string })[]
   /** wire sizes whose diameter over the insulation is asked for, or given for all of them */ sizes: ({ size: string; od_mm: number | null })[]; lines: Line[]
   /** ids of lines the list no longer has */ gone: string[]; format: string | null; /** the design made, a new one; null where it was refused */ document: Doc | null

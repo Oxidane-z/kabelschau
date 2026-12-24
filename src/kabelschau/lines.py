@@ -106,6 +106,7 @@ class _Line:
 
     def __init__(self, design, held, row: dict, library: _Library):
         self.d, self.held, self.row, self.library = design, held, row, library
+        self.unread = row["unread"] if isinstance(row.get("unread"), dict) else {}
         self.reasons: list = []
         self.wires, self.left, self.notes = [], {"from": [], "to": []}, []
         self.ends = {end: self._end(end) for end in ENDS}
@@ -251,7 +252,7 @@ class _Line:
         kind = self.row.get("kind") or ""
         if kind == "twisted" and self.ends["from"]["_itf"] and self.ends["to"]["_itf"] and len(self.wires) == 1:
             self.say("kind-differs", "The list says twisted, and only one wire goes between %s and %s." % (self.name("from"), self.name("to")))
-        if not self.library.there or kind == "finished":
+        if not self.library.there or kind == "finished" or "kind" in self.unread:
             return
         for end in ENDS:
             found = [self.library.known[h["style"]] for h in self.ends[end]["housings"]]
@@ -276,6 +277,8 @@ class _Line:
             return
         area, od, what = wire_area(row), insulation(self.held, row), size(row)
         if not what:
+            if "gauge" in self.unread:                      # reasons() of the row says so
+                return
             self.say("no-terminal", "The size of the wires is not given, so no terminal can be said to take them.", missing="gauge")
             return
         for end, style in ends:
@@ -297,7 +300,7 @@ class _Line:
         self.reasons.sort(key=lambda r: order[r["code"]])
         lacks = [k for k, has in (("kind", row.get("kind")), ("length", row.get("length_mm")),
                                   ("gauge", size(row) or row.get("kind") in ("coax", "finished")),
-                                  ("type", row.get("type") or row.get("kind") not in ("coax", "finished"))) if not has]
+                                  ("type", row.get("type") or row.get("kind") not in ("coax", "finished"))) if not has and k not in self.unread]
         return {"id": str(row.get("id") or ""), "from": str(row.get("from") or ""), "to": str(row.get("to") or ""), "kind": str(row.get("kind") or ""),
                 "state": WAITS if self.reasons else CERTAIN if self.library.there else OPEN, "reasons": self.reasons,
                 "ends": {end: {k: v for k, v in it.items() if k[0] != "_"} for end, it in self.ends.items()},

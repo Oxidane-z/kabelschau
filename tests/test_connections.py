@@ -195,7 +195,7 @@ def test_a_gauge_without_a_unit_waits_and_says_so_with_and_without_the_file():
 
 def test_the_unit_of_the_heading_is_kept_with_a_cell_that_is_not_taken():
     row = read("Cable,From,To,Length (m)\nK1,a.J1,b.J1,1.200\n")["rows"][0]["row"]
-    assert row["unread"] == {"length": "1.200 m"} and reasons(row) == ["The length 1.200 m could be 1.2 or 1200 m"]
+    assert row["unread"] == {"length": "1.200 m"} and reasons(row) == ["The length 1.200 m could be 1.2 or 1200 m."]
 
 
 def test_an_id_twice_and_a_row_without_one_are_lines_that_wait():
@@ -217,6 +217,12 @@ def test_what_the_list_leaves_out_is_named_and_not_filled_in():
         assert any(say in r["message"] for r in got["reasons"] if r["code"] == "bad-line"), row
 
 
+def test_a_cell_that_cannot_be_used_is_not_said_to_be_empty():
+    line = one("K1;fc;J1;sensor-A;J1;cable;28 mm;1.200 m;0.95;;;")
+    assert codes(line) == ["bad-line"] * 3 and line["not_given"] == []                 # and not that a size, or a kind, is missing
+    assert all(r["message"].endswith((".", "?")) for r in line["reasons"]), line["reasons"]
+
+
 def test_a_table_that_is_no_list_is_refused_and_nothing_is_taken():
     for text, code in (("Item,Price\nBolt,3\n", "no-columns"), ("ID,From board,From connector\nK1,a,J1\n", "no-columns"), ("", "empty-file"), (HEAD, "empty-file")):
         got = taken(text, ties={})
@@ -231,6 +237,19 @@ def test_which_column_has_what_can_be_said():
     assert got["issues"] == [] and got["rows"][0]["row"] == {"id": "K1", "from": "fc.J1", "to": "b.J1"}
     for wrong in ({"id": 9}, {"id": 0, "from": 0}, {"nothing": 0}, {"id": True}):
         assert read(text, heading=1, columns=wrong)["issues"][-1]["code"] == "bad-choice"
+
+
+def test_cells_without_headings_are_read_as_they_are_said_to_be():
+    pasted = "K01\tfc\tJ1\tsensor-A\tJ1\t28 AWG\n\nK02\tfc\tJ2\tsensor-B\tJ1\t28\n"
+    columns = {"id": 0, "from_board": 1, "from_connector": 2, "to_board": 3, "to_connector": 4, "gauge": 5}
+    got = read(pasted)
+    assert [i["code"] for i in got["issues"]] == ["no-columns"] and got["rows"] == [] and got["heading"] == 0
+    assert got["top"] == [{"line": 1, "cells": ["K01", "fc", "J1", "sensor-A", "J1", "28 AWG"]}, {"line": 3, "cells": ["K02", "fc", "J2", "sensor-B", "J1", "28"]}]
+    got = read(pasted, columns=columns)
+    assert got["issues"] == [] and [r["line"] for r in got["rows"]] == [1, 3]
+    assert got["rows"][0]["row"] == {"id": "K01", "from": "fc.J1", "to": "sensor-A.J1", "awg": 28}
+    assert got["rows"][1]["row"]["unread"] == {"gauge": "28"}                                               # no heading, no unit
+    assert read(pasted, columns={"id": 0, "from_board": 1})["issues"][0]["code"] == "no-columns"               # control: still not enough
 
 
 def test_a_row_with_more_cells_than_headings_is_not_taken_apart():

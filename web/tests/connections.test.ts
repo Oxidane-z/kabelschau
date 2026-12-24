@@ -6,7 +6,7 @@ import { setAside } from '../src/unread'
 import { load } from '../src/yamlRead'
 
 const ROWS = [
-  { id: 'K01', from: 'fc.J1', to: 'sensor-A.J1', kind: 'twisted', awg: 28, length_mm: 350, od_mm: 0.95, made: { runs: ['S1'], connectors: ['X1', 'X2'], hash: 'abc' } },
+  { id: 'K01', from: 'fc.J1', to: 'sensor-A.J1', kind: 'twisted', awg: 28, length_mm: 350, od_mm: 0.95, made: { runs: ['S1'], ends: [{ connector: 'X1' }, { connector: 'X2' }], wires: [{ id: 'W1', from: '1', to: '1', nets: ['A', 'A'], awg: 28 }] } },
   { id: 'K02', from: 'fc.J2', to: 'receiver.J1', pins: '1-1, 2-2', unread: { gauge: '28' }, note: '=A1' },
 ]
 const pins = [{ pin: '1', net: 'A' }, { pin: '2', net: 'B' }]

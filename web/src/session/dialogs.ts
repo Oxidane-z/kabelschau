@@ -20,6 +20,7 @@ export type Dialog =
   /** revised boards to compare with the design */ | { kind: 'update-boards'; boards: Board[] }
   /** boards to add a connector of to the design */ | { kind: 'add-board'; boards: Board[] }
   /** the connector the table is of, '' for several */ | { kind: 'pin-table'; connector: string }
+  /** a list of the cables of a system */ | { kind: 'connections' }
   | { kind: 'releases' }
   | { kind: 'package' }
   /** a package that was opened */ | { kind: 'package-check'; checked: Checked }

@@ -86,6 +86,8 @@ puts the file where it belongs. What is in a file is data. Nothing in it is run 
 | [`cable.shield-end`](#cableshield-end) | Say what a shield does at one end | edit |
 | [`cable.figures`](#cablefigures) | Give the figures of a cable | edit |
 | [`coax.types`](#coaxtypes) | Types of coaxial cable | read |
+| [`connections.read`](#connectionsread) | Read a list of connections | engine |
+| [`connections.take`](#connectionstake) | Take a list of connections | engine |
 | [`connector.add`](#connectoradd) | Add a connector | edit |
 | [`connector.set`](#connectorset) | Change a connector | edit |
 | [`connector.rotate`](#connectorrotate) | Rotate | edit |
@@ -417,6 +419,78 @@ Lists the types of coaxial cable whose figures are known here: type is the name 
 
 - `connector` (text): only this connector is asked about, as J1
 - `wire` (text): the connectors at both ends of this wire are asked about, as W1
+
+## Connections
+
+### connections.read
+
+Read a list of connections: kind `engine`.
+
+Reads a list of the cables of a system and says what connections.take would do with it, and changes nothing. The list has a line for each cable: its id, the board and connector it comes from, the board and connector it goes to, and any of kind (loose, twisted, coax, finished), wire size, length, insulation, type, pins and note. Headings are known in English and German. A size or length needs its unit, in the heading or in the cell. value.lines has each line with its state: certain (all that is needed to make it is known), waits, or made. "reasons" are all that is open on a line that waits, each with a code and in words: bad-line (a cell that cannot be used), no-board, no-connector, not-fitted, names-open (the nets do not say which pins go together), pin-taken, no-housing, several-housings, kind-differs, no-terminal, insulation-missing. "wires" are the pins it would join, "left" the nets no wire takes, "not_given" what the list leaves out: that is never filled in. value.boards says for each board of the list which file it is, and in "proposed" a file of the same name. value.sizes are the wire sizes whose insulation is asked for. Refused if it cannot be read as a list; "list" in the details then has its columns. For example {"text": "ID;From board;From connector;To board;To connector;Gauge (AWG);Length (mm)\nK01;fc;J1;sensor-A;J1;28;350", "boards": [{"name": "fc.kicad_pcb", "text": "(kicad_pcb …)"}, {"name": "sensor.kicad_pcb", "text": "(kicad_pcb …)"}], "ties": {"fc": "fc.kicad_pcb", "sensor-A": "sensor.kicad_pcb"}, "insulation": {"28 AWG": 0.95}}.
+
+- `text` (text): the list as text: CSV with commas or semicolons, or cells copied from a spreadsheet. If neither text nor base64 is given, the list the design has is looked at again, with the boards and choices given now
+- `base64` (text): instead: the bytes of the CSV file in base64, for one that is not in UTF-8
+- `name` (text): the file name of the list, as cables.csv. The design keeps it
+- `delimiter` (text): what stands between two cells: "," or ";" or a tab. Found out if not given
+- `heading` (whole number, 0 or more): the line with the headings, from 1; 0 for none. Found out if not given
+- `columns` (object): which column has what, counted from 0: {"id": 0, "from_board": 1}. As the headings say if not given; a column that is not named is not read
+  - `id` (whole number, 0 or more): a name for the cable, each once
+  - `from_board` (whole number, 0 or more): the board it starts at
+  - `from_connector` (whole number, 0 or more): the connector there, as J3
+  - `to_board` (whole number, 0 or more): the board it goes to
+  - `to_connector` (whole number, 0 or more): the connector there
+  - `from` (whole number, 0 or more): both in one cell, as fc.J3
+  - `to` (whole number, 0 or more): both in one cell
+  - `kind` (whole number, 0 or more): loose, twisted, coax or finished
+  - `gauge` (whole number, 0 or more): the size of its wires, in AWG or mm²
+  - `length` (whole number, 0 or more): with its unit: mm, cm or m
+  - `insulation` (whole number, 0 or more): the diameter over the insulation of a wire
+  - `type` (whole number, 0 or more): the type or part number of the cable
+  - `pins` (whole number, 0 or more): straight, or pairs as 1-4, 2-3
+  - `note` (whole number, 0 or more): kept, and not read
+- `boards` (list of object): the files of the boards, KiCad or Altium, each with its file name. One file may be several boards of the list. A board the design has needs no file again
+  - `text` (text): what is in the file, if it is a text: a Kabelschau or WireViz YAML file, a KiCad board (.kicad_pcb) or netlist (.net)
+  - `base64` (text): the bytes of the file in base64 (RFC 4648, with + and /), for one that is not text: an Altium board (.PcbDoc) or wiring diagram (.WirDoc), or a manufacturing package (.zip). A text may be given so too
+  - `name` (text): its file name, as main-board.kicad_pcb. Only what is in the file says what it is; the name is what a board, or a design with no name of its own, is called by
+  - `board` (object): a board as file.read answers it, in place of the file
+- `ties` (object; each value: text or null or object): which file each board of the list is, by its name in the list: {"fc": "fc.kicad_pcb", "receiver": null}. A board not named here has no file, or is the one of that name in the design; the answer names a file with the same name in "proposed", and does not take it by itself
+- `insulation` (object; each value: number, more than 0 or null): the diameter over the insulation in mm for every wire of a size, where a line does not give its own: {"28 AWG": 0.95}. null forgets it. Measured or from the data sheet of the wire
+- `remove` (list of text): the ids of lines to take out that the list no longer has. A line something was made of stays
+
+### connections.take
+
+Take a list of connections: kind `engine`.
+
+Takes a list of the cables of a system into the design, and records each board it names with all its connectors and their nets. The list has a line for each cable: its id, the board and connector it comes from, the board and connector it goes to, and any of kind (loose, twisted, coax, finished), wire size, length, insulation, type, pins and note. Headings are known in English and German. A size or length needs its unit, in the heading or in the cell. No cable, wire or connector is made of it yet. Read the same list again when it has changed: a line is known by its id and brought up to date, and one the list no longer has stays, named in "gone", until it is in "remove". A board the design has stays as it is, and a difference is said: board.update takes it. connections.read, with the same arguments, says beforehand what each line is, and has an example. value has the ids of the lines that are certain, that wait, and that are gone from the list.
+
+- `text` (text): the list as text: CSV with commas or semicolons, or cells copied from a spreadsheet. If neither text nor base64 is given, the list the design has is looked at again, with the boards and choices given now
+- `base64` (text): instead: the bytes of the CSV file in base64, for one that is not in UTF-8
+- `name` (text): the file name of the list, as cables.csv. The design keeps it
+- `delimiter` (text): what stands between two cells: "," or ";" or a tab. Found out if not given
+- `heading` (whole number, 0 or more): the line with the headings, from 1; 0 for none. Found out if not given
+- `columns` (object): which column has what, counted from 0: {"id": 0, "from_board": 1}. As the headings say if not given; a column that is not named is not read
+  - `id` (whole number, 0 or more): a name for the cable, each once
+  - `from_board` (whole number, 0 or more): the board it starts at
+  - `from_connector` (whole number, 0 or more): the connector there, as J3
+  - `to_board` (whole number, 0 or more): the board it goes to
+  - `to_connector` (whole number, 0 or more): the connector there
+  - `from` (whole number, 0 or more): both in one cell, as fc.J3
+  - `to` (whole number, 0 or more): both in one cell
+  - `kind` (whole number, 0 or more): loose, twisted, coax or finished
+  - `gauge` (whole number, 0 or more): the size of its wires, in AWG or mm²
+  - `length` (whole number, 0 or more): with its unit: mm, cm or m
+  - `insulation` (whole number, 0 or more): the diameter over the insulation of a wire
+  - `type` (whole number, 0 or more): the type or part number of the cable
+  - `pins` (whole number, 0 or more): straight, or pairs as 1-4, 2-3
+  - `note` (whole number, 0 or more): kept, and not read
+- `boards` (list of object): the files of the boards, KiCad or Altium, each with its file name. One file may be several boards of the list. A board the design has needs no file again
+  - `text` (text): what is in the file, if it is a text: a Kabelschau or WireViz YAML file, a KiCad board (.kicad_pcb) or netlist (.net)
+  - `base64` (text): the bytes of the file in base64 (RFC 4648, with + and /), for one that is not text: an Altium board (.PcbDoc) or wiring diagram (.WirDoc), or a manufacturing package (.zip). A text may be given so too
+  - `name` (text): its file name, as main-board.kicad_pcb. Only what is in the file says what it is; the name is what a board, or a design with no name of its own, is called by
+  - `board` (object): a board as file.read answers it, in place of the file
+- `ties` (object; each value: text or null or object): which file each board of the list is, by its name in the list: {"fc": "fc.kicad_pcb", "receiver": null}. A board not named here has no file, or is the one of that name in the design; the answer names a file with the same name in "proposed", and does not take it by itself
+- `insulation` (object; each value: number, more than 0 or null): the diameter over the insulation in mm for every wire of a size, where a line does not give its own: {"28 AWG": 0.95}. null forgets it. Measured or from the data sheet of the wire
+- `remove` (list of text): the ids of lines to take out that the list no longer has. A line something was made of stays
 
 ## Connector
 
@@ -1550,9 +1624,9 @@ Selects connectors and nodes together, to be moved, lined up, copied or deleted,
 
 Open a dialog: kind `view`.
 
-Opens a dialog for the person, in place of the one that is open, or closes it. "search" is the search in the design; a program finds things with find. A person reviews and releases in "releases".
+Opens a dialog for the person, in place of the one that is open, or closes it. "search" is the search in the design; a program finds things with find. "connections" is Harnesses from a list; a program has connections.read. A person reviews and releases in "releases".
 
-- `dialog` (`"help"`, `"search"`, `"library"`, `"releases"`, `"package"`, `"pin-table"`, `"soldered-ends"`, `"route-fixes"`, `"none"`, needed): which; none to close
+- `dialog` (`"help"`, `"search"`, `"library"`, `"releases"`, `"package"`, `"pin-table"`, `"connections"`, `"soldered-ends"`, `"route-fixes"`, `"none"`, needed): which; none to close
 
 ### view.find-part
 

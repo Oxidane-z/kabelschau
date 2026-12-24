@@ -13,7 +13,7 @@ recognises a KiCad or an Altium schematic, saying what to open instead. Why desi
 | --- | --- |
 | **Readable** | Connectors, cables and bundles, wires with their cores, colours, gauges and labels, pin labels, shields joined at both ends or at one (format 4), fan-out, lengths, BOM items, title, part number and notes |
 | **Editable** | Everything read becomes an ordinary design: edit it like any other |
-| **Writable** | All of the above, from any design (File > Save a WireViz copy). What a WireViz file cannot say is listed first; see below |
+| **Writable** | All of the above, from any design (File > More > Save a WireViz copy). What a WireViz file cannot say is listed first; see below |
 | **Kept only in Kabelschau** | Branch points and shared runs, splices (written as one-pin connectors), terminals, seals and mating parts, coverings, printed labels, allowance, a wire's extra length, positions and pictures |
 | **Refused on reading** | Loops, split wires, a mating arrow at the start or end of a connection, a pin name with a dot or a space, cables back to their own connector, cables with more than two ends |
 
@@ -157,7 +157,7 @@ Nothing in the file is fetched, opened or run: an image path stays a path that i
 
 ### Writing a WireViz copy
 
-**File > Save a WireViz copy…** writes the open design as a new WireViz file, `<name>.wireviz.yml`.
+**File > More > Save a WireViz copy…** writes the open design as a new WireViz file, `<name>.wireviz.yml`.
 The design stays as it is. Before anything is saved, a list shows what the copy holds and
 everything it leaves out or changes. From Python:
 
@@ -604,7 +604,7 @@ in this repository.
 
 ## Pin tables (CSV)
 
-**File > Import a pin table** reads a CSV file with a row for each pin into the open harness: the pin, and
+**File > More > Import a pin table** reads a CSV file with a row for each pin into the open harness: the pin, and
 any of its signal, colour, size and where the wire goes. A row says more of the wire its pins have, or
 adds one. The dialog shows what each row would do before anything changes, and the import is one undo step.
 

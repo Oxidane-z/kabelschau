@@ -1,16 +1,19 @@
 import { useEffect, useState } from 'react'
+import { DialogHead } from './DialogHead'
 import { type Doc, type Style, asFile } from './doc'
+import { Fold } from './Fold'
 import { type Board, issueText } from './model/answers'
 import type { EngineIssue } from './model/operations.generated'
 import { type Links, type Relink, latestOnly, relink } from './requests'
 import { Dialog } from './session/Dialog'
 import { type Asking, useAsk } from './session/useAsk'
+import './boardDialogs.css'
 
 // Revised boards against what the design recorded about them (kicad.compare in src/kabelschau/kicad.py).
 // Every difference is listed with the harness wires and continuity tests it touches. Nothing changes
 // until "Apply", which is one step that can be undone; a difference a wire meets is kept as recorded
 // unless the person takes it, so a revised board never becomes what the harness is checked against
-// just by being opened.
+// just by being opened. Connectors with no change are one line, which opens them.
 //
 // A reply counts only for the latest request, while the dialog is open: a change of board or
 // connector clears the comparison shown and every decision made on it, and Apply waits for the new
@@ -138,7 +141,7 @@ export function UpdateFromBoards({ boards, doc, library, task, ...asking }: Aski
             <td className={then.level}>{then.text}</td></tr>
         })}</tbody>
       </table> : c.wires.length > 0 && <p className="muted">Wires: {c.wires.join(', ')}</p>}
-      {c.tests.length > 0 && <p className="muted">Continuity tests: {c.tests.map(testText).join('; ')}</p>}
+      {c.tests.length > 0 && <Fold line={`${count(c.tests.length, 'continuity test')} on ${c.wires.length === 1 ? 'it' : 'them'}`}><p>{c.tests.map(testText).join('; ')}</p></Fold>}
       {choice(c) === 'follow' && c.follow && <p className="doubt">{c.follow}</p>}
       {c.kind === 'moved' && c.cannot_follow && <p className="muted">The harness cannot simply follow: {c.cannot_follow}.</p>}
     </td>
@@ -153,7 +156,7 @@ export function UpdateFromBoards({ boards, doc, library, task, ...asking }: Aski
     return <div key={i.interface} className="bu-itf">
       <p><strong>{i.was}{i.ref && i.ref !== i.was ? ` → ${i.ref}` : ''}</strong>
         {i.connector && <span className="muted"> · harness connector {i.connector}</span>}{fresh && <>: {status(i, mine.length)}</>}
-        {fresh && i.basis && <span className="muted"> ({i.basis})</span>}</p>
+        {fresh && i.basis && i.status !== 'same' && <span className="muted"> ({i.basis})</span>}</p>
       {(i.candidates.length > 0 || picked !== undefined) && <label>It is now{' '}
         <select aria-label={`Connector ${i.was} is now`} value={picked === undefined ? (i.status === 'choose' ? '' : i.ref ?? NONE) : picked || NONE}
                 onChange={ev => choose({ interface: i.interface, ref: ev.target.value === NONE ? '' : ev.target.value })}>
@@ -165,10 +168,17 @@ export function UpdateFromBoards({ boards, doc, library, task, ...asking }: Aski
     </div>
   }
 
+  /** The connectors of a board: what is as it was, and nothing was said about it, is one line. */
+  const connectors = (all: InterfaceMatch[]) => {
+    const same = fresh ? all.filter(i => i.status === 'same' && links.interfaces[i.interface] === undefined && !cmp!.changes.some(c => c.interface === i.interface)) : []
+    return <>{all.filter(i => !same.includes(i)).map(interfaceBlock)}
+      {same.length > 0 && <div className="bu-itf"><Fold line={`${count(same.length, 'connector')} with no change`}>{same.map(interfaceBlock)}</Fold></div>}</>
+  }
+
   const shown = cmp && fresh ? cmp.issues.filter(x => x.code !== 'no-boards') : []
   return <Dialog name="Update from boards" className="assembly board-update" close={close}>
-      <header><div><span className="muted">{doc.name}</span><h3>Update from boards</h3></div>
-        <button onClick={close}>Cancel</button></header>
+      <DialogHead over={doc.name} title="Update from boards" close={close} about="updating from boards"
+                  help="Each difference is taken or kept by itself. One that a wire meets is kept as recorded unless you take it: a revised board is not what the harness is checked against until you say so. No wire is removed, and all that you take is one step you can undo." />
       <div className="assembly-scroll">
         {!cmp && !error && <p className="muted" role="status">Comparing the boards with what the design recorded…</p>}
         {cmp && !fresh && !error && <p className="muted" role="status">Comparing again with what you chose…</p>}
@@ -184,19 +194,16 @@ export function UpdateFromBoards({ boards, doc, library, task, ...asking }: Aski
           {fresh && <span className="muted"> {d.basis}</span>}
           {/* while it is compared again, its connectors stay listed unless it is to be compared with another board */}
           {d.board !== null && (fresh || !(d.device in links.devices) || links.devices[d.device] === d.board)
-            && cmp.interfaces.filter(i => i.device === d.device).map(interfaceBlock)}
+            && connectors(cmp.interfaces.filter(i => i.device === d.device))}
         </section>)}
         {fresh && cmp!.devices.some(d => d.board !== null) && !cmp!.changes.length && cmp!.ready &&
           <p role="status">The boards match what the design recorded: nothing to update.</p>}
-        {fresh && cmp!.changes.length > 0 && <p className="muted">A difference that a wire meets is kept as recorded unless you take it: a revised
-          board is not what the harness is checked against until you say so. No wire is removed.</p>}
-        {fresh && cmp!.changes.some(c => REVIEWED.includes(c.kind) && c.wires.length > 0) && <p className="muted" role="note"
-          aria-label="Taken, these stay in Problems">Taken, a board connector that is not fitted, a pin&apos;s new function or type, and a part the
-          housing is not known to mate stay in Problems: the harness is not made until the wiring is fixed or a person confirms each one.</p>}
+        {fresh && cmp!.changes.some(c => REVIEWED.includes(c.kind) && c.wires.length > 0) && <p role="note" aria-label="Taken, these stay in Problems">
+          Taken, what is not fitted, a pin&apos;s new function or type, and a part the housing is not known to mate stay in Problems: the harness is not made until each is fixed or a person confirms it.</p>}
         {error && <p role="alert">{error}</p>}
       </div>
       <footer><span className="muted">{!fresh ? 'Nothing has been changed.'
-        : cmp!.changes.length ? `${count(cmp!.changes.length, 'difference')}, ${taking.length} to take. Applying them is one step you can undo.`
+        : cmp!.changes.length ? `${count(cmp!.changes.length, 'difference')}, ${taking.length} to take.`
         : 'Nothing has been changed.'}</span>
         <span className="actions">
           {!fresh ? <button onClick={close}>Close</button>

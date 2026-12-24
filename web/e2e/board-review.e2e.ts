@@ -124,7 +124,8 @@ test('a wired pin that was an input made an output: its own change, kept in Prob
   const rows = d.getByRole('table', { name: 'Wires on fc-J1, pin function or type' }).locator('tbody tr')
   await expect(rows).toHaveCount(1)
   await expect(rows).toContainText('On the revised board: W2 meets pin 2 of J1 of fc, whose type a revised board changed: type output, was input.')
-  await expect(d).toContainText('Continuity tests: fc-J1.2 – sensor-J1.3')
+  await d.getByRole('button', { name: '1 continuity test on it' }).click()
+  await expect(d).toContainText('fc-J1.2 – sensor-J1.3')
 
   await d.getByRole('button', { name: 'Take all from the boards' }).click()
   await expect(pin).toHaveValue('accept')

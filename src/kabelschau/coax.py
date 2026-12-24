@@ -10,6 +10,7 @@ what cannot be held against anything is said to be not checked.
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 from .findings import COAX_CONNECTOR, COAX_IMPEDANCE, COAX_JOINT, COAX_SHIELD, COAX_SHORTED, finding, NOT_COAX
@@ -33,10 +34,14 @@ def is_rf(style) -> bool:
 
 
 def _name(text) -> str:
-    return "".join(str(text or "").split()).upper()
+    """A name as it is compared: "rg-316 /u" is RG316/U, 0.085 in is .085", "1,13 mm" is 1.13MM."""
+    name = re.sub(r"(\d),(\d)", r"\1.\2", re.sub(r"[\s_-]", "", str(text or "")).upper())
+    return re.sub(r"^0?(\.\d+)(?:\"|''|\u201d|\u2033|INCH|IN)$", r'\1"', name)
 
 
 _KNOWN = {_name(n): c for c in CABLES for n in (c["type"], *c.get("also", ()))}
+_TYPES = {c["type"] for c in CABLES}
+_OR = re.compile(r";|,(?!\d)|/(?![A-Za-z]\b)")         # RG174/RG316, but not RG174/U
 
 
 def known(name) -> dict | None:
@@ -49,14 +54,31 @@ def same_type(a, b) -> bool:
     return _name(a) == _name(b) or (known(a) is not None and known(a) is known(b))
 
 
+def _stands_for(name) -> str:
+    """The type a name is of when it is held against what a connector takes. The letter of RG58A/U is the revision of its
+    specification: a connector for RG58 is for all of them. Their figures differ, so ``known`` does not say so."""
+    name = _name(name)
+    rg = re.match(r"(RG\d+)[A-C]?(?:/?U)?$", name)
+    row = _KNOWN.get(name) or (_KNOWN.get(rg[1]) if rg else None)
+    return row["type"] if row else name
+
+
+def _made_for(style) -> set:
+    """The types a connector model lists: text with alternatives, or several of them. What is in brackets is another
+    name of the cable, as in RG405 (.085"), or belongs to its name, as in RG316 (double braid)."""
+    given = (style or {}).get("cables") or []
+    texts = [re.sub(r"\(([^()]*)\)", lambda m: "/" + m[1] if all(known(n) for n in _OR.split(m[1])) else m[1], str(text))
+             for text in (given if isinstance(given, list) else [given])]
+    return {_stands_for(n) for text in texts for n in _OR.split(text) if n.strip()}
+
+
 def takes(style, name) -> bool | None:
-    """Whether a connector model is made for a type of cable: None where the model does not say which it takes, or
-    the type is not known."""
-    listed = [_name(x) for text in (style or {}).get("cables") or [] for x in str(text).split("/")]
-    row = known(name)
-    if not listed or row is None:
-        return None
-    return any(_name(n) in listed for n in (row["type"], *row.get("also", ())))
+    """Whether a connector model is made for a type of cable. None where that cannot be said: the model does not say
+    which it takes, or a name on either side is not known and so may be another one of the same cable."""
+    listed, asked = _made_for(style), _stands_for(name)
+    if asked in listed:
+        return True
+    return False if listed and listed | {asked} <= _TYPES else None
 
 
 # ---- a coax in a design --------------------------------------------------------------------------------
@@ -312,7 +334,9 @@ def check(design) -> None:
             continue
         silent = [c for c in open_ if not _listed(ends[c])]
         why = (["%s is not a type that is known here" % name] if known(name) is None else []) + (
-            ["the model of %s does not say which cables it takes" % join(silent)] if silent else [])
+            ["the model of %s does not say which cables it takes" % join(silent)] if silent else []) + (
+            ["%s is made for %s, and not all of these are types that are known here" % (c, join(_listed(ends[c]), 8)) for c in open_ if c not in silent]
+            if known(name) else [])
         design._issue("warning", "coax-unchecked", line["id"], "Whether %s %s made for coax %s is not checked: %s." % (
             join(open_), "is" if len(open_) == 1 else "are", line["id"], ", and ".join(why)),
-            [] if known(name) is None else [need("style", sid, "cables") for sid in dict.fromkeys(str(ends[c]["id"]) for c in silent)])
+            [] if known(name) is None else [need("style", sid, "cables") for sid in dict.fromkeys(str(ends[c]["id"]) for c in open_)])

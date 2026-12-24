@@ -25,15 +25,36 @@ export function coaxOf(doc: Doc, w: Wire | undefined): Cable | undefined {
 /** Whether a wire can be twisted with another at all: not a shield, nor what is inside a coax. */
 export const twistable = (doc: Doc, w: Wire): boolean => String(w.core) !== 's' && !coaxOf(doc, w)
 
-const name = (text: unknown) => String(text ?? '').replace(/\s+/g, '').toUpperCase()
-const namesOf = (c: CoaxType) => [c.type, ...c.also ?? []].map(name)
+// A name as it is compared: "rg-316 /u" is RG316/U, 0.085 in is .085", "1,13 mm" is 1.13MM.
+const name = (text: unknown) => String(text ?? '').replace(/[\s_-]/g, '').toUpperCase()
+  .replace(/(\d),(\d)/g, '$1.$2').replace(/^0?(\.\d+)(?:"|''|\u201d|\u2033|INCH|IN)$/, '$1"')
+const BY_NAME = new Map(COAX_TYPES.flatMap(c => [c.type, ...c.also ?? []].map(n => [name(n), c] as const)))
+const TYPES = new Set(COAX_TYPES.map(c => c.type))
+const OR = /;|,(?!\d)|\/(?![A-Za-z]\b)/                    // RG174/RG316, but not RG174/U
 
-export const knownCoax = (type: string | undefined): CoaxType | undefined => COAX_TYPES.find(c => namesOf(c).includes(name(type)))
+export const knownCoax = (type: string | undefined): CoaxType | undefined => BY_NAME.get(name(type))
 
-/** Whether a connector model is made for a type of cable; undefined where the model does not say, or the type is not known. */
+/** The type a name is of when it is held against what a connector takes: the letter of RG58A/U is the revision of its
+ *  specification, and a connector for RG58 is for all of them. Their figures differ, so `knownCoax` does not say so. */
+function standsFor(text: unknown): string {
+  const n = name(text), rg = /^(RG\d+)[A-C]?(?:\/?U)?$/.exec(n)
+  return (BY_NAME.get(n) ?? (rg ? BY_NAME.get(rg[1]) : undefined))?.type ?? n
+}
+
+/** The types a connector model lists: text with alternatives, as the catalogue has it, or several of them. What is in
+ *  brackets is another name of the cable, as in RG405 (.085"), or belongs to its name, as in RG316 (double braid). */
+function madeFor(s: Style | undefined): Set<string> {
+  const texts = ([] as unknown[]).concat(s?.cables ?? []).map(t => String(t)
+    .replace(/\(([^()]*)\)/g, (_, inner: string) => (inner.split(OR).every(n => knownCoax(n)) ? '/' : '') + inner))
+  return new Set(texts.flatMap(t => t.split(OR)).filter(n => n.trim()).map(standsFor))
+}
+
+/** Whether a connector model is made for a type of cable, as takes() in coax.py says it. Undefined where that cannot be
+ *  said: the model does not say which it takes, or a name on either side is not known. */
 export function takesCoax(s: Style | undefined, type: string | undefined): boolean | undefined {
-  const row = knownCoax(type), listed = (s?.cables ?? []).flatMap(x => String(x).split('/')).map(name)
-  return row && listed.length ? namesOf(row).some(n => listed.includes(n)) : undefined
+  const listed = madeFor(s), asked = standsFor(type)
+  if (listed.has(asked)) return true
+  return listed.size && [asked, ...listed].every(t => TYPES.has(t)) ? false : undefined
 }
 
 /** What a connector model says it is made for, each as it is written: `RG178/RG196` may be one of them. */

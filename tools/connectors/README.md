@@ -101,6 +101,9 @@ families under it.
   `variants: [{part, cables}, ...]`: one connector each, named and ordered by its own part number,
   all showing the first one's picture (`picture`), with a note that says so. A different cable class
   (micro-coax, RG58) changes the ferrule enough to get its own entry and picture.
+- **`cables` and `impedance_ohm`** are what a design's coax is held against (`src/kabelschau/coax.py`). Alternatives are parted by
+  a slash, and every name is one of `src/kabelschau/coax.json`: a new one goes in there first, with its maker's figures, and its
+  text into `tests/fixtures/coax-takes.json`. The impedance is left out where no sheet of the maker gives it.
 - **Kits.** Würth's models are kits: every solid twice, and the ferrule, centre contact or cap lying
   loose beside the body. `fc_extract.py` drops repeated solids always; `parts: main` also drops
   what does not touch the largest one.

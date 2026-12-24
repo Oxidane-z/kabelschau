@@ -331,7 +331,7 @@ def stretch_of(entry: dict, models: Path):
 
 
 def style(entry: dict) -> dict:
-    keep = ("id", "gender", "maker", "part", "family", "category", "cables", "rows", "pitch_mm", "row_pitch_mm", "terminals", "mates", "prebuilt", "note", "source", "signals", "colors", "wirings", "pairs", "shield_pins", "cable_type")
+    keep = ("id", "gender", "maker", "part", "family", "category", "cables", "impedance_ohm", "rows", "pitch_mm", "row_pitch_mm", "terminals", "mates", "prebuilt", "note", "source", "signals", "colors", "wirings", "pairs", "shield_pins", "cable_type")
     s = {"id": entry["id"], "model": entry["model"], "pincount": int(entry["pins"])}
     s.update({k: entry[k] for k in keep if entry.get(k) not in (None, "")})
     made = entry.get("from")

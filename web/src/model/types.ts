@@ -29,7 +29,7 @@ export interface Style { exit?: Exit;
   /** For a finished cable of shielded pairs: each pair's pins, and the pins tied to the pairs' shields. */
   pairs?: number[][]; shield_pins?: number[]; cable_type?: string
   /** For an RF connector: the types of coaxial cable it is made for, and its impedance. */
-  cables?: string[]; impedance_ohm?: number
+  cables?: string | string[]; impedance_ohm?: number
   /** For a connector with a fixed pinout (Qwiic, Grove): each pin's signal and wire colour, pin 1 first. */
   signals?: string[]; colors?: string[]
   /** The name of each cavity, cavity 1 first, where the housing names its pins (T, R, S): format 4. */

@@ -13,6 +13,7 @@ from __future__ import annotations
 import re
 import unicodedata
 
+from . import wiretypes
 from .cells import DASH, DELIMITERS, gauge, gauge_unit, issue, key, read_table
 from .values import _fmt_len, _num, _number, size_text
 
@@ -317,9 +318,10 @@ def is_made(row: dict) -> bool:
 
 
 def insulation(held, row: dict):
-    """The diameter over the insulation of a row's wire in mm: its own, else the one given for every wire of its size
-    (``insulation`` of the section, by ``28 AWG`` or ``0.5 mm²``), else None."""
-    for v in (row.get("od_mm"), (held.get("insulation") or {}).get(size(row)) if isinstance(held, dict) and isinstance(held.get("insulation"), dict) else None):
+    """The diameter over the insulation of a row's wire in mm: its own, else that of its type in this size where it is
+    known, else the one given for every wire of its size (``insulation`` of the section, by ``28 AWG`` or ``0.5 mm²``),
+    else None."""
+    for v in (row.get("od_mm"), wiretypes.figures(row).get("od_mm"), (held.get("insulation") or {}).get(size(row)) if isinstance(held, dict) and isinstance(held.get("insulation"), dict) else None):
         if _number(v):
             return float(v)
     return None

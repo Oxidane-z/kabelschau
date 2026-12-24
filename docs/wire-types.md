@@ -1,15 +1,15 @@
 # Wire types: one field in place of two
 
-A design. The owner agreed on 2026-12-24 to the one thing it adds to a file, and said what it must not become: every further value that has to be filled in by hand
+The design, as it is built. The owner agreed on 2026-12-24 to the one thing it adds to a file, and said what it must not become: every further value that has to be filled in by hand
 makes the tool harder to use. So it takes fields away.
 
-Which terminal fits is decided by a wire's gauge **and** the diameter over its insulation. Today a person types both, and has to look the diameter up. With this a
+Which terminal fits is decided by a wire's gauge **and** the diameter over its insulation. A person had to type both, and look the diameter up. Now a
 person says which wire it is, once, in the field that was there for the gauge. It is about making the harness right, not about ordering: no part number is
 asked for, and nothing says that a type is missing.
 
 ## 1. What there is to fill in
 
-| Where | Today | Then |
+| Where | Before | Now |
 |---|---|---|
 | One wire | gauge, and the diameter in a closed group | `Wire` |
 | Several wires at once | AWG, mm², insulation diameter | `Wire` |
@@ -32,7 +32,9 @@ It reads what a person would write, and shows it the same way:
 | `28 0.9 mm` | AWG 28 with 0.9 mm over the insulation, of no named type |
 | `LiYv 0.25 mm² 1.3 mm` | a type that is not in the list, as it is written |
 
-- **What it says is what the wire is.** Another text is another wire: a diameter that belonged to the old one does not stay, because it would be wrong.
+- **What is not typed stays,** but for the figures of a type: `26` on a wire of UL1061 is UL1061 in AWG 26, with the diameter of that size and not of the old one, which would be
+  wrong. A wire of no type keeps the diameter it has.
+- **What is there can be taken out.** A text that says less than the field did, and nothing new, removes what it leaves out: `AWG 28` in place of `AWG 28 ⌀0.9 mm`.
 - **What cannot be told is not guessed.** `0.5` alone may be a gauge or a cross-section, and `0.5 mm` a cross-section or a diameter. The field says so, and nothing changes.
 - **It offers** the wires of this design first, then those used before in this browser, then the list that comes with the editor. Where the terminals at both ends say what they take, it offers
   only wires that they take. Anything else can still be typed.
@@ -41,8 +43,8 @@ It reads what a person would write, and shows it the same way:
 
 ## 3. What gets better in the lists
 
-The cut list and the wire to cut name the type. Two wires of one gauge and colour but different types are then two lines. Today they are one, "AWG 28 RD, 200 mm", and
-nobody can see that they are not the same wire. Where no wire has a type, the lists look as they do now.
+The cut list and the wire to cut name the type. Two wires of one gauge and colour but different types are then two lines. They were one, "AWG 28 RD, 200 mm", and
+nobody can see that they are not the same wire. Where no wire has a type, the lists look as before.
 
 ## 4. What the file gets
 
@@ -50,7 +52,7 @@ nobody can see that they are not the same wire. Where no wire has a type, the li
 
 ```yaml
 wires:
-  - { id: W1, from: J1.1, to: J2.1, type: UL1061, awg: 28, od_mm: 0.9, color: RD }
+  - { id: W1, from: J1.1, to: J2.1, type: UL1061, awg: 28, od_mm: 0.89, color: RD }
 ```
 
 - **No new format number.** An older Kabelschau finds every figure where it always was, keeps the field it does not know, and judges the terminals the same. All it loses is the name in its lists.
@@ -64,7 +66,9 @@ file would mean something else as soon as a list is corrected.
 ## 5. The list that comes with the editor
 
 `src/kabelschau/wires.json`, beside `coax.json` and made like it: each type with its sizes, each figure from a data sheet that is named. A figure that no sheet
-gives is left out. Diameters differ a little between makers, so a person who has the reel in hand types what is on it: `UL1061 28 1.0 mm`.
+gives is left out. A size on which two
+makers differ by more than 0.1 mm is left out, with its type if that goes for most of its sizes (UL1571, UL10064, UL1332). Where they differ less, a person who has the reel in hand
+types what is on it: `UL1061 28 1.0 mm`.
 
 ## 6. Commands
 

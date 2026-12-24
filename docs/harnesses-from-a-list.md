@@ -61,8 +61,8 @@ One line a cable, pasted from a spreadsheet or read from CSV. Headings in Englis
 | `kind` | | `loose`, `twisted`, `coax`, `finished` |
 | `gauge` | | With its unit, in the heading or the cell: `28 AWG`, `0.5 mm²` |
 | `length` | | With its unit likewise: `350 mm`. The length to be cut or ordered, along the cable |
-| `insulation` | | The diameter over the insulation in mm. Without it no terminal is certain |
-| `type` | | What is bought: the coax (`RG178`), the finished cable's part number, or the wire's |
+| `insulation` | | The diameter over the insulation in mm. Without it no terminal is certain. Not needed where `type` names a wire that is known here |
+| `type` | | What it is: the type of the wire (`UL1061`), the coax (`RG178`), or the finished cable's part number |
 | `pins` | | Empty: by net names. `straight`: pin 1 to pin 1 and so on. Or pairs: `1-4, 2-3` |
 | `note` | | Kept, shown, and never interpreted |
 

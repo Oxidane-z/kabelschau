@@ -10,6 +10,7 @@ What a coax, a twist and a finished cable are in a design, the colours and the p
 """
 from __future__ import annotations
 
+from . import wiretypes
 from .boards import cavities, pin_state
 from .connections import insulation, rows
 from .design import Design
@@ -77,7 +78,8 @@ class _Maker:
         kind, od = row.get("kind"), insulation(self.doc.get("connections"), row)
         look = {} if kind == "coax" else {k: row[k] for k in ("awg", "mm2") if row.get(k) not in (None, "")}
         if kind not in ("coax", "finished"):
-            look.update({k: v for k, v in (("od_mm", od), ("part", row.get("type"))) if v})
+            kind_of = wiretypes.called(row.get("type"))
+            look.update({k: v for k, v in dict(wiretypes.figures(row), od_mm=od).items() if v}, **({"type": kind_of} if kind_of else {}))
         made = []
         for w in line["wires"]:
             at = ["%s.%s" % (cid, on[pin]) for (cid, on), pin in zip(plugs, (w["from"], w["to"]))]

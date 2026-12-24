@@ -20,7 +20,8 @@ What changed for someone who uses the editor or the Python package. The number a
   check the part numbers in it: the zeros are gone.
 - **Do not open a file of format 3, 4 or 5 in 0.2.0.** It does not refuse it: its editor opens the file without the
   sections it does not know and saves it without them, its command line only warns, and its cut list has the wires of a
-  cable you buy finished. The editor published last before this version reads formats 3 and 4 and refuses 5.
+  cable you buy finished. Editors published between the two versions read formats 3 and 4, since 23 December 2026 also 5,
+  and refuse a number they do not know.
 - **A review saved before has to be made again**, because the checks have changed. A single finding you confirmed stays
   confirmed as long as what it is about has not changed. (0.2.0 had neither; the editor published since then has.)
 - **A design that may not be made yet gives no cut list or other manufacturing table**, in the editor and on the
@@ -174,6 +175,8 @@ What changed for someone who uses the editor or the Python package. The number a
 - Two tabs no longer overwrite each other's harnesses, a harness that could not be saved is reported with a download,
   text being typed is not lost, and what a malformed file has is kept and listed. [#12]
 - A late reply of the engine changes only the harness it was asked for. [#8]
+- A harness that a newer editor kept in the browser, or put in a package, in a format this one does not know was opened
+  without a word and saved with a lower format number. It is left as it is now, and named.
 - Two connectors of a sheet used twice in KiCad are told apart. [#9]
 - A wire routed `via` a segment was measured over it twice. Wire bought equals wire cut. A cable that a wire names but
   that does not exist is an error. Seals are counted where no terminal is given. [#11]
@@ -213,14 +216,14 @@ What changed for someone who uses the editor or the Python package. The number a
 ### For Python programs
 
 - `Design.report()` also carries the wire ends, labels, system, electrical verdicts, calculations and whether the design
-  may be made, and how far each run is built. `kabelschau.wireviz`, `kabelschau.kicad`, `kabelschau.altium_wiring`,
-  `kabelschau.pintable`, `kabelschau.soldered`, `kabelschau.changes` and `kabelschau.revision` take and return plain data.
+  may be made, and how far each run is built. A wire without a gauge has `awg: None` in it, no longer an empty text.
+  `kabelschau.wireviz`, `kabelschau.kicad`, `kabelschau.altium_wiring`, `kabelschau.pintable`, `kabelschau.soldered`,
+  `kabelschau.changes` and `kabelschau.revision` take and return plain data.
 - `report.schema.json` in the package describes the report, and a test holds the two together. `kabelschau.bridge` has all
   that the editor asks of the engine, as data in and data out. [#19]
 - Each problem in the report says whether it keeps the design from being made (`blocks`) and, where something is missing,
   what has to be given (`needs`) and which problems come of the same lack (`cause`). Codes, messages and confirmations
   stay as they were. [#19]
-- A wire without a gauge has `awg: None` in `Design.cut_list()`, where 0.2.0 had an empty text.
 - No command was added. `kabelschau check` and `kabelschau summary` also count the build status, where a design has one.
 
 ## 0.2.0 (2026-12-18)

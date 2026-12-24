@@ -288,8 +288,9 @@ Makes a harness between two board connectors and opens it: in place of the open 
   - `basis` (text): as board.propose answers it. It may be left in, and is not read
 - `rules` (true or false): false to propose wires only between nets of one name, and not between nets of different names that belong together by a rule, as TX to RX. Only counts where wires are not given; true if not given
 - `twist_pairs` (true or false): false to leave wires side by side that a board declares as the two halves of a differential pair ("pair" and "polarity" of its pins). Otherwise such two are twisted together and marked as a pair. True if not given
+- `type` (text): what kind of wire every one is, as UL1061. With its size it brings the diameter over the insulation and the other figures that are known of it: as wires of the open design have them, or from the data sheet of a type that wire.types lists
 - `awg` (whole number, 0 or more): the AWG size of every wire that has none of its own
-- `od_mm` (number): the diameter over the insulation of every wire, in mm, above 0, measured or from its data sheet. A terminal takes only some: board.propose answers which in "insulation_mm", and the engine refuses another. If it is not given, whether the terminals take the wires stays open
+- `od_mm` (number): the diameter over the insulation of every wire, in mm, above 0, measured or from its data sheet. Where a type is given it is that of the size in awg, and need not be given if it is known. A terminal takes only some: board.propose answers which in "insulation_mm", and the engine refuses another. If it is not given, whether the terminals take the wires stays open
 - `colours` (true or false): true to give each wire a colour that has none of its own: the usual one of the connector's pins, black for a ground, red for a supply, and the others in turn
 - `length_mm` (number, more than 0): the length of the run in mm. No board says it: if it is not given the harness has none, and cannot be made until it has
 - `name` (text): its name; made of the boards and connectors if not given
@@ -324,8 +325,9 @@ Adds one more board connector to the open harness, on a run of its own, and wire
   - `basis` (text): as board.propose answers it. It may be left in, and is not read
 - `rules` (true or false): false to propose wires only between nets of one name, and not between nets of different names that belong together by a rule, as TX to RX. Only counts where wires are not given; true if not given
 - `twist_pairs` (true or false): false to leave wires side by side that a board declares as the two halves of a differential pair ("pair" and "polarity" of its pins). Otherwise such two are twisted together and marked as a pair. True if not given
+- `type` (text): what kind of wire every one is, as UL1061. With its size it brings the diameter over the insulation and the other figures that are known of it: as wires of the open design have them, or from the data sheet of a type that wire.types lists
 - `awg` (whole number, 0 or more): the AWG size of every wire that has none of its own
-- `od_mm` (number): the diameter over the insulation of every wire, in mm, above 0, measured or from its data sheet. A terminal takes only some: board.propose answers which in "insulation_mm", and the engine refuses another. If it is not given, whether the terminals take the wires stays open
+- `od_mm` (number): the diameter over the insulation of every wire, in mm, above 0, measured or from its data sheet. Where a type is given it is that of the size in awg, and need not be given if it is known. A terminal takes only some: board.propose answers which in "insulation_mm", and the engine refuses another. If it is not given, whether the terminals take the wires stays open
 - `colours` (true or false): true to give each wire a colour that has none of its own: the usual one of the connector's pins, black for a ground, red for a supply, and the others in turn
 - `length_mm` (number, more than 0): the length of the run in mm. No board says it: if it is not given the harness has none, and cannot be made until it has
 

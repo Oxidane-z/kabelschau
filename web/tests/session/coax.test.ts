@@ -49,7 +49,7 @@ describe('a coax', () => {
     expect(marks().filter(m => /^wire W4 (awg|mm2|color|od_mm|cable|part|from_terminal)$/.test(m))).toEqual([])
     expect(marks()).toContain('wire W4 to_terminal')                              // J2 is a crimp housing: there the centre conductor takes a terminal
     wire('W1')                                                                    // the control
-    expect(marks()).toEqual(expect.arrayContaining(['wire W1 awg', 'wire W1 color', 'wire W1 from_terminal', 'wire W1 od_mm']))
+    expect(marks()).toEqual(expect.arrayContaining(['wire W1 awg', 'wire W1 color', 'wire W1 from_terminal']))
   })
   it('has its types in a list, those its connector is made for first', () => {
     const list = field('cable C1 type'), groups = list.querySelectorAll('optgroup')

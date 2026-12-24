@@ -16,7 +16,7 @@ const BESIDE: Record<string, Layer> = {
   'engine.worker.ts': 'bridge',
   // the state of the page: React hooks, the browser's storage, and what they need
   'store.ts': 'session', 'engine.ts': 'session', 'persist.ts': 'session', 'typing.ts': 'session',
-  'keep.ts': 'session', 'newer.ts': 'session',
+  'keep.ts': 'session', 'newer.ts': 'session', 'wireOffers.ts': 'session',
 }
 const FOLDERS: Record<string, Layer> = {
   model: 'model', commands: 'commands', session: 'session',

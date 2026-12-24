@@ -96,7 +96,7 @@ describe('the buttons and menus', () => {
     await (window as any).kabelschau.execute('view.select', { all: true })
     expect(menu('g.conn')).toBeGreaterThan(6)
     expect(without.splice(0)).toEqual([])
-  })
+  }, 30_000)                                                                        // it presses every line of eight menus
   it('that are listed here are all there, and name a command', () => {
     expect(Object.keys(PAGE).filter(x => !seen.has(x))).toEqual([])
     expect(Object.values(PAGE).filter(([id, why]) => !Object.hasOwn(TABLE, id) || !why)).toEqual([])

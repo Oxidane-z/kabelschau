@@ -139,7 +139,7 @@ def _said(design) -> tuple:
                 if e["polarity"]:
                     which = ("declared", e["device"], e["device"] or e["ref"], e["pair"]), POLARITIES.index(e["polarity"])
                     for w in net["wires"]:
-                        declared.setdefault(w, {}).setdefault(which, _evidence(design, e))
+                        declared.setdefault(w, {}).setdefault(which, dict(_evidence(design, e), basis="declared"))
             if any(e["role"] in ("supply-out", "supply-in", "ground", "nc") for e in pins):
                 continue                            # whatever it is called
             for w in net["wires"]:

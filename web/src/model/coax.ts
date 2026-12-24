@@ -50,13 +50,14 @@ export function fitsAll(styles: Style[], type: string): boolean | undefined {
   const says = styles.map(s => takesCoax({ ...s, cables: cablesOf(s) }, type))
   return says.includes(false) ? false : says.length && !says.includes(undefined) ? true : undefined
 }
+/** The known types that all of these models are made for. */
+const forAll = (styles: Style[]): string[] => COAX_TYPES.map(c => c.type).filter(t => fitsAll(styles, t))
+/** The one type that all of these models are made for, if there is just one. */
+export const onlyFor = (styles: Style[]): string | undefined => { const all = forAll(styles); return all.length === 1 ? all[0] : undefined }
 /** The known types that all the connectors for coaxial cable at the ends of a wire are made for. */
-export const fitting = (doc: Doc, w: Pick<Wire, 'from' | 'to'>): string[] => {
-  const styles = rfEnds(doc, w).map(e => e.style)
-  return COAX_TYPES.map(c => c.type).filter(t => fitsAll(styles, t))
-}
+export const fitting = (doc: Doc, w: Pick<Wire, 'from' | 'to'>): string[] => forAll(rfEnds(doc, w).map(e => e.style))
 /** The type a wire drawn here is of: only where there is nothing to choose. */
-export const onlyType = (doc: Doc, w: Pick<Wire, 'from' | 'to'>): string | undefined => { const all = fitting(doc, w); return all.length === 1 ? all[0] : undefined }
+export const onlyType = (doc: Doc, w: Pick<Wire, 'from' | 'to'>): string | undefined => onlyFor(rfEnds(doc, w).map(e => e.style))
 
 /** What a type brings with it from its data sheet. */
 export const FROM_TABLE = ['impedance_ohm', 'od_mm', 'min_bend_mm', 'g_per_m'] as const

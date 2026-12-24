@@ -206,14 +206,19 @@ def test_a_harness_made_from_two_boards_without_a_length_waits_for_one():
     assert found(harness()["document"]) == []
 
 
-def test_move_iiia_waits_for_its_three_lengths_and_its_coax():
+def test_move_iiia_waits_for_what_its_cable_list_does_not_say():
     doc = yaml.safe_load((Path(__file__).resolve().parents[1] / "examples/move-iiia/harness.yaml").read_text(encoding="utf-8"))
     d = Design(doc)
     assert not d.release()["formal"] and d.errors == [] and not doc.get("confirmations")
     assert [(r["rule"], r["where"], len(r["wires"])) for r in d.risks] == [
-        ("no-length", "K03", 4), ("no-length", "K46", 4), ("no-length", "K47", 6), ("incomplete-wire", "K01-1", 7), ("incomplete-wire", "K29-1", 1),
+        ("no-length", "K03", 4), ("no-length", "K46", 4), ("no-length", "K47", 6),
+        # four antenna feeds are soldered to the antenna, and nothing says what becomes of the shield there
+        ("coax-shield", "K06", 1), ("coax-shield", "K07", 1), ("coax-shield", "K08", 1), ("coax-shield", "K09", 1),
         # RS485_A and _B, RS485_Z and _Y: loose wires that nothing says are twisted
         ("pair-not-twisted", "K27-1", 2), ("pair-not-twisted", "K27-3", 2)]
+    for c in doc["cables"]:                                                 # the control: without saying what it is, a coax wants a gauge
+        c.pop("kind", None)
+    assert [(r["where"], len(r["wires"])) for r in Design(doc).risks if r["rule"] == "incomplete-wire"] == [("K01-1", 7), ("K29-1", 1)]
 
 
 # ---- names with no board: signals, connector models, pins not bound -------------------------------------

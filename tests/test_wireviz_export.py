@@ -132,6 +132,31 @@ def test_what_has_no_place_in_wireviz_is_listed():
     assert r["data"]["metadata"] == {"title": "t", "pn": "P-1"}
 
 
+def test_a_coax_and_twisted_wires_are_written_as_far_as_wireviz_has_them():
+    """WireViz has a cable's type and its shield, and no word for a coax, an impedance or a twist."""
+    doc = design(kabelschau=5, cables=[{"id": "K1", "kind": "coax", "type": "RG316", "impedance_ohm": 50}],
+                 wires=[{"id": "W1", "from": "A.1", "to": "B.1", "cable": "K1", "signal": "RF"},
+                        {"id": "W2", "from": "A.2", "to": "B.2", "awg": 24, "color": "YE", "twist": "T1"},
+                        {"id": "W3", "from": "A.3", "to": "B.3", "awg": 24, "color": "GN", "twist": "T1"}],
+                 twists=[{"id": "T1", "pitch_mm": 20, "pair": True}])
+    r = written(doc)
+    assert not r["complete"] and {(i["where"], i["message"], *i["refs"]) for i in r["issues"] if i["code"] == "not-written"} == {
+        ("cables.kind", "Not written: that a cable is a coax.", "K1"),
+        ("cables.impedance_ohm", "Not written: a cable's impedance.", "K1"),
+        ("wires.twist", "Not written: which wires are twisted together.", "W2", "W3"),
+        ("twists.pitch_mm", "Not written: the length of one turn of twisted wires.", "T1"),
+        ("twists.pair", "Not written: which twisted wires are a differential pair.", "T1")}
+    assert r["data"]["cables"]["K1"] == {"type": "RG316", "length": 0.5, "wirecount": 1, "shield": True}
+    back = import_wireviz(r["text"], "x")["document"]
+    assert back["cables"] == [{"id": "K1", "type": "RG316", "shield": True, "cores": 1}] and back["kabelschau"] == 2      # and is no coax again
+    assert not export_wireviz(doc, strict=True)["text"]                                 # the control: without them there is nothing to say
+    for x in (doc["cables"][0], *doc["wires"]):
+        for k in ("kind", "impedance_ohm", "twist"):
+            x.pop(k, None)
+    del doc["twists"]
+    assert not [i for i in written(doc)["issues"] if i["code"] == "not-written"]
+
+
 def test_names_wireviz_would_take_for_something_else():
     doc = design(connectors=[{"id": "A", "model": "Plug", "pincount": 2}, {"id": "C1", "model": "Socket", "pincount": 2}],
                  topology={"segments": [{"id": "K.1", "between": ["A", "C1"], "length_mm": 500}]},

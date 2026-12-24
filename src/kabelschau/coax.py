@@ -259,7 +259,8 @@ def _open_shields(line: dict) -> list:
         found = finding(COAX_SHIELD, line["id"], "At %s the shield of coax %s %s. %s" % (
             end["key"], line["id"], "is on loose end %s, and what is done with it there is not said" % loose if loose else "goes nowhere",
             "Say how it is finished or what it goes to, or confirm why it is left open." if loose else
-            "Join it to a pin or a splice, say that it is insulated, or confirm why it is left open."), [line["wire"]["id"]],
+            "Join it to a pin or a splice, say that it is insulated, or confirm why it is left open." + (
+                " If the connector takes it on its shell, its model lacks the category RF coaxial." if end["connector"] else "")), [line["wire"]["id"]],
             [line["id"], end["key"], line["wire"]["id"]] + ([loose] if loose else []), [dict(_said(line), at=end["key"])],
             {"cable": line["id"], "at": end["key"]})
         out.append(dict(found, needs=[need("loose_end", loose, "finish") if loose else need("cable", line["id"], "shield_ends")]))

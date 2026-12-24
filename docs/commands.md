@@ -260,7 +260,7 @@ Proposes wires between two connectors, by the names of their nets, and by rules 
 
 New harness between boards…: kind `file`.
 
-Makes a harness between two board connectors and opens it: in place of the open harness if that is empty, otherwise beside it. Its connectors know which board pin each meets, so that the checks see what a wire joins. What is not given stays open, and the answer lists it in "missing": the length, and the gauge, insulation and colour of the wires.
+Makes a harness between two board connectors and opens it: in place of the open harness if that is empty, otherwise beside it. Its connectors know which board pin each meets, so that the checks see what a wire joins. What is not given stays open, and the answer lists it in "missing": the length, and the gauge, insulation and colour of the wires. Between two connector models for coaxial cable (category "RF coaxial") each wire is the centre conductor of a coax of its own, and has no gauge, insulation or colour. The type of the coax is given only where one known type alone fits both, and is otherwise in "missing".
 
 - `boards` (list of object, needed): the boards, one file each. A KiCad board and the netlist of the same board are put together into one. Where another argument names a board, it is by its place in the list that board.list answers, from 0
   - `text` (text): what is in the file, if it is a text: a Kabelschau or WireViz YAML file, a KiCad board (.kicad_pcb) or netlist (.net)
@@ -280,8 +280,9 @@ Makes a harness between two board connectors and opens it: in place of the open 
   - `other` (text): as board.propose answers it. It may be left in, and is not read
   - `basis` (text): as board.propose answers it. It may be left in, and is not read
 - `rules` (true or false): false to propose wires only between nets of one name, and not between nets of different names that belong together by a rule, as TX to RX. Only counts where wires are not given; true if not given
+- `twist_pairs` (true or false): false to leave wires side by side that a board declares as the two halves of a differential pair ("pair" and "polarity" of its pins). Otherwise such two are twisted together and marked as a pair. True if not given
 - `awg` (whole number, 0 or more): the AWG size of every wire that has none of its own
-- `od_mm` (number, more than 0): the diameter over the insulation of every wire, in mm, measured or from its data sheet. A terminal takes only some: board.propose answers which in "insulation_mm", and the engine refuses another. If it is not given, whether the terminals take the wires stays open
+- `od_mm` (number): the diameter over the insulation of every wire, in mm, above 0, measured or from its data sheet. A terminal takes only some: board.propose answers which in "insulation_mm", and the engine refuses another. If it is not given, whether the terminals take the wires stays open
 - `colours` (true or false): true to give each wire a colour that has none of its own: the usual one of the connector's pins, black for a ground, red for a supply, and the others in turn
 - `length_mm` (number, more than 0): the length of the run in mm. No board says it: if it is not given the harness has none, and cannot be made until it has
 - `name` (text): its name; made of the boards and connectors if not given
@@ -291,7 +292,7 @@ Makes a harness between two board connectors and opens it: in place of the open 
 
 Add a board…: kind `engine`.
 
-Adds one more board connector to the open harness, on a run of its own, and wires it to a connector the harness has: a third board, another board of a design it has already, or another connector of a board it has. As board.harness, it leaves open what is not given.
+Adds one more board connector to the open harness, on a run of its own, and wires it to a connector the harness has: a third board, another board of a design it has already, or another connector of a board it has. As board.harness, it leaves open what is not given. Between two connector models for coaxial cable (category "RF coaxial") each wire is the centre conductor of a coax of its own, and has no gauge, insulation or colour. The type of the coax is given only where one known type alone fits both, and is otherwise in "missing".
 
 - `boards` (list of object, needed): the boards, one file each. A KiCad board and the netlist of the same board are put together into one. Where another argument names a board, it is by its place in the list that board.list answers, from 0
   - `text` (text): what is in the file, if it is a text: a Kabelschau or WireViz YAML file, a KiCad board (.kicad_pcb) or netlist (.net)
@@ -315,8 +316,9 @@ Adds one more board connector to the open harness, on a run of its own, and wire
   - `other` (text): as board.propose answers it. It may be left in, and is not read
   - `basis` (text): as board.propose answers it. It may be left in, and is not read
 - `rules` (true or false): false to propose wires only between nets of one name, and not between nets of different names that belong together by a rule, as TX to RX. Only counts where wires are not given; true if not given
+- `twist_pairs` (true or false): false to leave wires side by side that a board declares as the two halves of a differential pair ("pair" and "polarity" of its pins). Otherwise such two are twisted together and marked as a pair. True if not given
 - `awg` (whole number, 0 or more): the AWG size of every wire that has none of its own
-- `od_mm` (number, more than 0): the diameter over the insulation of every wire, in mm, measured or from its data sheet. A terminal takes only some: board.propose answers which in "insulation_mm", and the engine refuses another. If it is not given, whether the terminals take the wires stays open
+- `od_mm` (number): the diameter over the insulation of every wire, in mm, above 0, measured or from its data sheet. A terminal takes only some: board.propose answers which in "insulation_mm", and the engine refuses another. If it is not given, whether the terminals take the wires stays open
 - `colours` (true or false): true to give each wire a colour that has none of its own: the usual one of the connector's pins, black for a ground, red for a supply, and the others in turn
 - `length_mm` (number, more than 0): the length of the run in mm. No board says it: if it is not given the harness has none, and cannot be made until it has
 

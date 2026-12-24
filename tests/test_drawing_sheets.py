@@ -408,7 +408,7 @@ def test_a_design_that_may_not_be_made_says_so_on_every_sheet(paper):
     assert not d.release()["formal"]
     for g in sheets(d, "", paper):
         s = Sheet(g["svg"])
-        assert [t["s"] for t in s.texts].count("NOT FOR MANUFACTURE  ·  7 TO CONFIRM") == 1
+        assert [t["s"] for t in s.texts].count("NOT FOR MANUFACTURE  ·  9 TO CONFIRM") == 1
         assert [e.text for e in s.root.iter(SVG + "text") if e.get("data-stamp") is not None] == ["NOT FOR MANUFACTURE"]
 
 
@@ -553,7 +553,7 @@ def test_what_a_quote_needs_and_the_design_does_not_say_is_listed_as_data_and_on
     of = lambda what: [m for m in need if m["need"] == what]                                      # noqa: E731
     assert sorted(w for m in of("length") if m["code"] == "no-length" for w in m["where"]) == ["K03", "K46", "K47"]
     assert sorted(w for m in of("length") if m["code"] == "no-order-length" for w in m["where"]) == ["CDH-1", "DEDRA", "PLSB-1", "SBC-3"]      # two cables bought ready-made
-    assert {w for m in of("gauge") for w in m["where"]} == {"K01-1", "K02-1", "K04-1", "K06-1", "K07-1", "K08-1", "K09-1", "K29-1"}
+    assert not of("gauge") and not of("colour")                                                 # a coax has neither to give
     assert len(of("tolerance")) == len(of("workmanship")) == 1 and any(m["code"] == "no-build-quantity" for m in of("quantity"))
     open_ = {b["find"] for b in d.bom() if not b["part"] and b["kind"] in ("connector", "cable")}
     assert {int(re.search(r"\(find (\d+)\) has none", m["message"])[1]) for m in of("part number") if m["message"].endswith(") has none.")} == open_

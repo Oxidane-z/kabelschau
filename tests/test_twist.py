@@ -252,6 +252,20 @@ def test_what_is_declared_of_the_pins_comes_before_their_names():
     assert found(boards({"net": "SIG+"}, {"net": "SIG-"})) and found(boards(*supply)) == []
 
 
+def test_a_pair_that_a_board_declares_needs_nothing_else_said_of_its_pins():
+    """A pin with a pair and a polarity, and neither a role nor a type: a board of a harness of boards has them so."""
+    pins = [{"pin": str(n), "net": net, **({"pair": "USB", "polarity": "PN"[n - 1]} if n < 3 else {})} for n, net in enumerate(("USB_P", "USB_N", "GND"), 1)]
+    doc = {"kabelschau": 3, "styles": [{"id": "s", "model": "x", "pincount": 3}], "connectors": [{"id": "A", "style": "s"}, {"id": "B", "style": "s"}],
+           "topology": {"segments": [{"id": "S1", "between": ["A", "B"], "length_mm": 100}]},
+           "wires": [{"id": "W%d" % n, "from": "A.%d" % n, "to": "B.%d" % n} for n in (1, 2, 3)],
+           "devices": [{"id": d, "name": d, "interfaces": [{"id": d + "-J1", "ref": "J1", "pins": [p if d == "hub" else {k: p[k] for k in ("pin", "net")} for p in pins]}]}
+                       for d in ("hub", "port")],
+           "bindings": [{"interface": d + "-J1", "connector": c, "pins": {"1": "1", "2": "2", "3": "3"}} for d, c in (("hub", "A"), ("port", "B"))]}
+    [r] = [r for r in Design(doc).risks if r["rule"] == "pair-not-twisted"]
+    assert r["wires"] == ["W1", "W2"] and "declared as a differential pair (USB)" in r["message"]
+    assert [(e["basis"], e["pair"], e["polarity"]) for e in r["evidence"]] == [("declared", "USB", "P"), ("declared", "USB", "N")]
+
+
 def test_a_pair_is_known_by_what_the_connector_model_calls_its_pins():
     doc = copy.deepcopy(DOC)
     for w in doc["wires"]:

@@ -371,7 +371,65 @@ def test_a_shield_around_a_run_of_loose_wires_covers_it():
     d.around("twist", ["W1", "W2"])
     r = read(d)
     assert [s.get("covering") for s in r["document"]["topology"]["segments"]] == ["shield"]
-    assert [w["twist"] for w in r["document"]["wires"]] == ["T1", "T1"] and said(r, "twist")["refs"] == ["W1, W2"]
+    assert [w["twist"] for w in r["document"]["wires"]] == ["T1", "T1"]
+    # the editor shows a twist, so there is nothing to say of it; a Kabelschau that does not know it refuses the file
+    assert "twist" not in codes(r) and r["document"]["kabelschau"] == 5
+    assert [(t["twist"], t["wires"], t["pair"]) for t in Design(r["document"]).report()["twists"]] == [("T1", ["W1", "W2"], False)]
+
+
+def _four(cables=()):
+    d = Diagram()
+    d.connector("J1", (100, 500), ["1", "2", "3", "4"])
+    d.connector("J2", (400, 500), ["1", "2", "3", "4"], side="left")
+    for n in "1234":
+        d.wire("W" + n, "J1." + n, "J2." + n)
+    for ref, inside in cables:
+        d.around("cable", inside, ref)
+    return d
+
+
+def test_two_twists_in_a_cable_are_two_pairs_of_it():
+    d = _four([("C1", ["W1", "W2", "W3", "W4"])])
+    d.around("twist", ["W1", "W2"])
+    d.around("twist", ["W3", "W4"])
+    d.around("twist", ["W3", "W4"])                         # drawn a second time along the cable: still one
+    r = read(d)
+    assert [w["twist"] for w in r["document"]["wires"]] == ["T1", "T1", "T2", "T2"] and "twist" not in codes(r)
+    assert r["document"]["cables"] == [{"id": "C1"}] and not errors(r)
+
+
+def test_a_twist_round_all_of_a_cable_stays_the_cables():
+    d = _four([("C1", ["W1", "W2", "W3", "W4"])])
+    d.around("twist", ["W1", "W2", "W3", "W4"])
+    r = read(d)
+    assert r["document"]["cables"] == [{"id": "C1", "twisted": True}] and r["document"]["kabelschau"] == 2
+    assert not [w for w in r["document"]["wires"] if "twist" in w] and "twist" not in codes(r)
+
+
+@pytest.mark.parametrize("cables, twists, says, refs", [
+    ([("C1", ["W1", "W2"]), ("C2", ["W3", "W4"])], [["W1", "W2", "W3", "W4"]], "not all in one cable", ["W1, W2, W3, W4"]),
+    ([("C1", ["W1", "W2"])], [["W1", "W3"]], "not all in one cable", ["W1, W3"]),
+    ([], [["W1"]], "fewer than two wires", ["W1"]),
+    ([], [["W1", "W2"], ["W1", "W2", "W3"]], "in another twist already", ["W1, W2, W3"]),
+])
+def test_a_twist_a_design_cannot_hold_is_said_and_left_out(cables, twists, says, refs):
+    d = _four(cables)
+    for t in twists:
+        d.around("twist", t)
+    r = read(d)                                             # it opens: a twist is no reason to refuse a diagram
+    assert says in said(r, "twist")["message"] and said(r, "twist")["refs"] == refs and not errors(r)
+    kept = [w["id"] for w in r["document"]["wires"] if w.get("twist")]
+    assert kept == (["W1", "W2"] if len(twists) > 1 else [])
+
+
+def test_no_cable_is_taken_for_a_coax_by_its_name():
+    """Nothing known of these files says what kind of cable one is, so none is guessed from what it is called."""
+    d = pair()
+    d.wire("W1", "J1.1", "J2.1")
+    d.around("cable", ["W1"], "C1", Comment="RG316 coax")
+    d.around("shield", ["W1"])
+    r = read(d)
+    assert r["document"]["cables"] == [{"id": "C1", "type": "RG316 coax", "shield": True}] and r["document"]["kabelschau"] == 2
 
 
 def test_a_cable_drawn_twice_is_one_and_its_wires_are_those_both_sides_name():

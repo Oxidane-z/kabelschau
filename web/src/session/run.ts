@@ -50,7 +50,9 @@ export function runner(store: Store, page: { say: (what: string) => void; select
       store.commit(doc => { r = call({ ...more, doc }, id, args) as Result<unknown>; return (r.ok && r.doc) || doc })
       return r ? told(r) : refuse('not-open', 'That harness is no longer there.')
     }
-    const from = store.ticket(), r = call({ ...more, doc: store.now() }, id, args)
+    // a command that opens a harness puts it in the list itself: not once what it was for is gone
+    const list = more.project, project = still && list ? { ...list, update: (change: Parameters<typeof list.update>[0]) => (still() ? list.update(change) : list.now()) } : list
+    const from = store.ticket(), r = call({ ...more, project, doc: store.now() }, id, args)
     const put = (r: Result<unknown>) => told(!r.ok || !r.doc || store.commitAt(from, r.doc) ? r
       : refuse('changed', 'Not changed: the harness changed while this was being worked out. Do it again.'))
     const late = (r: Result<unknown>) => (still && !still() ? refuse('changed', 'Not changed: what it was for was closed meanwhile.') : put(r))

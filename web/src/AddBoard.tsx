@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { type Doc, type Style, center, wireCss } from './doc'
-import { BY_NAME, Before, NotProposed, RulesSwitch, WireCells, WireFields, netText, pinoutColour, unfitGauges } from './BoardHarness'
+import { BY_NAME, Before, NotProposed, RulesSwitch, TwistSwitch, WireCells, WireFields, netText, pinoutColour, unfitGauges, wiresFor } from './BoardHarness'
 import type { Board, BoardPinState, BoardPlan } from './model/answers'
 import { NO_LOOK, type Proposal, type Wires, gaugesFor, insulationFor, latestOnly, looksOf, stillMissing, withOwn, withRules } from './requests'
+import { coaxWords, declaredPairs } from './boardWires'
+import { isRf } from './model/coax'
 import { baseName, freeId, harnessPins, idOf, likelyPartner, partOf, proposeOnto, sameDesign } from './boards'
 import { Dialog } from './session/Dialog'
 import { type Asking, useAsk } from './session/useAsk'
@@ -53,6 +55,7 @@ export function AddBoard({ boards, doc, library, task, added, ...asking }: Askin
   const whole = useRef(false)          // the person set every wire at once: a late proposal adds nothing
   const [length, setLength] = useState('')
   const [look, setLook] = useState(NO_LOOK)
+  const [twist, setTwist] = useState(true)
   useEffect(() => () => proposals.stop(), [])
 
   useEffect(() => {
@@ -101,14 +104,15 @@ export function AddBoard({ boards, doc, library, task, added, ...asking }: Askin
   const taken = new Set(pairs.map(([, x]) => x))
   const finished = doc.finished_cables?.some(f => f.ends.includes(to))                // its terminals come with the cable
   const models = [finished ? undefined : doc.styles.find(s => s.id === doc.connectors.find(c => c.id === to)?.style), library.find(s => s.id === housing)]
-  const offered = gaugesFor(models)
+  const offered = gaugesFor(models), coax = models.every(isRf) ? coaxWords(models) : undefined
+  const halves = part && !coax ? declaredPairs(pairs.map(([x, y]) => [pins.find(p => p.pin === x), part.pins.find(p => p.pin === y)])) : []
   // a wire on the pin already is the same net: the new one takes its colour, where it is one the editor draws
   const colourOn = (wires: string[]) => doc.wires.find(w => wires.includes(w.id) && w.color && wireCss(w.color) !== wireCss())?.color
   const looks = looksOf(look, pins.map(p => ({ pin: p.pin, net: p.name,
     color: colourOn(p.wires) ?? pinoutColour(models[0], p.pin) ?? pinoutColour(models[1], wires[p.pin]?.to) })), pairs.map(([pin]) => pin))
   const insulation = insulationFor(models, Object.values(looks))
-  const missing = part && to ? stillMissing(Number(length) > 0, Object.values(looks), housing ? [] : [part.ref], insulation.asked && !look.od) : []
-  const unfit = unfitGauges(looks, offered.sizes)
+  const missing = part && to ? stillMissing(Number(length) > 0, coax ? [] : Object.values(looks), housing ? [] : [part.ref], !coax && insulation.asked && !look.od).concat(coax?.missing ?? []) : []
+  const unfit = coax ? [] : unfitGauges(looks, offered.sizes)
   const existing = device !== NEW ? (doc.devices ?? []).find(d => d.id === device) : undefined
   const already = existing && part && (existing.interfaces ?? []).some(i => i.ref === part.ref)
   const newId = idOf(id.trim(), '') || defaultId
@@ -116,9 +120,9 @@ export function AddBoard({ boards, doc, library, task, added, ...asking }: Askin
   const add = () => {
     if (!b || !part || !to) return
     void ask('board.add', {
-      boards: [{ board: b }], to, at: at || to, ...(Number(length) > 0 && { length_mm: Number(length) }), ...(look.od && { od_mm: Number(look.od) }),
+      boards: [{ board: b }], to, at: at || to, ...(Number(length) > 0 && { length_mm: Number(length) }), ...(look.od && !coax && { od_mm: Number(look.od) }), ...(!twist && { twist_pairs: false }),
       end: { board: 0, ref: part.ref, housing, device: existing ? existing.id : newId, ...(!existing && name.trim() && { name: name.trim() }) },
-      wires: pairs.map(([pin, onBoard]) => ({ from: pin, to: onBoard, ...(looks[pin].color && { color: looks[pin].color }), ...(looks[pin].gauge && { awg: Number(looks[pin].gauge) }) })),
+      wires: wiresFor(pairs, coax ? {} : looks),
     }, ({ value, notes }) => {
       added()
       return `Added ${value!.connector} on ${value!.device}, ${count(value!.wires.length, 'wire')}.${notes ? ` To check: ${notes.slice(0, 2).join(' ')}` : ''}`
@@ -173,7 +177,7 @@ export function AddBoard({ boards, doc, library, task, added, ...asking }: Askin
           {part && to && <>
             <h4>Length and wire</h4>
             <WireFields length={length} setLength={setLength} measure="Measure the new run: it is never taken from the board files."
-                        look={look} setLook={setLook} offered={offered} insulation={insulation} wires={pairs.length} colours={`A wire on a pin that has one already takes its colour. ${BY_NAME}`} />
+                        look={look} setLook={setLook} offered={offered} insulation={insulation} wires={pairs.length} colours={`A wire on a pin that has one already takes its colour. ${BY_NAME}`} coax={coax?.text} />
             <h4>Wires</h4>
             <div className="bh-tools"><span className="muted">Propose:</span>
               <button onClick={() => setEvery(proposeOnto(pins, part.pins))}>Same net names</button>
@@ -192,11 +196,12 @@ export function AddBoard({ boards, doc, library, task, added, ...asking }: Askin
                     <option value="">no wire</option>
                     {part.pins.map(x => <option key={x.pin} value={x.pin} disabled={taken.has(x.pin) && x.pin !== w?.to}>{x.pin} · {netText(x)}</option>)}</select></td>
                   <td className={q ? `pin-${q.state}` : ''}>{netText(q)}</td>
-                  <WireCells on={`${to} pin ${p.pin}`} look={looks[p.pin]} sizes={offered.sizes} set={(what, v) => setLook(l => withOwn(l, p.pin, what, v))} />
+                  <WireCells on={`${to} pin ${p.pin}`} look={coax ? undefined : looks[p.pin]} sizes={offered.sizes} set={(what, v) => setLook(l => withOwn(l, p.pin, what, v))} />
                   <td className={odd ? 'doubt' : 'muted'}>{w?.to ? odd || w.basis : ''}</td>
                 </tr>
               })}</tbody>
             </table>
+            <TwistSwitch on={twist} pairs={halves.map(two => two.map(i => pairs[i][0]))} set={setTwist} />
             <NotProposed proposal={proposal} wires={wires} />
             <p className="muted">A pin of {to} that has a wire already takes a second one, as a bus does. A net name only proposes a wire; it proves
               nothing about voltage or direction.</p>

@@ -54,6 +54,18 @@ def test_the_fixed_sample_is_two_connectors_a_300_mm_run_and_four_28_awg_wires()
     assert r["sourceMap"]["wires"]["W1-3"] == {"cable": "W1", "core": 3, "sets": [0]}
 
 
+@pytest.mark.parametrize("says", ["type: RG316", "type: Coax", "category: coax, type: RG316"])
+def test_a_cable_called_a_coax_is_a_cable_with_a_shield(says):
+    """The one category WireViz knows is ``bundle``, and it has no field for the kind of a cable: a name is no proof."""
+    doc = ok("""
+        connectors: {A: {pincount: 1}, B: {pincount: 1}}
+        cables: {W1: {%s, wirecount: 1, length: 1, shield: true}}
+        connections: [[{A: 1}, {W1: 1}, {B: 1}]]
+    """ % says)["document"]
+    assert doc["kabelschau"] == 2 and doc["cables"] == [
+        {"id": "W1", "type": "Coax" if "Coax" in says else "RG316", "shield": True, "cores": 1}]
+
+
 def test_two_cables_between_the_same_connectors_stay_two_runs():
     r = ok("""
         connectors:

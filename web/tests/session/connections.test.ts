@@ -141,9 +141,13 @@ describe('harnesses from a list, by keys', () => {
 
   it('a file that is no board is said, and the list stays', async () => {
     await open(); paste(LIST); await p.until(() => count())
-    files('Board files', new File(['kabelschau: 2\nname: a\n'], 'a.yaml'))
-    await p.until(() => inBox('[role="alert"]'), 'what is wrong with it')
+    files('Board files', new File(['kabelschau: 2\nname: a\n'], 'a.yaml'), board('fc.kicad_pcb'))
+    expect(box().textContent).toContain('Reading a.yaml')
+    await p.until(() => part('Boards of the list').includes('9 connectors'), 'the board beside it')
+    await p.until(() => !keep().hasAttribute('disabled'))
     expect(inBox('[role="alert"]').textContent).toBe('a.yaml is a Kabelschau design (format 2), not a board.')
     expect(count()).toBe('10 lines: 0 certain, 10 wait.')
+    files('Board files', board('sensor.kicad_pcb'))
+    await p.until(() => !inBox('[role="alert"]'), 'it to be forgotten')
   }, 30_000)
 })

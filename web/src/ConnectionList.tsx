@@ -34,6 +34,7 @@ export function ConnectionList({ doc, ...asking }: Asking & { doc: Doc }) {
   const [typed, setTyped] = useState<Record<string, string>>({})               // the insulation of a size, as it is typed
   const [remove, setRemove] = useState<string[]>([])
   const [pasted, setPasted] = useState(0)
+  const [ofBoards, setOfBoards] = useState({ busy: '', bad: '' })                // of the files of boards: which is being read, and which are none
   const [read, setRead] = useState<{ asked: unknown; source: unknown; args: Given; value?: Read; why?: string; table?: Table | null } | null>(null)
   const [reads] = useState(latestOnly)
   useEffect(() => () => reads.stop(), [])
@@ -71,13 +72,14 @@ export function ConnectionList({ doc, ...asking }: Asking & { doc: Doc }) {
   const addBoards = async (chosenFiles: File[]) => {
     const got: typeof files = [], bad: string[] = []
     for (const f of chosenFiles) {
+      setOfBoards({ busy: `Reading ${f.name}…`, bad: '' })                     // a large board takes a while
       const r = await run('file.read', { name: f.name, base64: toBase64(new Uint8Array(await f.arrayBuffer())) }, { quiet: true })
       const board = r.ok ? r.value?.board as Board | undefined : undefined
       if (board) got.push({ name: f.name, board })
       else bad.push(r.ok ? `${f.name} is ${r.value?.label}, not a board.` : r.message)
     }
     if (got.length) setFiles(was => [...was.filter(f => !got.some(g => g.name === f.name)), ...got])
-    setError(bad.join(' '))
+    setOfBoards({ busy: '', bad: bad.join(' ') })
   }
   const wrong = value?.sizes.filter(s => typed[s.size]?.trim() && diameter(typed[s.size]) === null) ?? []
   const touched = !!source || files.length > 0 || remove.length > 0 || Object.keys(chosen).length > 0 || Object.keys(typed).length > 0
@@ -115,6 +117,8 @@ export function ConnectionList({ doc, ...asking }: Asking & { doc: Doc }) {
         <h4>Boards</h4>
         <label>Board files <input type="file" multiple accept=".kicad_pcb,.net,.PcbDoc" aria-label="Board files" onChange={e => void addBoards([...e.target.files ?? []])} /></label>
         <p className="muted">KiCad (.kicad_pcb, .net) or Altium (.PcbDoc). One file may be several boards.</p>
+        {ofBoards.busy && <p role="status" className="muted">{ofBoards.busy}</p>}
+        {ofBoards.bad && <p role="alert">{ofBoards.bad}</p>}
         <Boards boards={value.boards} files={files.map(f => f.name)} chosen={chosen} doc={doc} choose={(name, tie) => setChosen(was => ({ ...was, [name]: tie }))} />
 
         {value.sizes.length > 0 && <><h4>Diameter over the insulation</h4>
@@ -137,7 +141,7 @@ export function ConnectionList({ doc, ...asking }: Asking & { doc: Doc }) {
       </>}
     </div>
     <footer><span className="muted">No cable is made of the list yet: that comes in a later version. Keeping it puts the list and all connectors of its boards into the design, as one step you can undo.</span>
-      <button className="primary" disabled={busy || !value || !now || wrong.length > 0 || !touched}
+      <button className="primary" disabled={busy || !!ofBoards.busy || !value || !now || wrong.length > 0 || !touched}
               onClick={() => read && void ask('connections.take', read.args, r => `List kept. ${r.notes!.join(' ')}`)}>Keep the list</button></footer>
   </Dialog>
 }

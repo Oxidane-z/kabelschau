@@ -41,7 +41,7 @@ from __future__ import annotations
 
 import re
 
-from . import erc
+from . import coax, erc
 from .findings import BENDS, BLOCK, finding, INCOMPLETE_WIRE, MAKING, NET_MISMATCH, NO_LENGTH, POWER_CONFLICT, RULES, SIGNAL_CONFLICT
 from .graph import core
 from .mating import board_connectors
@@ -459,8 +459,8 @@ def _missing(design, w: dict, by_gauge: bool) -> tuple:
     as well, but not its colour: one number may come in several."""
     cable = design.cables.get(str(w.get("cable"))) or {}
     core, part = w.get("core"), str(cable.get("part") or "").strip()
-    if design._bought_made(w) or (cable and core == "s"):
-        return ()
+    if design._bought_made(w) or (cable and core == "s") or coax.is_coax(cable):
+        return ()                       # the centre conductor of a coax has neither: its cable's type says what it is
     empty = lambda *keys: all(w.get(k) in (None, "") for k in keys)                       # noqa: E731
     own = not cable and str(w.get("part") or "").strip()
     gauge = empty("awg", "mm2") and (by_gauge or not (part or own or _SIZE.search(str(cable.get("type") or ""))))

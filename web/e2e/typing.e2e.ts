@@ -11,7 +11,7 @@ import { fromMenu, openMenu } from './menus'
 const fixture = fileURLToPath(new URL('../../tests/fixtures/editor/erc-declared.yaml', import.meta.url))
 const ENGINE = { timeout: 80_000 }
 const mod = process.platform === 'darwin' ? 'Meta' : 'Control'
-type Draft = { name: string; topology: { segments: { id: string; length_mm: number }[] }; devices: { interfaces: { id: string; pins: Record<string, unknown>[] }[] }[] }
+type Draft = { name: string; topology: { segments: { id: string; length_mm: number | null }[] }; devices: { interfaces: { id: string; pins: Record<string, unknown>[] }[] }[] }
 /** The harness of that name as this browser keeps it. */
 const draft = (page: Page, name = 'FC and sensor, declared') => page.evaluate(n => Object.keys(localStorage)
   .filter(k => k.startsWith('kabelschau.harness.')).map(k => JSON.parse(localStorage.getItem(k)!)).find(d => d.name === n), name) as Promise<Draft | undefined>
@@ -133,7 +133,7 @@ test('a length is typed on the canvas: Enter takes it, a click on another takes 
 
   // none is left without a length but the two emptied here: Tab goes from one to the other, and closes after the last
   for (const id of ['S1', 'S3']) { await segment(page, id).click(); await typed(id).fill(''); await page.keyboard.press('Enter') }
-  await expect.poll(() => lengths(page)).toEqual({ S2: 150 })
+  await expect.poll(() => lengths(page)).toEqual({ S1: null, S2: 150, S3: null })
   await segment(page, 'S1').click()
   await page.keyboard.type('10')
   await page.keyboard.press('Tab')

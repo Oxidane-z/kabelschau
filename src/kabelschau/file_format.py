@@ -153,7 +153,9 @@ def detect_data(data) -> dict:
     if isinstance(cables, list) and cables and all(_is_endpoint_cable(c) for c in cables):
         matches.append(("kabelschau-1", ["cables"]))
     partial_wireviz = False
-    if "connections" in data:
+    # a design may keep the list it is made from under this name (docs/harnesses-from-a-list.md): a mapping, where WireViz has a list
+    ours = any(f in NATIVE for f, _ in matches) and isinstance(data.get("connections"), (dict, type(None)))
+    if "connections" in data and not ours:
         maps = [k for k in ("connectors", "cables") if isinstance(data.get(k), dict)]
         whole = (isinstance(data["connections"], list) and maps
                  and all(k in maps for k in ("connectors", "cables") if k in data))

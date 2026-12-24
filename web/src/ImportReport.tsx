@@ -1,5 +1,7 @@
 import { useState } from 'react'
+import { DialogHead } from './DialogHead'
 import type { Doc } from './doc'
+import { Help } from './Help'
 import { type Board, type ImportRow, issueText } from './model/answers'
 import type { WirevizExport } from './model/operations.generated'
 import { Dialog } from './session/Dialog'
@@ -28,8 +30,8 @@ export function ImportReport({ rows, open, plan, update, add, close }: { rows: I
   const ready = rows.flatMap(r => (r.doc ? [r.doc] : []))
   const boards = rows.flatMap(r => (r.board?.board ? [r.board.board] : []))
   return <Dialog name="Files to open" className="assembly import-report" close={close}>
-      <header><div><span className="muted">{rows.length} file{rows.length === 1 ? '' : 's'} chosen</span><h3>Files to open</h3></div>
-        <button onClick={close}>{ready.length ? 'Cancel' : 'Close'}</button></header>
+      <DialogHead over={`${count(rows.length, 'file')} chosen`} title="Files to open" leave={ready.length ? 'Cancel' : 'Close'} close={close} about="opening files"
+                  help="Nothing is opened or changed yet, and the files themselves are only read. A board is no design: it is what a harness plugs into." />
       <div className="assembly-scroll">
         <table>
           <thead><tr><th>File</th><th>Read as</th><th>Result</th></tr></thead>
@@ -50,8 +52,7 @@ export function ImportReport({ rows, open, plan, update, add, close }: { rows: I
           })}</tbody>
         </table>
       </div>
-      <footer><span className="muted">Nothing has been opened or changed yet. The files themselves are only read.</span>
-        <span className="actions">
+      <footer><span /><span className="actions">
           {boards.length > 0 && update && <button className={ready.length ? '' : 'primary'} autoFocus={!ready.length} onClick={() => update(boards)}>
             Update from boards…</button>}
           {boards.length > 0 && add && <button onClick={() => add(boards)}>Add to this harness…</button>}
@@ -72,8 +73,8 @@ export function WirevizCopy({ result, name, save, choose, close }: { result: Wir
   const [accepted, setAccepted] = useState(false)
   const ready = accepted && result.mixed.every(m => picked[m.cable])
   return <Dialog name="WireViz copy" className="assembly import-report" close={close}>
-      <header><div><span className="muted">WireViz {result.version}</span><h3>A WireViz copy of {name}</h3></div>
-        <button onClick={close}>Cancel</button></header>
+      <DialogHead over={`WireViz ${result.version}`} title={`A WireViz copy of ${name}`} close={close} about="a WireViz copy"
+                  help="The copy is a new file, for WireViz. The design itself stays as it is." />
       <div className="assembly-scroll">
         {refused ? <>
           <p role="alert">A WireViz cable has one gauge. The wires of {result.mixed.length === 1 ? 'this cable differ' : 'these cables differ'} in size, so the copy is not written as it is.</p>
@@ -94,12 +95,12 @@ export function WirevizCopy({ result, name, save, choose, close }: { result: Wir
         </> : <>
           <p className="counts">{count(s.connectors, 'connector')}, {count(s.cables, 'cable')}, {count(s.bundles, 'bundle')} of loose wires, {count(s.wires, 'wire')}.</p>
           {result.complete
-            ? <p className="muted">The copy says everything the design does, apart from where things sit and how they look.</p>
-            : <><p className="muted">The copy leaves out or changes:</p>
+            ? <p>It leaves out where things sit and how they look, and nothing else.</p>
+            : <><p>The copy leaves out or changes:</p>
               <ul className="notes">{result.issues.map((i, j) => <li key={j} className="muted">{issueText(i)}</li>)}</ul></>}
         </>}
       </div>
-      <footer><span className="muted">{refused ? 'Or cancel, and give the wires of each cable one size.' : 'The design itself stays as it is; the copy is a new file.'}</span>
+      <footer><span className="actions">{refused && <Help about="cables whose wires differ in size">To lose no size, cancel, and give the wires of each cable one size.</Help>}</span>
         {refused
           ? <button className="primary" disabled={!ready} onClick={() => choose(picked)}>Write the copy</button>
           : <button className="primary" autoFocus onClick={save}>Save the copy</button>}</footer>

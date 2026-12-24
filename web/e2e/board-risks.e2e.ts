@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { type Page, expect, test } from '@playwright/test'
+import { allWires, toWires } from './boards'
 import { complete } from './complete'
 import { fromMenu, onPaper } from './menus'
 
@@ -37,8 +38,10 @@ async function harness(page: Page, straight = false) {
   await page.getByRole('button', { name: 'Load the demo' }).click()
   await choose(page, 'fc.kicad_pcb', 'sensor.kicad_pcb')
   await files(page).getByRole('button', { name: 'Plan a harness between boards…' }).click(ENGINE)
+  await toWires(plan(page))
   await plan(page).getByLabel('Length in mm').fill('250', ENGINE)
   if (straight) {                                           // fc's SDA to the sensor's SCL, and SCL to SDA
+    await allWires(plan(page))
     await plan(page).getByRole('combobox', { name: 'End 2 pin wired to end 1 pin 2' }).selectOption('')
     await plan(page).getByRole('combobox', { name: 'End 2 pin wired to end 1 pin 3' }).selectOption('3')
     await plan(page).getByRole('combobox', { name: 'End 2 pin wired to end 1 pin 2' }).selectOption('2')

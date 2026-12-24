@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { type Page, expect, test } from '@playwright/test'
+import { allWires, toWires } from './boards'
 import { type Table, closeTables, openTable } from './dock'
 import { fromMenu } from './menus'
 
@@ -47,7 +48,9 @@ test.beforeEach(async ({ page }) => {
 async function fcAndSensorA(page: Page) {
   await choose(page, 'fc.kicad_pcb', 'sensor.kicad_pcb')
   await files(page).getByRole('button', { name: 'Plan a harness between boards…' }).click(ENGINE)
+  await toWires(plan(page))
   await plan(page).getByLabel('Length in mm').fill('250', ENGINE)
+  await allWires(plan(page))
   await expect(plan(page).getByText('same net name', { exact: true })).toHaveCount(4, ENGINE)
   await plan(page).getByRole('button', { name: 'Create harness' }).click()
   await expect(page.getByLabel('Design name')).toHaveValue('fc J1 to sensor J1', ENGINE)
@@ -62,6 +65,7 @@ async function addSensorB(page: Page) {
   await expect(d.getByRole('combobox', { name: 'Wired to', exact: true })).toHaveValue('fc-J1', ENGINE)
   await expect(d.getByRole('combobox', { name: 'Which board' })).toHaveValue('')        // a new board, not the sensor there
   await expect(d.getByLabel('Id of the new board')).toHaveAttribute('placeholder', 'sensor-2')
+  await allWires(d)
   await expect(d.getByText('same net name', { exact: true })).toHaveCount(4)
   await expect(d.getByRole('combobox', { name: 'J1 pin wired to fc-J1 pin 2' })).toHaveValue('3')      // SDA, crossed
   await d.getByLabel('Id of the new board').fill('sensor-b')

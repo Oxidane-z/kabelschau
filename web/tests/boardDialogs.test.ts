@@ -128,13 +128,16 @@ const ASKED = ['terminal-needs-gauge', 'terminal-diameter-unknown', 'incomplete-
 describe('the dialogs', () => {
   let engine: TestEngine, root: FakeElement, act: (step: () => void) => void
   let boards: Board[], sent: { action: string; spec?: { pairs: unknown[]; length_mm?: number } }[] = []
-  let harness: (use?: Board[], ready?: string) => Promise<{ made: () => Doc | undefined; close: () => void; said: string[] }>
+  let harness: (use?: Board[], ready?: string, whole?: boolean) => Promise<{ made: () => Doc | undefined; close: () => void; said: string[] }>
   let add: (doc: Doc, use?: Board, ready?: string) => Promise<{ made: () => Doc | undefined; close: () => void; said: string[] }>
 
+  let held: Promise<void> | undefined
   const task = async <T,>(_: 'kicad', data: unknown): Promise<T> => {
     const d = data as { action: string }
     sent.push(d)
-    return engine.ask<T>('kicad', d)
+    const said = engine.ask<T>('kicad', d)
+    if (d.action === 'propose') await held                                                 // where a test holds the proposals back
+    return said
   }
   const until = async (ready: () => unknown) => {
     for (let i = 0; i < 200 && !ready(); i++) await new Promise(ok => setTimeout(ok, 5))
@@ -147,7 +150,22 @@ describe('the dialogs', () => {
   const colour = (on: boolean) => act(() => { const box = root.querySelectorAll('label').find(l => l.textContent.includes('Colour the wires'))!.querySelector('input'); box.checked = on; fire(box, 'click') })
   const button = (name: string) => root.querySelectorAll('button').find(b => b.textContent === name)!
   const missing = () => root.querySelector('.bh-missing').textContent as string
-  const notes = () => root.querySelectorAll('ul.notes').map(l => l.textContent).join(' ')
+  const press = (name: string) => act(() => { fire(button(name), 'click') })
+  /** The whole dialog, without what is behind a ?. */
+  const text = () => root.textContent as string
+  /** What a ? opens, read and closed again. */
+  const help = (about: string) => { const ask = labelled(`About ${about}`); act(() => { fire(ask, 'click') }); const said = root.querySelector('.help-text').textContent as string; act(() => { fire(ask, 'click') }); return said }
+  /** On to the second step, where the dialog did not open on it. */
+  const on = () => { if (button('Next: length and wires')) press('Next: length and wires') }
+  /** The line that stands for the wires that are certain, and the whole table. */
+  const fold = () => root.querySelectorAll('button.fold').find(b => /wire|Proposing/.test(b.textContent))!
+  /** A housing chosen, on the first step, and back to the wires. */
+  const housing = (i: number, value: string) => {
+    if (button('Back')) press('Back')
+    act(() => { const el = root.querySelectorAll('.bh-end')[i].querySelectorAll('select')[2]; el.value = value; fire(el, 'change') })
+    on()
+  }
+  const unfold = () => { if (fold()?.getAttribute('aria-expanded') === 'false') act(() => { fire(fold(), 'click') }) }
   const asked = (doc: Doc) => [...new Set((engine.report(doc) as Report).issues.map(i => i.code).filter(c => ASKED.includes(c)))].sort()
 
   beforeAll(async () => {
@@ -159,11 +177,12 @@ describe('the dialogs', () => {
     const { createRoot } = await import('react-dom/client')
     const { BoardHarness } = await import('../src/BoardHarness')
     const { AddBoard } = await import('../src/AddBoard')
-    const mount = async (dialog: Parameters<ReturnType<typeof createRoot>['render']>[0], ready: string) => {
+    /** Mounted, on the step of the wires, with all of them in sight, or (`whole` false) as it opens. */
+    const mount = async (dialog: Parameters<ReturnType<typeof createRoot>['render']>[0], ready: string, whole = true) => {
       sent = []
       const r = createRoot(root as unknown as Element)
       act(() => r.render(dialog))
-      await until(() => labelled(ready))
+      await until(() => { on(); if (whole) unfold(); return labelled(ready) })
       return { close: () => act(() => r.unmount()) }
     }
     /** The way to the commands, on this design, as the page has it (session/run.ts). */
@@ -174,9 +193,9 @@ describe('the dialogs', () => {
         { engine: { task: task as never }, project: { now: () => p, update: f => (p = f(p)) } })
       return { run, said, made: () => { const { doc: open } = p.hists[p.current]; return open === doc ? undefined : open } }
     }
-    harness = async (use = boards, ready = 'Gauge of the wire on end 1 pin 1') => {
+    harness = async (use = boards, ready = 'Gauge of the wire on end 1 pin 1', whole = true) => {
       const { run, said, made } = page(emptyDoc())
-      const d = await mount(createElement(BoardHarness, { boards: use, library, task, run, say: s => said.push(s), created: () => {}, close: () => {} }), ready)
+      const d = await mount(createElement(BoardHarness, { boards: use, library, task, run, say: s => said.push(s), created: () => {}, close: () => {} }), ready, whole)
       return { ...d, said, made }
     }
     add = async (doc, use = boards[1], ready = 'Gauge of the wire on fc-J1 pin 1') => {
@@ -209,7 +228,8 @@ describe('the dialogs', () => {
     colour(true)
     expect(missing()).toBe('Still missing: the insulation diameter. You can give it later.')
     expect(shown('Insulation diameter in mm')).toBe('')                                    // what a wire of AWG 28 usually has is no measure of this one
-    expect(notes()).toContain('For AWG 28, the terminals of JST SH 1.0 mm, 4 circuits take insulation of 0.4 to 0.8 mm')
+    expect(text()).toContain('0.4 to 0.8 mm fits')                                         // beside the field; all of it where it is asked for
+    expect(help('the length and the wire')).toContain('For AWG 28, the terminals of JST SH 1.0 mm, 4 circuits take insulation of 0.4 to 0.8 mm')
     act(() => type(labelled('Insulation diameter in mm'), '0.6'))
     expect(root.querySelector('.bh-missing')).toBeNull()
     expect(['1', '2', '3', '4'].map(n => [shown(`Gauge of the wire on end 1 pin ${n}`), shown(`Colour of the wire on end 1 pin ${n}`)])).toEqual([['28', 'RD'], ['28', 'BU'], ['28', 'YE'], ['28', 'BK']])
@@ -263,11 +283,11 @@ describe('the dialogs', () => {
 
   it('a housing chosen after the gauge that has no terminal for it: said, not changed, and not made so', async () => {
     const d = await harness()
-    const housing = (i: number, value: string) => act(() => { const el = root.querySelectorAll('.bh-end')[i].querySelectorAll('select')[2]; el.value = value; fire(el, 'change') })
     housing(0, ''); housing(1, '')
     expect(missing()).toContain('a housing for fc J1 and a housing for sensor J1')
     expect(missing()).not.toContain('insulation')                                          // no terminal to fit into
-    expect(notes()).not.toContain('insulation')
+    expect(text()).not.toContain('mm fits')
+    expect(help('the length and the wire')).not.toContain('insulation')
     choose('Gauge for all wires', '20')
     expect(button('Create harness').hasAttribute('disabled')).toBe(false)
     housing(0, 'jst-sh-04')
@@ -282,7 +302,7 @@ describe('the dialogs', () => {
 
   it('a housing with a fixed pinout: its own colours', async () => {
     const d = await harness()
-    act(() => { const el = root.querySelectorAll('.bh-end')[1].querySelectorAll('select')[2]; el.value = 'qwiic'; fire(el, 'change') })
+    housing(1, 'qwiic')
     colour(true)
     expect(['1', '2', '3', '4'].map(n => shown(`Colour of the wire on end 1 pin ${n}`))).toEqual(['BK', 'BU', 'RD', 'YE'])      // pin 2 goes to its pin 3
     d.close()
@@ -295,7 +315,7 @@ describe('the dialogs', () => {
     expect(asked(doc)).toEqual([])
     const d = await add(doc)
     expect(missing()).toBe('Still missing: the length, the gauge of all 4 wires, the colour of all 4 wires and the insulation diameter. You can give them later.')
-    expect(notes()).toContain('The terminals of JST SH 1.0 mm, 4 circuits take insulation of 0.4 to 0.8 mm')
+    expect(help('the length and the wire')).toContain('The terminals of JST SH 1.0 mm, 4 circuits take insulation of 0.4 to 0.8 mm')
     expect(labelled('Gauge for all wires').options.map(o => o.getAttribute('value'))).toEqual(['', '28', '30', '32'])
     act(() => type(labelled('Length in mm'), '180'))
     choose('Gauge for all wires', '28')
@@ -324,7 +344,6 @@ describe('the dialogs', () => {
   const made = (name: string, pins: object[]) => ({ name, title: name, source: { file: `${name}.kicad_pcb`, format: 'kicad-pcb', version: '', tool: '' }, parts: [
     { ref: 'J1', value: '', footprint: '', part: '', maker: '', uuid: '', connector: true, why: [], mechanical: [], dnp: false, pins: pins.map((x, i) => ({ pin: String(i + 1), state: 'net', ...x })) }] }) as unknown as Board
   const RF = 'we-66036020212120', twistBox = () => root.querySelectorAll('label').find(l => l.textContent.includes('Twist differential pairs'))
-  const housing = (i: number, value: string) => act(() => { const el = root.querySelectorAll('.bh-end')[i].querySelectorAll('select')[2]; el.value = value; fire(el, 'change') })
 
   it('two connectors for coaxial cable: a coax is made, and nothing is asked of its wire', async () => {
     const radio = [made('radio', [{ net: 'RF_IN' }]), made('antenna', [{ net: 'RF_IN' }])]
@@ -335,8 +354,8 @@ describe('the dialogs', () => {
     choose('Gauge for all wires', '30')
     housing(1, RF)
     for (const gone of ['Gauge for all wires', 'Insulation diameter in mm', 'Gauge of the wire on end 1 pin 1', 'Colour of the wire on end 1 pin 1']) expect(labelled(gone)).toBeUndefined()
-    expect(notes()).toContain('each wire is made as a coax of its own')
-    expect(notes()).toContain('Its type is 1.13 mm')
+    expect(text()).toContain('each wire is made as a coax of its own')
+    expect(text()).toContain('Its type is 1.13 mm')
     expect(missing()).toBe('Still missing: the length. You can give it later.')
     act(() => type(labelled('Length in mm'), '120'))
     act(() => { fire(button('Create harness'), 'click') })
@@ -349,7 +368,7 @@ describe('the dialogs', () => {
     const d = await harness([made('radio', [{ net: 'RF_IN' }]), made('antenna', [{ net: 'RF_IN' }])], 'End 2 pin wired to end 1 pin 1')
     await until(() => shown('End 2 pin wired to end 1 pin 1') === '1')
     housing(0, RF); housing(1, 'we-66036011210320')
-    expect(notes()).toContain('Its type is still to be chosen')
+    expect(text()).toContain('Its type is still to be chosen')
     expect(missing()).toBe('Still missing: the length and the type of the coax. You can give them later.')
     d.close()
   })
@@ -384,5 +403,71 @@ describe('the dialogs', () => {
       expect(d.made()!.wires.slice(3).map(w => w.twist)).toEqual(on ? ['T1', 'T1', undefined] : [undefined, undefined, undefined])
       d.close()
     }
+  })
+
+  const rows = () => root.querySelectorAll('tbody tr').map(r => r.querySelector('th').textContent)
+  const why = (pin: string) => root.querySelectorAll('tbody tr').find(r => r.querySelector('th').textContent === pin)?.querySelectorAll('td').at(-1)
+  const nets = (...names: (string | object)[]) => names.map(n => (typeof n === 'string' ? { net: n } : n))
+  it('the wires that are certain are a line, and what a person has to look at is in sight', async () => {
+    const d = await harness([made('host', nets('GND', 'VCC', 'GPS_TX', 'GPS_RX', 'LED', { state: 'nc' })), made('gps', nets('GND', 'VCC', 'TX', 'RX', 'PPS', { state: 'nc' }))], 'Length in mm', false)
+    await until(() => fold()?.textContent.startsWith('2 wires'))
+    expect(fold().textContent).toBe('2 wires by the same net name, 1 pin without a wire')
+    expect(rows()).toEqual(['3', '4', '5'])                                                 // by a rule, and one that is left with something on both sides
+    expect([why('3')!.textContent.startsWith('not the same name: one transmits what the other receives'), why('3')!.matches('.doubt'), why('5')!.textContent]).toEqual([true, true, ''])
+    expect(text()).toContain('Not wired on end 2: 5 (PPS) and 1 with nothing on it.')
+    choose('End 2 pin wired to end 1 pin 5', '5')
+    expect(rows()).toEqual(['3', '4', '5'])                                                 // what a person chose stays where it is
+    unfold()
+    expect(rows()).toEqual(['1', '2', '3', '4', '5', '6'])
+    choose('Gauge of the wire on end 1 pin 1', '24')
+    act(() => { fire(fold(), 'click') })
+    expect(rows()).toEqual(['1', '3', '4', '5'])                                            // a gauge of its own is not out of sight
+    d.close()
+  })
+  it('a net that fits more than one way is named, and its pins are in sight', async () => {
+    const d = await harness([made('host', nets('GND', 'A_TX', 'B_TX')), made('gps', nets('GND', 'RX'))], 'Length in mm', false)
+    await until(() => fold()?.textContent === '1 wire by the same net name')
+    expect(rows()).toEqual(['2', '3'])
+    expect(text()).toContain('Not proposed, because more than one fits. Choose the wire yourself:')
+    expect(root.querySelector('ul.notes').textContent).toMatch(/A_TX.*B_TX.*RX/)
+    choose('End 2 pin wired to end 1 pin 3', '2')
+    expect(rows()).toEqual(['3'])
+    expect(text()).toContain('Not wired on end 1: 2 (A_TX).')                               // nothing is left that it could go to: said, and no longer asked
+    d.close()
+  })
+  it('a proposal that comes late fills only what the person left, and one for other connectors is dropped', async () => {
+    let let1 = () => {}
+    held = new Promise(ok => { let1 = ok })
+    const d = await harness(boards, 'Length in mm', false)
+    expect(fold().textContent).toBe('Proposing wires…')
+    expect(text()).not.toContain('Not wired')
+    expect(button('Create harness').hasAttribute('disabled')).toBe(true)
+    unfold()
+    choose('End 2 pin wired to end 1 pin 1', '4')
+    let1(); held = undefined
+    await until(() => fold().textContent.startsWith('2 wires'))
+    expect(['1', '2', '3', '4'].map(n => shown(`End 2 pin wired to end 1 pin ${n}`))).toEqual(['4', '3', '2', ''])
+    // the reply for J1 of the sensor comes when its J2 is chosen
+    let let2 = () => {}
+    held = new Promise(ok => { let2 = ok })
+    const list = labelled('End 1, connector'), j3 = list.options.find(o => o.textContent.startsWith('J3'))!.getAttribute('value')!, j1 = list.options.find(o => o.textContent.startsWith('J1'))!.getAttribute('value')!
+    choose('End 1, connector', j3)
+    held = undefined
+    choose('End 1, connector', j1)
+    await until(() => fold().textContent.startsWith('4 wires'))
+    let2()
+    await new Promise(ok => setTimeout(ok, 50))
+    expect(fold().textContent).toBe('4 wires by the same net name')
+    d.close()
+  })
+  it('a connector that is not fitted, or that no housing is known to mate: said on both steps, and it opens on the first', async () => {
+    const off = made('host', nets('GND', 'VCC')), part = off.parts[0] as unknown as { dnp: boolean }
+    part.dnp = true
+    const d = await harness([off, made('gps', nets('GND', 'VCC'))], 'Length in mm', false)
+    for (const says of ['J1 is not fitted on the board.', 'Nothing in the library is known to mate J1.']) expect(root.querySelectorAll('p.doubt').map(x => x.textContent).join(' ')).toContain(says)
+    press('Back')
+    expect(root.querySelectorAll('.bh-end')[0].textContent).toContain('J1 is not fitted on the board.')
+    for (const e of root.querySelectorAll('.bh-end')) expect([e.textContent.includes('Nothing in the library is known to mate J1.'), e.querySelectorAll('select').length]).toEqual([true, 3])
+    d.close()
   })
 })

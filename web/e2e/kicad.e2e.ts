@@ -1,5 +1,6 @@
 import { fileURLToPath } from 'node:url'
 import { type Page, expect, test } from '@playwright/test'
+import { allWires, toWires } from './boards'
 
 // A harness between two boards read from KiCad: the boards are listed before anything opens, the
 // dialog recommends housings and proposes wires, and the harness it makes keeps the boards.
@@ -32,8 +33,18 @@ test('two boards, a harness between them, and the boards kept in it', async ({ p
   const d = plan(page)
   await expect(d.getByRole('combobox', { name: 'Board' }).first()).toHaveValue('0', ENGINE)
   await expect(d).toContainText('Flight computer (fc.kicad_pcb + fc.net)')        // the board and its netlist, as one
+  await d.getByRole('button', { name: 'The files of a board disagree about another part' }).click()
   await expect(d).toContainText('H1 is on the board but not in the netlist')
+  await expect(d.getByText('2 housings mate it: choose the one you will use.')).toHaveCount(2)
+  await expect(d.getByRole('button', { name: 'Create harness' })).toHaveCount(0)
+  await d.getByRole('button', { name: 'About J1 and this housing' }).first().click()
   await expect(d).toContainText("mates SM04B-SRSS-TB, and the board's part is SM04B-SRSS-TB(LF)(SN)")
+  await d.getByRole('button', { name: 'Next: length and wires' }).click()
+  await expect(d.getByLabel('Length in mm')).toBeFocused()
+  await expect(d).toContainText('check the cavity numbers')
+  await expect(d.getByRole('button', { name: '4 wires by the same net name' })).toBeVisible(ENGINE)
+  await expect(d.getByRole('table', { name: 'Wires' })).toHaveCount(0)
+  await allWires(d)
   await expect(d.getByRole('combobox', { name: 'End 2 pin wired to end 1 pin 2' })).toHaveValue('3')   // SDA, crossed
   await expect(d.getByText('same net name', { exact: true })).toHaveCount(4)
   await expect(d.getByRole('button', { name: 'Create harness' })).toBeEnabled()
@@ -42,6 +53,10 @@ test('two boards, a harness between them, and the boards kept in it', async ({ p
   await expect(d.getByRole('button', { name: 'Create harness' })).toBeDisabled()
   await d.getByRole('button', { name: 'Same net names' }).click()
   await d.getByLabel('Length in mm').fill('250')
+  await d.getByRole('button', { name: 'Back' }).click()                           // and on again: nothing is lost
+  await expect(d.getByRole('combobox', { name: 'Board' }).first()).toHaveValue('0')
+  await d.getByRole('button', { name: 'Next: length and wires' }).click()
+  await expect(d.getByLabel('Length in mm')).toHaveValue('250')
   await d.getByRole('button', { name: 'Create harness' }).click()
   await expect(plan(page)).toHaveCount(0)
 
@@ -67,6 +82,8 @@ test('the length, the gauge, the insulation and the colours given in the dialog:
   await choose(page, 'fc.kicad_pcb', 'sensor.kicad_pcb')
   await files(page).getByRole('button', { name: 'Plan a harness between boards…' }).click(ENGINE)
   const d = plan(page)
+  await toWires(d)
+  await allWires(d)
   await expect(d).toContainText('Still missing: the length, the gauge of all 4 wires, the colour of all 4 wires and the insulation diameter.', ENGINE)
   await d.getByLabel('Length in mm').fill('250')
   await d.getByLabel('Gauge for all wires').selectOption('28')
@@ -74,7 +91,11 @@ test('the length, the gauge, the insulation and the colours given in the dialog:
   await expect(d.getByLabel('Colour of the wire on end 1 pin 4')).toHaveValue('BK')          // GND
   await d.getByLabel('Gauge of the wire on end 1 pin 1').selectOption('30')
   await expect(d).toContainText('Still missing: the insulation diameter.')
+  await expect(d).toContainText('0.4 to 0.8 mm fits')
+  await d.getByRole('button', { name: 'About the length and the wire' }).click()
   await expect(d).toContainText('the terminals of JST SH 1.0 mm, 4 circuits take insulation of 0.4 to 0.8 mm')
+  await page.keyboard.press('Escape')                                                        // the explanation, and not the dialog
+  await expect(d).not.toContainText('take insulation of')
   await d.getByLabel('Insulation diameter in mm').fill('1.5')
   await d.getByRole('button', { name: 'Create harness' }).click()
   await expect(d.getByRole('alert')).toContainText('takes insulation of 1.5 mm', ENGINE)     // the engine says it, and the dialog stays
@@ -93,6 +114,7 @@ test('a revised board: what changed, only what is chosen applied, and one undo',
   await page.getByRole('button', { name: 'Load the demo' }).click()
   await choose(page, 'fc.kicad_pcb', 'sensor.kicad_pcb')
   await files(page).getByRole('button', { name: 'Plan a harness between boards…' }).click({ timeout: 60_000 })
+  await toWires(plan(page))
   await plan(page).getByLabel('Length in mm').fill('250', ENGINE)
   await plan(page).getByRole('button', { name: 'Create harness' }).click()
   await expect(page.getByLabel('Design name')).toHaveValue('fc J1 to sensor J1')

@@ -1,6 +1,7 @@
 // The lines of the canvas: how one is written and coloured, how a wire leaves its pin, and where a
 // folded run turns.
 import { type Cable, type Curve, type Doc, type Pos, type Wire, FOLD_R, bezier, exitDir, pinRadius, pinSpacing, pinWorld, pinsOf, segFold, wireCss } from '../doc'
+import { isCoax } from '../model/coax'
 import { type Bounds, LANE } from '../routing'
 
 export const curveD = (c: Curve) => `M${c[0]} C${c[1]} ${c[2]} ${c[3]}`
@@ -17,10 +18,11 @@ export const again = (was: Pos[] | undefined, pts: Pos[]) =>
 
 const CABLE_TINTS = ['#e5484d', '#f08c2e', '#e6c229', '#46a758', '#3e9bd6', '#8e6ad8', '#d6609b', '#2bb3a3']
 /** The colour a wire is drawn in. One with no colour of its own takes that of its cable: the cores of
- *  one cable share a tint, so a pair reads as a pair. */
+ *  one cable share a tint, so a pair reads as a pair. A coaxial cable has no cores to tell apart: it
+ *  stays as grey as any colour that is not given. */
 export const inkOf = (w: Wire, cables: Cable[] | undefined) => {
   const i = !w.color && w.cable ? (cables ?? []).findIndex(c => c.id === w.cable) : -1
-  return i < 0 ? wireCss(w.color) : CABLE_TINTS[i % CABLE_TINTS.length]
+  return i < 0 || isCoax(cables![i]) ? wireCss(w.color) : CABLE_TINTS[i % CABLE_TINTS.length]
 }
 
 /** A wire's free run between a pin and the bundle: it leaves and arrives travelling along `dir`. */
@@ -33,10 +35,10 @@ export function fan(from: Pos, to: Pos, dir: Pos, n = 12): Pos[] {
 }
 
 export type Loads = Record<string, string[]>
-/** The folded runs: their two legs, and which way the cable turns at the fold. */
-export function foldsOf(doc: Doc, load: Loads | undefined, bodies: readonly Bounds[]) {
+/** The folded runs: their two legs, and which way the cable turns at the fold. `wide` is how many lanes each run has. */
+export function foldsOf(doc: Doc, wide: Map<string, number>, bodies: readonly Bounds[]) {
   return new Map(doc.topology.segments.flatMap(s => {
-    const n = load?.[s.id]?.length ?? 0, f = segFold(doc, s, n, bodies)
+    const n = wide.get(s.id) ?? 0, f = segFold(doc, s, n, bodies)
     if (!f) return []
     // the crease halves the angle between the way in and the way back out; `cn` is how square it lies to the cable
     const { d1, d2 } = f, at = s.fold!, n1: Pos = [-d1[1], d1[0]], n2: Pos = [-d2[1], d2[0]]

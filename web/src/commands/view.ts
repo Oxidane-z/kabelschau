@@ -13,10 +13,11 @@ import type { ArgSchema, Command, None, RevealHow, Schema, Viewer } from './type
 export const PANELS = ['inspector', 'parts', 'harnesses', 'pin-tables', 'true-length', 'dock'] as const
 export type Panel = typeof PANELS[number]
 /** The dialogs that need nothing more to open (session/dialogs.ts has them all). */
-export const DIALOGS = ['help', 'search', 'library', 'releases', 'package', 'pin-table', 'connections', 'soldered-ends', 'route-fixes', 'replace-connector', 'new-connector'] as const
+export const DIALOGS = ['help', 'search', 'library', 'releases', 'package', 'pin-table', 'connections', 'soldered-ends', 'route-fixes', 'replace-connector', 'new-connector', 'connector-faces'] as const
 export type Openable = typeof DIALOGS[number]
-/** What a dialog is opened on: the connector that gets another model, and the model to start with; or what a new one is called. */
+/** What a dialog is opened on: the connector that gets another model, and the model to start with; the one whose faces are shown; or what a new one is called. */
 export interface DialogOn { connector?: string; style?: string | null; name?: string }
+const TAKES: Record<keyof DialogOn, Openable[]> = { connector: ['replace-connector', 'connector-faces'], style: ['replace-connector'], name: ['new-connector'] }
 
 /** The tables under the canvas: each tab of the dock with what is in it. */
 export const DOCK = {
@@ -183,13 +184,13 @@ const select = moves<{ ids?: string[]; wires?: string[]; all?: boolean }>('view.
   })
 
 const dialog = moves<{ dialog: Openable | 'none' } & DialogOn>('view.dialog', 'Open a dialog',
-  args('Opens a dialog for the person, in place of the one that is open, or closes it. "search" is the search in the design; a program finds things with find. "connections" is Harnesses from a list; a program has connections.read. A person reviews and releases in "releases". "replace-connector" gives a connector another model; a program does that with connector.replace. "new-connector" makes a model from a few figures; a program has style.add.', { dialog: oneOf([...DIALOGS, 'none'], 'which; none to close'),
-    connector: { type: 'string', minLength: 1, description: 'for replace-connector: which one, as J1. If not given, the one that is selected' },
+  args('Opens a dialog for the person, in place of the one that is open, or closes it. "search" is the search in the design; a program finds things with find. "connections" is Harnesses from a list; a program has connections.read. A person reviews and releases in "releases". "replace-connector" gives a connector another model; a program does that with connector.replace. "new-connector" makes a model from a few figures; a program has style.add. "connector-faces" shows a connector from the side its wires go in and from the side that mates; a program has connector.faces.', { dialog: oneOf([...DIALOGS, 'none'], 'which; none to close'),
+    connector: { type: 'string', minLength: 1, description: 'for replace-connector and connector-faces: which one, as J1. If not given, the one that is selected' },
     style: { type: ['string', 'null'], description: 'for replace-connector: the model to start with, by its id in the design; null for a plain connector. If not given, the person chooses it' },
     name: { type: 'string', description: 'for new-connector: what it is called, as Micro-Fit 2x4 3.0 mm; pins, rows and pitch are read from it' } }, ['dialog']),
   ({ doc, view }, { dialog: which, ...on }) => {
-    const off = Object.keys(on).find(k => which !== (k === 'name' ? 'new-connector' : 'replace-connector'))
-    if (off) return refuse('bad-arguments', `Only ${off === 'name' ? 'new-connector' : 'replace-connector'} takes ${off}.`, off)
+    const off = (Object.keys(on) as (keyof DialogOn)[]).find(k => !TAKES[k].includes(which as Openable))
+    if (off) return refuse('bad-arguments', `Only ${TAKES[off].join(' and ')} ${TAKES[off].length > 1 ? 'take' : 'takes'} ${off}.`, off)
     if (on.connector !== undefined && !has(doc, 'connector', on.connector)) return notFound('connector', on.connector)
     if (on.style && !has(doc, 'model', on.style)) return notFound('model', on.style)
     const why = view!.dialog(which, on)

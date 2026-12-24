@@ -73,6 +73,11 @@ What changed for someone who uses the editor or the Python package. The number a
   More.
 - **D-Sub connectors:** 9, 15, 25 and 37 ways, plug and socket, with crimp contacts or solder cups (NorComp). Each is seen on
   its mating face. A board connector gets the other gender offered. A solder cup lacks no terminal: its wire ends say soldered.
+- **A connector is shown from both its sides**, the one its wires go in and the one that meets the other half, each the mirror
+  image of the other: where pin 1 is, the number of each pin, the colour of its wire, and the latch or key that tells which way up it
+  is held. `Both faces` in the panel of a connector has them, and a larger view with the signals. So far D-Sub and the latched Gecko
+  housings, read from their makers' drawings; where no drawing was read there is only the table of pins. A program asks
+  `connector.faces`.
 - **A connector that is in no list is made from its name.** `New…` in Parts, or the button under a search that finds nothing,
   reads pins, rows and pitch from a name as `Micro-Fit 2x4 3.0 mm`. With several rows you pick the picture that is counted as
   on its drawing. It is drawn with each pin in its place, and kept in My library. `style.add` and `style.set` take `rows`,

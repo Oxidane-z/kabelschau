@@ -6,6 +6,7 @@ import { coaxial } from './coax'
 import { connections } from './connections'
 import { connector } from './connector'
 import { design } from './design'
+import { facing } from './faces'
 import { file } from './file'
 import { items } from './items'
 import { label } from './label'
@@ -33,6 +34,7 @@ export const TABLE = {
   ...design,
   ...connector,
   ...replacing,
+  ...facing,
   ...items,
   ...node,
   ...splice,

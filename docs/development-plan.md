@@ -207,6 +207,7 @@ for another. Whatever can make a harness wrong, a pin or a terminal, goes before
 7. **The view of a connector's face**, for the side the wires enter and the side that mates, with pin 1, latch and keying. D-Sub first, as its two faces are
    the easiest to mix up, then a double-row housing with a latch, checked against the maker's drawing and a real part. Without the data there
    is a table of pins, never a guessed mirror image. That goes for a connector made from its name too. What is known of a face is kept with the catalogue, not in the design.
+   *Done* for D-Sub and for the latched Gecko housings (26, 34 and 50 ways); compared with drawings, not yet with a real part.
 8. **More connectors**, steps 3 to 5 [above](#more-connectors).
 
 Items 1, 3 and 5 are merged already (pull requests 26 to 28) and come with 0.3.0. Items 6, 7 and step 3 of 8 are being made since 2026-12-25, a pull request each,

@@ -142,9 +142,8 @@ What changed for someone who uses the editor or the Python package. The number a
 - 159 cable connectors of Würth Elektronik's RF series, and a catalogue filed by kind. [#1]
 - MOVE-IIIa, a CubeSat's whole harness, as an example: File > Load MOVE-IIIa.
 - The editor works without a network once it has been opened, the checking engine included. [#4]
-- **A list of all cables of a system can be read and checked**: File > Harnesses from a list takes a table or pasted cells and the
-  files of the boards, says which lines are certain and why each other one waits, and keeps both in the design. It makes no
-  cable of them yet.
+- **Harnesses from a list**, under File, reads a table of all cables of a system and the files of its boards, says which lines
+  are certain and why each other one waits, and keeps them in the design. No cable is made of them yet.
 
 ### New in the drawing and the tables
 

@@ -2,9 +2,15 @@
 // and the few things a person does there: press a key, click, choose a file.
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
+import { afterAll, expect } from 'vitest'
 import type { Doc } from '../../src/doc'
 import { FakeElement, fire, openPage } from '../dom'
 import { type TestEngine, startEngine } from '../engine'
+
+// What React says is wrong with the page: two things beside each other with one key are drawn twice, or not at all.
+const wrong = new Set<string>(), say = console.error
+console.error = (...a: unknown[]) => { if (/same key|unique "key"/.test(String(a[0]))) wrong.add(a.map(String).join(' ').slice(0, 300)); say(...a) }
+afterAll(() => { expect([...wrong], 'React finds a key given twice, or none').toEqual([]) })
 
 export const fixture = (path: string) => readFileSync(fileURLToPath(new URL(`../../../${path}`, import.meta.url)), 'utf-8')
 

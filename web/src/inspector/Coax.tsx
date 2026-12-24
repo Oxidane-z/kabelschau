@@ -77,13 +77,13 @@ export function Coax({ doc, w, report, run, setSel }: Omit<Shown, 'sel'> & { w: 
   const c = coaxOf(doc, w)!
   return <>
     <h4>Coaxial cable {c.id}</h4>
-    <CoaxType key={c.id} doc={doc} w={w} c={c} run={run} />
+    <CoaxType key={`type ${c.id}`} doc={doc} w={w} c={c} run={run} />
     <Field label="Impedance (Ω)" sets={sets('cable', c.id, 'impedance_ohm')} type="number" value={c.impedance_ohm} placeholder="not given" onCommit={v => run('cable.set', { id: c.id, impedance_ohm: num(v) ?? null })} />
     <FigureFields kind="cable" id={c.id} it={c} keys={['od_mm', 'min_bend_mm']} set={p => run('cable.figures', { id: c.id, ...p })} />
     <CablePart doc={doc} id={c.id} run={run} />
     <p className="muted">{figuresFrom(c)}</p>
     <h4>Shield</h4>
-    <CoaxShield key={c.id} doc={doc} cable={c.id} report={report} run={run} setSel={setSel} />
+    <CoaxShield key={`shield ${c.id}`} doc={doc} cable={c.id} report={report} run={run} setSel={setSel} />
     <h4>For calculations</h4>
     <FigureFields kind="cable" id={c.id} name={`Resistance and mass of cable ${c.id}`} it={c} keys={['ohm_per_m', 'g_per_m']} set={p => run('cable.figures', { id: c.id, ...p })} />
     <p className="muted">Ω per m is of the centre conductor. Of the impedance nothing is calculated: it is held against that of the connectors.</p>

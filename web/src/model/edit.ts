@@ -255,8 +255,8 @@ export function patchCable(d: Doc, id: string, p: Partial<Cable>): Doc {
   const cur = d.cables?.find(c => c.id === id) ?? { id }
   const next: Record<string, unknown> = { ...cur, ...p }
   for (const k of Object.keys(next)) if (next[k] === '' || next[k] === false || next[k] === undefined) delete next[k]
-  const rest = (d.cables ?? []).filter(c => c.id !== id)
-  return { ...d, cables: Object.keys(next).length > 1 ? [...rest, next as Cable] : rest }
+  const all = d.cables ?? [], left = Object.keys(next).length > 1 ? [next as Cable] : []
+  return { ...d, cables: all.includes(cur) ? all.flatMap(c => (c === cur ? left : [c])) : [...all, ...left] }      // it stays where it was in the list
 }
 
 /** Set (or, left blank, drop) an extra length added to every cut. */

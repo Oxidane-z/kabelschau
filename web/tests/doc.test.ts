@@ -90,6 +90,12 @@ describe('editing', () => {
     expect('covering' in d.topology.segments[0]).toBe(false)
     expect('via' in patchWire(d, 'W1', { via: undefined }).wires[0]).toBe(false)
   })
+  it('leaves a cable where it is in the list when it is changed', () => {
+    const three = { ...emptyDoc(), cables: [{ id: 'C1', type: 'a' }, { id: 'C2', type: 'b' }, { id: 'C3', type: 'c' }] }
+    expect(patchCable(three, 'C2', { type: 'x' }).cables).toEqual([{ id: 'C1', type: 'a' }, { id: 'C2', type: 'x' }, { id: 'C3', type: 'c' }])
+    expect(patchCable(three, 'C2', { type: '' }).cables!.map(c => c.id)).toEqual(['C1', 'C3'])
+    expect(patchCable(three, 'C4', { type: 'd' }).cables!.map(c => c.id)).toEqual(['C1', 'C2', 'C3', 'C4'])
+  })
 })
 
 describe('geometry', () => {

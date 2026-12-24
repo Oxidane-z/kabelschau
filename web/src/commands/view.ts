@@ -56,8 +56,8 @@ const does = (_: void) => ({ ok: true }) as const
 
 const shownOn = (item: Item): item is Extract<Item, { kind: keyof typeof SHOWN_ON }> => Object.hasOwn(SHOWN_ON, item.kind)
 
-/** What a problem names that is shown on something else: a cable on a wire in it, a label on its run (needs.ts). */
-const SHOWN_ON = { loose_end: 'loose end', cable: 'cable with a wire in it', finished_cable: 'finished cable', mate: 'mate', label: 'label' } as const
+/** What a problem names that is shown on something else: a cable or a twist on a wire in it, a label on its run (needs.ts). */
+const SHOWN_ON = { loose_end: 'loose end', cable: 'cable with a wire in it', twist: 'twist with a wire in it', finished_cable: 'finished cable', mate: 'mate', label: 'label' } as const
 type Item = NonNullable<Sel> | { kind: keyof typeof SHOWN_ON; id: string }
 export type Target = string | Item | null | { wires: string[]; mates?: string[]; label?: string }
 type Reveal = { target: Target; field?: string } & Omit<RevealHow, 'cursor'>

@@ -61,6 +61,24 @@ def test_the_rf_connectors_are_filed_by_series_and_every_one_shown():
     assert all(e.get("category") for e in entries), "every connector is filed under a category"
 
 
+def test_every_rf_connector_has_its_impedance_or_no_sheet_that_gives_one():
+    import json
+    built = json.loads((TOOLS.parents[1] / "web" / "src" / "builtin" / "connectors.json").read_text(encoding="utf-8"))
+    entries = catalogue.load(TOOLS / "catalogue.yaml")
+    assert [e.get("impedance_ohm") for e in entries] == [s.get("impedance_ohm") for s in built]
+    rf = [s for s in built if s.get("category") == "RF coaxial"]
+    # these five are generic, of no maker: no sheet says what they are
+    assert [s["id"] for s in rf if "impedance_ohm" not in s] == ["cs-b7aea173", "cs-5ab04926", "cs-e8944dec", "cs-edd06fbe", "cs-71554b88"]
+    assert {s["impedance_ohm"] for s in rf if "impedance_ohm" in s} == {50}
+    assert all(s["impedance_ohm"] == 50 for s in rf if "50 Ω" in s["note"])
+    assert not [s["id"] for s in built if "impedance_ohm" in s and s not in rf]
+    # every series of the maker's tables they are from says it
+    series = (TOOLS / "research" / "wurth-rf.yaml").read_text(encoding="utf-8").split("\n  - title: ")[1:]
+    of = {str(s["part"]): s["impedance_ohm"] for s in rf if s.get("part") and "x" not in str(s["part"])}
+    for part, ohm in of.items():
+        assert any('"%s"' % part in one and "Impedance: %d " % ohm in one for one in series), part
+
+
 def test_the_shipped_catalogue_matches_the_built_library():
     import json
     built = json.loads((TOOLS.parents[1] / "web" / "src" / "builtin" / "connectors.json").read_text(encoding="utf-8"))

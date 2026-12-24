@@ -37,7 +37,8 @@
 #   numbering     for several rows: rows (default; row 1 left to right, then row 2) or zigzag
 #   category      the kind of connector (Wire-to-board, Cable assemblies, RF coaxial): the editor lists the
 #                 families under it
-#   cables        for an RF connector: the coaxial cables it is made for
+#   cables        for an RF connector: the coaxial cables it is made for, by the names of src/kabelschau/coax.json
+#   impedance_ohm  for an RF connector: its nominal impedance, where the maker gives it
 #   variants      parts that look the same and differ only in the cable they take: one connector per item,
 #                 each item's keys over the entry's (text can name them: id: 'we-{part}'). The first is
 #                 drawn; the others show its picture
@@ -52,7 +53,7 @@
 # (from Würth's product tables: research/wurth-rf.yaml). Only `connectors` is read; these are named
 # with & and merged into the entries with <<.
 rf:
-  all: &rf {id: 'we-{part}', maker: Würth Elektronik, category: RF coaxial, pins: 1, parts: main, hlr: poly, iso: upright, centre: row, pin_y: 0.93, exit: down}
+  all: &rf {id: 'we-{part}', maker: Würth Elektronik, category: RF coaxial, pins: 1, parts: main, hlr: poly, iso: upright, centre: row, pin_y: 0.93, exit: down, impedance_ohm: 50}   # so say the tables of all these series
   MMCX: &mmcx {<<: *rf, family: MMCX, note: 'MMCX (IEC 61169-52): snap-on, 50 Ω, 500 mating cycles.'}
   MCX: &mcx {<<: *rf, family: MCX, note: 'MCX (IEC 61169-36): snap-on, 50 Ω, 500 mating cycles.'}
   SMB: &smb {<<: *rf, family: SMB, note: 'SMB (MIL-STD-348): snap-on, 50 Ω, 500 mating cycles.'}

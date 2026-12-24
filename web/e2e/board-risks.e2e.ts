@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { type Page, expect, test } from '@playwright/test'
 import { complete } from './complete'
+import { fromMenu, onPaper } from './menus'
 
 // A revised board whose +3V3 and GND swapped pins (fc-rev-c: J1 renamed J7, pins 1 and 4 swapped),
 // taken into a harness made from fc and sensor: the two wires that then join a ground and a supply
@@ -22,12 +23,9 @@ const stored = (page: Page) => page.evaluate(() => {
   return h?.doc ?? h
 })
 const starts = async (page: Page) => ((await stored(page))?.wires ?? []).map((w: { from: string }) => w.from)
-const exporting = async (page: Page, item: string) => {
-  await page.getByRole('button', { name: 'Export' }).click()
-  await page.getByRole('menuitem', { name: item }).click()
-}
-const download = async (page: Page, item: string) => {
-  const [file] = await Promise.all([page.waitForEvent('download'), exporting(page, item)])
+const exporting = (page: Page, item: string) => fromMenu(page, 'Export', item)
+const download = async (page: Page, item: string, start = () => exporting(page, item)) => {
+  const [file] = await Promise.all([page.waitForEvent('download'), start()])
   return { name: file.suggestedFilename(), text: readFileSync(await file.path(), 'utf-8') }
 }
 const toast = (page: Page, text: string) => page.getByRole('status').filter({ hasText: text })
@@ -91,7 +89,7 @@ test('a board taken as it is now: both wires that join a ground and a supply are
   expect(drawing.name).toBe('fc_J1_to_sensor_J1-drawing-draft.svg')
   expect(drawing.text).toContain('NOT FOR MANUFACTURE  \u00b7  2 TO FIX')
   expect(drawing.text).toContain(why)
-  const board = await download(page, 'Formboard 1:1, A4 sheets (ZIP)')
+  const board = await download(page, 'Formboard', () => onPaper(page, 'Formboard', 'A4'))
   expect(board.name).toBe('fc_J1_to_sensor_J1-formboard-A4-draft.zip')
   expect(board.text).toContain('NOT FOR MANUFACTURE · 2 to fix<')
   const [source] = await Promise.all([page.waitForEvent('download'), page.keyboard.press(`${mod}+s`)])   // the design itself, always

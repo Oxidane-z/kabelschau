@@ -72,7 +72,7 @@ export function ReadinessLines({ doc, report, standing, run, busy, leave }: {
   }
   const lines: [string, Said][] = [['May be made', made()], ['Nets', nets()], ['To order', order()]]
   const [state, tone] = review(ready.review, report, standing)
-  return <section className="lacks" aria-label="What the design still lacks">
+  return <section className="still-lacks" aria-label="What the design still lacks">
     <ul className="ready">
       {lines.map(([name, { state, tone, more }]) => {
         const words = <><strong>{name}</strong> <span className={`state ${tone}`}>{state}</span></>
@@ -82,7 +82,6 @@ export function ReadinessLines({ doc, report, standing, run, busy, leave }: {
       {/* the other dialog takes the place of this one, and gives the keyboard back to what this was opened from */}
       <li><button type="button" className="go to" title="Review and release" disabled={busy} onClick={() => void run('view.dialog', { dialog: 'releases' })}><strong>Review</strong> <span className={`state ${tone}`}>{state}</span></button></li>
     </ul>
-    <p className="muted">Only the first line decides whether the package is a draft. A release needs the review too.</p>
   </section>
 }
 

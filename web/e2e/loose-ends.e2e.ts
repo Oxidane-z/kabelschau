@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url'
 import { type Page, expect, test } from '@playwright/test'
 import { openTable } from './dock'
 import { openGroup } from './inspector'
+import { fromMenu } from './menus'
 
 // A wire end that goes to no connector: made on the canvas, its finish said in the inspector, moved,
 // undone, saved and opened again, and written as WireViz, which has such ends but not their finish.
@@ -102,8 +103,7 @@ test('a wire let go over open canvas ends loose there; its finish, save, reload 
 
   // WireViz has a wire with one end, and nowhere to say how it is finished: the copy says so
   await checked(page)
-  await page.getByRole('button', { name: 'File' }).click()
-  await page.getByRole('menuitem', { name: 'Save a WireViz copy…' }).click()
+  await fromMenu(page, 'File', 'Save a WireViz copy…')
   const copy = page.getByRole('dialog', { name: 'WireViz copy' })
   await expect(copy).toContainText('The copy leaves out or changes:', ENGINE)
   await expect(copy).toContainText('LE1')

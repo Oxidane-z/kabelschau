@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { type Page, expect, test } from '@playwright/test'
+import { fromMenu, openMenu } from './menus'
 
 // What is typed into a field is one step in the design when the person is done with the field, however
 // they leave it: by picking something else on the canvas (which draws the inspector anew), Ctrl+S, a
@@ -64,7 +65,7 @@ test('the cut list exported has it: the wires over S1 are 23 mm longer', async (
   test.setTimeout(120_000)
   await expect(page.locator('.engine')).toHaveText('Checked', ENGINE)
   await length(page).fill('123')
-  await page.getByRole('button', { name: 'Export' }).click()
+  await openMenu(page, 'Export')
   await expect(page.locator('.engine')).toHaveText('Checked', ENGINE)
   const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('menuitem', { name: 'Cut list (CSV)' }).click()])
   const rows = (await readFile(await file.path(), 'utf8')).split('\n')
@@ -81,8 +82,7 @@ test('undo takes back what was being typed, and redo brings it again', async ({ 
 })
 
 test('another harness opened: what was typed goes to the one it was typed in', async ({ page }) => {
-  await page.getByRole('button', { name: 'File' }).click()
-  await page.getByRole('menuitem', { name: 'Load the demo harness' }).click()
+  await fromMenu(page, 'File', 'Load the demo harness')
   await expect(page.getByLabel('Design name')).toHaveValue('Pico-Lock demo')
   await page.locator('.stage').click({ position: { x: 20, y: 20 } })
   await page.keyboard.press('l')

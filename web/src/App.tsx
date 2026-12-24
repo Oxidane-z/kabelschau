@@ -151,6 +151,7 @@ export function App() {
     const [x, y] = to ?? canvas.middle(), made = placePart(run, part, library.mine, to ? { at: { x, y } } : { near: { x, y } })
     if (!made) return say('That model could not be loaded.')
     if (!made.ok) return
+    if (part.kind !== 'node' && part.kind !== 'plain') library.used(part.id, doc.styles.some(s => s.id === part.id))
     panels.putAway()
     if (made.select?.kind === 'connector' && (!to || 'far' in made.value!)) canvas.fit()
   }
@@ -186,14 +187,13 @@ export function App() {
               pinTable={doc.connectors.length > 0 && !viewing} more={[
                 ...(networks.action ? [{ label: networks.action, run: networks.run }] : []),
                 ...(fixes.length ? [{ label: `Review ${fixes.length} cable route${fixes.length > 1 ? 's' : ''}…`, run: () => run('view.dialog', { dialog: 'route-fixes' }) }] : []),
-                ...(!viewing && mayBeSoldered(doc) ? [{ label: 'Soldered wire ends…', run: () => run('view.dialog', { dialog: 'soldered-ends' }) }] : []),
-              ]} />
+              ]} rare={!viewing && mayBeSoldered(doc) ? [{ label: 'Soldered wire ends…', run: () => run('view.dialog', { dialog: 'soldered-ends' }) }] : []} />
       <Rail run={run} tool={preview || panKey ? 'hand' : tool} panels={panels} />
       {harnesses && <Harnesses items={store.harnesses} current={store.current} onSelect={id => run('project.select', { id })} onNew={newHarness}
                                action={networks.action} onAction={networks.run}
                                onOpen={() => file.current?.click()} onRename={(id, name) => run('project.rename', { id, name })} onDuplicate={id => run('project.duplicate', { id })}
                                onRemove={id => void removeHarness(id)} onMove={(id, to) => run('project.move', { id, to })} onClose={() => panels.show('harnesses', false)} />}
-      {parts && <Parts doc={doc} mine={library.mine} onAdd={place} onManage={() => run('view.dialog', { dialog: 'library' })} onClose={() => panels.show('parts', false)} />}
+      {parts && <Parts doc={doc} mine={library.mine} last={library.last} onAdd={place} onManage={() => run('view.dialog', { dialog: 'library' })} onClose={() => panels.show('parts', false)} />}
 
       <div className="stage" ref={stage}
            onDrop={e => {

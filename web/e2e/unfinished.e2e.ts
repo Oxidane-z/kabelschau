@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { type Page, expect, test } from '@playwright/test'
+import { fromMenu } from './menus'
 
 // What a design still lacks, and two pins joined with no wire at all: findings like any other in Problems. One entry
 // for all wires that lack the same, one for each run with no length; each leads to where it is given, or is
@@ -75,7 +76,6 @@ test('a design with nothing left but a confirmed gap is exported', async ({ page
   await page.getByLabel('Why it is right').fill('Cut to fit on the vehicle.')
   await page.getByRole('button', { name: 'Confirm', exact: true }).click()
   await expect(note(page)).toHaveCount(0, ENGINE)
-  await page.getByRole('button', { name: 'Export' }).click()
-  const [cut] = await Promise.all([page.waitForEvent('download'), page.getByRole('menuitem', { name: 'Cut list (CSV)' }).click()])
+  const [cut] = await Promise.all([page.waitForEvent('download'), fromMenu(page, 'Export', 'Cut list (CSV)')])
   expect(readFileSync(await cut.path(), 'utf-8')).toContain('W1')
 })

@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { type Page, expect, test } from '@playwright/test'
 import { complete } from './complete'
+import { fromMenu } from './menus'
 
 // A revised board that a harness made for it no longer fits as it did: J1 marked not fitted (DNP), or
 // a wired pin of J1 that was an input made an output. Each is a change of its own in the update
@@ -20,10 +21,7 @@ const stored = (page: Page) => page.evaluate(() => {
   const h = JSON.parse(localStorage.getItem(`kabelschau.harness.${current}`) ?? 'null')
   return h?.doc ?? h
 })
-const exporting = async (page: Page, item: string) => {
-  await page.getByRole('button', { name: 'Export' }).click()
-  await page.getByRole('menuitem', { name: item }).click()
-}
+const exporting = (page: Page, item: string) => fromMenu(page, 'Export', item)
 const toast = (page: Page, text: string) => page.getByRole('status').filter({ hasText: text })
 
 // the uuids of J1's pads end so, and J1's footprint is placed at this path

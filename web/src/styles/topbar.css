@@ -33,6 +33,12 @@ button.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--accen
 .popup button { border: 0; background: none; text-align: left; padding: 6px 10px; border-radius: 6px; display: flex; justify-content: space-between; gap: 18px; white-space: nowrap; }
 .popup button:hover { background: var(--soft); }
 .popup hr { border: 0; border-top: 1px solid var(--line); margin: 4px 0; width: 100%; }
+/* a group opens under its heading: the menu is as wide as its lines from the start, and grows downwards only */
+.popup:has(.menu-group) { min-width: 320px; }
+.menu-group, .menu-group > [role="group"] { display: flex; flex-direction: column; }
+.menu-group > [role="group"] button { padding-left: 24px; }
+.menu-heading .icon { flex: none; color: var(--muted); transform: rotate(-90deg); }
+.menu-heading[aria-expanded="true"] .icon { transform: none; }
 .popup.context { position: fixed; right: auto; }
 kbd { font: 11px var(--mono); color: var(--muted); }
 

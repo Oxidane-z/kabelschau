@@ -18,6 +18,7 @@ test('a row that cannot be ordered leads to its part number, and is off the coun
   await page.goto('/')
   await page.getByRole('button', { name: 'Load the demo' }).click()
   await ask(page)
+  expect((await dialog(page).getByRole('region', { name: 'What the design still lacks' }).boundingBox())!.width).toBeGreaterThan(300)      // a rule for a class of the same name once made it a dot
   await expect(line(page, 'To order')).toContainText('11 of 18 rows without a part number')
   await line(page, 'To order').press('Enter')
   await dialog(page).getByRole('button', { name: /^part number of / }).first().press('Enter')

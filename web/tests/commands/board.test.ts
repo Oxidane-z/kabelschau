@@ -167,6 +167,12 @@ describe('wires a board declares as a differential pair', () => {
     expect(r.doc!.kabelschau).toBe(5)
     expect(r.doc!.devices![0].interfaces![0].pins![0]).toMatchObject({ pair: 'USB', polarity: 'P' })       // and the harness keeps what the board said
   })
+  it('are a group for each pair', async () => {
+    const two = [half('A_P', 'A', 'P'), half('B_P', 'B', 'P'), half('A_N', 'A', 'N'), half('B_N', 'B', 'N')], bare = two.map(({ net }) => ({ net }))
+    const r = await run('board.harness', { boards: [made('hub', two), made('port', bare)], ends, length_mm: 200 })
+    expect(r.value.twisted).toEqual([['W1', 'W3'], ['W2', 'W4']])
+    expect(twisted(r.doc!)).toEqual([['T1', 'T2', 'T1', 'T2'], [{ id: 'T1', pair: true }, { id: 'T2', pair: true }]])
+  })
   it('stay side by side where the call says so, or where no board declares it', async () => {
     const off = await run('board.harness', { boards: [made('hub', usb), made('port', plain)], ends, length_mm: 200, twist_pairs: false })
     expect(twisted(off.doc!)).toEqual([[undefined, undefined, undefined], undefined])

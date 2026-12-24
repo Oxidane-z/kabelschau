@@ -126,20 +126,20 @@ function proposed(doc: Doc, s: Sides, on: ReturnType<typeof used>): Map<string, 
 export function replaceConnector(doc: Doc, id: string, into: Into, map: PinMap): Replaced {
   const s = sides(doc, id, into), lost: Loss[] = [], notes: string[] = [], wrong: string[] = [], loose: string[] = []
   const lose = (what: Loss['what'], pins: (string | null)[], says: string) => { lost.push({ what, pins: each(pins.filter(p => p != null)), says }) }
-  const goes = (pin: string): string | null => map[pin] ?? null, end = (was: unknown, to: string) => `${id}.${write(was, to)}`, { write } = s
+  const fresh = s.old !== s.now, goes = (pin: string): string | null => map[pin] ?? null, end = (was: unknown, to: string) => `${id}.${write(was, to)}`, { write } = s
   let next = s.base
 
   // ---- the wires ----
   const opened = new Map<string, { wire: string; loose: string }[]>()        // by the old pin
-  const terminal = (part: unknown, what: string, pin: string) => lose('terminal', [pin], `Terminal ${part}, named by hand for ${what} on pin ${pin}, was for the old model.`)
+  const terminal = (part: unknown, what: string, pin: string) => lose('terminal', [pin], `Terminal ${part}, named by hand for ${what} on pin ${pin}, ${fresh ? 'was for the old model' : 'has no pin any more'}.`)
   const wires = doc.wires.map(w => {
     if (onShellNow(doc, s, w) || !SIDES.some(side => s.at(w[side]) != null)) return w
     const now: Wire = { ...w }
     for (const side of SIDES) {
       const pin = s.at(w[side]), key = `${side}_terminal`
       if (pin == null) continue
-      if (now[key]) { terminal(now[key], w.id, pin); delete now[key] }
       const to = goes(pin)
+      if (now[key] && (fresh || to == null)) { terminal(now[key], w.id, pin); delete now[key] }
       if (to != null) { now[side] = end(pinName(w[side]), to); continue }
       const [more, made] = addLooseEnd(next, id)
       next = more; now[side] = made; loose.push(made)
@@ -158,12 +158,12 @@ export function replaceConnector(doc: Doc, id: string, into: Into, map: PinMap):
     if (!Array.isArray(cable.shield_ends)) return cable
     const { shield_ends: ends, ...rest } = cable, coax = isCoax(cable) && s.rf
     const left = ends.flatMap(e => {
-      const pin = s.at(e.to), named = pin != null && e.terminal
+      const pin = s.at(e.to), to = pin == null ? null : goes(pin), named = pin != null && e.terminal && (fresh || to == null)
       if (coax && e.insulated && e.at === id) return lose('shield', [], `The shield of ${cable.id} was insulated at ${id}, and is on its shell now.`), []
       if (pin == null) return [e]
       if (named) terminal(e.terminal, `the shield of ${cable.id}`, pin)
       if (coax) return []
-      const to = goes(pin), { terminal: _, ...kept } = e
+      const { terminal: _, ...bare } = e, kept = named ? bare : e
       if (to == null) return lose('shield', [pin], `The shield of ${cable.id} was on pin ${pin}: where it goes now is not given.`), []
       return [{ ...kept, to: end(pinName(String(e.to)), to) }]
     })

@@ -73,7 +73,7 @@ const preview: Read<Given, Shown> = {
 interface Checked { pins: Record<string, { terminal: string; says: string[] }>; says: string[] }
 const check: Command<Given, Checked> = {
   id: 'connector.replacement-check', title: 'What the checks make of another model', kind: 'engine',
-  args: args<Given>('Has the design checked as connector.replace would leave it, and changes nothing. value.pins says for each pin of the old model that is settled which crimp terminal of the new one its wire takes ("" for none), and in says what the checks find there: that none fits, or what is not known. value.says is what they find of the connector itself, as whether it is known to mate its board.',
+  args: args<Given>('Has the design checked as connector.replace would leave it, and changes nothing. value.pins says for each pin of the old model that is settled which crimp terminal of the new one its wire takes ("" while there is none), and in says what the checks find there: that none fits, or what is not known. value.says is what they find of the connector itself, as whether it is known to mate its board.',
     'A pin that is not named goes by the rules'),
   run: async ({ doc, engine }, a) => {
     const t = taken(doc, a)

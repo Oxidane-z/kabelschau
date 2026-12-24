@@ -163,6 +163,10 @@ describe('which pin goes where', () => {
 
 describe('terminals', () => {
   const picked = loom({ wires: doc.wires.map(w => (w.id === 'W1' ? { ...w, from_terminal: 'F-1', to_terminal: 'X-9' } : w)) })
+  it('goes along where the model stays and only the pins are changed', async () => {
+    const r = await change(picked, { style: 'four', pins: { 1: '2', 2: '1', 3: '3', 4: '4' } })
+    expect([wireOf(r.doc, 'W1'), wireOf(r.doc, 'W2').to, r.value.lost]).toEqual([{ ...wireOf(picked, 'W1'), from: 'J1.2' }, 'J1.1', []])
+  })
   it('a terminal named by hand for the old model is not taken along in silence', async () => {
     const p = await look(picked, { style: 'five' })
     expect(p.lost).toEqual([{ what: 'terminal', pins: ['1'], says: 'Terminal F-1, named by hand for W1 on pin 1, was for the old model.' }])

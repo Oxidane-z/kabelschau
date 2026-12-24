@@ -1,0 +1,24 @@
+.modal.replace-connector { width: min(900px, 96vw); }
+.replace-connector > .fd { display: flex; flex-direction: column; flex: 1; min-height: 0; padding-top: 10px; }
+.replace-connector > .assembly-scroll { flex: 1; min-height: 0; }
+.replace-connector .assembly-scroll > p { margin: 0 0 8px; }
+.replace-connector tbody th, .replace-connector tbody td, .replace-connector thead th { text-align: left; vertical-align: top; padding: 6px 8px; font-size: 12.5px; }
+.replace-connector td:nth-child(3), .replace-connector td:last-child { white-space: normal; }
+.replace-connector td select { max-width: 200px; }
+.replace-said { flex: none; max-height: 32vh; overflow: auto; padding: 8px 18px; border-top: 1px solid var(--line); font-size: 12.5px; }
+.replace-said p { margin: 0 0 6px; }
+.replace-said label { display: flex; align-items: baseline; gap: 8px; margin: 0 0 6px; }
+.replace-said h4 { margin: 4px 0 2px; font-size: 12.5px; }
+.replace-said ul { margin: 0 0 6px; padding-left: 18px; }
+/* no room for six columns: each pin is a small block, with where it goes on a line of its own */
+@media (max-width: 720px) {
+  .replace-connector thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .replace-connector table, .replace-connector tbody { display: block; }
+  .replace-connector tbody tr { display: grid; grid-template-columns: auto auto 1fr; gap: 0 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .replace-connector tbody th, .replace-connector tbody td { padding: 2px 0; border: 0; white-space: normal; overflow-wrap: anywhere; }
+  .replace-connector tbody th::before { content: 'Pin '; }
+  .replace-connector td:nth-child(4), .replace-connector td:last-child { grid-column: 1 / -1; }
+  .replace-connector td:nth-child(5):not(:empty) { grid-column: 1 / -1; }
+  .replace-connector td:nth-child(5):not(:empty)::before { content: 'Terminal '; color: var(--muted); }
+  .replace-connector td select { width: 100%; max-width: none; min-height: 32px; }
+}

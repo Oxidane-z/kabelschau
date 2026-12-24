@@ -498,7 +498,7 @@ Says what connector.replace would do with another model in place of the one a co
 
 What the checks make of another model: kind `engine`.
 
-Has the design checked as connector.replace would leave it, and changes nothing. value.pins says for each pin of the old model that is settled which crimp terminal of the new one its wire takes ("" for none), and in says what the checks find there: that none fits, or what is not known. value.says is what they find of the connector itself, as whether it is known to mate its board.
+Has the design checked as connector.replace would leave it, and changes nothing. value.pins says for each pin of the old model that is settled which crimp terminal of the new one its wire takes ("" while there is none), and in says what the checks find there: that none fits, or what is not known. value.says is what they find of the connector itself, as whether it is known to mate its board.
 
 - `id` (text, needed): the connector, as J1
 - `style` (text or null): the new model, by its id in the design; null for a plain connector with as many pins as it has now
@@ -1593,9 +1593,11 @@ Selects connectors and nodes together, to be moved, lined up, copied or deleted,
 
 Open a dialog: kind `view`.
 
-Opens a dialog for the person, in place of the one that is open, or closes it. "search" is the search in the design; a program finds things with find. A person reviews and releases in "releases".
+Opens a dialog for the person, in place of the one that is open, or closes it. "search" is the search in the design; a program finds things with find. A person reviews and releases in "releases". "replace-connector" gives a connector another model; a program does that with connector.replace.
 
-- `dialog` (`"help"`, `"search"`, `"library"`, `"releases"`, `"package"`, `"pin-table"`, `"soldered-ends"`, `"route-fixes"`, `"none"`, needed): which; none to close
+- `dialog` (`"help"`, `"search"`, `"library"`, `"releases"`, `"package"`, `"pin-table"`, `"soldered-ends"`, `"route-fixes"`, `"replace-connector"`, `"none"`, needed): which; none to close
+- `connector` (text): for replace-connector: which one, as J1. If not given, the one that is selected
+- `style` (text or null): for replace-connector: the model to start with, by its id in the design; null for a plain connector. If not given, the person chooses it
 
 ### view.find-part
 

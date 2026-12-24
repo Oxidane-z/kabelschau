@@ -15,7 +15,7 @@ const selOf = ({ kind, id }: NonNullable<Target>, doc: Doc): NonNullable<Sel> =>
 
 /** What the menu does: App.tsx has it, as it has what the keys do. */
 export interface Does {
-  rotate: (id: string, back?: boolean) => void; splice: (at: string) => void; duplicate: (ids: string[]) => void; align: (ids: string[], how: Align) => void
+  rotate: (id: string, back?: boolean) => void; /** give it another model */ replace: (id: string) => void; splice: (at: string) => void; duplicate: (ids: string[]) => void; align: (ids: string[], how: Align) => void
   /** all that is selected, or only this */ remove: (what?: NonNullable<Sel>) => void
   /** select these together */ wires: (ids: string[]) => void
   /** select it, with the cursor in the field most likely wanted */ edit: (s: NonNullable<Sel>) => void
@@ -68,7 +68,8 @@ export function menuFor(at: Target, doc: Doc, report: Report | null, held: Toget
     const ids = among ? held.ids : [id], several = ids.length > 1 ? ` ${ids.length} items` : ''
     if (!among && kind === 'connector') items.push(
       { label: 'Rotate clockwise', keys: keyFor('connector.rotate', { back: false }), run: () => does.rotate(id) },
-      { label: 'Rotate anticlockwise', keys: keyFor('connector.rotate', { back: true }), run: () => does.rotate(id, true) })
+      { label: 'Rotate anticlockwise', keys: keyFor('connector.rotate', { back: true }), run: () => does.rotate(id, true) },
+      { label: 'Replace with another model…', run: () => does.replace(id) })
     if (!among) items.push({ label: 'Add splice here', run: () => does.splice(id) })
     items.push({ label: `Duplicate${several}`, keys: keyFor('items.duplicate'), run: () => does.duplicate(ids) })
     items.push(...select(wiresOf(s, ids, doc, report), does))

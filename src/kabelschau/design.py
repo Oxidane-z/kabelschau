@@ -33,7 +33,7 @@ from .formats import BOARD_FORMAT_VERSION, END_FORMAT_VERSION, FINISHED_FORMAT_V
 from .graph import graph
 from .problems import Issue, need
 from .reader import load, section_keys
-from .values import _fmt_len, _known_color, _num, _NUMBER, _pin_count, COLOR_CODES, gauge_cells, meant, spec_text
+from .values import _fmt_len, _known_color, _num, _NUMBER, _pin_count, COLOR_CODES, gauge_cells, meant
 
 LABEL_KINDS = ("flag", "sleeve", "wrap")
 WIRE_LABEL_AT_MM = 20.0        # where a label on a wire end sits when the design does not say
@@ -1532,17 +1532,9 @@ class Design:
                 style = self.styles.get(str(self.connectors[pin.rsplit(".", 1)[0]].get("style"))) or {}
                 add("seal", t["seal"], 1, maker=t["maker"] or style.get("maker") or "", part=t["seal"], ref=pin)
         for row in self.cut_cables():
-            spec = self.cables[row["cable"]]
-            name = str(spec.get("type") or "cable %s" % row["cable"])
-            # bought by its part number (one spec to a number, see cabling.check), else by its spec: cables of
-            # one type differing in size, cores, shield or twist are not added up
-            want = self.cable_spec(row["cable"])
-            text = spec_text(want)
-            key = None if str(spec.get("part") or "").strip() else (
-                want["cores"], tuple(want["sizes"]), want["shield"], want["twisted"], want["pair"])
+            spec, (name, text, key) = self.cables[row["cable"]], cabling.item(self, row["cable"])
             add("cable", name, row["cut_mm"] or 0.0, "mm", maker=spec.get("maker") or "", part=spec.get("part") or "",
-                note=["" if text in name else text,
-                      "" if row["cut_mm"] is not None else "+ %s of unknown length" % row["cable"]],
+                note=[text, "" if row["cut_mm"] is not None else "+ %s of unknown length" % row["cable"]],
                 ref=row["cable"], spec=key, unknown=int(row["cut_mm"] is None))
         for r in bought.reels(self):
             name = " ".join(x for x in (r["gauge"], r["color"]) if x)
@@ -1570,9 +1562,9 @@ class Design:
                                              ("length", r["unknown"])) if no]}
                 for n, r in enumerate(rows.values(), 1)]
 
-    def test_table(self) -> list:
+    def test_table(self, proving: bool = False) -> list:
         """What to check with a continuity tester (``continuity.test_table``)."""
-        return continuity.test_table(self)
+        return continuity.test_table(self, proving)
 
     def isolation(self) -> list:
         """What must not be joined, with the columns of ``test_table`` (``continuity.isolation``)."""

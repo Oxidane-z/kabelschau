@@ -305,7 +305,7 @@ SAYS_WHAT_IT_NEEDS = set("""
     bad-segment bad-terminal cable-off-run format-version missing-id no-length no-terminal-for-diameter no-terminal-for-gauge
     terminal-diameter-unknown terminal-needs-gauge unknown-node unknown-style zero-cut zero-length bad-interface bad-shield
     bend-estimate domain-mismatch incomplete-finished incomplete-wire mating-unverified net-mismatch no-pull-up
-    terminal-choice terminal-conflict terminal-misfit terminal-not-listed unbound-pin bad-twist""".split())
+    terminal-choice terminal-conflict terminal-misfit terminal-not-listed unbound-pin bad-twist coax-shield coax-unchecked""".split())
 NOTHING_IS_MISSING = set("""
     ambiguous-assembly ambiguous-pin bad-allowance bad-binding bad-figure bad-gauge bad-id bad-item
     bad-loose-end bad-mate bad-pin-data bad-pincount bad-pins bad-section bad-source bad-via bad-wire board-conflict
@@ -315,7 +315,7 @@ NOTHING_IS_MISSING = set("""
     bend-radius declared-vs-board dnp-conflict dnp-wired drive-conflict finished-length finished-short logic-high logic-low
     nc-wired over-voltage pair-polarity pin-type-changed power-conflict pull-up-conflict signal-conflict supply-conflict
     supply-to-ground under-voltage idle-twist
-    coax-shorted coax-connector coax-impedance coax-joint coax-shield not-coax twist-apart pair-length pair-not-twisted""".split())
+    coax-shorted coax-connector coax-impedance coax-joint not-coax bad-coax twist-apart pair-length pair-not-twisted""".split())
 
 
 def test_every_code_is_known_to_say_what_it_needs_or_to_miss_nothing():
@@ -389,7 +389,7 @@ def test_every_field_a_problem_can_need_is_in_the_documentation():
     for doc in DESIGNS.values():
         for i in problems(doc):
             said(i)
-    code = "".join((SOURCE / (n + ".py")).read_text(encoding="utf-8") for n in ("design", "report", "terminals", "problems"))
+    code = "".join((SOURCE / (n + ".py")).read_text(encoding="utf-8") for n in ("design", "report", "terminals", "problems", "coax"))
     given = set(re.findall(r'need\("([a-z_]+)", (?:[^()\n]|\([^()\n]*\))*?, "([a-z_0-9]+)"\)', code))
     assert len(given) > 20 and {(k, f) for k, f in given if f not in DOCUMENTED[k] | {"id"}} == set()
     with pytest.raises(AssertionError):

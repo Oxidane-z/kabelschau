@@ -170,6 +170,17 @@ def _coax_and_twist() -> dict:
     return dict(doc, kabelschau=5, twists=[{"id": "T1", "pitch_mm": 20, "pair": True}])
 
 
+def _coax_in_the_wrong_places() -> dict:
+    """What the rules find of coax: a short, a connector that is not made for it, and one with no type and no figures."""
+    end = lambda n: {"id": "J%d" % n, "style": "SMA"}                                      # noqa: E731
+    return {"kabelschau": 5, "name": "t", "styles": [{"id": "SMA", "category": "RF coaxial", "pincount": 1, "cables": ["RG316"], "impedance_ohm": 50}],
+            "connectors": [end(n) for n in range(1, 7)],
+            "topology": {"segments": [{"id": "S%d" % n, "between": ["J%d" % (2 * n - 1), "J%d" % (2 * n)], "length_mm": 90} for n in (1, 2, 3)]},
+            "cables": [{"id": "K1", "kind": "coax", "type": "RG178", "impedance_ohm": 75}, {"id": "K2", "kind": "coax"}],
+            "wires": [{"id": "W1", "from": "J1.1", "to": "J2.1", "cable": "K1"}, {"id": "W2", "from": "J1.1", "to": "J2.1", "cable": "K1", "core": "s"},
+                      {"id": "W3", "from": "J3.1", "to": "J4.1", "cable": "K2"}, {"id": "W4", "from": "J5.1", "to": "J6.1", "awg": 24, "color": "RD"}]}
+
+
 def _reviewed_by_nobody() -> dict:
     return dict(cable(), review={"why": "right", "fingerprint": "0" * 16, "rules": "0" * 16})
 
@@ -212,6 +223,7 @@ SMALL = {
     "a revision, reviewed and changed": _next_revision,
     "a review that names nobody": _reviewed_by_nobody,
     "a coax beside a twisted pair": _coax_and_twist,
+    "coax in the wrong places": _coax_in_the_wrong_places,
 }
 
 

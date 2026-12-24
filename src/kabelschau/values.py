@@ -112,7 +112,10 @@ def size_text(size) -> str:
 
 def spec_text(spec: dict) -> str:
     """A cable's spec (``Design.cable_spec``) as text: ``2 x 24 AWG, shielded``, or ``3 cores: 22 AWG,
-    24 AWG`` where its wires differ in size."""
+    24 AWG`` where its wires differ in size. A coax is its type and impedance, ``RG316, 50 Ω``: that it has one core and a
+    shield need not be said."""
+    if spec.get("coax"):
+        return ", ".join([spec["type"] or "coax"] + (["%s Ω" % _fmt_len(spec["impedance_ohm"])] if spec["impedance_ohm"] else []))
     n, sizes = spec["cores"], spec["sizes"]
     if len(sizes) == 1 and sizes[0][0]:
         head = "%d x %s" % (n, size_text(sizes[0]))

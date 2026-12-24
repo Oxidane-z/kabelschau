@@ -30,7 +30,7 @@ below a least radius that is given, ``bend-estimate`` (review) below one that is
 
 And what is still to be given before the wires can be cut and bought (:func:`unfinished`): ``no-length``
 (review) for a run with no length that wires pass through, ``incomplete-wire`` (review) for the wires
-with no gauge or no colour, one finding for all that lack the same. A cable bought finished whose length
+with no gauge or no colour, or in a coax of no type, one finding for all that lack the same. A cable bought finished whose length
 is not that of its run, or is not given, is found by bought.py: ``finished-short`` (block),
 ``finished-length`` and ``incomplete-finished`` (review).
 
@@ -42,6 +42,7 @@ from __future__ import annotations
 import re
 
 from . import erc
+from .coax import is_centre
 from .findings import BENDS, BLOCK, finding, INCOMPLETE_WIRE, MAKING, NET_MISMATCH, NO_LENGTH, POWER_CONFLICT, RULES, SIGNAL_CONFLICT
 from .graph import core
 from .mating import board_connectors
@@ -456,11 +457,14 @@ def _missing(design, w: dict, by_gauge: bool) -> tuple:
     inside a pre-built assembly or the shield of a cable; and not what the cable it is a core of gives:
     both, by its part number; its gauge, by a type that names one (``by_gauge``: unless a terminal is to be
     chosen by it); its colour, by the number of the core. The part number of a loose wire gives its gauge
-    as well, but not its colour: one number may come in several."""
+    as well, but not its colour: one number may come in several. The centre conductor of a coax has none of these to
+    give: what it lacks is the ``type`` of its cable, where that has no part number either."""
     cable = design.cables.get(str(w.get("cable"))) or {}
     core, part = w.get("core"), str(cable.get("part") or "").strip()
     if design._bought_made(w) or (cable and core == "s"):
         return ()
+    if is_centre(design, w):
+        return () if part or str(cable.get("type") or "").strip() else ("type",)
     empty = lambda *keys: all(w.get(k) in (None, "") for k in keys)                       # noqa: E731
     own = not cable and str(w.get("part") or "").strip()
     gauge = empty("awg", "mm2") and (by_gauge or not (part or own or _SIZE.search(str(cable.get("type") or ""))))
@@ -473,8 +477,8 @@ def unfinished(design) -> list:
     person to give, or to confirm with a reason ("cut to fit on the vehicle"):
 
     * ``no-length`` (review): a run with no length, with the wires that pass through it.
-    * ``incomplete-wire`` (review): the wires with no gauge, no colour, or neither: one finding for all that
-      lack the same, in each system network (a split then keeps its confirmation)."""
+    * ``incomplete-wire`` (review): the wires with no gauge, no colour, or neither, and those in a coax with no type: one
+      finding for all that lack the same, in each system network (a split then keeps its confirmation)."""
     out = []
     for sid, wires in lengths_needed(design).items():
         seg = next(s for s in design.segments if s["id"] == sid)
@@ -491,11 +495,15 @@ def unfinished(design) -> list:
             groups.setdefault((network[w["id"]], lacks), []).append(w)
     for (_network, lacks), ws in groups.items():
         wires, one = [w["id"] for w in ws], len(ws) == 1
-        what = " and ".join({"gauge": "no gauge (awg or mm2)", "colour": "no colour"}[k] for k in lacks)
+        what = " and ".join({"gauge": "no gauge (awg or mm2)", "colour": "no colour", "type": "no type"}[k] for k in lacks)
         message = "%s %s %s: %s cannot be cut or bought as %s. Give %s, or confirm why not." % (
             _join(wires, 8), "has" if one else "have", what, "it" if one else "they", "it is" if one else "they are",
             "it" if len(lacks) == 1 else "them")
-        out.append(finding(INCOMPLETE_WIRE, wires[0], message, wires, list(wires),
+        cables = list(dict.fromkeys(str(w["cable"]) for w in ws)) if lacks == ("type",) else []
+        if cables:
+            message = "Coax %s %s no type and no part number: which cable to buy is not known. Give %s, or confirm why not." % (
+                _join(cables, 8), "has" if len(cables) == 1 else "have", "its type" if len(cables) == 1 else "their types")
+        out.append(finding(INCOMPLETE_WIRE, wires[0], message, wires, wires + cables,
                             [{"basis": "wires", "missing": list(lacks)}],
                             {"missing": list(lacks), "wires": sorted(
                                 [w["id"], w["_from"]["key"], w["_to"]["key"], str(w.get("signal") or ""), str(w.get("cable") or "")]

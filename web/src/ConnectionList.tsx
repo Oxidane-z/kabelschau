@@ -194,7 +194,7 @@ function Boards({ boards, files, chosen, doc, choose }: { boards: Read['boards']
           {files.map(f => <option key={f} value={`f:${f}`}>{f}</option>)}
           {other.filter(d => !own || d.id !== b.device).map(d => <option key={d.id} value={`d:${d.id}`}>{d.id}, a board of the design</option>)}</select></td>
         <td>{b.state === 'no-file' ? <span className="doubt">{b.message}</span> : <>{plural(b.connectors, 'connector')}{b.message && <span className={b.state === 'differs' ? 'doubt' : ''}>. {b.message}</span>}
-          {b.proposed && !Object.hasOwn(chosen, b.name) && <span className="muted">, proposed as the names are the same</span>}</>}</td></tr>
+          {b.proposed && !Object.hasOwn(chosen, b.name) && <span className="muted"> (proposed as the names are the same)</span>}</>}</td></tr>
     })}</tbody>
   </table>
 }

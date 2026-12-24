@@ -8,6 +8,7 @@
 .connection-list .assembly-scroll button:not(.fold, .help) { padding: 4px 10px; border: 1px solid var(--line); border-radius: 7px; }
 .connection-list input[aria-invalid=true] { border-color: var(--hot); }
 .connection-list .bh-wires select { width: 100%; }
+.connection-list footer > div { flex: 1; }
 .connection-list .cl-count { font-weight: 650; }
 .connection-list ul.cl-lines { margin: 0; padding: 0; list-style: none; }
 .connection-list ul.cl-lines > li { padding: 7px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
@@ -21,6 +22,7 @@
 @media (max-width: 720px) {
   .connection-list .cl-settle .field { flex-direction: column; align-items: stretch; gap: 3px; }
   .connection-list .cl-settle .field > span:first-child { width: auto; }
-  .connection-list footer { flex-direction: column; align-items: stretch; gap: 8px; }
+  .connection-list footer { flex-wrap: wrap; gap: 8px; }
+  .connection-list footer > div:not(:empty) { flex-basis: 100%; }
   .connection-list .bh-wires th, .connection-list .bh-wires td { padding: 4px 5px; }
 }

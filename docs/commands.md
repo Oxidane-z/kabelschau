@@ -205,6 +205,7 @@ puts the file where it belongs. What is in a file is data. Nothing in it is run 
 | [`wire.pair`](#wirepair) | Pair two wires | edit |
 | [`wire.unpair`](#wireunpair) | Take a wire out of its pair | edit |
 | [`wire.delete`](#wiredelete) | Delete wire | edit |
+| [`wire.types`](#wiretypes) | Types of wire | read |
 | [`wire.coax`](#wirecoax) | Make a wire a coax | edit |
 | [`wire.uncoax`](#wireuncoax) | Make a coax a loose wire | edit |
 | [`wire.figures`](#wirefigures) | Give the figures of a wire | edit |
@@ -1715,6 +1716,7 @@ Joins two ends by a wire. What is not given it takes from a wire on the same pin
 - `to` (text, needed): the other end, written the same way
 - `signal` (text or null): the name of its signal
 - `color` (text or null): its colour as a code: BK black, WH white, GY grey, PK pink, RD red, OG orange, YE yellow, GN green, TQ turquoise, BU blue, VT violet, BN brown, OL olive, LB light blue, BG beige, IV ivory, SL slate, CU copper, SN tin, SR silver, GD gold. Two with a stroke between them where it has a stripe, as GN/YE. A hex colour, as #ff8000, is taken too
+- `type` (text or null): what kind of wire it is, as UL1061. With its size it brings the figures that are known of it, the diameter over the insulation first: as other wires of the design have them, or from the data sheet of a type that wire.types lists. What came with the type or size it had goes
 - `awg` (number or null): its size as AWG, from 0 to 50. A wire has one size: this takes mm2 away
 - `mm2` (number or null): its size as a cross-section in mm², in place of awg, which this takes away
 - `od_mm` (number or null, more than 0): its diameter over the insulation in mm, measured or from its data sheet. With the size it decides which terminal fits
@@ -1733,6 +1735,7 @@ Changes what is given of one wire and leaves the rest. null, or an empty text, t
 - `id` (text, needed): the wire, as W1
 - `signal` (text or null): the name of its signal
 - `color` (text or null): its colour as a code: BK black, WH white, GY grey, PK pink, RD red, OG orange, YE yellow, GN green, TQ turquoise, BU blue, VT violet, BN brown, OL olive, LB light blue, BG beige, IV ivory, SL slate, CU copper, SN tin, SR silver, GD gold. Two with a stroke between them where it has a stripe, as GN/YE. A hex colour, as #ff8000, is taken too
+- `type` (text or null): what kind of wire it is, as UL1061. With its size it brings the figures that are known of it, the diameter over the insulation first: as other wires of the design have them, or from the data sheet of a type that wire.types lists. What came with the type or size it had goes
 - `awg` (number or null): its size as AWG, from 0 to 50. A wire has one size: this takes mm2 away
 - `mm2` (number or null): its size as a cross-section in mm², in place of awg, which this takes away
 - `od_mm` (number or null, more than 0): its diameter over the insulation in mm, measured or from its data sheet. With the size it decides which terminal fits
@@ -1777,6 +1780,14 @@ Delete wire: kind `edit`, takes something away.
 Deletes a wire, with its labels, its loose ends, and a cable no other wire is in. The answer lists all that went, by section, in value.gone.
 
 - `id` (text, needed): the wire, as W1
+
+### wire.types
+
+Types of wire: kind `read`.
+
+Lists the types of wire whose figures are known here, each with its sizes: od_mm is the diameter over the insulation, which with the size decides the terminal, ohm_per_m the resistance, g_per_m the weight, and source the data sheet they are from. A figure that is left out is not known here. "used" are the wires this design has already. A design may use any other type too.
+
+It takes no arguments.
 
 ### wire.coax
 
@@ -1835,10 +1846,12 @@ Changes the same thing of several wires, in one step, and leaves the rest of eac
   - `pin` (text): those on this pin, as J1.3
   - `segment` (text): those that run through this segment, as S1
   - `signal` (text): those with exactly this signal
+  - `type` (text): those of this type, as UL1061
   - `net` (text): those on this net, which is all that is electrically joined: its name, as GND, or a pin on it, as J1.3. Only wires.find works that out: ask it, and give the ids to the other
   - `has_none` (list of `"size"`, `"awg"`, `"mm2"`, `"od_mm"`, `"color"`, `"signal"`, `"cable"`, `"via"`, `"extra_mm"`, `"part"`): those where none of these is given; size is awg and mm2 together
 - `signal` (text or null): the name of its signal
 - `color` (text or null): its colour as a code: BK black, WH white, GY grey, PK pink, RD red, OG orange, YE yellow, GN green, TQ turquoise, BU blue, VT violet, BN brown, OL olive, LB light blue, BG beige, IV ivory, SL slate, CU copper, SN tin, SR silver, GD gold. Two with a stroke between them where it has a stripe, as GN/YE. A hex colour, as #ff8000, is taken too
+- `type` (text or null): what kind of wire it is, as UL1061. With its size it brings the figures that are known of it, the diameter over the insulation first: as other wires of the design have them, or from the data sheet of a type that wire.types lists. What came with the type or size it had goes
 - `awg` (number or null): its size as AWG, from 0 to 50. A wire has one size: this takes mm2 away
 - `mm2` (number or null): its size as a cross-section in mm², in place of awg, which this takes away
 - `od_mm` (number or null, more than 0): its diameter over the insulation in mm, measured or from its data sheet. With the size it decides which terminal fits
@@ -1860,6 +1873,7 @@ Lists the wires that something is true of, by their ids in value.wires, for wire
   - `pin` (text): those on this pin, as J1.3
   - `segment` (text): those that run through this segment, as S1
   - `signal` (text): those with exactly this signal
+  - `type` (text): those of this type, as UL1061
   - `net` (text): those on this net, which is all that is electrically joined: its name, as GND, or a pin on it, as J1.3. Only wires.find works that out: ask it, and give the ids to the other
   - `has_none` (list of `"size"`, `"awg"`, `"mm2"`, `"od_mm"`, `"color"`, `"signal"`, `"cable"`, `"via"`, `"extra_mm"`, `"part"`): those where none of these is given; size is awg and mm2 together
 

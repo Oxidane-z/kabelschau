@@ -63,8 +63,8 @@ export const notCoax = (doc: Doc, wire: string): string | false => {
 }
 
 /** A refusal where wires are given what a centre conductor does not have, or are put in or out of the cable of a coax. */
-export function ofCoax(doc: Doc, wires: Wire[], a: { awg?: unknown; mm2?: unknown; color?: unknown; od_mm?: unknown; cable?: string | null }): Refusal | null {
-  const coax = wires.filter(w => coaxOf(doc, w)), ids = coax.map(w => w.id), many = ids.length > 1, key = (['awg', 'mm2', 'color', 'od_mm'] as const).find(k => a[k] != null && a[k] !== '')
+export function ofCoax(doc: Doc, wires: Wire[], a: { type?: unknown; awg?: unknown; mm2?: unknown; color?: unknown; od_mm?: unknown; cable?: string | null }): Refusal | null {
+  const coax = wires.filter(w => coaxOf(doc, w)), ids = coax.map(w => w.id), many = ids.length > 1, key = (['type', 'awg', 'mm2', 'color', 'od_mm'] as const).find(k => a[k] != null && a[k] !== '')
   const those = many ? 'them' : 'it', who = `${some(ids)} ${many ? 'are the centre conductors of coaxes' : `is the centre conductor of coax ${coax[0]?.cable}`}`
   if (coax.length && key) return refuse('is-coax', `${who}, with no ${NAMES[key]} of ${many ? 'their' : 'its'} own: the type or the part number of the cable says what it is. Leave ${wires.length > ids.length ? those : key} out, or make ${those} loose first, with wire.uncoax.`, key, { coax: ids })
   if (a.cable === undefined) return null

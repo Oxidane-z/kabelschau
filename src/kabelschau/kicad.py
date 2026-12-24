@@ -423,12 +423,12 @@ def _snapshot(part: dict, iid: str, board=None) -> dict:
 
 
 def _look(raw, k: int) -> tuple:
-    """``(fields, code, message)``: what pair ``k`` gives for its wire, ``{awg or mm2, od_mm, color}``, by what the
+    """``(fields, code, message)``: what pair ``k`` gives for its wire, ``{type, awg or mm2, od_mm, color}``, by what the
     design's checks take. One that is left out, None or "" stays unset, for the checks to ask for;
     anything else that is no gauge, diameter or colour is refused, with the code and why."""
-    if not isinstance(raw, dict) or set(raw) - {"color", "awg", "mm2", "od_mm"}:
-        return {}, "bad-spec", "Pair %d: a wire is given its awg or mm2, its od_mm and its color, and nothing else (found %r)." % (k, raw)
-    given = {key: raw[key] for key in ("color", "awg", "mm2", "od_mm") if raw.get(key) not in (None, "")}
+    if not isinstance(raw, dict) or set(raw) - {"color", "type", "awg", "mm2", "od_mm"} or not isinstance(raw.get("type") or "", str):
+        return {}, "bad-spec", "Pair %d: a wire is given its type, its awg or mm2, its od_mm and its color, and nothing else (found %r)." % (k, raw)
+    given = {key: raw[key] for key in ("color", "type", "awg", "mm2", "od_mm") if raw.get(key) not in (None, "")}
     awg, mm2, color = given.get("awg"), given.get("mm2"), given.get("color")
     if awg is not None and (_num(awg) is None or awg > 50):
         return {}, "bad-awg", "Pair %d: awg is a wire gauge, a number from 0 to 50 (found %r)." % (k, awg)
@@ -457,7 +457,7 @@ def board_harness(spec: dict, styles: list = ()) -> dict:
     """``{format, document, issues}``: a format 3 design joining two board connectors.
 
     ``spec``: ``{name, length_mm, boards, ends: [end, end], pairs: [[pin on end 0, pin on end 1], ...]}``.
-    A pair may have a third item, what its wire is: ``{awg or mm2, od_mm, color}``, ``od_mm`` over the
+    A pair may have a third item, what its wire is: ``{type, awg or mm2, od_mm, color}``, ``od_mm`` over the
     insulation. What is not given stays unset, and the design's checks ask for it: a board says none of it.
     ``boards`` lists the boards (from ``read_board``/``combine``) once each: the design of a board.
     Each end is ``{board, instance?, ref, device?, connector?, housing?}``: the index of its board in
@@ -638,7 +638,7 @@ def add_board(doc: dict, spec: dict, styles: list = ()) -> dict:
     connector the new one is wired to, and ``at`` the node its run starts from (``to`` if not given),
     a new segment of ``length_mm``. ``pairs``: ``[[harness pin of to, pin of the board connector], ...]``,
     a wire each, from ``to`` to the new connector, with what the wire is as a third item where it is given
-    (``{awg or mm2, od_mm, color}``, as for ``board_harness``). Each pin once in a request; a harness pin that
+    (``{type, awg or mm2, od_mm, color}``, as for ``board_harness``). Each pin once in a request; a harness pin that
     has a wire already takes a second one, as a bus does. ``last``: the highest number an id had that is no
     longer in the design, by its prefix (``{"W": 12}``), for one that knows; no new item takes it again.
 

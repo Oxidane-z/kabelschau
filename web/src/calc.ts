@@ -62,7 +62,7 @@ export function shareFigures(doc: Doc, id: string): [Doc, number] {
   if (!from || coreOf(doc, from)) return [doc, 0]
   let n = 0
   const wires = doc.wires.map(w => {
-    if (w === from || coreOf(doc, w) || w.awg !== from.awg || w.mm2 !== from.mm2) return w
+    if (w === from || coreOf(doc, w) || w.awg !== from.awg || w.mm2 !== from.mm2 || (w.type ?? '') !== (from.type ?? '')) return w
     const add = Object.fromEntries(FIGURES.filter(k => from[k] != null && w[k] == null).map(k => [k, from[k]]))
     if (!Object.keys(add).length) return w
     n++

@@ -28,10 +28,11 @@ export function WireFigures({ doc, w, report, run, coax }: { doc: Doc; w: Wire; 
   if (coax && !FIGURES.some(k => w[k] != null)) return null
   const cable = coreOf(doc, w), [, n] = shareFigures(doc, w.id), size = sizeOf(w)
   // a core's own mass or bend, from a file, is shown so that it can be read and taken away
-  const keys = cable ? FIGURES.filter(k => k === 'ohm_per_m' || (k === 'od_mm' && w.core !== 's') || w[k] != null) : FIGURES
+  // The diameter is given with what the wire is (WireInput.tsx), but for a wire that has no such field
+  const keys = FIGURES.filter(k => k === 'od_mm' ? w[k] != null && (coax || w.core === 's') : !cable || k === 'ohm_per_m' || w[k] != null)
   return <Group title={coax ? 'Figures of the wire' : 'Figures'} said={figuresText(w)} lacks={asked(report, 'wire', w.id, ...FIGURES)}
-                help={cable ? `Its mass and least bend radius are those of cable ${cable.id}. The diameter is that of this core, over its own insulation: whether a terminal takes it is judged by it.`
-                  : 'From the datasheet. Whether a terminal takes the wire is judged by its diameter. Left empty, a diameter or bend radius is estimated for the bundle and says so; a resistance or a mass is unknown.'}>
+                help={cable ? `Its mass and least bend radius are those of cable ${cable.id}.`
+                  : 'A wire of a type that is known here brings them. Left empty, a bend radius is estimated and says so; a resistance or a mass is unknown.'}>
     <FigureFields kind="wire" id={w.id} it={w} keys={keys} hint={cable?.ohm_per_m != null && String(w.core) !== 's' ? `${cable.ohm_per_m}, of the cable` : undefined}
                   set={p => run('wire.figures', { id: w.id, ...p })} />
     {n > 0 && <div className="row"><button onClick={() => run('wire.share-figures', { id: w.id })}>

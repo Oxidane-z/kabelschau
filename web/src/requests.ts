@@ -2,6 +2,7 @@
 // person has moved on. Nothing here talks to the engine.
 import type { Doc, Style, Terminal } from './doc'
 import { COLOR_NAMES } from './model/colors'
+import { type Change, figuresOf } from './model/wireTypes'
 
 /** Of several requests, only the one started last counts. `start` gives a check that stays true
  *  until another request starts, or `stop` is called because the dialog closed. */
@@ -95,10 +96,10 @@ export function harnessEnds<B extends { name?: string }>(boards: B[], ends: Boar
 
 /** What one wire is: its AWG size and colour, '' where it is not given. */
 export interface WireLook { gauge: string; color: string }
-/** What is chosen in a dialog: one gauge and one diameter over the insulation (`od`, in mm) for all wires, whether to
+/** What is chosen in a dialog: one type, gauge and diameter over the insulation (`od`, in mm) for all wires, whether to
  *  colour them, and what single wires have instead, by end 1 pin. */
-export interface Look { gauge: string; od: string; colour: boolean; own: Record<string, Partial<WireLook>> }
-export const NO_LOOK: Look = { gauge: '', od: '', colour: false, own: {} }
+export interface Look { type: string; gauge: string; od: string; colour: boolean; own: Record<string, Partial<WireLook>> }
+export const NO_LOOK: Look = { type: '', gauge: '', od: '', colour: false, own: {} }
 
 /** The inspector's palette (WIRE_COLORS), in the order the wires take them. */
 export const COLOURS: Record<string, string> = Object.fromEntries('BU YE GN WH OG VT BN GY PK TQ RD BK'.split(' ').map(c => [c, COLOR_NAMES[c]]))
@@ -124,6 +125,24 @@ export function wireColours(pins: { pin: string; net: string }[], wired: string[
   return out
 }
 
+/** The look with another wire for all. The diameter of one with a type is that of this type in this size. */
+export function withWire(l: Look, c: Change): Look {
+  const next = (was: string, is: string | number | null | undefined) => (is === undefined ? was : is === null ? '' : String(is))
+  const type = next(l.type, c.type), gauge = next(l.gauge, c.awg), same = type === l.type && gauge === l.gauge
+  return { ...l, type, gauge, od: next(same || !l.type ? l.od : '', c.od_mm) }
+}
+/** The diameter over the insulation of a wire of this gauge among them, '' where it is not known: the one given for all, but
+ *  of a type each size has its own. `doc` is the design whose wires may say what a type has. */
+export function odOf(doc: Doc, l: Pick<Look, 'type' | 'gauge' | 'od'>, gauge: string): string {
+  if (l.od && (!l.type || gauge === l.gauge)) return l.od
+  return String((l.type && gauge && figuresOf(doc, { type: l.type, awg: Number(gauge) })?.od_mm) || '')
+}
+/** Whether a terminal asks for the diameter of one of these wires, and it is not known. */
+export const odMissing = (doc: Doc, l: Pick<Look, 'type' | 'gauge' | 'od'>, styles: (Style | undefined)[], looks: WireLook[]): boolean => {
+  const open = looks.filter(x => !odOf(doc, l, x.gauge))
+  return open.length > 0 && insulationFor(styles, open).asked
+}
+
 /** The look with one wire's gauge or colour chosen. A gauge that is the one of all wires is not its own. */
 export function withOwn(l: Look, pin: string, what: keyof WireLook, value: string): Look {
   const { [what]: _, ...rest } = l.own[pin] ?? {}
@@ -137,10 +156,10 @@ export function looksOf(l: Look, pins: { pin: string; net: string; color?: strin
 }
 
 /** The wires as the engine takes them (`pairs`): two pins, and what is given for the wire where something is.
- *  `od`: the diameter of all of them, sent as it was typed, for the engine to refuse one that is none. */
-export const pairsOf = (wired: string[][], looks: Record<string, WireLook>, od = '') => wired.map(([a, b]) => {
-  const { gauge, color } = looks[a]
-  return gauge || color || od ? [a, b, { ...(color && { color }), ...(gauge && { awg: Number(gauge) }), ...(od && { od_mm: Number(od) }) }] : [a, b]
+ *  `odFor`: the diameter for a gauge, sent as it was typed, for the engine to refuse one that is none. */
+export const pairsOf = (wired: string[][], looks: Record<string, WireLook>, odFor: (gauge: string) => string = () => '', type = '') => wired.map(([a, b]) => {
+  const { gauge, color } = looks[a], od = odFor(gauge)
+  return gauge || color || od || type ? [a, b, { ...(color && { color }), ...(type && { type }), ...(gauge && { awg: Number(gauge) }), ...(od && { od_mm: Number(od) }) }] : [a, b]
 })
 
 const USUAL = [10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30, 32]

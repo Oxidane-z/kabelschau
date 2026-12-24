@@ -1,0 +1,119 @@
+{
+  "$comment": [
+    "Single stranded wires by their type, for the editor (web/src/model/wireTypes.ts) and the engine (wiretypes.py).",
+    "type: the name a wire of a design has it by (wires[].type). also: other names of the same wire.",
+    "od_mm: nominal diameter over the insulation, which with the size decides the terminal. ohm_per_m: resistance at 20 degrees C, nominal or the largest, as the sheet gives it.",
+    "g_per_m: weight. A figure the data sheet does not give is left out: none gives a least bend radius in mm for bending once.",
+    "source: the data sheet of the one maker the figures are of. Inch, ohm per 1000 ft and lb per 1000 ft were converted. Each diameter was held against a second sheet.",
+    "Left out is what a type and size do not settle: where two makers' diameters differ by more than 0.1 mm. So UL1571, UL10064 and UL1332 are not here (up to 0.3 mm),",
+    "nor UL1061 AWG 16, UL1213 AWG 18 and 16, UL3132 AWG 22. For AS22759/16 AWG 24 to 20 one sheet of three prints 0.2 mm more: it repeats its figures for /9 there, a misprint."
+  ],
+  "types": [
+    {"type": "UL1007", "insulation": "PVC", "source": "Alpha Wire, Customer Specification 3051 (one sheet per size: 3047, 3048, 3049, 3050, 3051, 3053, 3055, 3057 for AWG 30 to 16): https://www.alphawire.com/disteAPI/SpecPDF/DownloadProductSpecPdf?productPartNumber=3051", "sizes": [
+      {"awg": 30, "od_mm": 1.12, "ohm_per_m": 0.3314},
+      {"awg": 28, "od_mm": 1.19, "ohm_per_m": 0.2133},
+      {"awg": 26, "od_mm": 1.3, "ohm_per_m": 0.1345},
+      {"awg": 24, "od_mm": 1.42, "ohm_per_m": 0.08202},
+      {"awg": 22, "od_mm": 1.57, "ohm_per_m": 0.05315},
+      {"awg": 20, "od_mm": 1.75, "ohm_per_m": 0.0374},
+      {"awg": 18, "od_mm": 2.01, "ohm_per_m": 0.02297},
+      {"awg": 16, "od_mm": 2.34, "ohm_per_m": 0.01444}
+    ]},
+    {"type": "UL1061", "insulation": "SR-PVC", "source": "Alpha Wire, Customer Specification 3251 (one sheet per size: 422807, 422607, 3250, 3251, 3252, 3253, 3254 for AWG 28 to 16): https://www.alphawire.com/disteAPI/SpecPDF/DownloadProductSpecPdf?productPartNumber=3251", "sizes": [
+      {"awg": 28, "od_mm": 0.89, "ohm_per_m": 0.2133},
+      {"awg": 26, "od_mm": 0.99, "ohm_per_m": 0.1345},
+      {"awg": 24, "od_mm": 1.12, "ohm_per_m": 0.08202},
+      {"awg": 22, "od_mm": 1.27, "ohm_per_m": 0.05315},
+      {"awg": 20, "od_mm": 1.47, "ohm_per_m": 0.03314},
+      {"awg": 18, "od_mm": 1.73, "ohm_per_m": 0.02067}
+    ]},
+    {"type": "UL3302", "insulation": "XLPE", "source": "B&T (Zhangzhou) Cable, UL3302 Halogen Free Crosslinked Wire: https://p.globalsources.com/IMAGES/PDT/SPEC/321/K1234814321.pdf", "sizes": [
+      {"awg": 32, "od_mm": 0.6, "ohm_per_m": 0.5888},
+      {"awg": 30, "od_mm": 0.7, "ohm_per_m": 0.381},
+      {"awg": 28, "od_mm": 0.8, "ohm_per_m": 0.239},
+      {"awg": 26, "od_mm": 1.0, "ohm_per_m": 0.15},
+      {"awg": 24, "od_mm": 1.1, "ohm_per_m": 0.0942},
+      {"awg": 22, "od_mm": 1.3, "ohm_per_m": 0.0594}
+    ]},
+    {"type": "UL1213", "also": ["M16878/4"], "insulation": "PTFE", "source": "Alpha Wire, Customer Specification 5855 (one sheet per size: 5851 to 5858 for AWG 30 to 16): https://www.alphawire.com/disteAPI/SpecPDF/DownloadProductSpecPdf?productPartNumber=5855", "sizes": [
+      {"awg": 30, "od_mm": 0.81, "ohm_per_m": 0.3084},
+      {"awg": 28, "od_mm": 0.89, "ohm_per_m": 0.1969},
+      {"awg": 26, "od_mm": 0.99, "ohm_per_m": 0.1247},
+      {"awg": 24, "od_mm": 1.13, "ohm_per_m": 0.07316},
+      {"awg": 22, "od_mm": 1.3, "ohm_per_m": 0.04593},
+      {"awg": 20, "od_mm": 1.47, "ohm_per_m": 0.02854}
+    ]},
+    {"type": "AS22759/11", "also": ["M22759/11"], "insulation": "PTFE", "source": "Alpha Wire, Customer Specification AT221934 (one sheet per size: AT261938, AT241936, AT221934, AT201932, AT181930, AT161929 for AWG 26 to 16): https://www.alphawire.com/disteAPI/SpecPDF/DownloadProductSpecPdf?productPartNumber=AT221934", "sizes": [
+      {"awg": 26, "od_mm": 0.97, "ohm_per_m": 0.1148},
+      {"awg": 24, "od_mm": 1.09, "ohm_per_m": 0.07316},
+      {"awg": 22, "od_mm": 1.24, "ohm_per_m": 0.04593},
+      {"awg": 20, "od_mm": 1.47, "ohm_per_m": 0.02854},
+      {"awg": 18, "od_mm": 1.73, "ohm_per_m": 0.01837},
+      {"awg": 16, "od_mm": 1.91, "ohm_per_m": 0.01444}
+    ]},
+    {"type": "AS22759/16", "also": ["M22759/16"], "insulation": "ETFE", "source": "Glenair, GS22759-16: https://www.glenair.com/wire-and-cable/pdf/mil-star/gs22759-16.pdf", "sizes": [
+      {"awg": 24, "od_mm": 1.14, "ohm_per_m": 0.08596, "g_per_m": 3.82},
+      {"awg": 22, "od_mm": 1.32, "ohm_per_m": 0.05315, "g_per_m": 5.48},
+      {"awg": 20, "od_mm": 1.52, "ohm_per_m": 0.03241, "g_per_m": 7.98},
+      {"awg": 18, "od_mm": 1.8, "ohm_per_m": 0.02044, "g_per_m": 11.7},
+      {"awg": 16, "od_mm": 2.01, "ohm_per_m": 0.01578, "g_per_m": 14.8}
+    ]},
+    {"type": "AS22759/32", "also": ["M22759/32"], "insulation": "XL-ETFE", "source": "Glenair, GS22759-32: https://www.glenair.com/wire-and-cable/pdf/mil-star/gs22759-32.pdf", "sizes": [
+      {"awg": 30, "od_mm": 0.61, "ohm_per_m": 0.3556, "g_per_m": 0.982},
+      {"awg": 28, "od_mm": 0.69, "ohm_per_m": 0.2251, "g_per_m": 1.35},
+      {"awg": 26, "od_mm": 0.81, "ohm_per_m": 0.1355, "g_per_m": 2.08},
+      {"awg": 24, "od_mm": 0.94, "ohm_per_m": 0.08596, "g_per_m": 2.98},
+      {"awg": 22, "od_mm": 1.09, "ohm_per_m": 0.05315, "g_per_m": 4.17},
+      {"awg": 20, "od_mm": 1.27, "ohm_per_m": 0.03241, "g_per_m": 6.4},
+      {"awg": 18, "od_mm": 1.52, "ohm_per_m": 0.02044, "g_per_m": 9.67},
+      {"awg": 16, "od_mm": 1.73, "ohm_per_m": 0.01578, "g_per_m": 12.4}
+    ]},
+    {"type": "AS22759/33", "also": ["M22759/33"], "insulation": "XL-ETFE", "source": "Glenair, GS22759-33: https://www.glenair.com/wire-and-cable/pdf/mil-star/gs22759-33.pdf", "sizes": [
+      {"awg": 30, "od_mm": 0.61, "ohm_per_m": 0.3852, "g_per_m": 0.982},
+      {"awg": 28, "od_mm": 0.69, "ohm_per_m": 0.2441, "g_per_m": 1.35},
+      {"awg": 26, "od_mm": 0.81, "ohm_per_m": 0.147, "g_per_m": 2.08},
+      {"awg": 24, "od_mm": 0.94, "ohm_per_m": 0.09318, "g_per_m": 2.98},
+      {"awg": 22, "od_mm": 1.09, "ohm_per_m": 0.05741, "g_per_m": 4.32},
+      {"awg": 20, "od_mm": 1.27, "ohm_per_m": 0.0351, "g_per_m": 6.55}
+    ]},
+    {"type": "AS22759/41", "also": ["M22759/41"], "insulation": "XL-ETFE", "source": "Glenair, GS22759-41: https://www.glenair.com/wire-and-cable/pdf/mil-star/gs22759-41.pdf", "sizes": [
+      {"awg": 26, "od_mm": 1.02, "ohm_per_m": 0.1385, "g_per_m": 2.53},
+      {"awg": 24, "od_mm": 1.14, "ohm_per_m": 0.08497, "g_per_m": 3.42},
+      {"awg": 22, "od_mm": 1.27, "ohm_per_m": 0.05249, "g_per_m": 4.76},
+      {"awg": 20, "od_mm": 1.47, "ohm_per_m": 0.03205, "g_per_m": 6.99},
+      {"awg": 18, "od_mm": 1.78, "ohm_per_m": 0.02001, "g_per_m": 10.7},
+      {"awg": 16, "od_mm": 1.96, "ohm_per_m": 0.01562, "g_per_m": 13.4}
+    ]},
+    {"type": "AS22759/44", "also": ["M22759/44"], "insulation": "XL-ETFE", "source": "Glenair, GS22759-44: https://www.glenair.com/wire-and-cable/pdf/mil-star/gs22759-44.pdf", "sizes": [
+      {"awg": 28, "od_mm": 0.69, "ohm_per_m": 0.2093, "g_per_m": 1.35},
+      {"awg": 26, "od_mm": 0.81, "ohm_per_m": 0.126, "g_per_m": 2.08},
+      {"awg": 24, "od_mm": 0.94, "ohm_per_m": 0.07972, "g_per_m": 2.98},
+      {"awg": 22, "od_mm": 1.09, "ohm_per_m": 0.04954, "g_per_m": 4.17},
+      {"awg": 20, "od_mm": 1.27, "ohm_per_m": 0.03015, "g_per_m": 6.4},
+      {"awg": 18, "od_mm": 1.52, "ohm_per_m": 0.019, "g_per_m": 9.67},
+      {"awg": 16, "od_mm": 1.73, "ohm_per_m": 0.01483, "g_per_m": 12.4}
+    ]},
+    {"type": "FLRY-A", "insulation": "PVC", "source": "Prysmian (Draka), FLRY-A DF 011-1998 Index S: https://na.prysmian.com/sites/na.prysmian.com/files/media/documents/DB-F-011S1998%20FLRY-A.pdf", "sizes": [
+      {"mm2": 0.22, "od_mm": 1.15, "ohm_per_m": 0.0848, "g_per_m": 3.1},
+      {"mm2": 0.35, "od_mm": 1.25, "ohm_per_m": 0.052, "g_per_m": 4.3},
+      {"mm2": 0.5, "od_mm": 1.5, "ohm_per_m": 0.0371, "g_per_m": 6.4},
+      {"mm2": 0.75, "od_mm": 1.8, "ohm_per_m": 0.0247, "g_per_m": 8.8},
+      {"mm2": 1.0, "od_mm": 2.0, "ohm_per_m": 0.0185, "g_per_m": 11.2},
+      {"mm2": 1.5, "od_mm": 2.3, "ohm_per_m": 0.0127, "g_per_m": 15.8}
+    ]},
+    {"type": "FLRY-B", "insulation": "PVC", "source": "Prysmian (Draka), FLRY-B DF 049-2000 Index V: https://na.prysmian.com/sites/na.prysmian.com/files/media/documents/DB-F-049V2000%20FLRY-B%20ISO%20Chrysler%20Ford%20GMW%20LV.pdf", "sizes": [
+      {"mm2": 0.35, "od_mm": 1.3, "ohm_per_m": 0.0544, "g_per_m": 4.5},
+      {"mm2": 0.5, "od_mm": 1.5, "ohm_per_m": 0.0371, "g_per_m": 6.6},
+      {"mm2": 0.75, "od_mm": 1.8, "ohm_per_m": 0.0247, "g_per_m": 9.0},
+      {"mm2": 1.0, "od_mm": 2.0, "ohm_per_m": 0.0185, "g_per_m": 11.0},
+      {"mm2": 1.5, "od_mm": 2.3, "ohm_per_m": 0.0127, "g_per_m": 16.0}
+    ]},
+    {"type": "UL3132", "insulation": "Silicone", "source": "CnC Tech, 3132-XX Silicone Rubber: https://www.cnctech.us/pdfs/3132-XX-1-0500-0XX-1-TS_.pdf", "sizes": [
+      {"awg": 26, "od_mm": 1.3, "ohm_per_m": 0.152},
+      {"awg": 24, "od_mm": 1.45, "ohm_per_m": 0.0965},
+      {"awg": 20, "od_mm": 1.8, "ohm_per_m": 0.0374},
+      {"awg": 18, "od_mm": 2.0, "ohm_per_m": 0.0235},
+      {"awg": 16, "od_mm": 2.3, "ohm_per_m": 0.0146}
+    ]}
+  ]
+}

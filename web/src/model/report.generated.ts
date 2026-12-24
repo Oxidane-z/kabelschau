@@ -9,7 +9,7 @@ export type Report = {
   /** by pin ("J1.2"), only for pins that hold more than one conductor: the ids of the wires in it, and shields as "W1.s" */ double_crimps: Record<string, string[]>
   /** one row for each wire: how long it is and where it goes. Also the wires that come inside a finished cable (class "inside"), which are not cut */ cut_list: CutRow[]
   /** the ids of the wires inside a finished cable assembly: nothing of them is cut, stripped or crimped */ prebuilt_wires: string[]
-  /** the loose wire to cut, added up by size, colour and part number */ cut_summary: CutSummaryRow[]
+  /** the loose wire to cut, added up by type, size, colour and part number */ cut_summary: CutSummaryRow[]
   /** by segment id: how thick the bundle is and how tightly it may be bent */ segments: Record<string, SegmentInfo>
   /** how much of each sleeve, braid or heat-shrink is needed */ coverings: CoveringRow[]; /** one row for each cable that has wires */ cables: CableRow[]
   /** those rows of `cables` that are cut here: cables the design describes, not one inside a finished assembly */ cut_cables: CableRow[]
@@ -200,9 +200,11 @@ export type CutRow = {
   /** part number of the terminal crimped to its `to` end, "" for none */ to_terminal: string
   /** "inside" a finished cable (not cut), a "core" of a cable that is cut whole, or "loose": cut on its own */ class: 'inside' | 'core' | 'loose'
   /** the id of the group of wires it is twisted with, "" for none */ twist: string
+  /** what kind of wire it is, as UL1061; "" where the design does not say */ type: string
 }
 /** Loose wire of one kind. */
 export type CutSummaryRow = {
+  /** what kind of wire it is, as UL1061; "" where the design does not say */ type: string
   /** conductor size as an AWG number, null where the design gives none */ awg: number | null
   /** conductor cross-section in mm² (square millimetres), null where the design gives none */ mm2: number | null
   /** the size as text, "AWG 24" or "0.5 mm²"; "" where neither is given */ gauge: string

@@ -17,7 +17,7 @@ from __future__ import annotations
 from .findings import finding, FINISHED_LENGTH, FINISHED_SHORT, INCOMPLETE_FINISHED
 from .names import join
 from .problems import need
-from .values import _fmt_len, _num, _size, gauge_cells, meant, size_text
+from .values import _fmt_len, _num, _size, gauge_cells, meant, size_text, wire_type
 
 SAME_MM = 1.0           # makers' lengths are in inches as often as not: 12 in is 304.8 or 305 mm
 OPEN = "xx"             # how a catalogue writes the length in a part number that leaves it open: ARC6-08-xx.x-LU
@@ -144,20 +144,23 @@ def _text(size) -> str:
 
 
 def reels(design) -> list:
-    """The loose wire to buy, each kind of it once, in the order the wires come: ``[{awg, mm2, gauge, color,
+    """The loose wire to buy, each kind of it once, in the order the wires come: ``[{type, awg, mm2, gauge, color,
     maker, part, wires, total_mm, unknown}]``, ``wires`` the ids, ``total_mm`` what is cut of it and
     ``unknown`` how many of them have no known length. Wire of one part number and colour is one kind; a
-    wire that gives no size then has that of the others. Without a part number it goes by size and colour."""
-    loose, size = design.loose_wires(), {}
+    wire that gives no size or type then has that of the others. Without a part number it goes by type, size and colour."""
+    loose, size, types = design.loose_wires(), {}, {}
     for w in loose:
         if number(w) and _size_of(w):
             size.setdefault((number(w, "maker"), number(w)), w)
+        if number(w) and wire_type(w):
+            types.setdefault((number(w, "maker"), number(w)), wire_type(w))
     out: dict = {}
     for w in loose:
         maker, part = number(w, "maker"), number(w)
         cells, color, cut = gauge_cells(size.get((maker, part), w) if part else w), str(w.get("color") or ""), design.cut_length(w)
-        a = out.setdefault((maker, part, None if part else cells["gauge"], color), dict(
-            cells, color=color, maker=maker, part=part, wires=[], total_mm=0.0, unknown=0))
+        kind = types.get((maker, part), "") if part else wire_type(w)
+        a = out.setdefault((maker, part, None if part else (kind, cells["gauge"]), color), dict(
+            cells, type=kind, color=color, maker=maker, part=part, wires=[], total_mm=0.0, unknown=0))
         a["wires"].append(w["id"])
         if cut is None:
             a["unknown"] += 1

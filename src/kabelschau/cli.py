@@ -202,7 +202,7 @@ def _cmd_cutlist(args) -> int:
     for t in d.cut_summary():
         note = "  (+%d of unknown length)" % t["unknown"] if t["unknown"] else ""
         print("  %-9s %-6s %3d wire(s)  %s mm%s"
-              % (t["gauge"] or "?", t["color"] or "-", t["wires"], t["total_mm"], note), file=out)
+              % (("%s %s" % (t["type"], t["gauge"])).strip() or "?", t["color"] or "-", t["wires"], t["total_mm"], note), file=out)
     return 0
 
 

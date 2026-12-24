@@ -122,6 +122,19 @@ lacking a `length`.
 `loose`. `Design.wire_classes()` says which, and the bill of materials, the cut lists, the wire ends, the
 checks and the package all go by it (`class` in the rows of `report()["cut_list"]`).
 
+**Which wire it is.** A wire may name its `type`, as a cable does. Its figures stand beside it, and everything is worked
+out from them:
+
+```yaml
+wires:
+  - { id: W1, from: J1.1, to: J2.1, type: UL1061, awg: 28, od_mm: 0.89, color: RD }
+```
+
+The type is a name. No check looks it up, none asks for one, and one that nobody knows is as good as any. The cut list, the wire to
+cut and the bill of materials name it, and tell wires of one size and colour apart by it. `wires.json` has the figures of
+common types in their sizes: the editor writes them to the wire when a type and a size are given, and a line of a list of connections that
+names one is not asked for its insulation. A kabelschau from before `type` keeps the field, says that it does not know it, and reads the figures as always.
+
 **Terminals by gauge.** Where a housing takes different crimp terminals for different wire, list them:
 
 ```yaml
@@ -448,7 +461,7 @@ An interface may rely on this:
 
   | `kind` | `field` |
   |---|---|
-  | `wire` | `awg`, `mm2`, `color`, `od_mm`, `from_terminal`, `to_terminal`, `from`, `to`, `via`, `cable`, `extra_mm`, `min_bend_mm`, `part` |
+  | `wire` | `type`, `awg`, `mm2`, `color`, `od_mm`, `from_terminal`, `to_terminal`, `from`, `to`, `via`, `cable`, `extra_mm`, `min_bend_mm`, `part` |
   | `segment` | `length_mm`, `between`, `covering_part` |
   | `connector` | `style`, `finished_cable`; the second is no field of the file: a finished cable is to be described, with this connector as an end |
   | `style` | `mates`, `terminals`, `cables`, `part` |

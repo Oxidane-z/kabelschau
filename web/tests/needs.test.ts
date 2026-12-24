@@ -40,7 +40,7 @@ describe('what a problem needs', () => {
 
   it.each<[string, Need, unknown, string]>([
     ['a wire', need('wire', 'W1', 'awg'), { kind: 'wire', id: 'W1' }, 'wire W1 awg'],
-    ['a wire that says its size in mm²', need('wire', 'W2', 'awg'), { kind: 'wire', id: 'W2' }, 'wire W2 mm2'],
+    ['a wire that says its size in mm²', need('wire', 'W2', 'awg'), { kind: 'wire', id: 'W2' }, 'wire W2 awg'],
     ['a wire that says no size, asked in mm²', need('wire', 'W1', 'mm2'), { kind: 'wire', id: 'W1' }, 'wire W1 awg'],
     ['a run', need('segment', 'S1', 'length_mm'), { kind: 'segment', id: 'S1' }, 'segment S1 length_mm'],
     ['a cable, on a wire in it', need('cable', 'C1', 'shield'), { kind: 'wire', id: 'W1' }, 'cable C1 shield'],

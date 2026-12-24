@@ -7,12 +7,15 @@ import { titleOf } from '../issueText'
 import { COLOR_NAMES, WIRE_COLORS } from '../model/colors'
 import { type Issue, type Report, pathText } from '../model/report'
 import type { Doc } from '../model/types'
-import { called, sets } from '../needs'
+import { WIRE_IS, called, sets } from '../needs'
 import { confirmable } from '../release'
 import { locate } from '../session/locate'
 import type { Run } from '../session/run'
 import { wayOfProblem } from '../session/ways'
+import { stylesAt } from '../inspector/Wires'
 import { setAside } from '../unread'
+import { useWireText } from '../WireInput'
+import { remember } from '../wireOffers'
 
 /** A person's confirmation of one review finding: who and why, both needed. One finding at a time. */
 function ConfirmForm({ issue, confirm, cancel }: { issue: Issue; confirm: (by: string, why: string) => void; cancel: () => void }) {
@@ -30,26 +33,43 @@ function ConfirmForm({ issue, confirm, cancel }: { issue: Issue; confirm: (by: s
  *  checked: some of the wires may have been given theirs by then. */
 function GiveAll({ doc, field, ids, stale, run }: { doc: Doc; field: keyof WireFields; ids: string[]; stale: boolean; run: Run }) {
   // null until it is opened; closed again, its button has the keyboard back
-  const [open, setOpen] = useState<boolean | null>(null), [value, setValue] = useState(''), [unit, setUnit] = useState<'awg' | 'mm2'>('awg')
+  const [open, setOpen] = useState<boolean | null>(null), [value, setValue] = useState('')
   const what = called({ kind: 'wire', id: '', field }), all = ids.length > 2 ? `all ${ids.length}` : 'both'
   if (!open) return stale ? null : <button type="button" className="small" autoFocus={open === false} onClick={e => { e.stopPropagation(); setOpen(true) }}>Give {all} one {what.toLowerCase()}…</button>
-  const size = field === 'awg' || field === 'mm2', number = size || field === 'od_mm' || field === 'extra_mm'
-  const label = `${what}${number && !size ? ' (mm)' : ''}`
-  const sizes = field === 'od_mm' ? [...new Set(doc.wires.filter(w => ids.includes(w.id)).map(w => sizeOf(w) || 'no gauge'))] : []
+  if (WIRE_IS.includes(field)) return <GiveWire doc={doc} field={field} what={what} ids={ids} all={all} stale={stale} run={run} close={() => setOpen(false)} />
+  const number = field === 'extra_mm', label = `${what}${number ? ' (mm)' : ''}`
   return <form className="confirm" aria-label={`${what} of ${ids.length} wires`} onClick={e => e.stopPropagation()} onSubmit={e => {
     e.preventDefault()
     if (!value.trim() || stale) return
     const given = number ? Number(value) : field === 'via' ? value.split(/[\s,]+/).filter(Boolean) : value.trim()
-    if (run('wires.set', { ids, [size ? unit : field]: given }).ok) { setOpen(false); setValue('') }
+    if (run('wires.set', { ids, [field]: given }).ok) { setOpen(false); setValue('') }
   }}>
     {field === 'color'
       ? <select aria-label={label} value={value} onChange={e => setValue(e.target.value)} autoFocus>
           <option value="">choose…</option>{Object.keys(WIRE_COLORS).map(c => <option key={c} value={c}>{c} · {COLOR_NAMES[c]}</option>)}</select>
-      : <input aria-label={label} placeholder={size ? undefined : label} type={number ? 'number' : 'text'} min={number ? 0 : undefined} step={number ? 'any' : undefined}
+      : <input aria-label={label} placeholder={label} type={number ? 'number' : 'text'} min={number ? 0 : undefined} step={number ? 'any' : undefined}
                value={value} onChange={e => setValue(e.target.value)} autoFocus />}
-    {size && <select aria-label="Unit" value={unit} onChange={e => setUnit(e.target.value as typeof unit)}><option value="awg">AWG</option><option value="mm2">mm²</option></select>}
     <button type="submit" disabled={!value.trim() || stale}>Give to {all}</button>
     <button type="button" onClick={() => setOpen(false)}>Cancel</button>
+  </form>
+}
+
+/** What these wires are, said once: type, size and diameter in one text, whichever of them is asked for. */
+function GiveWire({ doc, field, what, ids, all, stale, run, close }: { doc: Doc; field: keyof WireFields; what: string; ids: string[]; all: string; stale: boolean; run: Run; close: () => void }) {
+  const wires = doc.wires.filter(w => ids.includes(w.id)), { read, input, offers } = useWireText(doc, stylesAt(doc, wires), true), lone = field === 'od_mm' ? field : undefined
+  const [value, setValue] = useState(''), [wrong, setWrong] = useState(''), label = lone ? `${what} (mm)` : 'Wire'
+  const sizes = lone ? [...new Set(wires.map(w => sizeOf(w) || 'no gauge'))] : []
+  return <form className="confirm" aria-label={`${what} of ${ids.length} wires`} onClick={e => e.stopPropagation()} onSubmit={e => {
+    e.preventDefault()
+    if (!value.trim() || stale) return
+    const r = read(value, lone)
+    if (!r.ok) return setWrong(r.why)
+    if (run('wires.set', { ids, ...r.said }).ok) { remember(doc, r.said); close() }
+  }}>
+    <input {...input} aria-label={label} placeholder={lone ? '0.9, or its type' : 'e.g. UL1061 28'} value={value} onChange={e => { setValue(e.target.value); setWrong('') }} autoFocus />{offers}
+    <button type="submit" disabled={!value.trim() || stale}>Give to {all}</button>
+    <button type="button" onClick={close}>Cancel</button>
+    {wrong && <span className="doubt" role="alert">{wrong}</span>}
     {sizes.length > 1 && <span className="doubt">These wires are of different gauges: {sizes.join(', ')}. See that one diameter is right for all.</span>}
   </form>
 }

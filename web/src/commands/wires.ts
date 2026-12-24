@@ -5,25 +5,26 @@ import { connectedGroups } from '../model/layout'
 import type { Report } from '../model/report'
 import { twistName } from '../model/twist'
 import type { Doc, Wire } from '../model/types'
+import { type Said, WIRE_TYPES, type WireType, sameType, usedIn } from '../model/wireTypes'
 import { id, ids, values } from './args'
 import { bare } from './bridge'
 import { already, count, done, endOf, missing, some } from './done'
 import { refuse } from './refuse'
 import { cableParted } from './twist'
-import type { Command, Edit, Refusal, Schema } from './types'
-import { FIELDS, type WireFields, doubts, shielded, twoSizes } from './wire'
+import type { Command, Edit, Read, Refusal, Schema } from './types'
+import { FIELDS, type WireFields, doubts, shielded, twoSizes, undone } from './wire'
 
 // The same said of many wires at once, and the ways to say which.
 
 const NONE = ['size', 'awg', 'mm2', 'od_mm', 'color', 'signal', 'cable', 'via', 'extra_mm', 'part'] as const
 export type Lack = typeof NONE[number]
-export interface Where { all?: true; cable?: string; twist?: string; connector?: string; pin?: string; segment?: string; signal?: string; net?: string; has_none?: Lack[] }
+export interface Where { all?: true; cable?: string; twist?: string; connector?: string; pin?: string; segment?: string; signal?: string; type?: string; net?: string; has_none?: Lack[] }
 const WHERE: Schema = {
   type: 'object', minProperties: 1, additionalProperties: false, description: 'which wires: those that all of these are true of',
   properties: {
     all: { enum: [true], description: 'true for every wire of the design' },
     cable: id('the wires in this cable, as C1'), twist: id('the wires twisted together in this group, as T1'), connector: id('those with an end on this connector, as J1'), pin: id('those on this pin, as J1.3'),
-    segment: id('those that run through this segment, as S1'), signal: id('those with exactly this signal'),
+    segment: id('those that run through this segment, as S1'), signal: id('those with exactly this signal'), type: id('those of this type, as UL1061'),
     net: id('those on this net, which is all that is electrically joined: its name, as GND, or a pin on it, as J1.3. Only wires.find works that out: ask it, and give the ids to the other'),
     has_none: { type: 'array', minItems: 1, items: { enum: [...NONE] }, description: 'those where none of these is given; size is awg and mm2 together' },
   },
@@ -68,7 +69,7 @@ export function pick(doc: Doc, where: Where, load?: Report['segment_load'], nets
   if (where.net !== undefined && !nets) return refuse('needs-route', 'Which wires are on one net is worked out from all that joins them. Ask wires.find for them, and give their ids.', 'where.net')
   const net = where.net === undefined ? undefined : onNet(doc, where.net, nets!)
   if (net && 'ok' in net) return net
-  const wires = doc.wires.filter(w => (!net || net.has(w.id)) && (cable === undefined || w.cable === cable) && (twist === undefined || twistName(w) === twist) && (signal === undefined || w.signal === signal) && (!on || on.has(w.id))
+  const wires = doc.wires.filter(w => (!net || net.has(w.id)) && (cable === undefined || w.cable === cable) && (twist === undefined || twistName(w) === twist) && (signal === undefined || w.signal === signal) && (where.type === undefined || sameType(w.type, where.type)) && (!on || on.has(w.id))
     && (connector === undefined || pinConnector(w.from) === connector || pinConnector(w.to) === connector)
     && (!pin || pinKey(doc, w.from) === pin.end || pinKey(doc, w.to) === pin.end) && (where.has_none ?? []).every(k => lacks(w, k)))
   return wires.length ? { ok: true, wires } : refuse('no-match', doc.wires.length ? `None of the ${count(doc.wires.length, 'wire')} is like that.` : 'The design has no wires yet.', 'where')
@@ -93,7 +94,7 @@ const set: Edit<{ ids?: string[]; where?: Where } & WireFields, { wires: string[
     const was = new Map(doc.wires.map(w => [w.id, w])), differs = (w: Wire) => { const old = was.get(w.id)!; return w !== old && [...new Set([...Object.keys(w), ...Object.keys(old)])].some(k => JSON.stringify(w[k]) !== JSON.stringify(old[k])) }
     const changed = next.wires.filter(w => meant.includes(w.id) && differs(w)).map(w => w.id), value = { wires: meant, changed }
     if (!changed.length) return already(`${count(meant.length, 'wire')} ${meant.length === 1 ? 'is' : 'are'} like that already.`, value)
-    return done(doc, next, { value, notes: [`Changed ${count(changed.length, 'wire')}: ${some(changed)}.`, resized.length > 0 && `The size ${some(resized)} had before is gone, since a wire has one size.`, ...doubts(doc, given, next, meant), ...cableParted(doc, next)] })
+    return done(doc, next, { value, notes: [`Changed ${count(changed.length, 'wire')}: ${some(changed)}.`, resized.length > 0 && `The size ${some(resized)} had before is gone, since a wire has one size.`, undone(doc, next, given), ...doubts(doc, given, next, meant), ...cableParted(doc, next)] })
   },
 }
 
@@ -107,4 +108,11 @@ const find: Command<{ where: Where }, { wires: string[] }> = {
   },
 }
 
-export const wires = { 'wires.set': set, 'wires.find': find }
+const types: Read<Record<string, never>, { types: WireType[]; used: Said[] }> = {
+  id: 'wire.types', title: 'Types of wire', kind: 'read',
+  args: { type: 'object', additionalProperties: false, properties: {},
+    description: 'Lists the types of wire whose figures are known here, each with its sizes: od_mm is the diameter over the insulation, which with the size decides the terminal, ohm_per_m the resistance, g_per_m the weight, and source the data sheet they are from. A figure that is left out is not known here. "used" are the wires this design has already. A design may use any other type too.' },
+  run: ({ doc }) => ({ ok: true, value: { types: WIRE_TYPES, used: usedIn(doc) } }),
+}
+
+export const wires = { 'wires.set': set, 'wires.find': find, 'wire.types': types }

@@ -40,7 +40,7 @@ describe('as it opens', () => {
   })
   it('a wire has its ends, signal, colour, size and cut length in sight', () => {
     pick('wire', 'W1')
-    expect(seen('.item .field').map(f => f.querySelector('span').textContent)).toEqual(['Signal', 'Colour', 'AWG', 'Cut length'])
+    expect(seen('.item .field').map(f => f.querySelector('span').textContent)).toEqual(['Signal', 'Colour', 'Wire', 'Cut length'])
     expect(inspector().querySelector('.item .value').textContent).toMatch(/^\d+(\.\d+)? mm$/)
   })
   it('a connector has its name, model and every pin in sight, and says in its groups what else it is joined to', () => {

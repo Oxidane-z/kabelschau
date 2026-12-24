@@ -23,7 +23,7 @@
 .group[open] > summary::before { transform: rotate(45deg); }
 .group summary:hover { background: var(--soft); }
 .group-name { flex: none; }
-.group .said { flex: 1; min-width: 60px; text-align: right; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.group .said { flex: 1; min-width: 44px; text-align: right; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .group .said.none { color: var(--muted); }
 .group[open] > summary .said { visibility: hidden; }           /* what it says is in sight below, and the ? takes its place */
 .lacks { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--hot); }

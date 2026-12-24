@@ -33,6 +33,7 @@ from pathlib import Path
 
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
+import dsub
 from catalogue import load
 
 HERE = Path(__file__).resolve().parent
@@ -301,8 +302,8 @@ def housing_boxes(entry: dict) -> str:
     return ";".join(boxes)
 
 
-DRAWN = {"dupont": dupont, "housing": housing}
-BOXES = {"dupont": dupont_boxes, "housing": housing_boxes}
+DRAWN = {"dupont": dupont, "housing": housing, "dsub": dsub.face}
+BOXES = {"dupont": dupont_boxes, "housing": housing_boxes, "dsub": dsub.solid}
 
 
 # ---- the catalogue ---------------------------------------------------------------------------
@@ -349,7 +350,8 @@ def restyled(entry: dict, drawn: dict) -> dict:
     s = style(entry)
     s.update({k: drawn[k] for k in DRAWING if k in drawn})
     if entry.get("picture"):
-        s["note"] = ("Drawn from %s, which differs only in the cable it takes. %s" % (drawn.get("part", drawn["id"]), s.get("note", ""))).strip()
+        same = "which differs only in the cable it takes" if entry.get("cables") else "whose face is the same"
+        s["note"] = ("Drawn from %s, %s. %s" % (drawn.get("part", drawn["id"]), same, s.get("note", ""))).strip()
     return s
 
 

@@ -1,6 +1,6 @@
 # Crimp terminals in the catalogue: sources
 
-Looked up on 2026-12-19; every insulation diameter read again in a maker's own document on 2026-12-23. `awg` is the range the maker gives for the terminal. `strip_mm` is the
+Looked up on 2026-12-19; every insulation diameter read again in a maker's own document on 2026-12-23. The D-Sub contacts: 2026-12-24. `awg` is the range the maker gives for the terminal. `strip_mm` is the
 middle of the maker's strip length range, and is left out where no range was found. Where two
 terminals take the same gauge (AWG 28 in several families), the catalogue lists the one for thicker
 wire first, and the insulation diameter decides: `od_mm`, `[0, to]` where the maker gives only the largest.
@@ -28,9 +28,13 @@ the sheets JST serves (ePH, eZH, eGH, eSH), which carry no date.
 | | SPH-004T-P0.5S | 28-32 | 0.5-0.9 | not found | same |
 | Harwin Gecko G125 cable housings | G125-0010005 | 26 | 0.84 at most | 1.50-1.75 | Harwin drawing G125-00X00XX rev 17 |
 | | G125-0020005 | 28-32 | 0.74 at most | 1.50-1.75 | same |
+| NorComp D-Sub plug, 170-0nn-173 | 170-001-170L001 (pin) | 20-28 | 1.02 at most | 2.54 | NorComp drawing 170-001-170L00y rev 6; hand tool sheet IS-170S rev 4 |
+| NorComp D-Sub socket, 170-0nn-273 | 170-002-170L001 (socket) | 20-28 | 1.02 at most | 2.54 | NorComp drawing 170-002-170L00y rev 6; hand tool sheet IS-170S rev 4 |
 
 Where the documents differ, and what the catalogue has:
 
+- **D-Sub.** MIL-DTL-24308 allows its own contacts an insulation of 1.83 mm. NorComp's hand tool allows 1.02 mm for the contacts
+  above, and the catalogue has that: a thicker wire is an error until another contact is named.
 - **PicoBlade.** Molex's part sheets give the terminals' own range as 0.50-1.04 mm (50079-8000) and 0.50-1.00 mm
   (50058-8000). Both hand tools' specifications give 0.67-1.00 mm. The catalogue has 0.67-1.00 mm, which every one of
   them allows: a thinner wire is reported, and a person who crimps it with another tool confirms it.
@@ -41,6 +45,7 @@ Where the documents differ, and what the catalogue has:
 Not in the catalogue:
 
 - Dupont 2.54 mm housings: no one contact is standard, so none is named.
+- D-Sub contacts with thicker gold, loose or machined ones: see `dsub.yaml`.
 - JST SPH-002T-P0.5L (low insertion force, AWG 24-28): JST says it resists vibration less.
 - Gold and loose-piece variants of the terminals above.
 - The PicoBlade numbers the catalogue used to give, 50079-8001 and 50058-8001. A part sheet of 2025-07-09 lists

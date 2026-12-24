@@ -12,7 +12,7 @@ same day after the published build was tried, from two boards to a harness and o
 planned for it comes in 0.3.0, in 0.3.x, or later. The order of the work:
 
 1. [A simpler interface](#a-simpler-interface): done, pull requests 33 and 34.
-2. [A table of wires that can be edited, and wire types](#wires-in-a-table-and-from-a-stock).
+2. [A table of wires that can be edited, and wire types](#wires-in-a-table-and-from-a-stock): done.
 3. [More connectors](#more-connectors), D-Sub first. Its parts can run beside 1 and 2.
 4. [Harnesses from a list](harnesses-from-a-list.md), parts 1 and 2: done, pull requests 29 and 31.
 5. [Before tagging](#before-tagging). Paper and Excel are checked after the interface has settled, not before.
@@ -56,7 +56,7 @@ panels are shown to the user before the rest is done.
 
 ### Wires, in a table and from a stock
 
-- **The table of wires is edited in place:** signal, colour, wire type or gauge, both ends, cable and extra length. Arrows, Enter and Tab as in a spreadsheet, several
+- **The table of wires is edited in place:** done. Signal, colour, wire type or gauge, both ends, cable and extra length. Arrows, Enter and Tab as in a spreadsheet, several
   cells at once, copy and paste of several rows from and to one, a new wire in the last row. A paste is checked whole first; what cannot be read
   is named and nothing of it is taken. One paste is one undo. Lengths that are worked out stay read only. All of it by commands (`wires.set`, `wire.add`
   and one for a table).

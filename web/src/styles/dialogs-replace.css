@@ -3,6 +3,7 @@
 .replace-connector > .assembly-scroll { flex: 1; min-height: 0; }
 .replace-connector .assembly-scroll > p { margin: 0 0 8px; }
 .replace-connector tbody th, .replace-connector tbody td, .replace-connector thead th { text-align: left; vertical-align: top; padding: 6px 8px; font-size: 12.5px; }
+.replace-connector tbody tr:hover th { background: none; }
 .replace-connector td:nth-child(3), .replace-connector td:last-child { white-space: normal; }
 .replace-connector td select { max-width: 200px; }
 .replace-said { flex: none; max-height: 32vh; overflow: auto; padding: 8px 18px; border-top: 1px solid var(--line); font-size: 12.5px; }

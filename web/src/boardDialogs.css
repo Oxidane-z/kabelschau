@@ -26,7 +26,7 @@
 .board-harness .bh-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 4px 0; font-size: 13px; }
 .board-harness .bh-line select { padding: 4px 6px; font: inherit; max-width: 100%; }
 .board-harness .bh-line p { width: 100%; margin: 0; }
-.board-harness .bh-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 14px; }
+.board-harness .bh-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 14px 0 8px; }
 .board-harness .bh-head h4 { margin: 0; }
 .board-harness .bh-head .help-text { width: 100%; margin: 0; }
 .board-harness .bh-tools { flex-wrap: wrap; margin-top: 4px; }

@@ -33,7 +33,9 @@ from pathlib import Path
 
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
+import crimp
 import dsub
+import solids
 from catalogue import load
 
 HERE = Path(__file__).resolve().parent
@@ -306,6 +308,13 @@ DRAWN = {"dupont": dupont, "housing": housing, "dsub": dsub.face}
 BOXES = {"dupont": dupont_boxes, "housing": housing_boxes, "dsub": dsub.solid}
 
 
+def plain(entry: dict) -> dict:
+    """Both views and the pin centres of a housing that is drawn without FreeCAD (crimp.py): seen from the front, and from a corner."""
+    faces, centres = crimp.SOLIDS[entry["draw"]](entry)
+    flat = dict(entry, view="top", looking="along" if int(entry.get("rows", 1)) > 1 else "across")
+    return {"v": solids.seen(faces, view_spec(flat)), "iso": solids.seen(faces, iso_spec(flat)), "pins": centres}
+
+
 # ---- the catalogue ---------------------------------------------------------------------------
 def model_of(entry: dict, models: Path):
     names = [entry["file"]] if entry.get("file") else [stem + ext for stem in (str(entry.get("part", "")).replace("-", ""), str(entry.get("part", "")))
@@ -384,7 +393,7 @@ def main(argv=None) -> int:
 
     tiles, missing, failed = [], [], []
     chosen = [e for e in catalogue if not args.only or e["id"] in args.only]
-    jobs = {}                                          # id: what to ask FreeCAD for
+    jobs, results = {}, {}                             # id: what to ask FreeCAD for, and what was drawn
     for entry in chosen:
         if entry.get("picture"):                       # shows another entry's picture: nothing to read
             continue
@@ -393,10 +402,11 @@ def main(argv=None) -> int:
             model, stretch = stretch_of(entry, args.models)
         if model:
             jobs[entry["id"]] = (model, {"v": view_spec(entry), "iso": iso_spec(entry)}, stretch, entry.get("end", ""), entry.get("parts", ""), entry.get("hlr", ""))
+        elif entry.get("draw") in crimp.SOLIDS:
+            results[entry["id"]] = plain(entry)
         elif entry.get("draw"):
             flat = dict(entry, view="0,1,0/0,0,1", looking="along") if int(entry.get("rows", 1)) > 1 else dict(entry, view="top")
             jobs[entry["id"]] = (BOXES[entry["draw"]](entry), {"iso": iso_spec(flat), "v": "%s/%s" % VIEWS["top"]}, "", "", "", "")
-    results = {}
     with ThreadPoolExecutor(max_workers=max(1, args.jobs)) as pool:       # each job is its own FreeCAD process
         running = {pool.submit(extract, *job): key for key, job in jobs.items()}
         for done, future in enumerate(as_completed(running), 1):
@@ -416,7 +426,7 @@ def main(argv=None) -> int:
         if entry.get("picture") and same.get("image"):  # the same part for another cable: its picture and pin
             built[entry["id"]] = restyled(entry, same)
             continue
-        if entry["id"] not in jobs:
+        if entry["id"] not in results:
             missing.append(entry)
             s = style(entry)
             photo = ROOT / entry["photo"] if entry.get("photo") else None
@@ -426,7 +436,9 @@ def main(argv=None) -> int:
             built[entry["id"]] = s
             continue
         both = results[entry["id"]]
-        if not model:
+        if "pins" in both:
+            view, iso, centres = both["v"], both["iso"], both["pins"]
+        elif not model:
             view, centres = DRAWN[entry["draw"]](entry)
             iso, view = both["iso"], view or both["v"]
         else:

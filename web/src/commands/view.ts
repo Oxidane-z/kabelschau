@@ -187,7 +187,7 @@ const dialog = moves<{ dialog: Openable | 'none' } & DialogOn>('view.dialog', 'O
   args('Opens a dialog for the person, in place of the one that is open, or closes it. "search" is the search in the design; a program finds things with find. "connections" is Harnesses from a list; a program has connections.read. A person reviews and releases in "releases". "replace-connector" gives a connector another model; a program does that with connector.replace. "new-connector" makes a model from a few figures; a program has style.add. "connector-faces" shows a connector from the side its wires go in and from the side that mates; a program has connector.faces.', { dialog: oneOf([...DIALOGS, 'none'], 'which; none to close'),
     connector: { type: 'string', minLength: 1, description: 'for replace-connector and connector-faces: which one, as J1. If not given, the one that is selected' },
     style: { type: ['string', 'null'], description: 'for replace-connector: the model to start with, by its id in the design; null for a plain connector. If not given, the person chooses it' },
-    name: { type: 'string', description: 'for new-connector: what it is called, as Micro-Fit 2x4 3.0 mm; pins, rows and pitch are read from it' } }, ['dialog']),
+    name: { type: 'string', description: 'for new-connector: what it is called, as Mini-Fit 2x4 4.2 mm; pins, rows and pitch are read from it' } }, ['dialog']),
   ({ doc, view }, { dialog: which, ...on }) => {
     const off = (Object.keys(on) as (keyof DialogOn)[]).find(k => !TAKES[k].includes(which as Openable))
     if (off) return refuse('bad-arguments', `Only ${TAKES[off].join(' and ')} ${TAKES[off].length > 1 ? 'take' : 'takes'} ${off}.`, off)

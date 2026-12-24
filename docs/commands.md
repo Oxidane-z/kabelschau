@@ -1707,7 +1707,7 @@ Opens a dialog for the person, in place of the one that is open, or closes it. "
 - `dialog` (`"help"`, `"search"`, `"library"`, `"releases"`, `"package"`, `"pin-table"`, `"connections"`, `"soldered-ends"`, `"route-fixes"`, `"replace-connector"`, `"new-connector"`, `"connector-faces"`, `"none"`, needed): which; none to close
 - `connector` (text): for replace-connector and connector-faces: which one, as J1. If not given, the one that is selected
 - `style` (text or null): for replace-connector: the model to start with, by its id in the design; null for a plain connector. If not given, the person chooses it
-- `name` (text): for new-connector: what it is called, as Micro-Fit 2x4 3.0 mm; pins, rows and pitch are read from it
+- `name` (text): for new-connector: what it is called, as Mini-Fit 2x4 4.2 mm; pins, rows and pitch are read from it
 
 ### view.find-part
 

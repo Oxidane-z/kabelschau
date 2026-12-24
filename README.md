@@ -5,7 +5,7 @@ points, give each run its length and wire pin to pin; it works out every wire's 
 length and gives you what a harness is built from: a drawing, a full-size formboard, a bill of
 materials, a cut list, what to do to every wire end, and a continuity test table.
 
-It is for small harnesses of signal connectors (JST, Molex Pico-Lock and PicoBlade, Harwin Gecko,
+It is for small harnesses of signal connectors (JST, Molex Pico-Lock, PicoBlade and Micro-Fit, Harwin Gecko,
 Dupont, D-Sub), built in-house or by a small shop. A design is one YAML file that reads well in a diff.
 There is no server and no account: a design never leaves your machine.
 
@@ -42,7 +42,7 @@ There is no server and no account: a design never leaves your machine.
    What you used last comes first. The catalogue is filed by kind (wire-to-board, D-Sub, cable assemblies,
    RF coaxial), then by family; RF coaxial, one line at the end that opens, holds Würth Elektronik's cable
    connectors from MMCX and U.FL-size UMRF to N-type. **New…** makes one that is in no list from its name,
-   as `Micro-Fit 2x4 3.0 mm`. **Both faces** in the inspector shows a D-Sub or a latched Gecko housing from the side the wires go
+   as `Mini-Fit 2x4 4.2 mm`. **Both faces** in the inspector shows a D-Sub or a latched Gecko housing from the side the wires go
    in and from the side that mates.
 3. Drag from a pin of one to a pin of the other. That makes the wire and, if there is none yet, the
    segment between the two connectors.

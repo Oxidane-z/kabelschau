@@ -1,0 +1,41 @@
+# JST XH, 2.5 mm, crimp housings XHP-2 to XHP-10. Research notes, 2026-12-25. The pictures are drawn from the dimensions of JST's own
+# sheet (crimp.py). Read on the documents under `sources`, unless a line says `measured` or `inferred` or stands under `not_verified`.
+family:
+  name: JST XH 2.5
+  maker: JST (J.S.T. Mfg. Co., Ltd.)
+  kind: wire-to-board, crimp style, one row
+  pitch_mm: 2.5
+  part_numbers: XHP-n, natural white; the sheet's table has 1 to 16 and 20 circuits, the catalogue 2 to 10
+sources:
+- {id: eXH, url: 'https://www.jst-mfg.com/product/pdf/eng/eXH.pdf', document: 'JST "XH CONNECTOR", 9 pages, no number and no date printed',
+   read: 'page 2 board layouts, page 3 contacts, page 4 housing with its table and circuit 1, pages 5 to 7 headers'}
+- {id: WC-110, url: 'https://mm.digikey.com/Volume0/opasdata/d220001/medias/docus/8948/WC-110%20SPEC%20&%20CAL.pdf',
+   document: 'JST tool specification of the hand tool WC-110, 2 pages, no number and no date printed (the file is of 2025-08-27); a copy kept by DigiKey',
+   read: 'strip length of SXH-001T-P0.6'}
+terminals:                                             # eXH page 3; on a reel
+- {part: SXH-001T-P0.6, awg: [22, 28], insulation_od_mm: [0.9, 1.9], strip_mm: '2.4 for each of AWG 28, 26, 24 and 22 with UL1007 wire (WC-110)'}
+- {part: SXH-002T-P0.6, awg: [26, 30], insulation_od_mm: [0.9, 1.3], strip_mm: not found}
+- {part: SXH-001T-P0.6N, awg: [22, 26], insulation_od_mm: [1.3, 1.9], left_out: low insertion force; the sheet says it resists vibration less}
+dimensions_mm:                                         # eXH page 4, "2 to 16, 20 circuits". One drawing for all, of the 6 way
+  A, first circuit to last: 2.5 * (n - 1)
+  B, width over the flange at the wire end: {2: 7.3, 3: 9.8, 4: 12.3, 5: 14.8, 6: 17.3, 7: 19.8, 8: 22.3, 9: 24.8, 10: 27.3}
+  depth over the ribs: 5.7
+  length: 7.5 to the step in the mating end, and 0.25 more
+  measured:                                            # not dimensioned: taken from the lines of the drawing, at its scale, for the looks only
+    flange: 0.8 thick
+    body: 0.8 narrower than the flange to either side, 4.1 deep, from 0.8 behind the front of the ribs
+    ribs: 0.8 high; each a hook from 0.8 inside to 0.5 outside the outer circuit, 5.9 long; joined by a bar of 0.84 at the wire end
+    holes for the posts: 1.08 square at the mouth, their middle 2.3 behind the front of the ribs
+  left out of the picture: the two notches in the flange, the lettering and the windows of the contacts' lances on the plain side. The notches are drawn
+    for the 6 way only, one of them between circuits 5 and 6, so where they are on the others is not known
+headers:                                               # eXH pages 5 and 6
+  through hole: {top: BnB-XH-A, top with boss: BnB-XH-AM, side: 'SnB-XH-A, SnB-XH-A-1', glass filled: BnB-XH-2}
+  surface mounted, side: SnB-XH-SM4-TB, for 3, 4 and 6 circuits
+pin_1:                                                 # as pinout-evidence.yaml has it
+  mating face, ribs up: at the right, counting to the left
+  wire side, ribs up: at the left, counting to the right
+  side with the ribs, wires down (the picture): at the left, counting to the right
+  lock: the two ribs, on one of the long sides
+not_verified:
+- The sheet names circuit 1 only and draws the 6 way for all counts. That the others follow in a row is inferred, as there is one row.
+- The strip length of SXH-002T-P0.6. No sheet of JST with it was found.

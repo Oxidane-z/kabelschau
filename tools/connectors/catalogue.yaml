@@ -20,6 +20,7 @@
 #                 housing: no model anywhere, so a plain solid is built from body_mm (with lock: true for a latch)
 #                 dsub: the mating face of a D-Sub of 9, 15, 25 or 37 ways, from the standard's dimensions (dsub.py), with
 #                 gender: male (the plug, pins) | female (the socket)
+#                 jst-xh, micro-fit: that housing, from the dimensions of its maker's drawing (crimp.py), without FreeCAD
 #   body_mm       [width, depth, height] of the housing, from the maker's dimension table
 #   end           first | second: the model is a whole cable assembly (two ends and a gap for the cable's
 #                 length); draw only that end
@@ -143,6 +144,21 @@ connectors:
 - {counts: 2-10, id: 'picoblade-{n:02}', model: 'PicoBlade 1.25 mm, {n} circuits', family: PicoBlade 1.25, category: Wire-to-board, maker: Molex, part: '51021-{n:02}00', mates: '53048-{n:02}10 (right angle) / 53047-{n:02}10 (vertical)', view: top, turns: 2, pin_y: 0.42, pitch_mm: 1.25, body_mm: [
       =1.25*n+1.75, 3.95, 3.2], pin1: left, exit: down, terminals: [{part: 50079-8000, awg: [26, 28], od_mm: [0.67, 1.0], strip_mm: 1.65}, {part: 50058-8000, awg: [28, 32], od_mm: [0.67, 1.0], strip_mm: 1.65}], note: Friction lock. A moulded 1 marks circuit 1. Does not
       mate with JST GH (also 1.25 mm)., each: {2: {from: {part: 51021-0400, pins: 4}}, 10: {from: {part: 51021-0900, pins: 9}}}}
+
+# ---- JST XH and Molex Micro-Fit 3.0, drawn from the dimensions of the makers' drawings (crimp.py; research/jst-xh.yaml and
+# research/molex-micro-fit.yaml). XH is seen on the side with the two ribs of its lock, wires down. Micro-Fit is seen on the
+# MATING FACE, latch up, as Molex draws it: circuit 1 is in the lower row, the one away from the latch ----
+- {counts: 2-10, id: 'jst-xh-{n:02}', model: 'JST XH 2.5 mm, {n} circuits', family: JST XH 2.5, category: Wire-to-board, maker: JST, part: 'XHP-{n}', draw: jst-xh, pitch_mm: 2.5,
+    terminals: [{part: SXH-001T-P0.6, awg: [22, 28], od_mm: [0.9, 1.9], strip_mm: 2.4}, {part: SXH-002T-P0.6, awg: [26, 30], od_mm: [0.9, 1.3]}],
+    mates: 'S{n}B-XH-A (side) / B{n}B-XH-A (top)', exit: down,
+    note: 'Seen on the side with the two lock ribs, wires down: pin 1 is at the left. Ribs up, it is at the right of the mating face and at the left of the wire side. AWG 28-22 (SXH-001T) or 30-26 (SXH-002T).',
+    each: {'3-4,6': {mates: 'S{n}B-XH-A (side) / B{n}B-XH-A (top) / S{n}B-XH-SM4-TB (side, surface mounted)'}}}
+- {counts: [2, 4, 6, 8, 10, 12], id: 'micro-fit-{n:02}', model: 'Micro-Fit 3.0, two rows, {n} circuits', family: Micro-Fit 3.0, category: Wire-to-board, maker: Molex, part: '43025-{n:02}00', draw: micro-fit,
+    gender: female, rows: 2, pitch_mm: 3, row_pitch_mm: 3, terminals: [{part: 43030-0001, awg: [20, 24], od_mm: [1.42, 1.85], strip_mm: 2.73}, {part: 43030-0004, awg: [26, 30], od_mm: [1.09, 1.27], strip_mm: 2.73}],
+    mates: '43045-{n:02} (headers, any ending) / 43020-{n:02} (plug housings)', exit: down,
+    note: 'Seen on its mating face, latch up: pin 1 is at the bottom left, the row away from the latch is counted to the right, then the row at the latch, from the left too. On the wire side, latch up, pin 1 is at the
+      bottom right and both rows are counted to the left.',
+    each: {2: {note: 'Seen on its mating face, latch up: pin 1 is the lower one, away from the latch, and pin 2 is at the latch. It is the same on the wire side, latch up.'}}}
 
 # ---- D-Sub, standard density: NorComp's crimp housings (170 series) and solder cup connectors (171 series), drawn from the
 # dimensions of the standard (research/dsub.yaml). All are seen on the MATING FACE, wide side of the D up. Numbers run along the rows.

@@ -10,7 +10,7 @@ import { Group } from './Group'
 export function FacesOf({ doc, id, run }: { doc: Doc; id: string; run: Run }) {
   const c = doc.connectors.find(x => x.id === id)!, faces = facesOf(doc, c), model = styleOf(doc, c)
   if (!faces) return model && Number(model.rows ?? 1) > 1 && !model.prebuilt
-    ? <Group title="Both faces" said="not recorded"><p>No drawing of its maker was read for this model. Go by the numbers on the housing.</p></Group> : null
+    ? <Group title="Both faces" said="not recorded"><p>How this model looks from each side is not recorded. Go by the numbers on the housing.</p></Group> : null
   const wired = onPins(doc, id)
   return <Group title="Both faces" said={`wire side: ${faces.wire.pins[0].pin} ${faces.wire.first}`}
                 help={`Each side is the mirror image of the other. The first pin is square, and each has the colour of its wire. Read from ${faces.from}.`}>

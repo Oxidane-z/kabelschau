@@ -108,12 +108,12 @@ An older build does not know what came after it. What it does with it depends on
 | before that, 0.2.0 included | opened, or refused from `8cc52f9` on | opened without what it does not know, and **saved without it**. Do not go back that far |
 
 Not every change has a new format number. Coaxial cables and twisted wires came with pull request 23 and share format 5 with
-cables bought finished. A build before that opens a file with them, says nothing, and cuts twisted wires to the length of
-their run, **which is too short**.
+cables bought finished. A build before that opens a file with them and does not say that it knows neither. It asks for the
+gauge and colour of a coax, and cuts twisted wires to the length of their run, **which is too short**.
 
-So before going back past such a change, tell who uses the editor to save their harnesses (File > Save all harnesses), and to
-make no cut list in the older build of a harness that was edited in the newer one. When the newer build is up again, it finds
-the harnesses with all that was in them.
+So before going back past such a change, tell who uses the editor to save their harnesses (File > Save all harnesses, a ZIP
+that has to be unpacked before its files can be opened), and to make no cut list in the older build of a harness that was
+edited in the newer one. When the newer build is up again, it finds the harnesses with all that was in them.
 
 ## What was tried, and what was not
 

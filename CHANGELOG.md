@@ -182,8 +182,8 @@ What changed for someone who uses the editor or the Python package. The number a
   network.
 - A connector on the canvas is only the connector: the white or black box round its picture is gone, in the light and the
   dark look, and its lines stay clear when it is drawn small.
-- A design keeps the terminals it lists when a connector model in it is brought up to date on opening. They were replaced
-  by the catalogue's, and nothing said so.
+- **A part number, terminal or number of pins changed by hand on a model of the catalogue stays when the design is
+  opened again.** It went back to the catalogue's, and nothing said so. Only the picture is brought up to date now.
 - When the browser has no room left, changing between light and dark no longer empties the page. A connector model that
   could not be kept in your library is said not to be, and Reload the page says why it does not reload.
 - A release that the checking engine stops in the middle of ends with a word, and no longer holds the page without end.

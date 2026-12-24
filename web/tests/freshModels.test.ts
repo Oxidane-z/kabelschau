@@ -43,6 +43,15 @@ it('leaves the terminals the design lists for it, also where it is brought up to
   // one that lists none gets those of the catalogue, as by Take the catalogue's figures
   expect((await refreshBuiltins(design(bare as unknown as Style)))!.styles[0].terminals).toEqual(model.terminals)
 })
+it('leaves what a person changed on it: what is ordered, the way its wires leave, its number of pins', async () => {
+  const changed = { ...model, image: 'data:old', part: 'MY-PART', maker: 'Mine', exit: model.exit === 'up' ? 'down' : 'up' } as Style
+  expect(await refreshBuiltins(design(changed))).toBeNull()                                           // the picture is the one of now
+  expect(await refreshBuiltins(design({ ...changed, pincount: 3 }))).toBeNull()
+  const moved = { ...changed, pin_at: { 1: { x: 0.01, y: 0.01 } } } as unknown as Style
+  const next = (await refreshBuiltins(design(moved)))!.styles[0]
+  expect(next).toMatchObject({ part: 'MY-PART', maker: 'Mine', image: 'data:image/png;base64,AA', pin_at: model.pin_at, exit: model.exit })
+  expect(await refreshBuiltins(design(next))).toBeNull()                                              // done once, and not again
+})
 it('is no step to undo, and no step back or on leads to the old copy', () => {
   const old = { ...model, id: 'm' } as Style, now = { ...old, image: 'data:now' }, other = { id: 'own', pincount: 2 } as Style
   let p = projectOf([['a', design()], ['b', design(old)]], 'a')

@@ -1,0 +1,49 @@
+# Molex Micro-Fit 3.0, two rows, receptacle crimp housings 43025-0200 to 43025-1200. Research notes, 2026-12-25. The pictures are drawn from
+# the dimensions of Molex's drawing (crimp.py). Read on the documents under `sources`, unless a line says `measured` or `inferred` or stands
+# under `not_verified`. molex.com did not answer, so all are copies that distributors keep of Molex's own sheets.
+family:
+  name: Micro-Fit 3.0, dual row
+  maker: Molex
+  kind: wire-to-board and wire-to-wire, crimp style, two rows
+  pitch_mm: 3.0
+  part_numbers: 43025-nn00, black, 2 to 24 circuits; the catalogue has 2 to 12. Molex also lists the endings 08 (low halogen) and 10 (glow wire)
+sources:
+- {id: SDA-43025, url: 'https://pdf.utmel.com/r/technicaldrawing/molex-430250400-technicaldrawing-4809.pdf', document: 'Molex drawing SDA-43025-****, "MICRO-FIT (3.0) 2 THRU 24 CIRCUIT RECEPTACLE", rev O1, 2012-10-10, sheet 1 of 1',
+   read: 'part numbers, dimensions, circuits 1, 2 and last on the mating face, latch'}
+- {id: SDA-43025 before, url: 'https://pdf.utmel.com/r/datasheets/molex-430250400-datasheets-4806.pdf', document: 'the same drawing, rev M, 2007-12-14; rev N of 2010-09-30 and rev K1 of 2002-04-19 are the files -4807 and -4814 there', read: 'the same names at the same places'}
+- {id: F-130, url: 'https://datasheet.octopart.com/43045-0400-Molex-datasheet-7264758.pdf', document: 'Molex catalogue MX01, page F-130, header 43045, right angle, "for reference only"', read: 'circuit 1 on the board, order numbers; "Mates With: 43025"'}
+- {id: ATS-638190000, url: 'https://datasheet.octopart.com/63819-0000-Molex-datasheet-48881576.pdf', document: 'Molex application tooling specification ATS-638190000 rev E, 2014-05-02, hand tool 63819-0000', read: 'terminals, gauges, insulation, strip length'}
+- {id: PS-43045, url: 'https://datasheet.octopart.com/43030-0006-Molex-datasheet-17720638.pdf', document: 'Molex product specification PS-43045 rev M1, 2007-11-21', read: 'largest insulation'}
+- {id: part sheet 43030-0001, url: 'https://datasheet.octopart.com/43030-0001-Molex-datasheet-159558819.pdf', document: 'Molex part sheet of 2022-02-16', read: 'largest insulation; the ranges of the applicators'}
+- {id: part sheet 43025-1010, url: 'https://docs.rs-online.com/ad0e/A700000015719551.pdf', document: 'Molex part sheet of 2025-07-09', read: 'what the housing mates with'}
+terminals:                                             # female, tin, on a reel. ATS-638190000
+- {part: 43030-0001, awg: [20, 24], insulation_od_mm: [1.42, 1.85], strip_mm: [2.54, 2.92]}
+- {part: 43030-0004, awg: [26, 30], insulation_od_mm: [1.09, 1.27], strip_mm: [2.54, 2.92]}
+terminals_left_out: gold (43030-0002, -0003, -0005, -0006), loose (-0007 to -0012), AWG 18 (43030-0040, gold), lubricated (45773) and reduced force (46235)
+dimensions_mm:                                         # SDA-43025 rev O1
+  A, width of the body: {2: 3.86, 4: 6.85, 6: 9.85, 8: 12.85, 10: 15.85, 12: 18.85}
+  B, first column to last: 3.00 * (n / 2 - 1)
+  pitch and rows: 3.00
+  from the outer circuits to the edge of the body: 1.93, at the side and at the latch
+  height of the body: 6.86
+  height over the lips at the wire end: 8.28 for 6 circuits and more, 7.57 for 2 and 4
+  lip: 0.71; for 2 and 4 circuits at the sides too. "Top pull tabs are not available on 2 and 4 circuit parts"
+  latch: 3.86 wide, its arm 2.26 and its end 3.28 above the body, 1.6 from the wire end
+  length: 14.00
+  measured:                                            # not dimensioned: taken from the lines of the drawing, at its scale, for the looks only
+    silos: 2.42 square, open 1.5 square, from 7.62 to the mating end
+    lip: 0.7 thick
+    pull tabs beside the latch: 2.3 wide on the 6 way, drawn as wide on 8, 10 and 12
+    latch: the arm from 0.75 above the body to 12.14 from the wire end; its neck 2.14 wide, from 5.55 to 7.2
+  left out of the picture: some silos have one corner cut off, which keeps the housing from going in the wrong way round. The drawing shows which for 2 and 6 circuits,
+    and small for 8, and not for the others, so all are drawn square. The number moulded beside circuit 1 and the last circuit is left out as well
+headers: '43045-nnxx: nn circuits; the ending xx is how it is mounted and plated (00 to 02 right angle, 12 and others upright)'
+pin_1:                                                 # as pinout-evidence.yaml has it
+  mating face, latch up (the picture): '1 at the bottom left. The row away from the latch is 1 to n/2, the row at the latch n/2+1 to n, both to the right'
+  wire side, latch up: '1 at the bottom right. The same rows, both to the left'
+  two circuits: 1 away from the latch, 2 at the latch, on both faces
+  latch: on the long side of the row n/2+1 to n
+not_verified:
+- The drawing names circuits 1, 2 and the last. That the row at the latch begins above circuit 1 is inferred from these.
+- Whether rev O1 is the newest. Molex's own page has a later drawing, SD-43025-001, which could not be opened.
+- The drawing of the header 43045 itself. Its catalogue page names circuit 1 at the place that meets circuit 1 of the housing.

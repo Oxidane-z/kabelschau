@@ -38,7 +38,7 @@ describe('the parts panel', () => {
   })
   it('has wire-to-board first, then D-Sub, and RF coaxial last, which is one line with its count', () => {
     expect(kinds()).toEqual(['Wire-to-board', 'D-Sub', 'Cable assemblies', 'RF coaxial'])
-    expect(kinds().map(k => families(section(k!, '.fd-cat')))).toEqual([12, 2, 1, 0])
+    expect(kinds().map(k => families(section(k!, '.fd-cat')))).toEqual([14, 2, 1, 0])
     const line = rf().querySelector('button')
     expect([rf().querySelectorAll('button').length, line.textContent, line.getAttribute('aria-expanded')]).toEqual([1, `RF coaxial${BUILTIN.filter(b => b.category === 'RF coaxial').length}`, 'false'])
   })

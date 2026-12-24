@@ -90,6 +90,20 @@ def test_the_shipped_catalogue_matches_the_built_library():
     assert all(by_id[e["id"]]["pin_at"] == by_id[e["picture"]]["pin_at"] for e in entries if e.get("picture"))
 
 
+def test_what_is_drawn_from_dimensions_has_its_pin_order_read_off_the_makers_drawing():
+    import yaml
+    evidence = yaml.safe_load((TOOLS / "pinout-evidence.yaml").read_text(encoding="utf-8"))["evidence"]
+    entries = {e["id"]: e for e in catalogue.load(TOOLS / "catalogue.yaml")}
+    ids = [e["id"] for e in evidence]
+    assert len(ids) == len(set(ids)) and set(ids) <= set(entries)
+    for e in evidence:
+        assert str(e["part"]) == str(entries[e["id"]].get("part")), e["id"]
+        assert e["verdict"] in ("matches", "change", "not-verified") and all(e.get(k) for k in ("pin1", "numbering", "source", "seen", "confidence")), e["id"]
+    # the generic jumper housing and Grove's have no drawing that names a pin: their notes say so
+    drawn = {i for i, e in entries.items() if e.get("draw") not in (None, "dupont", "housing")}
+    assert drawn and drawn <= {e["id"] for e in evidence if e["verdict"] == "matches"}
+
+
 def test_a_build_keeps_the_pictures_it_does_not_redraw_and_brings_their_words_up_to_date(tmp_path):
     import json
     import build

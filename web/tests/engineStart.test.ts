@@ -118,6 +118,16 @@ describe('the checking engine does not start', () => {
     url.mockRestore()
     close()
   })
+  it('and an empty design has each part of its page once: the start is there under the System view', async () => {
+    const said = vi.spyOn(console, 'error')
+    const close = await open(fails, SAME)
+    act(() => { void (window as any).kabelschau.execute('project.new', {}) })
+    await wait(50)
+    expect(root.querySelector('.start')).toBeTruthy()
+    expect(said.mock.calls.filter(c => String(c[0]).includes('same key'))).toEqual([])
+    said.mockRestore()
+    close()
+  })
   it('a design it could not check is said to be that, with the same way on', async () => {
     const close = await open(works, SAME)
     expect(said()).toContain('the checking engine could not check this design (KeyError: x)')

@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import re
 
-from .names import join as _join
+from .names import join as _join, net_role
 from .problems import issue as _issue
 
 _REF_CONNECTOR = re.compile(r"(?:J|P|X|CN|CON|XS|XP|XJ|JK)\d", re.I)
@@ -73,6 +73,26 @@ def pin_state(p) -> str:
     if not p.get("net"):
         return "none"
     return "unnamed" if p.get("auto") or str(p["net"]).startswith(("Net-(", "unconnected-(")) else "net"
+
+
+# ---- the pads of its shell -------------------------------------------------------------------------------
+
+_CHASSIS = re.compile(r"(?:CHASSIS|CHGND|SHIELD|SHLD|SHELL|EARTH|PE(?![A-Z]))", re.I)
+
+
+def idle(nets) -> bool:
+    """Every net is none, a ground or the chassis: what a tab or a shell is soldered to."""
+    return all(not n or net_role(n)["role"] == "ground" or _CHASSIS.match(n) for n in nets)
+
+
+def contact_numbers(pads, shell):
+    """The numbers of a connector's contacts, where they are 1 to n without a gap and every other pad has the name of one
+    of its shell (``shell``, a pattern: each program's libraries have their own names); else None, for then nobody can
+    say which pads are contacts."""
+    numbers = sorted(int(p) for p in pads if re.fullmatch(r"[1-9]\d{0,3}", p))
+    if numbers != list(range(1, len(numbers) + 1)) or not all(shell.match(p) for p in pads if not re.fullmatch(r"[1-9]\d{0,3}", p)):
+        return None
+    return numbers
 
 
 # ---- what mates it ---------------------------------------------------------------------------------------

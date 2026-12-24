@@ -53,7 +53,7 @@ const issues: Command<{ level?: Issue['level']; code?: string; where?: string },
 const KIND: Schema = { enum: [...KINDS] }
 const find: Read<{ text: string; kinds?: (typeof KINDS)[number][]; limit?: number }, { found: Found[]; total: number }> = {
   id: 'find', title: 'Find', kind: 'read',
-  args: args('Finds what has a name in the open design by a text: an id, a label, a signal, a pin, a model or a part number. It finds connectors, wires, cables, signals, parts, runs ("segment"), splices, boards, branch nodes, loose ends ("loose"), printed labels and finished cables. Upper and lower case are the same. '
+  args: args('Finds what has a name in the open design by a text: an id, a label, a signal, a pin, a model or a part number. It finds connectors, wires, cables, signals, parts, runs ("segment"), splices, boards, branch nodes, loose ends ("loose"), printed labels and finished cables. Wires twisted together are found by the name of their group, as T1, too. Upper and lower case are the same. '
     + 'What is called exactly the text comes first, then what has exactly that written on it, then ids that start with it, then what has it in it: as a word, at the start of a word, anywhere. Each answer has the kind, the id and mostly the item itself; the ids are what the other commands take. The nets are not in the design: the engine works them out, and report.get answers them.', {
     text: { type: 'string', minLength: 1, description: 'what to look for' }, kinds: { type: 'array', minItems: 1, items: KIND, description: 'only these kinds; all if not given' },
     limit: { type: 'integer', minimum: 1, description: 'how many to answer at most, 50 if not given; "total" says how many there are' } }, ['text']),

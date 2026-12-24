@@ -114,11 +114,12 @@ export const partOf = (s: Style | undefined): string =>
 /** A design keeps its own copy of every model it uses. Where that copy is of a built-in model which
  *  has since been redrawn or corrected, bring it up to date; a copy is left alone if the built-in now
  *  has fewer pins, since wires may be on the ones that went. One that only lacks its picture, as a program
- *  puts it in (style.take), gets that and stays as it is otherwise. Null when there is nothing to do. */
+ *  puts it in (style.take), gets that and stays as it is otherwise. A part number given here to a model that
+ *  has none in the library stays too. Null when there is nothing to do. */
 export async function refreshBuiltins(doc: Doc): Promise<Doc | null> {
   const same = (a: Style, b: Builtin) => Number(a.pincount ?? 1) === b.pincount && JSON.stringify(a.image_size) === JSON.stringify(b.image_size)
     && JSON.stringify(a.pin_at ?? {}) === JSON.stringify(b.pin_at ?? {}) && JSON.stringify(a.wirings) === JSON.stringify(b.wirings)
-    && JSON.stringify(a.signals) === JSON.stringify(b.signals) && a.part === b.part && a.exit === b.exit
+    && JSON.stringify(a.signals) === JSON.stringify(b.signals) && (!b.part || a.part === b.part) && a.exit === b.exit
   const stale = doc.styles.flatMap(s => {
     const b = BUILTIN.find(x => x.id === s.id)
     return b && (same(s, b) ? b.url && !s.image : b.pincount >= Number(s.pincount ?? 1)) ? [b] : []
@@ -128,7 +129,7 @@ export async function refreshBuiltins(doc: Doc): Promise<Doc | null> {
   // the names given to its pins here stay: wires are on them
   const styles = doc.styles.map(s => {
     const f = fresh.find(f => f.id === s.id)
-    return !f ? s : !same(s, BUILTIN.find(b => b.id === s.id)!) ? named(f, s) : f.image ? { ...s, image: f.image } : s
+    return !f ? s : !same(s, BUILTIN.find(b => b.id === s.id)!) ? { ...named(f, s), ...(!f.part && s.part && { maker: s.maker, part: s.part }) } : f.image ? { ...s, image: f.image } : s
   })
   return styles.some((s, i) => s !== doc.styles[i]) ? { ...doc, styles } : null
 }

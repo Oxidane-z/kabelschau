@@ -19,16 +19,17 @@ const OF_THE_BOARD = 'It comes from the board. Update the board from its file.'
 const DECLARED = 'What a pin gives or takes is declared in the System view.'
 const LOAD = 'The pins of a load are picked in the Calculations tab.'
 const SIGNED = 'A person signs this, in the list of problems or in the releases.'
+const IN_THE_LIST = 'It is given in the Parts list, in the row of the bill of materials.'
 const IN_THE_FILE = 'The editor has no field for it. It is given in the design file.'
 
 export const FIELDS: Record<string, Record<string, Said>> = {
   wire: {
     awg: 'gauge', mm2: 'gauge', color: 'colour', od_mm: 'insulation diameter', signal: 'signal', from_terminal: 'terminal', to_terminal: 'terminal', via: 'way',
-    cable: 'cable', extra_mm: 'extra length', min_bend_mm: 'least bend radius', ohm_per_m: 'resistance', g_per_m: 'mass', from: ['first end', DRAWN], to: ['second end', DRAWN],
+    cable: 'cable', extra_mm: 'extra length', min_bend_mm: 'least bend radius', ohm_per_m: 'resistance', g_per_m: 'mass', part: 'part number', from: ['first end', DRAWN], to: ['second end', DRAWN],
   },
-  segment: { length_mm: 'length', covering: 'covering', bend_radius_mm: 'bend radius', between: ['ends', DRAWN] },
-  connector: { style: 'model', label: 'label' },
-  style: { mates: ['mating part', 'It comes with the connector model.'], terminals: ['terminals', 'They are listed with the connector model, under Manage… in the parts.'], cables: ['cables it takes', 'They are listed with the connector model, under Manage… in the parts.'] },
+  segment: { length_mm: 'length', covering: 'covering', covering_part: 'part number of the covering', bend_radius_mm: 'bend radius', between: ['ends', DRAWN] },
+  connector: { style: 'model', label: 'label', finished_cable: 'finished cable it comes on' },
+  style: { mates: ['mating part', 'It comes with the connector model.'], terminals: ['terminals', 'They are listed with the connector model, under Manage… in the parts.'], part: ['part number', IN_THE_LIST], cables: ['cables it takes', 'They are listed with the connector model, under Manage… in the parts.'] },
   cable: { type: 'type', part: 'part number', impedance_ohm: 'impedance', shield: 'shield', shield_ends: 'ends of the shield', min_bend_mm: 'least bend radius', od_mm: 'diameter', ohm_per_m: 'resistance', g_per_m: 'mass' },
   twist: { pitch_mm: 'length of one turn' },
   finished_cable: { maker: 'maker', part: 'part number', length_mm: 'length', ends: 'ends' },
@@ -40,7 +41,7 @@ export const FIELDS: Record<string, Record<string, Said>> = {
   loose_end: { finish: 'finish', strip_mm: 'strip length', goes_to: 'what it goes to', at: ['place', PLACED] },
   load: { supply: ['supply pins', LOAD], return: ['return pins', LOAD] },
   label: { text: 'text', at_mm: 'distance', kind: 'kind', part: 'part number', where: ['place', 'A label is where it was added.'] },
-  part: { item: ['name', IN_THE_FILE] },
+  part: { item: ['name', IN_THE_FILE], part: ['part number', IN_THE_LIST] },
   confirmation: { rule: ['rule', SIGNED], fingerprint: ['finding', SIGNED], by: ['name of who confirms it', SIGNED], why: ['reason', SIGNED] },
   review: { by: ['name of the reviewer', SIGNED], why: ['reason', SIGNED], fingerprint: ['design it was of', SIGNED], rules: ['checks it was made with', SIGNED] },
   parent: { revision: ['revision', 'It is written when a release is revised.'], source_sha256: ['checksum', 'It is written when a release is revised.'] },

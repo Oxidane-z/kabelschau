@@ -98,7 +98,7 @@ export function App() {
   }
   const at: At = { busy: !!busy, dialog: dialog.kind !== 'none', help: dialog.kind === 'help', system: view === 'system', trueLength: !!preview, menu: !!menu, lit: !!focus,
     connector: sel?.kind === 'connector' ? sel.id : undefined, items: group, selection: selection.all.length > 0 || selection.rows.length > 0 }
-  const viewer = viewerOf({ doc, at, reveal, selection, panels, canvas, system: systemKeys, open: view, setOpen: setView, tool, setTool, look, setLook,
+  const viewer = viewerOf({ doc, report: engine.stale ? null : report, at, reveal, selection, panels, canvas, system: systemKeys, open: view, setOpen: setView, tool, setTool, look, setLook,
     trueLength: !!preview, setTrueLength, canScale, dialog: dialog.kind, closeDialog: () => dialogs.close(), openDialog, closeMenu: () => setMenu(null) })
   const reach = reachOf({ store, engine, releases, library: library.mine, viewer, released: viewing?.info.revision, leave: () => setViewing(null) })
   const run = runner(store, { say, select }, reach)

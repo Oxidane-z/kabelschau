@@ -23,7 +23,7 @@ const one = normalize({ ...fresh, name: 'One', wires: fresh.wires.map(w => ({ ..
 const all = normalize({
   kabelschau: 5, name: 'All', styles: [{ id: 'cs1', model: 'Housing', pincount: 4, terminals: TERMINALS }],
   connectors: [{ id: 'J1', style: 'cs1', pos: [0, 0] }, { id: 'J2', style: 'cs1', pos: [600, 0] }, { id: 'J3', pincount: 2, pos: [0, 400] }, { id: 'J4', pincount: 2, pos: [600, 400] }, { id: 'J5', pincount: 2, pos: [900, 400] }],
-  topology: { nodes: [{ id: 'N1', pos: [300, 0] }], segments: [{ id: 'S1', between: ['J1', 'N1'], length_mm: 100 }, { id: 'S2', between: ['N1', 'J2'], length_mm: 100 }, { id: 'S3', between: ['J3', 'J4'], length_mm: 100 }, { id: 'S4', between: ['J3', 'J5'], length_mm: 100 }] },
+  topology: { nodes: [{ id: 'N1', pos: [300, 0] }], segments: [{ id: 'S1', between: ['J1', 'N1'], length_mm: 100, covering: 'braid' }, { id: 'S2', between: ['N1', 'J2'], length_mm: 100 }, { id: 'S3', between: ['J3', 'J4'], length_mm: 100 }, { id: 'S4', between: ['J3', 'J5'], length_mm: 100 }] },
   splices: [{ id: 'SP1', at: 'N1' }], loose_ends: [{ id: 'LE1', at: 'N1', finish: 'stripped' }],
   wires: [{ id: 'W1', from: 'J1.1', to: 'J2.1', awg: 26, color: 'RD' }, { id: 'W2', from: 'J1.2', to: 'J2.2', mm2: 0.14, cable: 'C1', color: 'BK' }, { id: 'W3', from: 'J1.3', to: 'LE1', awg: 26 },
     { id: 'W4', from: 'J1.4', to: 'SP1', awg: 26, twist: 'T1' }, { id: 'W5', from: 'J2.4', to: 'SP1', awg: 26, twist: 'T1' }, { id: 'W6', from: 'J3.1', to: 'J4.1', awg: 26 }, { id: 'W7', from: 'J3.2', to: 'J5.1', awg: 26 }, { id: 'W8', from: 'J4.2', to: 'J5.2', cable: 'C2' }],

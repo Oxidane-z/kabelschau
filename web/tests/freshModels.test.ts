@@ -31,6 +31,13 @@ it('still brings a model up to date whose pins were moved in the library', async
   const old = { ...model, image: 'data:old', pin_at: { 1: { x: 0.01, y: 0.01 } } } as Style
   expect((await refreshBuiltins(design(old)))!.styles[0]).toMatchObject({ image: 'data:image/png;base64,AA', pin_at: model.pin_at })
 })
+it('leaves the part number given here to a model that has none in the library, also where its pins were moved', async () => {
+  const { url: _, iso: __, ...bare } = BUILTIN.find(b => b.url && !b.part && b.pin_at)!, given = { ...bare, image: 'data:own', maker: 'Acme', part: 'H-1' } as Style
+  expect(await refreshBuiltins(design(given))).toBeNull()
+  expect((await refreshBuiltins(design({ ...given, pin_at: { 1: { x: 0.01, y: 0.01 } } })))!.styles[0]).toMatchObject({ pin_at: bare.pin_at, maker: 'Acme', part: 'H-1' })
+  // one that has a number in the library has that
+  expect((await refreshBuiltins(design({ ...model, image: 'data:own', part: 'OLD' } as Style)))!.styles[0].part).toBe(model.part)
+})
 it('is no step to undo, and no step back or on leads to the old copy', () => {
   const old = { ...model, id: 'm' } as Style, now = { ...old, image: 'data:now' }, other = { id: 'own', pincount: 2 } as Style
   let p = projectOf([['a', design()], ['b', design(old)]], 'a')

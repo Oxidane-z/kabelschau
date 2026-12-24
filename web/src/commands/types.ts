@@ -58,7 +58,8 @@ export interface Viewer {
   /** everything, or what is joined to the selection */ fit(what: 'all' | 'group'): void
   zoom(how: { to: number } | { by: number }): void
   show(panel: Panel, on: boolean): void
-  /** opens a table under the canvas, or gives the tables this height */ dock(how: { table?: DockTab | DockTable; height?: number }): void
+  /** opens a table under the canvas, or gives the tables this height. With `row`, a row of the bill of materials by its number, that
+   *  row can be given its part number at once; or it says why it cannot */ dock(how: { table?: DockTab | DockTable; height?: number; row?: number }): string | void
   open(view: Screen['view']): void
   tool(tool: Screen['tool']): void
   look(look: Screen['look']): void

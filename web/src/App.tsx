@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Canvas, type Target, type Tool } from './Canvas'
 import { mayBeSoldered } from './bought'
 import type { DialogOn, Openable, Screen } from './commands/view'
+import { facesOf } from './faces'
 import { Harnesses } from './Harnesses'
 import { Icon } from './Icons'
 import { Kept } from './Kept'
@@ -102,6 +103,11 @@ export function App() {
       const connector = on.connector ?? (sel?.kind === 'connector' ? sel.id : undefined)
       if (viewing) return `Revision ${viewing.info.revision} is released and cannot be changed. Make a new revision of it.`
       return connector ? dialogs.open({ ...on, kind: which, connector }) : 'Select a connector first: the one that gets another model.'
+    }
+    if (which === 'connector-faces') {
+      const of = doc.connectors.find(c => c.id === (on.connector ?? (sel?.kind === 'connector' ? sel.id : undefined)))
+      if (!of) return 'Select a connector first: the one to look at.'
+      return facesOf(doc, of) ? dialogs.open({ kind: which, connector: of.id }) : `How ${of.id} looks from its two sides is not recorded.`
     }
     if (which === 'new-connector') return viewing ? 'A released revision takes no connector.' : dialogs.open({ kind: which, name: on.name ?? '' })
     dialogs.open({ kind: which })

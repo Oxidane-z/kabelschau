@@ -3,6 +3,7 @@ import { AddBoard } from '../AddBoard'
 import { Assembly } from '../Assembly'
 import { BoardHarness } from '../BoardHarness'
 import { ConnectionList } from '../ConnectionList'
+import { ConnectorFaces } from '../ConnectorFaces'
 import type { useEngine } from '../engine'
 import { ImportPinTable } from '../ImportPinTable'
 import { ImportReport, WirevizCopy } from '../ImportReport'
@@ -81,6 +82,7 @@ function opened({ state: { dialog, open, close: shut }, busy, say, run, store, e
     case 'pin-table': return <ImportPinTable {...asks} connector={dialog.connector} />
     case 'connections': return <ConnectionList doc={doc} library={library.housings} run={run} say={say} close={close} />
     case 'replace-connector': return <ReplaceConnector {...asks} connector={dialog.connector} style={dialog.style} mine={library.mine} />
+    case 'connector-faces': return <ConnectorFaces doc={doc} connector={dialog.connector} close={close} />
     case 'new-connector': return <NewConnector doc={doc} name={dialog.name} mine={library.mine} close={close}
       make={style => { const made = putNew(style); if (made) library.setMine([...library.mine, style]); return made }} />
     case 'update-boards': return <UpdateFromBoards {...asks} boards={dialog.boards} library={library.housings} />

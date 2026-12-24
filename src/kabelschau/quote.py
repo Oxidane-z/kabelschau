@@ -5,11 +5,12 @@ judgement of each. It is a list to work through and stops nothing: whether the d
 """
 from __future__ import annotations
 
+from .coax import is_rf
 from .findings import INCOMPLETE_FINISHED, INCOMPLETE_WIRE, NO_LENGTH, TERMINAL_CHOICE
 
 
 def missing(design, made: dict | None = None) -> list:
-    """``[{need, code, where, message, confirmed}]``: ``need`` is what is missing (length, gauge, colour, part
+    """``[{need, code, where, message, confirmed}]``: ``need`` is what is missing (length, gauge, colour, cable type, part
     number, terminal, quantity, tolerance, workmanship, revision or wire), ``where`` the ids it is about, and
     ``confirmed`` who settled it otherwise and how, where a person confirmed the finding ("" if nobody did).
     ``made`` is what ``Design.report()`` has worked out by then, so that an edit works no list out twice."""
@@ -28,6 +29,10 @@ def missing(design, made: dict | None = None) -> list:
                 "%d wires go" % len(r["wires"]) if len(r["wires"]) != 1 else "1 wire goes"), r.get("confirmed"))
         elif r["rule"] == INCOMPLETE_WIRE:
             for what in r["evidence"][0]["missing"]:
+                if what == "type":
+                    add("cable type", INCOMPLETE_WIRE, [i for i in r["refs"] if i not in r["wires"]],
+                        "What the coax is, is open: it has no type and no part number.", r.get("confirmed"))
+                    continue
                 add(what, INCOMPLETE_WIRE, r["wires"], "The wire%s no %s." % (" has" if len(r["wires"]) == 1 else "s have", what), r.get("confirmed"))
 
         elif r["rule"] == TERMINAL_CHOICE:
@@ -58,11 +63,11 @@ def missing(design, made: dict | None = None) -> list:
     if reel:
         add("part number", "no-part-number", [w for b in reel for w in b.get("refs") or []],
             "Wire is given by gauge and colour only (find %s): its type, insulation and rating are open." % _spans([b.get("find") for b in reel]))
-    bare: dict = {}                         # of a housing with no number the terminal follows once it has one
+    bare: dict = {}                         # of a housing with no number the terminal follows once it has one, and one for coax has none
     for pin, t in design.pin_terminals().items():
         cid = pin.rsplit(".", 1)[0]
         style = design.styles.get(str(design.connectors[cid].get("style"))) or {}
-        if not t["part"] and style.get("part"):
+        if not t["part"] and style.get("part") and not is_rf(style):
             bare.setdefault((str(style["part"]), t["problem"]), []).append(pin)
     why = {"gauge": "none it lists takes the wire", "diameter": "none it lists takes the insulation of the wire", "unknown": "it lists several, and the wire has no gauge to choose by"}
     for (part, problem), pins in bare.items():

@@ -34,7 +34,7 @@ export function SegmentPanel({ doc, sel, report, run, setSel }: Shown) {
         ? 'The cable is folded over here, as a flat cable is: it turns and its wires come out in the opposite order. At rest the turn is a right angle; it opens and closes as you move the fold or the parts at its ends. Drag the diamond beside the fold to move it.'
         : 'For a flat cable folded over on the way. Its wires then arrive in the opposite order, which takes the place of a crossing when the two ends face opposite ways.'}</p>
       {info && info.wires > 0 && (
-        <p className="muted">Bundle {bundle?.diameter_is === 'given' ? '' : 'about '}⌀{info.diameter_mm} mm ({bundle?.diameter_is === 'given' ? 'as given' : 'estimated from what runs through it'}); keep bends to a radius of at least {info.min_bend_mm} mm ({bundle?.min_bend_is === 'given' ? `given: ${bundle.min_bend_from}` : 'an estimate'}).</p>
+        <p className="muted">{info.diameter_mm == null ? 'How thick the bundle is, is not known: a coax in it gives no diameter' : <>Bundle {bundle?.diameter_is === 'given' ? '' : 'about '}⌀{info.diameter_mm} mm ({bundle?.diameter_is === 'given' ? 'as given' : 'estimated from what runs through it'})</>}; {info.min_bend_mm == null ? 'nor is the least radius it may be bent to' : <>keep bends to a radius of at least {info.min_bend_mm} mm ({bundle?.min_bend_is === 'given' ? `given: ${bundle.min_bend_from}` : 'an estimate'})</>}.</p>
       )}
       {ratio != null && (ratio > 1.8 || ratio < 0.55) && (
         <p className="muted note">Drawn about {ratio > 1 ? ratio.toFixed(1) + '× longer' : (1 / ratio).toFixed(1) + '× shorter'} than its length suggests, compared with the other segments. The picture is not to scale, but this one may mislead.</p>

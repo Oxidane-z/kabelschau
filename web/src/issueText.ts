@@ -54,7 +54,7 @@ const DESIGN = {
   'cable-off-run': 'Wire takes another way than its cable',
   'cable-split': 'Wires of one cable take different ways',
   // wires
-  'incomplete-wire': 'Gauge or colour is missing',
+  'incomplete-wire': 'Gauge, colour or cable type is missing',
   'bad-awg': 'Wire gauge cannot be read',
   'bad-mm2': 'Cross-section of a wire cannot be read',
   'bad-gauge': 'Wire size is given twice',
@@ -99,6 +99,8 @@ const DESIGN = {
   'coax-joint': 'Joint in a coax',
   'coax-shield': 'Shield of a coax is not connected',
   'not-coax': 'Wire on a connector for coax',
+  'bad-coax': 'Coax cannot be made as it is written',
+  'coax-unchecked': 'Whether a connector takes the coax is not checked',
   'twist-apart': 'Twisted wires take different ways',
   'pair-length': 'Wires of a differential pair differ in length',
   'pair-not-twisted': 'Differential pair is not twisted',

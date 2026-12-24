@@ -426,15 +426,15 @@ An interface may rely on this:
   | `wire` | `awg`, `mm2`, `color`, `od_mm`, `from_terminal`, `to_terminal`, `from`, `to`, `via`, `cable`, `extra_mm`, `min_bend_mm` |
   | `segment` | `length_mm`, `between` |
   | `connector` | `style` |
-  | `style` | `mates`, `terminals` |
-  | `cable` | `shield`, `shield_ends`, `min_bend_mm` |
+  | `style` | `mates`, `terminals`, `cables` |
+  | `cable` | `type`, `shield`, `shield_ends`, `min_bend_mm` |
   | `finished_cable` | `part`, `length_mm`, `ends` |
   | `interface` | `part`, `pins` |
   | `binding` | `pins`; its `id` is the interface |
   | `mate` | `pins`; its `id` is the two connectors, `J1-J2` |
   | `pin` | `volts`, `pull_up`; its `id` is the pin, `J1.3` |
   | `splice` | `at` |
-  | `loose_end` | `at` |
+  | `loose_end` | `at`, `finish` |
   | `load` | `supply`, `return` |
   | `label` | `text`, `where` |
   | `part` | `item` |

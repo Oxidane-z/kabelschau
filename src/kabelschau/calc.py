@@ -20,7 +20,8 @@ materials; a wire of a cable that is not listed there is a loose wire. ``ohm_per
 conductor: the wire's own, else its cable's, which is that of each of its cores but not of its shield
 (``core: s``). ``g_per_m``, ``od_mm`` and ``min_bend_mm`` on a cable are of the whole cable, jacket and
 shield included, and are counted once, however many cores it has; what its cores give is not a
-stand-in for them: a cable whose cores alone have a mass has no known mass.
+stand-in for them: a cable whose cores alone have a mass has no known mass. Nor is there an estimate for a coax without
+``od_mm``: its centre conductor has no size to go by, and is the least of it.
 
 These figures describe what is bought; they are not part of what it is bought as
 (``Design.cable_spec``), so giving one never splits or joins a line of the bill of materials. Cables of
@@ -29,6 +30,7 @@ one ``maker`` and ``part`` that give different ones contradict each other (``cab
 from __future__ import annotations
 
 from . import names
+from .coax import is_coax
 from .findings import BEND_ESTIMATE, BEND_RADIUS, finding
 from .graph import _adjacency, _tree, _walk, core
 from .problems import need
@@ -389,14 +391,16 @@ def bundles(design) -> list:
 
     ``parts`` is what runs through it, ``[{of, od_mm, from}]``: each loose wire and each described cable
     once, or a cable's cores where it gives no ``od_mm``. An outside diameter not given is estimated
-    from the wire's size. The least bend radius is the largest of those given for what runs through it
+    from the wire's size; that of a coax is then not known (None), nor is the diameter of the segment. The least
+    bend radius is the largest of those given for what runs through it
     (``given_min_mm``), and, for what gives none, ``BEND_FACTOR`` times its diameter, a rule of thumb
     (``estimated_min_mm``). ``diameter_is`` and ``min_bend_is`` are ``given`` or ``estimate``, ``""`` for an
-    empty segment. ``verdict`` is on ``bend_radius_mm``, the radius it is installed at: ``pass``,
-    ``too-tight`` (below one given), ``below-estimate``, or ``""`` where none is given."""
+    empty segment and where the figure is None: where a coax gives neither radius nor diameter, the least bend radius is not
+    known either. ``verdict`` is on ``bend_radius_mm``, the radius it is installed at: ``pass``,
+    ``too-tight`` (below one given), ``below-estimate``, or ``""`` where none is given, or the least one is not known."""
     by_id, out = {w["id"]: w for w in design.wires}, []
     for sid, ids in design.segment_load().items():
-        parts, given, lacking, ods, assumes, bare, sizeless, done = [], [], [], [], [], [], [], set()
+        parts, given, lacking, ods, assumes, bare, sizeless, thick, stiff, done = [], [], [], [], [], [], [], [], [], set()
 
         def cross(it: dict, kind: str) -> dict:
             od = _number(it.get("od_mm"))
@@ -414,25 +418,35 @@ def bundles(design) -> list:
             done.add(cid or i)
             it = design.cables[cid] if cid else by_id[i]
             cores = [by_id[x] for x in ids if _cable(design, by_id[x]) == cid] if cid else []
+            least = _number(it.get("min_bend_mm"))
+            if cid and is_coax(it) and _number(it.get("od_mm")) is None:
+                parts.append({"of": cid, "od_mm": None, "from": "not given"})
+                thick.append(cid)
+                if least is None:
+                    stiff.append(cid)
+                else:
+                    given.append((least, "cable %s" % cid))
+                continue
             if cid and _number(it.get("od_mm")) is None:
                 mine = [cross(w, "wire") for w in cores]
                 bare.append(cid)
             else:
                 mine = [cross(it, "cable" if cid else "wire")]
             parts += mine
-            least = _number(it.get("min_bend_mm"))
             if least is not None:
                 given.append((least, "%s %s" % ("cable" if cid else "wire", it["id"])))
             else:                                          # a core's own limit holds, but is not the cable's
                 given += [(v, "wire %s" % w["id"]) for w in cores for v in [_number(w.get("min_bend_mm"))] if v is not None]
                 lacking.append(it["id"])
                 ods += [p["od_mm"] for p in mine]
-        d, rough = _across([p["od_mm"] for p in parts]), _across(ods)
+        d, rough = None if thick else _across([p["od_mm"] for p in parts]), _across(ods)
         exact = len(parts) == 1 and parts[0]["from"].startswith("given")
         firm, firm_from = max(given, key=lambda x: x[0]) if given else (None, "")
         guess = _tidy(round(rough * BEND_FACTOR, 1)) if lacking else None
         by_guess = guess is not None and (firm is None or guess > firm)
-        if len(parts) > 1:
+        if thick:
+            assumes.append("Coax %s gives no outside diameter (od_mm), so that of the segment is not known." % _join(thick))
+        elif len(parts) > 1:
             assumes.append("The diameter is an estimate: %d round wires packed with gaps, %s times the root of the sum of their "
                            "diameters squared, which fills %d %% of the circle." % (len(parts), PACKING, FILL_PERCENT))
         elif parts and not exact:
@@ -447,14 +461,16 @@ def bundles(design) -> list:
         if lacking:
             assumes.append("No least bend radius is given (min_bend_mm) for %s: %s times the diameter, %s mm, is a rule of thumb." % (
                 _join(lacking), BEND_FACTOR, guess))
+        if stiff:
+            assumes.append("No least bend radius is given (min_bend_mm) for coax %s, so how tightly the segment may be bent is not known." % _join(stiff))
         bend = _number(segment.get("bend_radius_mm"), zero=True)
         verdict = "" if bend is None or not parts else "too-tight" if firm is not None and bend < firm \
-            else "below-estimate" if guess is not None and bend < guess else "pass"
-        out.append({"segment": sid, "wires": len(ids), "diameter_mm": _tidy(d if exact else round(d, 1)),
-                    "diameter_is": "" if not parts else "given" if exact else "estimate", "parts": [dict(p, od_mm=_tidy(p["od_mm"])) for p in parts],
-                    "min_bend_mm": 0 if not parts else guess if by_guess else _tidy(firm),
-                    "min_bend_is": "" if not parts else "estimate" if by_guess else "given",
-                    "min_bend_from": "" if not parts else "%s times the diameter of %s" % (BEND_FACTOR, _join(lacking)) if by_guess else firm_from,
+            else "below-estimate" if guess is not None and bend < guess else "" if stiff else "pass"
+        out.append({"segment": sid, "wires": len(ids), "diameter_mm": _tidy(d if exact or thick else round(d, 1)),
+                    "diameter_is": "" if not parts or thick else "given" if exact else "estimate", "parts": [dict(p, od_mm=_tidy(p["od_mm"])) for p in parts],
+                    "min_bend_mm": 0 if not parts else None if stiff else guess if by_guess else _tidy(firm),
+                    "min_bend_is": "" if not parts or stiff else "estimate" if by_guess else "given",
+                    "min_bend_from": "" if not parts or stiff else "%s times the diameter of %s" % (BEND_FACTOR, _join(lacking)) if by_guess else firm_from,
                     "given_min_mm": _tidy(firm), "given_min_from": firm_from, "estimated_min_mm": guess, "estimated_for": lacking,
                     "bend_radius_mm": _tidy(bend), "verdict": verdict, "assumes": assumes})
     return out

@@ -8,6 +8,7 @@ against it: it is said to be unknown.
 """
 from __future__ import annotations
 
+from .coax import is_centre
 from .findings import finding, TERMINAL_CHOICE, TERMINAL_CONFLICT, TERMINAL_MISFIT, TERMINAL_UNLISTED
 from .graph import core
 from .names import join
@@ -92,8 +93,8 @@ def at_pins(design) -> dict:
         row = {"part": "", "seal": seal, "strip_mm": None, "maker": "", "problem": "", "wires": [w["id"] for w, _ in ends],
                "awg": min(gauges) if gauges else None,       # the thickest wire in the pin, by AWG
                "offered": [t["part"] for t in offered], "od_mm": max(ods) if ods else None,
-               # a shield has no insulation of its own that could be asked for
-               "no_od": [i for (i, od), (w, _) in zip(given, ends) if od is None and w.get("core") != "s"],
+               # a shield has no insulation of its own that could be asked for, and that of a coax's centre conductor no one gives
+               "no_od": [i for (i, od), (w, _) in zip(given, ends) if od is None and w.get("core") != "s" and not is_centre(design, w)],
                "sizes": [[w["id"], wire_gauge(w), od] for (w, _), (_i, od) in zip(ends, given)],
                "named": named, "choice": [], "refuses": [], "takes": None}
         pick = None
@@ -161,10 +162,10 @@ def _alike(design, pin: str, figure: float) -> str:
     return "none of %s for %s" % (design.connectors[pin.rsplit(".", 1)[0]].get("style"), figure)
 
 
-def _undecided(wires: dict, pin: str, t: dict) -> list:
-    """What a pin needs whose terminal cannot be chosen: the size of each wire in it. A shield has none to give
-    (checks.unfinished does not ask for it either): of shields alone, the terminal is to be named."""
-    sized = [_size_of(wires[i]) for i in t["wires"] if i in wires and wires[i].get("core") != "s"]
+def _undecided(design, wires: dict, pin: str, t: dict) -> list:
+    """What a pin needs whose terminal cannot be chosen: the size of each wire in it. A shield has none to give, nor has the
+    centre conductor of a coax (checks.unfinished asks for neither): of these alone, the terminal is to be named."""
+    sized = [_size_of(wires[i]) for i in t["wires"] if i in wires and wires[i].get("core") != "s" and not is_centre(design, wires[i])]
     return sized or [_names_it(wires, pin, t["wires"][0])]
 
 
@@ -185,8 +186,10 @@ def check(design) -> None:
                           [need("wire", i, "od_mm") for i, _g, od in t["sizes"] if od == t["od_mm"]], _alike(design, key, t["od_mm"]))
         elif t["problem"] == "unknown":
             design._issue("warning", "terminal-needs-gauge", key,
-                          "the connector has several terminals, chosen by wire size, and the wire has no awg "
-                          "or mm2 to choose by", _undecided(wires, key, t))
+                          "the connector has several terminals, chosen by wire size, and " + (
+                              "the centre conductor of a coax has no gauge to choose by: name the terminal for it"
+                              if any(i in wires and is_centre(design, wires[i]) for i in t["wires"]) else
+                              "the wire has no awg or mm2 to choose by"), _undecided(design, wires, key, t))
         elif t["problem"] == "area":
             design._issue("warning", "double-crimp-area", key,
                           "%d wires of %s mm2 together exceed what terminal %s takes (%s mm2)"

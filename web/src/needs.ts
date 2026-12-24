@@ -28,7 +28,7 @@ export const FIELDS: Record<string, Record<string, Said>> = {
   },
   segment: { length_mm: 'length', covering: 'covering', bend_radius_mm: 'bend radius', between: ['ends', DRAWN] },
   connector: { style: 'model', label: 'label' },
-  style: { mates: ['mating part', 'It comes with the connector model.'], terminals: ['terminals', 'They are listed with the connector model, under Manage… in the parts.'] },
+  style: { mates: ['mating part', 'It comes with the connector model.'], terminals: ['terminals', 'They are listed with the connector model, under Manage… in the parts.'], cables: ['cables it takes', 'They are listed with the connector model, under Manage… in the parts.'] },
   cable: { type: 'type', part: 'part number', impedance_ohm: 'impedance', shield: 'shield', shield_ends: 'ends of the shield', min_bend_mm: 'least bend radius', od_mm: 'diameter', ohm_per_m: 'resistance', g_per_m: 'mass' },
   twist: { pitch_mm: ['length of one turn', IN_THE_FILE] },
   finished_cable: { maker: 'maker', part: 'part number', length_mm: 'length', ends: 'ends' },

@@ -66,8 +66,8 @@ def need(kind: str, iid, field: str) -> dict:
 
 
 def needs(design, r: dict) -> list:
-    """What finding ``r`` of the rules needs, [] where nothing is missing. One about a terminal says it itself
-    (terminals.py); of the others it is read off what was found. None of it is in the evidence or in the fingerprint."""
+    """What finding ``r`` of the rules needs, [] where nothing is missing. One about a terminal or a coax says it itself
+    (terminals.py, coax.py); of the others it is read off what was found. None of it is in the evidence or in the fingerprint."""
     if "needs" in r:
         return r["needs"]
     rule, said = r["rule"], r["evidence"]
@@ -76,6 +76,9 @@ def needs(design, r: dict) -> list:
 
 
 def _incomplete_wire(design, r, said):
+    """Of a coax it is the cable that lacks something."""
+    if said[0]["missing"] == ["type"]:
+        return [need("cable", i, "type") for i in dict.fromkeys(str(w["cable"]) for w in design.wires if w["id"] in r["wires"])]
     fields = [{"gauge": "awg", "colour": "color"}[k] for k in said[0]["missing"]]
     return [need("wire", w, f) for w in r["wires"] for f in fields]
 

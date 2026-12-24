@@ -110,8 +110,8 @@ export function CalculationsTab({ doc, report, run, setSel }: { doc: Doc; report
       <h4>Bundles: diameter and bend radius</h4>
       <table aria-label="Bundles"><thead><tr><th>Segment</th><th>Wires</th><th>Outer ⌀</th><th>Least bend radius</th><th>Installed at</th><th /></tr></thead>
         <tbody>{runs.map((b, i) => <Fragment key={b.segment}><tr {...runRow(i, () => setSel({ kind: 'segment', id: b.segment }))}>
-          <td>{b.segment}</td><td>{b.wires}</td><td title={b.parts.map(p => `${p.of}: ${p.od_mm} mm, ${p.from}`).join('\n')}>{shown(b.diameter_mm, 'mm')} ({b.diameter_is})</td>
-          <td>{shown(b.min_bend_mm, 'mm')} ({b.min_bend_is === 'given' ? `given: ${b.min_bend_from}` : 'estimate'})</td>
+          <td>{b.segment}</td><td>{b.wires}</td><td title={b.parts.map(p => `${p.of}: ${shown(p.od_mm, 'mm')}, ${p.from}`).join('\n')}>{shown(b.diameter_mm, 'mm')}{b.diameter_is && ` (${b.diameter_is})`}</td>
+          <td>{shown(b.min_bend_mm, 'mm')}{b.min_bend_mm != null && ` (${b.min_bend_is === 'given' ? `given: ${b.min_bend_from}` : 'estimate'})`}</td>
           <td>{b.bend_radius_mm == null ? 'not given' : shown(b.bend_radius_mm, 'mm')}</td>
           <td className={b.verdict === 'too-tight' || b.verdict === 'below-estimate' ? 'warn' : ''}>{VERDICT[b.verdict]}</td></tr>
           {b.assumes.length > 0 && <tr className="note"><td colSpan={6}>{b.assumes.join(' ')}</td></tr>}</Fragment>)}</tbody></table>

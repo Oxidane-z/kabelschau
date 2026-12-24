@@ -103,18 +103,16 @@ describe('the checking engine does not start', () => {
     name('Before it failed')
     const w = engines.at(-1)!
     act(() => fails(w))
-    await wait(400)
-    expect(stored()).toContain('Before it failed')
+    await vi.waitFor(() => expect(stored()).toContain('Before it failed'))
     name('While it is gone')
     act(() => { fire(root.querySelector('.save-state'), 'click') })      // the file, at once
     expect(await file!.text()).toContain('name: While it is gone')
-    await wait(400)
-    expect([root.querySelector('.save-state').textContent, stored().includes('While it is gone')]).toEqual(['Saved locally', true])
+    await vi.waitFor(() => expect([root.querySelector('.save-state').textContent, stored().includes('While it is gone')]).toEqual(['Saved locally', true]))
     asked.length = 0
     start = () => {}
     press('Try again')
-    await wait(200)
-    expect([asked, root.querySelector('input.docname').value]).toEqual([['While it is gone'], 'While it is gone'])
+    await vi.waitFor(() => expect(asked).toEqual(['While it is gone']))
+    expect(root.querySelector('input.docname').value).toBe('While it is gone')
     url.mockRestore()
     close()
   })
@@ -122,8 +120,7 @@ describe('the checking engine does not start', () => {
     const said = vi.spyOn(console, 'error')
     const close = await open(fails, SAME)
     act(() => { void (window as any).kabelschau.execute('project.new', {}) })
-    await wait(50)
-    expect(root.querySelector('.start')).toBeTruthy()
+    await vi.waitFor(() => expect(root.querySelector('.start')).toBeTruthy())
     expect(said.mock.calls.filter(c => String(c[0]).includes('same key'))).toEqual([])
     said.mockRestore()
     close()

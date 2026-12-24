@@ -132,11 +132,12 @@ describe('an engine that stops in the middle of work', () => {
   }, 10_000)
 
   it('started again while something waits for the old one: that is told, and not left waiting', async () => {
-    gets = (m, answer) => { if (!m.op) p.act(() => engine.onmessage({ data: { seq: (m as any).seq, error: 'KeyError: x' } })); else if (m.op !== 'draw' && m.op !== 'sheets') answer() }
+    let waits = false
+    gets = (m, answer) => { if (!m.op) p.act(() => engine.onmessage({ data: { seq: (m as any).seq, error: 'KeyError: x' } })); else if (m.op === 'draw' || m.op === 'sheets') waits = true; else answer() }
     rename('Not to be checked')
     await p.until(() => dock().includes('could not check this design (KeyError: x)'))
     const work = call('file.write-drawing')
-    await new Promise(ok => setTimeout(ok, 50))
+    await p.until(() => waits, 'the question for the drawing')
     gets = null
     p.click(p.button('Try again'))
     expect(await Promise.race([work, new Promise(ok => setTimeout(() => ok('still waiting'), 3000))])).toMatchObject({ ok: false, message: 'Engine unavailable' })

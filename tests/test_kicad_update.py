@@ -210,7 +210,6 @@ def move_iiia_with_a_board():
     doc = yaml.safe_load((ROOT / "examples" / "move-iiia" / "harness.yaml").read_text(encoding="utf-8"))
     signals = {w["from"].split(".")[1]: w["signal"] for w in doc["wires"] if w["from"].startswith("PLSB-4.")}
     assert signals == {"1": "GND", "2": "5V", "3": "SCK", "4": "BCK", "5": "DIN", "6": "LRCK"}
-    doc["kabelschau"] = 3
     doc["devices"] = [{"id": "PLSB", "name": "Payload SB", "interfaces": [         # fitted, as a board read now records it
         {"id": "PLSB-J4", "ref": "J4", "uuid": "/0000-plsb-j4", "dnp": {"kicad-pcb": False},
          "pins": [{"pin": p, "net": n} for p, n in signals.items()]}]}]

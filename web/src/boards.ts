@@ -3,6 +3,7 @@
 // Nothing here talks to the engine.
 import { type Connector, type Doc, type Pos, bodyOf, center, footprint, mateOf, move, normalize, pinName, pinConnector, pinsOf } from './doc'
 import type { Board, BoardPinState } from './model/answers'
+import type { Half } from './boardWires'
 import type { Wires } from './requests'
 
 /** A net's name without the sheet path KiCad puts before it, which starts with a slash (kicad.base_name). */
@@ -28,20 +29,21 @@ export function sameDesign(doc: Doc, board: Board): string[] {
 
 /** What a harness connector's pin carries, as far as the design says: the net of the board pin it
  *  meets, else the signal of a wire on it. A net named by the board's program itself (KiCad's Net-(…), `auto`) names nothing. */
-export interface HarnessPin { pin: string; name: string; wires: string[]; /** the name is a wire's, not a board's */ wire?: boolean }
+export interface HarnessPin extends Half { pin: string; name: string; wires: string[]; /** the name is a wire's, not a board's */ wire?: boolean }
 export function harnessPins(doc: Doc, connector: string): HarnessPin[] {
   const c = doc.connectors.find(x => x.id === connector)
   if (!c) return []
   const mate = mateOf(doc, connector)
-  const byHarness = new Map<string, string>()
+  const byHarness = new Map<string, string>(), half = new Map<string, Half>()
   for (const [bp, hp] of Object.entries(mate?.binding.pins ?? {})) {
     const rec = mate!.iface.pins?.find(p => p.pin === bp)
     if (rec?.net && !rec.nc && !rec.nets && !rec.auto && !/^(Net-\(|unconnected-\()/.test(rec.net)) byHarness.set(String(hp), baseName(rec.net))
+    if (rec?.pair && rec.polarity) half.set(String(hp), { pair: rec.pair, polarity: rec.polarity })
   }
   return pinsOf(doc, c).map(pin => {
     const wires = doc.wires.filter(w => [w.from, w.to].some(e => pinConnector(e) === connector && pinName(e) === pin))
     const name = byHarness.get(pin), signal = wires.find(w => w.signal)?.signal ?? ''
-    return { pin, name: name ?? signal, wires: wires.map(w => w.id), ...(name === undefined && signal ? { wire: true } : {}) }
+    return { pin, name: name ?? signal, wires: wires.map(w => w.id), ...(name === undefined && signal ? { wire: true } : {}), ...half.get(pin) }
   })
 }
 

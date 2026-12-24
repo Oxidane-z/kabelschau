@@ -2,7 +2,9 @@ import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { type Doc, type Style, fitting, normalize, wireCss } from './doc'
 import { type Board, type BoardPinState, type BoardPlan, issueText } from './model/answers'
 import type { BoardHarnessMade, EngineIssue } from './model/operations.generated'
+import { coaxWords, declaredPairs, settled } from './boardWires'
 import { baseName } from './boards'
+import { isRf } from './model/coax'
 import { COLOURS, type Look, NO_LOOK, type Proposal, type WireLook, type Wires, fromProposal, gaugesFor, harnessEnds, insulationFor, latestOnly, looksOf, mergeProposal, pairsOf,
   stillMissing, unclearText, withOwn, withRules } from './requests'
 import { Dialog } from './session/Dialog'
@@ -41,6 +43,11 @@ const wanted = (b: Board, all: boolean) => b.parts.map((p, i) => ({ p, i })).fil
 export const RulesSwitch = ({ on, ready, set }: { on: boolean; ready: boolean; set: (on: boolean) => void }) =>
   <label className="check inline"><input type="checkbox" checked={on} disabled={!ready} onChange={ev => set(ev.target.checked)} /> Also nets of different names, by rules</label>
 
+/** The switch for twisting the wires that are the two halves of a differential pair by what a board declares: `pairs` names the
+ *  pins of each two. Not there where no board declares one. */
+export const TwistSwitch = ({ on, pairs, set }: { on: boolean; pairs: string[][]; set: (on: boolean) => void }) => pairs.length ? <label className="check">
+  <input type="checkbox" checked={on} onChange={ev => set(ev.target.checked)} /> Twist differential pairs ({pairs.map(p => `pins ${p.join(' and ')}`).join('; ')})</label> : null
+
 /** What was not proposed because more than one net fits. */
 export function NotProposed({ proposal, wires }: { proposal: Proposal | null; wires: Wires }) {
   const open = proposal ? unclearText(proposal, wires) : []
@@ -67,29 +74,30 @@ function insulationText({ taken, gauges, limits }: ReturnType<typeof insulationF
 }
 
 /** The length of the run, and what its wires are: one gauge and one insulation for all, and whether to colour
- *  them. A single wire may have another gauge or colour, in the table (WireCells). */
-export function WireFields({ length, setLength, measure, look, setLook, offered, insulation, wires, colours, children }: {
+ *  them. A single wire may have another gauge or colour, in the table (WireCells). With `coax`, each wire is made as a
+ *  coax: that text says so, and nothing is asked of the wires. */
+export function WireFields({ length, setLength, measure, look, setLook, offered, insulation, wires, colours, coax, children }: {
   length: string; setLength: (mm: string) => void; /** where the length comes from */ measure: string
   look: Look; setLook: (l: Look) => void; offered: ReturnType<typeof gaugesFor>; insulation: ReturnType<typeof insulationFor>; /** how many there are */ wires: number
-  /** where the colours come from */ colours: string; children?: ReactNode
+  /** where the colours come from */ colours: string; coax?: string; children?: ReactNode
 }) {
   const palette = Object.keys(COLOURS).length
   const { sizes, limits } = offered, takes = (l: typeof limits[number]) => `${l.model} takes AWG ${inWords(l.sizes.map(String))}`
   return <>
     <div className="bh-look">
       <label className="field"><span>Length</span><input type="number" min="1" step="1" inputMode="numeric" value={length} onChange={ev => setLength(ev.target.value)} aria-label="Length in mm" /> mm</label>
-      <label className="field"><span>Gauge</span><GaugeSelect label="Gauge for all wires" value={look.gauge} sizes={sizes} set={gauge => setLook({ ...look, gauge })} /></label>
+      {!coax && <><label className="field"><span>Gauge</span><GaugeSelect label="Gauge for all wires" value={look.gauge} sizes={sizes} set={gauge => setLook({ ...look, gauge })} /></label>
       <label className="field"><span>Insulation ⌀</span><input type="number" min="0" step="any" inputMode="decimal" value={look.od} placeholder="not given" onChange={ev => setLook({ ...look, od: ev.target.value })}
         aria-label="Insulation diameter in mm" aria-describedby={insulation.limits.length ? 'bh-insulation' : undefined} /> mm</label>
-      <label className="check inline"><input type="checkbox" checked={look.colour} onChange={ev => setLook({ ...look, colour: ev.target.checked })} /> Colour the wires</label>
+      <label className="check inline"><input type="checkbox" checked={look.colour} onChange={ev => setLook({ ...look, colour: ev.target.checked })} /> Colour the wires</label></>}
       {children}
     </div>
     <ul className="notes">
       <li>{measure}</li>
-      {limits.length > 0 && <li className={sizes.length ? '' : 'doubt'}>{sizes.length ? `Only gauges that the terminals of ${inWords(limits.map(l => l.model))} are listed for.`
+      {coax ? <li>{coax}</li> : <>{limits.length > 0 && <li className={sizes.length ? '' : 'doubt'}>{sizes.length ? `Only gauges that the terminals of ${inWords(limits.map(l => l.model))} are listed for.`
         : `No gauge has a terminal listed for both housings: ${limits.map(takes).join('; ')}.`}</li>}
       {insulation.limits.length > 0 && <li id="bh-insulation" className={insulation.taken.length ? '' : 'doubt'}>{insulationText(insulation)}</li>}
-      {look.colour && <li>{colours}{wires > palette ? ` There are ${palette} colours, so some come twice.` : ''}</li>}
+      {look.colour && <li>{colours}{wires > palette ? ` There are ${palette} colours, so some come twice.` : ''}</li>}</>}
     </ul>
   </>
 }
@@ -146,6 +154,7 @@ export function BoardHarness({ boards, library, task, resolve, create, close }: 
   const [rules, setRules] = useState(true)
   const [length, setLength] = useState('')
   const [look, setLook] = useState(NO_LOOK)
+  const [twist, setTwist] = useState(true)
   const [name, setName] = useState('')
   const [busy, setBusy] = useState(false)
   const [proposals] = useState(latestOnly)
@@ -202,7 +211,8 @@ export function BoardHarness({ boards, library, task, resolve, create, close }: 
     housing: e.housing || undefined })), oneBoard) : null
   const defaultName = request ? `${request.devices[0]} ${a!.ref} to ${request.devices[1]} ${b!.ref}` : 'Harness'
   const models = ends.map(e => library.find(s => s.id === e.housing))
-  const offered = gaugesFor(models)
+  const offered = gaugesFor(models), coax = models.every(isRf) ? coaxWords(models) : undefined
+  const halves = a && b && !coax ? declaredPairs(pairs.map(([x, y]) => [a.pins.find(p => p.pin === x), b.pins.find(p => p.pin === y)])) : []
   const pinout = numbered ? models.find(m => m?.colors) : undefined
   const looks = looksOf(look, (a?.pins ?? []).map(p => {
     const to = wires[p.pin]?.to, q = b?.pins.find(x => x.pin === to)
@@ -212,9 +222,9 @@ export function BoardHarness({ boards, library, task, resolve, create, close }: 
   // what comes inside one finished cable has its gauge and colours already
   const bought = !!models[0]?.prebuilt && models[0] === models[1]
   const insulation = insulationFor(models, Object.values(looks))
-  const missing = pairs.length && request ? stillMissing(Number(length) > 0, bought ? [] : Object.values(looks),
-    ends.flatMap((e, i) => (e.housing ? [] : [`${request.devices[i]} ${plan!.boards[e.board].parts[e.part].ref}`])), insulation.asked && !look.od) : []
-  const unfit = unfitGauges(looks, offered.sizes)
+  const missing = pairs.length && request ? stillMissing(Number(length) > 0, bought || coax ? [] : Object.values(looks),
+    ends.flatMap((e, i) => (e.housing ? [] : [`${request.devices[i]} ${plan!.boards[e.board].parts[e.part].ref}`])), !coax && insulation.asked && !look.od).concat(coax?.missing ?? []) : []
+  const unfit = coax ? [] : unfitGauges(looks, offered.sizes)
   const otherModels = useMemo(() => (plan ? ends.map(e => library.filter(s => Number(s.pincount) === plan.parts[e.board][e.part]?.count)) : []), [plan, ends, library])
 
   const make = async () => {
@@ -223,12 +233,15 @@ export function BoardHarness({ boards, library, task, resolve, create, close }: 
     setBusy(true); setError('')
     try {
       const styles = (await Promise.all(ends.map(e => (e.housing ? resolve(e.housing) : undefined)))).filter(Boolean)
-      const spec = { name: name.trim() || undefined, length_mm: Number(length) > 0 ? Number(length) : undefined, pairs: pairsOf(pairs, looks, look.od),
+      const spec = { name: name.trim() || undefined, length_mm: Number(length) > 0 ? Number(length) : undefined, pairs: coax ? pairs : pairsOf(pairs, looks, look.od),
                      boards: request.boards, ends: request.ends }
       const made = await task<BoardHarnessMade>('kicad', { action: 'harness', spec, styles })
       if (!current()) return                                    // cancelled since
       if (!made.document) setError(made.issues.filter(i => i.level === 'error').map(issueText).join(' ') || 'The harness could not be made.')
-      else create(normalize(made.document), made.issues)
+      else {
+        const doc = normalize(made.document)
+        create(settled(doc, doc.wires.map(w => w.id), twist ? halves : []), made.issues)
+      }
     } catch (e) { if (current()) setError(String(e)) } finally { if (current()) setBusy(false) }
   }
 
@@ -282,7 +295,7 @@ export function BoardHarness({ boards, library, task, resolve, create, close }: 
           {a && b && <>
             <h4>Length and wire</h4>
             <WireFields length={length} setLength={setLength} measure="Measure the run between the boards: it is never taken from the board files."
-                        look={look} setLook={setLook} offered={offered} insulation={insulation} wires={pairs.length} colours={pinout ? `As in the pinout of ${pinout.model}.` : BY_NAME}>
+                        look={look} setLook={setLook} offered={offered} insulation={insulation} wires={pairs.length} colours={pinout ? `As in the pinout of ${pinout.model}.` : BY_NAME} coax={coax?.text}>
               <label className="field bh-name"><span>Name</span><input value={name} placeholder={defaultName} onChange={ev => setName(ev.target.value)} /></label>
             </WireFields>
             <h4>Wires</h4>
@@ -303,11 +316,12 @@ export function BoardHarness({ boards, library, task, resolve, create, close }: 
                     <option value="">no wire</option>
                     {b.pins.map(x => <option key={x.pin} value={x.pin} disabled={taken.has(x.pin) && x.pin !== w?.to}>{x.pin} · {netText(x)}</option>)}</select></td>
                   <td className={q ? `pin-${q.state}` : ''}>{netText(q)}</td>
-                  <WireCells on={`end 1 pin ${p.pin}`} look={looks[p.pin]} sizes={offered.sizes} set={(what, v) => setLook(l => withOwn(l, p.pin, what, v))} />
+                  <WireCells on={`end 1 pin ${p.pin}`} look={coax ? undefined : looks[p.pin]} sizes={offered.sizes} set={(what, v) => setLook(l => withOwn(l, p.pin, what, v))} />
                   <td className={odd ? 'doubt' : 'muted'}>{w?.to ? odd || w.basis : ''}</td>
                 </tr>
               })}</tbody>
             </table>
+            <TwistSwitch on={twist} pairs={halves.map(two => two.map(i => pairs[i][0]))} set={setTwist} />
             <NotProposed proposal={proposal} wires={wires} />
             {b.pins.some(x => !taken.has(x.pin)) && <p className="muted">Not wired on end 2: {b.pins.filter(x => !taken.has(x.pin)).map(x => `${x.pin} (${netText(x)})`).join(', ')}.</p>}
             <p className="muted">{numbered ? `Harness pin n mates board pin n: check the cavity numbers against the housing's drawing before crimping.`

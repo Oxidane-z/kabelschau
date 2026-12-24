@@ -574,7 +574,7 @@ Table (CSV): kind `engine`.
 
 Writes one of the tables a harness is made from as a CSV file. Refused with not-ready while the design may not be made: "issues" in the details of the refusal is what stands in the way and what each lacks, as in issues.list. For a draft too, report.get answers what is in the tables as data: cut_list, bom, ends, labels, test_table. It answers {name, type, text}. "rows" is how many lines the table has, without the heading.
 
-- `table` (`"bom"`, `"cut_list"`, `"cables"`, `"ends"`, `"labels"`, `"test_table"`, needed): which one: bom (bill of materials), cut_list (cut list), cables (list of cables to cut), ends (wire ends table), labels (label list), test_table (test table)
+- `table` (`"bom"`, `"cut_list"`, `"cables"`, `"twists"`, `"ends"`, `"labels"`, `"test_table"`, needed): which one: bom (bill of materials), cut_list (cut list), cables (list of cables to cut), twists (list of twisted wires), ends (wire ends table), labels (label list), test_table (test table)
 
 ### file.write-assembly-cut-list
 

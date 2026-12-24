@@ -17,8 +17,9 @@ const doc = normalize({
   kabelschau: 5, name: 'All', connectors: [{ id: 'J1', pincount: 4 }, { id: 'J2', pincount: 4 }, { id: 'J3', pincount: 2 }],
   topology: { nodes: [{ id: 'N1', pos: [0, 0] }], segments: [{ id: 'S1', between: ['J1', 'N1'] }, { id: 'S2', between: ['N1', 'J2'] }] },
   splices: [{ id: 'SP1', at: 'N1' }], loose_ends: [{ id: 'LE1', at: 'N1' }],
-  wires: [{ id: 'W1', from: 'J1.1', to: 'J2.1', cable: 'C1' }, { id: 'W2', from: 'J1.2', to: 'J2.2', mm2: 0.25 }, { id: 'W3', from: 'J1.3', to: 'LE1' }],
-  cables: [{ id: 'C1' }, { id: 'C9' }], finished_cables: [{ id: 'FC1', ends: ['N1', 'J1'] }, { id: 'FC2', ends: ['N1'] }],
+  wires: [{ id: 'W1', from: 'J1.1', to: 'J2.1', cable: 'C1' }, { id: 'W2', from: 'J1.2', to: 'J2.2', mm2: 0.25 }, { id: 'W3', from: 'J1.3', to: 'LE1' },
+    { id: 'W4', from: 'J1.4', to: 'J2.4', cable: 'C2', core: 's' }, { id: 'W5', from: 'J1.3', to: 'J2.3', cable: 'C2' }],
+  cables: [{ id: 'C1' }, { id: 'C2' }, { id: 'C9' }], finished_cables: [{ id: 'FC1', ends: ['N1', 'J1'] }, { id: 'FC2', ends: ['N1'] }],
   labels: [{ id: 'L1', text: 'a', where: 'S1' }, { id: 'L2', text: 'b', where: 'W1.to' }, { id: 'L3', text: 'c', where: 'S9' }], mates: [{ from: 'J3', to: 'J2' }],
 } as unknown as Partial<Doc>)
 const need = (kind: string, id: string, field: string): Need => ({ kind, id, field })
@@ -43,6 +44,7 @@ describe('what a problem needs', () => {
     ['a wire that says no size, asked in mm²', need('wire', 'W1', 'mm2'), { kind: 'wire', id: 'W1' }, 'wire W1 awg'],
     ['a run', need('segment', 'S1', 'length_mm'), { kind: 'segment', id: 'S1' }, 'segment S1 length_mm'],
     ['a cable, on a wire in it', need('cable', 'C1', 'shield'), { kind: 'wire', id: 'W1' }, 'cable C1 shield'],
+    ['a cable whose shield is a wire, on another wire of it', need('cable', 'C2', 'type'), { kind: 'wire', id: 'W5' }, 'cable C2 type'],
     ['a finished cable, on a connector of it', need('finished_cable', 'FC1', 'part'), { kind: 'connector', id: 'J1' }, 'finished_cable FC1 part'],
     ['a finished cable with bare leads only', need('finished_cable', 'FC2', 'part'), { kind: 'node', id: 'N1' }, 'finished_cable FC2 part'],
     ['a label on a run', need('label', 'L1', 'text'), { kind: 'segment', id: 'S1' }, 'label L1 text'],

@@ -5,6 +5,10 @@
 .rewire p { margin: 0 0 6px; }
 .rewire .note { color: var(--hot); }
 
+/* wires twisted together: the ones that are selected, among all of the group */
+.twist .wrap { margin-bottom: 8px; }
+.twist button[aria-current="true"] { border-color: var(--accent); background: var(--accent-soft); }
+
 /* the ends of a cable's shield, the pins of a mate and the names of a model's pins */
 .shield-end { border-left: 2px solid var(--line); padding-left: 8px; margin: 8px 0; }
 .shield-end .field span { width: 68px; }

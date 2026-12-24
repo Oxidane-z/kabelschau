@@ -71,7 +71,7 @@ export function Dock({ doc, report, setSel, engine, stale, run, dock, focus = nu
   const shown = (r: Report) => {
     switch (table) {
       case 'problems': return <Issues doc={doc} report={r} issues={issues} stale={stale} run={run} confirming={confirming} setConfirming={setConfirming} />
-      case 'cut-list': return <CutList report={r} setSel={setSel} pick={pick} picked={picked} />
+      case 'cut-list': return <CutList doc={doc} report={r} setSel={setSel} pick={pick} picked={picked} />
       case 'ends': return <>{ofFocus('Ends', 'tests', 'Their continuity tests')}<EndList doc={doc} report={r} focus={focus} setSel={setSel} pick={pick} picked={picked} /></>
       case 'labels': return <LabelList doc={doc} report={r} setSel={setSel} />
       case 'nets': return <NetList report={r} setSel={setSel} />

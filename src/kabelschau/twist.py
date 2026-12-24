@@ -87,8 +87,7 @@ def check(design) -> None:
 
 def rows(design) -> list:
     """One row for each group: ``[{twist, wires, pair, pitch_mm, cable, take_up_percent}]``, the last None where it is not known."""
-    cable = {w["id"]: str(w.get("cable") or "") for w in design.wires}
-    out = []
+    cable, out = {w["id"]: _cable(design, w) for w in design.wires}, []         # one named after a run is a loose wire
     for t in design.twists.values():
         more = take_up(design, t)
         out.append({"twist": t["id"], "wires": list(t["wires"]), "pair": t["pair"], "pitch_mm": t["pitch_mm"], "cable": cable[t["wires"][0]],

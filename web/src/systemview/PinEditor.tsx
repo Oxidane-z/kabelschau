@@ -1,6 +1,7 @@
 import { useRef } from 'react'
 import { type Doc, type PinData, type PinPlace, PIN_DRIVES, PIN_ROLES, TYPE_HINTS, pinData, readVolts, voltsText } from '../doc'
 import { TypedInput } from '../Field'
+import { Help } from '../Help'
 import type { Run } from '../session/run'
 import { type NetCheck, type SystemNode, CHECK_WORDS, checkNotes } from '../system'
 
@@ -62,7 +63,7 @@ export function PinEditor({ doc, node, name, check, run, half, setHalf }: {
     .map(([k, label, ask]) => <span key={k}>{ask} <TypedInput aria-label={label} value={d[k] == null ? '' : String(d[k])} style={{ width: 48 }} onCommit={t => level(k, t)} /> V</span>)
   const drives = levels(['voh', 'vol']), reads = levels(['vih', 'vil'])
   return <form className="sys-pin" aria-label={`Electrical data of ${name}`} onSubmit={e => e.preventDefault()}>
-    {board && <p className="muted">The board says: {board}{hint && !d.role ? `, which usually means ${hint}` : ''}. That is only a hint; what is declared here is checked.</p>}
+    {board && <div className="asks"><p className="muted">The board says: {board}{hint && !d.role ? `, which usually means ${hint}` : ''}.</p><Help about="what the board says">Only a hint. What is declared here is checked.</Help></div>}
     <label><span>Role</span> <select aria-label="Role" value={d.role ?? ''} onChange={e => set({ role: (e.target.value || null) as PinData['role'] | null })}>
       <option value="">not declared</option>{PIN_ROLES.map(r => <option key={r} value={r}>{r}</option>)}</select></label>
     <label><span>Volts</span> <TypedInput aria-label="Lowest volts" value={lo} style={{ width: 64 }} onCommit={t => setVolts([t, hi])} />

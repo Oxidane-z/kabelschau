@@ -19,7 +19,7 @@ const full = () => normalize({ kabelschau: 4, name: 'Full',
 let p: Page
 beforeAll(async () => { p = await openEditor([demoDoc(), full()], { flags: { 'kabelschau.parts': '0' }, size: [1440, 900] }); await p.checked() }, 60_000)
 const call = async (id: string, args: object) => { const r = await (window as any).kabelschau.execute(id, args); p.act(() => {}); return r }
-const pick = (kind: 'wire' | 'seg', id: string) => p.act(() => { const e = p.root.querySelector(`g.${kind}[data-${kind}="${id}"]`); fire(e, 'pointerdown'); fire(e, 'pointerup') })
+const pick = (kind: 'wire' | 'seg' | 'conn', id: string) => p.act(() => { const e = p.root.querySelector(`g.${kind}[data-${kind === 'conn' ? 'node' : kind}="${id}"]`); fire(e, 'pointerdown'); fire(e, 'pointerup') })
 const inspector = () => p.root.querySelector('.inspector') as FakeElement
 const group = (name: string) => inspector().querySelectorAll('.group').find(g => g.querySelector('.group-name').textContent === name)!
 const said = () => Object.fromEntries(inspector().querySelectorAll('.group summary').map(s => [s.querySelector('.group-name').textContent, s.querySelector('.said').textContent]))
@@ -32,7 +32,7 @@ const enter = (f: FakeElement, value: string) => { p.act(() => { f.focus(); Obje
 const close = () => p.act(() => { for (const g of inspector().querySelectorAll('.group')) (g as unknown as { open: boolean }).open = false })
 
 describe('as it opens', () => {
-  it.each([['wire', 'W1', 14], ['seg', 'S1', 16]] as const)('the panel of a %s of the demo is small', (kind, id, most) => {
+  it.each([['wire', 'W1', 14], ['seg', 'S1', 16], ['conn', 'J1', 30]] as const)('the panel of a %s of the demo is small', (kind, id, most) => {
     pick(kind, id)
     expect(inspector().querySelector('h3').textContent).toContain(id)
     expect(seen('input, select, button, summary, [role="button"]').length).toBeLessThanOrEqual(most)
@@ -42,6 +42,17 @@ describe('as it opens', () => {
     pick('wire', 'W1')
     expect(seen('.item .field').map(f => f.querySelector('span').textContent)).toEqual(['Signal', 'Colour', 'AWG', 'Cut length'])
     expect(inspector().querySelector('.item .value').textContent).toMatch(/^\d+(\.\d+)? mm$/)
+  })
+  it('a connector has its name, model and every pin in sight, and says in its groups what else it is joined to', () => {
+    pick('conn', 'J1')
+    expect(seen('.item .field').map(f => f.querySelector('span').textContent)).toEqual(['Label', 'Model'])
+    expect(seen('.pinrow').length).toBe(6)
+    expect(said()).toEqual({ 'About the model': 'Molex 503764-0601', 'Wire to another connector': 'J2, J4', 'Mated without a wire': 'none', 'Finished cable': 'none', Splices: 'none', Wires: '6' })
+  })
+  it('nothing selected shows what is given of the design, and no counts or gestures', () => {
+    p.key('Escape')
+    expect(seen('label').map(l => l.querySelector('span').textContent)).toEqual(['Part no.', 'Revision', 'Author', 'Each end', 'Plus'])
+    expect(words(seen('.muted'))).toBe(0)
   })
   it('the wires of a run are a list without fields, and lead to each', () => {
     pick('seg', 'S1')

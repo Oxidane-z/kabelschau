@@ -1,6 +1,7 @@
 import { fileURLToPath } from 'node:url'
 import { type Page, expect, test } from '@playwright/test'
 import { type Table, openTable } from './dock'
+import { openGroup } from './inspector'
 
 // Wire to another connector, in the inspector, when the two are wired already: A to B through a
 // two-core cable that carries a part number, cores, terminals, labels, a route and extra length,
@@ -42,6 +43,7 @@ for (const [file, atB] of [['rewire-forward.yaml', 'to'], ['rewire-reversed.yaml
     await select(page, 'A')
     const inspector = page.locator('aside.inspector')
     await expect(inspector.getByRole('heading', { name: 'Connector A' })).toBeVisible()
+    await openGroup(page, 'Wire to another connector')
     await inspector.locator('label.field', { hasText: /^To/ }).locator('select').selectOption('B')
     await inspector.locator('label.field', { hasText: /^Mapping/ }).locator('select').selectOption('reversed')
     const rewire = inspector.getByRole('button', { name: 'Rewire 1 to N' }), preview = page.getByRole('group', { name: 'Rewire A to B' })
@@ -60,6 +62,7 @@ for (const [file, atB] of [['rewire-forward.yaml', 'to'], ['rewire-reversed.yaml
     await expect(page.locator('g.conn[data-node]')).toHaveCount(3)
 
     await select(page, 'A')
+    await openGroup(page, 'Wire to another connector')
     await inspector.locator('label.field', { hasText: /^To/ }).locator('select').selectOption('B')
     await inspector.locator('label.field', { hasText: /^Mapping/ }).locator('select').selectOption('reversed')
     await rewire.click()

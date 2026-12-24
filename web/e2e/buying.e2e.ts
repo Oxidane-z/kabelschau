@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { type Page, expect, test } from '@playwright/test'
 import { openTable } from './dock'
+import { openGroup } from './inspector'
 
 // What is bought: a cable said to come finished, a part number given from the bill of materials, and a
 // one-pin connector made the soldered wire end it stands for. The rules are in web/tests/bought.test.ts
@@ -48,6 +49,7 @@ test.beforeEach(async ({ page }) => {
 
 test('a cable said to be bought finished is one row, and its length is held against its run', async ({ page }) => {
   await page.locator('g.conn[data-node="J1"] rect.conn-halo').click({ position: { x: 14, y: 3 } })
+  await openGroup(page, 'Finished cable')
   await inspector(page).getByLabel('As one with').selectOption('J2')
   await fill(page, 'Part no.', 'ARC6-08-12.0-LU-LU-3-1')
   await fill(page, 'Length (mm)', '305')

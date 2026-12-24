@@ -567,7 +567,7 @@ r["document"], r["issues"], r["summary"]      # a design, or None; what to know 
 | Wire | A wire with its designator, its colour and its gauge. Between each two places there is one run, for all the wires between them |
 | Cable | A cable with its type (comment), part number and manufacturer. One drawn at several places is one cable |
 | Splice | A splice at a branch point |
-| Shield, twist | Around all the wires of a cable, the cable's own. A shield around all the wires of a run of loose wires is the run's covering. Other wires twisted together keep `twist`, which nothing shows. Any other shield is listed and not kept |
+| Shield, twist | Around all the wires of a cable, the cable's own. A shield around all the wires of a run of loose wires is the run's covering. Other wires twisted together, loose or of one cable, are a twist (`T1`, format 5): a cable may so hold several pairs. A twist around wires that are not all in one cable, or that are in another twist, is listed and not kept, and so is any other shield |
 | No-connect | At the end of a wire, an open end (`loose_ends`) with no finish given. On a pin, listed: the pin is one with no wire |
 | Connections the project asks for | Listed where no wire makes them |
 | Title, revision, author, date, text | The design's name, `meta`, and its notes |
@@ -583,6 +583,8 @@ r["document"], r["issues"], r["summary"]      # a design, or None; what to know 
 - **Nothing is left out silently.** Records of an unknown kind are counted with their number and their text,
   and so are unknown fields of a wire, splice, no-connect, cable, shield or twist (`unknown-record`, `unknown-field`).
   Parameters that are not kept are named.
+- **No cable is taken for a coax.** Nothing known of these files, and nothing in Altium's documentation of the wiring diagram,
+  says which kind a cable is; a comment such as `RG316` is only its type. Choose **Coax** for it in the editor.
 - Any component is read as a connector: a fuse or a lamp placed on a diagram is one too. A name with a dot or a space is
   changed (`renamed`), and two things with one designator are kept apart (`duplicate-ref`). A drawing of more than one
   sheet is several files, each a design of its own.

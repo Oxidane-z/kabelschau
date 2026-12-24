@@ -237,11 +237,9 @@ class _Reader:
         return name
 
     def _next(self, letter: str) -> str:
-        n = 1
-        while "%s%d" % (letter, n) in self.taken:
-            n += 1
-        self.taken["%s%d" % (letter, n)] = "place"
-        return "%s%d" % (letter, n)
+        name = next(n for n in ("%s%d" % (letter, i) for i in range(1, len(self.taken) + 2)) if n not in self.taken)
+        self.taken[name] = "place"
+        return name
 
     # ---- connectors and their pins ---------------------------------------------------------------
     def _parts(self) -> None:
@@ -256,8 +254,7 @@ class _Reader:
             if count > 1 and ref and c and part not in c["drawn"]:      # another part of one symbol drawn in parts
                 c["drawn"].add(part)
             else:
-                c = {"said": ref, "params": params, "rest": rest, "record": r, "drawn": {part}, "count": count, "pins": {},
-                     "shape": []}
+                c = {"said": ref, "params": params, "rest": rest, "record": r, "drawn": {part}, "count": count, "pins": {}, "shape": []}
                 c["id"] = self._id(ref, "X", "connector")
                 of[key] = c
                 self.connectors.append(c)
@@ -570,13 +567,11 @@ class _Reader:
 
     # ---- shields, twists, and what the project asks for --------------------------------------------
     def _around(self) -> None:
-        """A shield or twist around all of a cable is the cable's; a shield around all of a run of loose
-        wires covers the run. Any other is said, as nothing in a design is just that."""
-        self.twists = 0
+        """A shield or twist around all of a cable is the cable's, and a shield around all of a run of loose wires
+        covers the run. Wires of a twist name it. Any other is said, as nothing in a design is just that."""
         for kind, say, key in (("117", "CONNECTEDSHIELDUNIQUEID", "shield"), ("118", "CONNECTEDTWISTUNIQUEID", "twisted")):
             for r in self._all(kind):
-                before = len(self.unsure)
-                found = self._members(r, say, "a %s" % _GROUPS[kind])
+                before, found = len(self.unsure), self._members(r, say, "a %s" % _GROUPS[kind])
                 inside = sorted((self.wire_of[u] for u in found if u in self.wire_of), key=lambda w: _natural(w["id"]))
                 names = ", ".join(w["id"] for w in inside) or "no wire"
                 if len(self.unsure) > before:
@@ -589,17 +584,25 @@ class _Reader:
                 whole = len(runs) == 1 and ids == {w for w, run in self.run_of.items() if run in runs}
                 if cable:
                     cable["fields"][key] = True
-                elif kind == "118" and ids:
-                    self.twists += 1
-                    for w in inside:
-                        w["twist"] = "T%d" % self.twists
-                    self.note("twist", "Wires twisted together are recorded as such (twist), but the editor and the drawing do "
-                              "not show it.", names)
+                elif kind == "118":
+                    self._twist(inside, names)
                 elif kind == "117" and whole and not any(w.get("cable") for w in inside):
                     next(s for s in self.runs.values() if s["id"] in runs)["covering"] = "shield"
                 else:
                     self.note(_GROUPS[kind], "A shield around some of the wires of a cable or a run is not kept: say it on a cable of "
                               "those wires.", names)
+
+    def _twist(self, inside: list, names: str) -> None:
+        had = {w.get("twist") for w in inside}
+        if len(had) == 1 and None not in had and len(inside) == sum(w.get("twist") in had for w in self.wires):
+            return                              # drawn a second time along the same wires
+        why = ("fewer than two wires" if len(inside) < 2 else "wires that are not all in one cable" if
+               len({w.get("cable") for w in inside}) > 1 else "wires that are in another twist already" if had != {None} else "")
+        if why:
+            return self.note("twist", "A twist is not kept, as it is around %s." % why, names)
+        name = self._next("T")
+        for w in inside:
+            w["twist"] = name
 
     def _asked(self) -> None:
         """The connections the project's system design asks for, that no wire makes."""
@@ -683,10 +686,7 @@ class _Reader:
             boxes.append((out, box, [x, y]))
         done: list = []
         for out, box, pos in sorted(boxes, key=lambda b: (b[1][1], b[1][0])):
-            while True:
-                hit = next((d for d in done if box[0] < d[2] and d[0] < box[2] and box[1] < d[3] and d[1] < box[3]), None)
-                if hit is None:
-                    break
+            while hit := next((d for d in done if box[0] < d[2] and d[0] < box[2] and box[1] < d[3] and d[1] < box[3]), None):
                 dx, dy = hit[2] - box[0], hit[3] - box[1]
                 dx, dy = (dx, 0) if dx < dy else (0, dy)
                 box[:] = [box[0] + dx, box[1] + dy, box[2] + dx, box[3] + dy]

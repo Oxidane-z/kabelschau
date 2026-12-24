@@ -24,6 +24,8 @@ test('a row that cannot be ordered leads to its part number, and is off the coun
   await expect(dialog(page)).toHaveCount(0)
   const field = page.getByRole('form', { name: /^Part number of / }).getByLabel('Part number')
   await expect(field).toBeFocused()
+  const seen = () => field.evaluate(e => { const r = e.getBoundingClientRect(); return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === e })
+  await expect.poll(seen, { message: 'the head of the table does not cover it' }).toBe(true)
   await field.fill('PN-1')
   await field.press('Enter')
   await expect(page.locator('.engine')).toHaveText('Checked', ENGINE)

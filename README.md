@@ -406,7 +406,8 @@ npm run e2e       # browser checks of the built editor (Playwright)
 `npm run e2e` needs a browser once: `npx playwright install chromium`, or set `PW_CHANNEL=chrome`
 to use an installed Chrome. Each test runs in a browser context of its own.
 
-See the [development plan](https://github.com/Oxidane-z/kabelschau/blob/main/docs/development-plan.md) for what is open and in which order.
+See the [development plan](https://github.com/Oxidane-z/kabelschau/blob/main/docs/development-plan.md) for what is open and in which order,
+and [publishing](https://github.com/Oxidane-z/kabelschau/blob/main/docs/publishing.md) for how the editor gets onto its site, and an earlier build back.
 CI tests Python 3.9 and 3.13, compares the WireViz and KiCad readers with those programs, and tests and
 builds the editor. When it has passed on `main`, the Pages workflow publishes the editor, if the
 repository has Pages enabled with GitHub Actions as its source; it can also be started by hand, and then

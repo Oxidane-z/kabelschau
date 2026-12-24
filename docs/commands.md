@@ -93,6 +93,9 @@ puts the file where it belongs. What is in a file is data. Nothing in it is run 
 | [`connector.rotate`](#connectorrotate) | Rotate | edit |
 | [`connector.connect`](#connectorconnect) | Wire to another connector | edit |
 | [`connector.delete`](#connectordelete) | Delete connector | edit |
+| [`connector.replacement`](#connectorreplacement) | What another model would do | read |
+| [`connector.replacement-check`](#connectorreplacement-check) | What the checks make of another model | engine |
+| [`connector.replace`](#connectorreplace) | Replace with another model | edit |
 | [`design.rename`](#designrename) | Rename the design | edit |
 | [`design.set`](#designset) | Change the title block | edit |
 | [`design.allowance`](#designallowance) | Change the cut allowance | edit |
@@ -515,7 +518,7 @@ Adds a connector: of a model of the design (style), or a plain one (pins). A mod
 
 Change a connector: kind `edit`.
 
-Changes what is given of one connector and leaves the rest. With another model, each wire stays on the cavity it is in, whatever the model calls it.
+Changes what is given of one connector and leaves the rest. Another model is taken here only where every pin stays at its number and nothing is lost: each wire is then in the cavity it was in, whatever the model calls it. Otherwise it is refused with needs-replace: connector.replace does it, with a map of the pins.
 
 - `id` (text, needed): the connector, as J1
 - `label` (text or null): what it is, as Power board J3; null for none
@@ -551,6 +554,46 @@ Delete connector: kind `edit`, takes something away.
 Deletes a connector, with its wires, runs, labels, mates and loads. The answer lists all that went, by section, in value.gone.
 
 - `id` (text, needed): the connector, as J1
+
+### connector.replacement
+
+What another model would do: kind `read`.
+
+Says what connector.replace would do with another model in place of the one a connector has, and changes nothing. value.rows is each pin with something on it: its wires, the new pin it goes to (to), and how that was found: by the same name (name), else the same number (number), as given (given), or none, where a person has to say. to is null for a pin that is left open, and is not there while it is not settled. value.unsettled names those pins, value.map is the map of the others, to be completed and given to connector.replace. value.lost is what would be taken away, or joined, and wants accept_loss there; value.wrong is what cannot be. What the connector plugs into stays at the number of its pin.
+
+- `id` (text, needed): the connector, as J1
+- `style` (text or null): the new model, by its id in the design; null for a plain connector with as many pins as it has now
+- `catalogue` (text): instead: a model of the catalogue, by its part number (503764-0401) or its id
+- `model` (object): instead: a whole model, as another design or a library file has it under styles
+  - `id` (text, needed): its id, which no other model of the design may have
+- `pins` (object; each value: text or null): where what is on each pin goes, by the pin of the old model: {"1": "1", "2": "3", "4": null}. The value is a pin of the new model, or null to leave the ends of its wires open. The shield of a coax that is on the shell of the old connector is named "shell". A pin that is not named goes by the rules
+
+### connector.replacement-check
+
+What the checks make of another model: kind `engine`.
+
+Has the design checked as connector.replace would leave it, and changes nothing. value.pins says for each pin of the old model that is settled which crimp terminal of the new one its wire takes ("" while there is none), and in says what the checks find there: that none fits, or what is not known. value.says is what they find of the connector itself, as whether it is known to mate its board.
+
+- `id` (text, needed): the connector, as J1
+- `style` (text or null): the new model, by its id in the design; null for a plain connector with as many pins as it has now
+- `catalogue` (text): instead: a model of the catalogue, by its part number (503764-0401) or its id
+- `model` (object): instead: a whole model, as another design or a library file has it under styles
+  - `id` (text, needed): its id, which no other model of the design may have
+- `pins` (object; each value: text or null): where what is on each pin goes, by the pin of the old model: {"1": "1", "2": "3", "4": null}. The value is a pin of the new model, or null to leave the ends of its wires open. The shield of a coax that is on the shell of the old connector is named "shell". A pin that is not named goes by the rules
+
+### connector.replace
+
+Replace with another model: kind `edit`.
+
+Puts another model in place of the one a connector has, as one step. The connector keeps its id, label and place, and every wire its id, label, size and way. A model of the catalogue, or one given whole, is taken into the design in the same step. Look at it first with connector.replacement. It is refused with unsettled-pins while a pin with something on it has no place, and details.pins names them. What is taken away or joined is refused with would-lose until accept_loss is true: the ends of wires left open (value.loose_ends), two pins that go to one, terminals named by hand for the old model, and what the connector meets of a board at a pin it no longer has. Other connectors of the old model keep it.
+
+- `id` (text, needed): the connector, as J1
+- `style` (text or null): the new model, by its id in the design; null for a plain connector with as many pins as it has now
+- `catalogue` (text): instead: a model of the catalogue, by its part number (503764-0401) or its id
+- `model` (object): instead: a whole model, as another design or a library file has it under styles
+  - `id` (text, needed): its id, which no other model of the design may have
+- `pins` (object; each value: text or null): where what is on each pin goes, by the pin of the old model: {"1": "1", "2": "3", "4": null}. The value is a pin of the new model, or null to leave the ends of its wires open. The shield of a coax that is on the shell of the old connector is named "shell". All pins with something on them have to be named; if pins is not given at all, they go by the rules, as value.map of connector.replacement has them
+- `accept_loss` (true or false): true to go ahead although something is lost or in doubt. Without it such a call is refused with would-lose, and says what
 
 ## Design
 
@@ -1624,9 +1667,11 @@ Selects connectors and nodes together, to be moved, lined up, copied or deleted,
 
 Open a dialog: kind `view`.
 
-Opens a dialog for the person, in place of the one that is open, or closes it. "search" is the search in the design; a program finds things with find. "connections" is Harnesses from a list; a program has connections.read. A person reviews and releases in "releases".
+Opens a dialog for the person, in place of the one that is open, or closes it. "search" is the search in the design; a program finds things with find. "connections" is Harnesses from a list; a program has connections.read. A person reviews and releases in "releases". "replace-connector" gives a connector another model; a program does that with connector.replace.
 
-- `dialog` (`"help"`, `"search"`, `"library"`, `"releases"`, `"package"`, `"pin-table"`, `"connections"`, `"soldered-ends"`, `"route-fixes"`, `"none"`, needed): which; none to close
+- `dialog` (`"help"`, `"search"`, `"library"`, `"releases"`, `"package"`, `"pin-table"`, `"connections"`, `"soldered-ends"`, `"route-fixes"`, `"replace-connector"`, `"none"`, needed): which; none to close
+- `connector` (text): for replace-connector: which one, as J1. If not given, the one that is selected
+- `style` (text or null): for replace-connector: the model to start with, by its id in the design; null for a plain connector. If not given, the person chooses it
 
 ### view.find-part
 

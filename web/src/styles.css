@@ -25,6 +25,7 @@
 @import './styles/system.css';            /* the System view */
 @import './styles/dock-issues.css';       /* the way and the rule of a finding */
 @import './styles/dialogs-releases.css';  /* review and release */
+@import './styles/dialogs-replace.css';   /* another model for a connector */
 @import './styles/dock-calculations.css'; /* Calculations and Build */
 @import './styles/canvas-twists.css';      /* coaxial cables, and wires twisted together */
 @import './styles/canvas-keyboard.css';   /* the canvas while it has the keyboard */

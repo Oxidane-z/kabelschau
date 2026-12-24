@@ -104,7 +104,7 @@ function PinPlace({ pin, at, set }: { pin: string; at?: [number, number]; set: (
 /** The connector library: models with a picture and the position of every pin on it. */
 export function Library({ doc, run, onClose, say, mine, setMine }: {
   doc: Doc; run: Run; onClose: () => void; say: (m: string) => void
-  mine: Style[]; setMine: (list: Style[]) => void
+  mine: Style[]; setMine: (list: Style[]) => boolean
 }) {
   const [id, setId] = useState<string | null>(doc.styles[0]?.id ?? null)
   const [pin, setPin] = useState('1')                 // the pin the next click on the picture places
@@ -155,8 +155,7 @@ export function Library({ doc, run, onClose, say, mine, setMine }: {
   const keep = () => {
     if (!style) return
     const had = mine.some(s => s.id === style.id)
-    setMine([...mine.filter(s => s.id !== style.id), style])
-    say(had
+    if (setMine([...mine.filter(s => s.id !== style.id), style])) say(had
       ? `${style.model || style.id} is updated in your library.`
       : `${style.model || style.id} is in your library, for any design in this browser.`)
   }
@@ -172,8 +171,7 @@ export function Library({ doc, run, onClose, say, mine, setMine }: {
         + `${clash.slice(0, 8).map(g => `• ${g.model || g.id}`).join('\n')}${clash.length > 8 ? '\n…' : ''}\n\nReplace ${clash.length > 1 ? 'them' : 'it'}? Cancel keeps yours and adds only the rest.`)
       const add = skip ? got.filter(g => !clash.includes(g)) : got
       if (!add.length) return say('Nothing added: your library was left as it is.')
-      setMine([...mine.filter(s => !add.some(g => g.id === s.id)), ...add])
-      say(`Added ${add.length} model${add.length > 1 ? 's' : ''} to your library${skip ? `, kept ${clash.length} of yours` : ''}.`)
+      if (setMine([...mine.filter(s => !add.some(g => g.id === s.id)), ...add])) say(`Added ${add.length} model${add.length > 1 ? 's' : ''} to your library${skip ? `, kept ${clash.length} of yours` : ''}.`)
     } catch { say(`Could not read ${f.name}.`) }
   }
 

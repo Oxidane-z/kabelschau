@@ -7,6 +7,8 @@ import { runInNewContext } from 'node:vm'
 import { describe, expect, it } from 'vitest'
 import indexHtml from '../index.html?raw'
 import { workerSource } from '../offline.ts'
+import { keeper } from '../src/persist'
+import { commitDoc } from '../src/project'
 
 const SITE = 'https://editor.test/kabelschau/'
 const MINUTE = 60
@@ -34,6 +36,10 @@ class Browser {
   active: Worker | null = null
   waiting: Worker | null = null
   pages: Page[] = []
+  /** the files the server was asked for, in order */
+  asked: string[] = []
+  /** what the editor keeps of the harnesses (localStorage), which every build put up at this address shares */
+  storage = new Map<string, string>()
 
   deploy(n: number) { this.site = build(n) }
 
@@ -46,6 +52,7 @@ class Browser {
     if (body === undefined) {
       if (!this.online) throw new TypeError('Failed to fetch')
       const path = url.slice(SITE.length) || 'index.html'
+      this.asked.push(path)
       body = this.stale[path] ?? this.site[path]
       if (body === undefined) return new Response('not found', { status: 404 })
       this.kept.set(url, { body, at: this.now })
@@ -220,6 +227,74 @@ describe('the offline cache, over several builds', () => {
     browser.online = false
     browser.now += 60 * MINUTE
     expect((await browser.open()).shows).toBe('editor 2')
+  })
+})
+
+/** What a page of any build does with the harness it finds: takes it up, and writes one more word into its name. */
+function work(browser: Browser, word: string): string[] {
+  const all = browser.storage
+  const box = { get length() { return all.size }, key: (i: number) => [...all.keys()][i] ?? null, getItem: (k: string) => all.get(k) ?? null,
+    setItem: (k: string, v: string) => { all.set(k, v) }, removeItem: (k: string) => { all.delete(k) } }
+  const k = keeper(box, null), p = k.settle(k.start), h = p.hists[p.current]
+  k.settle(commitDoc(p, { ...h.doc, name: `${h.doc.name} ${word}`.trim() }), true)
+  const now = keeper(box, null)
+  expect(now.trouble()).toEqual({ failed: [], damaged: [], notes: [] })
+  return now.start.order.map(id => now.start.hists[id].doc.name)
+}
+
+describe('a browser that has one build and meets another', () => {
+  /** Uses the editor as it comes: opens it, works, closes it. Answers what it showed, and what it fetched. */
+  async function use(browser: Browser, word: string) {
+    const from = browser.asked.length, page = await browser.open()
+    const worker = await page.load(`assets/worker-${page.shows.split(' ')[1]}.js`)
+    const names = work(browser, word)
+    await browser.close(page)
+    return { shows: page.shows, worker, names, fetched: browser.asked.slice(from).filter(f => f !== 'index.html') }
+  }
+  /** What is kept of the editor for the time without a network: one build, whole, and nothing of another. */
+  const has = (browser: Browser, n: number) => {
+    const { 'sw.js': _, ...files } = build(n)
+    expect([...browser.stores.values()].map(s => Object.fromEntries([...s].map(([url, body]) => [url.slice(SITE.length), body])))).toEqual([files])
+  }
+
+  // going back is publishing the older build again: its files, its worker and the name of its cache are as they were
+  for (const [way, before, after] of [['a newer', 1, 2], ['an older', 2, 1]] as const) {
+    it(`takes ${way} one once and whole, and keeps its harnesses`, async () => {
+      const browser = new Browser()
+      browser.deploy(1)
+      await use(browser, 'Loom')
+      if (before === 2) { browser.now += 60 * MINUTE; browser.deploy(2); await use(browser, 'two') }
+      const was = before === 2 ? 'Loom two' : 'Loom'
+      has(browser, before)
+      browser.now += 60 * MINUTE
+      browser.online = false
+      browser.deploy(after)                                                            // published while this browser is away
+      expect(await use(browser, 'away')).toEqual({ shows: `editor ${before}`, worker: `engine ${before}`, names: [`Untitled harness ${was} away`], fetched: [] })
+      browser.online = true
+      const met = await use(browser, 'met')
+      expect(met).toMatchObject({ shows: `editor ${after}`, worker: `engine ${after}`, names: [`Untitled harness ${was} away met`] })
+      expect(met.fetched.sort()).toEqual([`assets/index-${after}.js`, `assets/worker-${after}.js`, 'pyodide/1/python.wasm'])       // each file once
+      has(browser, after)
+      browser.now += 60 * MINUTE
+      expect(await use(browser, 'again')).toMatchObject({ shows: `editor ${after}`, fetched: [] })             // and not once more
+      browser.online = false
+      expect(await use(browser, 'offline')).toEqual({ shows: `editor ${after}`, worker: `engine ${after}`, names: [`Untitled harness ${was} away met again offline`], fetched: [] })
+    })
+  }
+
+  it('goes back also while a tab of the newer build is open, which keeps its files until it is closed', async () => {
+    const { browser, first } = await visited()
+    browser.now += 60 * MINUTE
+    browser.deploy(2)
+    const second = await browser.open()                                                // its worker waits for the first tab
+    browser.now += 60 * MINUTE
+    browser.deploy(1)
+    expect((await browser.open()).shows).toBe('editor 1')
+    expect(await second.load('assets/worker-2.js')).toBe('engine 2')
+    for (const page of [first, second, ...browser.pages]) await browser.close(page)
+    has(browser, 1)
+    browser.online = false
+    expect((await browser.open()).shows).toBe('editor 1')
   })
 })
 

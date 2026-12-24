@@ -288,6 +288,7 @@ const REFUSED = {
   'finished': 'This comes on a finished cable',
   'has-errors': 'There are errors to correct first',
   'has-model': 'The connector model decides this',
+  'in-design': 'The design has another model of this name',
   'in-use': 'This is still in use',
   'is-coax': 'A coax cannot have this',
   'is-core': 'This belongs to the cable, not the wire',
@@ -296,6 +297,7 @@ const REFUSED = {
   'loose': 'This is a loose end already',
   'needs-person': 'Only a person can sign this',
   'needs-route': 'Which wires these are has to be worked out first',
+  'needs-replace': 'Say first where the pins go',
   'no-coax': 'The cable is no coax',
   'no-engine': 'The checks are not running',
   'no-field': 'There is no field for this in the inspector',
@@ -337,6 +339,7 @@ const REFUSED = {
   'unknown-command': 'There is no such command',
   'unknown-mapping': 'The pins cannot be joined in this way',
   'which-one': 'There are several like that',
+  'unsettled-pins': 'Some pins have no place yet',
   'would-lose': 'Something would be lost by this',
 } as const
 

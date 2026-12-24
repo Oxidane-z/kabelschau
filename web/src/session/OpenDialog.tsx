@@ -9,6 +9,7 @@ import { ImportReport, WirevizCopy } from '../ImportReport'
 import { Library } from '../Library'
 import { MakePackage, PackageCheck } from '../PackageDialog'
 import { draftWords } from '../release'
+import { ReplaceConnector } from '../ReplaceConnector'
 import { Review } from '../Review'
 import { ReviewRelease } from '../ReviewRelease'
 import type { RouteFix } from '../routeFixes'
@@ -75,6 +76,7 @@ function opened({ state: { dialog, open, close: shut }, busy, say, run, store, e
     case 'add-board': return <AddBoard {...asks} boards={dialog.boards} library={library.housings} added={added} />
     case 'pin-table': return <ImportPinTable {...asks} connector={dialog.connector} />
     case 'connections': return <ConnectionList doc={doc} run={run} say={say} close={close} />
+    case 'replace-connector': return <ReplaceConnector {...asks} connector={dialog.connector} style={dialog.style} mine={library.mine} />
     case 'update-boards': return <UpdateFromBoards {...asks} boards={dialog.boards} library={library.housings} />
     case 'plan-boards': return <BoardHarness {...asks} boards={dialog.boards} library={library.housings} created={opening.opened} />
     case 'wireviz-copy': return <WirevizCopy key={dialog.copy.text ?? 'mixed'} result={dialog.copy} name={doc.name} close={close} choose={gauges => void saving.wireviz(gauges)}

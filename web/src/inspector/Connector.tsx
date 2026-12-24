@@ -17,12 +17,14 @@ export function ConnectorPanel({ doc, sel, report, run, setSel }: Shown) {
   if (!k) return <aside className="inspector" />
   const wires = doc.wires.filter(w => pinConnector(w.from) === k.id || pinConnector(w.to) === k.id)
   const model = doc.styles.find(x => x.id === k.style)
+  // where a pin would lose its place it is not put on at once: the dialog shows what goes where
+  const setModel = (style: string | null) => { if (!run('connector.set', { id: k.id, style }, { quiet: true }).ok) void run('view.dialog', { dialog: 'replace-connector', connector: k.id, style }) }
   return (
     <aside className="inspector">
       <h3>Connector {k.id}</h3>
       <Field label="Label" sets={sets('connector', k.id, 'label')} value={k.label} placeholder="e.g. Power board J3" onCommit={label => run('connector.set', { id: k.id, label })} />
       <label className="field"><span>Model</span>
-        <select data-sets={sets('connector', k.id, 'style')} value={k.style ?? ''} onChange={e => run('connector.set', { id: k.id, style: e.target.value || null })}>
+        <select data-sets={sets('connector', k.id, 'style')} value={k.style ?? ''} onChange={e => setModel(e.target.value || null)}>
           <option value="">Plain (no picture)</option>
           {doc.styles.map(s => <option key={s.id} value={s.id}>{s.model || s.id}</option>)}
         </select></label>
@@ -35,6 +37,7 @@ export function ConnectorPanel({ doc, sel, report, run, setSel }: Shown) {
           {model.prebuilt ? <><br /><span className="note">Bought as a finished cable assembly: its wiring is fixed: choose which of the maker's wirings it has under “Wire to another connector”.</span></> : null}
         </p>
       )}
+      <div className="row"><button onClick={() => run('view.dialog', { dialog: 'replace-connector', connector: k.id })}>Replace with another model…</button></div>
       <MadeFor model={model} />
       {!!model?.note && <details className="more"><summary>Model notes</summary><p className="muted">{String(model.note)}</p></details>}
       <BoardMate doc={doc} id={k.id} />

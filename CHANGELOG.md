@@ -7,11 +7,22 @@ What changed for someone who uses the editor or the Python package. The number a
 ### Read this first if you used 0.2.0
 
 - Designs saved by 0.2.0, and harnesses it kept in the browser, open as before and give the same cut list and bill of
-  materials. 0.3.0 does not write a newer format unless a design uses something new: boards need format 3, shield ends,
-  pin names or mates format 4, and cables bought finished, coaxial cables and twisted wires format 5.
+  materials, but for what the next two lines say. 0.3.0 does not write a newer format unless a design uses something new:
+  boards need format 3, shield ends, pin names or mates format 4, and cables bought finished, coaxial cables and twisted
+  wires format 5.
+- **What a design of 0.2.0 counts otherwise now.** A cable bought finished is one item, not one for each end, and its
+  wires, shields and joints are no longer bought again. Cables of one type that differ in cores, gauge or shield are
+  separate lines. With one part number for both that is an error. The totals of wire to cut leave out the cores of cables. A
+  wire sent `via` a run goes along it once, so it can come out shorter, or longer by another way. A wire that comes out
+  0 mm long, such as a jumper without an extra length, is an error, and the test table also lists the nets that must be
+  apart.
+- **What is written by hand is read as it is written.** In a file written by hand, 0.2.0 took a part number `0012345`, a
+  revision `1.10`, a signal `ON` or a length `0100` for another number, or for yes. If its editor saved such a file since,
+  check the part numbers in it: the zeros are gone.
 - **Do not open a file of format 3, 4 or 5 in 0.2.0.** It does not refuse it: its editor opens the file without the
   sections it does not know and saves it without them, its command line only warns, and its cut list has the wires of a
-  cable you buy finished. The editor published last before this version reads formats 3 and 4 and refuses 5.
+  cable you buy finished. Editors published between the two versions read formats 3 and 4, since 23 December 2026 also 5,
+  and refuse a number they do not know.
 - **A review saved before has to be made again**, because the checks have changed. A single finding you confirmed stays
   confirmed as long as what it is about has not changed. (0.2.0 had neither; the editor published since then has.)
 - **A design that may not be made yet gives no cut list or other manufacturing table**, in the editor and on the
@@ -108,6 +119,11 @@ What changed for someone who uses the editor or the Python package. The number a
   The tests of a harness check the shield from shell to shell, and against the centre conductor. [#23]
 - **Twisted wires.** Twist wires together in the inspector or the canvas menu, several pairs in one cable too, and say how
   long one turn is. With that and the insulation diameters the wires are cut longer by what the turns take up. [#23]
+- **Replace a connector with another model.** In the inspector and in the menu of a connector: it shows for each pin where
+  its wire goes, by the same name or else the same number, which terminal it takes there, and what would be lost. A wire
+  whose pin is gone waits for you to give it another or to leave its end open. Ids, labels and lengths stay.
+- **Choosing another model in the inspector no longer leaves wires on pins that are not there.** Where a pin has no
+  certain place in the new model, it opens the dialog that asks where to.
 - **Pairs are checked**: twisted wires that take different ways, a pair whose wires are cut to different lengths, and a
   pair that is not twisted together wait for you to correct or confirm them. [#23]
 - **A differential pair of loose wires is two twisted wires now**, and no cable in the bill of materials any more. Two
@@ -167,6 +183,8 @@ What changed for someone who uses the editor or the Python package. The number a
 - Two tabs no longer overwrite each other's harnesses, a harness that could not be saved is reported with a download,
   text being typed is not lost, and what a malformed file has is kept and listed. [#12]
 - A late reply of the engine changes only the harness it was asked for. [#8]
+- A harness that a newer editor kept in the browser, or put in a package, in a format this one does not know was opened
+  without a word and saved with a lower format number. It is left as it is now, and named.
 - Two connectors of a sheet used twice in KiCad are told apart. [#9]
 - A wire routed `via` a segment was measured over it twice. Wire bought equals wire cut. A cable that a wire names but
   that does not exist is an error. Seals are counted where no terminal is given. [#11]
@@ -182,8 +200,15 @@ What changed for someone who uses the editor or the Python package. The number a
   past column Z have names of their own. [#10]
 - Of two versions of the editor published within minutes, the browser could keep a mix that stayed blank without a
   network.
+- A design that keeps a list of connections, as 0.4 is to write it, is opened and saved with that list as it is, and no longer
+  taken for a WireViz file.
 - A connector on the canvas is only the connector: the white or black box round its picture is gone, in the light and the
   dark look, and its lines stay clear when it is drawn small.
+- **A part number, terminal or number of pins changed by hand on a model of the catalogue stays when the design is
+  opened again.** It went back to the catalogue's, and nothing said so. Only the picture is brought up to date now.
+- When the browser has no room left, changing between light and dark no longer empties the page. A connector model that
+  could not be kept in your library is said not to be, and Reload the page says why it does not reload.
+- A release that the checking engine stops in the middle of ends with a word, and no longer holds the page without end.
 
 ### For programs and AI
 
@@ -207,8 +232,9 @@ What changed for someone who uses the editor or the Python package. The number a
 ### For Python programs
 
 - `Design.report()` also carries the wire ends, labels, system, electrical verdicts, calculations and whether the design
-  may be made, and how far each run is built. `kabelschau.wireviz`, `kabelschau.kicad`, `kabelschau.altium_wiring`,
-  `kabelschau.pintable`, `kabelschau.soldered`, `kabelschau.changes` and `kabelschau.revision` take and return plain data.
+  may be made, and how far each run is built. A wire without a gauge has `awg: None` in it, no longer an empty text.
+  `kabelschau.wireviz`, `kabelschau.kicad`, `kabelschau.altium_wiring`, `kabelschau.pintable`, `kabelschau.soldered`,
+  `kabelschau.changes` and `kabelschau.revision` take and return plain data.
 - `report.schema.json` in the package describes the report, and a test holds the two together. `kabelschau.bridge` has all
   that the editor asks of the engine, as data in and data out. [#19]
 - Each problem in the report says whether it keeps the design from being made (`blocks`) and, where something is missing,

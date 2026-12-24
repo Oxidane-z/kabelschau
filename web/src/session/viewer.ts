@@ -1,5 +1,5 @@
 import type { Viewer } from '../commands/types'
-import { type Openable, PANELS, type Screen } from '../commands/view'
+import { type DialogOn, type Openable, PANELS, type Screen } from '../commands/view'
 import type { Doc } from '../model/types'
 import { type At, closes } from './keys'
 import { locate } from './locate'
@@ -15,7 +15,7 @@ interface Uses {
   tool: Screen['tool']; setTool: (t: Screen['tool']) => void
   look: Screen['look']; setLook: (l: Screen['look']) => void
   trueLength: boolean; setTrueLength: (on: boolean) => void; canScale: boolean
-  dialog: string; closeDialog: () => void; /** opens one, or says why it cannot be */ openDialog: (which: Openable) => string | void
+  dialog: string; closeDialog: () => void; /** opens one, or says why it cannot be */ openDialog: (which: Openable, on: DialogOn) => string | void
   closeMenu: () => void
   /** the zoom keys of the System view, while it is open */ system: { current: ((key: string) => boolean) | null }
 }
@@ -49,7 +49,7 @@ export function viewerOf({ doc, at, reveal, selection, panels, canvas, system, .
       if (view === 'system') { page.setTrueLength(false); selection.select(null) }
       page.setOpen(view)
     },
-    dialog: which => (which === 'none' ? page.closeDialog() : page.openDialog(which)),
+    dialog: (which, on = {}) => (which === 'none' ? page.closeDialog() : page.openDialog(which, on)),
     back: () => {
       const top = closes(at)
       if (top === 'dialog') page.closeDialog()

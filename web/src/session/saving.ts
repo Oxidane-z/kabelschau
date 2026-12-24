@@ -30,7 +30,7 @@ export function saving({ store, engine, notices: { say, attempt }, releases, rel
   /** That report, or null once it was said why there is none. */
   const checked = (what: string): Report | null => { const why = unchecked(what); return why ? (say(why), null) : engine.report }
   const started = (what: string): boolean => {
-    if (engine.state !== 'ready') say(engine.state === 'failed' ? `${what} needs the checking engine, which could not start.` : 'The engine is still starting; try again in a moment.')
+    if (engine.state !== 'ready') say(engine.state === 'failed' ? `${what} needs the checking engine, which ${engine.stopped ? 'has stopped' : 'could not start'}.` : 'The engine is still starting; try again in a moment.')
     return engine.state === 'ready'
   }
 

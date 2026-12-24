@@ -6,6 +6,7 @@ import { type DrawingOptions, type DrawingSheet, type PastRelease, isDraft, shee
 import { type Paper, board, sheet, tiling } from './formboard'
 import { pdf } from './pdf'
 import type { ReleaseMark } from './releases'
+import { detectText } from './fileFormat'
 import { fromYaml, projectStem, toYaml } from './files'
 import { DRAFT_COLUMN, TABLES, type Table, csv, grid } from './tables'
 import { xlsx } from './xlsx'
@@ -198,6 +199,11 @@ export async function verifyPackage(bytes: Uint8Array): Promise<{ problems: stri
   }
   for (const e of entries) if (e.name !== MANIFEST && !manifest.files.some(f => f.name === e.name)) problems.push(`${e.name} is not in the manifest.`)
   let doc: Doc | null = null
-  try { doc = fromYaml(text(SOURCE)!) } catch { problems.push(`The design in ${SOURCE} cannot be read.`) }
+  try {
+    // of a format this editor does not know: a newer one made the package, and read as one of these it would lose its number
+    const unknown = detectText(text(SOURCE)!).issues.find(i => i.code === 'unknown-version')
+    if (unknown) problems.push(`The design in ${SOURCE} cannot be read: ${unknown.message}`)
+    else doc = fromYaml(text(SOURCE)!)
+  } catch { problems.push(`The design in ${SOURCE} cannot be read.`) }
   return { problems, manifest, doc }
 }

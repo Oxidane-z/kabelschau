@@ -96,7 +96,7 @@ test('a board taken as it is now: both wires that join a ground and a supply are
   expect(board.name).toBe('fc_J1_to_sensor_J1-formboard-A4-draft.zip')
   expect(board.text).toContain('NOT FOR MANUFACTURE · 2 to fix<')
   const [source] = await Promise.all([page.waitForEvent('download'), page.keyboard.press(`${mod}+s`)])   // the design itself, always
-  expect(readFileSync(await source.path(), 'utf-8')).toContain("- {id: W1, from: fc-J1.1, to: sensor-J1.1, signal: +3V3, awg: 28, color: RD, od_mm: 0.6}")
+  expect(readFileSync(await source.path(), 'utf-8')).toContain("- {id: W1, from: fc-J1.1, to: sensor-J1.1, signal: +3V3, awg: 28, od_mm: 0.6, color: RD}")
 
   await page.keyboard.press(`${mod}+z`)                     // the update, taken back in one step
   await expect(power).toHaveCount(0, ENGINE)

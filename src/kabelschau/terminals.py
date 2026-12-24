@@ -4,9 +4,11 @@ A connector model lists the terminals its housing takes, each with the wire it i
 of them, and ``od_mm: [from, to]``, the diameters over the insulation (``[0, to]`` where the maker gives only the
 largest). A pin gets the one that takes its wire, or the one a wire names itself (``from_terminal``). Both are held
 against the same figures (:func:`refuses`). What is not known, of the wire or of the terminal, is never a reason
-against it: it is said to be unknown.
+against it: it is said to be unknown. A connector with solder cups takes none (:func:`soldered`), and lacks none.
 """
 from __future__ import annotations
+
+import re
 
 from .coax import is_centre
 from .findings import finding, TERMINAL_CHOICE, TERMINAL_CONFLICT, TERMINAL_MISFIT, TERMINAL_UNLISTED
@@ -16,6 +18,14 @@ from .problems import Issue, need
 from .values import _fmt_len, _num, _number, _size, meant, wire_area, wire_area_mm2, wire_gauge, wire_od
 
 SLACK_MM = 0.001        # figures are given in hundredths: only the noise of binary numbers
+_CUPS = re.compile(r"\bsolder[ -]?cups?\b", re.I)
+
+
+def soldered(style: dict) -> bool:
+    """True of a connector whose wires are soldered into cups of its own: no terminal is missing there. A model has no
+    field that says so. Its name or its family does ("solder cup"), and it lists no terminal."""
+    return not (style.get("terminals") or style.get("terminal")) and any(
+        _CUPS.search(str(style.get(k) or "")) for k in ("model", "family"))
 
 
 def parse(design, style: dict, sid: str) -> list:
@@ -96,7 +106,7 @@ def at_pins(design) -> dict:
                # a shield has no insulation of its own that could be asked for, and that of a coax's centre conductor no one gives
                "no_od": [i for (i, od), (w, _) in zip(given, ends) if od is None and w.get("core") != "s" and not is_centre(design, w)],
                "sizes": [[w["id"], wire_gauge(w), od] for (w, _), (_i, od) in zip(ends, given)],
-               "named": named, "choice": [], "refuses": [], "takes": None}
+               "named": named, "choice": [], "refuses": [], "takes": None, "soldered": soldered(style) and not named}
         pick = None
         if named:
             want = next(iter(named.values()))

@@ -312,10 +312,10 @@ class _Drawing:
                     [[t["twist"], ", ".join(t["wires"]), "yes" if t["pair"] else "", "not given" if t["pitch_mm"] is None else "%g" % t["pitch_mm"]] + [t["cable"]] * cores
                      for t in twists])
         ends = [e for e in ends if e["kind"] != "loose"]           # those have a table of their own
-        if any(e["terminal"] or e["seal"] or e["strip_mm"] is not None for e in ends):
+        if any(e["terminal"] or e["seal"] or e["finish"] or e["strip_mm"] is not None for e in ends):
             self._table("WIRE ENDS", [("WIRE", start), ("END", start), ("AT", start), ("SIZE", start), ("COLOUR", start), ("TERMINAL", start), ("SEAL", start),
                                       ("STRIP mm", end), ("SAME TERMINAL AS", start)],
-                        [[e["wire"], e["end"], e["at"], self._gauge(e, e["wire"]), ("color", e["color"]), e["terminal"], e["seal"],
+                        [[e["wire"], e["end"], e["at"], self._gauge(e, e["wire"]), ("color", e["color"]), e["terminal"] or e["finish"], e["seal"],
                           "" if e["strip_mm"] is None else fmt(e["strip_mm"]), e["shared"]]
                          for e in ends if (e["wire"] in mine if e["end"] != "shield" else e["at"].rsplit(".", 1)[0] in here or (d.splices.get(e["at"]) or {}).get("at") in here)],
                         keep=("TERMINAL", "SEAL"))

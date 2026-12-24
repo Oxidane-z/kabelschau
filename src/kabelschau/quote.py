@@ -57,11 +57,11 @@ def missing(design, made: dict | None = None) -> list:
     if reel:
         add("part number", "no-part-number", [w for b in reel for w in b.get("refs") or []],
             "Wire is given by gauge and colour only (find %s): its type, insulation and rating are open." % _spans([b.get("find") for b in reel]))
-    bare: dict = {}                         # of a housing with no number the terminal follows once it has one, and one for coax has none
+    bare: dict = {}                         # of a housing with no number the terminal follows once it has one; one for coax or with solder cups has none
     for pin, t in design.pin_terminals().items():
         cid = pin.rsplit(".", 1)[0]
         style = design.styles.get(str(design.connectors[cid].get("style"))) or {}
-        if not t["part"] and style.get("part") and not is_rf(style):
+        if not t["part"] and style.get("part") and not is_rf(style) and not t["soldered"]:
             bare.setdefault((str(style["part"]), t["problem"]), []).append(pin)
     why = {"gauge": "none it lists takes the wire", "diameter": "none it lists takes the insulation of the wire", "unknown": "it lists several, and the wire has no gauge to choose by"}
     for (part, problem), pins in bare.items():

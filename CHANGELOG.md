@@ -12,9 +12,10 @@ What changed for someone who uses the editor or the Python package. The number a
   wires format 5.
 - **What a design of 0.2.0 counts otherwise now.** A cable bought finished is one item, not one for each end, and its
   wires, shields and joints are no longer bought again. Cables of one type that differ in cores, gauge or shield are
-  separate lines. The totals of wire to cut leave out the cores of cables. A wire sent `via` a run goes along it once, so it
-  can come out shorter, or longer by another way. A wire that comes out 0 mm long, such as a jumper without an extra
-  length, is an error, and the test table also lists the nets that must be apart.
+  separate lines. With one part number for both that is an error. The totals of wire to cut leave out the cores of cables. A
+  wire sent `via` a run goes along it once, so it can come out shorter, or longer by another way. A wire that comes out
+  0 mm long, such as a jumper without an extra length, is an error, and the test table also lists the nets that must be
+  apart.
 - **What is written by hand is read as it is written.** In a file written by hand, 0.2.0 took a part number `0012345`, a
   revision `1.10`, a signal `ON` or a length `0100` for another number, or for yes. If its editor saved such a file since,
   check the part numbers in it: the zeros are gone.

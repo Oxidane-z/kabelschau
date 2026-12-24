@@ -181,6 +181,9 @@ def test_an_open_drain_bus_is_not_a_drive_conflict_but_a_push_pull_output_on_it_
 
 def test_a_declared_pair_with_p_and_n_swapped_is_found_on_both_wires():
     doc = declared()
+    for w in doc["wires"]:
+        if w["id"] in ("W2", "W3"):
+            w["twist"] = "T1"                                       # as a pair is made: test_twist.py has the rule that asks for it
     for (itf, number), polarity in {("fc-J1", "2"): "P", ("fc-J1", "3"): "N",
                                     ("sensor-J1", "3"): "P", ("sensor-J1", "2"): "N"}.items():
         pin(doc, itf, number).update(pair="CAN" if itf == "fc-J1" else "CANBUS", polarity=polarity)

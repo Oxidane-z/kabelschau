@@ -25,6 +25,7 @@ from test_finished_cables import two as finished
 from test_names import two as named
 from test_revision import SUMS, cable, reviewed
 from test_terminal_fit import lead
+from test_twist import fork, twisted
 
 ROOT = Path(__file__).resolve().parents[1]
 SCHEMA = json.loads((ROOT / "src" / "kabelschau" / "report.schema.json").read_text(encoding="utf-8"))
@@ -181,6 +182,15 @@ def _coax_in_the_wrong_places() -> dict:
                       {"id": "W3", "from": "J3.1", "to": "J4.1", "cable": "K2"}, {"id": "W4", "from": "J5.1", "to": "J6.1", "awg": 24, "color": "RD"}]}
 
 
+def _twists_at_odds() -> dict:
+    """Two twisted wires that take different ways, and a pair whose wires are not of one length."""
+    doc = fork(twisted("W1", "W2"), "W2")
+    for w in doc["wires"][2:]:
+        w["twist"] = "T2"
+    doc["wires"][3]["extra_mm"] = 5
+    return dict(doc, twists=[{"id": "T2", "pair": True}])
+
+
 def _reviewed_by_nobody() -> dict:
     return dict(cable(), review={"why": "right", "fingerprint": "0" * 16, "rules": "0" * 16})
 
@@ -224,6 +234,7 @@ SMALL = {
     "a review that names nobody": _reviewed_by_nobody,
     "a coax beside a twisted pair": _coax_and_twist,
     "coax in the wrong places": _coax_in_the_wrong_places,
+    "twists the rules find something in": _twists_at_odds,
 }
 
 

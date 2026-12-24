@@ -100,12 +100,27 @@ def finished(**more):
     return d
 
 
+def many():
+    """Eighteen coaxial cables and eight twisted pairs of loose wires, two of these with no pitch given, all in one run."""
+    plugs = {"%s%d" % (side, i): {"style": "sma"} for side in "AB" for i in range(1, 19)}
+    pairs = [(i, sign) for i in range(1, 9) for sign in "+-"]
+    return design(dict(plugs, P1={"pincount": 16}, P2={"pincount": 16}),
+                  [("%s-%s" % (n, c), n, c, 60, {}) for n, side in (("N1", "A"), ("N2", "B")) for c in [side + str(i) for i in range(1, 19)] + ["P1" if side == "A" else "P2"]]
+                  + [("TRUNK", "N1", "N2", 400, {"covering": "Braided sleeve"})],
+                  [{"id": "W%d" % i, "from": "A%d.1" % i, "to": "B%d.1" % i, "signal": "RF_%d" % i, "cable": "K%d" % i} for i in range(1, 19)]
+                  + [{"id": "P%d%s" % (i, s), "from": "P1.%d" % n, "to": "P2.%d" % n, "signal": "LVDS_%d_%s" % (i, "PN"[s == "-"]), "color": "GN" if s == "+" else "WHGN", "awg": 28,
+                      "twist": "T%d" % i} for n, (i, s) in enumerate(pairs, 1)], ["N1", "N2"], kabelschau=5,
+                  styles=[{"id": "sma", "model": "SMA plug", "category": "RF coaxial", "pincount": 1, "cables": ["RG316"], "impedance_ohm": 50}],
+                  cables=[{"id": "K%d" % i, "kind": "coax", "type": "RG316", "impedance_ohm": 50} for i in range(1, 19)],
+                  twists=[{"id": "T%d" % i, "pitch_mm": 15, "pair": True} for i in range(1, 7)])
+
+
 def small():
     return Design.load(DEMO)
 
 
 DESIGNS = {"move": lambda: Design.load(MOVE), "small": small, "long": long_names, "star": lambda: star(30), "chain": lambda: chain(14), "ring": ring, "hung": hung, "finished": finished,
-           "empty": lambda: Design({})}
+           "many": many, "empty": lambda: Design({})}
 
 
 @pytest.fixture(scope="module", params=[(n, p) for n in DESIGNS for p in PAPERS], ids=lambda x: "-".join(x))
@@ -393,7 +408,7 @@ def test_a_design_that_may_not_be_made_says_so_on_every_sheet(paper):
     assert not d.release()["formal"]
     for g in sheets(d, "", paper):
         s = Sheet(g["svg"])
-        assert [t["s"] for t in s.texts].count("NOT FOR MANUFACTURE  ·  5 TO CONFIRM") == 1
+        assert [t["s"] for t in s.texts].count("NOT FOR MANUFACTURE  ·  7 TO CONFIRM") == 1
         assert [e.text for e in s.root.iter(SVG + "text") if e.get("data-stamp") is not None] == ["NOT FOR MANUFACTURE"]
 
 

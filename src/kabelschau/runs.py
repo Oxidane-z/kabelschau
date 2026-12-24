@@ -10,6 +10,7 @@ was cut, and both say where the other is.
 """
 from __future__ import annotations
 
+from .coax import is_coax
 from .sheets import GREY, INK, balloon, balloon_r, fmt, path, quoted, rect, text, width, wrap
 
 LONGEST = 52.0             # the longest run is drawn about this long, if there is room
@@ -131,6 +132,8 @@ class Runs:
     def __init__(self, d, sheets, find):
         self.d, self.sheets, self.find = d, sheets, find
         self.info, self.load = d.segment_info(), d.segment_load()
+        coax = {w["id"] for w in d.wires if w.get("core") != "s" and is_coax(d.cables.get(str(w.get("cable") or "")))}      # each by its centre conductor
+        self.kinds = (("coax", coax), ("twisted", {w for t in d.twists.values() for w in t["wires"]}))
         self.short: dict = {}                                          # what there was no room for in full
         self.labels: dict = {}
         for row in d.labels():
@@ -222,7 +225,11 @@ class Runs:
     # ---- a run ---------------------------------------------------------------------------------------
     def words(self, seg) -> str:
         i = self.info[seg["id"]]
-        return " · ".join([seg["id"], "%d wire%s" % (i["wires"], "" if i["wires"] == 1 else "s")]
+        here = {kind: sum(w in those for w in self.load[seg["id"]]) for kind, those in self.kinds}
+        what = "%d wire%s" % (i["wires"], "" if i["wires"] == 1 else "s")
+        if any(here.values()):
+            what = "%d coax" % here["coax"] if here["coax"] == i["wires"] else "%s (%s)" % (what, ", ".join("%d %s" % (n, k) for k, n in here.items() if n))
+        return " · ".join([seg["id"], what]
                           + (["Ø%s" % fmt(i["diameter_mm"])] if i["diameter_mm"] else [])
                           + ([str(seg["covering"])] if seg.get("covering") else []))
 

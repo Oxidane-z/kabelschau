@@ -7,6 +7,7 @@ import drawingSource from '../../src/kabelschau/drawing.py?raw'
 import sheetsSource from '../../src/kabelschau/sheets.py?raw'
 import runsSource from '../../src/kabelschau/runs.py?raw'
 import quoteSource from '../../src/kabelschau/quote.py?raw'
+import readinessSource from '../../src/kabelschau/readiness.py?raw'
 import modelSource from '../../src/kabelschau/model.py?raw'
 import convertSource from '../../src/kabelschau/convert.py?raw'
 import assemblySource from '../../src/kabelschau/assembly.py?raw'
@@ -70,7 +71,7 @@ const ready = (async () => {
     convert: convertSource, assembly: assemblySource, wireviz: wirevizSource, reader: readerSource,
     sexpr: sexprSource, kicad: kicadSource, altium: altiumSource, altium_wiring: altiumWiringSource, file_format: formatSource, system: systemSource, rules: rulesSource, erc: ercSource,
     revision: revisionSource, changes: changesSource, calc: calcSource, bought: boughtSource, terminals: terminalsSource, cabling: cablingSource, continuity: continuitySource, coax: coaxSource, twist: twistSource, soldered: solderedSource, loose: looseSource, names: namesSource, problems: problemsSource, progress: progressSource, pintable: pintableSource,
-    quote: quoteSource, drawing: drawingSource, sheets: sheetsSource, runs: runsSource, formats: formatsSource, values: valuesSource, boards: boardsSource, graph: graphSource, findings: findingsSource, mating: matingSource, checks: checksSource, standing: standingSource, report: reportSource, bridge: bridgeSource })) py.FS.writeFile(`kabelschau/${file}.py`, source)
+    quote: quoteSource, readiness: readinessSource, drawing: drawingSource, sheets: sheetsSource, runs: runsSource, formats: formatsSource, values: valuesSource, boards: boardsSource, graph: graphSource, findings: findingsSource, mating: matingSource, checks: checksSource, standing: standingSource, report: reportSource, bridge: bridgeSource })) py.FS.writeFile(`kabelschau/${file}.py`, source)
   py.FS.writeFile('kabelschau/fields.json', fieldsSource)
   py.FS.writeFile('kabelschau/letters.json', lettersSource)
   py.FS.writeFile('kabelschau/coax.json', coaxTable)

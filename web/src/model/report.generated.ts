@@ -21,6 +21,7 @@ export type Report = {
   /** the labels to print and where each goes */ labels: LabelRow[]; /** boards, connectors and wires as one graph */ system: SystemGraph
   /** voltage drop, mass, bundle diameters and bend radii */ calculations: Calculations; /** how far building is, as the status of each segment says */ build: Build
   /** what a harness maker needs for a quote and the design does not say. It stops nothing: whether the design may be made is `release` alone */ missing_for_quote: MissingForQuote[]
+  /** what an export still lacks, to be said before it is made: whether the design may be made, the nets that could not be judged, the rows of `bom` that cannot be ordered yet, and the review */ readiness?: Readiness
 }
 /** A problem. An issue with a `severity` was found by one of the rules a design is judged by: it says exactly what was found, and a person may confirm it where the severity is "review". */
 export type Issue = {
@@ -270,6 +271,34 @@ export type MissingForQuote = {
   /** what is missing; "wire" is a wire left out of every list because of an error */ need: 'length' | 'gauge' | 'colour' | 'cable type' | 'insulation diameter' | 'part number' | 'terminal' | 'quantity' | 'tolerance' | 'workmanship' | 'revision' | 'wire'
   /** a stable id of why it is asked, such as "no-part-number" */ code: string; /** the ids of what it is about, empty for the design as a whole */ where: string[]
   /** the same in a sentence for a person */ message: string; /** who settled it otherwise and how, "A. Tester: cut to fit"; "" where nobody did */ confirmed: string
+}
+/** What an export of the design still lacks. Four answers beside each other: only `may_be_made` holds something back, and none of the others changes it. Each is judged elsewhere in the report and only brought together here. */
+export type Readiness = {
+  /** `release.formal`: until it is true, what is exported is a draft */ may_be_made: boolean
+  /** how many problems keep it from being made: those of `issues` whose `blocks` is true */ in_the_way: number
+  /** what the electrical rules could judge */ nets: NetsJudged; /** what of the bill of materials can be ordered */ to_order: ToOrder
+  /** the review the design has: "none", or as `release.reviewed` says it. Whether the design is released is not in the report: a release is kept beside the design, and only the editor knows of it */ review: 'none' | 'holds' | 'void' | 'bad'
+}
+/** How far the electrical rules could judge the nets. */
+export type NetsJudged = {
+  /** how many nets the design has */ total: number
+  /** whether the electrical rules were applied. False where the design has no board and nothing is declared of any pin: then no net was judged, and `undecided` is empty */ checked: boolean
+  /** the names of the nets on which a rule could not be decided. What each still needs is in `system.nets`, in `erc.missing` */ undecided: string[]
+}
+/** Which rows of the bill of materials can be ordered. */
+export type ToOrder = {
+  /** how many rows the bill of materials has */ rows: number; /** those that lack something, in the order of `bom` */ lacking: LackingRow[]
+}
+/** A row of the bill of materials that cannot be ordered yet. */
+export type LackingRow = {
+  /** its number, as in `bom` */ find: number; /** what it is, as in `bom` */ kind: string; /** its name, as in `bom` */ item: string
+  /** of a finished cable: who confirmed that it is ordered with less, and why, "A. Tester: ordered with the box"; "" where nobody did. It is a row that lacks something all the same */ confirmed: string
+  /** what it lacks, one or two things */ lacks: RowLack[]
+}
+/** One thing a row lacks before it can be ordered, and where that is given. */
+export type RowLack = {
+  /** "length": the one a finished cable is ordered in. "quantity": how much of what comes by the length, as a run it lies in has no length */ what: 'part number' | 'length' | 'quantity'
+  /** every field that has to be given for it: one part number goes on all that the row is made of. Empty where no field would do, as for a wire that no run leads to */ needs: Need[]
 }
 /** Boards, harness connectors and wires as one graph, worked out from the design. Two pins are on one net only where wires, splices or mated pins join them, never because their boards use one name. */
 export type SystemGraph = {

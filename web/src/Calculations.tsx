@@ -43,9 +43,11 @@ function NewLoad({ doc, run }: { doc: Doc; run: Run }) {
   </form>
 }
 
+/** What a result waits for. Where that is more than a few (the mass of every wire, say) it is one line that opens. */
 function Missing({ of, needs }: { of: string; needs: Need[] }) {
-  return needs.length ? <div className="calc-missing"><b>Missing</b>
-    <ul aria-label={`Missing for ${of}`}>{[...new Set(needs.map(n => n.message))].map(m => <li key={m}>{m}</li>)}</ul></div> : null
+  const all = [...new Set(needs.map(n => n.message))], list = <ul aria-label={`Missing for ${of}`}>{all.map(m => <li key={m}>{m}</li>)}</ul>
+  if (all.length > 3) return <details className="calc-missing"><summary>{all.length} figures missing</summary>{list}</details>
+  return all.length ? <div className="calc-missing"><b>Missing</b>{list}</div> : null
 }
 /** That a result rests on something nobody gave is in sight, and what it is, on demand. */
 const Assumes = ({ of, items }: { of: string; items: string[] }) => items.length

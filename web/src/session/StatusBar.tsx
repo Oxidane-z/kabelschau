@@ -10,7 +10,7 @@ const hint = (trueLength: boolean, sel: Sel, several: number, wires: number) => 
   : several > 1 ? `${several} selected · drag to move together · arrows nudge · right-click to line up`
   : sel?.kind === 'connector' ? 'Drag ⊕ to run the harness from here · drag a pin onto another pin to wire · R turns it'
   : sel?.kind === 'node' ? 'Drag ⊕ to run another segment from this node'
-  : sel?.kind === 'segment' ? 'Click its length to type it · Enter takes it, Tab goes on to the next segment without one, Esc leaves it as it was'
+  : sel?.kind === 'segment' ? 'Click its length to type it · Tab goes on to the next one without'
   : sel?.kind === 'pin' ? 'Drag this pin onto another pin or a splice to add a wire · let go over open canvas to leave the end loose'
   : sel?.kind === 'loose' ? 'Drag a pin or a splice onto this end to join its wire there · drag the end to move its branch point'
   : 'Drag parts in from the left · drag ⊕ to run the harness · drag pin to pin to wire'

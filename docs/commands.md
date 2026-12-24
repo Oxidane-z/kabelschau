@@ -85,6 +85,7 @@ puts the file where it belongs. What is in a file is data. Nothing in it is run 
 | [`cable.shield`](#cableshield) | Say whether a cable is shielded | edit |
 | [`cable.shield-end`](#cableshield-end) | Say what a shield does at one end | edit |
 | [`cable.figures`](#cablefigures) | Give the figures of a cable | edit |
+| [`coax.types`](#coaxtypes) | Types of coaxial cable | read |
 | [`connector.add`](#connectoradd) | Add a connector | edit |
 | [`connector.set`](#connectorset) | Change a connector | edit |
 | [`connector.rotate`](#connectorrotate) | Rotate | edit |
@@ -197,6 +198,8 @@ puts the file where it belongs. What is in a file is data. Nothing in it is run 
 | [`wire.pair`](#wirepair) | Pair two wires | edit |
 | [`wire.unpair`](#wireunpair) | Take a wire out of its pair | edit |
 | [`wire.delete`](#wiredelete) | Delete wire | edit |
+| [`wire.coax`](#wirecoax) | Make a wire a coax | edit |
+| [`wire.uncoax`](#wireuncoax) | Make a coax a loose wire | edit |
 | [`wire.figures`](#wirefigures) | Give the figures of a wire | edit |
 | [`wire.share-figures`](#wireshare-figures) | Give the other wires of this size its figures | edit |
 | [`wires.set`](#wiresset) | Change several wires | edit |
@@ -352,20 +355,23 @@ Takes over the changes of revised boards that board.compare found, as decided: i
 
 Change a cable: kind `edit`.
 
-Says what a cable is, and leaves the rest. null, or an empty text, takes a value away. Its shield has commands of its own.
+Says what a cable is, and leaves the rest. null, or an empty text, takes a value away. Its shield has commands of its own, and its diameter, bend radius and mass are given with cable.figures.
 
 - `id` (text, needed): the cable, as C1
-- `type` (text or null): what it is, as 2-core shielded
+- `kind` (`"coax"`, `null`): coax for a coaxial cable: one centre conductor, in a shield that is part of the line. It has to have one wire, which then has no gauge or colour (wire.coax says more). null for any other cable
+- `type` (text or null): what it is, as 2-core shielded. For a coax, its type, as RG316: one that coax.types lists brings its impedance, diameter and least bend radius with it, in place of those of the type before. What was given otherwise stays, and a note says so
+- `impedance_ohm` (number or null, more than 0): of a coax: its nominal impedance, in ohm
 - `twisted` (true or false): whether its cores are twisted
 - `pair` (true or false): whether its two cores are a differential pair
 - `maker` (text or null): who makes it
 - `part` (text or null): its part number, to order it by
+- `accept_loss` (true or false): true to go ahead although something is lost or in doubt. Without it such a call is refused with would-lose, and says what
 
 ### cable.shield
 
 Say whether a cable is shielded: kind `edit`.
 
-Says that a cable has a shield, or has none. What the shield does at each end goes with it.
+Says that a cable has a shield, or has none. What the shield does at each end goes with it. A coax always has one, which cannot be taken away.
 
 - `id` (text, needed): the cable, as C1
 - `on` (true or false, needed): whether it has one
@@ -375,7 +381,7 @@ Says that a cable has a shield, or has none. What the shield does at each end go
 
 Say what a shield does at one end: kind `edit`.
 
-Says what the shield of a cable does where the cable ends: on a pin or splice, insulated and left floating, or not given. A shield that is on a pin at both ends is a wire of the cable (core s): with the second end that wire is made, and value.wire is its id.
+Says what the shield of a cable does where the cable ends: on a pin or splice, insulated and left floating, or not given. A shield that is on a pin at both ends is a wire of the cable (core s): with the second end that wire is made, and value.wire is its id. At a connector for coaxial cable the shield of a coax is on the shell by itself, and nothing is said of that end.
 
 - `id` (text, needed): the cable, as C1
 - `at` (text, needed): the end of the cable: the connector or node its wires end at, as J1. An empty text for an end that a file gives no place
@@ -395,6 +401,17 @@ Gives what the calculations need of one cable. From its datasheet or a measureme
 - `g_per_m` (number or null, more than 0): mass of the whole cable, in grams per metre
 - `od_mm` (number or null, more than 0): outer diameter of the whole cable over its insulation, in mm
 - `min_bend_mm` (number or null, more than 0): the least radius the whole cable may be bent to, in mm
+
+## Coax
+
+### coax.types
+
+Types of coaxial cable: kind `read`.
+
+Lists the types of coaxial cable whose figures are known here: type is the name that wire.coax and cable.set take, "also" has other names of the same cable, impedance_ohm its impedance, od_mm its diameter, min_bend_mm the least radius it may be bent to, and source the data sheet they are from. A figure that is left out is not known here. With a connector or a wire, "fits" says of each type whether the connectors for coaxial cable there are made for it: true, false, or null where a connector model does not say. value.connectors are those, with what each model is made for as its maker writes it. A design may use any other type too.
+
+- `connector` (text): only this connector is asked about, as J1
+- `wire` (text): the connectors at both ends of this wire are asked about, as W1
 
 ## Connector
 
@@ -1280,6 +1297,9 @@ Adds a connector model to the design, for connector.add. Look in the catalogue f
 - `part` (text or null): its part number, to order it by
 - `prebuilt` (true or false): true if it comes only on a finished cable, which is bought and not made here
 - `exit` (`"up"`, `"right"`, `"down"`, `"left"`, `null`): the side of the picture its cable leaves by; null for not known
+- `category` (text or null): the kind of connector, by which the library sorts it. RF coaxial says that it is one for coaxial cable, whose shell is the outer conductor: a wire drawn to it is a coax
+- `cables` (list of text or null): for a connector for coaxial cable: the types of cable it is made for, as ["RG174", "RG316"]
+- `impedance_ohm` (number or null, more than 0): for a connector for coaxial cable: its nominal impedance, in ohm
 - `terminals` (list of object or null): the crimp terminals it takes, in place of those listed now; null for none. The one for a wire is chosen by the size and the diameter of the wire
   - `part` (text, needed): its part number
   - `maker` (text): who makes it, if not the maker of the housing
@@ -1306,6 +1326,9 @@ Changes what is given of one model and leaves the rest, for every connector of t
 - `part` (text or null): its part number, to order it by
 - `prebuilt` (true or false): true if it comes only on a finished cable, which is bought and not made here
 - `exit` (`"up"`, `"right"`, `"down"`, `"left"`, `null`): the side of the picture its cable leaves by; null for not known
+- `category` (text or null): the kind of connector, by which the library sorts it. RF coaxial says that it is one for coaxial cable, whose shell is the outer conductor: a wire drawn to it is a coax
+- `cables` (list of text or null): for a connector for coaxial cable: the types of cable it is made for, as ["RG174", "RG316"]
+- `impedance_ohm` (number or null, more than 0): for a connector for coaxial cable: its nominal impedance, in ohm
 - `terminals` (list of object or null): the crimp terminals it takes, in place of those listed now; null for none. The one for a wire is chosen by the size and the diameter of the wire
   - `part` (text, needed): its part number
   - `maker` (text): who makes it, if not the maker of the housing
@@ -1536,7 +1559,7 @@ It takes no arguments.
 
 Add a wire: kind `edit`.
 
-Joins two ends by a wire. What is not given it takes from a wire on the same pin, or from the pinout of the connector's model. A segment is made between two connectors only if neither of them has one yet (value.segment). If either has one, none is made, even where nothing leads from one to the other: a note then says that the wire has no way, and segment.add makes it one. An end that is a loose end is joined instead: the wire that ended there goes on to the other end, and value.joined names the loose end that is gone; a connector there with no segment yet gets one to where the loose end was.
+Joins two ends by a wire. What is not given it takes from a wire on the same pin, or from the pinout of the connector's model. One to a connector for coaxial cable is a coax from the start, in a cable of its own: a note says so, and which type it is, or that the type is still to be given (cable.set). Such a wire takes no gauge and no colour. A segment is made between two connectors only if neither of them has one yet (value.segment). If either has one, none is made, even where nothing leads from one to the other: a note then says that the wire has no way, and segment.add makes it one. An end that is a loose end is joined instead: the wire that ended there goes on to the other end, and value.joined names the loose end that is gone; a connector there with no segment yet gets one to where the loose end was.
 
 - `from` (text, needed): a pin (J1.3), a splice (SP1) or a loose end (LE1)
 - `to` (text, needed): the other end, written the same way
@@ -1604,6 +1627,26 @@ Delete wire: kind `edit`, takes something away.
 Deletes a wire, with its labels, its loose ends, and a cable no other wire is in. The answer lists all that went, by section, in value.gone.
 
 - `id` (text, needed): the wire, as W1
+
+### wire.coax
+
+Make a wire a coax: kind `edit`.
+
+Makes a wire the centre conductor of a coaxial cable, which is one conductor in a shield that is part of the line. A wire in no cable gets one of its own; one that is alone in its cable makes that a coax. The wire then has no gauge, colour, diameter, maker or part number: what is bought is the cable, by its type or part number (cable.set). A wire drawn to a connector for coaxial cable is one from the start. value.cable is the cable.
+
+- `id` (text, needed): the wire, as W1
+- `type` (text or null): the type of the cable, as RG316. One that coax.types lists brings its impedance, diameter and least bend radius with it; any other is kept as it is written, and has no figures. If not given, it is filled in only where one type alone is made for all the connectors it ends at
+- `cable` (text): the name of its cable, as C1; the next free one if not given. Only for a wire in no cable
+- `accept_loss` (true or false): true to go ahead although something is lost or in doubt. Without it such a call is refused with would-lose, and says what
+
+### wire.uncoax
+
+Make a coax a loose wire: kind `edit`.
+
+Makes the centre conductor of a coaxial cable a single wire again. The cable goes, with its type and figures. The wire keeps its ends, its signal and its way, and needs a gauge and a colour then.
+
+- `id` (text, needed): the wire, as W1
+- `accept_loss` (true or false): true to go ahead although something is lost or in doubt. Without it such a call is refused with would-lose, and says what
 
 ### wire.figures
 

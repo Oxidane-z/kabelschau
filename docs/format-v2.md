@@ -240,7 +240,8 @@ number says what is bought. A coax has a shield without saying `shield: true`. A
 called `J1.shell` where a test names it. At any other end (a pin header, a splice, a loose end) the shield is
 terminated like that of any cable, in `shield_ends` or with a wire of `core: s`. `src/kabelschau/coax.json` has
 the common types with their impedance and their makers' figures; the editor copies them into the design when a
-type is chosen, and a design may give others. Without `od_mm` the diameter of its run is not known, and nothing is
+type is chosen, and a design may give others. Its `min_bend_mm` is for a cable that is bent once, when it is
+installed: one that is bent again and again needs a larger radius. Without `od_mm` the diameter of its run is not known, and nothing is
 estimated for it. A connector model lists the types it is made for in `cables`, as a list or as one text with `/`
 between them (`RG178/RG196`), and its `impedance_ohm`.
 
@@ -256,7 +257,8 @@ The checks hold a coax against the connectors it is on:
 | `not-coax` | a wire that is not in a coax is on a connector for one | for review |
 
 Two more are no findings to confirm. `coax-unchecked` (warning) keeps nothing from being made: the type is not in the
-table, or the connector model does not say what it takes, so the two could not be held against each other. `bad-coax`
+table, or the connector model does not say what it takes or names a cable that is not in the table, so the two could
+not be held against each other. `bad-coax`
 is an error where a coax has more than one centre conductor, and a warning where a `kind` is not known.
 
 A cable without `kind` is read as before, whatever its `type` says.
@@ -488,7 +490,9 @@ has both `cable: K1` and `via: [K1]` for a source cable named K1. This keeps its
 when another cable connects the same pair of connectors or a shorter path crosses other runs.
 Removing `via` restores shortest-path routing. A shielded cable is also described in `cables`, with its
 `type`, `shield` and `twisted`, and is then bought and cut as a cable; the wires of any other stay
-loose wire. A wire's own `awg` or `gauge` is used before its cable's. The design is written as the editor saves it, one
+loose wire. A cable of one wire with `coax: true`, or with a `type` that is a coax, is one (`kind: coax`). What
+`twisted: true`, a list of pin pairs in it, or a `twist` on the wires says becomes twisted wires (`twist`). A design with
+either is of format 5, any other of format 2. A wire's own `awg` or `gauge` is used before its cable's. The design is written as the editor saves it, one
 item a line, so a diff of a converted file reads like one of a file saved in the editor.
 
 For files converted before this change, `kabelschau check` warns `cable-off-run` for each affected
@@ -699,7 +703,8 @@ confirmation of the old one is void. A reference renamed, or a board file read a
 
 A `net-mismatch` may be right: a sensor that names its pins from its own side, or a rail named two
 ways on two boards; so may a pin's new type, a housing the library says nothing about, a board's
-files that disagree on fitting, or a wire with no gauge that is cut to fit on the vehicle. A person who has checked it says so, and the design keeps it:
+files that disagree on fitting, a wire with no gauge that is cut to fit on the vehicle, or a differential pair that
+needs no twist over a few millimetres. A person who has checked it says so, and the design keeps it:
 
 ```yaml
 confirmations:

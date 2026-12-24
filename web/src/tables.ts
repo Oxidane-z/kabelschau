@@ -32,7 +32,7 @@ export const TABLES = {
     about: 'The labels to print, and the segment or wire end each goes on.' },
   test_table: { stem: 'testtable', file: 'Continuity', what: 'test table', cols: COLUMNS.test_table, from: ['test_table', 'isolation'],
     rows: r => [...r.test_table, ...r.isolation],
-    about: 'What to test. continuity: from and to are joined. isolated: from is joined to no pin of another net. open: from is joined to nothing.' },
+    about: 'What to test. continuity: from and to are joined. isolated: from is joined to no pin of another net; where to is given, as for the shell of a coaxial connector, it is not joined to that either. open: from is joined to nothing.' },
 } satisfies Record<string, Table>
 
 /** The groups of twisted wires but those that come made inside a finished cable assembly. */

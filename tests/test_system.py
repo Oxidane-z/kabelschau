@@ -130,15 +130,18 @@ def test_every_net_of_the_test_table_is_a_net_of_the_graph():
         d = Design(doc)
         g = graph(d)
         nets = by_id(g["nets"], "name")
+        shells = [r for r in d.test_table() if ".shell" in r["from"]]              # points to test, and no pins: on no net of the graph
+        assert {r["net"] for r in shells} == ({"K0%d.s" % n for n in (1, 2, 4)} | {"K10.s", "K29.s"} if "cables" in doc else set())
         for row in d.test_table():
-            if row["net"]:
+            if row["net"] and row not in shells:
                 assert row["from"] in nets[row["net"]]["nodes"]
                 assert not row["to"] or row["to"] in nets[row["net"]]["nodes"]
         assert sorted(w for n in g["nets"] for w in n["wires"]) == sorted(w["id"] for w in d.wires)
         assert [{k: v for k, v in t.items() if k != "wires"} for t in g["tests"]] == d.test_table()
         for t in g["tests"]:
             if t["expect"] == "continuity":
-                assert t["wires"] and set(t["wires"]) <= set(nets[t["net"]]["wires"])
+                of = nets.get(t["net"]) or next(n for n in g["nets"] if t["wires"][0] in n["wires"])     # of a shell: the coax it is on
+                assert t["wires"] and set(t["wires"]) <= set(of["wires"])
 
 
 def test_a_design_with_errors_gives_the_graph_of_what_is_left_and_says_so():

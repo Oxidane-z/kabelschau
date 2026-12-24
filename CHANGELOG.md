@@ -100,8 +100,8 @@ What changed for someone who uses the editor or the Python package. The number a
   is not given, Problems says once for each terminal that this was not checked. Models already in a design
   stay as they are until you press Take the catalogue's figures, under Manage in Parts. [#16]
 - **Coaxial cables.** A wire drawn to an RF connector is a coax from the start, in a cable of its own, and any single wire
-  can be made one. Choose a type, such as RG178, RG316 or 1.13 mm, and its impedance, diameter and least bend radius come
-  from its maker's data sheet. It is asked for no gauge and no colour, and the bill of materials lists it by type and
+  can be made one. Choose one of 28 types, such as RG178, RG316 or 1.13 mm, and its impedance, diameter and least bend
+  radius come from a maker's data sheet. The catalogue's Würth RF connectors have their impedance too. It is asked for no gauge and no colour, and the bill of materials lists it by type and
   impedance. [#23]
 - **Coax is checked**: a centre conductor joined to its shield is an error. A connector that is not made for the cable,
   impedances that differ, a joint in the middle and a shield that goes nowhere wait for you to correct or confirm them.
@@ -112,6 +112,10 @@ What changed for someone who uses the editor or the Python package. The number a
   pair that is not twisted together wait for you to correct or confirm them. [#23]
 - **A differential pair of loose wires is two twisted wires now**, and no cable in the bill of materials any more. Two
   cores of one cable can be a pair within it. Cables marked as a pair before stay as they are. [#23]
+- **Wiring boards knows both**: between two RF connectors each wire is a coax, and two pins that a board declares as a
+  differential pair are twisted together unless you switch that off. [#23]
+- An Altium harness wiring diagram keeps its twists, several in one cable too, and an old cable list its coax and what it
+  says is twisted. MOVE-IIIa says that its nine RF cables are coaxial. [#23]
 - On the canvas, twisted wires wind round each other, and a coax is a centre conductor in its sheath. Hover over one to
   read what it is. Where there is no room for the turns, a small mark says that the wires are twisted. [#23]
 - **Soldered wire ends**: File > Soldered wire ends makes connectors with one pin loose ends that are soldered, so they are

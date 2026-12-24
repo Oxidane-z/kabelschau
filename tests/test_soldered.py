@@ -2,6 +2,7 @@
 (``loose_ends``) where a person says so: nothing of the wiring changes but what the end is."""
 import copy
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -49,7 +50,9 @@ def test_move_iiia_has_six_connectors_less_to_buy_and_the_same_harness():
     rest = lambda x: [(r["kind"], r["item"], r["part"], r["qty"], r["note"]) for r in x.bom() if r["item"] != "Soldered, no connector"]    # noqa: E731
     assert rest(d) == rest(was)
     cut = lambda x: [(r["wire"], r["length_mm"], r["cut_mm"], r["route"]) for r in x.cut_list()]       # noqa: E731
-    assert cut(d) == cut(was) and [str(i) for i in d.issues] == [str(i) for i in was.issues]
+    # the shield of a coax to an antenna is on a loose end now, which has no shell and no model
+    now = lambda text: re.sub(r"\bAt (ANT\d)\.1 ", r"At \1-1 ", text).replace(" If the connector takes it on its shell, its model lacks the category RF coaxial.", "")   # noqa: E731
+    assert cut(d) == cut(was) and [str(i) for i in d.issues] == [now(str(i)) for i in was.issues]
     assert got["document"]["loose_ends"][5] == {"id": "CELL-1", "at": "CELL", "finish": "soldered", "goes_to": "Battery cells"}
     assert len(split_networks(got["document"])) == 7 and json.dumps(got)
     # it is what the file says from then on, and one that was not chosen stays as it was

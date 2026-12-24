@@ -70,6 +70,8 @@ const N = String.raw`(\d+(?:[.,]\d+)?)`
 const AREA = new RegExp(String.raw`${N}\s*(?:mm\s*(?:²|\^?2)|qmm|sq\s?mm)(?![a-z0-9])`, 'i')
 const AWG = [String.raw`(?<![a-z])awg\s*#?\s*${N}`, String.raw`(?<![\d.,/])#?${N}\s*awg(?![a-z])`].map(r => new RegExp(r, 'i'))
 const WIDTH = [String.raw`(?:[⌀øØ]|(?<![a-z0-9])(?:od|dia)\.?)\s*=?\s*${N}\s*(?:mm)?(?![a-z0-9²^])`, String.raw`(?<![\d.,/])${N}\s*mm(?![a-z0-9²^])`].map(r => new RegExp(r, 'i'))
+/** What is left of a size or a diameter that was written wrongly: no name of a type. */
+const SLIP = /^(?:(?:awg|q?mm+|od|dia)[\d.,²^]*|[⌀øØ#²^].*)$/i
 const number = (t: string) => Number(t.replace(',', '.'))
 
 /** Reads what a person writes for a wire. What it does not say is left out, for the wire keeps that. A text that may mean two
@@ -97,9 +99,10 @@ export function readWire(text: string, more: Iterable<string> = [], lone?: 'od_m
     else if (before || !typeCalled(last, more)) return no(Number.isInteger(n) ? `${last} is no size of a wire, and no type that is known here.` : `${last} may be a cross-section or a diameter. Write ${last} mm² or OD ${last} mm.`)
     if (sized(said)) words.pop()
   }
-  if (width && !sized(said) && !words.length && /^\d/.test(width.as)) return no(`${width.as} may be a cross-section or a diameter. Write ${width.n} mm² or OD ${width.n} mm.`)
+  if (width && !sized(said) && /^\d/.test(width.as)) return no(`${width.as} may be a cross-section or a diameter. Write ${width.n} mm² or OD ${width.n} mm.`)
   if (width) said.od_mm = width.n
-  const named = words.join(' ')
+  const named = words.join(' '), slip = typeCalled(named, more) ? undefined : words.find(w => SLIP.test(w))
+  if (slip) return no(`${slip} is not understood. Write it as UL1061 28, 28 0.9 mm or 0.5 mm².`)
   if (named) said.type = typeCalled(named, more) ?? named
   if (/^\d+$/.test(said.type ?? '')) return no(`${said.type} is no type of wire that is known here.`)
   if (knownCoax(said.type)) return no(`${said.type} is a coaxial cable. Make the wire a coax, under Cable.`)

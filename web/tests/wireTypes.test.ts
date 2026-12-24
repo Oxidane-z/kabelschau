@@ -23,6 +23,7 @@ describe('what a person writes for a wire', () => {
   it.each([
     ['0.5', /0\.5 mm² or OD 0\.5 mm/], ['0,5', /mm² or OD/], ['0.5 mm', /0\.5 mm² or OD 0\.5 mm/], ['LiYv 0.25', /mm² or OD/], ['120', /no size of a wire, and no type/], ['1234 28', /1234 is no type/],
     ['AWG 28 0.5 mm²', /two sizes/], ['AWG 60', /from 0 to 50/], ['RG316', /coaxial cable/], ['0 mm²', /no size/],
+    ['AWG 28 ⌀0.6 mm16', /mm16 is not understood/], ['UL1061 28 mm', /28 mm² or OD 28 mm/], ['FLRY-B 0.5 mm', /0\.5 mm² or OD 0\.5 mm/], ['AWG', /AWG is not understood/], ['28 OD', /OD is not understood/], ['ACME 28 0.9 mmm', /mmm is not understood/],
   ])('is not guessed: %s', (text, why) => expect(said(text)).toMatch(why))
 
   it('is read back as it is shown', () => {

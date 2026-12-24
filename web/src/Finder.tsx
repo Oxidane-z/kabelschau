@@ -322,7 +322,7 @@ export function Stepper({ value, onChange, min = 1, max = 200, label }: {
 }
 
 /** What to show when a search finds nothing anywhere. */
-export function FinderEmpty({ query, onReset }: { query: FinderQuery; onReset: () => void }) {
+export function FinderEmpty({ query, onReset, onNew }: { query: FinderQuery; onReset: () => void; /** makes one of the name searched for */ onNew?: (name: string) => void }) {
   const text = query.text.trim()
   return (
     <div className="fd-empty" role="status">
@@ -331,6 +331,7 @@ export function FinderEmpty({ query, onReset }: { query: FinderQuery; onReset: (
         Nothing matches{text ? <> “{text}”</> : ''}{query.pins != null ? ` with exactly ${query.pins} pin${query.pins === 1 ? '' : 's'}` : ''}.
         {query.pins != null && text ? ' Try without the pin count.' : ''}
       </span>
+      {onNew && <button type="button" className="primary" onClick={() => onNew(text)}>New connector{text && ` “${text}”`}…</button>}
       <button type="button" className="fd-reset" onClick={onReset}>Reset search</button>
     </div>
   )

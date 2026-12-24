@@ -91,7 +91,7 @@ const noPin = (w: Pick<Wire, 'from' | 'to'>, a: Terminals): Refusal | null => {
 }
 
 /** Where a wire leads from and to: a connector, or else a splice or a loose end. */
-const ends = (w: Wire): [string, string] => [pinConnector(w.from) ?? w.from, pinConnector(w.to) ?? w.to]
+export const ends = (w: Wire): [string, string] => [pinConnector(w.from) ?? w.from, pinConnector(w.to) ?? w.to]
 
 const add: Edit<{ from: string; to: string } & WireFields & Terminals, { wire: string; segment?: string; joined?: string }> = {
   id: 'wire.add', title: 'Add a wire', kind: 'edit',

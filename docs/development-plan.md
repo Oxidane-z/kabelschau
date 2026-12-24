@@ -12,7 +12,7 @@ same day after the published build was tried, from two boards to a harness and o
 planned for it comes in 0.3.0, in 0.3.x, or later. The order of the work:
 
 1. [A simpler interface](#a-simpler-interface): done, pull requests 33 and 34.
-2. [A table of wires that can be edited, and wire types](#wires-in-a-table-and-from-a-stock).
+2. [A table of wires that can be edited, and wire types](#wires-in-a-table-and-from-a-stock): done.
 3. [More connectors](#more-connectors), D-Sub first. Its parts can run beside 1 and 2.
 4. [Harnesses from a list](harnesses-from-a-list.md), parts 1 and 2: done, pull requests 29 and 31.
 5. [Before tagging](#before-tagging). Paper and Excel are checked after the interface has settled, not before.
@@ -56,7 +56,7 @@ panels are shown to the user before the rest is done.
 
 ### Wires, in a table and from a stock
 
-- **The table of wires is edited in place:** signal, colour, wire type or gauge, both ends, cable and extra length. Arrows, Enter and Tab as in a spreadsheet, several
+- **The table of wires is edited in place:** done. Signal, colour, wire type or gauge, both ends, cable and extra length. Arrows, Enter and Tab as in a spreadsheet, several
   cells at once, copy and paste of several rows from and to one, a new wire in the last row. A paste is checked whole first; what cannot be read
   is named and nothing of it is taken. One paste is one undo. Lengths that are worked out stay read only. All of it by commands (`wires.set`, `wire.add`
   and one for a table).
@@ -73,7 +73,7 @@ recorded, terminals with their gauges and insulation, and nothing guessed.
 | Step | What | Note |
 |---|---|---|
 | 1 | **D-Sub**, standard density: 9, 15, 25 and 37 ways, plug and socket, for crimp contacts and with solder cups | Done, for 0.3.0: NorComp 170 and 171. Pin and socket never mixed up: the two faces are mirror images. Crimp: housing and contacts apart, with gauge and insulation. Solder cups: no terminal, and no complaint about one |
-| 2 | **A connector from a few figures**, for whatever is not in the catalogue: pins, rows, pitch, numbering, gender, part and terminals | For 0.3.0. Draws a plain face to scale and goes to My library. Marked as made by the user, not checked against a drawing |
+| 2 | **A connector from a few figures**, for whatever is not in the catalogue | Done, for 0.3.0. One field, its name: pins, rows and pitch are read from it (`Micro-Fit 2x4 3.0 mm`). With several rows a person picks how they are counted, since no name says it. Gender, part number and terminals are not asked for. Draws a plain face and goes to My library, with a note that it was not checked against a drawing |
 | 3 | **JST XH** 2.5 mm, 2 to 10 ways, and **Micro-Fit 3.0**, two rows, 2 to 12 ways | 0.3.x. JST's models are a series as SH to PH are |
 | 4 | **Micro-D**, 9 to 37 ways | 0.3.x. Mostly bought with its wires on: as a finished end, or a housing with crimped contacts, as the maker sells it |
 | 5 | **Circular**, and anything else | Only the shells and inserts that the first real list of cables names |

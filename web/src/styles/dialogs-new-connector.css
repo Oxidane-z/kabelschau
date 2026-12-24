@@ -1,0 +1,24 @@
+/* A connector made from a few figures (NewConnector.tsx). */
+.modal.new-connector { width: min(560px, 96vw); height: auto; max-height: 90vh; }
+.new-connector form { display: flex; flex-direction: column; min-height: 0; }
+.new-connector .nc-body { display: grid; gap: 14px; padding: 14px 16px; overflow: auto; }
+.new-connector .field { margin: 0; }
+.new-connector .field > span { width: auto; }
+.new-connector .field input { padding: 6px 8px; border: 1px solid var(--line); border-radius: 7px; background: var(--card); }
+.nc-counts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 22px; font-size: 13px; }
+.nc-counts > span { display: inline-flex; align-items: center; gap: 8px; }
+.nc-counts.fd .fd-step { height: 28px; }
+.nc-counts.fd .fd-step button { width: 26px; }
+.nc-counts.fd .fd-step input { width: 44px; }
+.nc-ways { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.nc-ways legend { padding: 0 0 8px; font-size: 13px; }
+.nc-ways label { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; cursor: pointer; }
+.nc-ways label:hover { background: var(--soft); }
+.nc-ways label:has(:checked) { border-color: var(--accent); background: var(--soft); }
+.nc-ways label:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 1px; }
+.nc-ways input { flex: none; margin: 0; }
+.nc-ways svg { flex: 0 1 auto; min-width: 0; height: auto; max-height: 200px; }
+.nc-ways circle { fill: var(--card); stroke: var(--housing-edge); }
+.nc-ways svg text { fill: var(--ink); font: 15px var(--mono); }
+.nc-ways svg > text { fill: #fff; }
+.new-connector footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; border-top: 1px solid var(--line); font-size: 13px; }

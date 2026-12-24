@@ -17,6 +17,7 @@ import { project } from './project'
 import { read } from './read'
 import { replacing } from './replace'
 import { review } from './review'
+import { rows } from './rows'
 import { splice } from './splice'
 import { style } from './style'
 import { system } from './system'
@@ -37,6 +38,7 @@ export const TABLE = {
   ...splice,
   ...wire,
   ...wires,
+  ...rows,
   ...twists,
   ...pinTable,
   ...cable,

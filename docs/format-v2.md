@@ -214,7 +214,9 @@ Every row of the bill of materials has a `find` number, which the drawing's ball
 
 **Pictures.** A style may carry `image` (a data URL), `image_size: [w, h]` and `pin_at`, a map from
 pin to `[x, y]` as fractions of the picture's width and height. The editor writes these; the model
-ignores them.
+ignores them. A style with `image_size` and `pin_at` and no `image` is drawn as a plain housing of that
+shape with each pin in its place: so the editor writes a connector made from a few figures. Its `rows` and
+`pitch_mm` say what it was made from. An older version draws it with its pins in one row.
 
 **Other keys** on any item are kept as they are, so a design can carry its own bookkeeping, such as
 a `status` or a `note` on a segment.

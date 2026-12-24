@@ -24,7 +24,7 @@ test('a wire and a run of the demo are shown without scrolling, and an explanati
   await demo(page)
   const inspector = page.locator('.inspector'), scrolls = () => inspector.evaluate(e => e.scrollHeight - e.clientHeight)
   await openTable(page, 'Cut list')
-  await page.locator('.bottom-body tbody tr').first().click()
+  await page.locator('.bottom-body tbody tr').first().getByRole('rowheader').click()
   await expect(inspector.getByRole('heading', { level: 3 })).toHaveText(/^Wire /)
   expect(await scrolls()).toBeLessThanOrEqual(0)
   await expect(inspector.getByLabel('Via')).toBeHidden()                               // in a group that is closed
@@ -89,6 +89,27 @@ test('search finds a connector by part number, with or without the dash', async 
   await expect(search).toBeFocused()
   await search.fill('5037640401')
   await expect(page.locator('.parts [data-fd-row]').filter({ hasText: '503764-0401' }).first()).toBeVisible()
+})
+
+test('a connector that is in no list is made from the name that was searched for, and is there for the next design', async ({ page }) => {
+  await page.goto('/')
+  await page.keyboard.press('/')
+  await page.getByLabel('Search parts').fill('Benchplug 2x4 3.0 mm')
+  await page.getByRole('button', { name: 'New connector “Benchplug 2x4 3.0 mm”…' }).click()
+  const box = page.getByRole('dialog', { name: 'New connector' }), pin = (n: number) => page.locator(`g[data-pin="J1.${n}"] circle`).first().boundingBox()
+  await expect(box.getByLabel('Pins in all', { exact: true })).toHaveValue('8')
+  await expect(box.getByRole('button', { name: 'Add' })).toBeDisabled()              // nobody has said how they are counted
+  await box.getByRole('radio', { name: 'From the top left, to and fro between the rows' }).check()
+  await page.keyboard.press('Enter')
+  await expect(box).toHaveCount(0)
+  await expect(connectors(page)).toHaveCount(1)
+  const [one, two, three] = [(await pin(1))!, (await pin(2))!, (await pin(3))!]
+  expect(Math.abs(two.x - one.x)).toBeLessThan(1)                                    // 1 3 5 7 over 2 4 6 8
+  expect(Math.abs(three.y - one.y)).toBeLessThan(1)
+  expect(two.y).toBeGreaterThan(one.y)
+  await page.reload()
+  await page.getByLabel('Search parts').fill('Benchplug')
+  await expect(page.locator('.parts [data-fd-row]').filter({ hasText: 'Benchplug' }).first()).toBeVisible()
 })
 
 test('a search for an RF connector lists it under RF coaxial', async ({ page }) => {

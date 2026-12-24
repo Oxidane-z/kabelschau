@@ -2,7 +2,7 @@ import { type ReactNode, useEffect, useId, useState } from 'react'
 import type { Doc, Style } from './doc'
 import { TypedInput } from './Field'
 import { type Change, type Said, changeOf, readWire, wireText } from './model/wireTypes'
-import { offersOf, remember, typesKnown } from './wireOffers'
+import { offersOf, rememberChange, typesKnown } from './wireOffers'
 
 // What a wire is, in one field: its type, its size and the diameter over its insulation, as far as a person knows them.
 
@@ -31,7 +31,7 @@ export function WireInput({ doc, styles, is, mixed, label = 'Wire', name, sets, 
     const change = changeOf(is, r.said)
     const done = set(change)
     if (typeof done === 'string') setWrong({ text: typed, why: done })
-    else if (done) remember(doc, Object.fromEntries(Object.entries({ ...is, ...(change.awg != null && { mm2: null }), ...(change.mm2 != null && { awg: null }), ...change }).filter(([k, v]) => v != null && (k !== 'od_mm' || 'od_mm' in change))))
+    else if (done) rememberChange(doc, is, change)
   }
   return <>
     <label className="field"><span>{label}</span>

@@ -44,4 +44,5 @@ export const dialogsOf = (p: Page): Record<string, () => unknown> => ({
   Formboard: () => p.menu('Export', 'Formboard…'),
   'Replace with another model': () => (window as any).kabelschau.execute('view.dialog', { dialog: 'replace-connector', connector: 'J8' }),
   'Connector library': () => p.click(p.button('Manage…')),
+  'New connector': () => p.click(p.button('New…')),
 })

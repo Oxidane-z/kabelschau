@@ -32,7 +32,7 @@ const open = (view: string) => {
 
 it('are named in the cut list and at the wire ends', () => {
   open('Cut list')
-  const [head, ...rows] = cells('Cut list'), size = head.indexOf('Size'), twist = head.indexOf('Twist')
+  const [head, ...all] = cells('Cut list'), rows = all.slice(0, -1), size = head.indexOf('Wire'), twist = head.indexOf('Twist')
   expect(rows.map(r => r[size])).toEqual(['K1: RG316 coax, 50 Ω', 'AWG 24', 'AWG 24', 'K2: RG178 coax, impedance not given'])
   expect(rows.map(r => r[twist])).toEqual(['', 'T1, 20 mm per turn', 'T1, 20 mm per turn', ''])
   open('Ends')

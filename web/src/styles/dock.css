@@ -22,7 +22,9 @@
 .dock-grip:focus-visible { box-shadow: 0 0 0 2px var(--accent) inset; border-radius: 4px; }
 @media (pointer: coarse) { .dock-grip { inset: -12px 0 auto; height: 24px; } .dock-grip::after { top: 10px; } }
 /* the tables that share a tab */
-.dock-views { flex: none; align-self: flex-start; display: flex; flex-wrap: wrap; gap: 2px; margin: 9px 14px 5px; padding: 2px; border-radius: 9px; background: var(--soft); }
+.dock-head { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 0 6px; margin: 9px 14px 5px; }
+.dock-head > .help-text { width: 100%; max-width: 110ch; margin: 6px 0 2px; font-size: 12px; }
+.dock-views { flex: none; display: flex; flex-wrap: wrap; gap: 2px; padding: 2px; border-radius: 9px; background: var(--soft); }
 .dock-views button { display: flex; align-items: center; gap: 6px; padding: 3px 9px; border: 0; border-radius: 7px; background: none; color: var(--muted); font-size: 12px; white-space: nowrap; }
 .dock-views button.on { background: var(--card); color: var(--ink); font-weight: 600; box-shadow: 0 1px 2px rgba(var(--tint), .14); }
 .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--danger); margin-left: 6px; }

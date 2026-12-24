@@ -20,7 +20,7 @@ There is no server and no account: a design never leaves your machine.
 | **Checks as you draw** | A pin that does not exist, a wire with no way through, a gauge or an insulation no terminal of the connector takes, two wires too thick for one terminal, a wire with no gauge or colour, a misspelt field. Each says where it is. |
 | **Coax and twisted wires** | A wire between RF connectors is a coax, with the impedance, diameter and least bend radius of its type from a maker's data sheet, held against the connectors on it. Wires can be twisted together, several pairs in one cable, and are cut longer by what the turns take up. A differential pair that is not twisted is asked about. |
 | **Electrical checks** | A supply on a ground, 5 V on a 3.6 V input, two outputs on one net, a swapped pair, from the boards' nets and from what you say a pin is. |
-| **Cut list** | Every wire with its route and length, plus the allowance you set. |
+| **Cut list** | Every wire with its route and length, plus the allowance you set. In the editor it is typed in as a spreadsheet is, and rows are pasted from and to one. |
 | **Wire ends** | Which terminal to crimp on each end, chosen by the wire's gauge and its insulation from those the connector model lists, and how far to strip. Where two fit, or one named by hand does not, you are asked. |
 | **Bill of materials** | Housings, terminals and cavity plugs; wire, cables and coverings by part number, or by gauge, colour and type without one; cables bought finished; splices, labels and your own extra parts. A row that cannot be ordered yet says what it lacks. Rows are numbered; the drawing's balloons refer to them. |
 | **Test table** | The continuity checks to make on the finished harness, and the pins that must stay open. |
@@ -41,7 +41,8 @@ There is no server and no account: a design never leaves your machine.
 2. Press `/` and search Parts by family, model or part number. Drag two connectors onto the canvas.
    What you used last comes first. The catalogue is filed by kind (wire-to-board, D-Sub, cable assemblies,
    RF coaxial), then by family; RF coaxial, one line at the end that opens, holds Würth Elektronik's cable
-   connectors from MMCX and U.FL-size UMRF to N-type.
+   connectors from MMCX and U.FL-size UMRF to N-type. **New…** makes one that is in no list from its name,
+   as `Micro-Fit 2x4 3.0 mm`.
 3. Drag from a pin of one to a pin of the other. That makes the wire and, if there is none yet, the
    segment between the two connectors.
 4. Click the segment's label and type its length in millimetres; `Tab` goes on to the next segment without one.

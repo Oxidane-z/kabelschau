@@ -212,6 +212,7 @@ puts the file where it belongs. What is in a file is data. Nothing in it is run 
 | [`wire.share-figures`](#wireshare-figures) | Give the other wires of this size its figures | edit |
 | [`wires.set`](#wiresset) | Change several wires | edit |
 | [`wires.find`](#wiresfind) | Find wires | engine |
+| [`wires.set-rows`](#wiresset-rows) | Change wires row by row | edit |
 | [`wires.twist`](#wirestwist) | Twist together | edit |
 | [`wires.untwist`](#wiresuntwist) | Untwist | edit |
 
@@ -1431,6 +1432,10 @@ Adds a connector model to the design, for connector.add. Look in the catalogue f
 
 - `model` (text): what it is called, as Pico-Lock 1.00 mm, 4 circuits
 - `pins` (whole number, 1 or more): how many pins it has, up to 200
+- `rows` (whole number, 1 or more): in how many rows they stand, up to 10, for a model without a picture: it is then drawn as a plain housing with each pin in its place. Where they do not come out even, the first rows have one more, as a D-Sub has. Say with it how they are counted
+- `counted` (`"along"`, `"across"`): how the pins of several rows are counted, seen from the side the wires go in, as the maker's drawing has it: along (1 2 3 above 4 5 6) or across (1 3 5 above 2 4 6)
+- `pin_1` (`"left"`, `"right"`): where pin 1 of several rows is, seen the same way: at the top left, which it is if not given, or at the top right
+- `pitch_mm` (number or null, more than 0): from one pin of a row to the next, in mm: the scale of the formboard
 - `maker` (text or null): who makes it
 - `part` (text or null): its part number, to order it by
 - `prebuilt` (true or false): true if it comes only on a finished cable, which is bought and not made here
@@ -1460,6 +1465,10 @@ Changes what is given of one model and leaves the rest, for every connector of t
 - `id` (text, needed): the model, by its id in the design, as cs1
 - `model` (text): what it is called, as Pico-Lock 1.00 mm, 4 circuits
 - `pins` (whole number, 1 or more): how many pins it has, up to 200
+- `rows` (whole number, 1 or more): in how many rows they stand, up to 10, for a model without a picture: it is then drawn as a plain housing with each pin in its place. Where they do not come out even, the first rows have one more, as a D-Sub has. Say with it how they are counted
+- `counted` (`"along"`, `"across"`): how the pins of several rows are counted, seen from the side the wires go in, as the maker's drawing has it: along (1 2 3 above 4 5 6) or across (1 3 5 above 2 4 6)
+- `pin_1` (`"left"`, `"right"`): where pin 1 of several rows is, seen the same way: at the top left, which it is if not given, or at the top right
+- `pitch_mm` (number or null, more than 0): from one pin of a row to the next, in mm: the scale of the formboard
 - `maker` (text or null): who makes it
 - `part` (text or null): its part number, to order it by
 - `prebuilt` (true or false): true if it comes only on a finished cable, which is bought and not made here
@@ -1684,11 +1693,12 @@ Selects connectors and nodes together, to be moved, lined up, copied or deleted,
 
 Open a dialog: kind `view`.
 
-Opens a dialog for the person, in place of the one that is open, or closes it. "search" is the search in the design; a program finds things with find. "connections" is Harnesses from a list; a program has connections.read. A person reviews and releases in "releases". "replace-connector" gives a connector another model; a program does that with connector.replace.
+Opens a dialog for the person, in place of the one that is open, or closes it. "search" is the search in the design; a program finds things with find. "connections" is Harnesses from a list; a program has connections.read. A person reviews and releases in "releases". "replace-connector" gives a connector another model; a program does that with connector.replace. "new-connector" makes a model from a few figures; a program has style.add.
 
-- `dialog` (`"help"`, `"search"`, `"library"`, `"releases"`, `"package"`, `"pin-table"`, `"connections"`, `"soldered-ends"`, `"route-fixes"`, `"replace-connector"`, `"none"`, needed): which; none to close
+- `dialog` (`"help"`, `"search"`, `"library"`, `"releases"`, `"package"`, `"pin-table"`, `"connections"`, `"soldered-ends"`, `"route-fixes"`, `"replace-connector"`, `"new-connector"`, `"none"`, needed): which; none to close
 - `connector` (text): for replace-connector: which one, as J1. If not given, the one that is selected
 - `style` (text or null): for replace-connector: the model to start with, by its id in the design; null for a plain connector. If not given, the person chooses it
+- `name` (text): for new-connector: what it is called, as Micro-Fit 2x4 3.0 mm; pins, rows and pitch are read from it
 
 ### view.find-part
 
@@ -1878,6 +1888,27 @@ Lists the wires that something is true of, by their ids in value.wires, for wire
   - `type` (text): those of this type, as UL1061
   - `net` (text): those on this net, which is all that is electrically joined: its name, as GND, or a pin on it, as J1.3. Only wires.find works that out: ask it, and give the ids to the other
   - `has_none` (list of `"size"`, `"awg"`, `"mm2"`, `"od_mm"`, `"color"`, `"signal"`, `"cable"`, `"via"`, `"extra_mm"`, `"part"`): those where none of these is given; size is awg and mm2 together
+
+### wires.set-rows
+
+Change wires row by row: kind `edit`.
+
+Changes several wires, each in its own way, and adds wires, in one step. A row with an id changes that wire, and leaves what it does not name. A row without one is a new wire, for which wire.add says what holds. All of it is done or nothing: if anything is wrong it is refused with the code bad-rows, and details.cells lists every wrong cell with its row (counted from 0), field, code and message. value.wires is the wire of each row, in order, value.added those that are new and value.changed those that are different now.
+
+- `rows` (list of object, needed): the wires, each by a row of its own
+  - `id` (text): the wire, as W1. If not given, the row is a new one
+  - `from` (text or null): its first end: a pin (J1.3), a splice (SP1) or a loose end (LE1). On another pin of the same connector it keeps the terminal named for it; a label stays wherever it goes. null, or an empty text, leaves the end loose where it was
+  - `to` (text or null): its other end, in the same way. A new wire needs both
+  - `signal` (text or null): the name of its signal
+  - `color` (text or null): its colour as a code: BK black, WH white, GY grey, PK pink, RD red, OG orange, YE yellow, GN green, TQ turquoise, BU blue, VT violet, BN brown, OL olive, LB light blue, BG beige, IV ivory, SL slate, CU copper, SN tin, SR silver, GD gold. Two with a stroke between them where it has a stripe, as GN/YE. A hex colour, as #ff8000, is taken too
+  - `type` (text or null): what kind of wire it is, as UL1061. With its size it brings the figures that are known of it, the diameter over the insulation first: as other wires of the design have them, or from the data sheet of a type that wire.types lists. What came with the type or size it had goes
+  - `awg` (number or null): its size as AWG, from 0 to 50. A wire has one size: this takes mm2 away
+  - `mm2` (number or null): its size as a cross-section in mm², in place of awg, which this takes away
+  - `od_mm` (number or null, more than 0): its diameter over the insulation in mm, measured or from its data sheet. With the size it decides which terminal fits
+  - `cable` (text or null): the id of the cable it is a core of, as C1. A name no cable has yet makes one: say what it is with cable.set
+  - `extra_mm` (number or null): length added to the way it takes, in mm
+  - `via` (list of text or null): ids of the nodes and segments it has to pass, in order; none for the shortest way
+- `dry_run` (true or false): true to change nothing, and only answer what it would do, or what is wrong
 
 ### wires.twist
 

@@ -9,6 +9,7 @@ export type Part =
   | { kind: 'node' }
   | { kind: 'plain'; pins: number }
   | ModelPart
+  /** one made from a few figures (NewConnector.tsx) */ | { kind: 'made'; id: string; style: Style }
 
 export const PART_MIME = 'application/x-kabelschau-part'
 
@@ -19,6 +20,8 @@ interface Props {
   /** Put the part at the nearest free spot (the keyboard and double-click way in). */
   onAdd: (p: Part) => void
   onManage: () => void
+  /** Make one that is in no list, called as it was searched for. */
+  onNew: (name: string) => void
   onClose: () => void
 }
 
@@ -28,7 +31,7 @@ const PLAIN: FinderItem = { key: 'plain', id: 'plain', title: 'Plain connector' 
 
 /** The parts you build a harness from, to drag onto the canvas: a branch node, a plain connector,
  *  and every connector model there is (Models.tsx). */
-export function Parts({ doc, mine, last, onAdd, onManage, onClose }: Props) {
+export function Parts({ doc, mine, last, onAdd, onManage, onNew, onClose }: Props) {
   const [pins, setPins] = useState(4)
   const drag = (p: Part) => (e: DragEvent<HTMLElement>) => {
     e.dataTransfer.setData(PART_MIME, JSON.stringify(p))
@@ -40,10 +43,11 @@ export function Parts({ doc, mine, last, onAdd, onManage, onClose }: Props) {
     <aside className="parts fd fd-side" aria-label="Parts" data-fd-scope>
       <header className="fd-top">
         <h3>Parts</h3>
+        <button className="ghost" onClick={() => onNew('')} title="Make a connector that is in no list, from its name, pins and rows">New…</button>
         <button className="ghost" onClick={onManage} title="Edit connector models: pictures, pin positions, part numbers">Manage…</button>
         <button className="ghost icon-only" onClick={onClose} title="Hide parts (C)" aria-label="Hide parts"><Icon name="close" size={16} /></button>
       </header>
-      <Models doc={doc} mine={mine} last={last} label="Search parts" mode="place" hint={HINT} onActivate={onAdd} onDragStart={(e, p) => drag(p)(e)}>
+      <Models doc={doc} mine={mine} last={last} label="Search parts" mode="place" hint={HINT} onActivate={onAdd} onDragStart={(e, p) => drag(p)(e)} onNew={onNew}>
         <section className="fd-sec" aria-label="Basic parts">
           <ul className="fd-items fd-quick">
             <FinderRow item={NODE} glyph="node" compact mode="place" hint={`Where the harness forks. ${HINT}`}

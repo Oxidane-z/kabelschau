@@ -148,7 +148,7 @@ describe('a row, by the keyboard', () => {
   const rows = () => $$('.bottom-body tbody tr'), stops = () => rows().filter(r => r.getAttribute('tabindex') === '0')
   const press = (key: string) => p.key(key, { target: document.activeElement })
   it('is reached with the arrow keys and goes to its thing with Enter', () => {
-    open('Wires', 'Cut list')
+    open('Wires', 'Ends')
     expect(stops()).toEqual([rows()[0]])                                             // one stop for the whole table
     p.act(() => rows()[0].focus())
     const before = $('.inspector')?.textContent
@@ -161,7 +161,7 @@ describe('a row, by the keyboard', () => {
     press('ArrowDown'); expect(document.activeElement === rows().at(-1) as unknown).toBe(true)
     press('Home'); expect(document.activeElement === rows()[0] as unknown).toBe(true)
   })
-  it.each([['Wires', 'Ends'], ['Wires', 'Labels'], ['Wires', 'Nets'], ['Tests and build', 'Continuity tests']])('so in %s, %s', (name, inside) => {
+  it.each([['Wires', 'Labels'], ['Wires', 'Nets'], ['Tests and build', 'Continuity tests']])('so in %s, %s', (name, inside) => {
     open(name, inside)
     expect(stops().length).toBe(1)
     p.act(() => rows()[0].focus()); press('Enter')
@@ -171,7 +171,7 @@ describe('a row, by the keyboard', () => {
 
 describe('several wires, picked in a table', () => {
   const rows = (label = 'Cut list') => table(label).querySelectorAll('tbody tr'), id = (r: FakeElement) => r.querySelector('td').textContent
-  const click = (r: FakeElement, more = {}) => p.act(() => { fire(r, 'click', more) })
+  const click = (r: FakeElement, more = {}) => p.act(() => { fire(r.querySelector('td'), 'click', more) })      // the first cell, which is the handle of the row in the cut list
   const marked = () => {
     const on = $$('.bottom-body tr.on')
     // told to a screen reader as well, which hears it of the rows of a grid only
@@ -198,7 +198,7 @@ describe('several wires, picked in a table', () => {
     expect((await selected() as { wires: string[] }).wires.sort()).toEqual(all.slice(1, 5).sort())
   })
   it('by the keyboard: Enter with Ctrl or Shift does the same', async () => {
-    const [a, b, c] = rows().map(id), enter = (r: FakeElement, more = {}) => p.act(() => { fire(r, 'keydown', { key: 'Enter', ...more }) })
+    const [a, b, c] = rows().map(id), enter = (r: FakeElement, more = {}) => { p.act(() => r.querySelector('td').focus()); p.key('Enter', { target: r.querySelector('td'), ...more }) }
     enter(rows()[0]); enter(rows()[2], { shiftKey: true })
     expect(marked()).toEqual([a, b, c])
     enter(rows()[1], { ctrlKey: true })

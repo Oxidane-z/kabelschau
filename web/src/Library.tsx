@@ -8,6 +8,7 @@ import { Icon } from './Icons'
 import { num } from './inspector/common'
 import { RF, cablesOf, isRf } from './model/coax'
 import { terminalsOf } from './model/edit'
+import { hasFace } from './model/geometry'
 import { PinNames } from './PinNames'
 import { namesOf, styleCount } from './pins'
 import { Dialog } from './session/Dialog'
@@ -321,7 +322,7 @@ export function Library({ doc, run, onClose, say, mine, setMine }: {
                   </div>
                 </>
               ) : (
-                <p className="muted pad">No picture. Take one that looks into the wire side, like a datasheet view.</p>
+                <p className="muted pad">{hasFace(style) ? 'It is drawn from its figures, as a plain housing with each pin in its place. A picture can take its place: one' : 'No picture. Take one'} that looks into the wire side, like a datasheet view.</p>
               )}
             </section>
           )}

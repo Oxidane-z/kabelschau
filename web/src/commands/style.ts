@@ -1,5 +1,6 @@
 import { addStyle, inOrder, markPins, patchStyle, removeStyle, setStyle, terminalsOf } from '../model/edit'
 import { RF } from '../model/coax'
+import { COUNTED, type Counted, MOST_PINS, MOST_ROWS, STARTS, type Start, drawnFrom, faceOf } from '../model/face'
 import { ORDER } from '../model/geometry'
 import type { Doc, Exit, Pos, Style, Terminal } from '../model/types'
 import { asPins, namesOf, pinNameProblems, setPinNames, strayPins, styleCount } from '../pins'
@@ -12,8 +13,8 @@ import type { Edit, Refusal, Schema } from './types'
 
 // The connector models of the design. It carries its own copy of each, so that its file is complete by itself.
 
-const MODEL = id('the model, by its id in the design, as cs1'), MOST_PINS = 200, MOST_PIXELS = 640
-interface Given { model?: string; pins?: number; maker?: string | null; part?: string | null; prebuilt?: boolean; exit?: Exit | null; terminals?: Terminal[] | null
+const MODEL = id('the model, by its id in the design, as cs1'), MOST_PIXELS = 640
+interface Given { model?: string; pins?: number; rows?: number; counted?: Counted; pin_1?: Start; pitch_mm?: number | null; maker?: string | null; part?: string | null; prebuilt?: boolean; exit?: Exit | null; terminals?: Terminal[] | null
   category?: string | null; cables?: string[] | null; impedance_ohm?: number | null
   picture?: { data: string; width: number; height: number } | null; pin_marks?: Record<string, { x: number; y: number } | null> | null }
 const AWG = { anyOf: [{ type: 'number' }, { type: 'array', items: { type: 'number' }, minItems: 2 }], description: 'the wire it is for: one AWG size, or two for a range, as [22, 26]' } satisfies Schema
@@ -21,6 +22,10 @@ const OD = 'the diameters over the insulation it takes, in mm, as [0.8, 1.4]; [0
 const SEAL = 'part number of the wire seal', BY = 'who makes it, if not the maker of the housing', DIAMETERS = { items: { type: 'number', minimum: 0 }, minItems: 2, description: OD } satisfies Schema
 const FIELDS: { [K in keyof Given]-?: Schema } = {
   model: id('what it is called, as Pico-Lock 1.00 mm, 4 circuits'), pins: { type: 'integer', minimum: 1, description: `how many pins it has, up to ${MOST_PINS}` },
+  rows: { type: 'integer', minimum: 1, description: `in how many rows they stand, up to ${MOST_ROWS}, for a model without a picture: it is then drawn as a plain housing with each pin in its place. Where they do not come out even, the first rows have one more, as a D-Sub has. Say with it how they are counted` },
+  counted: oneOf(COUNTED, 'how the pins of several rows are counted, seen from the side the wires go in, as the maker\'s drawing has it: along (1 2 3 above 4 5 6) or across (1 3 5 above 2 4 6)'),
+  pin_1: oneOf(STARTS, 'where pin 1 of several rows is, seen the same way: at the top left, which it is if not given, or at the top right'),
+  pitch_mm: number('from one pin of a row to the next, in mm: the scale of the formboard', { exclusiveMinimum: 0 }),
   maker: text('who makes it'), part: text('its part number, to order it by'),
   prebuilt: flag('true if it comes only on a finished cable, which is bought and not made here'),
   exit: oneOf([...ORDER, null], 'the side of the picture its cable leaves by; null for not known'),
@@ -40,7 +45,7 @@ const FIELDS: { [K in keyof Given]-?: Schema } = {
 const long = (t: { awg?: unknown; od_mm?: unknown }) => (['awg', 'od_mm'] as const).find(k => Array.isArray(t[k]) && t[k].length > 2)
 /** The design with a model changed so, and what to say of it. */
 function apply(doc: Doc, style: string, given: Given): { ok: true; doc: Doc; notes: string[] } | Refusal {
-  const { pins, terminals, picture, pin_marks: marks, ...rest } = given, was = doc.styles.find(s => s.id === style)!, wrong = (at: string, says: string) => refuse('bad-arguments', `${at} ${says}.`, at)
+  const { pins, rows, counted, pin_1, terminals, picture, pin_marks: marks, ...rest } = given, was = doc.styles.find(s => s.id === style)!, wrong = (at: string, says: string) => refuse('bad-arguments', `${at} ${says}.`, at)
   if (pins !== undefined && pins > MOST_PINS) return wrong('pins', `has to be ${MOST_PINS} or less, not ${pins}`)
   const range = terminals?.findIndex(t => !!long(t)) ?? -1
   if (range >= 0) return wrong(`terminals[${range}]`, 'has a range of more than two numbers')
@@ -53,6 +58,14 @@ function apply(doc: Doc, style: string, given: Given): { ok: true; doc: Doc; not
   if ('prebuilt' in said) said.prebuilt = said.prebuilt || undefined
   let next = setStyle(doc, style, { ...said, ...(pins !== undefined && { pincount: pins }), ...(terminals !== undefined && { terminals: terminals?.map(inOrder) }),
     ...(picture !== undefined && { image: picture?.data, image_size: picture ? [picture.width, picture.height] : undefined }) })
+  const drawn = drawnFrom(was), asked = (['rows', 'counted', 'pin_1'] as const).find(k => given[k] !== undefined)
+  if (asked || (drawn && pins !== undefined && !picture)) {
+    const all = pins ?? styleCount(was), many = Math.min(rows ?? drawn?.rows ?? 1, rows === undefined ? all : MOST_PINS), how = counted ?? drawn?.counted
+    if (next.styles.find(s => s.id === style)!.image) return refuse('has-picture', `${was.model ?? style} has a picture, and its pins are marked on that.`, asked)
+    if (many > Math.min(MOST_ROWS, all)) return wrong('rows', `has to be ${Math.min(MOST_ROWS, all)} or less, not ${many}`)
+    if (many > 1 && !how) return refuse('bad-arguments', 'Say how the pins of several rows are counted, as the maker\'s drawing has them: along (1 2 3 above 4 5 6) or across (1 3 5 above 2 4 6).', 'counted')
+    next = setStyle(next, style, many > 1 ? { rows: many, ...faceOf({ pins: all, rows: many, counted: how!, start: pin_1 ?? drawn?.start ?? 'left' }) } : { rows: undefined, image_size: undefined, pin_at: undefined })
+  }
   const now = next.styles.find(s => s.id === style)!, names = namesOf(now), n = styleCount(now)
   if (marks === null && Object.keys(now.pin_at ?? {}).length) next = patchStyle(next, style, { pin_at: {} })
   if (marks) {

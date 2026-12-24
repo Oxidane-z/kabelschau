@@ -5,6 +5,7 @@ import { CalculationsTab } from '../Calculations'
 import { causesOf } from '../causes'
 import { DOCK, DOCK_TABS, type DockTab, type DockTable, tabOf } from '../commands/view'
 import { type EngineShown, EngineTrouble } from '../EngineTrouble'
+import { Help } from '../Help'
 import { Icon } from '../Icons'
 import type { Report } from '../model/report'
 import type { Doc, Sel } from '../model/types'
@@ -33,6 +34,10 @@ const TAB: Record<DockTab, { label: string; icon: string; title: string }> = {
 /** The tables that share a tab. */
 const VIEW: Partial<Record<DockTable, string>> = { 'cut-list': 'Cut list', ends: 'Ends', labels: 'Labels', nets: 'Nets', tests: 'Continuity tests', build: 'Build status' }
 
+const CUT_LIST = `Type in a cell to change it: Enter goes down, Tab goes right, Esc leaves it as it was, Del empties it. The first cell of a row selects its wire, with Ctrl or Shift several.
+  Under Wire goes its type, size and insulation, as UL1061 28 or 0.5 mm² 1.6 mm. The last row is for a new wire: its two ends are enough. Shift marks a block. Ctrl+C and Ctrl+V copy and paste, also from a spreadsheet;
+  a first row with the names of the columns says which is which, also Cable and Extra, which are shown where a wire has one.`
+
 /** The dock under the canvas: the tables made from the engine's report. The canvas has what it leaves (room.ts). */
 export function Dock({ doc, report, setSel, engine, stale, run, dock, focus = null, clearFocus, select, picked }: {
   doc: Doc; report: Report | null; setSel: (s: Sel) => void
@@ -59,7 +64,7 @@ export function Dock({ doc, report, setSel, engine, stale, run, dock, focus = nu
   const causes = useMemo(() => causesOf(issues), [issues])
   const errors = issues.filter(i => i.level === 'error').length
   const loads = report?.calculations?.loads.length
-  const counts: Partial<Record<DockTable, number>> = report ? { problems: causes.length, 'cut-list': report.cut_list.length, ends: report.ends.length, labels: report.labels.length,
+  const counts: Partial<Record<DockTable, number>> = report ? { problems: causes.length, 'cut-list': doc.wires.length, ends: report.ends.length, labels: report.labels.length,
     nets: report.nets.length, 'parts-list': report.bom.length, tests: report.system?.tests.length ?? report.test_table.length, ...(loads && { calculations: loads }) } : {}
   const tabs = DOCK_TABS.map(id => ({ id, label: TAB[id].label, count: id === 'tests-and-build' ? undefined : counts[DOCK[id][0]], dot: id === 'problems' && errors > 0 }))
   const row = tabsAt(width, tabs, open ? tab : undefined)
@@ -74,7 +79,7 @@ export function Dock({ doc, report, setSel, engine, stale, run, dock, focus = nu
   const shown = (r: Report) => {
     switch (table) {
       case 'problems': return <Issues doc={doc} report={r} causes={causes} stale={stale} run={run} confirming={confirming} setConfirming={setConfirming} />
-      case 'cut-list': return <CutList doc={doc} report={r} setSel={setSel} pick={pick} picked={picked} />
+      case 'cut-list': return <CutList doc={doc} report={r} setSel={setSel} pick={pick} picked={picked} run={run} />
       case 'ends': return <>{ofFocus('Ends', 'tests', 'Their continuity tests')}<EndList doc={doc} report={r} focus={focus} setSel={setSel} pick={pick} picked={picked} /></>
       case 'labels': return <LabelList doc={doc} report={r} setSel={setSel} />
       case 'nets': return <NetList report={r} setSel={setSel} />
@@ -102,8 +107,8 @@ export function Dock({ doc, report, setSel, engine, stale, run, dock, focus = nu
       </nav>
       {open && <div className="dock-sheet">
         <Grip box={box} height={height} run={run} />
-        {views.length > 1 && <div className="dock-views" role="group" aria-label={TAB[tab].label}>{views.map(v => (
-          <button key={v} className={v === table ? 'on' : ''} aria-pressed={v === table} onClick={() => run('view.dock', { table: v })}>{VIEW[v]}{counts[v] !== undefined && <b>{counts[v]}</b>}</button>))}</div>}
+        {views.length > 1 && <div className="dock-head"><div className="dock-views" role="group" aria-label={TAB[tab].label}>{views.map(v => (
+          <button key={v} className={v === table ? 'on' : ''} aria-pressed={v === table} onClick={() => run('view.dock', { table: v })}>{VIEW[v]}{counts[v] !== undefined && <b>{counts[v]}</b>}</button>))}</div>{table === 'cut-list' && <Help about="the cut list">{CUT_LIST}</Help>}</div>}
         <div className="bottom-body">{body}{table === 'problems' && <SetAside doc={doc} run={run} />}</div>
       </div>}
     </section>

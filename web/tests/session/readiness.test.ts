@@ -43,7 +43,7 @@ beforeEach(() => { for (let i = 0; i < 4; i++) p.key('Escape'); p.act(() => h.ho
 describe('the four lines', () => {
   it('say of the demo that it may be made, that no net was judged, and that 11 of 18 rows lack something', async () => {
     await harness(0); ask()
-    expect(said()).toEqual([['May be made', 'Yes'], ['Nets', 'Not judged'], ['To order', '11 of 18 rows lack something'], ['Review', 'Not reviewed']])
+    expect(said()).toEqual([['May be made', 'Yes'], ['Nets', 'Not judged'], ['To order', '11 of 18 rows without a part number'], ['Review', 'Not reviewed']])
     expect(box().querySelector('[role="alert"]'), 'it is no draft').toBeNull()
     expect(p.button('Make the package', box())).toBeTruthy()
     expect([ready().to_order.lacking.length, ready().to_order.rows], 'the report says the same').toEqual([11, 18])
@@ -115,7 +115,7 @@ describe.each(WAYS)('with %s', (how, take) => {
     expect(form()).toBeNull()
     expect([ready().to_order.rows, ready().to_order.lacking.length]).toEqual([was.rows, was.lacking.length - 1])
     ask()
-    expect(said()[2]).toEqual(['To order', `${was.lacking.length - 1} of ${was.rows} rows lack something`])
+    expect(said()[2]).toEqual(['To order', `${was.lacking.length - 1} of ${was.rows} rows without a part number`])
     p.key('Escape'); p.key('z', { ctrlKey: true }); await again()
     expect(ready().to_order.lacking.length).toBe(was.lacking.length)
   }, 20_000)

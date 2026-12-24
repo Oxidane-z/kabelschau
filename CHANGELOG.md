@@ -51,6 +51,7 @@ What changed for someone who uses the editor or the Python package. The number a
   a segment its length, covering and wires, one line each. Everything else is in closed groups that say what is set in
   them, as `Twist: T1, with W2`. One with a problem in it has a mark, and a problem that leads there opens it. Explanations
   open with a small `?`. A click on a wire in a segment's list goes to its fields, which are no longer in the list itself.
+  A part number is given in the Parts list; the panels show one that is given, and do not ask for one.
 - **From two boards to a harness.** Open two KiCad 9 or 10 boards (`.kicad_pcb`, `.net`) or Altium boards (`.PcbDoc`),
   pick a connector on each, take a recommended housing and check the wires it proposes. [#5], [#14]
 - **The dialogs that wire boards ask for the gauge and colours of the wires**, for all at once or one by one, offer only

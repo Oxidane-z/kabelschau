@@ -46,6 +46,8 @@ const choose = (e: FakeElement, value: string) => p.act(() => { e.value = value;
 const select = (label: string) => inspector().querySelectorAll('select').find(s => s.getAttribute('aria-label') === label) ?? labelled(label).querySelector('select')
 const tick = (label: string) => p.act(() => { const box = inspector().querySelectorAll('label').find(l => l.textContent.trim() === label)!.querySelector('input') as FakeElement; box.checked = !box.checked; fire(box, 'click') })
 const press = (name: string) => p.click(p.button(name, inspector()))
+/** As the parts list does, where a part number is given first. */
+const give = async (args: object) => { expect(await (window as any).kabelschau.execute('part.give', args)).toMatchObject({ ok: true }); p.act(() => {}) }
 const group = (name: string) => inspector().querySelectorAll('[role="group"]').find(g => g.getAttribute('aria-label') === name)
 const cable = () => p.stored().cables![0]
 /** One step back is all of it. */
@@ -104,9 +106,14 @@ describe('a wire', () => {
     expect(calls).toEqual([['wire.figures', { id: 'W4', ohm_per_m: 0.05 }], ['wire.share-figures', { id: 'W4' }]])
     expect([toast(), p.stored().wires[4].ohm_per_m]).toEqual(['Gave 1 more AWG 22 wire these figures, where they had none.', 0.05])
   })
-  it('is ordered by a part number', () => {
-    pick('W4'); enter('Maker', 'Alpha'); enter('Part no.', '3051')
-    expect(calls).toEqual([['part.give', { kind: 'wire', ids: ['W4'], maker: 'Alpha' }], ['part.give', { kind: 'wire', ids: ['W4'], part: '3051' }]])
+  it('has a part number to change and to take away where one is given, and asks for none where not', async () => {
+    pick('W4')
+    expect([labelled('Maker'), labelled('Part no.')]).toEqual([undefined, undefined])
+    await give({ kind: 'wire', ids: ['W4'], part: '3050' })
+    enter('Maker', 'Alpha'); enter('Part no.', '3051')
+    expect(calls.slice(-2)).toEqual([['part.give', { kind: 'wire', ids: ['W4'], maker: 'Alpha' }], ['part.give', { kind: 'wire', ids: ['W4'], part: '3051' }]])
+    enter('Maker', ''); enter('Part no.', '')
+    expect([p.stored(), labelled('Part no.')]).toEqual([before, undefined])
   })
 })
 
@@ -148,11 +155,12 @@ describe('a cable', () => {
 })
 
 describe('a segment', () => {
-  it('is folded, labelled, covered and built', () => {
+  it('is folded, labelled, covered and built', async () => {
     pick('S1'); press('Fold this run'); press('Remove the fold'); press('Add a label'); press('Remove label L1')
     expect(calls).toEqual([['segment.fold', { id: 'S1' }], ['segment.unfold', { id: 'S1' }], ['label.add', { where: 'S1' }], ['label.delete', { id: 'L1' }]])
-    choose(select('Build status of S1'), 'crimped'); choose(select('Build status of S1'), ''); enter('Its maker', 'Tesa')
-    expect(calls.slice(4)).toEqual([['segment.set', { id: 'S1', status: 'crimped' }], ['segment.set', { id: 'S1', status: null }], ['part.give', { kind: 'covering', ids: ['S1'], maker: 'Tesa' }]])
+    choose(select('Build status of S1'), 'crimped'); choose(select('Build status of S1'), '')
+    await give({ kind: 'covering', ids: ['S1'], part: '51036' }); enter('Maker', 'Tesa')
+    expect(calls.slice(4).filter(c => !('part' in (c[1] as object)))).toEqual([['segment.set', { id: 'S1', status: 'crimped' }], ['segment.set', { id: 'S1', status: null }], ['part.give', { kind: 'covering', ids: ['S1'], maker: 'Tesa' }]])
   })
   it('is deleted, and nothing is selected then', () => {
     pick('S3'); press('Delete segment')

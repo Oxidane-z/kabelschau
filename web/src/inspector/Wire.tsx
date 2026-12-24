@@ -10,7 +10,7 @@ import { sets } from '../needs'
 import type { Run } from '../session/run'
 import { Shield } from '../ShieldEnds'
 import { Head } from './Buttons'
-import { CablePart, WirePart } from './Buying'
+import { PartNumber } from './Buying'
 import { Coax, CoaxType, MakeCoax } from './Coax'
 import { type Shown, num } from './common'
 import { CableFigures, WireFigures } from './Figures'
@@ -111,7 +111,7 @@ function Pair({ doc, w, run }: { doc: Doc; w: Wire; run: Run }) {
 /** The cable a wire is a core of, and the way to make it a coax. */
 function CableOf({ doc, w, report, run, setSel }: Part) {
   const cable = doc.cables?.find(x => x.id === w.cable), cores = w.cable ? doc.wires.filter(x => x.cable === w.cable).map(x => x.id) : []
-  const lacks = asked(report, 'wire', w.id, 'cable') || asked(report, 'cable', w.cable, 'type', 'part', 'shield', 'shield_ends', 'min_bend_mm', 'od_mm', 'ohm_per_m', 'g_per_m')
+  const lacks = asked(report, 'wire', w.id, 'cable') || asked(report, 'cable', w.cable, 'type', 'shield', 'shield_ends', 'min_bend_mm', 'od_mm', 'ohm_per_m', 'g_per_m')
     || (!!w.cable && !!report?.issues.some(i => i.where === `${w.cable}.s`))
   return (
     <Group title="Cable" said={[w.cable, cable?.type, cable?.shield && 'shielded'].filter(Boolean).join(' · ')} lacks={lacks}
@@ -120,7 +120,6 @@ function CableOf({ doc, w, report, run, setSel }: Part) {
       {!rfEnds(doc, w).length && <MakeCoax doc={doc} w={w} run={run} />}
       {w.cable && <>
         <Field label="Type" sets={sets('cable', w.cable!, 'type')} value={cable?.type} placeholder="e.g. 2-core shielded" onCommit={v => run('cable.set', { id: w.cable!, type: v })} />
-        <CablePart doc={doc} id={w.cable} run={run} />
         <p className="muted">Its cores: {cores.join(', ')}</p>
         <label className="check"><input type="checkbox" checked={!!cable?.twisted} onChange={e => run('cable.set', { id: w.cable!, twisted: e.target.checked })} /> Twisted</label>
         <label className="check"><input type="checkbox" checked={!!cable?.pair} onChange={e => run('cable.set', { id: w.cable!, pair: e.target.checked })} /> Differential pair</label>
@@ -155,11 +154,12 @@ export function WirePanel({ doc, sel, report, run, setSel }: Shown) {
         <Route {...part} />
         {coax ? <Coax {...part} /> : <>
           {!core && <CableOf {...part} />}
+          {!core && cable && <PartNumber kind="cable" id={cable.id} maker={cable.maker} part={cable.part} run={run} />}
           <WireTwist {...part} />
           <Pair doc={doc} w={w} run={run} />
         </>}
         <Labels doc={doc} run={run} report={report} spots={[{ where: w.id + '.from', add: `Label the ${w.from} end` }, { where: w.id + '.to', add: `Label the ${w.to} end` }]} />
-        {(!coax || w.maker || w.part) && <WirePart w={w} report={report} run={run} />}
+        <PartNumber kind="wire" id={w.id} maker={w.maker} part={w.part} run={run} />
         <WireFigures {...part} coax={!!coax} />
       </div>
     </aside>

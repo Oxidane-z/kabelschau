@@ -64,7 +64,6 @@ test('a cable said to be bought finished is one row, and its length is held agai
 
 test('a row of the bill of materials without a part number is given one', async ({ page }) => {
   await openTable(page, 'Parts list')
-  await expect(row(page, 'AWG 28 RD')).toContainText('no part number')
   await page.getByRole('button', { name: 'Give AWG 28 RD a part number' }).click()
   const form = page.getByRole('form', { name: 'Part number of AWG 28 RD' })
   await form.getByLabel('Maker').fill('Acme')
@@ -72,7 +71,7 @@ test('a row of the bill of materials without a part number is given one', async 
   await form.getByRole('button', { name: 'Give' }).click()
   await checked(page)
   await expect(row(page, 'M22759/33-28-2')).toContainText('170 mm')
-  await expect(row(page, 'M22759/33-28-2')).not.toContainText('no part number')
+  await expect(row(page, 'M22759/33-28-2').getByRole('button', { name: /part number/ })).toHaveCount(0)
   expect(await save(page)).toContain('{id: W1, from: J1.1, to: J2.1, color: RD, awg: 28, maker: Acme, part: M22759/33-28-2}')
 })
 

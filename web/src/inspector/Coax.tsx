@@ -7,7 +7,7 @@ import { join, sets } from '../needs'
 import type { Run } from '../session/run'
 import { CoaxShield } from '../ShieldEnds'
 import { shieldText } from '../shields'
-import { CablePart } from './Buying'
+import { PartNumber } from './Buying'
 import { type Shown, num } from './common'
 import { FigureFields, figuresText } from './Figures'
 import { Group, asked } from './Group'
@@ -74,7 +74,7 @@ function figuresFrom(c: Cable): ReactNode {
   return <>Figures of {row.type}{sheet ? <> from {url ? <a href={url} target="_blank" rel="noopener noreferrer" title={`The data sheet, at ${new URL(url).host}`}>{sheet}</a> : sheet}</> : ', as they are known here'}.</>
 }
 /** How its figures come to be given. */
-const figuresHow = (c: Cable): string => !c.type ? 'Choose a type, which brings its figures with it where they are known here, or give a part number: without either nothing says what to buy.'
+const figuresHow = (c: Cable): string => !c.type ? 'Choose a type, which brings its figures with it where they are known here.'
   : !knownCoax(c.type) ? `${c.type} is not known here: give its impedance and its figures from its data sheet.`
   : 'The type brings its figures with it. Give others where the data sheet of yours says so.'
 
@@ -82,14 +82,14 @@ const figuresHow = (c: Cable): string => !c.type ? 'Choose a type, which brings 
 export function Coax({ doc, w, report, run, setSel }: Omit<Shown, 'sel'> & { w: Wire }) {
   const c = coaxOf(doc, w)!, lacks = (...fields: string[]) => asked(report, 'cable', c.id, ...fields), from = figuresFrom(c)
   return <>
-   <Group title={`Coax ${c.id}`} said={[c.impedance_ohm != null && `${c.impedance_ohm} Ω`, figuresText(c, ['od_mm', 'min_bend_mm']), c.maker, c.part].filter(Boolean).join(' · ')}
-          lacks={lacks('part', 'impedance_ohm', 'od_mm', 'min_bend_mm')} help={<>{figuresHow(c)} Of the impedance nothing is calculated: it is held against that of the connectors.</>}>
+   <Group title={`Coax ${c.id}`} said={[c.impedance_ohm != null && `${c.impedance_ohm} Ω`, figuresText(c, ['od_mm', 'min_bend_mm'])].filter(Boolean).join(' · ')}
+          lacks={lacks('impedance_ohm', 'od_mm', 'min_bend_mm')} help={<>{figuresHow(c)} Of the impedance nothing is calculated: it is held against that of the connectors.</>}>
     <Field label="Impedance (Ω)" sets={sets('cable', c.id, 'impedance_ohm')} type="number" value={c.impedance_ohm} placeholder="not given" onCommit={v => run('cable.set', { id: c.id, impedance_ohm: num(v) ?? null })} />
     <FigureFields kind="cable" id={c.id} it={c} keys={['od_mm', 'min_bend_mm']} set={p => run('cable.figures', { id: c.id, ...p })} />
-    <CablePart doc={doc} id={c.id} run={run} />
     {from && <p className="muted">{from}</p>}
     <Asked key={`loose ${w.id}`} label="Make it a loose wire" primary="Make it loose" name={`Make ${w.id} a loose wire`} lost={looseLoses(doc, w.id)} go={seen => run('wire.uncoax', { id: w.id, ...seen })} />
    </Group>
+   <PartNumber kind="cable" id={c.id} maker={c.maker} part={c.part} run={run} />
    <Group title="Shield" said={shieldText(doc, c.id)} lacks={lacks('shield', 'shield_ends') || !!report?.issues.some(i => i.where === `${c.id}.s` || (i.where === c.id && /^(bad|coax)-shield$/.test(i.code)))}
           help="On the shell of a connector made for coaxial cable it is joined by itself. At any other end, say where it goes: on a pin or a splice, or insulated.">
     <CoaxShield key={`shield ${c.id}`} doc={doc} cable={c.id} report={report} run={run} setSel={setSel} />

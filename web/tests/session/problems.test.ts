@@ -212,7 +212,7 @@ describe('every field a problem can lead to', () => {
     expect(await reveal(kind, field)).toMatchObject({ ok: true })
     expect(cursor()).toBe(sets(kind, of(kind, field), field))
   })
-  it.each(['type', 'part', 'od_mm', 'min_bend_mm', 'ohm_per_m', 'g_per_m', 'shield_ends'])('and with a coax, cable %s', async field => {
+  it.each(['type', 'od_mm', 'min_bend_mm', 'ohm_per_m', 'g_per_m', 'shield_ends'])('and with a coax, cable %s', async field => {
     expect(await reveal('cable', field, 'C2')).toMatchObject({ ok: true })
     expect(cursor()).toBe(`cable C2 ${field}`)
   })

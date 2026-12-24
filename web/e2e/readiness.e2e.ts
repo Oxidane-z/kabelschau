@@ -18,7 +18,7 @@ test('a row that cannot be ordered leads to its part number, and is off the coun
   await page.goto('/')
   await page.getByRole('button', { name: 'Load the demo' }).click()
   await ask(page)
-  await expect(line(page, 'To order')).toContainText('11 of 18 rows lack something')
+  await expect(line(page, 'To order')).toContainText('11 of 18 rows without a part number')
   await line(page, 'To order').press('Enter')
   await dialog(page).getByRole('button', { name: /^part number of / }).first().press('Enter')
   await expect(dialog(page)).toHaveCount(0)
@@ -30,7 +30,7 @@ test('a row that cannot be ordered leads to its part number, and is off the coun
   await field.press('Enter')
   await expect(page.locator('.engine')).toHaveText('Checked', ENGINE)
   await ask(page)
-  await expect(line(page, 'To order')).toContainText('10 of 18 rows lack something', ENGINE)
+  await expect(line(page, 'To order')).toContainText('10 of 18 rows without a part number', ENGINE)
 })
 
 test('the review is one step from the package, and fits on a phone', async ({ page }) => {

@@ -7,7 +7,7 @@ import type { Segment } from '../model/types'
 import { sets } from '../needs'
 import { BuildField } from './Build'
 import { Head } from './Buttons'
-import { CoveringPart } from './Buying'
+import { PartNumber } from './Buying'
 import { type Shown, num } from './common'
 import { Group, asked } from './Group'
 import { Labels } from './Labels'
@@ -46,7 +46,6 @@ export function SegmentPanel({ doc, sel, report, run, setSel }: Shown) {
         )}
       </div>
       <div className="groups">
-        <CoveringPart s={s} report={report} run={run} />
         <Group title="Bend radius" said={s.bend_radius_mm != null ? `${s.bend_radius_mm} mm` : ''} lacks={asked(report, 'segment', s.id, 'bend_radius_mm')}
                help="The radius it is installed at, checked against the least its wires allow.">
           <Field label="Bend radius (mm)" sets={sets('segment', s.id, 'bend_radius_mm')} type="number" value={s.bend_radius_mm} placeholder="not given"
@@ -61,6 +60,7 @@ export function SegmentPanel({ doc, sel, report, run, setSel }: Shown) {
         </Group>
         <Labels doc={doc} run={run} report={report} spots={[{ where: s.id, add: 'Add a label' }]} />
         <Group title="Build status" said={statusOf(s)}><BuildField doc={doc} s={s} run={run} /></Group>
+        <PartNumber kind="covering" id={s.id} maker={s.covering_maker} part={s.covering_part} run={run} />
       </div>
       <WireLines wires={doc.wires.filter(w => ids.includes(w.id))} title="Wires running through" setSel={setSel} />
     </aside>

@@ -45,7 +45,7 @@ describe('a coax', () => {
 
   it('is shown with its cable, and has no gauge, colour or insulation of a wire', () => {
     expect(headings()).toEqual(expect.arrayContaining(['Coax C1', 'Shield']))
-    expect(marks()).toEqual(expect.arrayContaining(['cable C1 type', 'cable C1 impedance_ohm', 'cable C1 od_mm', 'cable C1 min_bend_mm', 'cable C1 part', 'cable C1 shield_ends']))
+    expect(marks()).toEqual(expect.arrayContaining(['cable C1 type', 'cable C1 impedance_ohm', 'cable C1 od_mm', 'cable C1 min_bend_mm', 'cable C1 shield_ends']))
     expect(marks().filter(m => /^wire W4 (awg|mm2|color|od_mm|cable|part|from_terminal)$/.test(m))).toEqual([])
     expect(marks()).toContain('wire W4 to_terminal')                              // J2 is a crimp housing: there the centre conductor takes a terminal
     wire('W1')                                                                    // the control
@@ -75,9 +75,9 @@ describe('a coax', () => {
     choose(field('cable C1 type'), '')
     expect(cable()).toEqual({ id: 'C1', kind: 'coax' })
   })
-  it('takes its figures and what to buy, each where it is asked for', () => {
-    enter(field('cable C1 impedance_ohm'), '75'); enter(field('cable C1 od_mm'), '2.5'); enter(field('cable C1 min_bend_mm'), '15'); enter(field('cable C1 part'), 'P-316')
-    expect(cable()).toEqual({ id: 'C1', kind: 'coax', impedance_ohm: 75, od_mm: 2.5, min_bend_mm: 15, part: 'P-316' })
+  it('takes its figures, each where it is asked for', () => {
+    enter(field('cable C1 impedance_ohm'), '75'); enter(field('cable C1 od_mm'), '2.5'); enter(field('cable C1 min_bend_mm'), '15')
+    expect(cable()).toEqual({ id: 'C1', kind: 'coax', impedance_ohm: 75, od_mm: 2.5, min_bend_mm: 15 })
   })
   it('has its shield on the shell of the connector made for it, and asks where it goes at the other', () => {
     expect(text()).toContain('At R2: on the shell.')
@@ -96,11 +96,11 @@ describe('a coax', () => {
     press('W2')
     expect(headings()).toContain('Coax C2')
   })
-  it('is made a loose wire at once where nothing is lost, and else asks first', () => {
+  it('is made a loose wire at once where nothing is lost, and else asks first', async () => {
     press('Make it a loose wire')
     expect([p.stored().cables, p.stored().wires.find(w => w.id === 'W4')]).toEqual([undefined, { id: 'W4', from: 'R2.1', to: 'J2.3' }])
     undone()
-    wire('W4'); enter(field('cable C1 part'), 'P-316'); press('Make it a loose wire')
+    wire('W4'); await run('part.give', { kind: 'cable', ids: ['C1'], part: 'P-316' }); press('Make it a loose wire')
     expect(group('Make W4 a loose wire')!.textContent).toContain('P-316')
     expect(cable()?.part).toBe('P-316')
     p.click(p.button('Keep it as it is', group('Make W4 a loose wire')))

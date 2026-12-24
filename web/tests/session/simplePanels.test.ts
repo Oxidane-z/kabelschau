@@ -27,6 +27,8 @@ const isOpen = (g: FakeElement) => !!(g as unknown as { open?: boolean }).open
 /** What is in sight: not in a closed group, whose heading alone is. */
 const seen = (sel: string) => inspector().querySelectorAll(sel).filter(e => { const g = e.closest('details'); return !g || isOpen(g) || !!e.closest('summary') })
 const words = (all: FakeElement[]) => all.map(e => e.textContent).join(' ').split(/\s+/).filter(Boolean).length
+const labelled = (label: string, within: FakeElement) => within.querySelectorAll('label').find(l => l.textContent.startsWith(label))?.querySelector('input') as FakeElement | undefined
+const enter = (f: FakeElement, value: string) => { p.act(() => { f.focus(); Object.getOwnPropertyDescriptor(Object.getPrototypeOf(f), 'value')!.set!.call(f, value); fire(f, 'input') }); p.act(() => { fire(f, 'keydown', { key: 'Enter' }) }) }
 const close = () => p.act(() => { for (const g of inspector().querySelectorAll('.group')) (g as unknown as { open: boolean }).open = false })
 
 describe('as it opens', () => {
@@ -57,11 +59,20 @@ describe('a closed group', () => {
 
   it('says what is set in it, or none', () => {
     pick('wire', 'W1')
-    expect(said()).toEqual({ 'Ends and terminals': 'T-9, none at J2.1', Route: 'S1, S2 (as given) +10 mm', Cable: 'none', Twist: 'T1, with W2', Pair: 'with W2', Labels: '“W1”', Buying: 'P-24', Figures: '⌀1.2 mm' })
+    expect(said()).toEqual({ 'Ends and terminals': 'T-9, none at J2.1', Route: 'S1, S2 (as given) +10 mm', Cable: 'none', Twist: 'T1, with W2', Pair: 'with W2', Labels: '“W1”', 'Part number': 'P-24', Figures: '⌀1.2 mm' })
     pick('wire', 'W3')
-    expect(said()).toMatchObject({ Cable: 'C1 · 2-core · shielded', Buying: 'with cable C1', Figures: 'none', Twist: 'none', Labels: 'none' })
+    expect(said()).toMatchObject({ Cable: 'C1 · 2-core · shielded', Figures: 'none', Twist: 'none', Labels: 'none' })
     pick('seg', 'S1')
-    expect(said()).toEqual({ 'Buying the covering': 'BR-6', 'Bend radius': '3 mm', Fold: 'none', Labels: '“here”', 'Build status': 'routed' })
+    expect(said()).toEqual({ 'Bend radius': '3 mm', Fold: 'none', Labels: '“here”', 'Build status': 'routed', 'Part number of the covering': 'BR-6' })
+  })
+  it('of a part number is there only where one is given: it is given in the Parts list', () => {
+    pick('wire', 'W2'); expect(Object.keys(said())).toEqual(['Ends and terminals', 'Route', 'Cable', 'Twist', 'Pair', 'Labels', 'Figures'])
+    pick('seg', 'S2'); expect(Object.keys(said())).toEqual(['Bend radius', 'Fold', 'Labels', 'Build status'])
+    pick('wire', 'W1')
+    enter(labelled('Part no.', group('Part number'))!, '')
+    expect(said()).not.toHaveProperty('Part number')
+    p.key('z', { ctrlKey: true })
+    expect(said()).toMatchObject({ 'Part number': 'P-24' })
   })
   it('has a mark where a problem asks for something in it, and opens when that problem leads there', async () => {
     pick('wire', 'W1'); close()

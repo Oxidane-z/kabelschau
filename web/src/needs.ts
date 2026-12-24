@@ -25,12 +25,12 @@ const IN_THE_FILE = 'The editor has no field for it. It is given in the design f
 export const FIELDS: Record<string, Record<string, Said>> = {
   wire: {
     awg: 'gauge', mm2: 'gauge', color: 'colour', od_mm: 'insulation diameter', signal: 'signal', from_terminal: 'terminal', to_terminal: 'terminal', via: 'way',
-    cable: 'cable', extra_mm: 'extra length', min_bend_mm: 'least bend radius', ohm_per_m: 'resistance', g_per_m: 'mass', part: 'part number', from: ['first end', DRAWN], to: ['second end', DRAWN],
+    cable: 'cable', extra_mm: 'extra length', min_bend_mm: 'least bend radius', ohm_per_m: 'resistance', g_per_m: 'mass', part: ['part number', IN_THE_LIST], from: ['first end', DRAWN], to: ['second end', DRAWN],
   },
-  segment: { length_mm: 'length', covering: 'covering', covering_part: 'part number of the covering', bend_radius_mm: 'bend radius', between: ['ends', DRAWN] },
+  segment: { length_mm: 'length', covering: 'covering', covering_part: ['part number of the covering', IN_THE_LIST], bend_radius_mm: 'bend radius', between: ['ends', DRAWN] },
   connector: { style: 'model', label: 'label', finished_cable: 'finished cable it comes on' },
   style: { mates: ['mating part', 'It comes with the connector model.'], terminals: ['terminals', 'They are listed with the connector model, under Manage… in the parts.'], part: ['part number', IN_THE_LIST], cables: ['cables it takes', 'They are listed with the connector model, under Manage… in the parts.'] },
-  cable: { type: 'type', part: 'part number', impedance_ohm: 'impedance', shield: 'shield', shield_ends: 'ends of the shield', min_bend_mm: 'least bend radius', od_mm: 'diameter', ohm_per_m: 'resistance', g_per_m: 'mass' },
+  cable: { type: 'type', part: ['part number', IN_THE_LIST], impedance_ohm: 'impedance', shield: 'shield', shield_ends: 'ends of the shield', min_bend_mm: 'least bend radius', od_mm: 'diameter', ohm_per_m: 'resistance', g_per_m: 'mass' },
   twist: { pitch_mm: 'length of one turn' },
   finished_cable: { maker: 'maker', part: 'part number', length_mm: 'length', ends: 'ends' },
   interface: { part: ['part number', OF_THE_BOARD], pins: ['pins', OF_THE_BOARD] },

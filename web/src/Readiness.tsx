@@ -59,7 +59,9 @@ export function ReadinessLines({ doc, report, standing, run, busy, leave }: {
     const { rows, lacking } = ready.to_order
     if (!rows) return { state: 'Nothing yet', tone: 'none' }
     if (!lacking.length) return { state: rows === 1 ? 'The one row can be ordered' : `All ${rows} rows can be ordered`, tone: 'good' }
-    return { state: `${lacking.length} of ${rows} rows ${lacking.length === 1 ? 'lacks' : 'lack'} something`, tone: 'open', more: <>
+    // a harness is made without part numbers, so where nothing else is lacking this is said, and is no warning
+    const numbers = lacking.every(r => r.lacks.every(l => l.what === 'part number'))
+    return { state: `${lacking.length} of ${rows} rows ${numbers ? 'without a part number' : lacking.length === 1 ? 'lacks something' : 'lack something'}`, tone: numbers ? 'none' : 'open', more: <>
       <ul>{lacking.slice(0, FEW).map(row => <li key={row.find}>{row.item}: no {row.lacks.map((lack, n) => {
         const way = wayOfLack(doc, report, row, lack)
         return <span key={lack.what}>{n > 0 && ', no '}{way

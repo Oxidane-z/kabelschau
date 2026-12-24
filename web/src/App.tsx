@@ -132,6 +132,7 @@ export function App() {
       rotate: (id, back) => run('connector.rotate', { id, ...(back && { back }) }), duplicate: ids => duplicate(run, ids), align: (ids, how) => run('items.align', { ids, how }),
       remove: what => remove(run, what ? [what] : selection.all), wires: wires => run('view.select', { wires }), edit,
       splice: at => run('splice.add', { at }), label: where => run('label.add', { where }), labelEnds: wire => run('label.wire-ends', { wires: [wire] }),
+      twist: ids => run('wires.twist', { ids }), untwist: ids => run('wires.untwist', { ids }),
       paste, selectAll: () => run('view.select', { all: true }), fit: () => run('view.fit', {}), fullSize: () => run('view.zoom', { to: 1 }),
       fitGroup: s => { const ids = groupOf(doc, s); if (ids) canvas.fitGroup(ids) },
     })

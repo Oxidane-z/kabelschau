@@ -14,10 +14,12 @@ const DIRS: Record<Exit, Pos> = { up: [0, -1], right: [1, 0], down: [0, 1], left
 export const styleOf = (doc: Doc, c: Connector): Style | undefined => doc.styles.find(s => s.id === c.style)
 
 export const ORDER: Exit[] = ['up', 'right', 'down', 'left']        // clockwise
-/** A model that fixes which way its cable leaves: it has a picture, or says so. */
+/** A model that is drawn with each pin in its place: on its picture, or on a plain housing where it has the places and no picture (face.ts). */
+export const hasFace = (s: Style | undefined): boolean => !!s?.image_size && (!!s.image || Object.keys(s.pin_at ?? {}).length > 0)
+/** A model that fixes which way its cable leaves: it has a face, or says so. */
 export const fixedModel = (doc: Doc, c: Connector): Style | undefined => {
   const st = styleOf(doc, c)
-  return st && (st.exit || (st.image && st.image_size)) ? st : undefined
+  return st && (st.exit || hasFace(st)) ? st : undefined
 }
 /** Quarter turns clockwise that a connector is rotated by (0-3). Only a connector with such a model
  *  has a rotation; a plain one just has a side its wires leave from. */
@@ -42,9 +44,9 @@ const markOf = (style: Style | undefined, pin: string, i: number): [number, numb
 
 // Styles are immutable. Compute the quadratic pin-distance check once per model.
 const imageSizes = new WeakMap<Style, { w: number; h: number }>()
-/** Drawn size of a style's picture, or null if it has none. */
+/** Drawn size of a style's picture, or of the plain housing in its place, or null if it has neither. */
 export function imageBox(style: Style | undefined): { w: number; h: number } | null {
-  if (!style?.image || !style.image_size) return null
+  if (!style?.image_size || !hasFace(style)) return null
   const cached = imageSizes.get(style)
   if (cached) return cached
   const [w, h] = style.image_size

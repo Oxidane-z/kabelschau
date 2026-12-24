@@ -1431,6 +1431,10 @@ Adds a connector model to the design, for connector.add. Look in the catalogue f
 
 - `model` (text): what it is called, as Pico-Lock 1.00 mm, 4 circuits
 - `pins` (whole number, 1 or more): how many pins it has, up to 200
+- `rows` (whole number, 1 or more): in how many rows they stand, up to 10, for a model without a picture: it is then drawn as a plain housing with each pin in its place. Where they do not come out even, the first rows have one more, as a D-Sub has. Say with it how they are counted
+- `counted` (`"along"`, `"across"`): how the pins of several rows are counted, seen from the side the wires go in, as the maker's drawing has it: along (1 2 3 above 4 5 6) or across (1 3 5 above 2 4 6)
+- `pin_1` (`"left"`, `"right"`): where pin 1 of several rows is, seen the same way: at the top left, which it is if not given, or at the top right
+- `pitch_mm` (number or null, more than 0): from one pin of a row to the next, in mm: the scale of the formboard
 - `maker` (text or null): who makes it
 - `part` (text or null): its part number, to order it by
 - `prebuilt` (true or false): true if it comes only on a finished cable, which is bought and not made here
@@ -1460,6 +1464,10 @@ Changes what is given of one model and leaves the rest, for every connector of t
 - `id` (text, needed): the model, by its id in the design, as cs1
 - `model` (text): what it is called, as Pico-Lock 1.00 mm, 4 circuits
 - `pins` (whole number, 1 or more): how many pins it has, up to 200
+- `rows` (whole number, 1 or more): in how many rows they stand, up to 10, for a model without a picture: it is then drawn as a plain housing with each pin in its place. Where they do not come out even, the first rows have one more, as a D-Sub has. Say with it how they are counted
+- `counted` (`"along"`, `"across"`): how the pins of several rows are counted, seen from the side the wires go in, as the maker's drawing has it: along (1 2 3 above 4 5 6) or across (1 3 5 above 2 4 6)
+- `pin_1` (`"left"`, `"right"`): where pin 1 of several rows is, seen the same way: at the top left, which it is if not given, or at the top right
+- `pitch_mm` (number or null, more than 0): from one pin of a row to the next, in mm: the scale of the formboard
 - `maker` (text or null): who makes it
 - `part` (text or null): its part number, to order it by
 - `prebuilt` (true or false): true if it comes only on a finished cable, which is bought and not made here
@@ -1684,11 +1692,12 @@ Selects connectors and nodes together, to be moved, lined up, copied or deleted,
 
 Open a dialog: kind `view`.
 
-Opens a dialog for the person, in place of the one that is open, or closes it. "search" is the search in the design; a program finds things with find. "connections" is Harnesses from a list; a program has connections.read. A person reviews and releases in "releases". "replace-connector" gives a connector another model; a program does that with connector.replace.
+Opens a dialog for the person, in place of the one that is open, or closes it. "search" is the search in the design; a program finds things with find. "connections" is Harnesses from a list; a program has connections.read. A person reviews and releases in "releases". "replace-connector" gives a connector another model; a program does that with connector.replace. "new-connector" makes a model from a few figures; a program has style.add.
 
-- `dialog` (`"help"`, `"search"`, `"library"`, `"releases"`, `"package"`, `"pin-table"`, `"connections"`, `"soldered-ends"`, `"route-fixes"`, `"replace-connector"`, `"none"`, needed): which; none to close
+- `dialog` (`"help"`, `"search"`, `"library"`, `"releases"`, `"package"`, `"pin-table"`, `"connections"`, `"soldered-ends"`, `"route-fixes"`, `"replace-connector"`, `"new-connector"`, `"none"`, needed): which; none to close
 - `connector` (text): for replace-connector: which one, as J1. If not given, the one that is selected
 - `style` (text or null): for replace-connector: the model to start with, by its id in the design; null for a plain connector. If not given, the person chooses it
+- `name` (text): for new-connector: what it is called, as Micro-Fit 2x4 3.0 mm; pins, rows and pitch are read from it
 
 ### view.find-part
 

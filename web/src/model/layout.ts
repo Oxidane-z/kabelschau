@@ -1,6 +1,6 @@
 import type { Bounds } from '../routing'
 import { addConnector, addNode, addSegment, moveBy, setFold } from './edit'
-import { ORDER, PANEL_HEAD, PANEL_W, ROW, bodyOf, bodySize, exitOf, fixedModel, footprint, housings, pinCount, pinGroupPort, undecided } from './geometry'
+import { ORDER, PANEL_HEAD, PANEL_W, ROW, bodyOf, bodySize, exitOf, fixedModel, footprint, hasFace, housings, pinCount, pinGroupPort, undecided } from './geometry'
 import { mapPins, mappingsFor } from './rewire'
 import type { Doc, Exit, Pos } from './types'
 
@@ -62,7 +62,7 @@ export function packComponents(doc: Doc, tables = false): Doc {
 /** A plain left-to-right layout: each tree's first connector on the left, branches to the right,
  *  every connector turned so its wires leave towards the rest of the harness. */
 export function autoLayout(doc: Doc): Doc {
-  const DX = doc.styles.some(s => s.image) ? 550 : 380, DY = 330
+  const DX = doc.styles.some(hasFace) ? 550 : 380, DY = 330
   const adj = new Map<string, string[]>()
   for (const s of doc.topology.segments) {
     const [a, b] = s.between

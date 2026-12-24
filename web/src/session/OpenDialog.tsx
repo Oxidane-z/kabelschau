@@ -7,6 +7,8 @@ import type { useEngine } from '../engine'
 import { ImportPinTable } from '../ImportPinTable'
 import { ImportReport, WirevizCopy } from '../ImportReport'
 import { Library } from '../Library'
+import type { Style } from '../model/types'
+import { NewConnector } from '../NewConnector'
 import { MakePackage, OnSheets, PackageCheck } from '../PackageDialog'
 import { ReadinessLines } from '../Readiness'
 import { draftWords } from '../release'
@@ -34,6 +36,7 @@ interface Props {
   store: ReturnType<typeof useDocStore>; engine: ReturnType<typeof useEngine>; library: Shelf; fixes: RouteFix[]
   opening: Opening; saving: Saving; releasing: Releasing; viewing: Viewing | null
   /** a board's connector is there now: show it with the rest */ added: () => void
+  /** puts a model that was just made on the canvas; true if it is there */ putNew: (style: Style) => true | void
 }
 
 /** The one place that draws what is open over the page, and that it is busy. What had the keyboard gets it back after. */
@@ -45,7 +48,7 @@ export function OpenDialog(props: Props) {
 }
 
 /** The open dialog. Each closes by `state.close`, whatever it was opened by. */
-function opened({ state: { dialog, open, close: shut }, busy, say, run, store, engine, library, fixes, opening, saving, releasing, viewing, added }: Props, found: () => void): ReactNode {
+function opened({ state: { dialog, open, close: shut }, busy, say, run, store, engine, library, fixes, opening, saving, releasing, viewing, added, putNew }: Props, found: () => void): ReactNode {
   const { doc } = store, close = () => shut()
   const asks = { doc, task: engine.task, run, say, close }
   switch (dialog.kind) {
@@ -78,6 +81,8 @@ function opened({ state: { dialog, open, close: shut }, busy, say, run, store, e
     case 'pin-table': return <ImportPinTable {...asks} connector={dialog.connector} />
     case 'connections': return <ConnectionList doc={doc} library={library.housings} run={run} say={say} close={close} />
     case 'replace-connector': return <ReplaceConnector {...asks} connector={dialog.connector} style={dialog.style} mine={library.mine} />
+    case 'new-connector': return <NewConnector doc={doc} name={dialog.name} mine={library.mine} close={close}
+      make={style => { const made = putNew(style); if (made) library.setMine([...library.mine, style]); return made }} />
     case 'update-boards': return <UpdateFromBoards {...asks} boards={dialog.boards} library={library.housings} />
     case 'plan-boards': return <BoardHarness {...asks} doc={doc} boards={dialog.boards} library={library.housings} created={opening.opened} />
     case 'wireviz-copy': return <WirevizCopy key={dialog.copy.text ?? 'mixed'} result={dialog.copy} name={doc.name} close={close} choose={gauges => void saving.wireviz(gauges)}

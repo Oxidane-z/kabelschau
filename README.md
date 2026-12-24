@@ -41,7 +41,8 @@ There is no server and no account: a design never leaves your machine.
 2. Press `/` and search Parts by family, model or part number. Drag two connectors onto the canvas.
    What you used last comes first. The catalogue is filed by kind (wire-to-board, D-Sub, cable assemblies,
    RF coaxial), then by family; RF coaxial, one line at the end that opens, holds Würth Elektronik's cable
-   connectors from MMCX and U.FL-size UMRF to N-type.
+   connectors from MMCX and U.FL-size UMRF to N-type. **New…** makes one that is in no list from its name,
+   as `Micro-Fit 2x4 3.0 mm`.
 3. Drag from a pin of one to a pin of the other. That makes the wire and, if there is none yet, the
    segment between the two connectors.
 4. Click the segment's label and type its length in millimetres; `Tab` goes on to the next segment without one.

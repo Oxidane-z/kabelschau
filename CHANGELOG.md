@@ -69,6 +69,10 @@ What changed for someone who uses the editor or the Python package. The number a
   More.
 - **D-Sub connectors:** 9, 15, 25 and 37 ways, plug and socket, with crimp contacts or solder cups (NorComp). Each is seen on
   its mating face. A board connector gets the other gender offered. A solder cup lacks no terminal: its wire ends say soldered.
+- **A connector that is in no list is made from its name.** `New…` in Parts, or the button under a search that finds nothing,
+  reads pins, rows and pitch from a name as `Micro-Fit 2x4 3.0 mm`. With several rows you pick the picture that is counted as
+  on its drawing. It is drawn with each pin in its place, and kept in My library. `style.add` and `style.set` take `rows`,
+  `counted`, `pin_1` and `pitch_mm`.
 - **Parts begins with the models used last.** Wire-to-board comes first in the catalogue, and RF coaxial is one line at its
   end until it is opened or something in it is searched for.
 - **A harness between boards is made in two steps:** the connectors, then the length and the wires. Where one housing is

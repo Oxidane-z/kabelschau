@@ -111,6 +111,39 @@ test('Escape drops it, and the same value typed again is no step', async ({ page
   expect(await steps(page)).toBe(before)
 })
 
+test('a length is typed on the canvas: Enter takes it, a click on another takes it and goes on there, Escape leaves it', async ({ page }) => {
+  const typed = (id: string) => page.locator('.stage').getByLabel(`Length of ${id} in mm`)
+  await expect(typed('S1')).toBeFocused()                                 // clicked above
+  await page.keyboard.type('123')                                         // over the one that was, which is marked
+  await page.keyboard.press('Enter')
+  await expect(typed('S1')).toHaveCount(0)
+  await expect(length(page)).toHaveValue('123')
+  await expect(page.locator('svg.canvas')).toBeFocused()
+  await page.keyboard.press('F2')
+  await expect(typed('S1')).toBeFocused()
+  await page.keyboard.type('124')
+  await segment(page, 'S2').click()
+  await expect(typed('S2')).toHaveValue('150')
+  await expect.poll(() => lengths(page)).toEqual({ S1: 124, S2: 150, S3: 80 })
+  await page.keyboard.type('9')
+  await page.mouse.wheel(0, 200)                                          // the pointer is on it: the canvas zooms, and the number is left alone
+  await expect(typed('S2')).toHaveValue('9')
+  await page.keyboard.press('Escape')
+  await expect(length(page)).toHaveValue('150')
+
+  // none is left without a length but the two emptied here: Tab goes from one to the other, and closes after the last
+  for (const id of ['S1', 'S3']) { await segment(page, id).click(); await typed(id).fill(''); await page.keyboard.press('Enter') }
+  await expect.poll(() => lengths(page)).toEqual({ S2: 150 })
+  await segment(page, 'S1').click()
+  await page.keyboard.type('10')
+  await page.keyboard.press('Tab')
+  await expect(typed('S3')).toBeFocused()
+  await page.keyboard.type('30')
+  await page.keyboard.press('Tab')
+  await expect(page.locator('.length-field')).toHaveCount(0)
+  await expect.poll(() => lengths(page)).toEqual({ S1: 10, S2: 150, S3: 30 })
+})
+
 test('the design name: going into the field keeps redo; a name typed is one step', async ({ page }) => {
   await length(page).fill('123')
   await length(page).press('Enter')

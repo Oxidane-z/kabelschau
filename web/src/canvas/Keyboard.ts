@@ -97,7 +97,7 @@ export function settled(doc: Doc, at: Spot | null, nth: number): Spot | null {
 
 // ---- the keys -----------------------------------------------------------------------------------------------
 export type Way = 'next' | 'before' | 'in' | 'out' | 'first' | 'last' | 'on' | 'back'
-export type Does = Way | 'open' | 'select' | 'add' | 'menu'
+export type Does = Way | 'open' | 'length' | 'select' | 'add' | 'menu'
 const WAYS: Record<string, Way> = { ArrowDown: 'next', ArrowUp: 'before', ArrowRight: 'in', ArrowLeft: 'out' }
 const JUMPS: Record<string, Way> = { Home: 'first', End: 'last', PageDown: 'on', PageUp: 'back' }
 
@@ -112,7 +112,7 @@ export function keyOn(e: Press, moves: boolean): Does | null {
   if (e.shiftKey) return null                                   // Shift with an arrow moves what is selected by ten
   if (e.key in WAYS) return mod || !moves ? WAYS[e.key] : null
   if (mod) return null
-  return JUMPS[e.key] ?? (e.key === 'Enter' ? 'open' : null)
+  return JUMPS[e.key] ?? (e.key === 'Enter' ? 'open' : e.key === 'F2' ? 'length' : null)
 }
 
 const PAGE = 10
@@ -144,6 +144,15 @@ export function walk(doc: Doc, at: Spot, way: Way): Spot {
       return to(start(nth) < nth ? start(nth) : nth > 0 ? start(nth - 1) : 0)
     }
   }
+}
+
+/** The next run without a length after this one, or before it, on the way through the drawing, and from its end round
+ *  to its start; undefined where every other one has a length. */
+export function nextToMeasure(doc: Doc, id: string, back: boolean): string | undefined {
+  const runs = [...new Set(placesOf(doc).flatMap(p => doc.topology.segments.filter(s => s.between.includes(p.id))))]
+  const all = runs.filter(s => s.id === id || s.length_mm == null).map(s => s.id)
+  const to = all[(all.indexOf(id) + (back ? all.length - 1 : 1)) % all.length]
+  return to === id ? undefined : to
 }
 
 // ---- the names ----------------------------------------------------------------------------------------------
@@ -194,10 +203,11 @@ export function nameOf(doc: Doc, report: Report | null, thing: Thing): string {
 /** What the whole drawing is called. */
 export const drawingName = (doc: Doc) => `Harness: ${count(doc.connectors.length, 'connector')}, ${count(doc.wires.length, 'wire')}`
 
-/** What the keys do now, in a line under the drawing, which is also what is heard with it. */
-export const keyHint = (moves: string) => moves
+/** What the keys do now, in a line under the drawing, which is also what is heard with it. `run`: one is at a run whose length can be typed. */
+export const keyHint = (moves: string, run = false) => (moves
   ? `Arrow keys move ${moves}, Shift by 10 · Esc to go on to the next · Enter opens it in the inspector`
-  : '↓ ↑ next and previous · → into it or along a wire · ← back · Enter opens it in the inspector · S selects it, to move or delete'
+  : '↓ ↑ next and previous · → into it or along a wire · ← back · Enter opens it in the inspector · S selects it, to move or delete')
+  + (run ? ' · F2 types its length' : '')
 
 // ---- what is said of a change that leaves the keyboard where it is ----------------------------------------------
 export interface Shown { doc: Doc; sel: Sel; multi: string[]; /** wires among several things */ wires?: string[] }

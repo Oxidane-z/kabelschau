@@ -4,14 +4,15 @@
 import { useMemo, useRef, useState } from 'react'
 import { type Pos, center, pinConnector } from './doc'
 import { Bodies, Pins } from './canvas/Connectors'
-import { drawingName } from './canvas/Keyboard'
+import { drawingName, nextToMeasure } from './canvas/Keyboard'
+import { LengthField } from './canvas/LengthField'
 import { litBy } from './canvas/lit'
 import { placeTables } from './canvas/marks'
 import { PinTables } from './canvas/PinTables'
 import { endPoint } from './canvas/places'
 import { Labels, LooseEnds, Mates, Nodes, Splices } from './canvas/Points'
 import { AT, KEYS, Ring } from './canvas/Ring'
-import { FoldGrips, RunLabels, Sleeves } from './canvas/Runs'
+import { FoldGrips, RunLabels, Sleeves, lengthSpot } from './canvas/Runs'
 import type { CanvasProps, Drag } from './canvas/types'
 import { useDrawing } from './canvas/useDrawing'
 import { usePointer } from './canvas/usePointer'
@@ -24,7 +25,7 @@ import { wouldBe } from './session/run'
 export type { Target, Tool, View } from './canvas/types'
 
 export function Canvas(props: CanvasProps) {
-  const { unscaled, report, loading, sel, multi, wires, tool, panKey, showPins, focus, mates, view, covered } = props
+  const { unscaled, report, loading, sel, multi, wires, tool, panKey, showPins, focus, mates, view, covered, length, run } = props
   const svg = useRef<SVGSVGElement>(null)
   const [drag, setDrag] = useState<Drag | null>(null), ask = drag && 'ask' in drag ? drag.ask : undefined
   /** what is drawn: the design, or as a drag would leave it */
@@ -49,6 +50,8 @@ export function Canvas(props: CanvasProps) {
   }
   const onto = `translate(${view.tx},${view.ty}) scale(${view.k})`
   const labelled = Math.min(unscaled ? 4 : 1.45, Math.max(0.7, 1 / view.k))
+  /** The run whose length is being typed, and where: on the drawing, though it is read on the page. */
+  const typing = covered || !length ? undefined : segments.find(s => s.id === length.id), spot = typing && lengthSpot(typing, segments, curves, lengths) || [0, 0]
   const grid = 32 * view.k * 2 ** Math.max(0, Math.ceil(Math.log2(0.5 / view.k)))
   return (<>
     <svg ref={svg} className={`canvas${walking ? ' walking' : ''} tool-${panKey ? 'hand' : tool}${drag?.type === 'pan' ? ' panning' : ''}${drag?.type === 'segment' ? ' running' : ''}`} {...on} {...keys}
@@ -92,7 +95,7 @@ export function Canvas(props: CanvasProps) {
         <Ring {...{ doc, at, label, curves, lengths, wirePaths, ways }} carries={wide.get(at.thing.id) ?? 0} zoom={at.thing.kind === 'wire' ? view.k : undefined} />
       </g>}
       <g transform={onto} aria-hidden="true">
-        <RunLabels {...{ segments, curves, lengths, blocked, unscaled, loads, sel }} scale={labelled} />
+        <RunLabels {...{ segments, curves, lengths, blocked, unscaled, loads, sel }} scale={labelled} typing={typing?.id} />
         <Nodes {...{ nodes, sel, multi, over }} />
         <Mates lines={mateLines} {...{ hot, dim }} />
         <Pins radius={ways.radius} {...{ doc, wiresAt, shieldsAt, matedAt, sel, hot, over }} />
@@ -113,6 +116,9 @@ export function Canvas(props: CanvasProps) {
         )}
       </g>
     </svg>
+    {typing && length && <LengthField key={typing.id} id={typing.id} length={typing.length_mm} at={[spot[0] * view.k + view.tx, spot[1] * view.k + view.ty]} scale={Math.max(1, view.k * labelled)}
+      room={[svg.current?.clientWidth ?? 0, svg.current?.clientHeight ?? 0]} run={run} next={back => nextToMeasure(doc, typing.id, back)}
+      go={id => { void run('view.reveal', { target: { kind: 'segment', id }, inspect: false }); length.open(id) }} leave={length.leave} onWheel={on.onWheel} />}
     <p id={KEYS} className="canvas-keys" hidden={!at}>{hint}</p>
     <div ref={says} className="unseen" role="status" />
   </>)

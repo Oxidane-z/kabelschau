@@ -6,8 +6,8 @@ something is the way it is. What each version brought is in [CHANGELOG.md](../CH
 
 ## 1. Release 0.3.0
 
-**It is released only after waves 0 to 3** of [the next section](#2-the-architecture-and-the-interface-in-waves) are
-merged, which they are, **and after coaxial cables and twisted wires** (decided 2026-12-24).
+Waves 0 to 3 of [the next section](#2-the-architecture-and-the-interface-in-waves) and coaxial cables and twisted wires,
+which it was to wait for, are merged (2026-12-24). What is left is under [Before tagging](#before-tagging).
 
 ### What the work for it left open
 
@@ -31,11 +31,12 @@ changelog. Open from them:
    checked on paper. Afterwards the README line that says so goes.
 3. **The user opens `BOM.xlsx`** of a manufacturing package in Excel itself. Only openpyxl has read it.
    Leading zeros, umlauts and Chinese, units, numbers of terminals and total lengths are compared with the report.
-4. **A design and a browser draft of 0.2.0 are opened, saved and opened again** in the build to be released. Connectors,
-   pins, wire ids, cut lengths and quantities are compared, and every difference is explained by the changelog. One file
-   of each format from 2 to 5 is opened again too, and one of a higher format is refused with the open design unchanged.
-5. **The way back is written down:** which build was the last good one, and how to publish it again. A browser that holds
-   the older editor offline is updated once and keeps its drafts.
+4. A design and a browser draft of 0.2.0 are opened, saved and opened again in the build to be released (done,
+   2026-12-24, and kept as tests). Connectors, pins, wire ids, cut lengths and quantities were compared, and the
+   changelog explains every difference. So is one file of each format from 2 to 5, and one of a higher format is refused
+   with the open design unchanged. **Once more by hand after publishing:** a browser that still holds harnesses of 0.2.0.
+5. The way back is written down in [publishing.md](publishing.md) (done). A browser that holds the older editor offline
+   is updated once and keeps its drafts, which a test holds. **Going back on the site itself was not tried.**
 6. The first publication after CI is watched once: the Pages run starts when CI on `main` has finished, and its summary
    names the commit it publishes. It could not be tried before it was on `main`.
 7. The version is in `src/kabelschau/__init__.py` and `web/package.json` (and its lock file); a test compares them and the

@@ -14,8 +14,10 @@ export function Kept({ store }: { store: Pick<ReturnType<typeof useDocStore>, 't
       {others.map(id => { const doc = store.get(id)!; return (
         <li key={id} className="bad"><Icon name="warning" size={15} /><span>"{doc.name}" is not saved in this browser: writing it failed.</span>
           <button className="small" onClick={() => download(`${slug(doc.name)}.yaml`, toYaml(doc), 'text/yaml')}>Download YAML</button></li>) })}
-      {damaged.map(({ key, text }) => (
-        <li key={key} className="bad"><Icon name="warning" size={15} /><span>A harness kept in this browser cannot be read. It is left as it is.</span>
+      {damaged.map(({ key, text, newer }) => (
+        <li key={key} className="bad"><Icon name="warning" size={15} /><span>{newer !== undefined
+          ? `A harness kept in this browser is in format ${newer}, which this editor does not know. A newer editor saved it. It is left as it is.`
+          : 'A harness kept in this browser cannot be read. It is left as it is.'}</span>
           <button className="small" onClick={() => raw(key, text)}>Download it</button>
           <button className="small" onClick={() => {
             if (window.confirm('Delete the harness that cannot be read from this browser? It cannot be brought back.')) store.destroy(key)

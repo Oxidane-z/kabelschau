@@ -130,7 +130,7 @@ export function ConnectionList({ doc, ...asking }: Asking & { doc: Doc }) {
 
         <p className="cl-count" role="status">{countText(countOf(value))}</p>
         {waits.length > 0 && <section aria-label="Lines that wait"><h4>{plural(waits.length, 'line')} {waits.length === 1 ? 'waits' : 'wait'}</h4>
-          <ul className="cl-lines">{waits.map((l, i) => <OneLine key={i} line={l}><ul className="cl-why">{l.reasons.map((r, k) => <li key={k}>{r.message}</li>)}</ul></OneLine>)}</ul></section>}
+          <ul className="cl-lines">{waits.map((l, i) => <OneLine key={i} line={l}><ul className="cl-why">{[...new Set(l.reasons.map(r => r.message))].map(m => <li key={m}>{m}</li>)}</ul></OneLine>)}</ul></section>}
         {gone.length > 0 && <section aria-label="Lines no longer in the list"><h4>{plural(gone.length, 'line')} no longer in the list</h4>
           <ul className="cl-lines">{gone.map((l, i) => <OneLine key={i} line={l}>{l.state === 'made' ? <p>Something was made of it, so it stays.</p>
             : l.id && <label><input type="checkbox" checked={remove.includes(l.id)} onChange={() => setRemove(was => [...was, l.id])} /> Take {l.id} out</label>}</OneLine>)}</ul></section>}

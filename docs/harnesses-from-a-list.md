@@ -1,7 +1,7 @@
 # All harnesses from a list of connections, made again without losing work
 
-A design for [0.4](development-plan.md), step 1. **Nothing of it is built, and nothing is built before the owner has approved it.**
-[Section 9](#9-to-be-decided) has the questions, each with what is proposed.
+A design for [0.4](development-plan.md), step 1. The owner approved it on 2026-12-24, with all of [section 9](#9-decided) as proposed.
+**Built so far: part 1** of [section 11](#11-how-it-is-built-afterwards), reading and checking the list. Nothing is made of a list yet.
 
 Today a person picks the two connectors of every cable. In 0.4 a list says which connectors are joined, the boards say what
 is on their pins, and all harnesses are made at once. Lists and boards change, and people work on what was made. So the
@@ -73,7 +73,7 @@ One line a cable, pasted from a spreadsheet or read from CSV. Headings in Englis
 - **The spreadsheet stays the user's.** The editor never writes into it. It can export the list as it stands in the design, so
   that the two can be brought together.
 
-The columns are settled with the first real list, before they are built.
+The columns are checked against the first real list. Until then they are those of made-up lists, and a heading that is not known can be said by hand.
 
 ## 5. What is certain, and what waits
 
@@ -214,15 +214,17 @@ makes the harness between two boards today. TypeScript carries out what was chos
 replacement of a connector among them), and does the layout. New commands: `connections.read`, `connections.compare`, `connections.take`, `connections.export`. Nothing is
 written twice, and there is no new command for the command line.
 
-## 9. To be decided
+## 9. Decided
 
-1. **One design for the whole system**, split only for making? *Proposed: yes.* The other way, a file for each cable, would record each board many times.
-2. **Both changed a value: whose stays?** *Proposed: the design's*, until a person takes the list's. What someone corrected at the bench is worth more
+By the owner on 2026-12-24, all as proposed.
+
+1. **One design for the whole system**, split only for making? **Yes.** The other way, a file for each cable, would record each board many times.
+2. **Both changed a value: whose stays?** **The design's**, until a person takes the list's. What someone corrected at the bench is worth more
    than an old cell.
-3. **A line gone from the list: is its cable kept?** *Proposed: yes*, until someone ticks it. A row is quickly deleted by accident.
-4. **An empty `kind`:** *proposed:* separate wires, listed as "kind not given". The other way: the line waits.
-5. **Is the column `pins` wanted?** *Proposed: yes*, optional. Without it, each cable between boards whose nets have different names is settled by hand.
-6. **Is `insulation` in the list, or asked once for each gauge?** *Proposed: both:* asked once for each gauge, and a cell goes before it.
+3. **A line gone from the list: is its cable kept?** **Yes**, until someone ticks it. A row is quickly deleted by accident.
+4. **An empty `kind`:** **separate wires**, listed as "kind not given".
+5. **Is the column `pins` wanted?** **Yes**, optional. Without it, each cable between boards whose nets have different names is settled by hand.
+6. **Is `insulation` in the list, or asked once for each gauge?** **Both:** asked once for each gauge, and a cell goes before it.
 
 ## 10. Not in it
 

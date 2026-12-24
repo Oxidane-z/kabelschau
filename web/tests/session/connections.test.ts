@@ -52,6 +52,8 @@ describe('harnesses from a list, by keys', () => {
     await p.until(() => count() === '10 lines: 3 certain, 7 wait.', 'the certain ones')
     expect(lines('Lines that wait')).toEqual(['K04', 'K05', 'K06', 'K07', 'K08', 'K09', 'K10'])
     expect(part('Boards of the list')).toContain('No file is given for it, so its pins are not known')
+    // one housing at both ends lacks the same thing at both: said once
+    expect(part('Lines that wait').split('The diameter over the insulation of the 28 AWG wire is not given').length - 1).toBe(1)
 
     // the certain ones are a count that unfolds
     const fold = box().querySelectorAll('details').find(d => d.textContent.startsWith('3 lines are certain'))!

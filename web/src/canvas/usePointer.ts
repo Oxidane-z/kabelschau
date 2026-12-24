@@ -2,6 +2,7 @@
 // the design it changes by a command, when it is let go.
 import { type RefObject, useEffect, useRef } from 'react'
 import { type Pos, bodyOf, center, freeFold, housings, pinConnector, pinWorld, pinsOf, segPath } from '../doc'
+import { widths } from '../lanes'
 import { endSel, looseEnd, placeOf } from '../loose'
 import { type Bounds, distances } from '../routing'
 import { type Ask, give, wouldBe } from '../session/run'
@@ -162,7 +163,7 @@ export function usePointer({ svg, bodies, curves, wirePaths, unscaled, doc, repo
     // the full lane order and SVG once, when the pointer is released.
     if (preview.current && ask) {
       const ids = new Set(drag.type === 'move' ? drag.ids : []), next = wouldBe(doc, ask)
-      const boxes = housings(next), lines: string[] = []
+      const boxes = housings(next), lines: string[] = [], wide = widths(next, report?.segment_load)
       next.connectors.forEach((c, i) => {
         if (!ids.has(c.id)) return
         const [l, t, r, b] = boxes[i]
@@ -171,7 +172,7 @@ export function usePointer({ svg, bodies, curves, wirePaths, unscaled, doc, repo
       for (const n of next.topology.nodes) if (ids.has(n.id) && n.pos) lines.push(`M${n.pos}m-8,0h16m-8,-8v16`)
       for (const s of next.topology.segments) {
         if (drag.type === 'fold' ? s.id !== drag.id : !s.between.some(id => ids.has(id))) continue
-        const path = segPath(next, s, report?.segment_load[s.id]?.length, boxes)
+        const path = segPath(next, s, wide.get(s.id), boxes)
         if (path) lines.push(polyD(path))
       }
       preview.current.setAttribute('d', lines.join(' '))

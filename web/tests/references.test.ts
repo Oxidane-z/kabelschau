@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { addLoad } from '../src/calc'
+import { nextId } from '../src/ids'
 import { addConnector, addLabel, addSegment, addSplice, addWire, labelWireEnds, normalize, patchSegment, remove, setPair, type Doc } from '../src/doc'
 import { commitDoc, projectOf, undoDoc, type Project } from '../src/project'
 import { draftOf, forEngine, fromDraft, fromYaml, toYaml } from '../src/store'
@@ -51,7 +52,9 @@ describe('an id that is still named, or was used, is not given again', () => {
     ['a splice', { wires: [{ id: 'W1', from: 'J1.1', to: 'SP3' }] }, d => addSplice(d, 'J1')[1], 'SP4'],
     ['a splice', { cables: [{ id: 'C1', shield_ends: [{ to: 'SP2' }] }] }, d => addSplice(d, 'J1')[1], 'SP3'],
     ['a cable', { wires: [{ id: 'W1', from: 'J1.1', to: 'J2.1', cable: 'C5' }, { id: 'W2', from: 'J1.2', to: 'J2.2' }] },
-      d => String(setPair(d, 'W1', 'W2').wires[0].cable), 'C6'],
+      d => nextId(d, 'C'), 'C6'],
+    ['a twist', { wires: [{ id: 'W1', from: 'J1.1', to: 'J2.1', twist: 'T5' }, { id: 'W2', from: 'J1.2', to: 'J2.2' }] },
+      d => String(setPair(d, 'W1', 'W2').wires[0].twist), 'T6'],
     ['a connector', { loads: [{ id: 'LD1', supply: ['J1.1', 'J6.1'], return: ['J6.2', 'J1.2'] }] }, d => addConnector(d, [0, 0], { pincount: 2 })[1], 'J7'],
     ['a load', { loads: [{ id: 'LD3', supply: ['J1.1', 'J2.1'] }] }, d => addLoad(d, { amps: 1 })[1], 'LD4'],
   ])('%s does not take the number %o names', (_what, more, add, id) => {

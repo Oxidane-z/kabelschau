@@ -28,9 +28,9 @@ export const FIELDS: Record<string, Record<string, Said>> = {
   },
   segment: { length_mm: 'length', covering: 'covering', bend_radius_mm: 'bend radius', between: ['ends', DRAWN] },
   connector: { style: 'model', label: 'label' },
-  style: { mates: ['mating part', 'It comes with the connector model.'], terminals: ['terminals', 'They are listed with the connector model, under Manage… in the parts.'], cables: ['cables it takes', 'They are listed with the connector model.'] },
-  cable: { type: ['type', IN_THE_FILE], shield: 'shield', shield_ends: 'ends of the shield', min_bend_mm: 'least bend radius', od_mm: 'diameter', ohm_per_m: 'resistance', g_per_m: 'mass' },
-  twist: { pitch_mm: ['length of one turn', IN_THE_FILE] },
+  style: { mates: ['mating part', 'It comes with the connector model.'], terminals: ['terminals', 'They are listed with the connector model, under Manage… in the parts.'], cables: ['cables it takes', 'They are listed with the connector model, under Manage… in the parts.'] },
+  cable: { type: 'type', part: 'part number', impedance_ohm: 'impedance', shield: 'shield', shield_ends: 'ends of the shield', min_bend_mm: 'least bend radius', od_mm: 'diameter', ohm_per_m: 'resistance', g_per_m: 'mass' },
+  twist: { pitch_mm: 'length of one turn' },
   finished_cable: { maker: 'maker', part: 'part number', length_mm: 'length', ends: 'ends' },
   interface: { part: ['part number', OF_THE_BOARD], pins: ['pins', OF_THE_BOARD] },
   binding: { pins: ['board pins', OF_THE_BOARD] },
@@ -59,7 +59,7 @@ export function itemOf(doc: Doc, kind: string, id: string): Sel {
   if (kind === 'node') return node(id)
   if (kind === 'splice') return there('splice', doc.splices, id)
   if (kind === 'loose_end') return there('loose', doc.loose_ends, id)
-  if (kind === 'cable') return wire(doc.wires.find(w => w.cable === id)?.id)
+  if (kind === 'cable') { const of = doc.wires.filter(w => w.cable === id); return wire((of.find(w => w.core !== 's') ?? of[0])?.id) }      // a shield says less of its cable
   if (kind === 'twist') return wire(doc.wires.find(w => w.twist === id)?.id)
   if (kind === 'mate') return connector(mateOf(doc, id)?.from)
   if (kind === 'finished_cable') {

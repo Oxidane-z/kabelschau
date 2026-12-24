@@ -11,6 +11,7 @@ import type { Run } from '../session/run'
 import { type Select, type Together, placed } from '../session/selection'
 import { duplicate, remove } from '../session/several'
 import { type Common, num } from './common'
+import { WiresTwist } from './Twist'
 import { Swatches } from './Wires'
 
 /** What several wires say of one thing: the value they all have, or that they differ. One that has none differs from one that has. */
@@ -102,6 +103,7 @@ export function MultiPanel({ doc, many: { ids, wires: picked }, rows, run, setSe
         {ids.length > 0 && <h4>{count(wires.length, 'wire')}</h4>}
         <Gaps wires={wires} run={run} />
         <SharedFields key={picked.join(' ')} wires={wires} run={run} />
+        <WiresTwist doc={doc} wires={wires} run={run} setSel={setSel} />
       </>}
       {n > 0 && <div className="row">
         {ids.length > 0 && <button onClick={() => duplicate(run, ids)}>Duplicate{wires.length > 0 && ' without the wires'}</button>}

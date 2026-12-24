@@ -2,6 +2,7 @@ import { board } from './board'
 import { buying } from './buying'
 import { cable } from './cable'
 import { calculation } from './calculation'
+import { coaxial } from './coax'
 import { connector } from './connector'
 import { design } from './design'
 import { file } from './file'
@@ -17,6 +18,7 @@ import { review } from './review'
 import { splice } from './splice'
 import { style } from './style'
 import { system } from './system'
+import { twists } from './twist'
 import type { Table } from './types'
 import { view } from './view'
 import { wire } from './wire'
@@ -32,8 +34,10 @@ export const TABLE = {
   ...splice,
   ...wire,
   ...wires,
+  ...twists,
   ...pinTable,
   ...cable,
+  ...coaxial,
   ...label,
   ...mate,
   ...style,

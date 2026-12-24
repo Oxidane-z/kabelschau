@@ -8,6 +8,7 @@ import { inkOf, polyD } from './lines'
 import { NAME, tagOf } from './names'
 import { endPoint } from './places'
 import type { useDrawing } from './useDrawing'
+import { Strokes, linesD } from './Wires'
 
 export const AT = 'canvas-at', KEYS = 'canvas-keys'
 type Drawn = Pick<ReturnType<typeof useDrawing>, 'curves' | 'lengths' | 'wirePaths' | 'ways'>
@@ -32,17 +33,18 @@ function outline(doc: Doc, { kind, id }: Thing, carries: number, { curves, lengt
 }
 
 export const Ring = memo(function Ring({ doc, at, label, carries, zoom, ...drawn }: Drawn & {
-  doc: Doc; at: Spot; label: string; /** the wires in it, if it is a run */ carries: number; /** for a wire */ zoom?: number
+  doc: Doc; at: Spot; label: string; /** how many lanes wide it is, if it is a run */ carries: number; /** for a wire */ zoom?: number
 }) {
   const { thing, of } = at, d = outline(doc, thing, carries, drawn), { list, nth } = among(doc, at)
   const wire = thing.kind === 'wire' ? doc.wires.find(w => w.id === thing.id) : undefined
+  const sheath = wire && linesD(drawn.wirePaths.find(p => p.w.id === wire.id)?.sheath)
   // a wire is drawn once more on top of its ring, which is as wide on the screen at every zoom
-  const wide = (px: number) => (wire ? { strokeWidth: 3.4 + px / (zoom ?? 1) } : undefined)
+  const wide = (px: number) => (wire ? { strokeWidth: (sheath ? 6.8 : 3.4) + px / (zoom ?? 1) } : undefined)
   return (
     <g id={AT} className={wire ? 'ring along' : 'ring'} role="treeitem" aria-label={label} aria-level={of === null ? 1 : 2} aria-posinset={nth + 1} aria-setsize={list.length}
        aria-expanded={of === null && thingsAt(doc, thing.id).length > 0 ? true : undefined}>
       {d && <><path d={d} className="ring-bed" style={wide(10)} /><path d={d} className="ring-line" style={wide(5)} /></>}
-      {d && wire && <><path d={d} className="wire-case" /><path d={d} className="wire-core" stroke={inkOf(wire, doc.cables)} /></>}
+      {d && wire && (sheath ? <g className="wire coax"><Strokes d={d} sheath={sheath} ink={inkOf(wire, doc.cables)} /></g> : <Strokes d={d} ink={inkOf(wire, doc.cables)} />)}
     </g>
   )
 })

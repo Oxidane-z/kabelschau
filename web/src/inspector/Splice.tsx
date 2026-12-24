@@ -13,7 +13,7 @@ export function SplicePanel({ doc, sel, run, setSel }: Shown) {
       <p className="muted">A joint inside the harness, at {s.at}. Every wire ending here is electrically one net.</p>
       <Field label="Label" sets={sets('splice', s.id, 'label')} value={s.label} placeholder="e.g. GND splice" onCommit={label => run('splice.set', { id: s.id, label })} />
       <div className="row"><DeleteButton sel={sel} label="Delete splice" run={run} /></div>
-      <Wires wires={doc.wires.filter(w => w.from === s.id || w.to === s.id)} title="Wires joined" run={run} setSel={setSel} />
+      <Wires doc={doc} wires={doc.wires.filter(w => w.from === s.id || w.to === s.id)} title="Wires joined" run={run} setSel={setSel} />
     </aside>
   )
 }

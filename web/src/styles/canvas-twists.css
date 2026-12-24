@@ -1,0 +1,20 @@
+/* a coaxial cable: its centre conductor in the sheath, in the greys of the drawing, for it has no colour to give */
+.wire .sheath-edge, .wire .sheath { pointer-events: none; stroke-linecap: butt; }
+.sheath-edge { stroke: var(--case); stroke-width: 6.8; }
+.sheath { stroke: var(--line); stroke-width: 5.4; }
+.wire.coax .wire-case { stroke: transparent; }
+.wire.coax .wire-core { stroke: var(--case); stroke-width: 1.5; }
+.wire.coax.hot .sheath-edge { stroke-width: 8.2; }
+.wire.coax.hot .sheath { stroke-width: 6.6; }
+.wire.coax.hot .wire-core { stroke-width: 2.2; }
+.wire.coax.selected .sheath-edge { stroke: var(--accent); stroke-width: 9.8; }
+.wire.coax.selected .wire-case { stroke: var(--accent); stroke-width: 5; }
+
+/* wires twisted together: the parts in front lie on the wires themselves. Their edge is cut square, or it would lie
+   across the wire where such a part ends; the colour goes on a little, so that no seam is seen there */
+.wire.front .wire-case { stroke-linecap: butt; }
+.wires.dim .wire.front:not(.hot) { display: none; }
+.twist-mark { cursor: pointer; }
+.twist-mark rect { fill: var(--card); stroke: var(--muted); stroke-width: 1; }
+.twist-mark path { fill: none; stroke: var(--ink); stroke-width: 1.4; stroke-linecap: round; pointer-events: none; }
+.twists.dim .twist-mark:not(.hot) { opacity: .25; }

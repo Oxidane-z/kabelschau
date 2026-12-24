@@ -1,6 +1,8 @@
 import { nextId } from '../ids'
 import { addSplice, addWire, withLabels } from './edit'
 import { cavityNames, cavityNumber, pinConnector, pinCount, pinKey, pinName, shieldEnds } from './geometry'
+import { twistable } from './coax'
+import { bundleOf, partedBy, pruneTwists, settleTwists, twist, twistOf, twistsOf, untwist } from './twist'
 import { type Doc, type Wire, formatOf } from './types'
 
 /** How two connectors are joined pin by pin: `to(i, n)` is the pin of the second for pin i of the first. */
@@ -247,6 +249,8 @@ export function rewire(doc: Doc, a: string, b: string, mode: Mapping): Rewiring 
     next = { ...next, kabelschau: formatOf(next) }        // the ends of its shield go with it
   }
   const made = next.wires.filter(w => added.includes(w.id))
+  next = settleTwists(doc, pruneTwists(doc, next))          // and a group of twisted wires that one of them was in
+  for (const t of partedBy(doc, next)) doubts.push(t.gone ? `${listed(t.wires.map(w => w.id))} are twisted together no more: twist ${t.id} goes.` : `${listed(t.left)} will be in twist ${t.id} no more.`)
   const s = moveShields(doc, next, b, moved, removed)
   next = s.doc
   doubts.push(...s.doubts, ...shared(next, [...moved.map(m => m.now), ...made.flatMap(w => [w.from, w.to])], [...kept.values(), ...made], s.shields))
@@ -268,29 +272,37 @@ export function mapPins(doc: Doc, a: string, b: string, mode: Mapping): [Doc, nu
   return [r.doc, r.added.length, r.removed.length]
 }
 
-/** The wires that go with this one as a differential pair (the other cores of its cable, if the cable is marked a pair). */
+/** The cable a wire is in, if that is marked as one pair. */
+const pairCable = (doc: Doc, w: Wire | undefined) => (w?.cable ? doc.cables?.find(c => c.id === w.cable && c.pair) : undefined)
+/** The wires that go with this one as a differential pair: those twisted with it, where that group is one, or the other
+ *  cores of its cable, if the whole cable is marked a pair. */
 export function pairMates(doc: Doc, id: string): Wire[] {
-  const w = doc.wires.find(x => x.id === id), cable = w?.cable && doc.cables?.find(c => c.id === w.cable && c.pair)
-  return cable ? doc.wires.filter(x => x.cable === cable.id && x.id !== id) : []
+  const w = doc.wires.find(x => x.id === id), cable = pairCable(doc, w), t = twistOf(doc, id)
+  return (cable ? doc.wires.filter(x => x.cable === cable.id) : t?.said.pair ? t.wires : []).filter(x => x.id !== id)
 }
 /** The wires that can be the other half of a pair with this one: those between the same two places, and
  *  the one it is paired with. */
 export function pairable(doc: Doc, id: string): Wire[] {
   const places = (w: Wire) => [w.from, w.to].map(e => pinConnector(e) ?? e).sort().join('|')
   const w = doc.wires.find(x => x.id === id), mates = pairMates(doc, id)
-  return w ? doc.wires.filter(x => x.id !== id && (places(x) === places(w) || mates.includes(x))) : []
+  return w ? doc.wires.filter(x => x.id !== id && (mates.includes(x) || (twistable(doc, w) && twistable(doc, x) && places(x) === places(w)))) : []
 }
-/** Mark two wires as a differential pair (a cable of their own), or with no `mate` take a wire out of its pair. */
+/** Mark two wires as a differential pair, or with no `mate` take a wire out of its pair. A pair is twisted together:
+ *  loose wires, which stay loose wire, or two cores within their cable. Two that are not in one cable leave theirs. A
+ *  cable that is marked a pair as a whole, as designs had it before, is none any more once one of its wires is in another. */
 export function setPair(doc: Doc, id: string, mate?: string): Doc {
-  const old = doc.wires.find(w => w.id === id)?.cable, wasPair = !!doc.cables?.find(c => c.id === old && c.pair)
-  let wires = doc.wires.map(w => (wasPair && w.cable === old ? { ...w, cable: undefined } : w))   // a pair of one is no pair
-  let cables = (doc.cables ?? []).filter(c => !(wasPair && c.id === old))
-  if (mate && mate !== id) {
-    const cable = nextId(doc, 'C')
-    const twin = wires.find(w => w.id === mate)?.cable, twinPair = cables.find(c => c.id === twin && c.pair)
-    if (twinPair) { wires = wires.map(w => (w.cable === twin ? { ...w, cable: undefined } : w)); cables = cables.filter(c => c !== twinPair) }
-    wires = wires.map(w => (w.id === id || w.id === mate ? { ...w, cable } : w))
-    cables = [...cables, { id: cable, type: 'differential pair', pair: true }]
+  const both = mate && mate !== id ? [id, mate] : [id], mates = pairMates(doc, id)
+  if (both.length > 1 && mates.length === 1 && mates[0].id === mate) return doc
+  const old = new Set(both.map(x => pairCable(doc, doc.wires.find(w => w.id === x))?.id).filter(x => x !== undefined))
+  const out = (d: Doc, leaves: (w: Wire) => boolean): Doc => {
+    if (!d.wires.some(leaves)) return d
+    const wires = d.wires.map(w => { if (!leaves(w)) return w; const { cable: _c, core: _n, ...rest } = w; return rest as Wire })
+    const next = { ...d, wires, cables: (d.cables ?? []).filter(c => !old.has(c.id)) }      // of any other cable what is said stays
+    return { ...next, kabelschau: formatOf(next) }
   }
-  return { ...doc, wires, cables: cables.filter(c => wires.some(w => w.cable === c.id) || Object.keys(c).length > 1) }
+  let next = out(doc, w => old.has(w.cable ?? ''))
+  if (both.length < 2) { const t = twistOf(doc, id); return t?.said.pair ? untwist(next, t.wires.map(w => w.id)) : next }
+  const [a, b] = both.map(x => bundleOf(next, next.wires.find(w => w.id === x)!))
+  if (a !== b) next = out(next, w => both.includes(w.id) && !!bundleOf(next, w))
+  return twist(settleTwists(doc, next), both, { pair: true }, twistsOf(doc).keys())[0]
 }

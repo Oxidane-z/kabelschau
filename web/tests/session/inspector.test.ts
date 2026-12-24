@@ -80,21 +80,24 @@ describe('a wire', () => {
   })
   it('is paired, and taken out of its pair', () => {
     pick('W4'); choose(select('Paired with'), 'W5')
-    expect([calls, p.stored().cables![1]]).toEqual([[['wire.pair', { id: 'W4', with: 'W5' }]], { id: 'C2', type: 'differential pair', pair: true }])
+    expect([calls, p.stored().twists, p.stored().cables]).toEqual([[['wire.pair', { id: 'W4', with: 'W5' }]], [{ id: 'T1', pair: true }], before.cables])
     choose(select('Paired with'), '')
     expect(calls[1]).toEqual(['wire.unpair', { id: 'W4' }])
-    expect(p.stored().cables).toEqual(before.cables)
+    expect(p.stored().wires).toEqual(before.wires)
   })
   it('leaves its cable for a pair only once that is said and wanted', () => {
+    pick('W2'); enter('Cable', '')                                             // W1 is a core of C1 still, and W2 a loose wire
+    const was = p.stored()
+    calls.length = 0
     pick('W1'); choose(select('Paired with'), 'W2')
-    expect([calls, p.stored()]).toEqual([[], before])
-    expect(group('Pair W1 with W2')!.textContent).toContain('W1 and W2 would leave cable C1')
+    expect([calls, p.stored()]).toEqual([[], was])
+    expect(group('Pair W1 with W2')!.textContent).toContain('W1 would leave cable C1')
     press('Keep it as it is')
     expect([calls, group('Pair W1 with W2')]).toEqual([[], undefined])
     choose(select('Paired with'), 'W2'); press('Pair them')
     expect(calls).toEqual([['wire.pair', { id: 'W1', with: 'W2', accept_loss: true }]])
-    expect(p.stored().wires.slice(0, 3).map(w => w.cable)).toEqual(['C2', 'C2', 'C1'])
-    undone()
+    expect(p.stored().wires.slice(0, 3).map(w => [w.cable, w.twist])).toEqual([[undefined, 'T1'], [undefined, 'T1'], ['C1', undefined]])
+    p.key('z', { ctrlKey: true }); expect(p.stored()).toEqual(was)
   })
   it('says what its datasheet does, and gives it to the others of its size', () => {
     pick('W4'); enter('Ω per m', '0.05'); press('Give the other AWG 22 wires these (1)')

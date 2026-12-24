@@ -5,6 +5,7 @@ import { asFile, normalize } from '../model/normalize'
 import type { LooseEnd } from '../model/types'
 import { ACCEPT, type Point, id, ids, number, oneOf, point, posOf, text, values } from './args'
 import { bare } from './bridge'
+import { coaxMade, notCoax } from './coax'
 import { count, done, endOf, missing, noPlace } from './done'
 import { deletes } from './items'
 import { notFound, refuse } from './refuse'
@@ -47,7 +48,7 @@ const leave: Edit<{ from: string; at: string | Point }, { wire: string; loose: s
     const had = new Set(doc.topology.segments.map(s => s.id)), [next, made] = looseWire(doc, from.end, typeof a.at === 'string' ? a.at : posOf(a.at))
     const node = looseEnd(next, made.loose)!.at, segment = next.topology.segments.find(s => !had.has(s.id))?.id
     return done(doc, next, { value: { wire: made.wire, loose: made.loose, node, ...(segment && { segment }) }, select: { kind: 'loose', id: made.loose },
-      notes: [`${made.wire} ends loose at ${node}, as ${made.loose}. Say how it is finished${segment ? `, and set the length of ${segment}` : ''}.`] })
+      notes: [`${made.wire} ends loose at ${node}, as ${made.loose}. Say how it is finished${segment ? `, and set the length of ${segment}` : ''}.`, ...coaxMade(doc, next)] })
   },
 }
 
@@ -87,7 +88,7 @@ const join: Edit<{ id: string; to: string }, { wire: string; segment?: string }>
     if (!joined) return refuse('same-place', `${to.end} is the other end of the same wire.`, a.to)
     const [next, wire] = joined, segment = next.topology.segments.length > had ? next.topology.segments.at(-1)!.id : undefined
     return done(doc, next, { value: { wire, ...(segment && { segment }) }, select: { kind: 'wire', id: wire },
-      notes: [`${wire} now ends at ${to.end}, and is loose there no more.`, segment && `Added segment ${segment}: set its length.`] })
+      notes: [`${wire} now ends at ${to.end}, and is loose there no more.`, segment && `Added segment ${segment}: set its length.`, notCoax(next, wire)] })
   },
 }
 

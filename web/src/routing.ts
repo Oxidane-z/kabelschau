@@ -333,8 +333,9 @@ export function offsetPath(pts: Pos[], lengths: number[], offset: number, to = o
 
 
 /** A wire's stretch along one run, in the wire's own direction of travel: its points, the lane it
- *  lies in at each end (to the left of travel is positive) and half the width of the run. */
-export type Stretch = { pts: Pos[]; off: number; offEnd?: number; half?: number }
+ *  lies in at each end (to the left of travel is positive) and half the width of the run (at its end, if
+ *  it lies on several). */
+export type Stretch = { pts: Pos[]; off: number; offEnd?: number; half?: number; halfEnd?: number }
 
 /** The place a distance `s` along a line, and the line's heading there. */
 function poseAt(pts: Pos[], lengths: number[], s: number): Pose {
@@ -363,7 +364,7 @@ export function joinRuns(parts: Stretch[]): Pos[] {
     const cross = pa.dir[0] * pb.dir[1] - pa.dir[1] * pb.dir[0], bend = between(pa.dir, pb.dir)
     if (bend < 0.03 && distance(pa.at, pb.at) < 0.5) continue          // straight on
     // the wire's lane, measured from the inside of the turn
-    const half = Math.max(parts[i].half ?? 0, parts[i + 1].half ?? 0)
+    const half = Math.max(parts[i].halfEnd ?? parts[i].half ?? 0, parts[i + 1].half ?? 0)
     const lane = ((parts[i].offEnd ?? parts[i].off) + parts[i + 1].off) / 2 * (cross >= 0 ? 1 : -1)
     const r = BEND + Math.min(2 * half, Math.max(0, half - lane))
     let made: { pts: Pos[]; sa: number; sb: number } | null = null

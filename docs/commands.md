@@ -85,6 +85,7 @@ puts the file where it belongs. What is in a file is data. Nothing in it is run 
 | [`cable.shield`](#cableshield) | Say whether a cable is shielded | edit |
 | [`cable.shield-end`](#cableshield-end) | Say what a shield does at one end | edit |
 | [`cable.figures`](#cablefigures) | Give the figures of a cable | edit |
+| [`coax.types`](#coaxtypes) | Types of coaxial cable | read |
 | [`connector.add`](#connectoradd) | Add a connector | edit |
 | [`connector.set`](#connectorset) | Change a connector | edit |
 | [`connector.rotate`](#connectorrotate) | Rotate | edit |
@@ -178,6 +179,7 @@ puts the file where it belongs. What is in a file is data. Nothing in it is run 
 | [`style.catalogue-figures`](#stylecatalogue-figures) | Take the catalogue's figures | edit |
 | [`style.place`](#styleplace) | Take a model and add a connector | edit |
 | [`system.place`](#systemplace) | Place boxes in the System view | edit |
+| [`twist.set`](#twistset) | Change a twist | edit |
 | [`view.reveal`](#viewreveal) | Go to | view |
 | [`view.get`](#viewget) | What is on the screen | view |
 | [`view.fit`](#viewfit) | Show everything | view |
@@ -197,10 +199,14 @@ puts the file where it belongs. What is in a file is data. Nothing in it is run 
 | [`wire.pair`](#wirepair) | Pair two wires | edit |
 | [`wire.unpair`](#wireunpair) | Take a wire out of its pair | edit |
 | [`wire.delete`](#wiredelete) | Delete wire | edit |
+| [`wire.coax`](#wirecoax) | Make a wire a coax | edit |
+| [`wire.uncoax`](#wireuncoax) | Make a coax a loose wire | edit |
 | [`wire.figures`](#wirefigures) | Give the figures of a wire | edit |
 | [`wire.share-figures`](#wireshare-figures) | Give the other wires of this size its figures | edit |
 | [`wires.set`](#wiresset) | Change several wires | edit |
 | [`wires.find`](#wiresfind) | Find wires | engine |
+| [`wires.twist`](#wirestwist) | Twist together | edit |
+| [`wires.untwist`](#wiresuntwist) | Untwist | edit |
 
 The kinds:
 
@@ -352,20 +358,23 @@ Takes over the changes of revised boards that board.compare found, as decided: i
 
 Change a cable: kind `edit`.
 
-Says what a cable is, and leaves the rest. null, or an empty text, takes a value away. Its shield has commands of its own.
+Says what a cable is, and leaves the rest. null, or an empty text, takes a value away. Its shield has commands of its own, and its diameter, bend radius and mass are given with cable.figures.
 
 - `id` (text, needed): the cable, as C1
-- `type` (text or null): what it is, as 2-core shielded
+- `kind` (`"coax"`, `null`): coax for a coaxial cable: one centre conductor, in a shield that is part of the line. It has to have one wire, which then has no gauge or colour (wire.coax says more). null for any other cable
+- `type` (text or null): what it is, as 2-core shielded. For a coax, its type, as RG316: one that coax.types lists brings its impedance, diameter and least bend radius with it, in place of those of the type before. What was given otherwise stays, and a note says so
+- `impedance_ohm` (number or null, more than 0): of a coax: its nominal impedance, in ohm
 - `twisted` (true or false): whether its cores are twisted
 - `pair` (true or false): whether its two cores are a differential pair
 - `maker` (text or null): who makes it
 - `part` (text or null): its part number, to order it by
+- `accept_loss` (true or false): true to go ahead although something is lost or in doubt. Without it such a call is refused with would-lose, and says what
 
 ### cable.shield
 
 Say whether a cable is shielded: kind `edit`.
 
-Says that a cable has a shield, or has none. What the shield does at each end goes with it.
+Says that a cable has a shield, or has none. What the shield does at each end goes with it. A coax always has one, which cannot be taken away.
 
 - `id` (text, needed): the cable, as C1
 - `on` (true or false, needed): whether it has one
@@ -375,7 +384,7 @@ Says that a cable has a shield, or has none. What the shield does at each end go
 
 Say what a shield does at one end: kind `edit`.
 
-Says what the shield of a cable does where the cable ends: on a pin or splice, insulated and left floating, or not given. A shield that is on a pin at both ends is a wire of the cable (core s): with the second end that wire is made, and value.wire is its id.
+Says what the shield of a cable does where the cable ends: on a pin or splice, insulated and left floating, or not given. A shield that is on a pin at both ends is a wire of the cable (core s): with the second end that wire is made, and value.wire is its id. At a connector for coaxial cable the shield of a coax is on the shell by itself, and nothing is said of that end.
 
 - `id` (text, needed): the cable, as C1
 - `at` (text, needed): the end of the cable: the connector or node its wires end at, as J1. An empty text for an end that a file gives no place
@@ -395,6 +404,17 @@ Gives what the calculations need of one cable. From its datasheet or a measureme
 - `g_per_m` (number or null, more than 0): mass of the whole cable, in grams per metre
 - `od_mm` (number or null, more than 0): outer diameter of the whole cable over its insulation, in mm
 - `min_bend_mm` (number or null, more than 0): the least radius the whole cable may be bent to, in mm
+
+## Coax
+
+### coax.types
+
+Types of coaxial cable: kind `read`.
+
+Lists the types of coaxial cable whose figures are known here: type is the name that wire.coax and cable.set take, "also" has other names of the same cable, impedance_ohm its impedance, od_mm its diameter, min_bend_mm the least radius it may be bent to, and source the data sheet they are from. A figure that is left out is not known here. With a connector or a wire, "fits" says of each type whether the connectors for coaxial cable there are made for it: true, false, or null where a connector model does not say. value.connectors are those, with what each model is made for as its maker writes it. A design may use any other type too.
+
+- `connector` (text): only this connector is asked about, as J1
+- `wire` (text): the connectors at both ends of this wire are asked about, as W1
 
 ## Connector
 
@@ -612,7 +632,7 @@ Makes the whole manufacturing package as one ZIP file: the formboard, the drawin
 
 Find: kind `read`.
 
-Finds what has a name in the open design by a text: an id, a label, a signal, a pin, a model or a part number. It finds connectors, wires, cables, signals, parts, runs ("segment"), splices, boards, branch nodes, loose ends ("loose"), printed labels and finished cables. Upper and lower case are the same. What is called exactly the text comes first, then what has exactly that written on it, then ids that start with it, then what has it in it: as a word, at the start of a word, anywhere. Each answer has the kind, the id and mostly the item itself; the ids are what the other commands take. The nets are not in the design: the engine works them out, and report.get answers them.
+Finds what has a name in the open design by a text: an id, a label, a signal, a pin, a model or a part number. It finds connectors, wires, cables, signals, parts, runs ("segment"), splices, boards, branch nodes, loose ends ("loose"), printed labels and finished cables. Wires twisted together are found by the name of their group, as T1, too. Upper and lower case are the same. What is called exactly the text comes first, then what has exactly that written on it, then ids that start with it, then what has it in it: as a word, at the start of a word, anywhere. Each answer has the kind, the id and mostly the item itself; the ids are what the other commands take. The nets are not in the design: the engine works them out, and report.get answers them.
 
 - `text` (text, needed): what to look for
 - `kinds` (list of `"connector"`, `"wire"`, `"cable"`, `"signal"`, `"part"`, `"segment"`, `"splice"`, `"board"`, `"node"`, `"loose"`, `"label"`, `"finished-cable"`): only these kinds; all if not given
@@ -1280,6 +1300,9 @@ Adds a connector model to the design, for connector.add. Look in the catalogue f
 - `part` (text or null): its part number, to order it by
 - `prebuilt` (true or false): true if it comes only on a finished cable, which is bought and not made here
 - `exit` (`"up"`, `"right"`, `"down"`, `"left"`, `null`): the side of the picture its cable leaves by; null for not known
+- `category` (text or null): the kind of connector, by which the library sorts it. RF coaxial says that it is one for coaxial cable, whose shell is the outer conductor: a wire drawn to it is a coax
+- `cables` (list of text or null): for a connector for coaxial cable: the types of cable it is made for, as ["RG174", "RG316"]
+- `impedance_ohm` (number or null, more than 0): for a connector for coaxial cable: its nominal impedance, in ohm
 - `terminals` (list of object or null): the crimp terminals it takes, in place of those listed now; null for none. The one for a wire is chosen by the size and the diameter of the wire
   - `part` (text, needed): its part number
   - `maker` (text): who makes it, if not the maker of the housing
@@ -1306,6 +1329,9 @@ Changes what is given of one model and leaves the rest, for every connector of t
 - `part` (text or null): its part number, to order it by
 - `prebuilt` (true or false): true if it comes only on a finished cable, which is bought and not made here
 - `exit` (`"up"`, `"right"`, `"down"`, `"left"`, `null`): the side of the picture its cable leaves by; null for not known
+- `category` (text or null): the kind of connector, by which the library sorts it. RF coaxial says that it is one for coaxial cable, whose shell is the outer conductor: a wire drawn to it is a coax
+- `cables` (list of text or null): for a connector for coaxial cable: the types of cable it is made for, as ["RG174", "RG316"]
+- `impedance_ohm` (number or null, more than 0): for a connector for coaxial cable: its nominal impedance, in ohm
 - `terminals` (list of object or null): the crimp terminals it takes, in place of those listed now; null for none. The one for a wire is chosen by the size and the diameter of the wire
   - `part` (text, needed): its part number
   - `maker` (text): who makes it, if not the maker of the housing
@@ -1409,6 +1435,18 @@ Says where the System view draws boards and connectors. It changes that drawing 
 - `boards` (object; each value: object): boards, each by its id in the design (devices): {"x": 340, "y": 40} is the top left corner of its box, x to the right and y down
 - `connectors` (object; each value: object): connectors that mate with no board, each by its id: {"x": 340, "y": 40} is the top left corner of its box, x to the right and y down
 
+## Twist
+
+### twist.set
+
+Change a twist: kind `edit`.
+
+Says more of a group of wires twisted together, and leaves the rest. Which wires are in it is changed by wires.twist and wires.untwist.
+
+- `id` (text, needed): the group, as T1
+- `pitch_mm` (number or null, more than 0): the length of one full turn in mm, as made or as a drawing asks for it; null where it is not given
+- `pair` (true or false): whether its two wires are a differential pair, which only two wires can be
+
 ## View
 
 ### view.reveal
@@ -1419,7 +1457,7 @@ Goes to something in the harness: selects it, opens the inspector on it, and bri
 
 - `target` (text or null or object, needed): what to go to: an id as the problems name it; an item as {kind, id}; the way of some wires as {wires}; null to select nothing
   - either:
-    - `kind` (`"connector"`, `"node"`, `"segment"`, `"wire"`, `"splice"`, `"loose"`, `"pin"`, `"loose_end"`, `"cable"`, `"finished_cable"`, `"mate"`, `"label"`, needed): what it is, as needs of a problem names it too
+    - `kind` (`"connector"`, `"node"`, `"segment"`, `"wire"`, `"splice"`, `"loose"`, `"pin"`, `"loose_end"`, `"cable"`, `"twist"`, `"finished_cable"`, `"mate"`, `"label"`, needed): what it is, as needs of a problem names it too
     - `id` (text, needed): as J1; a pin as J1.3; a mate as J1-J2
   - either:
     - `wires` (list of text, needed): the wires to light
@@ -1536,7 +1574,7 @@ It takes no arguments.
 
 Add a wire: kind `edit`.
 
-Joins two ends by a wire. What is not given it takes from a wire on the same pin, or from the pinout of the connector's model. A segment is made between two connectors only if neither of them has one yet (value.segment). If either has one, none is made, even where nothing leads from one to the other: a note then says that the wire has no way, and segment.add makes it one. An end that is a loose end is joined instead: the wire that ended there goes on to the other end, and value.joined names the loose end that is gone; a connector there with no segment yet gets one to where the loose end was.
+Joins two ends by a wire. What is not given it takes from a wire on the same pin, or from the pinout of the connector's model. One to a connector for coaxial cable is a coax from the start, in a cable of its own: a note says so, and which type it is, or that the type is still to be given (cable.set). Such a wire takes no gauge and no colour. A segment is made between two connectors only if neither of them has one yet (value.segment). If either has one, none is made, even where nothing leads from one to the other: a note then says that the wire has no way, and segment.add makes it one. An end that is a loose end is joined instead: the wire that ended there goes on to the other end, and value.joined names the loose end that is gone; a connector there with no segment yet gets one to where the loose end was.
 
 - `from` (text, needed): a pin (J1.3), a splice (SP1) or a loose end (LE1)
 - `to` (text, needed): the other end, written the same way
@@ -1582,7 +1620,7 @@ Takes one end of a wire off its pin or splice and leaves it loose where it was, 
 
 Pair two wires: kind `edit`.
 
-Makes two wires a differential pair: a cable of their own, whose id is value.cable. A pair either was in is no longer one. They have to run between the same two places.
+Makes two wires a differential pair: twisted together, as a group of the two whose id is value.twist (twist.set changes it). Loose wires stay loose wire in the parts list, and two cores stay in their cable, which may so hold several pairs. A core and a loose wire, or cores of two cables, leave their cables for it, with accept_loss. A pair either was in is no longer one. They have to run between the same two places. value.cable is there in its place for two that are a pair already as a whole cable marked so.
 
 - `id` (text, needed): one wire, as W1
 - `with` (text, needed): the wire that carries the other half of the signal, as W2
@@ -1592,7 +1630,7 @@ Makes two wires a differential pair: a cable of their own, whose id is value.cab
 
 Take a wire out of its pair: kind `edit`.
 
-Makes the two wires of a pair single wires again.
+Makes the two wires of a pair single wires again: they are not twisted together any more, and cores stay in their cable. Where a whole cable is marked as the pair, that cable goes. To leave them twisted and say only that they are no differential pair, call twist.set with pair: false.
 
 - `id` (text, needed): either wire of the pair, as W1
 - `accept_loss` (true or false): true to go ahead although something is lost or in doubt. Without it such a call is refused with would-lose, and says what
@@ -1604,6 +1642,26 @@ Delete wire: kind `edit`, takes something away.
 Deletes a wire, with its labels, its loose ends, and a cable no other wire is in. The answer lists all that went, by section, in value.gone.
 
 - `id` (text, needed): the wire, as W1
+
+### wire.coax
+
+Make a wire a coax: kind `edit`.
+
+Makes a wire the centre conductor of a coaxial cable, which is one conductor in a shield that is part of the line. A wire in no cable gets one of its own; one that is alone in its cable makes that a coax. The wire then has no gauge, colour, diameter, maker or part number: what is bought is the cable, by its type or part number (cable.set). A wire drawn to a connector for coaxial cable is one from the start. value.cable is the cable.
+
+- `id` (text, needed): the wire, as W1
+- `type` (text or null): the type of the cable, as RG316. One that coax.types lists brings its impedance, diameter and least bend radius with it; any other is kept as it is written, and has no figures. If not given, it is filled in only where one type alone is made for all the connectors it ends at
+- `cable` (text): the name of its cable, as C1; the next free one if not given. Only for a wire in no cable
+- `accept_loss` (true or false): true to go ahead although something is lost or in doubt. Without it such a call is refused with would-lose, and says what
+
+### wire.uncoax
+
+Make a coax a loose wire: kind `edit`.
+
+Makes the centre conductor of a coaxial cable a single wire again. The cable goes, with its type and figures. The wire keeps its ends, its signal and its way, and needs a gauge and a colour then.
+
+- `id` (text, needed): the wire, as W1
+- `accept_loss` (true or false): true to go ahead although something is lost or in doubt. Without it such a call is refused with would-lose, and says what
 
 ### wire.figures
 
@@ -1637,6 +1695,7 @@ Changes the same thing of several wires, in one step, and leaves the rest of eac
 - `where` (object): which wires: those that all of these are true of
   - `all` (`true`): true for every wire of the design
   - `cable` (text): the wires in this cable, as C1
+  - `twist` (text): the wires twisted together in this group, as T1
   - `connector` (text): those with an end on this connector, as J1
   - `pin` (text): those on this pin, as J1.3
   - `segment` (text): those that run through this segment, as S1
@@ -1661,9 +1720,28 @@ Lists the wires that something is true of, by their ids in value.wires, for wire
 - `where` (object, needed): which wires: those that all of these are true of
   - `all` (`true`): true for every wire of the design
   - `cable` (text): the wires in this cable, as C1
+  - `twist` (text): the wires twisted together in this group, as T1
   - `connector` (text): those with an end on this connector, as J1
   - `pin` (text): those on this pin, as J1.3
   - `segment` (text): those that run through this segment, as S1
   - `signal` (text): those with exactly this signal
   - `net` (text): those on this net, which is all that is electrically joined: its name, as GND, or a pin on it, as J1.3. Only wires.find works that out: ask it, and give the ids to the other
   - `has_none` (list of `"size"`, `"awg"`, `"mm2"`, `"od_mm"`, `"color"`, `"signal"`, `"cable"`, `"via"`, `"extra_mm"`, `"part"`): those where none of these is given; size is awg and mm2 together
+
+### wires.twist
+
+Twist together: kind `edit`.
+
+Twists two or more wires together, as a group with a name of its own (T1): loose wires, or cores of one cable, which may so hold several pairs. Loose wires stay loose wire in the parts list. If some of them are in one group already and the others in none, the others join that group. In any other case, and with pair: true, they are a new group of just these, and leave the ones they were in; a group with one wire left is gone, and the notes say so. value.twist is the group, value.wires all that are in it now.
+
+- `ids` (list of text, needed): the wires, as W1
+- `pitch_mm` (number or null, more than 0): the length of one full turn in mm, as made or as a drawing asks for it
+- `pair` (true or false): whether its two wires are a differential pair, which only two wires can be
+
+### wires.untwist
+
+Untwist: kind `edit`.
+
+Takes wires out of the groups they are twisted in. A group with one wire left is gone, with what was said of it. value.wires are those that were twisted with something, value.gone the groups that are no more.
+
+- `ids` (list of text, needed): the wires, as W1; all of a group to undo it

@@ -14,7 +14,7 @@ function PartFields({ kind, id, maker, part, run }: { kind: 'wire' | 'cable' | '
   const labels = kind === 'covering' ? ['Its maker', 'Its part no.'] : ['Maker', 'Part no.']
   return <>
     <Field label={labels[0]} value={maker} placeholder="not given" onCommit={v => run('part.give', { kind, ids: [id], maker: v })} />
-    <Field label={labels[1]} value={part} placeholder="not given" onCommit={v => run('part.give', { kind, ids: [id], part: v })} />
+    <Field label={labels[1]} value={part} placeholder="not given" sets={kind === 'cable' ? sets(kind, id, 'part') : undefined} onCommit={v => run('part.give', { kind, ids: [id], part: v })} />
   </>
 }
 

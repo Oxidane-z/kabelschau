@@ -107,6 +107,18 @@ describe('the menu of the canvas', () => {
     expect(labels(menu({ kind: 'wire', id: 'W1' }, [], ['W1', 'W2'])).at(-1)).toBe('Delete 2 wires')
     expect([menu({ kind: 'wire', id: 'J1' }, ['J1'], ['W1']).select, menu({ kind: 'node', id: 'J2' }, ['J1'], ['W1']).select]).toEqual([{ kind: 'wire', id: 'J1' }, { kind: 'connector', id: 'J2' }])
   })
+  it('twists several wires, and undoes a group by any wire of it', () => {
+    const wires = (n: number) => ({ ...doc, wires: doc.wires.map((w, i) => (i < n ? { ...w, twist: 'T1' } : w)) }) as Doc, ids = doc.wires.map(w => w.id)
+    const at = (d: Doc, id: string, held: string[] = []) => menuFor({ kind: 'wire', id }, d, null, { ids: [], wires: held }, does).items.filter(i => /wist/.test(i?.label ?? ''))
+    expect(at(doc, ids[0])).toEqual([])                                                      // one wire is twisted with nothing
+    const [twist, ...none] = at(doc, ids[0], ids.slice(0, 2))
+    twist!.run!()
+    expect([twist!.label, none, done.splice(0)]).toEqual(['Twist together', [], [['twist', ids.slice(0, 2)]]])
+    expect(at(wires(2), ids[1]).map(i => i!.label)).toEqual(['Untwist T1', 'Select the 2 wires of twist T1'])
+    at(wires(2), ids[1])[0]!.run!()
+    expect([at(wires(2), ids[1], ids.slice(0, 2)).map(i => i!.label)[0], done.splice(0)]).toEqual(['Untwist T1', [['untwist', ids.slice(0, 2)]]])
+    expect(at(wires(2), ids[2], ids.slice(1, 3)).map(i => i!.label).slice(0, 2)).toEqual(['Twist together', 'Untwist'])
+  })
   it('spaces three evenly, and lines up two', () => {
     expect(labels(menu({ kind: 'node', id: 'J1' }, ['J1', 'J2'])).filter(l => /Align|Space/.test(l))).toEqual(['Align left', 'Align top'])
     expect(labels(menu({ kind: 'node', id: 'J1' }, ['J1', 'J2', 'B1'])).filter(l => /Align|Space/.test(l))).toHaveLength(4)

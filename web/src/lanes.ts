@@ -10,15 +10,38 @@
 // that the order of the segment's other end, so a group stays in formation through a node.
 import { type Doc, type Pos, type Report, pinConnector, pinWorld } from './doc'
 import { placeOf } from './loose'
+import { coaxOf } from './model/coax'
+import { LANE } from './routing'
+import { type Winding, windingsOf } from './winding'
 
 const unit = (x: number, y: number): Pos => { const l = Math.hypot(x, y) || 1; return [x / l, y / l] }
 
 export interface Lanes { a: string[]; b: string[] }      // the order at the segment's first end, and its second
 
+/** How many lanes a wire takes: one, and a coaxial cable two, for it is drawn with the sheath round it. */
+export function lanesTaken(doc: Doc): (wire: string) => number {
+  const coax = new Set(doc.wires.filter(w => coaxOf(doc, w)).map(w => w.id))
+  return wire => (coax.has(wire) ? 2 : 1)
+}
+/** How many lanes wide each run is that has wires in it. */
+export function widths(doc: Doc, load: Record<string, string[]> | undefined): Map<string, number> {
+  const taken = lanesTaken(doc)
+  return new Map(Object.entries(load ?? {}).map(([sid, wires]) => [sid, wires.reduce((n, w) => n + taken(w), 0)]))
+}
+/** Half the way from the middle of the first lane to that of the last. */
+export const halfOf = (lanes = 0) => Math.max(0, (lanes - 1) * LANE / 2)
+/** Where the middle of each wire lies across a run, in this order: 0 on its centre line. */
+export function placesIn(order: string[], taken: (wire: string) => number): Map<string, number> {
+  const all = order.reduce((n, w) => n + taken(w), 0)
+  let before = 0
+  return new Map(order.map(w => { const wide = taken(w), at = before + wide / 2 - all / 2; before += wide; return [w, at * LANE] }))
+}
+
 export function laneOrder(doc: Doc, report: Report, curves: Map<string, Pos[] | null>): Map<string, Lanes> {
   const segs = new Map(doc.topology.segments.map(s => [s.id, s]))
   const nodeOf = (end: string) => placeOf(doc, end)
   const cableOf = new Map(doc.wires.filter(w => w.cable).map(w => [w.id, w.cable!]))
+  const windings = windingsOf(doc)
 
   // every wire's passage through every segment of its route, in order
   interface Pass { wire: string; sid: string; forward: boolean; before: Pass | string; after: Pass | string }
@@ -88,7 +111,19 @@ export function laneOrder(doc: Doc, report: Report, curves: Map<string, Pos[] | 
         // the cores of one cable stay side by side: the cable takes the place its cores want on average
         const mates = (p: Pass) => { const c = cableOf.get(p.wire); return c ? list.filter(q => cableOf.get(q.wire) === c) : [p] }
         const key = new Map(list.map(p => { const m = mates(p); return [p, m.reduce((t, q) => t + own.get(q)!, 0) / m.length + 0.001 * own.get(p)!] }))
-        return [...list].sort((x, y) => key.get(x)! - key.get(y)! || x.wire.localeCompare(y.wire, undefined, { numeric: true }))
+        // and so do wires twisted together, among those of their cable if they are cores of one
+        const twisted = new Map<Winding, Pass[]>()
+        for (const p of list) { const g = windings.get(p.wire); if (g) twisted.set(g, [...twisted.get(g) ?? [], p]) }
+        for (const some of twisted.values()) {
+          const mean = some.reduce((t, q) => t + own.get(q)!, 0) / some.length
+          for (const p of some) {
+            const all = mates(p), place = mean + 0.001 * own.get(p)!
+            if (some.length > 1 && all.length !== some.length) key.set(p, all.length > 1 ? all.reduce((t, q) => t + own.get(q)!, 0) / all.length + 0.001 * place : place)
+          }
+        }
+        const sorted = [...list].sort((x, y) => key.get(x)! - key.get(y)! || x.wire.localeCompare(y.wire, undefined, { numeric: true }))
+        // two groups that want the same place are not mixed
+        return twisted.size ? [...new Set(sorted.flatMap(p => { const g = windings.get(p.wire); return g ? sorted.filter(q => windings.get(q.wire) === g) : [p] }))] : sorted
       })
       ends.forEach((sorted, end) => sorted.forEach((p, i) => { rank.get(p)![end] = sorted.length > 1 ? i / (sorted.length - 1) - 0.5 : 0 }))
       order.set(sid, { a: ends[0].map(p => p.wire), b: ends[1].map(p => p.wire) })

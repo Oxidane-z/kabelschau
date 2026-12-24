@@ -3,6 +3,7 @@ import type { Doc, Exit, Style, Terminal } from './doc'
 import { BUILTIN, type Builtin, catalogueTerminals, fromBuiltin, isoFor, isoOf, libraryFromYaml, libraryToYaml, readImage, withCatalogueTerminals } from './shelf'
 import { download } from './store'
 import { TypedInput } from './Field'
+import { Help } from './Help'
 import { Icon } from './Icons'
 import { num } from './inspector/common'
 import { RF, cablesOf, isRf } from './model/coax'
@@ -57,8 +58,9 @@ function Terminals({ style, run, newer }: { style: Style; run: Run
   }
   return (
     <div className="terminals">
-      <h4>Crimp terminals</h4>
-      {rows.length === 0 && <p className="muted">None listed. Add the terminals this housing takes, with the wire gauges and the insulation diameters each is for; the cut list and the bill of materials then name the right one for every wire end, and a wire that fits none is reported.</p>}
+      <div className="titled"><h4>Crimp terminals</h4><Help about="crimp terminals">The ones this housing takes, each with the wire gauges and the insulation diameters it is for. The cut list
+        and the bill of materials then name the right one for every wire end, and a wire that fits none is reported.</Help></div>
+      {rows.length === 0 && <p className="muted">None listed.</p>}
       {rows.length > 0 && <table className="terminal-table">
         <thead><tr><th>Part number</th><th>Wire, AWG</th><th title="Diameter over the insulation of the wires it takes">Insulation ⌀, mm</th><th>Strip, mm</th><th>Seal</th><th/></tr></thead>
         <tbody>{rows.map((t, i) => {
@@ -225,7 +227,7 @@ export function Library({ doc, run, onClose, say, mine, setMine }: {
                 </div>
               </FinderSection>
               <FinderSection title="My library" count={own.length} hidden={active && !own.length}>
-                {mine.length === 0 && <p className="fd-note">Empty. Save a model here to use it in other designs.</p>}
+                {mine.length === 0 && <p className="fd-note">Empty. Save a model here for other designs.</p>}
                 <ul className="fd-items">
                   {own.map(it => (
                     <FinderRow key={it.key} item={it} mode="pick"
@@ -253,7 +255,7 @@ export function Library({ doc, run, onClose, say, mine, setMine }: {
           </nav>
 
           {!style ? (
-            <p className="muted pad">No models yet. Add one, give it a picture, and mark where each pin is.</p>
+            <p className="muted pad">No models yet. Add one from the list.</p>
           ) : (
             <section>
               <div className="lib-fields">
@@ -264,7 +266,7 @@ export function Library({ doc, run, onClose, say, mine, setMine }: {
                 <label className="field"><span>Maker</span>
                   <TypedInput value={String(style.maker ?? '')} placeholder="e.g. Molex" onCommit={maker => patch({ maker })} /></label>
                 <label className="field"><span>Part number</span>
-                  <TypedInput value={String(style.part ?? '')} placeholder="what to order" onCommit={part => patch({ part })} /></label>
+                  <TypedInput value={String(style.part ?? '')} onCommit={part => patch({ part })} /></label>
                 {(isRf(style) || !style.category) && <label className="check inline" title="Its shell is the outer conductor of a coaxial cable. A wire drawn to it is a coax">
                   <input type="checkbox" checked={isRf(style)} onChange={e => patch({ category: e.target.checked ? RF : null })} /> For coaxial cable</label>}
                 {isRf(style) && <>
@@ -295,11 +297,10 @@ export function Library({ doc, run, onClose, say, mine, setMine }: {
 
               {style.image ? (
                 <>
-                  <p className="muted">
-                    {placed < n
-                      ? <>Click the picture where <b>pin {called(pin)}</b> is, or give its place in numbers. {placed} of {n} placed.</>
-                      : <>All {n} pins placed. Pick a pin below, and click the picture or change the numbers to move it.</>}
-                  </p>
+                  <div className="asks">
+                    <p className="muted">{placed < n ? <>Click the picture where <b>pin {called(pin)}</b> is. {placed} of {n} placed.</> : <>All {n} pins placed.</>}</p>
+                    <Help about="placing the pins">Pick a pin below, and click the picture where it is, or give its place in numbers. The same moves one that is placed.</Help>
+                  </div>
                   <div className="pin-strip">
                     {pins.map(p => (
                       <button key={p} className={`${p === pin ? 'on' : ''}${mark(p) ? ' done' : ''}`} onClick={() => setPin(p)}>{called(p)}</button>
@@ -320,10 +321,7 @@ export function Library({ doc, run, onClose, say, mine, setMine }: {
                   </div>
                 </>
               ) : (
-                <p className="muted pad">
-                  Add a photo or a render of this connector. A picture taken looking into the wire side, like
-                  a datasheet view, makes pins easiest to tell apart.
-                </p>
+                <p className="muted pad">No picture. Take one that looks into the wire side, like a datasheet view.</p>
               )}
             </section>
           )}

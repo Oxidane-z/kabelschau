@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { type Spot, type Thing, type Way, among, changeSaid, drawingName, inSight, keyHint, keyOn, nameOf, placesOf, settled, spotOf, thingsAt, walk } from '../src/canvas/Keyboard'
+import { type Spot, type Thing, type Way, among, changeSaid, drawingName, inSight, keyHint, keyOn, nameOf, nextToMeasure, placesOf, settled, spotOf, thingsAt, walk } from '../src/canvas/Keyboard'
 import * as D from '../src/doc'
 import { KEYS, keyOf } from '../src/session/keys'
 import { load } from '../src/yamlRead'
@@ -88,11 +88,26 @@ describe('the order', () => {
   })
 })
 
+describe('the runs without a length', () => {
+  const none = (...ids: string[]) => { const d = design(); return { ...d, topology: { ...d.topology, segments: d.topology.segments.map(s => ({ ...s, length_mm: ids.includes(s.id) ? undefined : 10 })) } } as D.Doc }
+  const next = (d: D.Doc, id: string) => [nextToMeasure(d, id, false), nextToMeasure(d, id, true)]
+  it('are gone through as the drawing is read, and round again', () => {
+    const d = none('S1', 'S2', 'S3')                                          // J1 J2 B1 J3: so S1, S2, S3
+    expect(['S1', 'S2', 'S3'].map(id => next(d, id))).toEqual([['S2', 'S3'], ['S3', 'S1'], ['S1', 'S2']])
+  })
+  it('are found from one that has a length by now, and there is none after the last', () => {
+    expect(next(none('S1', 'S3'), 'S2')).toEqual(['S3', 'S1'])
+    expect(next(none('S1'), 'S1')).toEqual([undefined, undefined])
+    expect(next(none(), 'S2')).toEqual([undefined, undefined])
+  })
+})
+
 describe('a key on the canvas', () => {
   const does = (key: string, more: object = {}, moves = false) => keyOn({ key, ...more }, moves)
   it('goes from thing to thing while nothing is selected that it moves', () => {
-    expect(['ArrowDown', 'ArrowUp', 'ArrowRight', 'ArrowLeft', 'Home', 'End', 'PageDown', 'PageUp', 'Enter', 's'].map(k => does(k)))
-      .toEqual(['next', 'before', 'in', 'out', 'first', 'last', 'on', 'back', 'open', 'select'])
+    expect(['ArrowDown', 'ArrowUp', 'ArrowRight', 'ArrowLeft', 'Home', 'End', 'PageDown', 'PageUp', 'Enter', 'F2', 's'].map(k => does(k)))
+      .toEqual(['next', 'before', 'in', 'out', 'first', 'last', 'on', 'back', 'open', 'length', 'select'])
+    expect([does('F2', { shiftKey: true }), does('F2', { ctrlKey: true }), does('F2', { altKey: true })]).toEqual([null, null, null])
   })
   it('leaves the arrows to what is selected, and with Ctrl goes on all the same', () => {
     for (const key of ['ArrowDown', 'ArrowUp', 'ArrowRight', 'ArrowLeft']) {
@@ -103,7 +118,7 @@ describe('a key on the canvas', () => {
     }
   })
   it('takes no key that the page has a use for', () => {
-    const mine = [{ key: 'Home' }, { key: 'End' }, { key: 'PageDown' }, { key: 'PageUp' }, { key: 'Enter' }, { key: 's' }, { key: 'S', shiftKey: true }, { key: 'ContextMenu' }, { key: 'F10', shiftKey: true },
+    const mine = [{ key: 'Home' }, { key: 'End' }, { key: 'PageDown' }, { key: 'PageUp' }, { key: 'Enter' }, { key: 'F2' }, { key: 's' }, { key: 'S', shiftKey: true }, { key: 'ContextMenu' }, { key: 'F10', shiftKey: true },
       ...['ArrowDown', 'ArrowUp', 'ArrowRight', 'ArrowLeft'].map(key => ({ key, ctrlKey: true }))]
     for (const e of mine) expect([e.key, keyOn(e, true) !== null, keyOf(e)?.does]).toEqual([e.key, true, undefined])
     // and of the page's own keys only the plain arrows, while they move nothing
@@ -114,6 +129,7 @@ describe('a key on the canvas', () => {
   it('is named in the line under the drawing', () => {
     expect(keyHint('')).toContain('Enter opens it')
     expect(keyHint('J1')).toMatch(/^Arrow keys move J1/)
+    expect(['', 'J1'].flatMap(moves => [keyHint(moves), keyHint(moves, true)]).map(h => h.includes('F2 types its length'))).toEqual([false, true, false, true])
   })
 })
 

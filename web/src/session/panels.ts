@@ -7,7 +7,7 @@ import { useWindow } from './useWindow'
 
 /** How the page was left, for the next time. A browser that has no room, or gives no storage, only forgets it: that
  *  must not stop what the person was doing. */
-const left = {
+export const left = {
   getItem: (key: string): string | null => { try { return storage('localStorage')?.getItem(key) ?? null } catch { return null } },
   setItem: (key: string, text: string) => { try { storage('localStorage')?.setItem(key, text) } catch { /* it is then as it was, the next time */ } },
 }

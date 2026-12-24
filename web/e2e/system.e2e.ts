@@ -1,7 +1,9 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { type Page, expect, test } from '@playwright/test'
+import { allWires, toWires } from './boards'
 import { type Table, closeTables, openTable } from './dock'
+import { fromMenu } from './menus'
 
 // FC, Sensor A and Sensor B: a harness made between two boards, a third board added to it, and the
 // system they make, through the real engine in its worker.
@@ -46,7 +48,9 @@ test.beforeEach(async ({ page }) => {
 async function fcAndSensorA(page: Page) {
   await choose(page, 'fc.kicad_pcb', 'sensor.kicad_pcb')
   await files(page).getByRole('button', { name: 'Plan a harness between boards…' }).click(ENGINE)
+  await toWires(plan(page))
   await plan(page).getByLabel('Length in mm').fill('250', ENGINE)
+  await allWires(plan(page))
   await expect(plan(page).getByText('same net name', { exact: true })).toHaveCount(4, ENGINE)
   await plan(page).getByRole('button', { name: 'Create harness' }).click()
   await expect(page.getByLabel('Design name')).toHaveValue('fc J1 to sensor J1', ENGINE)
@@ -61,6 +65,7 @@ async function addSensorB(page: Page) {
   await expect(d.getByRole('combobox', { name: 'Wired to', exact: true })).toHaveValue('fc-J1', ENGINE)
   await expect(d.getByRole('combobox', { name: 'Which board' })).toHaveValue('')        // a new board, not the sensor there
   await expect(d.getByLabel('Id of the new board')).toHaveAttribute('placeholder', 'sensor-2')
+  await allWires(d)
   await expect(d.getByText('same net name', { exact: true })).toHaveCount(4)
   await expect(d.getByRole('combobox', { name: 'J1 pin wired to fc-J1 pin 2' })).toHaveValue('3')      // SDA, crossed
   await d.getByLabel('Id of the new board').fill('sensor-b')
@@ -238,8 +243,7 @@ function moveWithABoard() {
 }
 
 test('MOVE-IIIa: each of its seven networks found in the harness, wire for wire', async ({ page }) => {
-  await page.getByRole('button', { name: 'File' }).click()
-  await page.getByRole('menuitem', { name: /Load MOVE-IIIa/ }).click()
+  await fromMenu(page, 'File', /Load MOVE-IIIa/)
   await expect(page.getByLabel('Design name')).toHaveValue('MOVE-IIIa', ENGINE)
   await systemView(page).click()
   const networks = side(page).getByRole('list', { name: 'Networks' }).getByRole('button')

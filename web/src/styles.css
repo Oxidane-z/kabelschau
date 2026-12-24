@@ -21,7 +21,6 @@
 @import './styles/canvas-labels.css';     /* printed labels on the runs */
 @import './styles/inspector-wiring.css';  /* labels, a rewiring, shield ends, mates, pin names */
 @import './styles/canvas-bridges.css';    /* one run over another */
-@import './styles/inspector-board.css';   /* the board a connector plugs into */
 @import './styles/inspector-groups.css';  /* a wire and a segment: what matters first, then closed groups */
 @import './styles/system.css';            /* the System view */
 @import './styles/dock-issues.css';       /* the way and the rule of a finding */

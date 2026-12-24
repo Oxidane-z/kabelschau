@@ -52,6 +52,24 @@ What changed for someone who uses the editor or the Python package. The number a
   them, as `Twist: T1, with W2`. One with a problem in it has a mark, and a problem that leads there opens it. Explanations
   open with a small `?`. A click on a wire in a segment's list goes to its fields, which are no longer in the list itself.
   A part number is given in the Parts list; the panels show one that is given, and do not ask for one.
+- **The other panels are as short.** A connector shows its name, model and pins, with turning as two small buttons, and
+  what else it is joined to in closed groups. With nothing selected there are the title block, the cut allowance and the
+  labels; the list of gestures is in Help.
+- **The length of a segment is typed on the canvas:** click it, or press F2 on the segment. Tab goes on to the next segment
+  without one.
+- **The Problems tab counts what is to be settled**, not how often it is met with: a new harness with four wires that have
+  no gauge and no length says 2, not 10.
+- **Shorter menus.** Export has the package, the drawing, the formboard and a group with the single files. The paper is asked
+  for in one small dialog, which remembers it and shares it with the package. File has the examples and what is rare under
+  More.
+- **Parts begins with the models used last.** Wire-to-board comes first in the catalogue, and RF coaxial is one line at its
+  end until it is opened or something in it is searched for.
+- **A harness between boards is made in two steps:** the connectors, then the length and the wires. Where one housing is
+  known to mate each connector and nothing speaks against it, the dialog opens on the second. Wires by the same net name are
+  one line that opens the table; wires by a rule, doubtful ones and pins that could still get a wire stay in sight.
+- Explanations in the dialogs and in the tables under the canvas open with a `?` too, and what stays as it is, as the
+  connectors of a revised board with no change, is one line with its count.
+- An intact package from a newer version is said to be from one, and no longer called changed.
 - **From two boards to a harness.** Open two KiCad 9 or 10 boards (`.kicad_pcb`, `.net`) or Altium boards (`.PcbDoc`),
   pick a connector on each, take a recommended housing and check the wires it proposes. [#5], [#14]
 - **The dialogs that wire boards ask for the gauge and colours of the wires**, for all at once or one by one, offer only

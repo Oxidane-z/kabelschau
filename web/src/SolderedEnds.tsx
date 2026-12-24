@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Candidate } from './bought'
+import { DialogHead } from './DialogHead'
 import { type Doc, asFile } from './doc'
 import { Dialog } from './session/Dialog'
 import { type Asking, useAsk } from './session/useAsk'
@@ -22,11 +23,9 @@ export function SolderedEnds({ doc, task, ...asking }: Asking & { doc: Doc; task
     r => r.notes![0] + (lapse.length ? ` ${lapse.length === 1 ? 'One confirmation' : `${lapse.length} confirmations`} lapsed: see Problems.` : ''),
     r => { if (r.code !== 'would-lose') return false; setLapse((r.details as { lapses: string[] }).lapses); return true })
   return <Dialog name="Soldered wire ends" className="assembly import-report" close={close}>
-      <header><div><span className="muted">Connectors with one pin</span><h3>Which are soldered wire ends?</h3></div>
-        <button onClick={close}>Keep them all</button></header>
+      <DialogHead over="Connectors with one pin" title="Which are soldered wire ends?" leave="Keep them all" close={close} about="soldered wire ends"
+                  help="A wire soldered to a cell, an antenna or a pad has no connector to buy. Each one that you tick becomes a branch node, and its wire a loose end that is soldered there. Runs, routes and lengths stay as they are. It is one step you can undo." />
       <div className="assembly-scroll">
-        <p className="muted">A wire soldered to a cell, an antenna or a pad has no connector to buy. Tick those that stand for one:
-          each becomes a branch node, and its wire a loose end that is soldered there. Runs, routes and lengths stay as they are.</p>
         {error && <p className="doubt" role="alert">{error}</p>}
         {found == null ? !error && <p className="muted">Looking…</p> : <table>
           <thead><tr><th>Connector</th><th>Label</th><th>Model</th><th>Wires</th><th></th></tr></thead>
@@ -39,7 +38,7 @@ export function SolderedEnds({ doc, task, ...asking }: Asking & { doc: Doc; task
         {lapse.length > 0 && <div role="alert"><p className="doubt">These confirmations would no longer hold, and are to be made again:</p>
           <ul>{lapse.map(m => <li key={m}>{m}</li>)}</ul></div>}
       </div>
-      <footer><span className="muted">One step: undo brings the connectors back.</span>
+      <footer><span />
         <button className="primary" disabled={!chosen.length || busy} onClick={() => void convert()}>
           {lapse.length ? 'Make them soldered ends all the same' : `Make ${chosen.length || ''} soldered wire end${chosen.length === 1 ? '' : 's'}`.replace('  ', ' ')}</button></footer>
   </Dialog>

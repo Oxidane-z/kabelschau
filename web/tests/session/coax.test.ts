@@ -170,10 +170,10 @@ describe('a connector for coaxial cable', () => {
     connector('J1')
     expect(text()).not.toContain('For coaxial cable')
   })
-  it('lists a coax on it without a colour or gauge to give, as it lists a wire with them', () => {
-    connector('R2')
+  it('has on its pin a coax without a colour or gauge to give, as it has a wire with them', () => {
+    connector('R2'); press('Select pin 1')
     expect(marks().filter(m => m.startsWith('wire W4 '))).not.toEqual(expect.arrayContaining(['wire W4 awg']))
-    connector('R1')
+    connector('R1'); press('Select pin 1')
     expect(marks()).toContain('wire W3 awg')
   })
   it('makes a wire drawn to another one a coax, and says which', async () => {

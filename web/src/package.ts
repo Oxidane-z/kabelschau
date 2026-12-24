@@ -6,10 +6,11 @@ import { type DrawingOptions, type DrawingSheet, type PastRelease, isDraft, shee
 import { type Paper, board, sheet, tiling } from './formboard'
 import { pdf } from './pdf'
 import type { ReleaseMark } from './releases'
-import { detectText } from './fileFormat'
+import { detectText, isLater } from './fileFormat'
 import { fromYaml, projectStem, toYaml } from './files'
 import { DRAFT_COLUMN, TABLES, type Table, csv, grid } from './tables'
 import { xlsx } from './xlsx'
+import { load } from './yamlRead'
 import { unzip, zip } from './zip'
 
 // The manufacturing package: everything a harness is made from, written from one frozen design and the
@@ -183,14 +184,22 @@ export async function makePackage(frozen: Frozen, engine: PackageEngine, { paper
   return buildPackage(frozen, MAKERS, { paper, drawing, drawingSvg, changes })
 }
 
-/** A package read back: what is wrong with it (nothing, when it is complete and unchanged), and its design. */
-export async function verifyPackage(bytes: Uint8Array): Promise<{ problems: string[]; manifest: Manifest | null; doc: Doc | null }> {
+/** What reading a package back comes to. */
+export interface ReadBack {
+  /** what is wrong with it: nothing, when it is complete and unchanged */ problems: string[]
+  manifest: Manifest | null; doc: Doc | null
+  /** all that is wrong is that a later version made it: it may well be as it was made, and could not be checked in full */ newer: boolean
+}
+
+/** A package read back: what is wrong with it, and its design. */
+export async function verifyPackage(bytes: Uint8Array): Promise<ReadBack> {
   let entries: { name: string; data: Uint8Array }[]
-  try { entries = unzip(bytes) } catch (err) { return { problems: [(err as Error).message], manifest: null, doc: null } }
+  try { entries = unzip(bytes) } catch (err) { return { problems: [(err as Error).message], manifest: null, doc: null, newer: false } }
   const text = (name: string) => { const e = entries.find(x => x.name === name); return e && new TextDecoder().decode(e.data) }
   let manifest: Manifest | null = null
   try { manifest = JSON.parse(text(MANIFEST) ?? 'null') } catch { /* said below */ }
-  if (manifest?.kabelschau_package !== 1 || !Array.isArray(manifest.files)) return { problems: [`There is no ${MANIFEST} this version can read.`], manifest: null, doc: null }
+  if (manifest?.kabelschau_package !== 1 || !Array.isArray(manifest.files))
+    return { problems: [`There is no ${MANIFEST} this version can read.`], manifest: null, doc: null, newer: Number(manifest?.kabelschau_package) > 1 }
   const problems: string[] = []
   for (const f of manifest.files) {
     const e = entries.find(x => x.name === f.name)
@@ -198,12 +207,14 @@ export async function verifyPackage(bytes: Uint8Array): Promise<{ problems: stri
     else if (await sha256(e.data) !== f.sha256) problems.push(`${f.name} is not the file the manifest lists.`)
   }
   for (const e of entries) if (e.name !== MANIFEST && !manifest.files.some(f => f.name === e.name)) problems.push(`${e.name} is not in the manifest.`)
-  let doc: Doc | null = null
+  let doc: Doc | null = null, later = false
   try {
     // of a format this editor does not know: a newer one made the package, and read as one of these it would lose its number
     const unknown = detectText(text(SOURCE)!).issues.find(i => i.code === 'unknown-version')
-    if (unknown) problems.push(`The design in ${SOURCE} cannot be read: ${unknown.message}`)
-    else doc = fromYaml(text(SOURCE)!)
+    if (unknown) {
+      later = isLater(load(text(SOURCE)!, 'design'))
+      problems.push(`The design in ${SOURCE} cannot be read: ${unknown.message}`)
+    } else doc = fromYaml(text(SOURCE)!)
   } catch { problems.push(`The design in ${SOURCE} cannot be read.`) }
-  return { problems, manifest, doc }
+  return { problems, manifest, doc, newer: later && problems.length === 1 }
 }

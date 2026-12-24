@@ -5,6 +5,7 @@
 // pins, splices and loose ends of each are one step in. Arrow keys move what is selected, as they always did. So
 // they go from thing to thing only while nothing that can be moved is selected; with Ctrl they always do.
 import { type Doc, type Pos, type Report, type Sel, bodyOf, center, matedPins, pinConnector, pinKey, pinsOf, shieldEnds } from '../doc'
+import { causesOf } from '../causes'
 import { looseEnd, looseWords, placeOf } from '../loose'
 import { COLOR_NAMES } from '../model/colors'
 import type { View } from '../model/types'
@@ -96,7 +97,7 @@ export function settled(doc: Doc, at: Spot | null, nth: number): Spot | null {
 
 // ---- the keys -----------------------------------------------------------------------------------------------
 export type Way = 'next' | 'before' | 'in' | 'out' | 'first' | 'last' | 'on' | 'back'
-export type Does = Way | 'open' | 'select' | 'add' | 'menu'
+export type Does = Way | 'open' | 'length' | 'select' | 'add' | 'menu'
 const WAYS: Record<string, Way> = { ArrowDown: 'next', ArrowUp: 'before', ArrowRight: 'in', ArrowLeft: 'out' }
 const JUMPS: Record<string, Way> = { Home: 'first', End: 'last', PageDown: 'on', PageUp: 'back' }
 
@@ -111,7 +112,7 @@ export function keyOn(e: Press, moves: boolean): Does | null {
   if (e.shiftKey) return null                                   // Shift with an arrow moves what is selected by ten
   if (e.key in WAYS) return mod || !moves ? WAYS[e.key] : null
   if (mod) return null
-  return JUMPS[e.key] ?? (e.key === 'Enter' ? 'open' : null)
+  return JUMPS[e.key] ?? (e.key === 'Enter' ? 'open' : e.key === 'F2' ? 'length' : null)
 }
 
 const PAGE = 10
@@ -145,19 +146,28 @@ export function walk(doc: Doc, at: Spot, way: Way): Spot {
   }
 }
 
+/** The next run without a length after this one, or before it, on the way through the drawing, and from its end round
+ *  to its start; undefined where every other one has a length. */
+export function nextToMeasure(doc: Doc, id: string, back: boolean): string | undefined {
+  const runs = [...new Set(placesOf(doc).flatMap(p => doc.topology.segments.filter(s => s.between.includes(p.id))))]
+  const all = runs.filter(s => s.id === id || s.length_mm == null).map(s => s.id)
+  const to = all[(all.indexOf(id) + (back ? all.length - 1 : 1)) % all.length]
+  return to === id ? undefined : to
+}
+
 // ---- the names ----------------------------------------------------------------------------------------------
 const count = (n: number, what: string) => `${n} ${what}${n === 1 ? '' : 's'}`
 const KINDS: Record<Thing['kind'], string> = { connector: 'Connector', node: 'Branch node', segment: 'Segment', wire: 'Wire', pin: 'Pin', splice: 'Splice', loose: 'Loose end' }
 /** "Wire W3", as the inspector heads it. */
 export const shortName = ({ kind, id }: Thing) => `${KINDS[kind]} ${id}`
 
-/** How many of the problems are about a thing: those that go to it, and those that name it among others. */
+/** How many problems are about a thing, counted by their cause as the dock does: those that go to it, and those that name it among others. */
 export function problemsOf(doc: Doc, report: Report | null, thing: Thing): number {
-  return (report?.issues ?? []).filter(i => i.code !== 'format-version').filter(i => {
+  return causesOf((report?.issues ?? []).filter(i => i.code !== 'format-version').filter(i => {
     if (thing.kind === 'wire' && i.wires?.includes(thing.id)) return true
     const at = [i.where, ...i.refs ?? []].map(where => where && locate(doc, where))
     return at.some(t => t && same(t, thing))
-  }).length
+  })).length
 }
 
 /** What a thing is, in a line to be heard: what it is called, what it joins, and what is not given of it. */
@@ -193,10 +203,11 @@ export function nameOf(doc: Doc, report: Report | null, thing: Thing): string {
 /** What the whole drawing is called. */
 export const drawingName = (doc: Doc) => `Harness: ${count(doc.connectors.length, 'connector')}, ${count(doc.wires.length, 'wire')}`
 
-/** What the keys do now, in a line under the drawing, which is also what is heard with it. */
-export const keyHint = (moves: string) => moves
+/** What the keys do now, in a line under the drawing, which is also what is heard with it. `run`: one is at a run whose length can be typed. */
+export const keyHint = (moves: string, run = false) => (moves
   ? `Arrow keys move ${moves}, Shift by 10 · Esc to go on to the next · Enter opens it in the inspector`
-  : '↓ ↑ next and previous · → into it or along a wire · ← back · Enter opens it in the inspector · S selects it, to move or delete'
+  : '↓ ↑ next and previous · → into it or along a wire · ← back · Enter opens it in the inspector · S selects it, to move or delete')
+  + (run ? ' · F2 types its length' : '')
 
 // ---- what is said of a change that leaves the keyboard where it is ----------------------------------------------
 export interface Shown { doc: Doc; sel: Sel; multi: string[]; /** wires among several things */ wires?: string[] }

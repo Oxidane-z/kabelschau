@@ -9,6 +9,7 @@
 .assembly tbody tr:hover, .assembly tfoot { background: var(--accent-soft); }
 .assembly tfoot { font-weight: 650; }
 .assembly footer { display: flex; padding: 14px 18px; align-items: center; gap: 14px; justify-content: space-between; }
+.assembly footer > button:last-of-type { margin-left: auto; }
 .assembly [role=alert] { color: var(--hot); }
 /* files to open: messages wrap, and a refused file is marked */
 .import-report th, .import-report td { text-align: left; vertical-align: top; }
@@ -23,15 +24,16 @@
 .import-report .assembly-scroll > p.counts { color: var(--ink); }
 .import-report .assembly-scroll > ul.notes { max-width: 72ch; }
 .import-report footer .actions { display: flex; gap: 8px; }
+.modal.on-sheets { width: min(440px, 96vw); }
 .package .line { display: flex; align-items: center; gap: 10px; margin: 10px 0; }
 .package [role=alert] { margin: 8px 0; }
 /* what the design still lacks: four lines, each with a word on its state, and what is behind it unfolds */
-.package .lacks { margin: 10px 0 14px; padding-bottom: 4px; border-bottom: 1px solid var(--line); }
-.package .lacks p { margin: 6px 0; font-size: 12.5px; }
-.package .lacks ul { list-style: none; margin: 0; padding: 0; }
+.package .still-lacks { margin: 10px 0 14px; padding-bottom: 4px; border-bottom: 1px solid var(--line); }
+.package .still-lacks p { margin: 6px 0; font-size: 12.5px; }
+.package .still-lacks ul { list-style: none; margin: 0; padding: 0; }
 .package .ready > li { border-top: 1px solid var(--soft); }
 /* over the rule of a hovered .go in dock-issues.css, which has no room about it */
-.package .lacks .ready .go { display: flex; flex-wrap: wrap; gap: 2px 8px; width: 100%; padding: 6px 2px; font-size: 13px; }
+.package .still-lacks .ready .go { display: flex; flex-wrap: wrap; gap: 2px 8px; width: 100%; padding: 6px 2px; font-size: 13px; }
 .package .ready .go::before { content: ''; width: 1em; }
 .package .ready button.go::before { content: '▸'; content: '▸' / ''; }
 .package .ready button.go[aria-expanded="true"]::before { content: '▾'; content: '▾' / ''; }

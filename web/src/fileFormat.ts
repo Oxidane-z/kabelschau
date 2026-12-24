@@ -99,6 +99,12 @@ export function detectText(text: string): Detection {
   return found
 }
 
+/** The data says it is a design of a later format than this editor reads. */
+export const isLater = (data: unknown): boolean => {
+  const v = isMap(data) ? data.kabelschau : null
+  return (typeof v === 'number' || typeof v === 'string') && Number(v) > Math.max(...Object.keys(VERSIONS).map(Number))
+}
+
 const lineAt = (text: string, at: number) => text.slice(0, at).split('\n').length
 
 /** Read the root and the names of its children, checking that the brackets balance. */

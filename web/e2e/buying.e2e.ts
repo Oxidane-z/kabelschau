@@ -1,6 +1,8 @@
 import { readFile } from 'node:fs/promises'
 import { type Page, expect, test } from '@playwright/test'
 import { openTable } from './dock'
+import { openGroup } from './inspector'
+import { fromMenu } from './menus'
 
 // What is bought: a cable said to come finished, a part number given from the bill of materials, and a
 // one-pin connector made the soldered wire end it stands for. The rules are in web/tests/bought.test.ts
@@ -48,6 +50,7 @@ test.beforeEach(async ({ page }) => {
 
 test('a cable said to be bought finished is one row, and its length is held against its run', async ({ page }) => {
   await page.locator('g.conn[data-node="J1"] rect.conn-halo').click({ position: { x: 14, y: 3 } })
+  await openGroup(page, 'Finished cable')
   await inspector(page).getByLabel('As one with').selectOption('J2')
   await fill(page, 'Part no.', 'ARC6-08-12.0-LU-LU-3-1')
   await fill(page, 'Length (mm)', '305')
@@ -76,8 +79,7 @@ test('a row of the bill of materials without a part number is given one', async 
 })
 
 test('a one-pin connector becomes a soldered wire end only when ticked, and comes back with undo', async ({ page }) => {
-  await page.getByRole('button', { name: 'File' }).click()
-  await page.getByRole('menuitem', { name: 'Soldered wire ends…' }).click()
+  await fromMenu(page, 'File', 'Soldered wire ends…')
   const dialog = page.getByRole('dialog', { name: 'Soldered wire ends' }), tick = dialog.getByRole('checkbox', { name: 'CELL' })
   await expect(tick).not.toBeChecked(ENGINE)
   await expect(dialog.getByRole('button', { name: /^Make/ })).toBeDisabled()

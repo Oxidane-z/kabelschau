@@ -75,7 +75,7 @@ function WireRow({ w, run, row, coax }: { w: Wire; run: Run; row: Row; coax: boo
       </div>
       <div className="wire-fields" onClick={e => e.stopPropagation()} onMouseDown={e => e.stopPropagation()}>
         <Field label="Signal" sets={sets('wire', w.id, 'signal')} value={w.signal} onCommit={v => run('wire.set', { id: w.id, signal: v })} />
-        {(!coax || !!w.color) && <Swatches value={w.color} sets={sets('wire', w.id, 'color')} onPick={color => run('wire.set', { id: w.id, color })} />}
+        {(!coax || !!w.color) && <ColourField w={w} run={run} />}
         {(!coax || w.awg != null || w.mm2 != null) && <SizeField w={w} run={run} />}
       </div>
     </div>
@@ -92,10 +92,11 @@ function useWires(wires: Wire[], setSel: Common['setSel']): (i: number) => Row {
 }
 
 /** The wires of a list, one line each and nothing to edit: what a wire is given it gets in its own panel, and several at once in theirs. */
-export function WireLines({ wires, title, setSel }: { wires: Wire[]; title: string; setSel: Common['setSel'] }) {
+export function WireLines({ wires, title, setSel }: { wires: Wire[]; /** where the group it is in does not say it */ title?: string; setSel: Common['setSel'] }) {
   const row = useWires(wires, setSel)
   return <>
-    <h4>{title} ({wires.length})</h4>
+    {title && <h4>{title} ({wires.length})</h4>}
+    {!wires.length && <p className="muted">None yet.</p>}
     <div className="wire-lines">{wires.map((w, i) => (
       <div key={w.id} className="wire-line" role="button" aria-label={['Wire ' + w.id, w.signal, `${w.from} to ${w.to}`, sizeOf(w)].filter(Boolean).join(', ')} {...row(i)}>
         <span className="chip-lg" style={{ background: wireCss(w.color) }} /><b>{w.id}</b><span className="signal" title={w.signal}>{w.signal}</span><span className="way">{w.from} → {w.to}</span>
@@ -109,7 +110,7 @@ export function Wires({ doc, wires, title, run, setSel }: Common & { wires: Wire
   return (
     <>
       <h4>{title} ({wires.length})</h4>
-      {wires.length === 0 && <p className="muted">None yet. Drag from a pin to another pin or to a splice.</p>}
+      {wires.length === 0 && <p className="muted">None yet. Drag from the pin to another pin or to a splice.</p>}
       <div>{wires.map((w, i) => <WireRow key={w.id} w={w} run={run} coax={!!coaxOf(doc, w)} row={row(i)} />)}</div>
     </>
   )

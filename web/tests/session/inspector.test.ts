@@ -258,25 +258,26 @@ describe('by the keyboard', () => {
     expect([h.at(), inspector().querySelector('.pinpick'), calls]).toEqual(['Colour of pin 1', null, [['wire.set', { id: 'W1', color: 'GN' }]]])
   })
   it('the wires of a connector are gone through too, and opened', () => {
-    h.tabTo(is('wire-row')); expect(h.at()).toBe('Wire W1, J1.1 to J2.1')
+    h.tabTo(is('wire-line')); expect(h.at()).toBe('Wire W1, J1.1 to J2.1, AWG 24')
     h.press('ArrowDown'); h.press('Enter')
     expect([title(), field()]).toEqual(['Wire W2', ['INPUT', true]])
   })
   it('or picked with others, to go on in their list', () => {
-    h.tabTo(is('wire-row')); h.press('End'); h.press('Enter', { ctrlKey: true })
+    h.tabTo(is('wire-line')); h.press('End'); h.press('Enter', { ctrlKey: true })
     expect([title(), h.holder().getAttribute('data-wire'), h.holder().getAttribute('aria-checked')]).toEqual(['1 wire selected', 'W5', 'true'])
   })
-  it('or deleted, by a button that says which', () => {
-    h.tabTo(is('wire-row')); h.press('ArrowDown'); h.press('Tab')
+  it('and on a pin deleted, by a button that says which', () => {
+    p.click(p.button('Select pin 2')); p.act(() => (p.root.querySelector('.right') as FakeElement).focus())
+    h.tabTo(is('wire-row')); h.press('Tab')
     expect([h.at(), h.holder().textContent]).toEqual(['Delete wire W2', '×'])
     h.press('Enter')
     expect([calls, p.stored().wires.map(w => w.id)]).toEqual([[['items.delete', { ids: [{ kind: 'wire', id: 'W2' }] }]], ['W1', 'W3', 'W4', 'W5']])
   })
   it('and a click in the line of a pin or in the fields of a wire is for what is there', () => {
     p.click(inspector().querySelectorAll('input').find(i => i.getAttribute('aria-label') === 'Signal on pin 2'))
-    p.click(inspector().querySelector('.wire-row .swatch'))
     expect(title()).toBe('Connector J1')
     p.click(p.button('Select pin 2')); expect(title()).toBe('Pin J1.2')
-    pick('J1'); p.click(inspector().querySelectorAll('.wire-row')[2]); expect(title()).toBe('Wire W3')
+    p.click(inspector().querySelector('.wire-row .swatch')); expect(title()).toBe('Pin J1.2')
+    pick('J1'); p.click(inspector().querySelectorAll('.wire-line')[2]); expect(title()).toBe('Wire W3')
   })
 })

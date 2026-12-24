@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { type Download, type Page, expect, test } from '@playwright/test'
 import yaml from 'js-yaml'
 import { unzip } from '../src/zip'
+import { openGroup } from './inspector'
 
 // Draft, checked, reviewed, released, and the next revision, in the browser: tests/fixtures/editor/release.yaml
 // is reviewed and released as A, made a new revision, B, and two of its pins swapped. A stays as it was
@@ -49,6 +50,7 @@ async function review(page: Page) {
 async function swap(page: Page) {
   await page.locator('g.conn[data-node="A"] rect.conn-halo').click({ position: { x: 14, y: 3 } })
   const inspector = page.locator('aside.inspector')
+  await openGroup(page, 'Wire to another connector')
   await inspector.locator('label.field', { hasText: /^To/ }).locator('select').selectOption('B')
   await inspector.locator('label.field', { hasText: /^Mapping/ }).locator('select').selectOption('reversed')
   await inspector.getByRole('button', { name: 'Rewire 1 to N' }).click()
@@ -116,6 +118,9 @@ test('review, release A, reload, make B and swap two pins: A stays as released, 
   await expect(toast(page, 'Revision A is released and cannot be changed.')).toBeVisible()
   await expect(page.locator('g.conn[data-node]')).toHaveCount(2)
   await expect(page.locator('aside.inspector').getByRole('heading', { name: 'Connector B' })).toBeVisible()      // refused: it stays selected
+  await page.locator('g.seg-label[data-seg="S1"]').click()                                                      // selected, and no length typed
+  await expect(page.locator('aside.inspector').getByRole('heading', { name: 'Segment S1' })).toBeVisible()
+  await expect(page.locator('.length-field')).toHaveCount(0)
   await page.keyboard.press('Escape')
   await expect(page.locator('aside.inspector label.field', { hasText: /^Revision/ }).locator('input')).toBeDisabled()
   expect((await saved(page)).text).toBe(source)

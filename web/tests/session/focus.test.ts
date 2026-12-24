@@ -22,7 +22,7 @@ beforeEach(() => {
 
 const DIALOGS = Object.keys(dialogsOf(undefined as never))
 /** What has the keyboard before a dialog is opened by it: the button of its menu, or the button that opens it. */
-const OPENER: Record<string, string> = { 'Manufacturing package': 'Export', 'Connector library': 'Manage…' }
+const OPENER: Record<string, string> = { 'Manufacturing package': 'Export', Drawing: 'Export', Formboard: 'Export', 'Connector library': 'Manage…' }
 
 describe('a dialog', () => {
   it.each(DIALOGS)('%s has a name, keeps the keyboard and gives it back', async name => {

@@ -46,6 +46,21 @@ describe('the tables', () => {
     open('Parts list'); expect($$('.bottom-body tbody tr').length).toBeGreaterThan(3)
     open('Tests and build', 'Build status'); expect($('.bottom-body').textContent.length).toBeGreaterThan(0)
     open('Calculations'); expect($('.bottom-body').textContent).toMatch(/mass/i)
+    const missing = $('.calc-missing')                      // the mass of no wire is given: one line, and not one for each
+    expect([missing.nodeName, missing.querySelector('summary').textContent, missing.hasAttribute('open')]).toEqual(['DETAILS', expect.stringMatching(/^\d+ figures missing$/), false])
+  })
+  it.each([
+    ['Tests and build', 'Build status', /^About build status$/, /a review stays valid/],
+    ['Calculations', undefined, /^About loads$/, /goes out by one wire and comes back by another/],
+    ['Calculations', undefined, /^About what is assumed for wire mass$/, /Wires and cables only/],
+    ['Calculations', undefined, /^About the figures of /, /estimate/],
+  ])('%s, %s: %s is explained when it is asked for', (name, inside, about, words) => {
+    open(name, inside)
+    const help = $$('.bottom-body button.help').find(b => about.test(b.getAttribute('aria-label') ?? ''))!
+    const said = () => $('.bottom-body').querySelector('.help-text')?.textContent
+    expect(said()).toBeUndefined()
+    p.click(help); expect(said()).toMatch(words)
+    p.click(help); expect(said()).toBeUndefined()
   })
   it('the tab that is open closes them, and a command opens and closes them too', async () => {
     open('Wires', 'Nets'); p.click(tab('Wires'))

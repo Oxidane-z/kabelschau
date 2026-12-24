@@ -12,8 +12,11 @@
 .calc-values dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
 .calc-values dd.warn, .calc-missing { color: var(--hot); }
 .calc-missing { padding: 2px 14px 6px; }
-.calc-missing ul, .calc-assumes { margin: 2px 0; padding-left: 18px; }
-.calc-assumes { padding: 4px 14px 4px 32px; }
-.calc tr.note { cursor: default; }
-.calc tr.note td { white-space: normal; padding-top: 0; color: var(--muted); font-size: 12px; }
-.calc tr:has(+ .note) td { border-bottom: 0; }
+.calc-missing summary { cursor: pointer; }
+.calc-missing ul { margin: 2px 0; padding-left: 18px; }
+.calc-assumes { margin: 0; padding: 4px 14px; }
+.asks.calc-head { margin: 0; justify-content: flex-start; }
+.calc-head > .help { margin-top: 6px; }
+.calc-head > .help-text { padding: 0 14px; }
+.calc td .why { white-space: normal; cursor: default; }
+.calc td .help-text { max-width: 60ch; margin: 4px 0; font-size: 12px; }

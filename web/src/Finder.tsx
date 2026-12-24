@@ -3,6 +3,7 @@
 // the components below it know nothing about designs or shelves, only about rows to show.
 import { type DragEvent, type KeyboardEvent, type ReactNode, useId, useMemo, useState } from 'react'
 import { Icon } from './Icons'
+import { RF } from './model/coax'
 import './finder.css'
 
 // ---- the query, pure ---------------------------------------------------------------------------
@@ -74,14 +75,28 @@ export interface Family {
   total: number
 }
 
+/** The kinds of connector in the order they are shown; the ones not named here stand where `null` does, by name. One
+ *  that is `closed` is a single line with its count, until it is opened or a search finds something in it. */
+const KINDS: { category: string | null; closed?: true }[] = [
+  { category: 'Wire-to-board' },
+  { category: null },
+  { category: RF, closed: true },
+]
+const placeOf = (category: string | undefined): number => {
+  const at = KINDS.findIndex(k => k.category === category)
+  return at < 0 ? KINDS.findIndex(k => k.category === null) : at
+}
+/** This kind is one line until it is asked for. */
+export const isClosed = (category: string | undefined): boolean => !!KINDS[placeOf(category)].closed
+
 /** By name, numbers in order and "Other" last; with `undefined` (no name at all) after that. */
 const byName = (a: string | undefined, b: string | undefined): number =>
   a === b ? 0 : a === undefined ? 1 : b === undefined ? -1 : a === OTHER ? 1 : b === OTHER ? -1
     : a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' })
 
-/** The items that match a query, by family: families by category, then by name (numbers in order,
- *  "Other" and families of no category last), without those that have no match. `count` is the
- *  number of matching items. */
+/** The items that match a query, by family: families by category in the order of KINDS (those of no
+ *  category are the last of the ones it does not name), then by name (numbers in order, "Other" last),
+ *  without those that have no match. `count` is the number of matching items. */
 export function findFamilies(items: FinderItem[], q: FinderQuery): { families: Family[]; count: number } {
   const groups = new Map<string, Family>()
   let count = 0
@@ -94,7 +109,7 @@ export function findFamilies(items: FinderItem[], q: FinderQuery): { families: F
     if (matches(it, q)) { f.items.push(it); count++ }
   }
   const families = [...groups.values()].filter(f => f.items.length > 0)
-    .sort((a, b) => byName(a.category, b.category) || byName(a.name, b.name))
+    .sort((a, b) => placeOf(a.category) - placeOf(b.category) || byName(a.category, b.category) || byName(a.name, b.name))
   return { families, count }
 }
 
@@ -146,7 +161,7 @@ export function modelItem(scope: string, s: ModelLike,
   const pins = s.pincount == null ? undefined : Number(s.pincount)
   return {
     key: `${scope}:${s.id}`, id: s.id, title: s.model || s.id,
-    sub: [order || 'No part number', s.prebuilt ? 'pre-built' : '', o.note].filter(Boolean).join(' · '),
+    sub: [order, s.prebuilt ? 'pre-built' : '', o.note].filter(Boolean).join(' · '),
     img: o.img, drawn: o.drawn, pins: Number.isFinite(pins) ? pins : undefined,
     family: typeof s.family === 'string' && s.family.trim() ? s.family : undefined,
     category: typeof s.category === 'string' && s.category.trim() ? s.category : undefined,
@@ -158,7 +173,7 @@ export function modelItem(scope: string, s: ModelLike,
 const scopeOf = (el: Element) => el.closest('[data-fd-scope]')
 
 /** Arrow keys for a list of finder rows (put it on the element that scrolls): up and down walk the
- *  rows, Home and End jump, right opens a family and left closes it or goes back to its heading. One
+ *  rows, Home and End jump, right opens a family or a closed kind, and left closes it or goes back to its heading. One
  *  that leads nowhere is the list's all the same: it would move what is selected on the canvas. */
 export function finderKeys(e: KeyboardEvent<HTMLElement>) {
   const at = e.target as HTMLElement
@@ -177,8 +192,8 @@ export function finderKeys(e: KeyboardEvent<HTMLElement>) {
       if (head && !open) at.click()
       return
     case 'ArrowLeft':
-      if (head) { if (open) at.click(); return }
-      return go(at.closest('.fd-fam')?.querySelector<HTMLElement>('[data-fd-head]'))
+      if (head && open) return at.click()
+      return go(head ? at.closest('.fd-cat')?.querySelector<HTMLElement>('.fd-cat-h [data-fd-head]') : at.closest('.fd-fam')?.querySelector<HTMLElement>('[data-fd-head]'))
   }
 }
 
@@ -328,7 +343,7 @@ const flip = (set: ReadonlySet<string>, name: string): ReadonlySet<string> => {
 const NONE: ReadonlySet<string> = new Set()
 
 /** Connector models by family, the families under a heading for each kind of connector (where the
- *  models name one). Every family starts as one closed line (a picture, its name, how many models)
+ *  models name one), in the order of KINDS. Every family starts as one closed line (a picture, its name, how many models)
  *  that a click opens; a search opens the families it finds something in, and shows how many of
  *  each match. */
 export function FamilyBrowser({ items, query, mode, onActivate, onDragStart, hint, selectedKey, label = 'Connector families' }: {
@@ -346,6 +361,7 @@ export function FamilyBrowser({ items, query, mode, onActivate, onDragStart, hin
   const [shut, setShut] = useState<{ key: string; set: ReadonlySet<string> }>({ key: '', set: NONE })
   const shutNow = shut.key === searchKey ? shut.set : NONE
   const isOpen = (name: string) => (active ? !shutNow.has(name) : opened.has(name))
+  const kind = (name: string) => `kind ${name}`                    // a family may be called the same
   const toggle = (name: string) =>
     active ? setShut({ key: searchKey, set: flip(shutNow, name) }) : setOpened(flip(opened, name))
 
@@ -384,14 +400,18 @@ export function FamilyBrowser({ items, query, mode, onActivate, onDragStart, hin
   }
   return (
     <div className="fd-fams" role="group" aria-label={label}>
-      {byCategory(families).map(run => !run.name ? run.families.map(family) : (
-        <section key={run.name} className="fd-cat" aria-label={run.name}>
-          <h6 className="fd-cat-h"><span>{run.name}</span>
-            <span className={`fd-n${active ? ' hit' : ''}`}>{run.families.reduce((n, f) => n + (active ? f.items.length : f.total), 0)}</span>
-          </h6>
-          {run.families.map(family)}
+      {byCategory(families).map(run => {
+        if (!run.name) return run.families.map(family)
+        const closes = isClosed(run.name), open = !closes || isOpen(kind(run.name)), face = <><span>{run.name}</span>
+          <span className={`fd-n${active ? ' hit' : ''}`}>{run.families.reduce((n, f) => n + (active ? f.items.length : f.total), 0)}</span></>
+        return <section key={run.name} className={`fd-cat${open ? '' : ' shut'}`} aria-label={run.name}>
+          <h6 className="fd-cat-h">{closes
+            ? <button type="button" data-fd-row data-fd-head aria-expanded={open} onClick={() => toggle(kind(run.name!))}>{face}
+                <span className="fd-chev" aria-hidden="true"><Icon name="chevron" size={16} /></span></button>
+            : face}</h6>
+          {open && run.families.map(family)}
         </section>
-      ))}
+      })}
     </div>
   )
 }

@@ -121,6 +121,13 @@
 .fd .fd-cat-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0; padding: 6px 6px 3px;
                 border-bottom: 1px solid var(--line); color: var(--ink); font-size: 12px; font-weight: 600; }
 .fd .fd-cat-h .fd-n { font-weight: 400; }
+/* a kind that is one line until it is opened */
+.fd .fd-cat-h:has(button) { padding: 0; }
+.fd .fd-cat-h button { flex: 1; display: flex; align-items: center; gap: 8px; min-height: 34px; padding: 4px 4px 4px 6px;
+                       border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; outline-offset: -2px; }
+.fd .fd-cat-h button:hover:not(:disabled) { background: var(--soft); }
+.fd .fd-cat-h button > span:first-child { flex: 1; }
+.fd .fd-cat:not(.shut) .fd-cat-h .fd-chev { transform: none; }
 @media (prefers-reduced-motion: reduce) { .fd .fd-chev { transition: none; } }
 
 /* ---- nothing found, and the library dialog's own buttons ---- */

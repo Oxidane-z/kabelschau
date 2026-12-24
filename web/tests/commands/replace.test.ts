@@ -68,7 +68,7 @@ describe('four pins to three', () => {
     expect(r.value).toMatchObject({ connector: 'J1', style: 'three', loose_ends: ['LE1'] })
     expect(r.select).toEqual({ kind: 'connector', id: 'J1' })
   })
-  it('the engine reports the open end, and finds nothing that is named and not there', async () => {
+  it('the engine lists the open end with its finish not given, and finds nothing that is named and not there', async () => {
     const r = await change(doc, { style: 'three', pins: { 1: '1', 2: '2', 3: '3', 4: null }, accept_loss: true })
     expect(errors(doc)).toEqual([])
     expect(errors(r.doc)).toEqual([])

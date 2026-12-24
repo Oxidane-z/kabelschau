@@ -119,6 +119,11 @@ What changed for someone who uses the editor or the Python package. The number a
   The tests of a harness check the shield from shell to shell, and against the centre conductor. [#23]
 - **Twisted wires.** Twist wires together in the inspector or the canvas menu, several pairs in one cable too, and say how
   long one turn is. With that and the insulation diameters the wires are cut longer by what the turns take up. [#23]
+- **Replace a connector with another model.** In the inspector and in the menu of a connector: it shows for each pin where
+  its wire goes, by the same name or else the same number, which terminal it takes there, and what would be lost. A wire
+  whose pin is gone waits for you to give it another or to leave its end open. Ids, labels and lengths stay.
+- **Choosing another model in the inspector no longer leaves wires on pins that are not there.** Where a pin has no
+  certain place in the new model, it opens the dialog that asks where to.
 - **Pairs are checked**: twisted wires that take different ways, a pair whose wires are cut to different lengths, and a
   pair that is not twisted together wait for you to correct or confirm them. [#23]
 - **A differential pair of loose wires is two twisted wires now**, and no cable in the bill of materials any more. Two

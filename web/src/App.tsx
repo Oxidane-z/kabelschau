@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Canvas, type Target, type Tool } from './Canvas'
 import { mayBeSoldered } from './bought'
-import type { Openable, Screen } from './commands/view'
+import type { DialogOn, Openable, Screen } from './commands/view'
 import { Harnesses } from './Harnesses'
 import { Icon } from './Icons'
 import { Kept } from './Kept'
@@ -90,11 +90,16 @@ export function App() {
   }
   const askPinTable = () => dialogs.open({ kind: 'pin-table', connector: sel?.kind === 'connector' ? sel.id : sel?.kind === 'pin' ? pinConnector(sel.id) ?? '' : '' })
   /** Open a dialog that needs nothing more, or say why it cannot be. */
-  const openDialog = (which: Openable): string | void => {
+  const openDialog = (which: Openable, on: DialogOn = {}): string | void => {
     if (which === 'package') return saving.askPackage()
     if (which === 'route-fixes' && !fixes.length) return 'No cable takes another way than its own run.'
     if (which === 'soldered-ends' && (viewing || !mayBeSoldered(doc))) return 'No connector here may be soldered wire ends.'
     if (which === 'pin-table') return viewing || !doc.connectors.length ? 'There is no connector to read a pin table for.' : askPinTable()
+    if (which === 'replace-connector') {
+      const connector = on.connector ?? (sel?.kind === 'connector' ? sel.id : undefined)
+      if (viewing) return `Revision ${viewing.info.revision} is released and cannot be changed. Make a new revision of it.`
+      return connector ? dialogs.open({ ...on, kind: which, connector }) : 'Select a connector first: the one that gets another model.'
+    }
     dialogs.open({ kind: which })
   }
   const at: At = { busy: !!busy, dialog: dialog.kind !== 'none', help: dialog.kind === 'help', system: view === 'system', trueLength: !!preview, menu: !!menu, lit: !!focus,
@@ -131,7 +136,7 @@ export function App() {
   const onMenu = (x: number, y: number, target: Target) => {
     const { items, select: about } = menuFor(target, doc, report, { ids: multi, wires }, {
       rotate: (id, back) => run('connector.rotate', { id, ...(back && { back }) }), duplicate: ids => duplicate(run, ids), align: (ids, how) => run('items.align', { ids, how }),
-      remove: what => remove(run, what ? [what] : selection.all), wires: wires => run('view.select', { wires }), edit,
+      replace: connector => run('view.dialog', { dialog: 'replace-connector', connector }), remove: what => remove(run, what ? [what] : selection.all), wires: wires => run('view.select', { wires }), edit,
       splice: at => run('splice.add', { at }), label: where => run('label.add', { where }), labelEnds: wire => run('label.wire-ends', { wires: [wire] }),
       twist: ids => run('wires.twist', { ids }), untwist: ids => run('wires.untwist', { ids }),
       paste, selectAll: () => run('view.select', { all: true }), fit: () => run('view.fit', {}), fullSize: () => run('view.zoom', { to: 1 }),

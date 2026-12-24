@@ -1,5 +1,6 @@
 // Connectors: added, changed, and wired to one another by a mapping.
 import { describe, expect, it } from 'vitest'
+import { execute } from '../../src/commands'
 import { wiring } from '../../src/commands/connector'
 import { patchConnector, patchWire } from '../../src/model/edit'
 import { exitOf, footprint, pinKey } from '../../src/model/geometry'
@@ -51,8 +52,8 @@ describe('connector.set', () => {
     expect(connector(back.doc, 'J1')).not.toHaveProperty('style')
     expect(back.doc.wires).toEqual(named.wires)
   })
-  it('says which wires are on a pin that is no longer there', async () => {
-    expect((await did(named, 'connector.set', { id: 'J1', style: 'two' })).notes).toEqual(['W3 and W4 are on a pin J1 no longer has.'])
+  it('says which wires are on a pin that is no longer there, and puts on no model that has none for them', async () => {
+    expect(await execute({ doc: named }, 'connector.set', { id: 'J1', style: 'two' })).toMatchObject({ ok: false, code: 'needs-replace', message: expect.stringMatching(/^two has no certain place at the same number for what is on pin 3 and pin 4 of J1\./) })
     expect((await did(named, 'connector.set', { id: 'J1', pins: 3 })).notes).toEqual(['W4 is on a pin J1 no longer has.'])
     expect((await did(named, 'connector.set', { id: 'J1', pins: 9 })).notes).toEqual([])
   })

@@ -140,7 +140,7 @@ const del: Edit<{ id: string }> = {
   args: { type: 'object', required: ['id'], additionalProperties: false, description: 'Deletes a model that no connector of the design has.', properties: { id: MODEL } },
   run: ({ doc }, a) => {
     const users = doc.connectors.filter(c => c.style === a.id).map(c => c.id)
-    return missing(doc, 'model', a.id) ?? (users.length ? refuse('in-use', `${some(users)} ${users.length > 1 ? 'have' : 'has'} this model. Give ${users.length > 1 ? 'them' : 'it'} another first, with connector.set.`, a.id) : done(doc, removeStyle(doc, a.id)))
+    return missing(doc, 'model', a.id) ?? (users.length ? refuse('in-use', `${some(users)} ${users.length > 1 ? 'have' : 'has'} this model. Give ${users.length > 1 ? 'them' : 'it'} another first, with connector.replace.`, a.id) : done(doc, removeStyle(doc, a.id)))
   },
 }
 

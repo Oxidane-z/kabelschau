@@ -2,7 +2,7 @@ import type { Operation } from '../model/operations.generated'
 import type { Doc, Sel, Style } from '../model/types'
 import type { Project } from '../project'
 import type { ReleaseInfo } from '../releases'
-import type { DockTab, DockTable, Openable, Panel, Screen } from './view'
+import type { DialogOn, DockTab, DockTable, Openable, Panel, Screen } from './view'
 
 // The contract of the commands: everything the interface does, by name, so that a program or an AI can do
 // it too. Arguments and answers are plain JSON, and things are named by their ids. A call that cannot be done
@@ -63,7 +63,7 @@ export interface Viewer {
   tool(tool: Screen['tool']): void
   look(look: Screen['look']): void
   /** connectors and nodes, and wires, one or several */ select(ids: string[], wires?: string[]): void
-  /** opens one, or says why it cannot be; 'none' closes the one that is open */ dialog(which: Openable | 'none'): string | void
+  /** opens one, or says why it cannot be; 'none' closes the one that is open */ dialog(which: Openable | 'none', on?: DialogOn): string | void
   findPart(): void
   /** closes what is on top, as Escape does */ back(): void
 }

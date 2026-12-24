@@ -224,6 +224,57 @@ name is kept as written: `J1.A1` and `J1.A01` are two pins. A style can name its
 (`pins: [T, R, S]`, format 4, below); on such a connector a name and its number are one cavity. Harness
 pins in a binding are read the same way.
 
+**Coaxial cables.** A cable of `cables` with `kind: coax` is one centre conductor in a shield that is part of
+the line (format 5):
+
+```yaml
+cables:
+  - { id: K1, kind: coax, type: RG316, impedance_ohm: 50, od_mm: 2.49, min_bend_mm: 12.7 }
+wires:
+  - { id: W1, from: J1.1, to: J2.1, signal: RF_IN, cable: K1 }
+```
+
+Its one wire is the centre conductor. That has no `awg`, `mm2` or `color` to give: the cable's `type` or `part`
+number says what is bought. A coax has a shield without saying `shield: true`. At a connector of the category
+`RF coaxial` the shield is on the shell by itself, and nothing is written for that; the shell is no pin, and is
+called `J1.shell` where a test names it. At any other end (a pin header, a splice, a loose end) the shield is
+terminated like that of any cable, in `shield_ends` or with a wire of `core: s`. `src/kabelschau/coax.json` has
+the common types with their impedance and their makers' figures; the editor copies them into the design when a
+type is chosen, and a design may give others. A connector model lists the types it is made for in `cables`
+(`RG178/RG196`), and its `impedance_ohm`.
+
+The checks hold a coax against the connectors it is on:
+
+| Finding | What it says | |
+|---|---|---|
+| `coax-shorted` | its centre conductor and its shield are on one net | error, cannot be confirmed |
+| `coax-connector` | a connector on it is not made for its type | for review |
+| `coax-impedance` | its impedance and that of a connector or of the coax it goes on in differ | for review |
+| `coax-joint` | its centre conductor is joined in a splice | for review |
+| `coax-shield` | at one end its shield goes nowhere | for review |
+| `not-coax` | a wire that is not in a coax is on a connector for one | for review |
+
+A cable without `kind` is read as before, whatever its `type` says.
+
+**Wires twisted together** name one group in `twist`: loose wires, or cores of one cable, which may so hold
+several pairs (format 5). `twists` has what else is known of a group, and only of those of which something is:
+
+```yaml
+wires:
+  - { id: W1, from: J1.1, to: J2.1, signal: CAN_H, awg: 24, color: YE, twist: T1 }
+  - { id: W2, from: J1.2, to: J2.2, signal: CAN_L, awg: 24, color: GN, twist: T1 }
+twists:
+  - { id: T1, pitch_mm: 20, pair: true }
+```
+
+`pitch_mm` is the length of one full turn. `pair: true` says that the two wires are a differential pair. Loose
+wires stay what they are bought as; that they are twisted is work, not a part. A cable whose cores are all
+twisted together, or that is one pair, says so itself with `twisted` and `pair`, as before. `bad-twist` (error): the
+wires of a group are not in one cable, a pair has not two, or the pitch is no length. `idle-twist` (warning):
+fewer than two wires are in it. For review are `twist-apart` (its wires take different ways), `pair-length` (the
+two wires of a pair are cut to different lengths) and `pair-not-twisted` (two wires that are declared or named as a
+differential pair are not twisted together).
+
 **One signal to several places** can be built two ways, and they are different things to make:
 
 - a **splice** — wires joined at a point in the harness. Declare it in `splices`, give its node,
@@ -966,8 +1017,9 @@ finding again, without `system_view` it lays the boxes out itself, and without `
 board connector as fitted, as it did before `dnp` was read. Nor do `loads` and the figures under
 "Calculations", which change no wire, pin or net.
 
-**Format 5** is a design with `finished_cables`: an older Kabelschau would cut and crimp the wires of a cable
-that is bought, and buy its connectors. The part numbers of wires and coverings and the `network` of an extra
+**Format 5** is a design with `finished_cables`, a cable of `kind: coax`, or wires with a `twist`: an older
+Kabelschau would cut and crimp the wires of a cable that is bought, and buy its connectors; it would ask for the
+gauge of a coax, and leave wires side by side that belong twisted together. The part numbers of wires and coverings and the `network` of an extra
 item do not raise the number: without them the same is made, and the bill of materials says less.
 
 ### The ends of a cable's shield

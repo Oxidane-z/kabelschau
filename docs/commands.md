@@ -1153,7 +1153,7 @@ The report: kind `engine`.
 
 Has the open design checked and worked out, and answers that: issues, release (whether it may be made), nets, cut_list (the length of each wire), bom (what to buy), test_table (continuity), ends (what to crimp), segments (bundle diameters), calculations (voltage drop, mass), system (the boards and what joins them; in each of its nets "erc" says what the electrical rules make of it, and what they still need) and more. It answers cut_list and bom for a draft too, of which file.write-table gives no file. It is large: ask for the sections needed. For the issues alone, issues.list says more.
 
-- `sections` (list of `"issues"`, `"release"`, `"nets"`, `"routes"`, `"segment_load"`, `"double_crimps"`, `"cut_list"`, `"prebuilt_wires"`, `"cut_cables"`, `"cut_summary"`, `"segments"`, `"coverings"`, `"cables"`, `"bom"`, `"test_table"`, `"isolation"`, `"ends"`, `"plugs"`, `"labels"`, `"system"`, `"calculations"`, `"missing_for_quote"`, `"build"`): only these sections; all if not given
+- `sections` (list of `"issues"`, `"release"`, `"nets"`, `"routes"`, `"segment_load"`, `"double_crimps"`, `"cut_list"`, `"prebuilt_wires"`, `"cut_cables"`, `"twists"`, `"cut_summary"`, `"segments"`, `"coverings"`, `"cables"`, `"bom"`, `"test_table"`, `"isolation"`, `"ends"`, `"plugs"`, `"labels"`, `"system"`, `"calculations"`, `"missing_for_quote"`, `"build"`): only these sections; all if not given
 
 ## Review
 

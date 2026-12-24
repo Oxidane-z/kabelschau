@@ -1,5 +1,6 @@
 import { dropLoads, pruneLoads } from '../calc'
 import { nextId } from '../ids'
+import { pruneTwists } from './twist'
 import { ORDER, bodyOf, cavityNumber, cavityOf, center, exitOf, facing, fixedModel, foldHeadings, housings, matedPins, pinConnector, pinKey, segCurve, segPath, turns, undecided } from './geometry'
 import {
   type Cable, type Connector, type Doc, type Exit, type Label, type LooseEnd, type PinData, type PinPlace, type Pos, type Segment, type Sel, type ShieldEnd, type Splice, type Style, type Terminal, type Wire,
@@ -418,13 +419,13 @@ function pruneFinished(before: Doc, doc: Doc): Doc {
 }
 
 /** Delete the selected item and everything that cannot exist without it: its wires, labels, binding, mates,
- *  shield ends, loads, loose ends, its end of a finished cable, and a cable none of whose wires is left. Two things that name it stay, for the checks to
+ *  shield ends, loads, loose ends, its end of a finished cable, a twist with one wire left, and a cable none of whose wires is left. Two things that name it stay, for the checks to
  *  report, because dropping them would hide what a person decided: the `via` of a wire (without it the
  *  wire would quietly take another way, and be cut to another length; `bad-via` says so instead), and a
  *  confirmation (`confirmation-void`). */
 export function remove(doc: Doc, sel: NonNullable<Sel>): Doc {
   const pin = sel.kind === 'pin' ? sel.id : undefined, left = removeOnly(doc, sel)
-  return pruneFinished(doc, pruneLoose(doc, pruneMates(doc, pruneCables(doc, pruneShields(doc, pruneView(doc, pruneBindings(doc, pruneLoads(doc, pruneLabels(doc, left)))), pin)), pin)))
+  return pruneTwists(doc, pruneFinished(doc, pruneLoose(doc, pruneMates(doc, pruneCables(doc, pruneShields(doc, pruneView(doc, pruneBindings(doc, pruneLoads(doc, pruneLabels(doc, left)))), pin)), pin))))
 }
 function removeOnly(doc: Doc, sel: NonNullable<Sel>): Doc {
   switch (sel.kind) {

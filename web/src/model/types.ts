@@ -28,6 +28,8 @@ export interface Style { exit?: Exit;
   wirings?: { name: string; to: number[] }[]
   /** For a finished cable of shielded pairs: each pair's pins, and the pins tied to the pairs' shields. */
   pairs?: number[][]; shield_pins?: number[]; cable_type?: string
+  /** For an RF connector: the types of coaxial cable it is made for, and its impedance. */
+  cables?: string[]; impedance_ohm?: number
   /** For a connector with a fixed pinout (Qwiic, Grove): each pin's signal and wire colour, pin 1 first. */
   signals?: string[]; colors?: string[]
   /** The name of each cavity, cavity 1 first, where the housing names its pins (T, R, S): format 4. */
@@ -56,9 +58,11 @@ export interface LooseEnd { id: string; at: string; /** cut, stripped, tinned, s
 export interface Wire extends Figures { id: string; from: string; to: string; signal?: string; color?: string; awg?: number
   /** the size as a cross-section in mm², instead of `awg` */ mm2?: number; cable?: string
   /** which core of its cable this wire is, counted from 1, or `s` for its shield */ core?: number | 's'; via?: string[]; extra_mm?: number
+  /** the group of wires it is twisted with (`twists`, twist.ts) */ twist?: string
   /** what a wire cut from a reel is ordered as; a core of a cable is bought with it */ maker?: string; part?: string; [k: string]: unknown }
 /** A multi-core cable that wires can belong to (by its id, in their `cable`). */
-export interface Cable extends Figures { id: string; type?: string; shield?: boolean; twisted?: boolean; /** its two cores are a differential pair */ pair?: boolean
+export interface Cable extends Figures { id: string; /** `coax`: one centre conductor in a shield that is part of the line (coax.ts) */ kind?: string; type?: string
+  /** of a coaxial cable */ impedance_ohm?: number; shield?: boolean; twisted?: boolean; /** its two cores are a differential pair */ pair?: boolean
   /** what to order: the maker and its part number */ maker?: string; part?: string
   /** how many cores it is bought with, used or not */ cores?: number
   /** each end of its shield that is not a wire of the cable (format 4) */ shield_ends?: ShieldEnd[]; [k: string]: unknown }
@@ -70,6 +74,9 @@ export interface ShieldEnd { to?: string; at?: string; insulated?: boolean; term
 /** A cable bought ready-made (src/kabelschau/bought.py, format 5): one thing to buy, with the connectors
  *  on it and the nodes where it ends in bare leads (`ends`), and all that is between them. */
 export interface FinishedCable { id: string; ends: string[]; maker?: string; part?: string; /** the length it is ordered in */ length_mm?: number; [k: string]: unknown }
+/** What is known of a group of wires twisted together, besides which they are: each names it in its `twist`. A group with
+ *  nothing more to say is not listed. */
+export interface Twist { id: string; /** the length of one full turn */ pitch_mm?: number; /** its two wires are a differential pair */ pair?: boolean; [k: string]: unknown }
 
 /** A printed label on a segment (`where: S3`) or on one end of a wire (`where: W7.from`). `at_mm` is how
  *  far along it sits: from the segment's first end, or from that end of the wire. In `text`,
@@ -141,13 +148,13 @@ export function mateOf(doc: Doc, connector: string): { binding: Binding; device:
 export type PinPlace = { interface: string; pin: string } | { connector: string; pin: string }
 
 /** The format a design is written in, as src/kabelschau/formats.py format_version: 5 when it has cables
- *  that are bought finished, 4 when a cable
+ *  that are bought finished, a coaxial cable or wires twisted together, 4 when a cable
  *  lists the ends of its shield or a model names its pins, else 3 when it records boards; what an
  *  older Kabelschau would lose, so that it refuses the file instead. */
-export function formatOf(doc: { [k in 'devices' | 'bindings' | 'cables' | 'styles' | 'mates' | 'finished_cables']?: unknown }): 2 | 3 | 4 | 5 {
+export function formatOf(doc: { [k in 'devices' | 'bindings' | 'cables' | 'styles' | 'mates' | 'finished_cables' | 'wires' | 'twists']?: unknown }): 2 | 3 | 4 | 5 {
   const said = (v: unknown) => v != null && v !== '' && !(typeof v === 'object' && !Object.keys(v).length)
   const listed = (items: unknown, field: string) => Array.isArray(items) && items.some(x => plain(x) && said(x[field]))
-  return said(doc.finished_cables) ? 5 : listed(doc.cables, 'shield_ends') || listed(doc.styles, 'pins') || said(doc.mates) ? 4 : said(doc.devices) || said(doc.bindings) ? 3 : 2
+  return said(doc.finished_cables) || said(doc.twists) || listed(doc.cables, 'kind') || listed(doc.wires, 'twist') ? 5 : listed(doc.cables, 'shield_ends') || listed(doc.styles, 'pins') || said(doc.mates) ? 4 : said(doc.devices) || said(doc.bindings) ? 3 : 2
 }
 
 export interface Doc {
@@ -163,6 +170,7 @@ export interface Doc {
   wires: Wire[]
   cables?: Cable[]
   finished_cables?: FinishedCable[]
+  twists?: Twist[]
   /** Extra length added to every cut: a percentage, and a fixed amount at each end. */
   allowance?: { per_end_mm?: number; percent?: number }
   /** The drawing's title block, and notes printed on it. */

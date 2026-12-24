@@ -1,0 +1,12 @@
+{
+  "$comment": [
+    "Coaxial cables by their type, for the engine (coax.py) and the editor (web/src/model/coax.ts).",
+    "type: the name a design has it by (cables[].type). also: other names of the same cable. impedance_ohm: its nominal impedance.",
+    "od_mm, min_bend_mm: diameter over the jacket, and the least radius it may be bent to when installed. source: the data sheet they are from."
+  ],
+  "cables": [
+    {"type": "RG178", "also": ["RG178B/U"], "impedance_ohm": 50},
+    {"type": "RG316", "also": ["RG316/U"], "impedance_ohm": 50},
+    {"type": "1.13 mm", "also": [], "impedance_ohm": 50}
+  ]
+}

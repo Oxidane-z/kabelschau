@@ -26,6 +26,11 @@ import changesSource from '../../src/kabelschau/changes.py?raw'
 import calcSource from '../../src/kabelschau/calc.py?raw'
 import boughtSource from '../../src/kabelschau/bought.py?raw'
 import terminalsSource from '../../src/kabelschau/terminals.py?raw'
+import cablingSource from '../../src/kabelschau/cabling.py?raw'
+import continuitySource from '../../src/kabelschau/continuity.py?raw'
+import coaxSource from '../../src/kabelschau/coax.py?raw'
+import coaxTable from '../../src/kabelschau/coax.json?raw'
+import twistSource from '../../src/kabelschau/twist.py?raw'
 import solderedSource from '../../src/kabelschau/soldered.py?raw'
 import namesSource from '../../src/kabelschau/names.py?raw'
 import problemsSource from '../../src/kabelschau/problems.py?raw'
@@ -64,10 +69,11 @@ const ready = (async () => {
   for (const [file, source] of Object.entries({ __init__: '', design: designSource, model: modelSource,
     convert: convertSource, assembly: assemblySource, wireviz: wirevizSource, reader: readerSource,
     sexpr: sexprSource, kicad: kicadSource, altium: altiumSource, altium_wiring: altiumWiringSource, file_format: formatSource, system: systemSource, rules: rulesSource, erc: ercSource,
-    revision: revisionSource, changes: changesSource, calc: calcSource, bought: boughtSource, terminals: terminalsSource, soldered: solderedSource, loose: looseSource, names: namesSource, problems: problemsSource, progress: progressSource, pintable: pintableSource,
+    revision: revisionSource, changes: changesSource, calc: calcSource, bought: boughtSource, terminals: terminalsSource, cabling: cablingSource, continuity: continuitySource, coax: coaxSource, twist: twistSource, soldered: solderedSource, loose: looseSource, names: namesSource, problems: problemsSource, progress: progressSource, pintable: pintableSource,
     quote: quoteSource, drawing: drawingSource, sheets: sheetsSource, runs: runsSource, formats: formatsSource, values: valuesSource, boards: boardsSource, graph: graphSource, findings: findingsSource, mating: matingSource, checks: checksSource, standing: standingSource, report: reportSource, bridge: bridgeSource })) py.FS.writeFile(`kabelschau/${file}.py`, source)
   py.FS.writeFile('kabelschau/fields.json', fieldsSource)
   py.FS.writeFile('kabelschau/letters.json', lettersSource)
+  py.FS.writeFile('kabelschau/coax.json', coaxTable)
   bridge = py.pyimport('kabelschau.bridge')
   postMessage({ ready: true })
 })()

@@ -23,7 +23,7 @@ const SPAN = ['awg', 'mm2']
 const JUST_TRUE = ['pull_up']
 /** The fields without which there is nothing to draw or to name. */
 const NEEDS: Record<string, string[]> = {
-  styles: ['id'], connectors: ['id'], 'topology.nodes': ['id'], 'topology.segments': ['between'], splices: ['id', 'at'], loose_ends: ['id', 'at'], cables: ['id'], finished_cables: ['id', 'ends'],
+  styles: ['id'], connectors: ['id'], 'topology.nodes': ['id'], 'topology.segments': ['between'], splices: ['id', 'at'], loose_ends: ['id', 'at'], cables: ['id'], finished_cables: ['id', 'ends'], twists: ['id'],
   wires: ['from', 'to'], labels: ['where'], devices: ['id'], bindings: ['interface', 'connector'], mates: ['from', 'to'],
   interface: ['id'], board_pin: ['pin'], electrical_pin: ['pin'],
 }

@@ -99,6 +99,11 @@ def split_networks(doc: dict) -> list[dict]:
             part["finished_cables"] = [f for f in doc["finished_cables"] if owners[design.finished[str(f["id"])]["ends"][0]] == name]
             if not part["finished_cables"]:
                 del part["finished_cables"]
+        if doc.get("twists"):
+            here = {str(w.get("twist")) for w in wires[name]}
+            part["twists"] = [t for t in doc["twists"] if str(t.get("id")) in here]
+            if not part["twists"]:
+                del part["twists"]
         if "cables" in doc:
             part["cables"] = [c for c in doc["cables"] if cable_owner[str(c["id"])] == name]
         if doc.get("devices") or doc.get("bindings"):

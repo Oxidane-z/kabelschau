@@ -7,7 +7,7 @@ import { facing, undecided } from './geometry'
 import { autoLayout, packComponents } from './layout'
 import {
   type Binding, type Cable, type Confirmation, type Connector, type Device, type Doc, type FinishedCable, type Label, type LooseEnd, type Mate, type ParentRecord,
-  type ReviewRecord, type Segment, type Splice, type Style, type TNode, type Wire, formatOf,
+  type ReviewRecord, type Segment, type Splice, type Style, type TNode, type Twist, type Wire, formatOf,
 } from './types'
 
 /** The design as its file has it: the sections this editor does not know back at the top, beside
@@ -38,7 +38,7 @@ export function normalize(raw: unknown): Doc {
   const confirmations = list(r.confirmations).map(c => ({ ...c,
     wires: (Array.isArray(c.wires) ? c.wires : c.wires != null ? [c.wires] : []).map(String) })) as Confirmation[]
   const doc: Doc = {
-    kabelschau: formatOf({ devices, bindings, cables: list(r.cables) as Cable[], styles: list(r.styles) as Style[], mates: list(r.mates) as Mate[], finished_cables: list(r.finished_cables) }),
+    kabelschau: formatOf({ devices, bindings, cables: list(r.cables) as Cable[], styles: list(r.styles) as Style[], mates: list(r.mates) as Mate[], finished_cables: list(r.finished_cables), wires: list(r.wires) as Wire[], twists: list(r.twists) }),
     name: r.name == null ? 'Untitled harness' : typeof r.name === 'object' ? JSON.stringify(r.name) : String(r.name),
     ...(assembly ? { assembly } : {}),
     styles: list(r.styles) as Style[],
@@ -65,6 +65,7 @@ export function normalize(raw: unknown): Doc {
       ...(w.via != null ? { via: (Array.isArray(w.via) ? w.via : [w.via]).map(String).filter(Boolean) } : {}) })) as Wire[],
     ...(list(r.cables).length ? { cables: list(r.cables).map(c => ({ ...c, id: String(c.id) })) as Cable[] } : {}),
     ...(list(r.finished_cables).length ? { finished_cables: list(r.finished_cables).map(f => ({ ...f, id: String(f.id), ends: (f.ends as unknown[]).map(String) })) as FinishedCable[] } : {}),
+    ...(list(r.twists).length ? { twists: list(r.twists).map(t => ({ ...t, id: String(t.id) })) as Twist[] } : {}),
     ...(r.allowance && typeof r.allowance === 'object' ? { allowance: r.allowance as Doc['allowance'] } : {}),
     ...(r.meta && typeof r.meta === 'object' && !Array.isArray(r.meta) ? { meta: r.meta as Doc['meta'] } : {}),
     ...(list(r.parts).length ? { parts: list(r.parts) as Doc['parts'] } : {}),

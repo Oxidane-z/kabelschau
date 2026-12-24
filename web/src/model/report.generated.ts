@@ -13,7 +13,7 @@ export type Report = {
   /** by segment id: how thick the bundle is and how tightly it may be bent */ segments: Record<string, SegmentInfo>
   /** how much of each sleeve, braid or heat-shrink is needed */ coverings: CoveringRow[]; /** one row for each cable that has wires */ cables: CableRow[]
   /** those rows of `cables` that are cut here: cables the design describes, not one inside a finished assembly */ cut_cables: CableRow[]
-  /** the bill of materials */ bom: BomRow[]
+  /** one row for each group of wires twisted together */ twists: TwistRow[]; /** the bill of materials */ bom: BomRow[]
   /** what to check with a continuity tester: `continuity` from the first pin of each net to each of its others, `open` for each pin with no wire */ test_table: TestRow[]
   /** one `isolated` row for each net of several pins: its first pin must be joined to no pin of another net */ isolation: TestRow[]
   /** one row for each wire end made here: what to do to it */ ends: EndRow[]
@@ -31,7 +31,7 @@ export type Issue = {
   /** a key that all problems which come of one lack share, such as "wire-size:W1" (what is missing, and of what): give it once and all of them go. Not there where the engine cannot say what is missing */ cause?: string
   /** what a person has to give for it to be settled, field by field. There where `cause` is */ needs?: Need[]
   /** whether it keeps the design from being made: an error, or a finding that is not confirmed */ blocks: boolean
-  /** the rule that found it. They cannot be confirmed (block): power-conflict, nc-wired, supply-to-ground, supply-conflict, over-voltage, under-voltage, drive-conflict, pair-polarity, finished-short, bend-radius, dnp-wired. A person may confirm (review): net-mismatch, signal-conflict, no-length, incomplete-wire, domain-mismatch, declared-vs-board, no-pull-up, pull-up-conflict, logic-high, logic-low, finished-length, incomplete-finished, terminal-choice, terminal-misfit, terminal-not-listed, terminal-conflict, bend-estimate, dnp-conflict, pin-type-changed, mating-unverified, unbound-pin. For a confirmation that no longer holds (code "confirmation-void") it is the rule as that names it */ rule?: string
+  /** the rule that found it. They cannot be confirmed (block): power-conflict, nc-wired, supply-to-ground, supply-conflict, over-voltage, under-voltage, drive-conflict, pair-polarity, finished-short, bend-radius, dnp-wired, coax-shorted. A person may confirm (review): net-mismatch, signal-conflict, no-length, incomplete-wire, domain-mismatch, declared-vs-board, no-pull-up, pull-up-conflict, logic-high, logic-low, finished-length, incomplete-finished, terminal-choice, terminal-misfit, terminal-not-listed, terminal-conflict, bend-estimate, dnp-conflict, pin-type-changed, mating-unverified, unbound-pin, coax-connector, coax-impedance, coax-joint, coax-shield, not-coax, twist-apart, pair-length, pair-not-twisted. For a confirmation that no longer holds (code "confirmation-void") it is the rule as that names it */ rule?: string
   /** "block": only a change of the design clears it. "review": a person may confirm it with a reason, which an AI must not do */ severity?: 'block' | 'review'
   /** the ids of the wires it is about; may be empty */ wires?: string[]; /** the ids of everything it is about: wires, pins, connectors, segments */ refs?: string[]
   /** for a finding about pins: those pins, on the board where a board is known */ endpoints?: Endpoint[]
@@ -196,10 +196,19 @@ export type CoveringRow = {
 }
 /** A cable that has wires. It is cut once, to its longest wire. */
 export type CableRow = {
-  /** its id */ cable: string; /** what it is, as the design says ("2-core 28 AWG, shielded"); "" where it does not */ type: string
+  /** its id */ cable: string; /** "coax" for a coaxial cable, "" for any other */ kind: '' | 'coax'
+  /** what it is, as the design says ("2-core 28 AWG, shielded"); "" where it does not */ type: string
+  /** nominal impedance of a coaxial cable in ohm, as the design gives it; null where it gives none */ impedance_ohm: number | null
   /** whether it has a shield */ shield: boolean; /** whether its cores are twisted */ twisted: boolean; /** the ids of its wires */ wires: string[]
   /** length of its run in mm, null where that is not known */ length_mm: number | null
   /** length to cut it to in mm, allowance included; null where the run has no known length */ cut_mm: number | null
+}
+/** Wires twisted together: loose ones, or cores of one cable. */
+export type TwistRow = {
+  /** its id, which its wires name */ twist: string; /** the ids of its wires */ wires: string[]
+  /** whether the design says that its two wires are a differential pair */ pair: boolean
+  /** length of one full turn in mm, null where it is not given */ pitch_mm: number | null
+  /** the id of the cable whose cores they are, "" for loose wires */ cable: string
 }
 /** A line of the bill of materials. */
 export type BomRow = {

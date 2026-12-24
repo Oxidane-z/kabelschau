@@ -25,7 +25,7 @@ const design: Read<{ sections?: string[]; pictures?: boolean }, { design: object
   },
 }
 
-const SECTIONS = ['issues', 'release', 'nets', 'routes', 'segment_load', 'double_crimps', 'cut_list', 'prebuilt_wires', 'cut_cables', 'cut_summary', 'segments', 'coverings', 'cables', 'bom', 'test_table',
+const SECTIONS = ['issues', 'release', 'nets', 'routes', 'segment_load', 'double_crimps', 'cut_list', 'prebuilt_wires', 'cut_cables', 'twists', 'cut_summary', 'segments', 'coverings', 'cables', 'bom', 'test_table',
   'isolation', 'ends', 'plugs', 'labels', 'system', 'calculations', 'missing_for_quote', 'build'] as const satisfies readonly (keyof Report)[]
 const report: Command<{ sections?: (typeof SECTIONS)[number][] }, { report: object }> = {
   id: 'report.get', title: 'The report', kind: 'engine',

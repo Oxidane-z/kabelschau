@@ -160,6 +160,16 @@ def _confirmed() -> dict:
     return rules.confirm(doc, risk["fingerprint"], "A. Tester", "one rail on both boards")["document"]
 
 
+def _coax_and_twist() -> dict:
+    """A coaxial cable beside two loose wires twisted together."""
+    doc = cable()
+    doc["cables"] = [{"id": "K1", "kind": "coax", "type": "RG316", "impedance_ohm": 50}]
+    doc["wires"][0].update(cable="K1")
+    for w in doc["wires"][1:3]:
+        w["twist"] = "T1"
+    return dict(doc, kabelschau=5, twists=[{"id": "T1", "pitch_mm": 20, "pair": True}])
+
+
 def _reviewed_by_nobody() -> dict:
     return dict(cable(), review={"why": "right", "fingerprint": "0" * 16, "rules": "0" * 16})
 
@@ -201,6 +211,7 @@ SMALL = {
     "a design reviewed": lambda: reviewed(cable()),
     "a revision, reviewed and changed": _next_revision,
     "a review that names nobody": _reviewed_by_nobody,
+    "a coax beside a twisted pair": _coax_and_twist,
 }
 
 

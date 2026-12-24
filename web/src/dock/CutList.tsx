@@ -1,13 +1,16 @@
 import { type ClipboardEvent, type KeyboardEvent, type MouseEvent, memo, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { Row, WrongCell } from '../commands/rows'
 import { joinCells } from '../model/cells'
+import { stylesAt } from '../inspector/Wires'
 import { wireCss } from '../model/colors'
 import type { Report } from '../model/report'
-import type { Doc, Sel } from '../model/types'
+import type { Doc, Sel, Wire } from '../model/types'
+import { type Change, saidOf } from '../model/wireTypes'
 import type { Run } from '../session/run'
+import { offersOf, rememberChange } from '../wireOffers'
 import { CellField } from './CellField'
 import type { PickWire } from './rows'
-import { COLUMN_OF, type Column, HEADINGS, READ, type Wrong, cellsOf, differs, lackingOf, pasted } from './wireCells'
+import { COLUMN_OF, type Column, HEADINGS, TYPED, type Wrong, cellsOf, differs, lackingOf, pasted, readerOf } from './wireCells'
 
 /** A cell: its wire, or null in the last row, which is for a new one, and where that row was when the keyboard came to it. */
 interface Place { id: string | null; row: number; column: Column }
@@ -23,7 +26,7 @@ const WireRow = memo(function WireRow({ id, says, columns, lacks, on, at, from, 
   const texts = says.split(APART), missed = (c: Column) => lacks.split(' ').includes(c)
   return <tr className={on ? 'on' : undefined} aria-selected={id === null ? undefined : on} data-wire-row={id ?? ''}>{columns.map((c, i) => {
     const text = texts[i], marked = i >= from && i <= to
-    return <td key={c} role={i ? undefined : 'rowheader'} data-c={i} tabIndex={at === i ? 0 : -1} aria-selected={marked || undefined} aria-readonly={!READ[c] || undefined}
+    return <td key={c} role={i ? undefined : 'rowheader'} data-c={i} tabIndex={at === i ? 0 : -1} aria-selected={marked || undefined} aria-readonly={!TYPED.has(c) || undefined}
                aria-label={!i && id === null ? 'New wire' : undefined} className={[marked && 'marked', c === 'routed' && text === 'unknown' && 'warn', !text && missed(c) && 'lacks'].filter(Boolean).join(' ') || undefined}
                title={!text && missed(c) ? 'Missing' : undefined}>
       {at === i && field ? <><span className="under" aria-hidden="true">{text}</span>{field}</> : <>{c === 'color' && text && <span className="chip-lg" style={{ background: wireCss(text) }} />}{c === 'color' && text ? ` ${text}` : !i && id === null ? '+' : text}</>}</td>
@@ -36,7 +39,7 @@ export function CutList({ doc, report, setSel, pick, picked, run }: { doc: Doc; 
   const cells = useMemo(() => cellsOf(doc, report), [doc, report]), lacking = useMemo(() => lackingOf(report), [report]), names = cells.columns.join(' ')
   const columns = useMemo(() => cells.columns, [names]), wires = doc.wires, last = wires.length                 // eslint-disable-line react-hooks/exhaustive-deps
   const texts = useMemo(() => wires.map(w => columns.map(c => cells.text(w, c)).join(APART)), [cells, columns])   // eslint-disable-line react-hooks/exhaustive-deps
-  const [at, setAt] = useState<Place>({ id: wires[0]?.id ?? null, row: 0, column: 'wire' }), [corner, setCorner] = useState<Place | null>(null)
+  const [at, setAt] = useState<Place>({ id: wires[0]?.id ?? null, row: 0, column: 'id' }), [corner, setCorner] = useState<Place | null>(null)
   const [field, setField] = useState<{ at: Place; text: string } | null>(null), [draft, setDraft] = useState<Partial<Record<Column, string>>>({}), [refused, setRefused] = useState<Refused | null>(null)
   const table = useRef<HTMLTableElement>(null), held = useRef<Element | null>(null), going = useRef(false), entering = useRef(false)
 
@@ -58,8 +61,17 @@ export function CutList({ doc, report, setSel, pick, picked, run }: { doc: Doc; 
     table.current!.querySelector<HTMLElement>('td[tabindex="0"]')?.focus()
   })
 
-  /** Gives rows to the command that is for them. What it refuses is said here, cell by cell. */
-  const give = (rows: Row[]) => {
+  /** Gives rows to the command that is for them. What it refuses is said here, cell by cell, and what a wire was said to be is
+   *  remembered, to be offered again. */
+  const give = (rows: Row[], pasted = false) => {
+    const r = pasted ? run('wires.set-rows', { rows }, { quiet: 'refusal' }) : giveTo(rows), said = new Map(rows.flatMap(({ id, type, awg, mm2, od_mm }) => {
+      const c = Object.fromEntries(Object.entries({ type, awg, mm2, od_mm }).filter(([, v]) => v !== undefined)) as Change, w = wires.find(x => x.id === id), was = w ? saidOf(w) : {}
+      return Object.keys(c).length ? [[JSON.stringify([was, c]), [was, c] as const]] : []
+    }))
+    if (r.ok) for (const [was, c] of said.values()) rememberChange(doc, was, c)
+    return r
+  }
+  const giveTo = (rows: Row[]) => {
     const how = { quiet: 'refusal' } as const, [{ id, ...given }] = rows, ends = rows.some(x => 'from' in x || 'to' in x)
     if (rows.length === 1 && id === undefined) return run('wire.add', { ...given, from: given.from!, to: given.to! }, how)
     if (ends || rows.some(({ id: _, ...x }) => JSON.stringify(x) !== JSON.stringify(given))) return run('wires.set-rows', { rows }, how)
@@ -70,14 +82,14 @@ export function CutList({ doc, report, setSel, pick, picked, run }: { doc: Doc; 
   const put = (p: Place, text: string): { no: string } | { new?: string } => {
     const w = wires.find(x => x.id === p.id), says = text.trim(), column = p.column
     if (says === (w ? cells.given(w, column) : p.id === null ? draft[column] ?? '' : null)) return {}
-    const read = READ[column]!(says)
+    const reads = readerOf(doc), read = reads(column, says, w)!
     if (!read.ok) return { no: read.message }
     if (p.id !== null) {
       const r = !w || differs(w, read.value) ? give([{ id: p.id, ...read.value }]) : null
       return r && !r.ok ? { no: r.message } : {}
     }
     const next = { ...draft, [column]: says }
-    const row = Object.assign({}, ...Object.entries(next).map(([k, v]) => { const x = READ[k as Column]!(v); return x.ok ? Object.fromEntries(Object.entries(x.value).filter(([, y]) => y !== null)) : {} })) as Row
+    const row = Object.assign({}, ...Object.entries(next).map(([k, v]) => { const x = reads(k as Column, v)!; return x.ok ? Object.fromEntries(Object.entries(x.value).filter(([, y]) => y !== null)) : {} })) as Row
     if (!next.from || !next.to) {
       // not a wire yet: but an end that is nowhere is said at once
       const r = says && (column === 'from' || column === 'to') ? run('wires.set-rows', { rows: [row], dry_run: true }, { quiet: true }) : null, bad = r && !r.ok && wrongCells(r)?.find(x => x.field === column)
@@ -109,7 +121,7 @@ export function CutList({ doc, report, setSel, pick, picked, run }: { doc: Doc; 
   const drop = () => { setField(null); setRefused(null); going.current = true }
   const begin = (row: number, col: number, text?: string) => {
     const p = spot(row, col), w = wires[row]
-    if (!READ[p.column]) return
+    if (!TYPED.has(p.column)) return
     setCorner(null); setAt(p)
     setField({ at: p, text: text ?? (w ? cells.given(w, p.column) : draft[p.column] ?? '') })
   }
@@ -118,7 +130,7 @@ export function CutList({ doc, report, setSel, pick, picked, run }: { doc: Doc; 
     Array.from({ length: block.bottom - block.top + 1 }, (_, i) => Array.from({ length: block.right - block.left + 1 }, (_, j) => of(block.top + i, block.left + j)))
   const textAt = (row: number, col: number) => (row === last ? draft[columns[col]] ?? '' : cells.text(wires[row], columns[col]))
   const empty = () => {
-    const own = columns.slice(block.left, block.right + 1).filter(x => READ[x]), nothing = Object.assign({}, ...own.map(x => { const e = READ[x]!(''); return e.ok ? e.value : {} })) as Omit<Row, 'id'>
+    const own = columns.slice(block.left, block.right + 1).filter(x => TYPED.has(x)), reads = readerOf(doc), nothing = Object.assign({}, ...own.map(x => { const e = reads(x, '')!; return e.ok ? e.value : {} })) as Omit<Row, 'id'>
     if (block.bottom === last) setDraft(Object.fromEntries(Object.entries(draft).filter(([k]) => !own.includes(k as Column))))
     const rows = wires.slice(block.top, block.bottom + 1).filter(w => own.some(x => cells.given(w, x))).map(w => ({ id: w.id, ...nothing }))
     const r = rows.length ? give(rows) : null
@@ -135,7 +147,7 @@ export function CutList({ doc, report, setSel, pick, picked, run }: { doc: Doc; 
     const to = { doc, cells, row: block.top, col: block.left, block: [block.bottom - block.top + 1, block.right - block.left + 1] as [number, number] }
     const { rows, wrong } = pasted(e.clipboardData.getData('text/plain'), to), given = rows.map(x => x.row)
     // with a cell that cannot be read nothing is taken, and what else would be refused is said at once
-    const r = !rows.length ? null : wrong.length ? run('wires.set-rows', { rows: given, dry_run: true }, { quiet: true }) : run('wires.set-rows', { rows: given }, { quiet: 'refusal' })
+    const r = !rows.length ? null : wrong.length ? run('wires.set-rows', { rows: given, dry_run: true }, { quiet: true }) : give(given, true)
     const all = r && !r.ok ? refusal('', rows, r) : null, bad = [...wrong, ...all?.cells ?? []]
     setRefused(bad.length ? { title: `Nothing was pasted: ${bad.length === 1 ? 'one cell is' : `${bad.length} cells are`} wrong.`, cells: bad } : all)
   }
@@ -166,12 +178,12 @@ export function CutList({ doc, report, setSel, pick, picked, run }: { doc: Doc; 
     if (!['Tab', 'Shift'].includes(e.key)) entering.current = false
     if (step) { done(); return go(r + step[0], c + step[1], e.shiftKey) }
     if (e.key === 'Home' || e.key === 'End') { done(); const end = e.key === 'End'; return go(mod ? (end ? last : 0) : r, end ? columns.length - 1 : 0, e.shiftKey) }
-    if (e.key === 'Enter' && on === 'wire') { done(); return onHandle(e, r) }
+    if (e.key === 'Enter' && on === 'id') { done(); return onHandle(e, r) }
     if (mod) return
     // as a new row is typed in, Tab goes on over what is left out. Else it leaves the table, as everywhere
     if (e.key === 'Tab' && was) { const to = c + (e.shiftKey ? -1 : 1); if (columns[to]) { done(); go(r, to) } return }
     if (e.key === 'Escape' && (several || refused)) { done(); setCorner(null); return setRefused(null) }
-    if (on === 'wire' && !several) { if ((e.key === 'Delete' || e.key === 'Backspace') && !picked.includes(at.id ?? '')) done(); return }      // the handle: its keys are those of the canvas
+    if (on === 'id' && !several) { if ((e.key === 'Delete' || e.key === 'Backspace') && !picked.includes(at.id ?? '')) done(); return }      // the handle: its keys are those of the canvas
     if (e.key === 'Delete' || e.key === 'Backspace') { done(); return empty() }
     if (e.key === 'Enter' || e.key === 'F2') { done(); return begin(r, c) }
     if (e.key.length === 1) { done(); begin(r, c, e.key) }
@@ -181,12 +193,13 @@ export function CutList({ doc, report, setSel, pick, picked, run }: { doc: Doc; 
     const w = wires[i], inIt = several && i >= block.top && i <= block.bottom, mine = i === r
     return <WireRow key={w ? `w ${w.id}` : 'new'} id={w?.id ?? null} says={w ? texts[i] : columns.map(x => draft[x] ?? '').join(APART)} columns={columns} lacks={w ? (lacking.get(w.id) ?? []).join(' ') : ''}
                     on={!!w && picked.includes(w.id)} at={mine ? c : -1} from={inIt ? block.left : -1} to={inIt ? block.right : -1}
-                    field={mine && field ? <CellField text={field.text} label={`${HEADINGS[field.at.column]} of ${w?.id ?? 'the new wire'}`} refused={refused ? 'wire-refused' : undefined} {...{ take, leave, drop }} /> : null} />
+                    field={mine && field ? <CellField text={field.text} label={`${HEADINGS[field.at.column]} of ${w?.id ?? 'the new wire'}`} refused={refused ? 'wire-refused' : undefined}
+                                                      offers={field.at.column === 'is' ? () => offersOf(doc, stylesAt(doc, [w ?? { id: '', from: draft.from ?? '', to: draft.to ?? '' } as Wire])()) : undefined} {...{ take, leave, drop }} /> : null} />
   }
   return <div className="wire-table">
     <div className="wire-scroll">
       <table ref={table} role="grid" aria-multiselectable="true" aria-label="Cut list" onMouseDown={onMouseDown} onKeyDown={onKeyDown} onCopy={copy} onPaste={paste}
-             onClick={e => { const to = cellAt(e); if (to && columns[to[1]] === 'wire') onHandle(e, to[0]) }} onDoubleClick={e => { const to = cellAt(e); if (to && !field) begin(...to) }}
+             onClick={e => { const to = cellAt(e); if (to && columns[to[1]] === 'id') onHandle(e, to[0]) }} onDoubleClick={e => { const to = cellAt(e); if (to && !field) begin(...to) }}
              onFocus={e => { held.current = e.target; const to = cellAt(e); if (to && !field && !going.current && (to[0] !== r || to[1] !== c)) { setCorner(null); setAt(spot(...to)) } }}
              onBlur={e => { if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget as Node)) held.current = null }}>
         <thead><tr>{columns.map(x => <th key={x} scope="col">{HEADINGS[x]}</th>)}</tr></thead>
@@ -204,5 +217,5 @@ export function CutList({ doc, report, setSel, pick, picked, run }: { doc: Doc; 
 const wrongCells = (r: { details?: unknown }) => (r.details as { cells?: WrongCell[] } | undefined)?.cells
 function refusal(title: string, rows: { who: string }[], r: { message: string; details?: unknown }): Refused {
   const cells = wrongCells(r)
-  return cells ? { title, cells: cells.map(x => ({ who: rows[x.row].who, heading: HEADINGS[COLUMN_OF[x.field] ?? 'wire'], message: x.message })) } : { title: `${title} ${r.message}`.trim(), cells: [] }
+  return cells ? { title, cells: cells.map(x => ({ who: rows[x.row].who, heading: HEADINGS[COLUMN_OF[x.field] ?? 'id'], message: x.message })) } : { title: `${title} ${r.message}`.trim(), cells: [] }
 }

@@ -1892,6 +1892,7 @@ Changes several wires, each in its own way, and adds wires, in one step. A row w
   - `to` (text or null): its other end, in the same way. A new wire needs both
   - `signal` (text or null): the name of its signal
   - `color` (text or null): its colour as a code: BK black, WH white, GY grey, PK pink, RD red, OG orange, YE yellow, GN green, TQ turquoise, BU blue, VT violet, BN brown, OL olive, LB light blue, BG beige, IV ivory, SL slate, CU copper, SN tin, SR silver, GD gold. Two with a stroke between them where it has a stripe, as GN/YE. A hex colour, as #ff8000, is taken too
+  - `type` (text or null): what kind of wire it is, as UL1061. With its size it brings the figures that are known of it, the diameter over the insulation first: as other wires of the design have them, or from the data sheet of a type that wire.types lists. What came with the type or size it had goes
   - `awg` (number or null): its size as AWG, from 0 to 50. A wire has one size: this takes mm2 away
   - `mm2` (number or null): its size as a cross-section in mm², in place of awg, which this takes away
   - `od_mm` (number or null, more than 0): its diameter over the insulation in mm, measured or from its data sheet. With the size it decides which terminal fits

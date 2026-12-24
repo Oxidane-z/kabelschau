@@ -40,11 +40,11 @@ describe('the keys', () => {
     t.press('ArrowRight'); expect(t.at()).toBe('W1 Colour')
     t.press('ArrowDown'); expect(t.at()).toBe('W2 Colour')
     for (let i = 0; i < 4; i++) t.press('ArrowLeft')
-    expect(t.at()).toBe('W2 Wire')
-    t.press('ArrowUp'); t.press('ArrowUp'); expect(t.at()).toBe('W1 Wire')
+    expect(t.at()).toBe('W2 ID')
+    t.press('ArrowUp'); t.press('ArrowUp'); expect(t.at()).toBe('W1 ID')
     t.press('End'); expect(t.at()).toBe('W1 Route')
     t.press('End', { ctrlKey: true }); t.press('ArrowDown'); expect(t.at()).toBe('new Route')
-    t.press('Home', { ctrlKey: true }); expect(t.at()).toBe('W1 Wire')
+    t.press('Home', { ctrlKey: true }); expect(t.at()).toBe('W1 ID')
     expect(p.root.querySelectorAll('.wire-table td').filter(e => e.getAttribute('tabindex') === '0').length).toBe(1)
     expect(p.root.querySelectorAll('.wire-table input').length).toBe(0)
   })
@@ -76,7 +76,7 @@ describe('the keys', () => {
     const before = p.stored()
     t.press('Tab'); expect(t.at()).not.toContain('W1')
     t.to('W1', 'Signal'); t.enter('A', 'Tab'); t.press('Tab'); t.press('Tab'); expect(t.at()).toBe('W1 From')
-    t.press('Tab', { shiftKey: true }); expect(t.at()).toBe('W1 Size')
+    t.press('Tab', { shiftKey: true }); expect(t.at()).toBe('W1 Wire')
     t.press('ArrowRight'); t.press('Tab'); expect(t.at()).not.toContain('W1')
     t.to('W1', 'Signal'); oneStep(before)
   })
@@ -86,7 +86,7 @@ describe('the keys', () => {
     expect(t.marked()).toEqual(['VCC', 'RD', 'AWG 22', 'GND', '', '0.5 mm²'])
     t.press('Delete')
     expect([wire('W1'), wire('W2')]).toEqual([{ id: 'W1', from: 'J1.1', to: 'J2.1' }, { id: 'W2', from: 'J1.2', to: 'J2.2' }])
-    expect(t.at()).toBe('W2 Size')
+    expect(t.at()).toBe('W2 Wire')
     oneStep(before)
   })
   it('an end that is emptied is loose, as when it is detached', () => {
@@ -117,16 +117,16 @@ describe('the first cell of a row', () => {
   const selected = async () => (await run('view.get')).value.selected
   it('selects its wire, with a click or Enter, and no other cell does', async () => {
     t.to('W2', 'Signal'); expect(await selected()).toBeNull()
-    t.to('W2', 'Wire'); expect(await selected()).toEqual({ kind: 'wire', id: 'W2' })
+    t.to('W2', 'ID'); expect(await selected()).toEqual({ kind: 'wire', id: 'W2' })
     expect(t.rows().filter(r => r.getAttribute('aria-selected') === 'true').map(r => r.getAttribute('data-wire-row'))).toEqual(['W2'])
     t.press('ArrowDown'); t.press('Enter', { ctrlKey: true }); expect(await selected()).toMatchObject({ wires: ['W2', 'W3'] })
     t.press('ArrowUp'); t.press('ArrowUp'); t.press('Enter', { shiftKey: true }); expect(((await selected()).wires as string[]).sort()).toEqual(['W1', 'W2', 'W3'])
-    t.to('W1', 'Size'); expect(((await selected()).wires as string[]).length).toBe(3)
+    t.to('W1', 'Wire'); expect(((await selected()).wires as string[]).length).toBe(3)
     p.key('Escape')
   })
   it('of the last row is no wire yet, and goes to its first end', async () => {
-    t.to('', 'Wire'); expect([await selected(), t.at()]).toEqual([null, 'new From'])
-    t.press('Home'); expect(t.at()).toBe('new Wire'); t.press('Enter'); expect([await selected(), t.at()]).toEqual([null, 'new From'])
+    t.to('', 'ID'); expect([await selected(), t.at()]).toEqual([null, 'new From'])
+    t.press('Home'); expect(t.at()).toBe('new ID'); t.press('Enter'); expect([await selected(), t.at()]).toEqual([null, 'new From'])
   })
 })
 
@@ -162,13 +162,13 @@ describe('copying and pasting', () => {
   })
   it('with one cell that is wrong nothing is taken, and each is named', () => {
     const before = p.stored()
-    t.to('W1', 'Size'); t.paste('24\tJ1.1\tJ2.9\n0.5\tJ1.2\tJ2.2\nAWG 26\tJ9.1\tJ3.1')
-    expect(t.refused()).toEqual(['Nothing was pasted: 3 cells are wrong.', 'W2, Size 0.5 has no unit: write AWG or mm² with it.', 'W1, To J2 has no pin 9. Its pins are 1, 2, 3 and 4.',
+    t.to('W1', 'Wire'); t.paste('24\tJ1.1\tJ2.9\n0.5\tJ1.2\tJ2.2\nAWG 26\tJ9.1\tJ3.1')
+    expect(t.refused()).toEqual(['Nothing was pasted: 3 cells are wrong.', 'W2, Wire 0.5 may be a cross-section or a diameter. Write 0.5 mm² or OD 0.5 mm.', 'W1, To J2 has no pin 9. Its pins are 1, 2, 3 and 4.',
       'W3, From There is no pin, splice or loose end J9.1. A pin is written with its connector, as J1.3.'])
-    expect([p.stored(), t.at()]).toEqual([before, 'W1 Size'])
-    t.press('Escape'); expect([t.refused(), t.at()]).toEqual([[], 'W1 Size'])
+    expect([p.stored(), t.at()]).toEqual([before, 'W1 Wire'])
+    t.press('Escape'); expect([t.refused(), t.at()]).toEqual([[], 'W1 Wire'])
     t.paste('24\tJ1.1\tJ2.9'); expect(t.refused()).toEqual(['Nothing was pasted: one cell is wrong.', 'W1, To J2 has no pin 9. Its pins are 1, 2, 3 and 4.'])
-    p.click(p.button('Close', p.root.querySelector('.wire-refused'))); expect([t.refused(), t.at()]).toEqual([[], 'W1 Size'])
+    p.click(p.button('Close', p.root.querySelector('.wire-refused'))); expect([t.refused(), t.at()]).toEqual([[], 'W1 Wire'])
   })
   it('the cable and the extra length come by the names in the first row, and then have a column', () => {
     const before = p.stored()
@@ -205,7 +205,7 @@ describe('the last row', () => {
   })
   it('is all there is of an empty design', async () => {
     await open('h3')
-    expect([t.rows().length, t.heads()]).toEqual([1, ['Wire', 'Signal', 'Colour', 'Size', 'From', 'To', 'Routed', 'Cut', 'Route']])
+    expect([t.rows().length, t.heads()]).toEqual([1, ['ID', 'Signal', 'Colour', 'Wire', 'From', 'To', 'Routed', 'Cut', 'Route']])
     t.to('', 'From'); t.enter('J1.1', 'Tab'); t.enter('J2.1')
     expect([p.stored().wires.length, t.at()]).toEqual([1, 'new From'])
     p.key('z', { ctrlKey: true, target: t.holder() })
@@ -215,10 +215,10 @@ describe('the last row', () => {
 describe('what is refused', () => {
   it('stays in the field with the reason, and Escape puts it back', () => {
     const before = p.stored()
-    t.to('W1', 'Size'); t.enter('0.5'); expect([t.at(), t.holder().value, t.refused()]).toEqual(['W1 Size …', '0.5', ['W1, Size: 0.5 has no unit: write AWG or mm² with it.']])
-    t.press('Escape'); expect([t.at(), t.says('W1', 'Size'), t.refused()]).toEqual(['W1 Size', 'AWG 22', []])
-    t.press('1'); t.write('16'); t.click(t.cell('W2', 'Colour'))                      // left by a click it is put back, and why is said
-    expect([t.at(), t.refused(), p.stored()]).toEqual(['W2 Colour', ['W1, Size: 16 could be AWG 16 or 16 mm²: write which.'], before])
+    t.to('W1', 'Wire'); t.enter('0.5'); expect([t.at(), t.holder().value, t.refused()]).toEqual(['W1 Wire …', '0.5', ['W1, Wire: 0.5 may be a cross-section or a diameter. Write 0.5 mm² or OD 0.5 mm.']])
+    t.press('Escape'); expect([t.at(), t.says('W1', 'Wire'), t.refused()]).toEqual(['W1 Wire', 'AWG 22', []])
+    t.press('6'); t.write('60'); t.click(t.cell('W2', 'Colour'))                      // left by a click it is put back, and why is said
+    expect([t.at(), t.refused(), p.stored()]).toEqual(['W2 Colour', ['W1, Wire: 60 is no size of a wire, and no type that is known here.'], before])
     t.press('x'); t.write('bk'); t.click(t.cell('W3', 'Colour'))                      // and what can be taken is taken
     expect([wire('W2').color, t.at(), t.refused()]).toEqual(['BK', 'W3 Colour', []])
     oneStep(before)
@@ -226,13 +226,13 @@ describe('what is refused', () => {
   it('a coax and a shield take what the commands let them have', async () => {
     await open('h2')
     const before = p.stored()
-    expect([t.says('W3', 'Size'), t.says('W3', 'Cable')]).toEqual(['C1: RG316 coax, 50 Ω', 'C1'])
-    t.to('W3', 'Size'); t.press('Enter'); expect(t.holder().value).toBe(''); t.press('Enter'); expect(t.refused()).toEqual([])
-    t.to('W3', 'Size'); t.enter('24'); expect(t.refused()[0]).toContain('W3 is the centre conductor of coax C1, with no gauge of its own')
+    expect([t.says('W3', 'Wire'), t.says('W3', 'Cable')]).toEqual(['C1: RG316 coax, 50 Ω', 'C1'])
+    t.to('W3', 'Wire'); t.press('Enter'); expect(t.holder().value).toBe(''); t.press('Enter'); expect(t.refused()).toEqual([])
+    t.to('W3', 'Wire'); t.enter('24'); expect(t.refused()[0]).toContain('W3 is the centre conductor of coax C1, with no gauge of its own')
     t.press('Escape'); t.press('ArrowLeft'); t.enter('RD'); expect(t.refused()[0]).toContain('with no colour of its own'); t.press('Escape')
     t.to('W1', 'Signal'); t.enter('SCREEN'); expect(wire('W1')).toMatchObject({ signal: 'SCREEN', core: 's', cable: 'C2' })
     t.to('W3', 'Cable'); t.press('Delete'); expect(t.refused()[0]).toContain('Make it loose first')
-    t.to('W2', 'Size'); t.paste('24\nAWG 24'); expect(t.refused()[1]).toContain('W3, Size W3 is the centre conductor of coax C1')
+    t.to('W2', 'Wire'); t.paste('24\nAWG 24'); expect(t.refused()[1]).toContain('W3, Wire W3 is the centre conductor of coax C1')
     oneStep(before)
   })
   it('an end that moves keeps its label', () => {
@@ -256,6 +256,31 @@ describe('what is refused', () => {
   })
 })
 
+describe('what a wire is', () => {
+  it('is typed as in the panel, brings what is known of its type, and is one step', () => {
+    const before = p.stored()
+    t.to('W1', 'Wire'); t.enter('UL1061 28')
+    expect([wire('W1'), t.says('W1', 'Wire'), t.at()]).toEqual([expect.objectContaining({ type: 'UL1061', awg: 28, od_mm: expect.any(Number) }), 'UL1061 AWG 28', 'W2 Wire'])
+    const typed = p.stored()
+    t.to('W1', 'Wire'); t.enter('26'); expect([t.says('W1', 'Wire'), wire('W1').od_mm === typed.wires[0].od_mm]).toEqual(['UL1061 AWG 26', false])
+    oneStep(typed)
+    t.to('W1', 'Wire'); t.press('Delete'); expect(wire('W1')).toEqual({ id: 'W1', from: 'J1.1', to: 'J2.1', signal: 'VCC', color: 'RD' })
+    oneStep(typed); oneStep(before)
+  })
+  it('is offered as in the panel while it is typed in, also what was said before, and nothing else is', () => {
+    const before = p.stored(), offered = () => { const list = t.holder().getAttribute('list'); return list ? p.root.querySelectorAll('.wire-table datalist option').map(o => o.getAttribute('value') ?? (o as any).value) : null }
+    t.press('F2'); expect(offered()).toBeNull(); t.press('Escape')
+    t.to('W3', 'Wire'); t.press('F2'); expect(offered()).toEqual(expect.arrayContaining(['AWG 22', '0.5 mm²'])); t.write('Radox 125 24 OD 1.35 mm'); t.press('Enter')
+    oneStep(before)
+    t.to('W3', 'Wire'); t.press('F2'); expect(offered()!.join()).toContain('AWG 24 ⌀1.35 mm'); t.press('Escape')
+  })
+  it('is pasted by the same reader, with its type', () => {
+    const before = p.stored()
+    t.to('W2', 'Wire'); t.paste('ul 1061 awg28\nUL1061 26'); expect([t.says('W2', 'Wire'), t.says('W3', 'Wire'), t.refused()]).toEqual(['UL1061 AWG 28', 'UL1061 AWG 26', []])
+    oneStep(before)
+  })
+})
+
 describe('the keyboard stays where it is', () => {
   it('when the check comes back, and when its row is taken away', async () => {
     t.to('W5', 'From'); t.enter('J1.1'); t.press('ArrowUp'); expect(t.at()).toBe('W5 From')
@@ -268,9 +293,9 @@ describe('the keyboard stays where it is', () => {
   it('an empty cell has no mark, but where the checks miss something', async () => {
     const lacks = () => t.rows().flatMap(r => r.childNodes.map((c, i) => [c, i] as const).filter(([c]) => c.getAttribute('class')?.includes('lacks')).map(([, i]) => `${r.getAttribute('data-wire-row')} ${t.heads()[i]}`))
     await p.checked()
-    expect(lacks()).toEqual(expect.arrayContaining(['W3 Size']))
-    expect(lacks().filter(x => !/ (Size|Colour|Signal)$/.test(x) || x.startsWith(' '))).toEqual([])
-    t.to('W3', 'Size'); t.enter('24'); expect(lacks()).not.toContain('W3 Size')
+    expect(lacks()).toEqual(expect.arrayContaining(['W3 Wire']))
+    expect(lacks().filter(x => !/ (Wire|Colour|Signal)$/.test(x) || x.startsWith(' '))).toEqual([])
+    t.to('W3', 'Wire'); t.enter('24'); expect(lacks()).not.toContain('W3 Wire')
     p.key('z', { ctrlKey: true, target: t.holder() })
   })
 })

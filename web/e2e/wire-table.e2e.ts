@@ -20,7 +20,7 @@ ${Array.from({ length: WIRES }, (_, i) => `  - {id: W${i + 1}, from: J1.${i + 1}
 const grid = (page: Page) => page.getByRole('grid', { name: 'Cut list' })
 const row = (page: Page, id: string) => grid(page).getByRole('row').filter({ has: page.getByRole('rowheader', { name: id, exact: true }) })
 const cell = (page: Page, id: string, column: number) => row(page, id).locator('td').nth(column)
-const SIGNAL = 1, COLOUR = 2, SIZE = 3, FROM = 4, ROUTED = 6
+const SIGNAL = 1, COLOUR = 2, WIRE = 3, FROM = 4, ROUTED = 6
 
 test.describe.configure({ timeout: 120_000 })
 test.beforeEach(async ({ page }) => {
@@ -41,11 +41,11 @@ test('cells are typed in, copied and pasted by the keys, and one step takes a pa
   await page.keyboard.type('0,5 mm2')
   await page.keyboard.press('Enter')
   await expect(row(page, 'W1')).toContainText('VCC BU0.5 mm²')
-  await expect(cell(page, 'W2', SIZE)).toBeFocused()
+  await expect(cell(page, 'W2', WIRE)).toBeFocused()
 
   // the three of the first wire, to the third, by the clipboard of the browser
   await cell(page, 'W1', SIGNAL).click()
-  await cell(page, 'W1', SIZE).click({ modifiers: ['Shift'] })
+  await cell(page, 'W1', WIRE).click({ modifiers: ['Shift'] })
   await expect(grid(page).locator('td[aria-selected="true"]')).toHaveCount(3)
   await page.keyboard.press(`${mod}+c`)
   await cell(page, 'W3', SIGNAL).click()

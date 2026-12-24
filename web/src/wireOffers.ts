@@ -1,7 +1,7 @@
 // What to offer a person who says what a wire is: the wires this design has, those they said before in this browser, and the
 // sizes of the known types. Of all of them only what the terminals at its ends take. Whether a wire fits, the engine says.
 import type { Doc, Style } from './doc'
-import { type Said, WIRE_TYPES, figuresOf, readWire, typesOf, usedIn, wireText } from './model/wireTypes'
+import { type Change, type Said, WIRE_TYPES, figuresOf, readWire, typesOf, usedIn, wireText } from './model/wireTypes'
 import { storage } from './persist'
 import { gaugesFor, insulationFor } from './requests'
 
@@ -18,6 +18,11 @@ export function remember(doc: Doc, said: Said): void {
   if (!said.type || (said.awg == null && said.mm2 == null)) return
   const text = wireText({ ...said, od_mm: said.od_mm ?? figuresOf(doc, said)?.od_mm })
   try { storage('localStorage')?.setItem(KEY, JSON.stringify([text, ...kept().map(wireText).filter(t => t !== text)].slice(0, MANY))) } catch { /* the next time without */ }
+}
+/** Remembers what a change made of a wire: its diameter only if that was given with it. */
+export function rememberChange(doc: Doc, was: Said, c: Change): void {
+  const now = { ...was, ...(c.awg != null && { mm2: null }), ...(c.mm2 != null && { awg: null }), ...c }
+  remember(doc, Object.fromEntries(Object.entries(now).filter(([k, v]) => v != null && (k !== 'od_mm' || 'od_mm' in c))))
 }
 /** The types a person may mean by part of their name, besides those of the list. */
 export const typesKnown = (doc: Doc): string[] => [...typesOf(doc), ...kept().flatMap(w => w.type ?? [])]

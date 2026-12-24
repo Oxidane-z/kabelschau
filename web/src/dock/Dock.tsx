@@ -35,7 +35,7 @@ const TAB: Record<DockTab, { label: string; icon: string; title: string }> = {
 const VIEW: Partial<Record<DockTable, string>> = { 'cut-list': 'Cut list', ends: 'Ends', labels: 'Labels', nets: 'Nets', tests: 'Continuity tests', build: 'Build status' }
 
 const CUT_LIST = `Type in a cell to change it: Enter goes down, Tab goes right, Esc leaves it as it was, Del empties it. The first cell of a row selects its wire, with Ctrl or Shift several.
-  A gauge is written AWG 24 or 0.5 mm². The last row is for a new wire: its two ends are enough. Shift marks a block. Ctrl+C and Ctrl+V copy and paste, also from a spreadsheet;
+  Under Wire goes its type, size and insulation, as UL1061 28 or 0.5 mm² 1.6 mm. The last row is for a new wire: its two ends are enough. Shift marks a block. Ctrl+C and Ctrl+V copy and paste, also from a spreadsheet;
   a first row with the names of the columns says which is which, also Cable and Extra, which are shown where a wire has one.`
 
 /** The dock under the canvas: the tables made from the engine's report. The canvas has what it leaves (room.ts). */

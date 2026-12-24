@@ -11,7 +11,7 @@ import { stranded } from './items'
 import { notFound, refuse } from './refuse'
 import { cableParted } from './twist'
 import type { Edit, Refusal } from './types'
-import { FIELDS, type WireFields, doubts, ends, noRun, shielded, twoSizes, wire } from './wire'
+import { FIELDS, type WireFields, doubts, ends, noRun, shielded, twoSizes, undone, wire } from './wire'
 
 // Several wires, each with values of its own, as the rows of a table: what a paste into the table of wires is.
 
@@ -138,12 +138,12 @@ const setRows: Edit<{ rows: Row[]; dry_run?: boolean }, { wires: string[]; added
     const now = new Map(next.wires.map(w => [w.id, w])), changed = [...new Set(made)].filter(x => was.has(x) && differs(was.get(x)!, now.get(x)!)), value = { wires: made, added, changed }
     if (!changed.length && !added.length) return already('Every wire is like that already.', value)
     if (dry_run) return { ok: true, value }
-    const gone = new Set(stranded(next)), went = [...new Set(moves.map(m => m.wire))]
+    const gone = new Set(stranded(next)), went = [...new Set(moves.map(m => m.wire))], own = new Set(rows.filter(r => r.od_mm !== undefined).map(r => r.id))
     return done(doc, next, { value, notes: [...new Set([
       rows.length > 1 && [changed.length > 0 && `Changed ${count(changed.length, 'wire')}: ${some(changed)}.`, added.length > 0 && `Added ${count(added.length, 'wire')}: ${some(added)}.`].filter(Boolean).join(' '),
       resized.length > 0 && `The size ${some(resized)} had before is gone, since a wire has one size.`, ...notes,
       ...went.flatMap(w => [gone.has(w) && noRun(next, [w], ...ends(now.get(w)!)), notCoax(next, w)]),
-      ...rows.flatMap(({ id: named, from: _f, to: _t, ...given }) => (named === undefined ? [] : doubts(doc, given, next, [named]))), ...cableParted(doc, filled)])] })
+      undone({ ...doc, wires: doc.wires.filter(w => !own.has(w.id)) }, next, {}), ...rows.flatMap(({ id: named, from: _f, to: _t, ...given }) => (named === undefined ? [] : doubts(doc, given, next, [named]))), ...cableParted(doc, filled)])] })
   },
 }
 

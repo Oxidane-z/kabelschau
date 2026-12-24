@@ -64,7 +64,11 @@ What changed for someone who uses the editor or the Python package. The number a
   More.
 - **Parts begins with the models used last.** Wire-to-board comes first in the catalogue, and RF coaxial is one line at its
   end until it is opened or something in it is searched for.
-- Explanations in the dialogs and in the tables under the canvas open with a `?` too.
+- **A harness between boards is made in two steps:** the connectors, then the length and the wires. Where one housing is
+  known to mate each connector and nothing speaks against it, the dialog opens on the second. Wires by the same net name are
+  one line that opens the table; wires by a rule, doubtful ones and pins that could still get a wire stay in sight.
+- Explanations in the dialogs and in the tables under the canvas open with a `?` too, and what stays as it is, as the
+  connectors of a revised board with no change, is one line with its count.
 - An intact package from a newer version is said to be from one, and no longer called changed.
 - **From two boards to a harness.** Open two KiCad 9 or 10 boards (`.kicad_pcb`, `.net`) or Altium boards (`.PcbDoc`),
   pick a connector on each, take a recommended housing and check the wires it proposes. [#5], [#14]

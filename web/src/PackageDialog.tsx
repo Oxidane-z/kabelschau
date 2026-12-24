@@ -1,6 +1,6 @@
 import { type ReactNode, useRef, useState } from 'react'
 import type { Paper } from './formboard'
-import { Help } from './Help'
+import { DialogHead } from './DialogHead'
 import { type Manifest, SOURCE } from './package'
 import { Dialog } from './session/Dialog'
 import { type OnPaper, usePaper } from './session/paper'
@@ -21,7 +21,7 @@ export function OnSheets({ of, name, draft, make, close }: { of: OnPaper; name: 
   make: (paper: Paper) => void; close: () => void }) {
   const { title, about } = SHEETS[of], paper = usePaper(of)
   return <Dialog name={title} className="assembly import-report package on-sheets" close={close}>
-      <header><div className="titled"><span className="muted">{name}</span><h3>{title}</h3><Help about={`the ${of}`}>{about}</Help></div><button onClick={close}>Cancel</button></header>
+      <DialogHead over={name} title={title} close={close} about={`the ${of}`} help={about} />
       <div className="assembly-scroll">
         {draft && <p role="alert">The design is not ready to be made ({draft}). Every sheet will say NOT FOR MANUFACTURE.</p>}
         <PaperOf label="Paper" paper={paper} />
@@ -44,11 +44,10 @@ export function MakePackage({ name, draft, lacks, make, close }: { name: string;
     setMaking(false)
   }
   return <Dialog name="Manufacturing package" className="assembly import-report package" close={() => !making && close()}>
-      <header><div className="titled"><span className="muted">{name}</span><h3>Manufacturing package</h3>
-        <Help about="the manufacturing package">One ZIP file of the design as it is now: the formboard at full size, the drawing, the interfaces, the bill of materials, the cut list,
-          wire ends, labels and tests, the design itself, and their checksums. Against an earlier design it lists what changed, and which tests to make again.
-          It is a draft as long as the first line below says No; a release needs the review too. Nothing is saved unless every file could be made.</Help></div>
-        <button onClick={close} disabled={making}>Cancel</button></header>
+      <DialogHead over={name} title="Manufacturing package" close={close} busy={making} about="the manufacturing package" help={<>
+        One ZIP file of the design as it is now: the formboard at full size, the drawing, the interfaces, the bill of materials, the cut list,
+        wire ends, labels and tests, the design itself, and their checksums. Against an earlier design it lists what changed, and which tests to make again.
+        It is a draft as long as the first line below says No; a release needs the review too. Nothing is saved unless every file could be made.</>} />
       <div className="assembly-scroll">
         {draft && <p role="alert">The design is not ready to be made ({draft}). The package will be a draft: every page and every table in it says NOT FOR MANUFACTURE.</p>}
         {lacks(making)}
@@ -73,9 +72,8 @@ export interface Checked { name: string; sha256: string; problems: string[]; man
 export function PackageCheck({ checked: { name, sha256, problems, manifest, readable, newer }, open, close }: { checked: Checked; open: () => void; close: () => void }) {
   const d = manifest?.design
   return <Dialog name="Package check" className="assembly import-report package" close={close}>
-      <header><div className="titled"><span className="muted">{name}</span><h3>{newer ? 'From a newer version' : problems.length ? 'Not as it was made' : 'Complete and unchanged'}</h3>
-        <Help about="this check">Each file is held against its checksum in the package. That shows a file that was changed or lost, not who made it.</Help></div>
-        <button onClick={close}>Close</button></header>
+      <DialogHead over={name} title={newer ? 'From a newer version' : problems.length ? 'Not as it was made' : 'Complete and unchanged'} leave="Close" close={close}
+                  about="this check" help="Each file is held against its checksum in the package. That shows a file that was changed or lost, not who made it." />
       <div className="assembly-scroll">
         {newer && <p>A newer version of Kabelschau made this package, so it could not be checked fully here.{manifest && ' Its files are as they were made.'}</p>}
         {problems.length > 0 && <ul className="notes" role="alert">{problems.map(p => <li key={p}>{p}</li>)}</ul>}

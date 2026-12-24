@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Help } from './Help'
+import { DialogHead } from './DialogHead'
 import type { RouteFix } from './routeFixes'
 import { Dialog } from './session/Dialog'
 
@@ -11,9 +11,8 @@ export function Review({ fixes, apply, close }: { fixes: RouteFix[]; apply: (cho
   const chosen = fixes.filter(f => !off.has(f.run))
   const toggle = (run: string) => { const next = new Set(off); if (!next.delete(run)) next.add(run); setOff(next) }
   return <Dialog name="Review cable routes" className="assembly" close={close}>
-      <header><div className="titled"><span className="muted">Converted cable list</span><h3>Review cable routes</h3>
-        <Help about="cable routes">Tick the ones that should follow their own run. Those routed by hand can be left alone. It is one step: undo brings the routes back.</Help></div>
-        <button onClick={close}>Keep as they are</button></header>
+      <DialogHead over="Converted cable list" title="Review cable routes" leave="Keep as they are" close={close} about="cable routes"
+                  help="Tick the ones that should follow their own run. Those routed by hand can be left alone. It is one step: undo brings the routes back." />
       <div className="assembly-scroll">
         <p>These cables take a shorter way than their own run, so their cut lengths differ from the cable list.</p>
         <table>

@@ -2,7 +2,7 @@
 // the way of the next state, what it changed against the release it was made from, and the releases kept.
 import { useEffect, useRef, useState } from 'react'
 import type { Doc, Release } from './doc'
-import { Help } from './Help'
+import { DialogHead } from './DialogHead'
 import type { Difference } from './model/operations.generated'
 import type { ReleaseInfo, State } from './releases'
 import { reviewable } from './releases'
@@ -42,11 +42,9 @@ export function ReviewRelease(p: Props) {
   const file = useRef<HTMLInputElement>(null)
   const at = STATES.findIndex(([s]) => s === state)
   return <Dialog name="Review and release" className="assembly releases" close={p.close}>
-      <header><div className="titled"><span className="muted">Review and release</span>
-        <h3>{doc.name}{release?.revision ? `, revision ${release.revision}` : ''}</h3>
-        <Help about="review and release">A design is a draft while something is in the way of making it, and checked once the checks find nothing. It is reviewed when a person
-          has reviewed exactly this, and released when it is frozen, with its package. A release is never written over, here or from another tab.</Help></div>
-        <button autoFocus onClick={p.close}>Done</button></header>
+      <DialogHead over="Review and release" title={doc.name + (release?.revision ? `, revision ${release.revision}` : '')} leave="Done" first close={p.close} about="review and release" help={<>
+        A design is a draft while something is in the way of making it, and checked once the checks find nothing. It is reviewed when a person
+        has reviewed exactly this, and released when it is frozen, with its package. A release is never written over, here or from another tab.</>} />
       <div className="assembly-scroll">
         {p.trouble && <p role="alert">{p.trouble}</p>}
         <ol className="rl-states" aria-label="State">

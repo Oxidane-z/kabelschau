@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { type Page, expect, test } from '@playwright/test'
 import { openTable } from './dock'
+import { openGroup } from './inspector'
 
 // A wire end that goes to no connector: made on the canvas, its finish said in the inspector, moved,
 // undone, saved and opened again, and written as WireViz, which has such ends but not their finish.
@@ -120,6 +121,7 @@ test('a wire is detached from a pin where it is, and a pin dragged onto its loos
   await open(page)
   await openTable(page, 'Cut list')
   await page.locator('.bottom tbody tr', { hasText: 'W1' }).click()
+  await openGroup(page, 'Ends and terminals')
   await inspector(page).getByRole('button', { name: 'Detach from J2.1' }).click()
   await expect(inspector(page).getByRole('heading', { name: 'Loose end LE1' })).toBeVisible()
   await expect(page.locator('g.pin-dot[data-pin="J2.1"]')).toHaveClass(/\bfree\b/)

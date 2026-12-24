@@ -4,14 +4,16 @@ import { type Doc, type Label, LABEL_KINDS } from '../model/types'
 import { sets } from '../needs'
 import type { Run } from '../session/run'
 import { num } from './common'
+import { Group, asked } from './Group'
 
 /** The labels on a segment, or on the two ends of a wire: their text, place and kind. */
 export function Labels({ doc, run, report, spots }: { doc: Doc; run: Run; report: Report | null; spots: { where: string; add: string }[] }) {
   const mine = (doc.labels ?? []).filter(l => spots.some(s => s.where === l.where))
   const mark = (l: Label, field: string) => sets('label', l.id, field)
+  const words = mine.map(l => `“${report?.labels.find(r => r.label === l.id)?.text ?? l.text}”`)
   return (
-    <>
-      <h4>Labels</h4>
+    <Group title="Labels" said={words.join(', ')} lacks={mine.some(l => asked(report, 'label', l.id, 'text', 'at_mm', 'kind', 'part'))}
+           help={<>Words in braces are filled in when the label is printed: {spots.length > 1 ? '{wire} {signal} {here} {there}' : '{segment} {from} {to}'} {'{part_number} {revision}'}. The distance is measured {spots.length > 1 ? 'from that end of the wire' : `from ${spots[0].where}'s first end`}.</>}>
       {mine.map(l => {
         const row = report?.labels.find(r => r.label === l.id)
         return (
@@ -30,7 +32,6 @@ export function Labels({ doc, run, report, spots }: { doc: Doc; run: Run; report
         )
       })}
       <div className="row">{spots.map(s => <button key={s.where} onClick={() => run('label.add', { where: s.where })}>{s.add}</button>)}</div>
-      <p className="muted">Words in braces are filled in when the label is printed: {spots.length > 1 ? '{wire} {signal} {here} {there}' : '{segment} {from} {to}'} {'{part_number} {revision}'}. The distance is measured {spots.length > 1 ? 'from that end of the wire' : `from ${spots[0].where}'s first end`}.</p>
-    </>
+    </Group>
   )
 }

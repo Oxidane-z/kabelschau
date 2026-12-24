@@ -6,9 +6,11 @@ import type { Cable, Doc, Style, Wire } from '../model/types'
 import { join, sets } from '../needs'
 import type { Run } from '../session/run'
 import { CoaxShield } from '../ShieldEnds'
+import { shieldText } from '../shields'
 import { CablePart } from './Buying'
 import { type Shown, num } from './common'
-import { FigureFields } from './Figures'
+import { FigureFields, figuresText } from './Figures'
+import { Group, asked } from './Group'
 
 // A coaxial cable, shown with the wire that is its centre conductor; and the way to make a wire one.
 
@@ -44,12 +46,12 @@ export function MakeCoax({ doc, w, run }: Props) {
 
 const ANOTHER = '*'
 /** The type of a coax: one of those known here, the ones its connectors are made for first, or any other by its name. */
-function CoaxType({ doc, w, c, run }: Props & { c: Cable }) {
+export function CoaxType({ doc, w, c, run }: Props & { c: Cable }) {
   const [naming, setNaming] = useState(false)           // another type is to be typed, and is not yet
   const known = knownCoax(c.type), may = fitting(doc, w), other = !!c.type && !known, rest = COAX_TYPES.map(t => t.type).filter(t => !may.includes(t))
   const option = (t: string) => <option key={t} value={t}>{t}</option>
   return <>
-    <label className="field"><span>Type</span>
+    <label className="field"><span>Coax type</span>
       <select data-sets={sets('cable', c.id, 'type')} value={naming || other ? ANOTHER : known?.type ?? ''} onChange={e => {
         const v = e.target.value
         setNaming(v === ANOTHER)
@@ -64,32 +66,37 @@ function CoaxType({ doc, w, c, run }: Props & { c: Cable }) {
   </>
 }
 
-/** What is known of the figures of a coax: which data sheet they are from, or that they are to be given. */
+/** Which data sheet the figures of a coax are from, where its type brought them. */
 function figuresFrom(c: Cable): ReactNode {
   const row = knownCoax(c.type), brought = FROM_TABLE.some(k => row?.[k] != null && c[k] === row[k])
-  if (!c.type) return c.part ? 'With the part number it can be ordered. Its figures are in its data sheet.' : 'Choose a type, which brings its figures with it where they are known here, or give a part number: without either nothing says what to buy.'
-  if (!row) return `${c.type} is not known here: give its impedance and its figures from its data sheet.`
-  if (!brought) return 'Its figures were given here.'
+  if (!row || !brought) return null
   const at = /^(.*): (https?:\S+)$/.exec(row.source ?? ''), sheet = at?.[1] ?? row.source, url = at?.[2]
-  return <>Figures of {row.type}{sheet ? <> from {url ? <a href={url} target="_blank" rel="noopener noreferrer" title={`The data sheet, at ${new URL(url).host}`}>{sheet}</a> : sheet}</> : ', as they are known here'}. Give others where the data sheet of yours says so.</>
+  return <>Figures of {row.type}{sheet ? <> from {url ? <a href={url} target="_blank" rel="noopener noreferrer" title={`The data sheet, at ${new URL(url).host}`}>{sheet}</a> : sheet}</> : ', as they are known here'}.</>
 }
+/** How its figures come to be given. */
+const figuresHow = (c: Cable): string => !c.type ? 'Choose a type, which brings its figures with it where they are known here, or give a part number: without either nothing says what to buy.'
+  : !knownCoax(c.type) ? `${c.type} is not known here: give its impedance and its figures from its data sheet.`
+  : 'The type brings its figures with it. Give others where the data sheet of yours says so.'
 
-/** Everything there is to say of a coax, in place of what a wire has. */
+/** What there is to say of a coax beside its type, in place of what a wire has. */
 export function Coax({ doc, w, report, run, setSel }: Omit<Shown, 'sel'> & { w: Wire }) {
-  const c = coaxOf(doc, w)!
+  const c = coaxOf(doc, w)!, lacks = (...fields: string[]) => asked(report, 'cable', c.id, ...fields), from = figuresFrom(c)
   return <>
-    <h4>Coaxial cable {c.id}</h4>
-    <CoaxType key={`type ${c.id}`} doc={doc} w={w} c={c} run={run} />
+   <Group title={`Coax ${c.id}`} said={[c.impedance_ohm != null && `${c.impedance_ohm} Ω`, figuresText(c, ['od_mm', 'min_bend_mm']), c.maker, c.part].filter(Boolean).join(' · ')}
+          lacks={lacks('part', 'impedance_ohm', 'od_mm', 'min_bend_mm')} help={<>{figuresHow(c)} Of the impedance nothing is calculated: it is held against that of the connectors.</>}>
     <Field label="Impedance (Ω)" sets={sets('cable', c.id, 'impedance_ohm')} type="number" value={c.impedance_ohm} placeholder="not given" onCommit={v => run('cable.set', { id: c.id, impedance_ohm: num(v) ?? null })} />
     <FigureFields kind="cable" id={c.id} it={c} keys={['od_mm', 'min_bend_mm']} set={p => run('cable.figures', { id: c.id, ...p })} />
     <CablePart doc={doc} id={c.id} run={run} />
-    <p className="muted">{figuresFrom(c)}</p>
-    <h4>Shield</h4>
-    <CoaxShield key={`shield ${c.id}`} doc={doc} cable={c.id} report={report} run={run} setSel={setSel} />
-    <h4>For calculations</h4>
-    <FigureFields kind="cable" id={c.id} name={`Resistance and mass of cable ${c.id}`} it={c} keys={['ohm_per_m', 'g_per_m']} set={p => run('cable.figures', { id: c.id, ...p })} />
-    <p className="muted">Ω per m is of the centre conductor. Of the impedance nothing is calculated: it is held against that of the connectors.</p>
+    {from && <p className="muted">{from}</p>}
     <Asked key={`loose ${w.id}`} label="Make it a loose wire" primary="Make it loose" name={`Make ${w.id} a loose wire`} lost={looseLoses(doc, w.id)} go={seen => run('wire.uncoax', { id: w.id, ...seen })} />
+   </Group>
+   <Group title="Shield" said={shieldText(doc, c.id)} lacks={lacks('shield', 'shield_ends') || !!report?.issues.some(i => i.where === `${c.id}.s` || (i.where === c.id && /^(bad|coax)-shield$/.test(i.code)))}
+          help="On the shell of a connector made for coaxial cable it is joined by itself. At any other end, say where it goes: on a pin or a splice, or insulated.">
+    <CoaxShield key={`shield ${c.id}`} doc={doc} cable={c.id} report={report} run={run} setSel={setSel} />
+   </Group>
+   <Group title="Figures" said={figuresText(c, ['ohm_per_m', 'g_per_m'])} lacks={lacks('ohm_per_m', 'g_per_m')} help="From the data sheet, for the calculations. Ω per m is of the centre conductor.">
+    <FigureFields kind="cable" id={c.id} name={`Resistance and mass of cable ${c.id}`} it={c} keys={['ohm_per_m', 'g_per_m']} set={p => run('cable.figures', { id: c.id, ...p })} />
+   </Group>
   </>
 }
 

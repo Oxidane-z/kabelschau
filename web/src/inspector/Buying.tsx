@@ -5,6 +5,7 @@ import type { Doc, Segment, Wire } from '../model/types'
 import { sets } from '../needs'
 import type { Run } from '../session/run'
 import { num } from './common'
+import { Group, asked } from './Group'
 
 // What a wire, a cable, a covering or a finished cable is ordered as.
 
@@ -20,14 +21,15 @@ function PartFields({ kind, id, maker, part, run }: { kind: 'wire' | 'cable' | '
 
 /** What a wire is ordered as, where it is cut from a reel. A number given to one that is not is shown, to be read and taken away. */
 export function WirePart({ w, report, run }: Omit<Props, 'doc'> & { w: Wire }) {
-  const kind = wireClass(report, w.id)
-  return <>
-    <h4>Buying</h4>
-    {(kind == null || kind === 'loose' || w.maker || w.part) && <PartFields kind="wire" id={w.id} maker={w.maker} part={w.part} run={run} />}
-    <p className="muted">{kind === 'inside' ? 'It comes inside a finished cable: nothing of it is bought or cut on its own.'
-      : kind === 'core' ? `It comes with cable ${w.cable}, whose part number is below.`
-      : 'What the wire is ordered as. The Parts list adds up the length of each part number, and gives one to several wires at once.'}</p>
-  </>
+  const kind = wireClass(report, w.id), own = [w.maker, w.part].filter(Boolean).join(' ')
+  return (
+    <Group title="Buying" said={own || (kind === 'inside' ? 'in a finished cable' : kind === 'core' ? `with cable ${w.cable}` : '')} lacks={asked(report, 'wire', w.id, 'part')}
+           help="What the wire is ordered as. The Parts list adds up the length of each part number, and gives one to several wires at once.">
+      {(kind == null || kind === 'loose' || own) && <PartFields kind="wire" id={w.id} maker={w.maker} part={w.part} run={run} />}
+      {kind === 'inside' ? <p className="muted">It comes inside a finished cable: nothing of it is bought or cut on its own.</p>
+        : kind === 'core' && <p className="muted">It comes with cable {w.cable}, whose part number is under Cable.</p>}
+    </Group>
+  )
 }
 
 export const CablePart = ({ id, doc, run }: Omit<Props, 'report'> & { id: string }) => {
@@ -35,9 +37,10 @@ export const CablePart = ({ id, doc, run }: Omit<Props, 'report'> & { id: string
   return c ? <PartFields kind="cable" id={id} maker={c.maker} part={c.part} run={run} /> : null
 }
 
-export const CoveringPart = ({ s, run }: { s: Segment; run: Run }) =>
+export const CoveringPart = ({ s, report, run }: { s: Segment; report: Report | null; run: Run }) =>
   s.covering || s.covering_maker || s.covering_part
-    ? <PartFields kind="covering" id={s.id} maker={s.covering_maker} part={s.covering_part} run={run} /> : null
+    ? <Group title="Buying the covering" said={[s.covering_maker, s.covering_part].filter(Boolean).join(' ')} lacks={asked(report, 'segment', s.id, 'covering_part')}>
+        <PartFields kind="covering" id={s.id} maker={s.covering_maker} part={s.covering_part} run={run} /></Group> : null
 
 /** The finished cable a connector is on, or bare leads at a node are of: what it is ordered as. A
  *  connector on none can be said to come on one, with a place its wires go to. */

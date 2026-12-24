@@ -1,4 +1,5 @@
 import { type Page, expect, test } from '@playwright/test'
+import { openGroup } from './inspector'
 
 // The harness calculations: figures entered on wires and a segment, a load picked by its pins, and what
 // the engine in its worker makes of them. A supply and a return of 1 m at 0.02 ohm/m and 10 g/m, 2 A.
@@ -28,7 +29,10 @@ const enter = async (page: Page, group: string, label: string, value: string) =>
   await field.press('Enter')
 }
 const result = (page: Page, of: string, name: string) => page.getByLabel(`Results of ${of}`).locator('div').filter({ hasText: name }).locator('dd')
-const pickWire = (page: Page, id: string) => page.getByRole('table', { name: 'Wire mass' }).getByRole('row', { name: new RegExp(`^wire ${id} `) }).click()
+const pickWire = async (page: Page, id: string) => {
+  await page.getByRole('table', { name: 'Wire mass' }).getByRole('row', { name: new RegExp(`^wire ${id} `) }).click()
+  await openGroup(page, 'Figures')
+}
 
 test.describe.configure({ timeout: 180_000 })
 
@@ -90,6 +94,7 @@ test('a bend of 20 mm on a wire that takes 25 mm is an error, and 25 mm passes',
   const runs = page.getByRole('table', { name: 'Bundles' })
   await expect(runs).toContainText('25 mm (given: wire W1)', ENGINE)
   await runs.getByRole('row', { name: /^S1 / }).click()
+  await openGroup(page, 'Bend radius')
   const radius = page.getByLabel('Bend radius (mm)')
   await radius.fill('20')
   await radius.press('Enter')

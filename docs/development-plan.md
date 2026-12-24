@@ -11,15 +11,16 @@ which it was to wait for, are merged (2026-12-24). **It now also waits for a sim
 same day after the published build was tried, from two boards to a harness and on MOVE-IIIa. There is no 0.4 of its own: what was
 planned for it comes in 0.3.0, in 0.3.x, or later. The order of the work:
 
-1. [A simpler interface](#a-simpler-interface), the wire and the segment first, shown to the user before the rest follows.
-2. [A table of wires that can be edited, and a stock of wires](#wires-in-a-table-and-from-a-stock).
+1. [A simpler interface](#a-simpler-interface): done, pull requests 33 and 34.
+2. [A table of wires that can be edited, and wire types](#wires-in-a-table-and-from-a-stock).
 3. [More connectors](#more-connectors), D-Sub first. Its parts can run beside 1 and 2.
-4. [Harnesses from a list](harnesses-from-a-list.md), parts 1 and 2, which are written (pull requests 29 and 31).
+4. [Harnesses from a list](harnesses-from-a-list.md), parts 1 and 2: done, pull requests 29 and 31.
 5. [Before tagging](#before-tagging). Paper and Excel are checked after the interface has settled, not before.
 
 ### A simpler interface
 
-Everything that can be done is on the screen at once, with its explanation. Measured in the build of 3515458, at 1440 x 900:
+**Done.** What was decided, and why. Everything that could be done was on the screen at once, with its explanation. Measured in the build of 3515458,
+before the work, at 1440 x 900:
 
 | Place | Controls | Words | Height, of 800 px seen |
 |---|---|---|---|
@@ -27,7 +28,7 @@ Everything that can be done is on the screen at once, with its explanation. Meas
 | Inspector, a segment with 4 wires | 71 | 209, of them 93 explanation | 1498 px |
 | Inspector, a connector with 6 pins | 31 | 180, of them 53 explanation | 1053 px |
 
-There are 113 grey paragraphs in the source. The 241 wires of MOVE-IIIa use six fields besides their id: the two ends, signal, cable, colour and gauge.
+There were 113 grey paragraphs in the source. The 241 wires of MOVE-IIIa use six fields besides their id: the two ends, signal, cable, colour and gauge.
 
 1. **The wire** shows its two ends, signal, colour, wire type or gauge, and its cut length. Terminals, labels, routing, buying, figures,
    pair, cable and twist are closed groups below. A closed group says in a word or two what is set in it (`Twist: T1`), and opens by
@@ -59,13 +60,9 @@ panels are shown to the user before the rest is done.
   cells at once, copy and paste of several rows from and to one, a new wire in the last row. A paste is checked whole first; what cannot be read
   is named and nothing of it is taken. One paste is one undo. Lengths that are worked out stay read only. All of it by commands (`wires.set`, `wire.add`
   and one for a table).
-- **A stock of wires:** a wire type has a name, gauge, insulation diameter, maker and part number, and where given resistance, mass, least bend radius,
-  voltage and colours with their own part numbers. It is chosen once for one wire or many and fills all of it. Today each is typed for itself, and 11 of the 18 rows of the
-  demo's bill of materials lack something to order by. Cables of several cores are types too, with their cores, colours, twist and shield, so that one is
-  laid between two connectors in one step.
-- The types used are kept in the design, own ones also in the browser, as connector models are. A value typed at the wire goes before its type's. On paper first: whether an
-  older reader that drops the reference would lose something, as then the values have to be written to the wire as well.
-- A small list comes with the editor only with figures from data sheets, each with its source, as `coax.json` has them. None is guessed.
+- **Wire types:** [a page of design](wire-types.md), agreed by the owner on 2026-12-24 with one condition: every further value to fill in by hand makes the tool harder to use.
+  So one field, `Wire`, takes the place of gauge and insulation diameter, reads `1061 28`, and brings the diameter that decides the terminal. No part number is
+  asked for. What is used is remembered by itself.
 
 ### More connectors
 

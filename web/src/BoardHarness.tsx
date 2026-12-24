@@ -1,13 +1,13 @@
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
-import { type Doc, type Style, fitting, normalize, wireCss } from './doc'
+import { type Style, fitting, wireCss } from './doc'
 import { type Board, type BoardPinState, type BoardPlan, issueText } from './model/answers'
-import type { BoardHarnessMade, EngineIssue } from './model/operations.generated'
-import { coaxWords, declaredPairs, settled } from './boardWires'
+import { coaxWords, declaredPairs } from './boardWires'
 import { baseName } from './boards'
 import { isRf } from './model/coax'
-import { COLOURS, type Look, NO_LOOK, type Proposal, type WireLook, type Wires, fromProposal, gaugesFor, harnessEnds, insulationFor, latestOnly, looksOf, mergeProposal, pairsOf,
+import { COLOURS, type Look, NO_LOOK, type Proposal, type WireLook, type Wires, fromProposal, gaugesFor, harnessEnds, insulationFor, latestOnly, looksOf, mergeProposal,
   stillMissing, unclearText, withOwn, withRules } from './requests'
 import { Dialog } from './session/Dialog'
+import { type Asking, useAsk } from './session/useAsk'
 import './boardDialogs.css'
 
 // A harness between two boards read from KiCad or Altium (src/kabelschau/kicad.py, altium.py). The engine reads the boards,
@@ -18,7 +18,7 @@ import './boardDialogs.css'
 //
 // Replies count only while the dialog is open, and only for the latest request: a proposal for
 // connectors chosen before is dropped, and one that comes after the person chose some wires fills only
-// the pins left. A harness the engine makes after Cancel is not opened.
+// the pins left. The command for it (board.harness) makes the harness and opens it, unless the dialog was closed meanwhile.
 
 type Task = <T>(op: 'kicad', data: unknown) => Promise<T>
 interface End { board: number; part: number; housing: string; all: boolean }
@@ -118,6 +118,12 @@ export function WireCells({ on, look, sizes, set }: { on: string; look: WireLook
 /** What a wire's colour is taken from where nothing else says it. */
 export const BY_NAME = 'Black for the first ground and red for the first supply, going by the name of the net, and the others in turn.'
 
+/** The wires as the commands take them, each with the gauge and the colour given for it. */
+export const wiresFor = (pairs: string[][], looks: Record<string, WireLook>) => pairs.map(([from, to]) => {
+  const { color, gauge } = looks[from] ?? {}
+  return { from, to, ...(color && { color }), ...(gauge && { awg: Number(gauge) }) }
+})
+
 /** The gauges chosen that no terminal of the housings takes: the engine refuses them. */
 export const unfitGauges = (looks: Record<string, WireLook>, sizes: number[]) =>
   [...new Set(Object.values(looks).map(l => l.gauge))].filter(g => g && !sizes.includes(Number(g)))
@@ -140,13 +146,12 @@ function doubt(a: BoardPinState, b: BoardPinState | undefined): string {
   return ''
 }
 
-export function BoardHarness({ boards, library, task, resolve, create, close }: {
+export function BoardHarness({ boards, library, task, created, ...asking }: Asking & {
   boards: Board[]; /** models to look for a mating housing in, without pictures */ library: Style[]; task: Task
-  /** a model in full, with its picture, to put in the design */ resolve: (id: string) => Promise<Style | undefined>
-  create: (doc: Doc, issues: EngineIssue[]) => void; close: () => void
+  /** the harness is made, and open */ created: () => void
 }) {
+  const { close } = asking, { ask, busy, error, setError } = useAsk(asking)
   const [plan, setPlan] = useState<BoardPlan | null>(null)
-  const [error, setError] = useState('')
   const [ends, setEnds] = useState<End[]>([])
   const [oneBoard, setOneBoard] = useState(true)
   const [proposal, setProposal] = useState<Proposal | null>(null)
@@ -156,11 +161,9 @@ export function BoardHarness({ boards, library, task, resolve, create, close }: 
   const [look, setLook] = useState(NO_LOOK)
   const [twist, setTwist] = useState(true)
   const [name, setName] = useState('')
-  const [busy, setBusy] = useState(false)
   const [proposals] = useState(latestOnly)
-  const [makes] = useState(latestOnly)
   const whole = useRef(false)          // the person set every wire at once (Pin to pin, None): a late proposal adds nothing
-  useEffect(() => () => { proposals.stop(); makes.stop() }, [])
+  useEffect(() => () => proposals.stop(), [])
 
   useEffect(() => {
     let live = true
@@ -227,22 +230,16 @@ export function BoardHarness({ boards, library, task, resolve, create, close }: 
   const unfit = coax ? [] : unfitGauges(looks, offered.sizes)
   const otherModels = useMemo(() => (plan ? ends.map(e => library.filter(s => Number(s.pincount) === plan.parts[e.board][e.part]?.count)) : []), [plan, ends, library])
 
-  const make = async () => {
+  const make = () => {
     if (!plan || !request) return
-    const current = makes.start()
-    setBusy(true); setError('')
-    try {
-      const styles = (await Promise.all(ends.map(e => (e.housing ? resolve(e.housing) : undefined)))).filter(Boolean)
-      const spec = { name: name.trim() || undefined, length_mm: Number(length) > 0 ? Number(length) : undefined, pairs: coax ? pairs : pairsOf(pairs, looks, look.od),
-                     boards: request.boards, ends: request.ends }
-      const made = await task<BoardHarnessMade>('kicad', { action: 'harness', spec, styles })
-      if (!current()) return                                    // cancelled since
-      if (!made.document) setError(made.issues.filter(i => i.level === 'error').map(issueText).join(' ') || 'The harness could not be made.')
-      else {
-        const doc = normalize(made.document)
-        create(settled(doc, doc.wires.map(w => w.id), twist ? halves : []), made.issues)
-      }
-    } catch (e) { if (current()) setError(String(e)) } finally { if (current()) setBusy(false) }
+    void ask('board.harness', {
+      boards: boards.map(board => ({ board })), ends: ends.map(e => ({ board: e.board, ref: plan.boards[e.board].parts[e.part].ref, housing: e.housing })), one_board: oneBoard,
+      wires: wiresFor(pairs, coax ? {} : looks), ...(look.od && !coax && { od_mm: Number(look.od) }), ...(!twist && { twist_pairs: false }),
+      ...(Number(length) > 0 && { length_mm: Number(length) }), ...(name.trim() && { name: name.trim() }),
+    }, ({ value, notes = [] }) => {
+      created()
+      return `Created ${value!.name}.${notes.length ? ` To check: ${notes.slice(0, 2).join(' ')}${notes.length > 2 ? ` And ${notes.length - 2} more.` : ''}` : ''}`
+    })
   }
 
   const endPanel = (e: End, i: number) => {
@@ -332,6 +329,6 @@ export function BoardHarness({ boards, library, task, resolve, create, close }: 
       </div>
       <footer><div>{error && <p role="alert">{error}</p>}<Before missing={missing} unfit={unfit} />
           <span className="muted">{pairs.length} wire{pairs.length === 1 ? '' : 's'}. The harness opens as a new design, with the boards it plugs into kept in it as read.</span></div>
-        <button className="primary" aria-describedby="bh-before" disabled={busy || !pairs.length || unfit.length > 0} onClick={() => void make()}>Create harness</button></footer>
+        <button className="primary" aria-describedby="bh-before" disabled={busy || !pairs.length || unfit.length > 0} onClick={make}>Create harness</button></footer>
   </Dialog>
 }

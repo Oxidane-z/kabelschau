@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { type Doc, type Style, center, wireCss } from './doc'
-import { BY_NAME, Before, NotProposed, RulesSwitch, TwistSwitch, WireCells, WireFields, netText, pinoutColour, unfitGauges } from './BoardHarness'
+import { BY_NAME, Before, NotProposed, RulesSwitch, TwistSwitch, WireCells, WireFields, netText, pinoutColour, unfitGauges, wiresFor } from './BoardHarness'
 import type { Board, BoardPinState, BoardPlan } from './model/answers'
 import { NO_LOOK, type Proposal, type Wires, gaugesFor, insulationFor, latestOnly, looksOf, stillMissing, withOwn, withRules } from './requests'
 import { coaxWords, declaredPairs } from './boardWires'
@@ -122,7 +122,7 @@ export function AddBoard({ boards, doc, library, task, added, ...asking }: Askin
     void ask('board.add', {
       boards: [{ board: b }], to, at: at || to, ...(Number(length) > 0 && { length_mm: Number(length) }), ...(look.od && !coax && { od_mm: Number(look.od) }), ...(!twist && { twist_pairs: false }),
       end: { board: 0, ref: part.ref, housing, device: existing ? existing.id : newId, ...(!existing && name.trim() && { name: name.trim() }) },
-      wires: pairs.map(([pin, onBoard]) => ({ from: pin, to: onBoard, ...(!coax && looks[pin].color && { color: looks[pin].color }), ...(!coax && looks[pin].gauge && { awg: Number(looks[pin].gauge) }) })),
+      wires: wiresFor(pairs, coax ? {} : looks),
     }, ({ value, notes }) => {
       added()
       return `Added ${value!.connector} on ${value!.device}, ${count(value!.wires.length, 'wire')}.${notes ? ` To check: ${notes.slice(0, 2).join(' ')}` : ''}`

@@ -178,6 +178,7 @@ puts the file where it belongs. What is in a file is data. Nothing in it is run 
 | [`style.catalogue-figures`](#stylecatalogue-figures) | Take the catalogue's figures | edit |
 | [`style.place`](#styleplace) | Take a model and add a connector | edit |
 | [`system.place`](#systemplace) | Place boxes in the System view | edit |
+| [`twist.set`](#twistset) | Change a twist | edit |
 | [`view.reveal`](#viewreveal) | Go to | view |
 | [`view.get`](#viewget) | What is on the screen | view |
 | [`view.fit`](#viewfit) | Show everything | view |
@@ -201,6 +202,8 @@ puts the file where it belongs. What is in a file is data. Nothing in it is run 
 | [`wire.share-figures`](#wireshare-figures) | Give the other wires of this size its figures | edit |
 | [`wires.set`](#wiresset) | Change several wires | edit |
 | [`wires.find`](#wiresfind) | Find wires | engine |
+| [`wires.twist`](#wirestwist) | Twist together | edit |
+| [`wires.untwist`](#wiresuntwist) | Untwist | edit |
 
 The kinds:
 
@@ -612,7 +615,7 @@ Makes the whole manufacturing package as one ZIP file: the formboard, the drawin
 
 Find: kind `read`.
 
-Finds what has a name in the open design by a text: an id, a label, a signal, a pin, a model or a part number. It finds connectors, wires, cables, signals, parts, runs ("segment"), splices, boards, branch nodes, loose ends ("loose"), printed labels and finished cables. Upper and lower case are the same. What is called exactly the text comes first, then what has exactly that written on it, then ids that start with it, then what has it in it: as a word, at the start of a word, anywhere. Each answer has the kind, the id and mostly the item itself; the ids are what the other commands take. The nets are not in the design: the engine works them out, and report.get answers them.
+Finds what has a name in the open design by a text: an id, a label, a signal, a pin, a model or a part number. It finds connectors, wires, cables, signals, parts, runs ("segment"), splices, boards, branch nodes, loose ends ("loose"), printed labels and finished cables. Wires twisted together are found by the name of their group, as T1, too. Upper and lower case are the same. What is called exactly the text comes first, then what has exactly that written on it, then ids that start with it, then what has it in it: as a word, at the start of a word, anywhere. Each answer has the kind, the id and mostly the item itself; the ids are what the other commands take. The nets are not in the design: the engine works them out, and report.get answers them.
 
 - `text` (text, needed): what to look for
 - `kinds` (list of `"connector"`, `"wire"`, `"cable"`, `"signal"`, `"part"`, `"segment"`, `"splice"`, `"board"`, `"node"`, `"loose"`, `"label"`, `"finished-cable"`): only these kinds; all if not given
@@ -1409,6 +1412,18 @@ Says where the System view draws boards and connectors. It changes that drawing 
 - `boards` (object; each value: object): boards, each by its id in the design (devices): {"x": 340, "y": 40} is the top left corner of its box, x to the right and y down
 - `connectors` (object; each value: object): connectors that mate with no board, each by its id: {"x": 340, "y": 40} is the top left corner of its box, x to the right and y down
 
+## Twist
+
+### twist.set
+
+Change a twist: kind `edit`.
+
+Says more of a group of wires twisted together, and leaves the rest. Which wires are in it is changed by wires.twist and wires.untwist.
+
+- `id` (text, needed): the group, as T1
+- `pitch_mm` (number or null, more than 0): the length of one full turn in mm, as made or as a drawing asks for it; null where it is not given
+- `pair` (true or false): whether its two wires are a differential pair, which only two wires can be
+
 ## View
 
 ### view.reveal
@@ -1419,7 +1434,7 @@ Goes to something in the harness: selects it, opens the inspector on it, and bri
 
 - `target` (text or null or object, needed): what to go to: an id as the problems name it; an item as {kind, id}; the way of some wires as {wires}; null to select nothing
   - either:
-    - `kind` (`"connector"`, `"node"`, `"segment"`, `"wire"`, `"splice"`, `"loose"`, `"pin"`, `"loose_end"`, `"cable"`, `"finished_cable"`, `"mate"`, `"label"`, needed): what it is, as needs of a problem names it too
+    - `kind` (`"connector"`, `"node"`, `"segment"`, `"wire"`, `"splice"`, `"loose"`, `"pin"`, `"loose_end"`, `"cable"`, `"twist"`, `"finished_cable"`, `"mate"`, `"label"`, needed): what it is, as needs of a problem names it too
     - `id` (text, needed): as J1; a pin as J1.3; a mate as J1-J2
   - either:
     - `wires` (list of text, needed): the wires to light
@@ -1582,7 +1597,7 @@ Takes one end of a wire off its pin or splice and leaves it loose where it was, 
 
 Pair two wires: kind `edit`.
 
-Makes two wires a differential pair: a cable of their own, whose id is value.cable. A pair either was in is no longer one. They have to run between the same two places.
+Makes two wires a differential pair: twisted together, as a group of the two whose id is value.twist (twist.set changes it). Loose wires stay loose wire in the parts list, and two cores stay in their cable, which may so hold several pairs. A core and a loose wire, or cores of two cables, leave their cables for it, with accept_loss. A pair either was in is no longer one. They have to run between the same two places. value.cable is there in its place for two that are a pair already as a whole cable marked so.
 
 - `id` (text, needed): one wire, as W1
 - `with` (text, needed): the wire that carries the other half of the signal, as W2
@@ -1592,7 +1607,7 @@ Makes two wires a differential pair: a cable of their own, whose id is value.cab
 
 Take a wire out of its pair: kind `edit`.
 
-Makes the two wires of a pair single wires again.
+Makes the two wires of a pair single wires again: they are not twisted together any more, and cores stay in their cable. Where a whole cable is marked as the pair, that cable goes. To leave them twisted and say only that they are no differential pair, call twist.set with pair: false.
 
 - `id` (text, needed): either wire of the pair, as W1
 - `accept_loss` (true or false): true to go ahead although something is lost or in doubt. Without it such a call is refused with would-lose, and says what
@@ -1637,6 +1652,7 @@ Changes the same thing of several wires, in one step, and leaves the rest of eac
 - `where` (object): which wires: those that all of these are true of
   - `all` (`true`): true for every wire of the design
   - `cable` (text): the wires in this cable, as C1
+  - `twist` (text): the wires twisted together in this group, as T1
   - `connector` (text): those with an end on this connector, as J1
   - `pin` (text): those on this pin, as J1.3
   - `segment` (text): those that run through this segment, as S1
@@ -1661,9 +1677,28 @@ Lists the wires that something is true of, by their ids in value.wires, for wire
 - `where` (object, needed): which wires: those that all of these are true of
   - `all` (`true`): true for every wire of the design
   - `cable` (text): the wires in this cable, as C1
+  - `twist` (text): the wires twisted together in this group, as T1
   - `connector` (text): those with an end on this connector, as J1
   - `pin` (text): those on this pin, as J1.3
   - `segment` (text): those that run through this segment, as S1
   - `signal` (text): those with exactly this signal
   - `net` (text): those on this net, which is all that is electrically joined: its name, as GND, or a pin on it, as J1.3. Only wires.find works that out: ask it, and give the ids to the other
   - `has_none` (list of `"size"`, `"awg"`, `"mm2"`, `"od_mm"`, `"color"`, `"signal"`, `"cable"`, `"via"`, `"extra_mm"`, `"part"`): those where none of these is given; size is awg and mm2 together
+
+### wires.twist
+
+Twist together: kind `edit`.
+
+Twists two or more wires together, as a group with a name of its own (T1): loose wires, or cores of one cable, which may so hold several pairs. Loose wires stay loose wire in the parts list. If some of them are in one group already and the others in none, the others join that group. In any other case, and with pair: true, they are a new group of just these, and leave the ones they were in; a group with one wire left is gone, and the notes say so. value.twist is the group, value.wires all that are in it now.
+
+- `ids` (list of text, needed): the wires, as W1
+- `pitch_mm` (number or null, more than 0): the length of one full turn in mm, as made or as a drawing asks for it
+- `pair` (true or false): whether its two wires are a differential pair, which only two wires can be
+
+### wires.untwist
+
+Untwist: kind `edit`.
+
+Takes wires out of the groups they are twisted in. A group with one wire left is gone, with what was said of it. value.wires are those that were twisted with something, value.gone the groups that are no more.
+
+- `ids` (list of text, needed): the wires, as W1; all of a group to undo it

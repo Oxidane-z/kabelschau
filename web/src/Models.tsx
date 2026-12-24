@@ -14,9 +14,10 @@ const BUILTIN_BY_ID = new Map(BUILTIN.map(b => [b.id, b]))
 /** Every connector model to choose from, with a search over all of them: those used last, those in the design, in your
  *  library and built in. The built-in ones are filed by family, closed until asked for or until a search finds something
  *  in them. `children` and those used last come first, while nothing is searched for. */
-export function Models({ doc, mine, last = NONE, label, mode, hint, onActivate, onDragStart, children }: {
+export function Models({ doc, mine, last = NONE, label, mode, hint, onActivate, onDragStart, onNew, children }: {
   doc: Doc; mine: Style[]; /** used last, by id: one that is not there any more is left out */ last?: string[]; label: string; mode: FinderMode; hint: string
-  onActivate: (p: ModelPart) => void; onDragStart?: (e: DragEvent<HTMLElement>, p: ModelPart) => void; children?: ReactNode
+  onActivate: (p: ModelPart) => void; onDragStart?: (e: DragEvent<HTMLElement>, p: ModelPart) => void
+  /** offered where a search finds nothing: to make one of that name */ onNew?: (name: string) => void; children?: ReactNode
 }) {
   const [query, setQuery] = useState<FinderQuery>(EMPTY_QUERY)
 
@@ -86,7 +87,7 @@ export function Models({ doc, mine, last = NONE, label, mode, hint, onActivate, 
       <FinderSection title="Catalogue" count={found} hidden={found === 0}>
         <FamilyBrowser items={shelves.builtin} query={query} mode={mode} hint={hint} onActivate={it => onActivate(partFor(it))} onDragStart={drag} />
       </FinderSection>
-      {active && count === 0 && <FinderEmpty query={query} onReset={() => setQuery(EMPTY_QUERY)} />}
+      {active && count === 0 && <FinderEmpty query={query} onReset={() => setQuery(EMPTY_QUERY)} onNew={onNew} />}
     </div>
   </>
 }

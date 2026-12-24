@@ -22,12 +22,12 @@ export const Bodies = memo(function Bodies({ doc, rooms, zoom, sel, multi, over 
       <g key={c.id} data-node={c.id} className={`conn${is('connector', c.id) || multi.includes(c.id) ? ' selected' : ''}${tgt(c.id)}`}>
         {name !== tag.name && <title>{`${c.id} ${tag.name}`}</title>}
         <rect x={x - 7} y={y - 7} width={w + 14} height={h + 14} rx={10} className="conn-halo" />
-        {imageBox(style)
+        {style?.image && imageBox(style)
           ? (() => {
               // the picture keeps its own shape and is turned about the middle of the body
               const q = turns(doc, c), iw = q % 2 ? h : w, ih = q % 2 ? w : h, cx = x + w / 2, cy = y + h / 2
-              return <image href={style!.image} x={cx - iw / 2} y={cy - ih / 2} width={iw} height={ih}
-                            transform={`rotate(${q * 90} ${cx} ${cy})`} className={style?.pitch_mm || isoFor(style) ? 'conn-img drawn' : 'conn-img'} />
+              return <image href={style.image} x={cx - iw / 2} y={cy - ih / 2} width={iw} height={ih}
+                            transform={`rotate(${q * 90} ${cx} ${cy})`} className={style.pitch_mm || isoFor(style) ? 'conn-img drawn' : 'conn-img'} />
             })()
           : <rect x={x} y={y} width={w} height={h} rx={6} className="conn-housing" />}
         {/* a name that is cut answers to the pointer, so that it shows the whole of it */}

@@ -2,6 +2,7 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 import { addFinished, removeFinished, setPart } from '../../src/bought'
 import { execute } from '../../src/commands'
+import { drawnFrom } from '../../src/model/face'
 import { pinKey } from '../../src/model/geometry'
 import { asFile, normalize } from '../../src/model/normalize'
 import type { Doc, Style } from '../../src/model/types'
@@ -92,6 +93,25 @@ describe('what was kept and not used', () => {
 
 const PNG = 'data:image/png;base64,AAAA'
 describe('a model', () => {
+  it('without a picture is drawn from its rows, once it is said how its pins are counted', async () => {
+    const r = await did(doc, 'style.add', { model: 'Own 2x4', pins: 8, rows: 2, counted: 'across', pitch_mm: 3 }), id = r.value.style, of = (d: Doc) => drawnFrom(model(d, id))
+    expect([of(r.doc), model(r.doc, id).rows, model(r.doc, id).pitch_mm]).toEqual([{ pins: 8, rows: 2, counted: 'across', start: 'left' }, 2, 3])
+    // what is not given stays as it is
+    expect(of((await did(r.doc, 'style.set', { id, pins: 12 })).doc)).toEqual({ pins: 12, rows: 2, counted: 'across', start: 'left' })
+    expect(of((await did(r.doc, 'style.set', { id, pin_1: 'right' })).doc)).toEqual({ pins: 8, rows: 2, counted: 'across', start: 'right' })
+    expect(of((await did(r.doc, 'style.set', { id, counted: 'along' })).doc)).toMatchObject({ counted: 'along' })
+    const row = model((await did(r.doc, 'style.set', { id, rows: 1 })).doc, id)
+    expect([row.rows, row.image_size, row.pin_at, row.pincount]).toEqual([undefined, undefined, undefined, 8])
+    const one = model((await did(r.doc, 'style.set', { id, pins: 1 })).doc, id)
+    expect([one.rows, one.pin_at]).toEqual([undefined, undefined])
+    const pictured = model((await did(r.doc, 'style.set', { id, picture: { data: PNG, width: 10, height: 10 } })).doc, id)
+    expect([pictured.image, pictured.pin_at]).toEqual([PNG, {}])
+    // the checks take it as any other model, and say nothing of its places
+    expect((await did(r.doc, 'connector.add', { style: id })).value).toEqual({ connector: 'J4' })
+  })
+  refuses('style.add', doc, [['rows without how their pins are counted', { pins: 8, rows: 2 }, 'bad-arguments', 'counted'], ['more rows than pins', { pins: 3, rows: 4, counted: 'along' }, 'bad-arguments', 'rows'],
+    ['more rows than it draws', { pins: 40, rows: 11, counted: 'along' }, 'bad-arguments', 'rows'], ['no pitch at all', { pitch_mm: 0 }, 'bad-arguments', 'pitch_mm']])
+  refuses('style.set', harness({ styles: [{ id: 'cs1', model: 'Pico', pincount: 4, image: PNG, image_size: [10, 10] }] }), [['rows of a model with a picture', { id: 'cs1', rows: 2, counted: 'along' }, 'has-picture', 'rows']])
   it('is added with what is given, or as a new one of four pins', async () => {
     const plain = await did(doc, 'style.add', {}), id = plain.value.style
     expect(model(plain.doc, id)).toMatchObject({ model: 'New connector', pincount: 4 })

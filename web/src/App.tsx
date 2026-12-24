@@ -103,6 +103,7 @@ export function App() {
       if (viewing) return `Revision ${viewing.info.revision} is released and cannot be changed. Make a new revision of it.`
       return connector ? dialogs.open({ ...on, kind: which, connector }) : 'Select a connector first: the one that gets another model.'
     }
+    if (which === 'new-connector') return viewing ? 'A released revision takes no connector.' : dialogs.open({ kind: which, name: on.name ?? '' })
     dialogs.open({ kind: which })
   }
   const at: At = { busy: !!busy, dialog: dialog.kind !== 'none', help: dialog.kind === 'help', system: view === 'system', trueLength: !!preview, menu: !!menu, lit: !!focus,
@@ -149,7 +150,7 @@ export function App() {
     setMenu({ x, y, items })
   }
   /** Put a part on the canvas: where it was dropped (`to`, its middle), or at the nearest free spot. */
-  const place = (part: Part, to?: Pos) => {
+  const place = (part: Part, to?: Pos): true | void => {
     if (preview) return say('Turn off True length to place parts.')
     const [x, y] = to ?? canvas.middle(), made = placePart(run, part, library.mine, to ? { at: { x, y } } : { near: { x, y } })
     if (!made) return say('That model could not be loaded.')
@@ -157,6 +158,7 @@ export function App() {
     if (part.kind !== 'node' && part.kind !== 'plain') library.used(part.id, doc.styles.some(s => s.id === part.id))
     panels.putAway()
     if (made.select?.kind === 'connector' && (!to || 'far' in made.value!)) canvas.fit()
+    return true
   }
 
   // another harness on the canvas: nothing of the last one stays selected, and it is brought into view
@@ -196,7 +198,7 @@ export function App() {
                                action={networks.action} onAction={networks.run}
                                onOpen={() => file.current?.click()} onRename={(id, name) => run('project.rename', { id, name })} onDuplicate={id => run('project.duplicate', { id })}
                                onRemove={id => void removeHarness(id)} onMove={(id, to) => run('project.move', { id, to })} onClose={() => panels.show('harnesses', false)} />}
-      {parts && <Parts doc={doc} mine={library.mine} last={library.last} onAdd={place} onManage={() => run('view.dialog', { dialog: 'library' })} onClose={() => panels.show('parts', false)} />}
+      {parts && <Parts doc={doc} mine={library.mine} last={library.last} onAdd={place} onManage={() => run('view.dialog', { dialog: 'library' })} onNew={name => run('view.dialog', { dialog: 'new-connector', ...(name && { name }) })} onClose={() => panels.show('parts', false)} />}
 
       <div className="stage" ref={stage}
            onDrop={e => {
@@ -238,7 +240,7 @@ export function App() {
       {view === 'harness' && <StatusBar run={run} zoom={canvas.view.k} trueLength={!!preview} canScale={canScale} blank={blank} sel={sel} multi={multi} wires={wires} />}
 
       {menu && <CanvasMenu menu={menu} close={() => setMenu(null)} />}
-      <OpenDialog state={dialogs} added={canvas.fit} {...{ busy, say, run, store, engine, library, fixes, opening, saving, releasing, viewing }} />
+      <OpenDialog state={dialogs} added={canvas.fit} putNew={style => place({ kind: 'made', id: style.id, style })} {...{ busy, say, run, store, engine, library, fixes, opening, saving, releasing, viewing }} />
     </div>
   )
 }

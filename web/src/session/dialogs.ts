@@ -23,6 +23,7 @@ export type Dialog =
   /** the connector the table is of, '' for several */ | { kind: 'pin-table'; connector: string }
   /** a list of the cables of a system */ | { kind: 'connections' }
   /** another model for this connector; `style` is the one to start with, null for a plain one */ | { kind: 'replace-connector'; connector: string; style?: string | null }
+  /** a model that is in no list, called so */ | { kind: 'new-connector'; name: string }
   | { kind: 'releases' }
   | { kind: 'package' }
   /** the paper to make it on */ | { kind: 'paper'; of: OnPaper }

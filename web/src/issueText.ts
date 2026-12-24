@@ -308,6 +308,7 @@ const REFUSED = {
   'no-networks': 'Not one of the networks of a system',
   'no-parent': 'Not made from a release',
   'no-picture': 'The connector model has no picture',
+  'has-picture': 'The connector model has a picture',
   'no-place': 'This has no place in the drawing',
   'no-project': 'There is one design, not a project',
   'no-releases': 'No releases are kept here',

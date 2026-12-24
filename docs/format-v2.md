@@ -1220,7 +1220,7 @@ for each cable, from one board connector to another. It needs no newer format nu
 ```yaml
 connections:
   source: {file: cables.csv}
-  boards: {Flight computer: Flight-computer}      # a board the list calls otherwise than its id in devices
+  boards: {fc: flight-computer}                   # a board the list calls otherwise than its id in devices
   insulation: {28 AWG: 0.95}                      # od_mm of every wire of a size, where a row gives none
   rows:
     - {id: K01, from: fc.J1, to: sensor-A.J1, kind: twisted, awg: 28, length_mm: 350}

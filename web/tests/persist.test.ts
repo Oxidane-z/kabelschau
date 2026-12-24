@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { type Doc, asFile, normalize } from '../src/doc'
 import { demoDoc } from '../src/demo'
+import { detectText } from '../src/fileFormat'
 import { draftOf, fromDraft, fromYaml, toYaml } from '../src/store'
 import { load } from '../src/yamlRead'
 
@@ -56,5 +57,13 @@ describe('a draft kept in the browser', () => {
     expect(fromDraft(before(demo, 2))).toEqual(demo)
     // and read once more, now kept as a file
     expect(reloaded(fromDraft(before(doc, 3)), 2)).toEqual(doc)
+  })
+
+  it('keeps the list of connections a later version writes, through a draft, an edit and a save', () => {
+    const written = readFileSync(new URL('../../tests/fixtures/formats/v3-connections.yaml', import.meta.url), 'utf8')
+    expect(detectText(written)).toMatchObject({ format: 'kabelschau-3', status: 'supported' })
+    const saved = toYaml(reloaded({ ...fromYaml(written), name: 'system, edited' }, 2))
+    expect((load(saved) as Record<string, unknown>).connections).toEqual((load(written) as Record<string, unknown>).connections)
+    expect(detectText(saved)).toMatchObject({ format: 'kabelschau-3', status: 'supported' })
   })
 })

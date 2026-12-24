@@ -167,6 +167,33 @@ describe('what cannot be written or read', () => {
     expect([a.k.trouble().failed, inBox(box, id).name]).toEqual([[], 'new'])
   })
 
+  it('a change without room leaves the draft before it whole, which is what the next start opens', () => {
+    const box = holding(design('X'), design('Y')), a = tab(box).settle(), before = [...box.all]
+    box.room = [...box.all.values()].join('').length + 5
+    a.do(p => renameDoc(p, 'a', 'A name that has no room')).settle().settle(true)
+    expect([[...box.all], a.k.trouble().failed, a.k.saved('a', a.p.hists.a.doc)]).toEqual([before, ['a'], false])
+    expect([tab(box).names(), tab(box).k.trouble().damaged]).toEqual([['X', 'Y'], []])
+    // one that is new is not in the index either, for which there is room: it would name what is not there
+    box.room += 60
+    a.do(p => addDoc(p, design('new'))).settle(true)
+    expect([JSON.parse(box.all.get(INDEX)!), tab(box).names()]).toEqual([{ order: ['a', 'b'], current: a.p.current }, ['A name that has no room', 'Y']])
+  })
+
+  it('changed in two tabs without room for both: theirs stays, what is here is said not to be kept, and is once the other tab makes room', () => {
+    const box = holding(design('X'), design('Y')), a = tab(box).settle(), b = tab(box).settle()
+    box.room = [...box.all.values()].join('').length + 20
+    a.do(cut(111)); b.do(cut(222)).settle()
+    a.settle(); a.settle(true)
+    const copy = a.p.current
+    expect([a.names(), a.length('X (conflicting copy)'), a.k.trouble().failed, inBox(box, 'a').topology.segments[0].length_mm]).toEqual([['X', 'X (conflicting copy)', 'Y'], 111, [copy], 222])
+    expect(box.all.has(entry(copy))).toBe(false)
+    b.do(p => removeDoc(p, 'b')).settle()
+    a.settle()                                                                  // as it does when it hears of the other
+    expect([a.k.trouble().failed, inBox(box, copy).topology.segments[0].length_mm, a.names()]).toEqual([[], 111, ['X', 'X (conflicting copy)']])
+    b.settle()
+    expect(b.names()).toEqual(a.names())
+  })
+
   it('several at once are all written, or none', () => {
     const box = holding(design('X')), a = tab(box).settle(), before = [...box.all]
     box.room = [...box.all.values()].join('').length + draftOf(design('1')).length + 5
@@ -188,6 +215,23 @@ describe('what cannot be written or read', () => {
       a.k.destroy(entry('b'))
       expect([box.all.has(entry('b')), a.settle().k.trouble().damaged]).toEqual([false, []])
     }
+  })
+
+  // an earlier editor is put up again, and meets what the newer one kept: read as its own, the harness would be saved with
+  // a lower format number, and cut and bought without what is new in it
+  it('kept by a newer editor in a format this one does not know, it is left as it is, and said', () => {
+    const later = JSON.stringify({ ...JSON.parse(draftOf(design('Y'))), kabelschau: 6, future: [{ id: 'F1' }] })
+    const box = holding(design('X'), design('Y'))
+    box.all.set(entry('b'), later)
+    const a = tab(box).settle()
+    a.do(cut(150)).settle(true)
+    expect([a.names(), a.k.trouble().damaged]).toEqual([['X'], [{ key: entry('b'), text: later, newer: '6' }]])
+    expect(box.all.get(entry('b'))).toBe(later)
+    // open here, and kept by a newer editor in another tab: neither takes the other's place
+    box.all.set(entry('a'), later)
+    a.settle()
+    expect([a.names(), a.length('X'), box.all.get(entry('a')), a.k.trouble().damaged.map(d => d.newer)]).toEqual([['X'], 150, later, ['6', '6']])
+    expect(() => fromDraft(later)).toThrow("'kabelschau: 6' is not a version this Kabelschau reads")
   })
 
   it('damaged while the harness is open: both are kept', () => {

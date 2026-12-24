@@ -7,6 +7,7 @@
 // where the two meet. (Limit: a browser has no lock on this storage, so two tabs that write the same
 // harness within the same millisecond still go by who is last.)
 import { type Doc, asFile, emptyDoc, normalize } from './doc'
+import { detectData } from './fileFormat'
 import { type Project, joinDoc, newId, projectOf, removeDoc, splitDoc, takeDoc } from './project'
 
 // The project was first called KabelPlot: carry over what a browser kept under that name
@@ -25,6 +26,7 @@ const OPEN = 'kabelschau.open'                // the harness open in this tab, k
 const DRAFT = '$draft'        // marks a draft kept as the design's file is
 const LAST = '$last'          // the numbers ids had that are no longer there (Doc.last), which no file has
 
+class NewerFormat extends Error { constructor(message: string, readonly format: string) { super(message) } }
 const plain = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v)
 /** A harness as the browser keeps it: as its file has it (see `asFile`), so that reading it back
  *  puts every section where it was, and marked as such. */
@@ -33,11 +35,16 @@ export const draftOf = (doc: Doc): string =>
 /** A harness from what the browser kept. A draft kept before drafts were files has the editor's own
  *  shape, the sections it does not know under `extra`, and one level further down for every time it
  *  was read back: they are put back at the top. (Limit: a file whose only such section was itself
- *  called `extra` and held a mapping comes back with that mapping's keys at the top.) */
+ *  called `extra` and held a mapping comes back with that mapping's keys at the top.)
+ *  One of a format this editor does not know is refused, as its file is: a newer editor kept it, before an
+ *  earlier one was published again. Read here, it would be written with a lower number, which other editors
+ *  and the command line then open without a word about what they do not know in it. */
 export function fromDraft(text: string): Doc {
   const raw = JSON.parse(text) as unknown
   if (!plain(raw)) throw new Error('Not a design.')
   const { [DRAFT]: mark, [LAST]: last, ...kept } = raw
+  const unknown = detectData(kept).issues.find(i => i.code === 'unknown-version')
+  if (unknown) throw new NewerFormat(unknown.message, String(kept.kabelschau))
   if (plain(last)) return { ...normalize(kept), last: last as Doc['last'] }
   if (mark != null || !plain(kept.extra)) return normalize(kept)
   const { extra: own, ...known } = kept
@@ -49,7 +56,7 @@ export function fromDraft(text: string): Doc {
 /** Something a person has to know about, until they put it away. */
 export interface Note { id: number; text: string }
 /** What is not as it should be: harnesses that could not be written, entries that cannot be read, and notes. */
-export interface Trouble { failed: string[]; damaged: { key: string; text: string }[]; notes: Note[] }
+export interface Trouble { failed: string[]; damaged: { key: string; text: string; /** the format it says it has, where this editor does not know that */ newer?: string }[]; notes: Note[] }
 type Box = Pick<Storage, 'getItem' | 'setItem' | 'removeItem' | 'key' | 'length'>
 
 /** `lead`, with what only `other` has put after what it follows there; of both, only what is in `ids`. */
@@ -68,7 +75,7 @@ export function keeper(box: Box | null, tab: Box | null) {
   const seen = new Map<string, { text: string; doc: Doc; old?: boolean }>()
   /** Of a harness changed elsewhere, the design last taken from there: the next one takes its place in the undo history. */
   const taken = new Map<string, Doc>()
-  const damaged = new Map<string, string>(), failed = new Set<string>(), deleted = new Set<string>()
+  const damaged = new Map<string, { text: string; newer?: string }>(), failed = new Set<string>(), deleted = new Set<string>()
   let notes: Note[] = [], count = 0
   let order: string[] = [], current = ''                     // as of the last settle
   /** What this tab changed that the index does not have yet: the order of what was there, the open one, which there are. */
@@ -90,7 +97,7 @@ export function keeper(box: Box | null, tab: Box | null) {
   const note = (text: string) => { notes = [...notes, { id: ++count, text }] }
   /** The design in an entry, or null, and the entry is reported, if it cannot be read. */
   const read = (key: string, text: string): Doc | null => {
-    try { const doc = fromDraft(text); damaged.delete(key); return doc } catch { damaged.set(key, text); return null }
+    try { const doc = fromDraft(text); damaged.delete(key); return doc } catch (e) { damaged.set(key, { text, ...(e instanceof NewerFormat && { newer: e.format }) }); return null }
   }
   const adopt = (id: string, text: string): Doc | null => {
     const doc = read(HARNESS + id, text)
@@ -132,7 +139,7 @@ export function keeper(box: Box | null, tab: Box | null) {
       if (seen.has(id)) continue
       // deleted there, kept here and not written again so far, and by now there again: as if changed there
       if (p.hists[id]) { seen.set(id, { text: '', doc: emptyDoc() }); continue }
-      const text = get(HARNESS + id), doc = text == null || damaged.get(HARNESS + id) === text ? null : adopt(id, text)
+      const text = get(HARNESS + id), doc = text == null || damaged.get(HARNESS + id)?.text === text ? null : adopt(id, text)
       if (!doc) continue
       p = joinDoc(p, id, doc)
       if (deleted.delete(id)) note(`${name(id)} was deleted here, and changed in another tab since. It is back as it was changed.`)
@@ -214,7 +221,7 @@ export function keeper(box: Box | null, tab: Box | null) {
       for (const [id] of all) { drop(HARNESS + id); seen.delete(id); failed.delete(id) }
       return false
     },
-    trouble: (): Trouble => ({ failed: [...failed], damaged: [...damaged].map(([key, text]) => ({ key, text })), notes }),
+    trouble: (): Trouble => ({ failed: [...failed], damaged: [...damaged].map(([key, d]) => ({ key, ...d })), notes }),
     dismiss(id: number) { notes = notes.filter(n => n.id !== id) },
     /** Delete an entry that cannot be read. */
     destroy(key: string) { drop(key); damaged.delete(key) },

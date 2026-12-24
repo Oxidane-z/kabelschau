@@ -2,8 +2,8 @@ import { joinLooseParts, patchConnector, rotate, turnTo } from '../model/edit'
 import { ORDER, cavityNames, pinConnector, pinCount, pinKey, pinName } from '../model/geometry'
 import { type Place, middle, placeConnector } from '../model/layout'
 import { type Mapping, type Moved, type MovedShield, type Rewiring, mappingOf, mappingsFor, rewire, rewiredText } from '../model/rewire'
+import { SHELL, replaceConnector, replacement } from '../model/replace'
 import type { Doc, Exit } from '../model/types'
-import { keepCavities } from '../pins'
 import { ACCEPT, type Point, flag, id, oneOf, point, posOf, text } from './args'
 import { coaxMade } from './coax'
 import { already, count, done, has, missing, some } from './done'
@@ -58,7 +58,7 @@ const set: Edit<{ id: string; label?: string | null; style?: string | null; pins
   id: 'connector.set', title: 'Change a connector', kind: 'edit',
   args: {
     type: 'object', required: ['id'], minProperties: 2, additionalProperties: false,
-    description: 'Changes what is given of one connector and leaves the rest. With another model, each wire stays on the cavity it is in, whatever the model calls it.',
+    description: 'Changes what is given of one connector and leaves the rest. Another model is taken here only where every pin stays at its number and nothing is lost: each wire is then in the cavity it was in, whatever the model calls it. Otherwise it is refused with needs-replace: connector.replace does it, with a map of the pins.',
     properties: {
       id: id('the connector, as J1'), label: text('what it is, as Power board J3; null for none'),
       style: text('the id of a model in the design; null for a plain connector with as many pins as it has now'),
@@ -74,7 +74,13 @@ const set: Edit<{ id: string; label?: string | null; style?: string | null; pins
     if (many) return many
     if (a.pins !== undefined && !plain) return refuse('has-model', `${a.id} has the number of pins of its model. Change the model with style.set, or give style: null too.`, 'pins')
     let next = a.label === undefined ? doc : patchConnector(doc, a.id, { label: a.label?.trim() || undefined })
-    if (a.style !== undefined) next = keepCavities(next, patchConnector(next, a.id, { style: a.style || undefined, pincount: a.style ? undefined : pinCount(next, c) }))
+    if (a.style !== undefined && (a.style || undefined) !== c.style) {
+      const into = a.style ? { style: a.style } : { pincount: pinCount(next, c) }, p = replacement(next, a.id, into), to = p.to.pins.map(x => x.pin), was = cavityNames(next, c)
+      const moved = p.rows.filter(r => r.to == null || to.indexOf(r.to) !== was.indexOf(r.pin)).map(r => (r.pin === SHELL ? 'the shell' : `pin ${r.pin}`))
+      if (moved.length || p.lost.length || p.wrong.length)
+        return refuse('needs-replace', `${moved.length ? `${p.to.model} has no certain place at the same number for what is on ${some(moved)} of ${a.id}.` : p.lost.map(l => l.says).join(' ')} See with connector.replacement what goes where, and do it with connector.replace.`, 'style')
+      next = replaceConnector(next, a.id, into, p.map).doc
+    }
     if (a.pins !== undefined) next = patchConnector(next, a.id, { pincount: a.pins })
     if (a.exit) next = turnTo(next, a.id, a.exit)
     const off = offPins(doc, next, a.id)

@@ -35,8 +35,27 @@ it('leaves the part number given here to a model that has none in the library, a
   const { url: _, iso: __, ...bare } = BUILTIN.find(b => b.url && !b.part && b.pin_at)!, given = { ...bare, image: 'data:own', maker: 'Acme', part: 'H-1' } as Style
   expect(await refreshBuiltins(design(given))).toBeNull()
   expect((await refreshBuiltins(design({ ...given, pin_at: { 1: { x: 0.01, y: 0.01 } } })))!.styles[0]).toMatchObject({ pin_at: bare.pin_at, maker: 'Acme', part: 'H-1' })
-  // one that has a number in the library has that
-  expect((await refreshBuiltins(design({ ...model, image: 'data:own', part: 'OLD' } as Style)))!.styles[0].part).toBe(model.part)
+})
+it('leaves the terminals the design lists for it, also where it is brought up to date', async () => {
+  const moved = { ...model, image: 'data:old', pin_at: { 1: { x: 0.01, y: 0.01 } } }, { terminals: _t, ...bare } = moved
+  const terminals = [{ part: model.terminals![0].part, awg: [28, 30], od_mm: [0.9, 1.2] }, { part: 'MINE', awg: 24 }] as Style['terminals']
+  const mine = (await refreshBuiltins(design({ ...moved, terminals } as Style)))!.styles[0]
+  expect([mine.pin_at, mine.image, mine.terminals]).toEqual([model.pin_at, 'data:image/png;base64,AA', terminals])
+  // the one terminal for every gauge, as designs had it before there was a list
+  const one = (await refreshBuiltins(design({ ...bare, terminal: 'MINE', strip_mm: 2 } as unknown as Style)))!.styles[0]
+  expect(one).toMatchObject({ pin_at: model.pin_at, terminal: 'MINE', strip_mm: 2 })
+  expect(one).not.toHaveProperty('terminals')
+  // one that lists none gets those of the catalogue, as by Take the catalogue's figures
+  expect((await refreshBuiltins(design(bare as unknown as Style)))!.styles[0].terminals).toEqual(model.terminals)
+})
+it('leaves what a person changed on it: what is ordered, the way its wires leave, its number of pins', async () => {
+  const changed = { ...model, image: 'data:old', part: 'MY-PART', maker: 'Mine', exit: model.exit === 'up' ? 'down' : 'up' } as Style
+  expect(await refreshBuiltins(design(changed))).toBeNull()                                           // the picture is the one of now
+  expect(await refreshBuiltins(design({ ...changed, pincount: 3 }))).toBeNull()
+  const moved = { ...changed, pin_at: { 1: { x: 0.01, y: 0.01 } } } as unknown as Style
+  const next = (await refreshBuiltins(design(moved)))!.styles[0]
+  expect(next).toMatchObject({ part: 'MY-PART', maker: 'Mine', image: 'data:image/png;base64,AA', pin_at: model.pin_at, exit: model.exit })
+  expect(await refreshBuiltins(design(next))).toBeNull()                                              // done once, and not again
 })
 it('is no step to undo, and no step back or on leads to the old copy', () => {
   const old = { ...model, id: 'm' } as Style, now = { ...old, image: 'data:now' }, other = { id: 'own', pincount: 2 } as Style

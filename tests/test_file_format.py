@@ -12,6 +12,8 @@ import yaml
 from kabelschau.cli import main
 from kabelschau.design import Design
 from kabelschau.file_format import detect, detect_data
+from kabelschau.formats import format_version
+from kabelschau.writer import dump
 
 FIXTURES = Path(__file__).parent / "fixtures" / "formats"
 EXPECTED = {k: v for k, v in json.loads((FIXTURES / "expected.json").read_text(encoding="utf-8")).items()
@@ -90,6 +92,34 @@ def test_the_wireviz_sample_is_imported_not_read_as_a_design():
     d = Design(data)
     assert not d.connectors and not d.wires
     assert detect_data(data)["format"] == "wireviz"
+
+
+# ---- each format, and the ones after it -------------------------------------------------------------
+
+@pytest.mark.parametrize("name, number", [("v2.yaml", 2), ("v3-boards.yaml", 3), ("v4.yaml", 4), ("v5.yaml", 5), ("v5-coax-twist.yaml", 5)])
+def test_a_file_of_each_format_is_opened_saved_and_opened_again(name, number):
+    """web/tests/formatsKept.test.ts does the same in the editor."""
+    data = detect(_text(name))["data"]
+    saved = dump(data)
+    again = detect(saved)
+    assert saved.startswith("kabelschau: %d\n" % number) and again["format"] == "kabelschau-%d" % number
+    assert again["data"] == data == yaml.safe_load(json.dumps(data)) and dump(again["data"]) == saved
+    assert format_version(data) == number                        # it has something that needs this number, and nothing that needs more
+    assert Design(again["data"]).report() == Design(data).report()
+
+
+@pytest.mark.parametrize("written", ["6", "99", "2.5", "six", "~", "[5]", "true", "1"])
+def test_a_later_format_or_none_is_refused_with_what_it_says_and_nothing_is_written(written, tmp_path, capsys):
+    src, out = tmp_path / "later.yaml", tmp_path / "out.csv"
+    src.write_text(_text("v5.yaml").replace("kabelschau: 5", "kabelschau: " + written), encoding="utf-8")
+    got = detect(src.read_text(encoding="utf-8"))
+    assert (got["status"], [i["code"] for i in got["issues"]], got.get("data")) == ("refused", ["unknown-version"], None)
+    said = "'kabelschau: %s' is not a version this Kabelschau reads (it reads 2, 3, 4 and 5)." % {"~": "null"}.get(written, written)
+    assert got["issues"][0]["message"] == said
+    for command in (["check"], ["bom", "-o", str(out)], ["cutlist", "-o", str(out)]):
+        assert main([command[0], str(src), *command[1:]]) == 1
+        assert said in capsys.readouterr().err
+    assert not out.exists()
 
 
 # ---- the command line ----------------------------------------------------------------------------

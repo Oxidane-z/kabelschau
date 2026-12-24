@@ -22,15 +22,23 @@ export function useEngine(doc: Doc, save: () => boolean = () => true) {
   const [report, setReport] = useState<Report | null>(null)
   const [stale, setStale] = useState(true)
   const pending = useRef(new Map<number, { ok: (data: string) => void; fail: (e: Error) => void }>())
+  const down = useRef(false)                               // `state` as it is now: work that goes on after the engine failed still has the page of before
+  const [stopped, setStopped] = useState(false)            // it had started, and failed later
   const [starts, setStarts] = useState(0)                  // how often it was started again
   const [newer, setNewer] = useState(false)                // this page's engine is gone from the server: a newer build is there
 
   useEffect(() => {
-    let here = true
-    const failed = (why: string) => {
-      setState('failed'); setError(why)
+    let here = true, ran = false
+    down.current = false
+    /** Nobody waits any longer for an answer that this engine will not give. */
+    const letGo = () => {
       for (const d of pending.current.values()) d.fail(new Error('Engine unavailable'))
       pending.current.clear()
+    }
+    const failed = (why: string) => {
+      down.current = true
+      setState('failed'); setError(why); setStopped(ran)
+      letGo()
       void outdated().then(yes => { if (here) setNewer(yes) })
     }
     const w = new Worker(new URL('./engine.worker.ts', import.meta.url), { type: 'module' })
@@ -42,7 +50,7 @@ export function useEngine(doc: Doc, save: () => boolean = () => true) {
         pending.current.delete(m.result)
         if (m.data) d?.ok(m.data); else d?.fail(new Error(m.error))
       }
-      else if (m.ready) setState('ready')
+      else if (m.ready) { ran = true; setState('ready') }
       else if (m.fatal) failed(m.fatal)
       else if (m.seq === seq.current) {
         if (m.report) { setReport(was => carry(was, m.report)); setError('') }
@@ -51,7 +59,7 @@ export function useEngine(doc: Doc, save: () => boolean = () => true) {
       }
     }
     w.onerror = e => failed(e.message || 'engine worker failed to start')
-    return () => { here = false; w.terminate() }
+    return () => { here = false; w.terminate(); letGo() }
   }, [starts])
   /** Start the engine again, or, where only a newer page has one, that page: with the work written first. */
   const again = () => {
@@ -69,7 +77,7 @@ export function useEngine(doc: Doc, save: () => boolean = () => true) {
   }, [input, starts])
 
   const request = (doc: string, op: Operation, file?: Uint8Array) => new Promise<string>((ok, fail) => {
-    if (!worker.current || state === 'failed') return fail(new Error('Engine unavailable'))
+    if (!worker.current || down.current) return fail(new Error('Engine unavailable'))
     const id = --requestId.current
     pending.current.set(id, { ok, fail })
     worker.current.postMessage({ seq: id, doc, op, file })
@@ -92,7 +100,7 @@ export function useEngine(doc: Doc, save: () => boolean = () => true) {
   const changes = async (before: Doc, after: Doc): Promise<Changes> =>
     JSON.parse(await request(`{"before":${forEngine(before)},"after":${forEngine(after)}}`, 'changes'))
 
-  return { state, error, newer, again, report, stale, draw, sheets, task, exportWireviz, changes }
+  return { state, stopped, error, newer, again, report, stale, draw, sheets, task, exportWireviz, changes }
 }
 
 /** The document as the engine needs it: without the pictures, which it ignores and which are large,

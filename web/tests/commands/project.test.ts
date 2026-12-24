@@ -5,6 +5,9 @@ import type { Context, Engine } from '../../src/commands/types'
 import { fromYaml, toYaml } from '../../src/files'
 import { emptyDoc } from '../../src/model/types'
 import { type Project, addDoc, commitDoc, projectOf } from '../../src/project'
+import { MANIFEST, SOURCE, sha256 } from '../../src/package'
+import { load } from '../../src/yamlRead'
+import { zip } from '../../src/zip'
 import { commandEngine, text } from './engine'
 import { harness } from './help'
 
@@ -104,6 +107,20 @@ describe('a design opened', () => {
     expect(await open({})).toMatchObject({ code: 'bad-arguments' })
     expect(await open({ base64: '%%%' })).toMatchObject({ code: 'bad-arguments', where: 'base64' })
     expect(p).toBe(before)
+  })
+  // refused with the number it has and those that are read, as text, as a file, as data and in a package: whatever is
+  // open, what can be undone in it and what the browser keeps of it stay as they are
+  it.each([['a later format', 6], ['a number between two', 2.5], ['a word', 'six'], ['nothing', null], ['a list', [5]]])('is refused where its format is %s', async (_what, format) => {
+    p = commitDoc(p, { ...cable, name: 'Changed' })
+    const before = p, says = `'kabelschau: ${typeof format === 'string' ? format : JSON.stringify(format)}' is not a version this Kabelschau reads (it reads 2, 3, 4 and 5).`
+    const said = { ...load(text('tests/fixtures/formats/v5.yaml')) as object, kabelschau: format }, yaml = JSON.stringify(said)      // YAML as well
+    for (const args of [{ text: yaml, name: 'later.yaml' }, { base64: btoa(yaml), name: 'later.yaml' }, { design: said }])
+      expect(await open(args)).toMatchObject({ ok: false, code: 'unknown-version', message: expect.stringContaining(says) })
+    const data = new TextEncoder().encode(yaml)
+    const made = zip([{ name: SOURCE, data }, { name: MANIFEST, data: new TextEncoder().encode(JSON.stringify({ kabelschau_package: 1, files: [{ name: SOURCE, sha256: await sha256(data) }] })) }])
+    expect(await open({ base64: btoa(String.fromCharCode(...made)), name: 'later.zip' })).toMatchObject({ ok: false, message: expect.stringContaining(says) })
+    expect(p).toBe(before)
+    expect((await run('project.undo')).value.name).toBe(cable.name)
   })
   it('of the first format is converted', async () => {
     const r = await open({ text: text('tests/fixtures/formats/v1.yaml'), name: 'old.yaml' })

@@ -1,16 +1,16 @@
 import { type ReactNode, useState } from 'react'
 import { sizeOf } from '../calc'
-import { type Cause, causesOf, oneForAll } from '../causes'
+import { type Cause, causeTitle, causesOf, oneForAll } from '../causes'
 import { FIELDS, type WireFields } from '../commands/wire'
-import type { Target } from '../commands/view'
 import { titleOf } from '../issueText'
 import { COLOR_NAMES, WIRE_COLORS } from '../model/colors'
 import { type Issue, type Report, pathText } from '../model/report'
 import type { Doc } from '../model/types'
-import { called, needText, placeOf, sets } from '../needs'
+import { called, sets } from '../needs'
 import { confirmable } from '../release'
 import { locate } from '../session/locate'
 import type { Run } from '../session/run'
+import { wayOfProblem } from '../session/ways'
 import { setAside } from '../unread'
 
 /** A person's confirmation of one review finding: who and why, both needed. One finding at a time. */
@@ -65,18 +65,7 @@ export function Issues({ doc, report, issues, stale, run, confirming, setConfirm
   const release = report?.release
   const unknown = report?.system?.nets.filter(n => n.erc?.state === 'not-enough-data') ?? []
 
-  /** Where a problem leads: to the field where what it needs is given, else to the wires and mates on its way, lit in the
-   *  harness, else to what it is about. Nothing, where it is about nothing that is drawn. */
-  const wayOf = (i: Issue): (() => void) | undefined => {
-    const need = i.needs?.find(n => 'at' in placeOf(doc, n))
-    if (need) return () => void run('view.reveal', { target: { kind: need.kind, id: need.id } as Target, field: need.field })
-    // one about the names on a net has no path: the whole net, its mates too. Of a bend it is the segment, where the radius is
-    const wires = i.wires ?? [], mates = i.path ? i.path.mates ?? [] : report?.system?.nets.find(n => n.name === i.net)?.mates ?? []
-    const lit = wires.length ? wires : mates
-    if (i.rule && lit.length && !i.rule.startsWith('bend-'))
-      return () => void run('view.reveal', { target: { wires, mates, label: `${i.rule} on ${lit.length > 8 ? `${lit.length} wires` : lit.join(', ')}` }, inspect: false, zoom: 'fit' })
-    return locate(doc, i.where) ? () => void run('view.reveal', { target: i.where }) : undefined
-  }
+  const wayOf = (i: Issue): (() => void) | undefined => { const way = wayOfProblem(doc, report, i); return way && (() => void run('view.reveal', way)) }
   // a confirmation is made only from a report of the design as it is now, so it names what the checks find now
   const action = (i: Issue) => {
     if (stale) return null
@@ -95,8 +84,8 @@ export function Issues({ doc, report, issues, stale, run, confirming, setConfirm
   </Line>
 
   /** Several problems of one cause: what is missing, and how many wait for it. */
-  const several = ({ problems, needs }: Cause) => {
-    const marks = needs.map(n => sets(n.kind, n.id, n.field)), needed = needText(needs)
+  const several = ({ problems, needs, blocks }: Cause) => {
+    const marks = needs.map(n => sets(n.kind, n.id, n.field))
     const of = (o: string[]) => o.some(m => marks.includes(m)), open = opened.some(of) || problems.some(i => !!i.fingerprint && i.fingerprint === confirming)
     const turn = () => {
       setOpened(was => (open ? was.filter(o => !of(o)) : [...was, marks]))
@@ -105,7 +94,7 @@ export function Issues({ doc, report, issues, stale, run, confirming, setConfirm
     return <section key={marks[0]} className={`cause ${problems.some(i => i.level === 'error') ? 'error' : 'warning'}`}>
       <div className="cause-head">
         <button type="button" className="go" aria-expanded={open} onClick={turn}>
-          <strong>{needed ? `Needed: ${needed}` : titleOf(problems[0].code) || problems[0].message}</strong> <small>{problems.length} problems</small></button>
+          <strong>{causeTitle({ problems, needs, blocks })}</strong> <small>{problems.length} problems</small></button>
         {giveAll(problems)}
       </div>
       {open && <ul className="issues">{problems.map((i, n) => line(i, n))}</ul>}

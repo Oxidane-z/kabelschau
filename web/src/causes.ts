@@ -1,5 +1,6 @@
+import { titleOf } from './issueText'
 import type { Issue } from './model/report'
-import { type Need, sets } from './needs'
+import { type Need, needText, sets } from './needs'
 
 // The problems of a design as a person works through them. The engine lists each one by itself, and says which come of
 // one lack (`cause`): eight pins that wait for the gauge of four wires, and the four wires, are nine problems and one
@@ -17,6 +18,12 @@ export function causesOf(issues: readonly Issue[]): Cause[] {
     const needs = new Map(all.flatMap(i => i.needs ?? []).map(n => [sets(n.kind, n.id, n.field), n]))
     return { problems: first(all), needs: [...needs.values()], blocks: all.some(i => i.blocks) }
   }))
+}
+
+/** What several problems of one cause are called in a line: what all of them need, else what kind of problem the first is. */
+export const causeTitle = ({ problems, needs }: Cause): string => {
+  const needed = needText(needs)
+  return needed ? `Needed: ${needed}` : titleOf(problems[0].code) || problems[0].message
 }
 
 /** The fields of `fields` that each of these problems needs of some wire, and all the wires it is needed of, where

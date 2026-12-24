@@ -269,6 +269,13 @@ describe('what a connector plugs into', () => {
     expect(last.doc).not.toHaveProperty('mates')
     expect([errors(r.doc), errors(last.doc)]).toEqual([[], []])
   })
+  it('a pin that is mated twice, by its number and by its name, is not made one in silence', async () => {
+    const styles = doc.styles.map(s => (s.id === 'four' ? { ...s, pins: ['A', 'B', 'C', 'D'] } : s))
+    const twice = loom({ styles, connectors: [...doc.connectors, { id: 'J4', pincount: 4, pos: [0, 500] }], mates: [{ from: 'J1', to: 'J4', pins: { 1: 1, A: 2 } }] })
+    const p = await look(twice, { style: 'five' })
+    expect(p.lost).toEqual([{ what: 'mate', pins: ['A'], says: 'J4.2 was mated with pin A too, which has J4.1 already.' }])
+    expect((await change(twice, { style: 'five', accept_loss: true })).doc.mates).toEqual([{ from: 'J1', to: 'J4', pins: { 1: 1 } }])
+  })
   it('what is declared of a pin goes with what is on it', async () => {
     const said = loom({ connectors: doc.connectors.map(c => (c.id === 'J1' ? { ...c, electrical: [{ pin: '1', role: 'supply-out', volts: 5 }, { pin: '4', role: 'input' }] } : c)) })
     expect(J1((await change(said, { style: 'turned' })).doc).electrical).toEqual([{ pin: '4', role: 'supply-out', volts: 5 }, { pin: '1', role: 'input' }])

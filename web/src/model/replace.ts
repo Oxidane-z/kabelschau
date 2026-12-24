@@ -224,12 +224,13 @@ export function replaceConnector(doc: Doc, id: string, into: Into, map: PinMap):
   if (doc.mates?.some(m => m.pins && (m.from === id || m.to === id))) {
     const mates = doc.mates.flatMap(m => {
       if (!m.pins || (m.from !== id && m.to !== id)) return [m]
-      const pairs = Object.entries(m.pins).flatMap(([a, b]): [string, string | number][] => {
-        const x = m.from === id ? stays(a) : a, y = m.to === id ? stays(b) : b
-        if (x != null && y != null) return [[x, y === String(b) ? b : y]]
+      const pairs: [string, string | number][] = []
+      for (const [a, b] of Object.entries(m.pins)) {
+        const x = m.from === id ? stays(a) : a, y = m.to === id ? stays(b) : b, had = pairs.find(([p]) => p === x)
+        if (had) { lose('mate', [s.own(a)], `${m.to}.${b} was mated with pin ${s.own(a)} too, which has ${m.to}.${had[1]} already.`); continue }
+        if (x != null && y != null) { pairs.push([x, y === String(b) ? b : y]); continue }
         lose('mate', [s.own(m.from === id ? a : b)], `${m.from === id ? `${m.to}.${b}` : `${m.from}.${a}`} meets no pin of the new model.`)
-        return []
-      })
+      }
       return pairs.length ? [{ ...m, pins: Object.fromEntries(pairs) }] : []
     })
     const { mates: _m, ...rest } = next

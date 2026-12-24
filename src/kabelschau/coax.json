@@ -5,7 +5,9 @@
     "od_mm: diameter over the jacket (of a semi-rigid cable, over its tube). g_per_m: weight. A figure the data sheet does not give is left out.",
     "min_bend_mm: the least radius it may be bent to once, when it is installed (static). One that is bent repeatedly needs a larger one.",
     "The sheets of RG55 (10 times its diameter), 0.81, 1.13, 1.32 and 1.37 mm give one radius and do not say for which of the two.",
-    "source: the data sheet of the one maker the figures are of. A type is made by many, and theirs differ a little: a design may give its own."
+    "source: the data sheet of the one maker the figures are of. A type is made by many, and theirs differ a little: a design may give its own.",
+    "LL195 and LL200 are a connector maker's names (Low Loss 195). That LMR-195 and LMR-200 are the same is concluded from size and impedance: no sheet says it.",
+    ".047\", RG405 and RG402 are the bare semi-rigid cables. A flexible one of the same size with a jacket is thicker."
   ],
   "cables": [
     {"type": "RG55", "also": ["RG55B/U"], "impedance_ohm": 53.5, "od_mm": 5.11, "min_bend_mm": 51, "source": "Alpha Wire 9055B: https://www.farnell.com/datasheets/2348548.pdf"},

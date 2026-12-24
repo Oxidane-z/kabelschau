@@ -3,6 +3,7 @@
 // of its cable, core s (Design._parse_shields), so giving the second end makes that wire.
 import { type Cable, type Doc, type ShieldEnd, type Wire, addWire, formatOf, patchWire } from './doc'
 import { placeOf as nodeOfEnd } from './loose'
+import { isCoax, isRf } from './model/coax'
 
 /** An end of a cable as its shield has it: `at` the node it is at, `on` what it is terminated on. */
 export interface EndOf { at: string; how: 'none' | 'pin' | 'insulated'; on?: string; terminal?: string; /** none of the cable's wires ends there */ off?: boolean }
@@ -26,6 +27,11 @@ export function shieldEndsOf(doc: Doc, cable: string): EndOf[] {
       : { how: 'pin' as const, on: String(e.to ?? ''), ...(e.terminal ? { terminal: String(e.terminal) } : {}) }), ...(off ? { off } : {}) }
   })
 }
+
+/** Whether the shield of a cable is on the shell of the connector at this end by itself, as that of a coax is at a connector
+ *  made for one: nothing is said of it there. */
+export const onShell = (doc: Doc, cable: string, at: string): boolean => isCoax(doc.cables?.find(c => c.id === cable))
+  && isRf(doc.styles.find(s => s.id === doc.connectors.find(c => c.id === at)?.style))
 
 /** The design with a cable changed where it stands in the list; a cable with nothing left to say is
  *  not listed, and `cables` not there when none is. */
@@ -63,7 +69,7 @@ export function joinShield(doc: Doc, cable: string, at: string, on: string): [Do
   if (!far?.on) return null
   const ends = [far.at, at], core = doc.wires.find(w => w.cable === cable && ends.includes(nodeOf(doc, w.from)) && ends.includes(nodeOf(doc, w.to)))
   const first = core && nodeOf(doc, core.from) === at ? at : far.at          // as the cable's other wires run
-  const [d, id] = addWire(patch(doc, cable, c => withEnds(c, [])), first === at ? on : far.on, first === at ? far.on : on)
+  const [d, id] = addWire(patch(doc, cable, c => withEnds(c, [])), first === at ? on : far.on, first === at ? far.on : on, true)
   const side = first === at ? 'to_terminal' : 'from_terminal'
   const next = patchWire(d, id, { color: undefined, awg: undefined, cable, core: 's',
     ...(core?.via?.length ? { via: core.via } : {}), ...(far.terminal ? { [side]: far.terminal } : {}) })

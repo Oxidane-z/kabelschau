@@ -32,6 +32,11 @@ describe.each([['v2.yaml', 2], ['v3-boards.yaml', 3], ['v4.yaml', 4], ['v5.yaml'
     expect(toYaml(again)).toBe(saved)
     expect(draftOf(again)).toBe(draft)
   })
+  // an earlier build put up again writes the number it knows, and keeps the sections it does not know (docs/publishing.md)
+  it('has its format again when it comes back from an earlier build', () => {
+    expect(toYaml(fromDraft(JSON.stringify({ ...JSON.parse(draftOf(doc)), kabelschau: 2 })))).toBe(saved)
+    expect(toYaml(fromYaml(saved.replace(/^kabelschau: \d/, 'kabelschau: 2')))).toBe(saved)
+  })
   it('is the same harness to the engine', () => {
     const report = engine.report(fromYaml(saved))
     expect(report).toEqual(engine.report(doc))

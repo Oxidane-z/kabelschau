@@ -16,7 +16,7 @@ const kept = (page: Page) => page.evaluate(() => {
 })
 const open = async (page: Page) => {
   await page.goto('/')
-  await page.getByRole('button', { name: 'File' }).click()
+  await page.getByRole('button', { name: 'File', exact: true }).click()      // the first page has "Open a file"
   await page.getByRole('menuitem', { name: 'Harnesses from a list…' }).click()
 }
 

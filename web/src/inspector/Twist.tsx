@@ -2,10 +2,12 @@ import { some } from '../commands/done'
 import { Field } from '../Field'
 import { wireCss } from '../model/colors'
 import { twistable } from '../model/coax'
+import type { Report } from '../model/report'
 import { type Twisted, groupOfAll, twistName, twistOf } from '../model/twist'
 import type { Wire } from '../model/types'
 import { sets } from '../needs'
 import { type Common, num } from './common'
+import { Group as Closed, asked } from './Group'
 
 /** A group of wires twisted together: which they are, how long a turn is, and whether it is a pair. `on` are those of
  *  them that are selected. */
@@ -29,14 +31,13 @@ function Group({ group: { said, wires }, on, run, setSel }: Pick<Common, 'run' |
 }
 
 /** What a wire is twisted with. */
-export function WireTwist({ doc, w, run, setSel }: Common & { w: Wire }) {
+export function WireTwist({ doc, w, report, run, setSel }: Common & { w: Wire; report: Report | null }) {
   const group = twistOf(doc, w.id)
   if (!group && !twistable(doc, w)) return null
-  return <>
-    <h4>Twist{group && ` ${group.said.id}`}</h4>
+  return <Closed title="Twist" said={group && `${group.said.id}, with ${group.wires.filter(x => x.id !== w.id).map(x => x.id).join(', ')}`} lacks={!!group && asked(report, 'twist', group.said.id, 'pitch_mm')}>
     {group ? <Group key={group.said.id} group={group} on={[w.id]} run={run} setSel={setSel} />
-      : <p className="muted">{w.id} is twisted with nothing. Select it together with other wires to twist them.</p>}
-  </>
+      : <p className="muted">Select it together with other wires (Ctrl and click) to twist them.</p>}
+  </Closed>
 }
 
 /** The same of several wires that are selected: the group they are, and what else can be made of them. */

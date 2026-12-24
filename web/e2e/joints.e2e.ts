@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { type Page, expect, test } from '@playwright/test'
 import { openTable } from './dock'
+import { openGroup } from './inspector'
 
 // Format 4 made in the editor: the ends of a cable's shield, the names of a housing's pins and mates
 // with no wire, from tests/fixtures/editor/joints.yaml, which has none of them. Each is one step, is in
@@ -62,6 +63,7 @@ async function shot(page: Page, what: ReturnType<Page['locator']>, name: string)
 test('each end of a shield is set on its own; both on pins make it a wire; off takes its ends away in one step', async ({ page }) => {
   await open(page, 'joints.yaml')
   await wire(page, 'W1')
+  await openGroup(page, 'Cable')
   const ends = page.getByRole('group', { name: 'Ends of the shield of C1' })
   await expect(ends.getByRole('combobox', { name: /^Shield at \w+$/ })).toHaveCount(2)
   await expect(ends.getByRole('combobox', { name: 'Shield at A', exact: true })).toHaveValue('none')
@@ -90,6 +92,7 @@ test('each end of a shield is set on its own; both on pins make it a wire; off t
 
   // the second end on a pin too: the shield is a wire of its cable then, and one undo takes it back
   await wire(page, 'W1')
+  await openGroup(page, 'Cable')
   await ends.getByRole('combobox', { name: 'Shield at K', exact: true }).selectOption('pin')
   await expect(ends.getByRole('combobox', { name: 'Shield at K', exact: true }).locator('option:checked')).toHaveText('On a pin too, as a wire (core s)')
   await ends.getByRole('combobox', { name: 'Shield at K: pin' }).selectOption('3')

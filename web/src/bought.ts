@@ -105,9 +105,6 @@ export function lacking(row: Pick<BomRow, 'missing' | 'unknown'>): string {
   return of.length ? `no ${of.join(', no ')}` : ''
 }
 
-/** What a wire is to whoever buys it, as the engine says; null while it has not said. */
-export const wireClass = (report: Report | null, id: string) => report?.cut_list.find(r => r.wire === id)?.class ?? null
-
 // ---- soldered wire ends (src/kabelschau/soldered.py) ----
 /** A connector with one pin that may be a soldered wire end. `blocked` says why it cannot be made one. */
 export interface Candidate { connector: string; label: string; model: string; wires: string[]; says_solder: boolean; blocked: string }

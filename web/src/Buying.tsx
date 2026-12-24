@@ -3,19 +3,17 @@ import { lacking, numbered, rowKey } from './bought'
 import type { BomRow, Doc, Report } from './doc'
 import type { Run } from './session/run'
 
-// The bill of materials: what is bought and by which number. What it does to a design is in bought.ts, and
-// the fields of the inspector for it are in inspector/Buying.tsx.
+// The bill of materials: what a harness is made of, and by which number it is ordered where one is given. What that does
+// to a design is in bought.ts.
 
 /** The bill of materials. A row without a part number can be given one, for all that is in it. `giving` is the row
  *  that is being given it: the dock keeps it, as another part of the page may lead there (view.dock). */
 export function BomTable({ doc, report, run, stale, giving, give }: { doc: Doc; report: Report; run: Run; stale: boolean; giving?: { row: string }; /** opens it for a row, or closes it */ give: (row?: string) => void }) {
-  const open = report.bom.filter(r => r.missing.length).length
-  return <>
-    {open > 0 && <p className="muted pad">{open} of {report.bom.length} rows {open === 1 ? 'lacks' : 'lack'} something to order {open === 1 ? 'it' : 'them'} by, said in the note.</p>}
+  return (
     <table>
       <thead><tr><th>Kind</th><th>Item</th><th>Maker</th><th>Part no.</th><th>Qty</th><th>Note</th></tr></thead>
       <tbody>{report.bom.map(r => {
-        const key = rowKey(r), on = numbered(doc, r), lacks = lacking(r)
+        const key = rowKey(r), on = numbered(doc, r), lacks = lacking({ ...r, missing: r.missing.filter(m => m !== 'part') })      // that it has no number its cell says
         return <tr key={key}>
           <td>{r.finished ? 'finished cable' : r.kind}</td><td>{r.item}</td>
           {giving?.row === key && on ? <td colSpan={2}><GivePart row={r} of={on} run={run} asked={giving} close={() => give()} /></td>
@@ -25,7 +23,7 @@ export function BomTable({ doc, report, run, stale, giving, give }: { doc: Doc; 
         </tr>
       })}</tbody>
     </table>
-  </>
+  )
 }
 
 function GivePart({ row, of, run, asked, close }: { row: BomRow; of: NonNullable<ReturnType<typeof numbered>>; run: Run; /** another each time it is asked for */ asked: object; close: () => void }) {

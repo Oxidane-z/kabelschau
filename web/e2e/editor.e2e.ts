@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { type Page, expect, test } from '@playwright/test'
 import { openTable } from './dock'
+import { openGroup } from './inspector'
 
 const connectors = (page: Page) => page.locator('g.conn[data-node]')
 const mod = process.platform === 'darwin' ? 'Meta' : 'Control'
@@ -15,6 +16,27 @@ test('the demo opens laid out and named', async ({ page }) => {
   await demo(page)
   await expect(page.getByLabel('Design name')).toHaveValue('Pico-Lock demo')
   await expect(page.locator('g.seg-label')).toHaveCount(7)
+})
+
+test('a wire and a run of the demo are shown without scrolling, and an explanation is asked for', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await demo(page)
+  const inspector = page.locator('.inspector'), scrolls = () => inspector.evaluate(e => e.scrollHeight - e.clientHeight)
+  await openTable(page, 'Cut list')
+  await page.locator('.bottom-body tbody tr').first().click()
+  await expect(inspector.getByRole('heading', { level: 3 })).toHaveText(/^Wire /)
+  expect(await scrolls()).toBeLessThanOrEqual(0)
+  await expect(inspector.getByLabel('Via')).toBeHidden()                               // in a group that is closed
+  await openGroup(page, 'Route')
+  await expect(inspector.getByLabel('Via')).toBeVisible()
+  await inspector.getByRole('button', { name: 'About Route' }).press('Enter')
+  await expect(inspector).toContainText('A wire takes the shortest way.')
+  await openTable(page, 'Build status')
+  await page.getByRole('table', { name: 'Build status' }).getByRole('row', { name: /S1/ }).click()
+  await expect(inspector.getByRole('heading', { level: 3 })).toHaveText('Segment S1')
+  expect(await scrolls()).toBeLessThanOrEqual(0)
+  await inspector.locator('.wire-line').first().click()
+  await expect(inspector.getByRole('heading', { level: 3 })).toHaveText(/^Wire /)
 })
 
 test('delete, undo and redo', async ({ page }) => {

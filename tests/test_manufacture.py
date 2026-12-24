@@ -127,6 +127,7 @@ ROUTED = {
     "tests/fixtures/formats/v2.yaml": 240,
     "tests/fixtures/formats/v3-boards.yaml": 300,
     "tests/fixtures/formats/v4.yaml": 600,
+    "tests/fixtures/formats/v5-coax-twist.yaml": 1050,
     "tests/fixtures/formats/v5.yaml": 710,
     "tests/fixtures/formats/wireviz.yml": 1200,
     "tests/fixtures/release-0.2.0/bench.yaml": 8172,

@@ -1,0 +1,24 @@
+# Format 5: a coax in a cable of its own, and a pair of loose wires twisted together, which an editor of before
+# would cut without what the turns take up.
+kabelschau: 5
+name: coax and twist
+styles:
+  - { id: SMA, model: SMA plug, category: RF coaxial, pincount: 1, maker: Acme, part: 0060-SMA, impedance_ohm: 50 }
+  - { id: Plug, model: Plug, pincount: 2, maker: Acme, part: P-2, terminal: P-T }
+connectors:
+  - { id: A, style: SMA }
+  - { id: B, style: SMA }
+  - { id: C, style: Plug }
+  - { id: D, style: Plug }
+topology:
+  segments:
+    - { id: S1, between: [A, B], length_mm: 250 }
+    - { id: S2, between: [C, D], length_mm: 400 }
+cables:
+  - { id: K1, kind: coax, type: RG316, impedance_ohm: 50, od_mm: 2.5 }
+twists:
+  - { id: T1, pitch_mm: 20, pair: true }
+wires:
+  - { id: W1, from: A.1, to: B.1, signal: RF, cable: K1 }
+  - { id: W2, from: C.1, to: D.1, signal: BUS_P, color: WH, awg: 26, od_mm: 1.1, twist: T1 }
+  - { id: W3, from: C.2, to: D.2, signal: BUS_N, color: BU, awg: 26, od_mm: 1.1, twist: T1 }

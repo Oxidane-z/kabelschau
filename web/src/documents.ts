@@ -122,7 +122,7 @@ export function icd(doc: Doc, report: Report, made: string, draft: string): stri
         const w = cuts.get(e.wire)
         const far = e.end === 'shield' ? 'shield, held at this end only' : (e.end === 'from' ? w?.to : w?.from) ?? BLANK
         if (e.end === 'shield') return [e.wire, '', '', far, e.terminal, e.seal]
-        return [e.wire, size(e), e.color || BLANK, far, e.terminal || (e.bought ? 'fitted by its maker' : BLANK), e.seal]
+        return [e.wire, size(e), e.color || BLANK, far, e.terminal || (e.bought ? 'fitted by its maker' : e.finish || BLANK), e.seal]
       })
       for (const id of node?.mates ?? []) { const m = mates.get(id); here.push(['no wire', '', '', `${m?.from === key ? m.to : m?.from}, mated with it`, '', '']) }
       if (!here.length) here.push(['empty', '', '', '', '', plugs.has(key) ? `plug ${plugs.get(key)}` : ''])

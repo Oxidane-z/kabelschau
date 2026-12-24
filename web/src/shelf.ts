@@ -111,28 +111,35 @@ export const isoFor = (s: Style | undefined): string | undefined =>
 export const partOf = (s: Style | undefined): string =>
   [s?.maker, s?.part].filter(Boolean).join(' ')
 
-/** A design keeps its own copy of every model it uses. Where that copy is of a built-in model which
- *  has since been redrawn or corrected, bring it up to date; a copy is left alone if the built-in now
- *  has fewer pins, since wires may be on the ones that went. One that only lacks its picture, as a program
- *  puts it in (style.take), gets that and stays as it is otherwise. Null when there is nothing to do. */
+/** A design keeps its own copy of every model it uses. Where that copy is of a built-in model which has since been
+ *  drawn anew, it gets the new picture with the places of the pins on it and the way the wires leave, and what it does not
+ *  say at all. **What it does say stays**, a part number above all: nobody could tell a person's change from an old
+ *  copy, and it decides what is ordered. One with another number of pins is left alone, as wires are on them. One that
+ *  only lacks its picture, as a program puts it in (style.take), gets that. Null when there is nothing to do. */
 export async function refreshBuiltins(doc: Doc): Promise<Doc | null> {
-  const same = (a: Style, b: Builtin) => Number(a.pincount ?? 1) === b.pincount && JSON.stringify(a.image_size) === JSON.stringify(b.image_size)
-    && JSON.stringify(a.pin_at ?? {}) === JSON.stringify(b.pin_at ?? {}) && JSON.stringify(a.wirings) === JSON.stringify(b.wirings)
-    && JSON.stringify(a.signals) === JSON.stringify(b.signals) && a.part === b.part && a.exit === b.exit
+  const same = (a: Style, b: Builtin) => JSON.stringify(a.image_size) === JSON.stringify(b.image_size)
+    && JSON.stringify(a.pin_at ?? {}) === JSON.stringify(b.pin_at ?? {}) && !(b.wirings && !a.wirings) && !(b.signals && !a.signals)
   const stale = doc.styles.flatMap(s => {
     const b = BUILTIN.find(x => x.id === s.id)
-    return b && (same(s, b) ? b.url && !s.image : b.pincount >= Number(s.pincount ?? 1)) ? [b] : []
+    return b && b.pincount === Number(s.pincount ?? 1) && (!same(s, b) || (b.url && !s.image)) ? [b] : []
   })
   if (!stale.length) return null
   const fresh = await Promise.all(stale.map(fromBuiltin))
-  // the names given to its pins here stay: wires are on them
   const styles = doc.styles.map(s => {
     const f = fresh.find(f => f.id === s.id)
-    return !f ? s : !same(s, BUILTIN.find(b => b.id === s.id)!) ? named(f, s) : f.image ? { ...s, image: f.image } : s
+    return !f ? s : !same(s, BUILTIN.find(b => b.id === s.id)!) ? drawnAnew(f, s) : f.image ? { ...s, image: f.image } : s
   })
   return styles.some((s, i) => s !== doc.styles[i]) ? { ...doc, styles } : null
 }
 const named = (s: Style, was: Style | undefined): Style => (was?.pins?.length && !s.pins?.length ? { ...s, pins: was.pins } : s)
+/** `was` as the design has it, with the picture of `now` and what else only `now` says. Terminals are one thing with their
+ *  seal and strip length: a design that lists its own gets none of the others (withCatalogueTerminals does, when asked). */
+function drawnAnew(now: Style, was: Style): Style {
+  const { terminals, terminal, seal, strip_mm } = was, own = terminals || terminal ? { terminals, terminal, seal, strip_mm } : {}
+  const { image, image_size, pin_at, exit } = now, said = Object.entries(was).filter(([, v]) => v !== undefined)
+  return Object.fromEntries(Object.entries({ ...now, ...Object.fromEntries(said), ...own, image: image ?? was.image, image_size, pin_at, exit })
+    .filter(([, v]) => v !== undefined)) as unknown as Style
+}
 
 /** The design with a model in it, in place of the one of the same id. Where that names its pins otherwise,
  *  what is on them keeps its cavity; with `keepNames`, a model that names none keeps the names given here. */

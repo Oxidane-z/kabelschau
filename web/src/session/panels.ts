@@ -1,13 +1,21 @@
 import { useEffect, useState } from 'react'
 import type { Panel } from '../commands/view'
+import { storage } from '../persist'
 import { dockOf } from './dockState'
 import { PHONE, type Wanted, panelsAt, stepOf } from './room'
 import { useWindow } from './useWindow'
 
+/** How the page was left, for the next time. A browser that has no room, or gives no storage, only forgets it: that
+ *  must not stop what the person was doing. */
+const left = {
+  getItem: (key: string): string | null => { try { return storage('localStorage')?.getItem(key) ?? null } catch { return null } },
+  setItem: (key: string, text: string) => { try { storage('localStorage')?.setItem(key, text) } catch { /* it is then as it was, the next time */ } },
+}
+
 /** Something the person chose, kept for the next time; undefined until they do. */
 function useChoice(key: string): [boolean | undefined, (v: boolean) => void] {
-  const [v, set] = useState(() => { const s = localStorage.getItem(key); return s == null ? undefined : s === '1' })
-  return [v, next => { set(next); localStorage.setItem(key, next ? '1' : '0') }]
+  const [v, set] = useState(() => { const s = left.getItem(key); return s == null ? undefined : s === '1' })
+  return [v, next => { set(next); left.setItem(key, next ? '1' : '0') }]
 }
 
 /** What stands beside the canvas, each as it was left the last time, as far as there is room for it (room.ts). What
@@ -18,7 +26,7 @@ export function usePanels() {
   const [parts, setParts] = useChoice('kabelschau.parts')
   const [harnesses, setHarnesses] = useChoice('kabelschau.harnesses')
   const [front, setFront] = useState<Wanted['front']>(null)
-  const [dock] = useState(() => dockOf(localStorage))
+  const [dock] = useState(() => dockOf(left))
   const step = useWindow(stepOf), [was, setWas] = useState(step), phone = step <= PHONE
   // The window became a phone's: no drawer lies over the canvas until it is opened there.
   if (was !== step) { setWas(step); if (phone && front) setFront(null) }
@@ -48,12 +56,12 @@ export type Panels = ReturnType<typeof usePanels>
 /** The colours of the page: as chosen, else as the computer has them. */
 export function useLook() {
   const [look, setLook] = useState<'light' | 'dark'>(() => {
-    const saved = localStorage.getItem('kabelschau.theme')
+    const saved = left.getItem('kabelschau.theme')
     return saved === 'dark' || saved === 'light' ? saved : window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
   })
   useEffect(() => {
     document.documentElement.dataset.theme = look
-    localStorage.setItem('kabelschau.theme', look)
+    left.setItem('kabelschau.theme', look)
   }, [look])
   return [look, setLook] as const
 }

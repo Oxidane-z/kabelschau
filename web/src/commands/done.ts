@@ -3,6 +3,7 @@ import type { Doc, Sel } from '../model/types'
 import { cavityNames, pinConnector, pinKey, pinName, pinsOf } from '../model/geometry'
 import { asFile } from '../model/normalize'
 import { listed } from '../model/rewire'
+import { twistsOf } from '../model/twist'
 import { notFound, refuse } from './refuse'
 import type { Refusal, Result } from './types'
 
@@ -22,10 +23,12 @@ export const count = (n: number, what: string) => `${n} ${what}${n === 1 ? '' : 
 /** The first of a list in words, and how many more there are. */
 export const some = (list: string[], most = 12) => (list.length > most ? `${list.slice(0, most).join(', ')} and ${list.length - most} more` : listed(list))
 
+/** The groups of twisted wires, those too that nothing more is said of, and those a file says something of and no wire is in. */
+const groups = (d: Doc): { id: string }[] => { const all = [...twistsOf(d).values()].map(t => t.said); return [...all, ...(d.twists ?? []).filter(t => !all.includes(t))] }
 const LISTS = {
   connector: (d: Doc) => d.connectors, node: (d: Doc) => d.topology.nodes, segment: (d: Doc) => d.topology.segments,
   splice: (d: Doc) => d.splices, 'loose end': (d: Doc) => d.loose_ends ?? [], wire: (d: Doc) => d.wires, cable: (d: Doc) => d.cables ?? [],
-  label: (d: Doc) => d.labels ?? [], load: (d: Doc) => d.loads ?? [], 'finished cable': (d: Doc) => d.finished_cables ?? [], twist: (d: Doc) => d.twists ?? [], model: (d: Doc) => d.styles,
+  label: (d: Doc) => d.labels ?? [], load: (d: Doc) => d.loads ?? [], 'finished cable': (d: Doc) => d.finished_cables ?? [], twist: groups, model: (d: Doc) => d.styles,
 } satisfies Record<string, (d: Doc) => { id: string }[]>
 export type What = keyof typeof LISTS
 

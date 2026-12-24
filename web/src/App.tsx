@@ -53,7 +53,8 @@ export function App() {
   const readOnly = () => say(`Revision ${viewing?.info.revision} is released and cannot be changed. Make a new revision of it.`)
   const store = viewing ? released(own, viewing, readOnly, () => setViewing(null)) : own
   const { doc } = store
-  const engine = useEngine(doc, store.save), report = engine.report
+  const saved = () => store.save() || (say('Not reloaded: this browser could not save your work. Download it as YAML first, or make room.'), false)
+  const engine = useEngine(doc, saved), report = engine.report
   const releases = useReleases()
   const library = useLibrary(say)
   useFreshModels(doc, !!viewing, store.renew, say)

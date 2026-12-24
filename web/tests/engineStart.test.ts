@@ -6,13 +6,13 @@ const wait = (ms: number) => new Promise(ok => setTimeout(ok, ms))
 let root: FakeElement, act: (step: () => void) => void, reload: ReturnType<typeof vi.fn>, stored: () => string
 /** What a start of the engine does, the page the server has now, and what the engines were asked. */
 let start: (w: { onmessage: (e: unknown) => void; onerror: (e: unknown) => void }) => void, served: string | null
-const asked: string[] = []
+const asked: string[] = [], engines: Parameters<typeof start>[0][] = []
 let starts = 0
 const fails = (w: Parameters<typeof start>[0]) => w.onmessage({ data: { fatal: 'TypeError: no network' } })
 const works = (w: Parameters<typeof start>[0]) => w.onmessage({ data: { ready: true } })
 
 beforeAll(async () => {
-  const page = openPage((m, reply) => { if (m.seq > 0) { asked.push(JSON.parse(m.doc).name); if (start === works) reply({ seq: m.seq, error: 'KeyError: x' }) } }, w => { starts++; start(w) })
+  const page = openPage((m, reply) => { if (m.seq > 0) { asked.push(JSON.parse(m.doc).name); if (start === works) reply({ seq: m.seq, error: 'KeyError: x' }) } }, w => { starts++; engines.push(w); start(w) })
   root = page.root
   stored = () => [...page.storage.map.values()].join()
   const script = document.createElement('script')
@@ -86,7 +86,36 @@ describe('the checking engine does not start', () => {
     press('Reload the page')
     expect(reload).not.toHaveBeenCalled()
     expect(root.querySelector('.save-state').textContent).toContain('Save failed')
+    // the text over the button says that the work is saved first: that it was not, and what to do, is said too
+    expect(root.querySelector('.toast').textContent).toBe('Not reloaded: this browser could not save your work. Download it as YAML first, or make room.')
+    expect(root.querySelector('input.docname').value).toBe('Not to be lost')
     full.mockRestore()
+    press('Reload the page')                               // with room it goes on, and nothing is lost
+    expect(stored()).toContain('Not to be lost')
+    expect(reload).toHaveBeenCalledTimes(1)
+    close()
+  })
+  it('keeps what is changed before and while it does not start, as a draft and as a file, and gives that to the next one', async () => {
+    let file: Blob | undefined
+    const url = vi.spyOn(URL, 'createObjectURL').mockImplementation(b => { file = b as Blob; return 'blob:1' })
+    const name = (to: string) => act(() => { const f = root.querySelector('input.docname'); f.value = ''; type(f, to); f.blur() })
+    const close = await open(() => {}, SAME)               // on its way, and then not
+    name('Before it failed')
+    const w = engines.at(-1)!
+    act(() => fails(w))
+    await wait(400)
+    expect(stored()).toContain('Before it failed')
+    name('While it is gone')
+    act(() => { fire(root.querySelector('.save-state'), 'click') })      // the file, at once
+    expect(await file!.text()).toContain('name: While it is gone')
+    await wait(400)
+    expect([root.querySelector('.save-state').textContent, stored().includes('While it is gone')]).toEqual(['Saved locally', true])
+    asked.length = 0
+    start = () => {}
+    press('Try again')
+    await wait(200)
+    expect([asked, root.querySelector('input.docname').value]).toEqual([['While it is gone'], 'While it is gone'])
+    url.mockRestore()
     close()
   })
   it('a design it could not check is said to be that, with the same way on', async () => {

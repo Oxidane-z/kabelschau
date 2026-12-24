@@ -115,9 +115,9 @@ export function opening({ store, run, engine, notices: { say, attempt }, dialog,
       const packed = await packageOf(chosen).catch(() => null)      // one that cannot be read says so below
       if (packed) {
         shown = true
-        const { problems, manifest, doc } = await verifyPackage(packed)
+        const read = await verifyPackage(packed)
         const name = chosen.length === 1 ? chosen[0].name : `${chosen.length} files`
-        dialog({ kind: 'package-check', checked: { name, sha256: await sha256(packed), problems, manifest, doc, readable: !!doc } })
+        dialog({ kind: 'package-check', checked: { ...read, name, sha256: await sha256(packed), readable: !!read.doc } })
       } else for (const f of chosen) rows.push(await read(f))
     })
     if (shown) return

@@ -1,6 +1,7 @@
 import { STAMP, drawingFiles, isDraft, printPage } from '../drawingSheets'
 import type { useEngine } from '../engine'
 import { type Paper, formboard } from '../formboard'
+import { measured } from '../lengthPreview'
 import type { Report } from '../model/report'
 import type { Doc } from '../model/types'
 import { type PackageOptions, freeze, makePackage } from '../package'
@@ -11,6 +12,7 @@ import { TABLES, type Table, csv, csvText } from '../tables'
 import { zip } from '../zip'
 import type { Dialog, Of } from './dialogs'
 import { type Notices, message } from './notices'
+import type { OnPaper } from './paper'
 
 interface Uses {
   store: ReturnType<typeof useDocStore>; engine: ReturnType<typeof useEngine>; notices: Notices
@@ -19,6 +21,7 @@ interface Uses {
   dialog: (d: Dialog) => void; close: () => void
   /** an earlier design to compare with, from its file */ earlier: (file: File) => Promise<Doc>
 }
+const NO_BOARD = 'A formboard needs at least one segment with a length.'
 const zipped = (name: string, files: Parameters<typeof zip>[0]) => download(`${name}.zip`, zip(files), 'application/zip')
 
 /** Everything that is written to a file or printed. What may be made, and what is a draft, the engine says. */
@@ -61,6 +64,12 @@ export function saving({ store, engine, notices: { say, attempt }, releases, rel
 
   /** Opens the dialog of the package, or answers why not. */
   const askPackage = (): string | void => unchecked('package') || dialog({ kind: 'package' })
+  /** Asks for the paper of a drawing or a formboard, unless it could not be made now: then it says why. */
+  const askPaper = (of: OnPaper) => {
+    if (of === 'drawing' ? !started('The drawing') : !checked('formboard')) return
+    if (of === 'formboard' && !doc.topology.segments.some(measured)) return say(NO_BOARD)
+    dialog({ kind: 'paper', of })
+  }
   /** The whole package as one file, or why there is none. */
   const makeIt = async (options: PackageOptions, previous: File | null): Promise<string> => {
     let why = ''
@@ -83,7 +92,7 @@ export function saving({ store, engine, notices: { say, attempt }, releases, rel
     const report = checked('formboard')
     if (!report) return
     const made = formboard(doc, report, paper, projectStem(doc))
-    if (!made) return say('A formboard needs at least one segment with a length.')
+    if (!made) return say(NO_BOARD)
     const draft = draftWords(report)                         // a draft, stamped on every sheet, and named so
     zipped(`${projectStem(doc)}-formboard-${paper}${draft ? '-draft' : ''}`, made.files)
     const { cols, rows, used, split } = made.tiling, n = used.length
@@ -138,6 +147,6 @@ export function saving({ store, engine, notices: { say, attempt }, releases, rel
       say(`Could not make the drawing: ${err instanceof Error ? err.message.split('\n').pop() : err}`)
     }
   }
-  return { yaml, all, table, allCuts, askPackage, package: makeIt, board, wireviz, sheets, drawing }
+  return { yaml, all, table, allCuts, askPackage, askPaper, package: makeIt, board, wireviz, sheets, drawing }
 }
 export type Saving = ReturnType<typeof saving>

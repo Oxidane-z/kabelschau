@@ -5,8 +5,7 @@ export interface EngineShown { state: string; /** it had started, and failed lat
 export function EngineTrouble({ engine, what, still }: { engine: EngineShown; what: string; still: string }) {
   return <div className="muted pad" role="status">
     <p>{what}: the checking engine {engine.state === 'failed' ? (engine.stopped ? 'has stopped' : 'did not start') : 'could not check this design'} ({engine.error}). {still}</p>
-    {engine.newer && <p>A newer version of the editor was published while this page was open, and the engine of this version is gone.
-      Your work is saved in this browser before the page is reloaded.</p>}
+    {engine.newer && <p>A newer version of the editor was published while this page was open. Your work is saved in this browser before the page is reloaded.</p>}
     <button className="small" onClick={engine.again}>{engine.newer ? 'Reload the page' : 'Try again'}</button>
   </div>
 }

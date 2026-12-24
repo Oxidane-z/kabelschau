@@ -1,6 +1,8 @@
 import { readFile } from 'node:fs/promises'
 import { type Page, expect, test } from '@playwright/test'
 import { openTable } from './dock'
+import { openGroup } from './inspector'
+import { fromMenu, onPaper } from './menus'
 
 const connectors = (page: Page) => page.locator('g.conn[data-node]')
 const mod = process.platform === 'darwin' ? 'Meta' : 'Control'
@@ -15,6 +17,27 @@ test('the demo opens laid out and named', async ({ page }) => {
   await demo(page)
   await expect(page.getByLabel('Design name')).toHaveValue('Pico-Lock demo')
   await expect(page.locator('g.seg-label')).toHaveCount(7)
+})
+
+test('a wire and a run of the demo are shown without scrolling, and an explanation is asked for', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await demo(page)
+  const inspector = page.locator('.inspector'), scrolls = () => inspector.evaluate(e => e.scrollHeight - e.clientHeight)
+  await openTable(page, 'Cut list')
+  await page.locator('.bottom-body tbody tr').first().click()
+  await expect(inspector.getByRole('heading', { level: 3 })).toHaveText(/^Wire /)
+  expect(await scrolls()).toBeLessThanOrEqual(0)
+  await expect(inspector.getByLabel('Via')).toBeHidden()                               // in a group that is closed
+  await openGroup(page, 'Route')
+  await expect(inspector.getByLabel('Via')).toBeVisible()
+  await inspector.getByRole('button', { name: 'About Route' }).press('Enter')
+  await expect(inspector).toContainText('A wire takes the shortest way.')
+  await openTable(page, 'Build status')
+  await page.getByRole('table', { name: 'Build status' }).getByRole('row', { name: /S1/ }).click()
+  await expect(inspector.getByRole('heading', { level: 3 })).toHaveText('Segment S1')
+  expect(await scrolls()).toBeLessThanOrEqual(0)
+  await inspector.locator('.wire-line').first().click()
+  await expect(inspector.getByRole('heading', { level: 3 })).toHaveText(/^Wire /)
 })
 
 test('delete, undo and redo', async ({ page }) => {
@@ -71,8 +94,9 @@ test('search finds a connector by part number, with or without the dash', async 
 test('a search for an RF connector lists it under RF coaxial', async ({ page }) => {
   await page.goto('/')
   await page.keyboard.press('/')
-  await page.getByLabel('Search parts').fill('SMA plug straight crimp')
   const rf = page.locator('.parts .fd-cat[aria-label="RF coaxial"]')
+  await expect(rf.locator('[data-fd-row]')).toHaveCount(1)       // one line, at the end, until something is looked for in it
+  await page.getByLabel('Search parts').fill('SMA plug straight crimp')
   await expect(rf.locator('.fd-cat-h')).toBeVisible()
   await expect(rf.locator('[data-fd-row]').filter({ hasText: '60346021210420' }).first()).toBeVisible()
 })
@@ -109,14 +133,12 @@ test('the engine checks the demo and lists what to buy', async ({ page }) => {
   await expect(page.locator('g.label-mark')).toHaveCount(5)
   await openTable(page, 'Parts list')
   await expect(page.locator('.bottom-body tr').filter({ hasText: '503764-0601' })).toBeVisible()
-  await page.getByRole('button', { name: 'Export' }).click()
-  const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('menuitem', { name: 'Bill of materials (CSV)' }).click()])
+  const [file] = await Promise.all([page.waitForEvent('download'), fromMenu(page, 'Export', 'Bill of materials (CSV)')])
   const text = await readFile(await file.path(), 'utf8')
   expect(text.split('\n')[0]).toBe('find,kind,item,maker,part,qty,unit,note,refs,missing')
   expect(text).toContain('1,connector,"Pico-Lock 1.00 mm, 6 circuits",Molex,503764-0601,1,pcs,')
   // the formboard: sheets at full size in one archive
-  await page.getByRole('button', { name: 'Export' }).click()
-  const [board] = await Promise.all([page.waitForEvent('download'), page.getByRole('menuitem', { name: 'Formboard 1:1, A4 sheets (ZIP)' }).click()])
+  const [board] = await Promise.all([page.waitForEvent('download'), onPaper(page, 'Formboard', 'A4')])
   expect(board.suggestedFilename()).toMatch(/-formboard-A4\.zip$/)
   const packed = (await readFile(await board.path())).toString('latin1')
   expect(packed).toContain('-formboard-A4-A1.svg')
@@ -128,8 +150,7 @@ test('the engine checks the demo and lists what to buy', async ({ page }) => {
 test('MOVE-IIIa opens whole from the File menu and splits into its seven networks', async ({ page }) => {
   test.slow()      // the first load fetches Pyodide
   await page.goto('/')
-  await page.getByRole('button', { name: 'File', exact: true }).click()      // the first page has "Open a file"
-  await page.getByRole('menuitem', { name: /Load MOVE-IIIa/ }).click()
+  await fromMenu(page, 'File', /Load MOVE-IIIa/)
   await expect(connectors(page)).toHaveCount(99)
   await expect(page.getByLabel('Design name')).toHaveValue('MOVE-IIIa')
   await expect(page.locator('.engine')).toHaveText('Checked', { timeout: 80_000 })

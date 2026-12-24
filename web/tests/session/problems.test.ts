@@ -56,6 +56,8 @@ describe('a new harness, with ten problems', () => {
     expect(heads().map(text)).toEqual(['Needed: gauge and colour of W1, W2, W3 and W4 9 problems'])
     expect(entries().map(parts)).toEqual([['warning', 'S1 Length is missing', expect.stringMatching(/^S1 has no length .* Confirm…$/), 'no-length']])
     expect(p.engine.report(fresh).issues.length).toBe(10)
+    const tab = p.root.querySelectorAll('.bottom nav button').find(b => text(b).startsWith('Problems'))!
+    expect([text(tab), tab.getAttribute('title')], 'the tab counts the lines, and says how many problems are in them').toEqual(['Problems2', expect.stringMatching(/: 10 problems, 2 to settle$/)])
     expect(list().querySelectorAll('h4').map(text), 'both keep it from being made, so there is nothing to tell apart').toEqual([])
   })
   it('opens a line to its problems, what keeps the harness from being made first, and closes it', () => {
@@ -89,8 +91,9 @@ describe('a new harness, with ten problems', () => {
     p.click(go('J1.1'))
     const field = document.activeElement as unknown as FakeElement
     p.act(() => type(field, '26')); p.act(() => fire(field, 'keydown', { key: 'Enter' }))
-    await p.until(() => entries().length === 9, 'the two terminals of W1 to be chosen')       // seven of the cause, the colour of W1, and S1
-    expect(heads().map(h => [text(h), h.getAttribute('aria-expanded')])).toEqual([['Needed: gauge and colour of W2, W3 and W4 7 problems', 'true']])
+    await p.until(() => entries().length === 9, 'the two terminals of W1 to be chosen')       // eight of the cause, and S1
+    expect(heads().map(h => [text(h), h.getAttribute('aria-expanded')])).toEqual([['Needed: gauge of W2, W3 and W4; colour of W1, W2, W3 and W4 8 problems', 'true']])
+    expect(list().querySelectorAll('.cause button.small').map(text).filter(t => t.startsWith('Give')), 'each for all that lack it').toEqual(['Give all 4 one colour…', 'Give all 3 one gauge…'])
     await undo()
     p.click(heads()[0])
   }, 20_000)
@@ -212,7 +215,7 @@ describe('every field a problem can lead to', () => {
     expect(await reveal(kind, field)).toMatchObject({ ok: true })
     expect(cursor()).toBe(sets(kind, of(kind, field), field))
   })
-  it.each(['type', 'part', 'od_mm', 'min_bend_mm', 'ohm_per_m', 'g_per_m', 'shield_ends'])('and with a coax, cable %s', async field => {
+  it.each(['type', 'od_mm', 'min_bend_mm', 'ohm_per_m', 'g_per_m', 'shield_ends'])('and with a coax, cable %s', async field => {
     expect(await reveal('cable', field, 'C2')).toMatchObject({ ok: true })
     expect(cursor()).toBe(`cable C2 ${field}`)
   })

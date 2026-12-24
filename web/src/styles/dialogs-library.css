@@ -4,7 +4,8 @@
 
 /* the crimp terminals of a connector model */
 .terminals { margin: 10px 0 14px; }
-.terminals h4 { margin: 0 0 6px; }
+.terminals h4 { margin: 0; }
+.terminals .titled { margin-bottom: 6px; }
 .terminal-table { width: auto; margin-bottom: 8px; border-collapse: collapse; }
 .terminal-table th { padding: 0 8px 4px 0; text-align: left; font-weight: normal; color: var(--muted); }
 .terminal-table td { padding: 0 8px 6px 0; border: 0; white-space: nowrap; }

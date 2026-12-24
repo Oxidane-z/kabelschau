@@ -8,7 +8,7 @@ import { type Shown, type Spot, type Thing, among, changeSaid, inSight, keyHint,
 import type { CanvasProps, Target } from './types'
 import type { Sel } from '../doc'
 
-type Uses = Pick<CanvasProps, 'doc' | 'report' | 'sel' | 'multi' | 'wires' | 'focus' | 'unscaled' | 'view' | 'onMenu' | 'run' | 'show'> & { svg: RefObject<SVGSVGElement | null> }
+type Uses = Pick<CanvasProps, 'doc' | 'report' | 'sel' | 'multi' | 'wires' | 'focus' | 'unscaled' | 'view' | 'onMenu' | 'run' | 'show' | 'length'> & { svg: RefObject<SVGSVGElement | null> }
 interface Now {
   at: Spot | null; /** which it was among those beside it */ nth: number
   /** the keyboard is used here: only then is anything drawn or said for it */ on: boolean
@@ -21,7 +21,7 @@ let left: Now | null = null
 
 const NONE: string[] = []
 
-export function useWalk({ svg, doc, report, sel, multi, wires = NONE, focus: lit, unscaled, view, onMenu, run, show }: Uses) {
+export function useWalk({ svg, doc, report, sel, multi, wires = NONE, focus: lit, unscaled, view, onMenu, run, show, length }: Uses) {
   const [now, draw] = useState<Now>({ at: null, nth: 0, on: false, picked: false })
   const kept = useRef(now), put = (n: Now) => { kept.current = n; draw(n) }
   const [entered, enter] = useState(0)                       // asked to go into the inspector, once it shows the thing
@@ -64,9 +64,15 @@ export function useWalk({ svg, doc, report, sel, multi, wires = NONE, focus: lit
     menuKey.current = does === 'menu'
     // after a click on open canvas the first arrow shows where one is, and the other keys are not meant for it
     const lost = !on && !sel
-    if (!does || does === 'menu' || !at || (lost && (does === 'open' || does === 'select' || does === 'add'))) return
+    if (!does || does === 'menu' || !at || (lost && (does === 'open' || does === 'length' || does === 'select' || does === 'add'))) return
+    if (does === 'length' && (at.thing.kind !== 'segment' || !length)) return
     e.preventDefault()
     if (does === 'open') return open(at.thing)
+    if (does === 'length') {
+      quiet.current = true                                   // the keyboard goes to the field: that is said
+      void run('view.reveal', { target: at.thing, inspect: false })
+      return length!.open(at.thing.id)
+    }
     if (does === 'select' || does === 'add') return select(at.thing, does === 'add')
     const to = lost ? at : walk(doc, at, does)
     go(to)
@@ -122,5 +128,5 @@ export function useWalk({ svg, doc, report, sel, multi, wires = NONE, focus: lit
 
   const at = useMemo(() => (now.on ? settled(doc, now.at, now.nth) : null), [now, doc])
   const label = useMemo(() => (at ? nameOf(doc, report, at.thing) + (now.picked ? ', selected' : '') : ''), [at, now, doc, report])
-  return { at, walking: now.on, label, hint: keyHint(moves), says, on: { onKeyDown, onFocus, onBlur: stop, onPointerDownCapture: () => { opened.current = null; seen.current = { ...seen.current, sel: null }; stop() }, onContextMenuCapture } }
+  return { at, walking: now.on, label, hint: keyHint(moves, !!length && at?.thing.kind === 'segment'), says, on: { onKeyDown, onFocus, onBlur: stop, onPointerDownCapture: () => { opened.current = null; seen.current = { ...seen.current, sel: null }; stop() }, onContextMenuCapture } }
 }

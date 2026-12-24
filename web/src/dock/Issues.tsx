@@ -1,7 +1,8 @@
 import { type ReactNode, useState } from 'react'
 import { sizeOf } from '../calc'
-import { type Cause, causeTitle, causesOf, oneForAll } from '../causes'
+import { type Cause, causeTitle, oneForAll } from '../causes'
 import { FIELDS, type WireFields } from '../commands/wire'
+import { Help } from '../Help'
 import { titleOf } from '../issueText'
 import { COLOR_NAMES, WIRE_COLORS } from '../model/colors'
 import { type Issue, type Report, pathText } from '../model/report'
@@ -55,8 +56,8 @@ function GiveAll({ doc, field, ids, stale, run }: { doc: Doc; field: keyof WireF
 
 /** What the checks find, and what a person confirmed. `confirming` is the fingerprint of the finding being
  *  confirmed: the dock keeps it, so that it is still there after a look at another tab. */
-export function Issues({ doc, report, issues, stale, run, confirming, setConfirming }: {
-  doc: Doc; report: Report; issues: Issue[]; stale: boolean; run: Run
+export function Issues({ doc, report, causes, stale, run, confirming, setConfirming }: {
+  doc: Doc; report: Report; /** what the tab counts */ causes: Cause[]; stale: boolean; run: Run
   confirming: string; setConfirming: (fingerprint: string) => void
 }) {
   // which causes are open, each as what it needed when it was opened. Its name is another once the first of that is given
@@ -77,14 +78,15 @@ export function Issues({ doc, report, issues, stale, run, confirming, setConfirm
       return <button type="button" className="small" onClick={e => { e.stopPropagation(); run('finding.withdraw', { fingerprint: i.fingerprint! }) }}>Remove</button>
     return null
   }
-  const giveAll = (problems: Issue[]) => oneForAll(problems, Object.keys(FIELDS) as (keyof WireFields)[])
+  const giveAll = ({ problems, parts }: Cause) => oneForAll(problems, Object.keys(FIELDS) as (keyof WireFields)[], parts)
     .map(x => <GiveAll key={x.field} {...x} doc={doc} stale={stale} run={run} />)
   const line = (i: Issue, n: number, more?: ReactNode) => <Line key={i.fingerprint ?? n} level={i.level} where={i.where} title={titleOf(i.code)} code={i.code} go={wayOf(i)}>
     {i.message} {action(i)}{more}{i.path?.boards?.length ? <small className="way">Its way: {pathText(i.path)}</small> : null}
   </Line>
 
   /** Several problems of one cause: what is missing, and how many wait for it. */
-  const several = ({ problems, needs, blocks }: Cause) => {
+  const several = (cause: Cause) => {
+    const { problems, needs } = cause
     const marks = needs.map(n => sets(n.kind, n.id, n.field))
     const of = (o: string[]) => o.some(m => marks.includes(m)), open = opened.some(of) || problems.some(i => !!i.fingerprint && i.fingerprint === confirming)
     const turn = () => {
@@ -94,8 +96,8 @@ export function Issues({ doc, report, issues, stale, run, confirming, setConfirm
     return <section key={marks[0]} className={`cause ${problems.some(i => i.level === 'error') ? 'error' : 'warning'}`}>
       <div className="cause-head">
         <button type="button" className="go" aria-expanded={open} onClick={turn}>
-          <strong>{causeTitle({ problems, needs, blocks })}</strong> <small>{problems.length} problems</small></button>
-        {giveAll(problems)}
+          <strong>{causeTitle(cause)}</strong> <small>{problems.length} problems</small></button>
+        {giveAll(cause)}
       </div>
       {open && <ul className="issues">{problems.map((i, n) => line(i, n))}</ul>}
     </section>
@@ -105,21 +107,22 @@ export function Issues({ doc, report, issues, stale, run, confirming, setConfirm
     const out: ReactNode[] = []
     let alone: ReactNode[] = []
     const put = () => { if (alone.length) out.push(<ul key={`alone ${out.length}`} className="issues">{alone}</ul>); alone = [] }
-    causes.forEach((c, n) => { if (c.problems.length === 1) alone.push(line(c.problems[0], n, giveAll(c.problems))); else { put(); out.push(several(c)) } })
+    causes.forEach((c, n) => { if (c.problems.length === 1) alone.push(line(c.problems[0], n, giveAll(c))); else { put(); out.push(several(c)) } })
     put()
     return out
   }
-  const causes = causesOf(issues), blocking = causes.filter(c => c.blocks), rest = causes.filter(c => !c.blocks), both = blocking.length > 0 && rest.length > 0
+  const blocking = causes.filter(c => c.blocks), rest = causes.filter(c => !c.blocks), both = blocking.length > 0 && rest.length > 0
   return <>
     {release && !release.formal && <p className="release pad" role="note">{release.message}</p>}
-    {issues.length === 0 && <p className="muted pad">No problems found.</p>}
+    {causes.length === 0 && <p className="muted pad">No problems found.</p>}
     {both && <h4 className="pad">Before it can be made</h4>}
     {listed(blocking)}
     {both && <h4 className="pad">Also to look at</h4>}
     {listed(rest)}
-    {unknown.length > 0 && <p className="muted pad erc-note">Not enough electrical data on {unknown.length === 1 ? 'net' : `${unknown.length} nets`}{' '}
-      {unknown.slice(0, 8).map(n => n.name).join(', ')}{unknown.length > 8 ? '…' : ''}: {unknown.length === 1 ? 'it is' : 'they are'} not verified.
-      Declare their pins in the System view (pick a board, then a pin).</p>}
+    {unknown.length > 0 && <div className="asks muted erc-note">
+      <p>Not enough electrical data on {unknown.length === 1 ? 'net' : `${unknown.length} nets`}{' '}
+        {unknown.slice(0, 8).map(n => n.name).join(', ')}{unknown.length > 8 ? '…' : ''}: {unknown.length === 1 ? 'it is' : 'they are'} not verified.</p>
+      <Help about="electrical data">What a pin gives or takes is declared in the System view: pick a board, then a pin.</Help></div>}
     {release && release.confirmed.length > 0 && <ul className="issues confirmed" aria-label="Confirmed">{release.confirmed.map(f => (
       <Line key={f.fingerprint} level="confirmed" where={f.where} title={titleOf(f.rule)} code={f.rule} go={locate(doc, f.where) ? () => void run('view.reveal', { target: f.where }) : undefined}>
         {f.message} Confirmed by {f.confirmed!.by}{f.confirmed!.date ? ` on ${f.confirmed!.date}` : ''}: {f.confirmed!.why}{' '}
@@ -142,8 +145,7 @@ function Line({ level, where, title, code, go, children }: { level: string; wher
 export function SetAside({ doc, run }: { doc: Doc; run: Run }) {
   const aside = setAside(doc)
   return aside.length > 0 && <>
-    <p className="muted pad">The editor cannot use {aside.length === 1 ? 'this part' : 'these parts'} of the file, and does not show {aside.length === 1 ? 'it' : 'them'}.
-      {' '}{aside.length === 1 ? 'It is' : 'They are'} kept as written, and saved with the design.</p>
+    <p className="muted pad">The editor cannot use {aside.length === 1 ? 'this part of the file. It is' : 'these parts of the file. They are'} kept as written, and saved with the design.</p>
     <ul className="issues aside" aria-label="Kept, not shown">{aside.map((x, i) => (
       <li key={i}><b>kept</b><code>{x.where}</code><span>{x.says} <button className="small" onClick={() => run('design.remove-unread', { where: x.where, says: x.whole, nth: x.nth })}>Remove</button></span></li>))}</ul>
   </>

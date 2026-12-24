@@ -1,3 +1,17 @@
+/* The head of the dialogs that explain themselves behind a ? (DialogHead.tsx): what it opens is a line of its own. */
+.modal > header.helped { display: grid; grid-template-columns: minmax(0, max-content) auto 1fr; gap: 6px 10px; }
+.helped > .help { align-self: end; margin-bottom: 2px; }
+.helped > button:last-child { justify-self: end; }
+.helped > .help-text { grid-area: 2 / 1 / auto / -1; margin: 0; font-size: 12.5px; }
+
+/* a line that stands for what is certain, and opens it (Fold.tsx): as a group of the inspector */
+.fold { display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 4px; border: 0; border-radius: 6px; background: none; font-size: 12.5px; text-align: left; }
+.fold::before { content: ''; flex: none; width: 5px; height: 5px; margin: 0 2px 0 1px; border: solid var(--muted); border-width: 0 1.5px 1.5px 0; transform: rotate(-45deg); }
+.fold[aria-expanded="true"]::before { transform: rotate(45deg); }
+.fold:hover { background: var(--soft); }
+.fold b { font-weight: 600; }
+.fold-body { padding: 0 0 4px 18px; }
+
 /* The dialogs that make wires between boards (BoardHarness.tsx, AddBoard.tsx). Their fields look as those of
    the inspector (.field in styles.css); the pin table's dialog, which is a .board-harness too, gets the same edges. */
 
@@ -6,6 +20,16 @@
 .board-harness .bh-wires select { padding: 3px 5px; }
 .board-harness select[aria-invalid=true] { border-color: var(--hot); }
 .board-harness .bh-end .field > span { width: 96px; }
+.board-harness p.doubt { color: var(--hot); }
+
+/* the two ends on the second step, a line each */
+.board-harness .bh-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 4px 0; font-size: 13px; }
+.board-harness .bh-line select { padding: 4px 6px; font: inherit; max-width: 100%; }
+.board-harness .bh-line p { width: 100%; margin: 0; }
+.board-harness .bh-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 14px 0 8px; }
+.board-harness .bh-head h4 { margin: 0; }
+.board-harness .bh-head .help-text { width: 100%; margin: 0; }
+.board-harness .bh-tools { flex-wrap: wrap; margin-top: 4px; }
 
 /* the length, and what all wires are */
 .board-harness .bh-look { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 22px; }
@@ -14,6 +38,7 @@
 .board-harness .bh-look input[type=number] { flex: none; width: 104px; }
 .board-harness .bh-look .field select { flex: none; }
 .board-harness .bh-look .bh-name { flex: 1 1 240px; }
+.board-harness .bh-look small { color: var(--muted); }
 
 /* one wire's colour, beside its name */
 .board-harness .bh-colour { display: flex; align-items: center; gap: 6px; }
@@ -21,7 +46,8 @@
 .board-harness .bh-colour .chip-lg.none { border-style: dashed; border-color: var(--faint); }
 
 /* what will still be missing, or why it was not made, before the button */
-.board-harness footer > button { flex: none; }
+.board-harness footer > button, .board-harness footer .actions { flex: none; }
+.board-harness footer .actions { display: flex; gap: 8px; }
 .board-harness footer [role=alert] { margin: 0 0 4px; }
 .board-harness .bh-missing, .board-harness .bh-unfit { margin: 0 0 4px; color: var(--hot); }
 .board-harness .bh-unfit { font-weight: 600; }

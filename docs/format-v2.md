@@ -344,7 +344,7 @@ it. Nothing in the file tells such a one from a ring terminal, so none is change
 cannot be a soldered end (it has a part number, it mates a board), and `convert(doc, connectors)` rewrites
 those chosen. Each becomes a node with its id, and each wire on it ends in a loose end there, `finish: soldered`,
 that `goes_to` what the connector's label said; runs, routes and lengths stay. If a confirmation would lapse by
-it, nothing is changed until `accept_loss` is given. In the editor: File > Soldered wire ends.
+it, nothing is changed until `accept_loss` is given. In the editor: File > More > Soldered wire ends.
 
 **Cables.** Wires with the same `cable` are the cores of one multi-core cable, which the top-level
 `cables` list describes: `{id: C1, type: "2-core 26 AWG", shield: true, twisted: true}`. A `cable`
@@ -382,7 +382,7 @@ it is cut, and a wire's own `extra_mm` adds to that wire only (a service loop, s
 | **Calculations** | `report()["calculations"]` (`calc.py`): resistance, voltage drop and loss of each load, wire mass, and bundle diameters and bend radii, each with its sources and what is missing. In the editor: the Calculations tab. See "Calculations" below. |
 | **Coverings, cables** | The length of each covering, and of each cable (its longest core), to order. |
 | **Bill of materials** | `kabelschau bom`: connectors by model, terminals, seals and cavity plugs, loose wire and cable by part number, or by gauge and colour and by type and spec without one (both as cut), coverings, splices and `parts`. A terminal, seal or plug has its part number as `item` and as `part`. `missing` says what a row still lacks to be ordered. The cores of a described cable are not counted again as loose wire. A finished cable (`finished: true`; of `finished_cables`, or its ends `prebuilt` and joined by the wires inside it) is one thing to buy, noted with its ends and length; those wires are in no cut list, wire ends table or total. `refs` lists where each row is used. |
-| **Labels** | One row per label with its text filled in, its kind, where it is and its distance. In the editor: **Wires > Labels** and Export > Labels to print (CSV). |
+| **Labels** | One row per label with its text filled in, its kind, where it is and its distance. In the editor: **Wires > Labels** and Export > Single files > Labels to print (CSV). |
 | **Test table** | `kabelschau testtable`: per net, a continuity check from its first pin to each of its others; every numbered pin without a wire is listed as `open`. `probe` says how a loose end is reached, by hand. Then one `isolated` row per net of several pins: its first pin joins no pin of another net. With the `open` rows that is every check between nets, without a row for every two of them (`report()["isolation"]`). |
 | **Changes** | What a design changes against an earlier one (`changes.py`): wires, pins, parts and everything else that decides what is made, each field before and after, and the checks that are new, gone or to make again. |
 | **System** | One connectivity graph of the boards and the harness (`graph.py`; `report()["system"]`): each board pin a harness pin meets, with its net on the board; each harness pin and splice, with the net it is on; each wire, with its route; the nets with every pin and wire in them; each continuity test with the wires it goes through; what joins each two boards; and the network projects the segments are labelled with. The editor's System view draws it. See "The system" below. |
@@ -747,9 +747,9 @@ be confirmed); confirm or fix W2 (net-mismatch)." Refused, nothing is written:
 
 | Output | When the design may not be made |
 | --- | --- |
-| `cutlist`, `bom`, `testtable`, `ends`; Export > Cut list, Bill of materials, Wire ends, Labels to print, Continuity test table | refused (exit 1) |
+| `cutlist`, `bom`, `testtable`, `ends`; Export > Single files > Cut list, Bill of materials, Wire ends, Labels to print, Continuity test table | refused (exit 1) |
 | `summary -o`; the assembly's Combined CSV | refused while any project may not be made |
-| `draw`; Export > Drawing sheets, Manufacturing drawing, Print | `draw` refuses unless given `--draft`; the editor saves a draft (`…-drawing-draft.svg`, `…-drawing-A4-draft.zip`). Every sheet of a draft is stamped NOT FOR MANUFACTURE with what stands in the way (`2 TO FIX, 1 TO CONFIRM`), and its notes say what to do |
+| `draw`; Export > Drawing, and under Single files Manufacturing drawing and Print | `draw` refuses unless given `--draft`; the editor saves a draft (`…-drawing-draft.svg`, `…-drawing-A4-draft.zip`). Every sheet of a draft is stamped NOT FOR MANUFACTURE with what stands in the way (`2 TO FIX, 1 TO CONFIRM`), and its notes say what to do |
 | Export > Formboard | a draft (`…-formboard-A4-draft.zip`), every sheet stamped |
 | Export > Manufacturing package | a draft (`…-package-draft.zip`): see below |
 | The design itself (Save, Save all, the YAML) | always saved, with its confirmations |
@@ -838,8 +838,8 @@ leaves devices and bindings out, and says so (`not-written`).
 
 ### The drawing
 
-`kabelschau draw design.yaml --sheets FOLDER [--paper A4]` and Export > Drawing sheets write an SVG file for each
-sheet (the editor one PDF of them as well); `-o` and Export > Manufacturing drawing write all of them in one SVG, one
+`kabelschau draw design.yaml --sheets FOLDER [--paper A4]` and Export > Drawing write an SVG file for each
+sheet (the editor one PDF of them as well); `-o` and Export > Single files > Manufacturing drawing write all of them in one SVG, one
 below the other. In code: `kabelschau.drawing.sheets(design, date, paper, releases)`, a list of `{sheet, of, network, svg}`,
 and `draw(...)` with the same arguments.
 
@@ -1250,7 +1250,7 @@ devices:                                          # every connector of a board, 
 - Connector pictures at any angle other than quarter turns.
 - What a soldered end is soldered to, as something the design knows (a pad of a board, say). `goes_to` holds
   it in words. The MOVE-IIIa example still writes its six soldered ends as one-pin connectors, which the bill
-  of materials counts; File > Soldered wire ends makes them loose ends.
+  of materials counts; File > More > Soldered wire ends makes them loose ends.
 - The part number of a finished cable worked out from its length: it is given with `part`, whole.
 
 ## Ready to build

@@ -26,6 +26,10 @@
 .seg-label.missing rect { stroke: var(--hot); stroke-dasharray: 3 2; }
 .seg-label.missing text { fill: var(--hot); }
 .seg-label.selected rect { stroke: var(--accent); stroke-width: 2; }
+/* the length while it is typed, in the place of its label */
+.length-field { position: absolute; display: flex; align-items: center; gap: 4px; padding: 2px 10px; border: 2px solid var(--accent); border-radius: 13px; background: var(--card); color: var(--muted); font: 600 12px var(--mono); }
+.length-field input { width: 58px; padding: 1px 0; border: 0; outline: none; background: none; color: var(--ink); font: inherit; text-align: right; appearance: textfield; }
+.length-field input::-webkit-inner-spin-button { appearance: none; margin: 0; }
 
 .wire { cursor: pointer; }
 .wire path { fill: none; stroke-linejoin: round; stroke-linecap: round; }

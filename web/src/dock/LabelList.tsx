@@ -1,3 +1,4 @@
+import { Help } from '../Help'
 import type { Report } from '../model/report'
 import type { Doc, Sel } from '../model/types'
 import { useRows } from './rows'
@@ -5,7 +6,8 @@ import { useRows } from './rows'
 export function LabelList({ doc, report, setSel }: { doc: Doc; report: Report; setSel: (s: Sel) => void }) {
   const row = useRows(report.labels.length)
   return !report.labels.length
-    ? <p className="muted pad">No labels yet. Select a segment or a wire and add one in the inspector, or use “Label every wire end” in the design overview.</p>
+    ? <div className="asks muted pad"><p>No labels yet.</p>
+      <Help about="labels">Add one to a segment or a wire in the inspector, or to every wire end with nothing selected.</Help></div>
     : (
     <table aria-label="Labels">
       <thead><tr><th>Label</th><th>Text</th><th>Kind</th><th>On</th><th>At</th><th>Part no.</th></tr></thead>

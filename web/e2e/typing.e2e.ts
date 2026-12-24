@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { type Page, expect, test } from '@playwright/test'
+import { fromMenu, openMenu } from './menus'
 
 // What is typed into a field is one step in the design when the person is done with the field, however
 // they leave it: by picking something else on the canvas (which draws the inspector anew), Ctrl+S, a
@@ -10,7 +11,7 @@ import { type Page, expect, test } from '@playwright/test'
 const fixture = fileURLToPath(new URL('../../tests/fixtures/editor/erc-declared.yaml', import.meta.url))
 const ENGINE = { timeout: 80_000 }
 const mod = process.platform === 'darwin' ? 'Meta' : 'Control'
-type Draft = { name: string; topology: { segments: { id: string; length_mm: number }[] }; devices: { interfaces: { id: string; pins: Record<string, unknown>[] }[] }[] }
+type Draft = { name: string; topology: { segments: { id: string; length_mm: number | null }[] }; devices: { interfaces: { id: string; pins: Record<string, unknown>[] }[] }[] }
 /** The harness of that name as this browser keeps it. */
 const draft = (page: Page, name = 'FC and sensor, declared') => page.evaluate(n => Object.keys(localStorage)
   .filter(k => k.startsWith('kabelschau.harness.')).map(k => JSON.parse(localStorage.getItem(k)!)).find(d => d.name === n), name) as Promise<Draft | undefined>
@@ -64,7 +65,7 @@ test('the cut list exported has it: the wires over S1 are 23 mm longer', async (
   test.setTimeout(120_000)
   await expect(page.locator('.engine')).toHaveText('Checked', ENGINE)
   await length(page).fill('123')
-  await page.getByRole('button', { name: 'Export' }).click()
+  await openMenu(page, 'Export')
   await expect(page.locator('.engine')).toHaveText('Checked', ENGINE)
   const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('menuitem', { name: 'Cut list (CSV)' }).click()])
   const rows = (await readFile(await file.path(), 'utf8')).split('\n')
@@ -81,8 +82,7 @@ test('undo takes back what was being typed, and redo brings it again', async ({ 
 })
 
 test('another harness opened: what was typed goes to the one it was typed in', async ({ page }) => {
-  await page.getByRole('button', { name: 'File' }).click()
-  await page.getByRole('menuitem', { name: 'Load the demo harness' }).click()
+  await fromMenu(page, 'File', 'Load the demo harness')
   await expect(page.getByLabel('Design name')).toHaveValue('Pico-Lock demo')
   await page.locator('.stage').click({ position: { x: 20, y: 20 } })
   await page.keyboard.press('l')
@@ -109,6 +109,39 @@ test('Escape drops it, and the same value typed again is no step', async ({ page
   await segment(page, 'S1').click()
   await expect(length(page)).toHaveValue('100')
   expect(await steps(page)).toBe(before)
+})
+
+test('a length is typed on the canvas: Enter takes it, a click on another takes it and goes on there, Escape leaves it', async ({ page }) => {
+  const typed = (id: string) => page.locator('.stage').getByLabel(`Length of ${id} in mm`)
+  await expect(typed('S1')).toBeFocused()                                 // clicked above
+  await page.keyboard.type('123')                                         // over the one that was, which is marked
+  await page.keyboard.press('Enter')
+  await expect(typed('S1')).toHaveCount(0)
+  await expect(length(page)).toHaveValue('123')
+  await expect(page.locator('svg.canvas')).toBeFocused()
+  await page.keyboard.press('F2')
+  await expect(typed('S1')).toBeFocused()
+  await page.keyboard.type('124')
+  await segment(page, 'S2').click()
+  await expect(typed('S2')).toHaveValue('150')
+  await expect.poll(() => lengths(page)).toEqual({ S1: 124, S2: 150, S3: 80 })
+  await page.keyboard.type('9')
+  await page.mouse.wheel(0, 200)                                          // the pointer is on it: the canvas zooms, and the number is left alone
+  await expect(typed('S2')).toHaveValue('9')
+  await page.keyboard.press('Escape')
+  await expect(length(page)).toHaveValue('150')
+
+  // none is left without a length but the two emptied here: Tab goes from one to the other, and closes after the last
+  for (const id of ['S1', 'S3']) { await segment(page, id).click(); await typed(id).fill(''); await page.keyboard.press('Enter') }
+  await expect.poll(() => lengths(page)).toEqual({ S1: null, S2: 150, S3: null })
+  await segment(page, 'S1').click()
+  await page.keyboard.type('10')
+  await page.keyboard.press('Tab')
+  await expect(typed('S3')).toBeFocused()
+  await page.keyboard.type('30')
+  await page.keyboard.press('Tab')
+  await expect(page.locator('.length-field')).toHaveCount(0)
+  await expect.poll(() => lengths(page)).toEqual({ S1: 10, S2: 150, S3: 30 })
 })
 
 test('the design name: going into the field keeps redo; a name typed is one step', async ({ page }) => {

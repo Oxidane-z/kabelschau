@@ -41,6 +41,21 @@ export function saveLibrary(list: Style[]): boolean {
   try { localStorage.setItem(KEY, JSON.stringify(list)); return true } catch { return false }
 }
 
+/** The models put on the canvas last, by id, the newest first: kept in this browser, for whatever design is open. */
+const LAST = 'kabelschau.lastparts.v1', FEW = 5
+export function loadLast(): string[] {
+  try {
+    const raw = JSON.parse(localStorage.getItem(LAST) ?? '[]')
+    return Array.isArray(raw) ? raw.filter(id => typeof id === 'string').slice(0, FEW) : []
+  } catch { return [] }
+}
+/** `id` first, before those that were. */
+export const withLast = (id: string, list: string[]): string[] => [id, ...list.filter(x => x !== id)].slice(0, FEW)
+/** A browser that does not keep it only forgets it. */
+export function saveLast(list: string[]): void {
+  try { localStorage.setItem(LAST, JSON.stringify(list)) } catch { /* the next time without */ }
+}
+
 export const libraryToYaml = (list: Style[]): string => dump(putBack({ styles: list }), 3)
 
 /** Models read from a library file (or a design file: both keep them under `styles`). */

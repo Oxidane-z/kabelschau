@@ -8,6 +8,7 @@ export function useCursor(): (mark: string) => void {
     if (!to) return
     const fields = [...document.querySelectorAll<HTMLElement>('.inspector [data-sets]')]
     const field = fields.find(f => f.getAttribute('data-sets') === to.mark)     // not in the selector: an id may hold a quote
+    for (let g = field?.closest('details'); g; g = g.parentElement?.closest('details')) g.open = true      // a closed group shows it first
     field?.focus()
     if (field instanceof HTMLInputElement) field.select()
   }, [to])

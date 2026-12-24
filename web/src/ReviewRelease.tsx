@@ -2,6 +2,7 @@
 // the way of the next state, what it changed against the release it was made from, and the releases kept.
 import { useEffect, useRef, useState } from 'react'
 import type { Doc, Release } from './doc'
+import { DialogHead } from './DialogHead'
 import type { Difference } from './model/operations.generated'
 import type { ReleaseInfo, State } from './releases'
 import { reviewable } from './releases'
@@ -41,14 +42,13 @@ export function ReviewRelease(p: Props) {
   const file = useRef<HTMLInputElement>(null)
   const at = STATES.findIndex(([s]) => s === state)
   return <Dialog name="Review and release" className="assembly releases" close={p.close}>
-      <header><div><span className="muted">Review and release</span>
-        <h3>{doc.name}{release?.revision ? `, revision ${release.revision}` : ''}</h3></div>
-        <button autoFocus onClick={p.close}>Done</button></header>
+      <DialogHead over="Review and release" title={doc.name + (release?.revision ? `, revision ${release.revision}` : '')} leave="Done" first close={p.close} about="review and release" help={<>
+        A design is a draft while something is in the way of making it, and checked once the checks find nothing. It is reviewed when a person
+        has reviewed exactly this, and released when it is frozen, with its package. A release is never written over, here or from another tab.</>} />
       <div className="assembly-scroll">
         {p.trouble && <p role="alert">{p.trouble}</p>}
         <ol className="rl-states" aria-label="State">
-          {STATES.map(([s, about], i) => <li key={s} className={i < at ? 'past' : i === at ? 'now' : ''} aria-current={i === at && !p.stale ? 'step' : undefined}>
-            <b>{s}</b><span>{about}</span></li>)}
+          {STATES.map(([s, about], i) => <li key={s} className={i < at ? 'past' : i === at ? 'now' : ''} aria-current={i === at && !p.stale ? 'step' : undefined} title={about}><b>{s}</b></li>)}
         </ol>
         {p.stale ? <p className="muted">Checking the design…</p>
           : p.viewing ? <p>This is revision {p.viewing.revision} as it was released on {day(p.viewing.released)}. It cannot be changed.</p>
@@ -69,7 +69,7 @@ export function ReviewRelease(p: Props) {
         {!p.viewing && <div className="rl-go">
           <button className="primary" disabled={!ready || state !== 'reviewed' || needs.length > 0} onClick={p.onRelease}>Release and download the package</button>
           {ready && state === 'released' && <button onClick={() => p.onRevise(as!)}>New revision</button>}
-          <span className="muted">Keep the downloaded package: it is the release. This browser keeps a copy, which goes with its data.</span>
+          {(state === 'reviewed' || state === 'released' || kept.length > 0) && <span className="muted">Keep the downloaded package: this browser’s copy is lost when its data is cleared.</span>}
         </div>}
 
         {!!release?.parent && !p.stale && <Changes key={release.fingerprint} parent={release.parent.revision} compare={p.compare} />}
@@ -90,8 +90,7 @@ export function ReviewRelease(p: Props) {
           </tr>)}</tbody>
         </table>}
       </div>
-      <footer><span className="muted">A release is never written over, here or from another tab.</span>
-        <button onClick={() => file.current?.click()}>Add a released package…</button>
+      <footer><button onClick={() => file.current?.click()}>Add a released package…</button>
         <input ref={file} type="file" accept=".zip" hidden aria-label="Released package"
                onChange={e => { const f = e.target.files?.[0]; if (f) p.onAdd(f); e.target.value = '' }} /></footer>
   </Dialog>

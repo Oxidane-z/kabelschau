@@ -56,7 +56,7 @@ export class FakeElement extends FakeNode {
   checked = false
   defaultValue = ''
   _value = ''
-  get value() { return this._value }
+  get value() { return this._value || (/^option$/i.test(this.nodeName) ? this.getAttribute('value') ?? this.textContent : '') }
   set value(v: string) { this._value = String(v) }
   get tagName() { return this.nodeName }
   get options() { return this.findAll(e => e.nodeName.toLowerCase() === 'option') }

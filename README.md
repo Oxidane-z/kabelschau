@@ -39,12 +39,13 @@ There is no server and no account: a design never leaves your machine.
 1. [Open the editor](https://oxidane-z.github.io/kabelschau/). **Load the demo** shows a finished
    harness; **File > New harness** starts an empty one.
 2. Press `/` and search Parts by family, model or part number. Drag two connectors onto the canvas.
-   The catalogue is filed by kind (wire-to-board, RF coaxial, cable assemblies), then by family;
-   RF coaxial holds Würth Elektronik's cable connectors from MMCX and U.FL-size UMRF to N-type.
+   What you used last comes first. The catalogue is filed by kind (wire-to-board, cable assemblies, RF coaxial),
+   then by family; RF coaxial, one line at the end that opens, holds Würth Elektronik's cable connectors from MMCX
+   and U.FL-size UMRF to N-type.
 3. Drag from a pin of one to a pin of the other. That makes the wire and, if there is none yet, the
    segment between the two connectors.
-4. Double-click the segment's label and give its length in millimetres. Select the wire, or several with
-   `Ctrl` and click, and give a gauge and a colour.
+4. Click the segment's label and type its length in millimetres; `Tab` goes on to the next segment without one.
+   Select the wire, or several with `Ctrl` and click, and give a gauge and a colour.
 5. Look at **Problems** at the bottom: a click on one goes to what is missing. When it is empty, take
    what you need from **Export**:
    **Manufacturing package** is everything at once.
@@ -52,8 +53,8 @@ There is no server and no account: a design never leaves your machine.
 Add a **branch node** from Parts where the harness forks, and a splice on it where wires join.
 Let a wire go over open canvas to leave its end loose, and say in the inspector how it is finished.
 **File > Save as YAML** writes the file; open it again with **File > Open**. The browser also keeps
-your work between visits. **File > Open** also imports a WireViz harness, and **File > Save a
-WireViz copy…** writes one; both list what they leave out first ([docs/compatibility.md](https://github.com/Oxidane-z/kabelschau/blob/main/docs/compatibility.md)).
+your work between visits. **File > Open** also imports a WireViz harness, and **File > More >
+Save a WireViz copy…** writes one; both list what they leave out first ([docs/compatibility.md](https://github.com/Oxidane-z/kabelschau/blob/main/docs/compatibility.md)).
 
 Two tabs share what the browser keeps: each takes in what the other changed, and a harness changed in
 both is kept twice, the second as "… (conflicting copy)". A harness that could not be saved, or that
@@ -145,19 +146,19 @@ override the clearance to housings, double-click the diamond to place it again.
 long on screen as its segment says, at one scale. Runs marked **NTS** cannot be shown to length, or
 have none. `Esc` returns to your own layout. Nothing in the file changes.
 
-**Pin tables.** File > Import a pin table reads a CSV with a row for each pin: the pin, and any of its
+**Pin tables.** File > More > Import a pin table reads a CSV with a row for each pin: the pin, and any of its
 signal, colour, size and where the wire goes. The columns are recognised by English or German headings,
 and you can correct them. It shows what each row would do, lists every row it does not take with the
 reason, and is one step you can undo ([what a table may hold](https://github.com/Oxidane-z/kabelschau/blob/main/docs/compatibility.md#pin-tables-csv)).
 
 **Cables bought finished.** For a cable that comes with its connectors on, select one of them, pick its
-other end under **Bought finished** in the inspector, and give the part number and the length you order. It
+other end under **Finished cable** in the inspector, and give its part number and length. It
 is one item in the bill of materials, and nothing of it is cut or crimped. A cable too short for its run
 is an error; one with length left over is for you to confirm.
 
 **Soldered wire ends.** A wire soldered to a cell, an antenna or a pad has no connector to buy: draw it as a
-loose end that is soldered. In a design that has a connector with one pin there instead, File > Soldered
-wire ends lists these connectors and makes the ones you tick loose ends.
+loose end that is soldered. In a design that has a connector with one pin there instead, File >
+More > Soldered wire ends lists these connectors and makes the ones you tick loose ends.
 
 **Build status.** **Tests and build > Build status** at the bottom shows how far each run is (not started, arrived, to
 crimp, crimped on one side, crimped, installed), filters by it, sets it for all you tick, and counts
@@ -166,9 +167,9 @@ each network. It records what has been done, so it changes no check, and
 
 **Labels.** A printed label goes on a segment or on a wire end: add one from the inspector or the
 right-click menu, drag a segment's label along its run, or put one on every wire end in one step
-from the design overview. Export > Labels to print (CSV) lists them with their text filled in.
+from the design overview. Export > Single files > Labels to print (CSV) lists them with their text filled in.
 
-**Formboard.** Export > Formboard 1:1 gives a ZIP with one SVG per sheet and the whole board as one
+**Formboard.** Export > Formboard asks for the paper and gives a ZIP with one SVG per sheet and the whole board as one
 file. Every run is as long as its segment says, bent no tighter than its bundle allows, with a
 dimension, pairs of nail marks, tie marks on bare runs and its covering from start to stop. Each
 connector has its wires fanned out and a table of what goes in every cavity. Lengths run from the
@@ -381,7 +382,7 @@ SVG is displayed or converted; otherwise the viewer substitutes one and labels m
 the cable list by `python tools/examples/move_iiia.py`: connector ids a shop can read (`CDH-4.17`),
 every housing with its part number and crimp terminal, the pin maps the cable list gives in its
 comments, a gauge and a colour on every crimped wire, a label on every cable, and the RF and Samtec
-cables described as cables. Open it in the editor with **File > Load MOVE-IIIa**. Colours follow
+cables described as cables. Open it in the editor with **File > More > Load MOVE-IIIa**. Colours follow
 one rule: black is the return, red the supply, I2C is SDA blue and SCL yellow, and every other wire
 takes brown, orange, yellow, green, blue, violet, grey, white in pin order, so no two wires of a
 cable share a colour. What the builder assumes rather than reads is listed at the top of the file.

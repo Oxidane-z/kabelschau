@@ -20,6 +20,7 @@ import { useCursor } from './session/cursor'
 import { NO_DIALOG, useDialog } from './session/dialogs'
 import { reachOf, useEntrance } from './session/entrance'
 import type { At, Does, Local } from './session/keys'
+import { useLengthField } from './session/lengthField'
 import { useFreshModels, useLibrary } from './session/library'
 import { useNotices } from './session/notices'
 import { LitNote, ReleaseNote, ScaleNote } from './session/OnStage'
@@ -70,6 +71,7 @@ export function App() {
   const [trueLength, setTrueLength] = useState(false)
   const [menu, setMenu] = useState<Open | null>(null)
   const [clip, setClip] = useState<string[]>([])
+  const length = useLengthField(store.current)
   const asked = useDialog()
   // the routes to review may all be right by now: then that dialog is not there, and holds no key
   const dialogs = asked.dialog.kind === 'route-fixes' && !fixes.length ? { ...asked, dialog: NO_DIALOG } : asked, { dialog } = dialogs
@@ -138,7 +140,7 @@ export function App() {
     const { items, select: about } = menuFor(target, doc, report, { ids: multi, wires }, {
       rotate: (id, back) => run('connector.rotate', { id, ...(back && { back }) }), duplicate: ids => duplicate(run, ids), align: (ids, how) => run('items.align', { ids, how }),
       replace: connector => run('view.dialog', { dialog: 'replace-connector', connector }), remove: what => remove(run, what ? [what] : selection.all), wires: wires => run('view.select', { wires }), edit,
-      splice: at => run('splice.add', { at }), label: where => run('label.add', { where }), labelEnds: wire => run('label.wire-ends', { wires: [wire] }),
+      splice: at => run('splice.add', { at }), length: id => (viewing ? edit({ kind: 'segment', id }) : length.open(id)), label: where => run('label.add', { where }), labelEnds: wire => run('label.wire-ends', { wires: [wire] }),
       twist: ids => run('wires.twist', { ids }), untwist: ids => run('wires.untwist', { ids }),
       paste, selectAll: () => run('view.select', { all: true }), fit: () => run('view.fit', {}), fullSize: () => run('view.zoom', { to: 1 }),
       fitGroup: s => { const ids = groupOf(doc, s); if (ids) canvas.fitGroup(ids) },
@@ -152,6 +154,7 @@ export function App() {
     const [x, y] = to ?? canvas.middle(), made = placePart(run, part, library.mine, to ? { at: { x, y } } : { near: { x, y } })
     if (!made) return say('That model could not be loaded.')
     if (!made.ok) return
+    if (part.kind !== 'node' && part.kind !== 'plain') library.used(part.id, doc.styles.some(s => s.id === part.id))
     panels.putAway()
     if (made.select?.kind === 'connector' && (!to || 'far' in made.value!)) canvas.fit()
   }
@@ -187,14 +190,13 @@ export function App() {
               pinTable={doc.connectors.length > 0 && !viewing} more={[
                 ...(networks.action ? [{ label: networks.action, run: networks.run }] : []),
                 ...(fixes.length ? [{ label: `Review ${fixes.length} cable route${fixes.length > 1 ? 's' : ''}…`, run: () => run('view.dialog', { dialog: 'route-fixes' }) }] : []),
-                ...(!viewing && mayBeSoldered(doc) ? [{ label: 'Soldered wire ends…', run: () => run('view.dialog', { dialog: 'soldered-ends' }) }] : []),
-              ]} />
+              ]} rare={!viewing && mayBeSoldered(doc) ? [{ label: 'Soldered wire ends…', run: () => run('view.dialog', { dialog: 'soldered-ends' }) }] : []} />
       <Rail run={run} tool={preview || panKey ? 'hand' : tool} panels={panels} />
       {harnesses && <Harnesses items={store.harnesses} current={store.current} onSelect={id => run('project.select', { id })} onNew={newHarness}
                                action={networks.action} onAction={networks.run}
                                onOpen={() => file.current?.click()} onRename={(id, name) => run('project.rename', { id, name })} onDuplicate={id => run('project.duplicate', { id })}
                                onRemove={id => void removeHarness(id)} onMove={(id, to) => run('project.move', { id, to })} onClose={() => panels.show('harnesses', false)} />}
-      {parts && <Parts doc={doc} mine={library.mine} onAdd={place} onManage={() => run('view.dialog', { dialog: 'library' })} onClose={() => panels.show('parts', false)} />}
+      {parts && <Parts doc={doc} mine={library.mine} last={library.last} onAdd={place} onManage={() => run('view.dialog', { dialog: 'library' })} onClose={() => panels.show('parts', false)} />}
 
       <div className="stage" ref={stage}
            onDrop={e => {
@@ -207,7 +209,7 @@ export function App() {
         <Canvas key={preview ? 'preview' : 'edit'} unscaled={preview?.approximate} doc={displayed} report={report} loading={engine.state === 'loading'}
                 sel={sel} setSel={select} multi={multi} wires={wires} setMulti={selection.selectMany} tool={preview ? 'hand' : tool} panKey={panKey}
                 onMenu={onMenu} onOpen={edit} showPins={panels.tables} focus={focus?.wires} mates={focus?.mates}
-                view={canvas.view} setView={canvas.move} say={say} run={run} harness={store.current} show={canvas.show} covered={view === 'system'} />
+                view={canvas.view} setView={canvas.move} say={say} run={run} harness={store.current} length={viewing || preview ? undefined : length} show={canvas.show} covered={view === 'system'} />
         {preview && <ScaleNote preview={preview} zoom={canvas.view.k} exit={() => run('view.show', { what: 'true-length', on: false })} />}
         {blank && <Welcome key={`start-${store.current}`} listed={viewing ? 0 : doc.connections?.rows?.length ?? 0} list={() => run('view.dialog', { dialog: 'connections' })}
                            choose={kinds => chooseFiles(file.current, kinds)} parts={() => run('view.find-part', {})}

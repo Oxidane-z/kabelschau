@@ -1,7 +1,7 @@
 // The connector finder's query logic: what a search and a pin filter find, and how it is grouped.
 import { describe, expect, it } from 'vitest'
 import {
-  EMPTY_QUERY, OTHER, type FinderItem, byCategory, differs, familyMeta, findFamilies, fold, isActive, matches, modelItem, parsePins, pinRange, terms,
+  EMPTY_QUERY, OTHER, type FinderItem, byCategory, differs, familyMeta, findFamilies, fold, isActive, isClosed, matches, modelItem, parsePins, pinRange, terms,
 } from '../src/Finder'
 
 const item = (id: string, title: string, family: string | undefined, pins: number | undefined, maker?: string, part?: string): FinderItem =>
@@ -144,15 +144,17 @@ describe('categories', () => {
   const w2b = (it: FinderItem): FinderItem => ({ ...it, category: 'Wire-to-board' })
   const list = [w2b(pico2), sma, w2b(ph4), bnc, odd]
 
-  it('files families under their category, by name, the uncategorised last', () => {
-    const { families } = findFamilies(list, EMPTY_QUERY)
+  it('files families under their category: wire-to-board first, then the others by name, RF coaxial at the end', () => {
+    const dsub = { ...item('d9', 'DE-9 plug', 'D-Sub', 9, 'Any', 'DE-9P'), category: 'D-Sub' }, cable = { ...item('a1', 'AcceleRate', 'AcceleRate', 8, 'Samtec', 'ARC6'), category: 'Cable assemblies' }
+    const { families } = findFamilies([...list, dsub, cable], EMPTY_QUERY)
     expect(families.map(f => [f.category, f.name])).toEqual([
-      ['RF coaxial', 'BNC'], ['RF coaxial', 'SMA'], ['Wire-to-board', 'JST PH'], ['Wire-to-board', 'Pico-Lock 1.00'], [undefined, OTHER]])
+      ['Wire-to-board', 'JST PH'], ['Wire-to-board', 'Pico-Lock 1.00'], ['Cable assemblies', 'AcceleRate'], ['D-Sub', 'D-Sub'], [undefined, OTHER], ['RF coaxial', 'BNC'], ['RF coaxial', 'SMA']])
+    expect(['Wire-to-board', 'Cable assemblies', undefined, 'RF coaxial'].map(isClosed)).toEqual([false, false, false, true])
   })
   it('makes one run per category, calling the rest "Other" only beside named ones', () => {
     const runs = byCategory(findFamilies(list, EMPTY_QUERY).families)
     expect(runs.map(r => [r.name, r.families.map(f => f.name)])).toEqual([
-      ['RF coaxial', ['BNC', 'SMA']], ['Wire-to-board', ['JST PH', 'Pico-Lock 1.00']], [OTHER, [OTHER]]])
+      ['Wire-to-board', ['JST PH', 'Pico-Lock 1.00']], [OTHER, [OTHER]], ['RF coaxial', ['BNC', 'SMA']]])
     expect(byCategory(findFamilies(all, EMPTY_QUERY).families).map(r => r.name)).toEqual([undefined])
   })
   it('finds every model of a category by its name', () => {
@@ -186,8 +188,8 @@ describe('modelItem', () => {
       family: 'Pico-Lock 1.00', maker: 'Molex', part: '503764-0201', img: 'a.png', drawn: true,
     })
   })
-  it('falls back on the id, and says what is missing or special', () => {
-    expect(modelItem('design', { id: 'm1' })).toMatchObject({ key: 'design:m1', title: 'm1', sub: 'No part number', pins: undefined, family: undefined })
+  it('falls back on the id, says what is special, and asks for no part number', () => {
+    expect(modelItem('design', { id: 'm1' })).toMatchObject({ key: 'design:m1', title: 'm1', sub: '', pins: undefined, family: undefined })
     expect(modelItem('builtin', { id: 'q', model: 'Qwiic', pincount: 4, maker: 'SparkFun', part: 'PRT-14427', prebuilt: true }, { inDesign: true, note: 'in design' }))
       .toMatchObject({ sub: 'SparkFun PRT-14427 · pre-built · in design', inDesign: true })
     expect(modelItem('mine', { id: 'x', family: 7 }).family).toBeUndefined()

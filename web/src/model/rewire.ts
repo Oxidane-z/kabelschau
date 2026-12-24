@@ -67,7 +67,7 @@ export interface Rewiring {
  *  drain shares the wire's terminal. A pin is matched by its cavity (`pinKey`), so `B.T` and `B.1` are
  *  one pin when the housing names pin 1 T. An end stays, with a doubt, when wires that do not move are
  *  on its pin too or the wires leaving it go to different pins. */
-function moveShields(before: Doc, next: Doc, b: string, moved: Moved[], removed: Wire[]): { doc: Doc; shields: MovedShield[]; doubts: string[] } {
+export function moveShields(before: Doc, next: Doc, b: string, moved: Moved[], removed: Wire[]): { doc: Doc; shields: MovedShield[]; doubts: string[] } {
   const none = { doc: next, shields: [] as MovedShield[], doubts: [] as string[] }
   if (!moved.length || !next.cables?.some(c => c.shield_ends?.length)) return none
   const goes = new Map<string, string[]>()          // the pin a moved end leaves -> where moved ends go

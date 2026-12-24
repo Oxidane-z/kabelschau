@@ -211,6 +211,7 @@ puts the file where it belongs. What is in a file is data. Nothing in it is run 
 | [`wire.share-figures`](#wireshare-figures) | Give the other wires of this size its figures | edit |
 | [`wires.set`](#wiresset) | Change several wires | edit |
 | [`wires.find`](#wiresfind) | Find wires | engine |
+| [`wires.set-rows`](#wiresset-rows) | Change wires row by row | edit |
 | [`wires.twist`](#wirestwist) | Twist together | edit |
 | [`wires.untwist`](#wiresuntwist) | Untwist | edit |
 
@@ -1862,6 +1863,26 @@ Lists the wires that something is true of, by their ids in value.wires, for wire
   - `signal` (text): those with exactly this signal
   - `net` (text): those on this net, which is all that is electrically joined: its name, as GND, or a pin on it, as J1.3. Only wires.find works that out: ask it, and give the ids to the other
   - `has_none` (list of `"size"`, `"awg"`, `"mm2"`, `"od_mm"`, `"color"`, `"signal"`, `"cable"`, `"via"`, `"extra_mm"`, `"part"`): those where none of these is given; size is awg and mm2 together
+
+### wires.set-rows
+
+Change wires row by row: kind `edit`.
+
+Changes several wires, each in its own way, and adds wires, in one step. A row with an id changes that wire, and leaves what it does not name. A row without one is a new wire, for which wire.add says what holds. All of it is done or nothing: if anything is wrong it is refused with the code bad-rows, and details.cells lists every wrong cell with its row (counted from 0), field, code and message. value.wires is the wire of each row, in order, value.added those that are new and value.changed those that are different now.
+
+- `rows` (list of object, needed): the wires, each by a row of its own
+  - `id` (text): the wire, as W1. If not given, the row is a new one
+  - `from` (text or null): its first end: a pin (J1.3), a splice (SP1) or a loose end (LE1). On another pin of the same connector it keeps the terminal named for it; a label stays wherever it goes. null, or an empty text, leaves the end loose where it was
+  - `to` (text or null): its other end, in the same way. A new wire needs both
+  - `signal` (text or null): the name of its signal
+  - `color` (text or null): its colour as a code: BK black, WH white, GY grey, PK pink, RD red, OG orange, YE yellow, GN green, TQ turquoise, BU blue, VT violet, BN brown, OL olive, LB light blue, BG beige, IV ivory, SL slate, CU copper, SN tin, SR silver, GD gold. Two with a stroke between them where it has a stripe, as GN/YE. A hex colour, as #ff8000, is taken too
+  - `awg` (number or null): its size as AWG, from 0 to 50. A wire has one size: this takes mm2 away
+  - `mm2` (number or null): its size as a cross-section in mm², in place of awg, which this takes away
+  - `od_mm` (number or null, more than 0): its diameter over the insulation in mm, measured or from its data sheet. With the size it decides which terminal fits
+  - `cable` (text or null): the id of the cable it is a core of, as C1. A name no cable has yet makes one: say what it is with cable.set
+  - `extra_mm` (number or null): length added to the way it takes, in mm
+  - `via` (list of text or null): ids of the nodes and segments it has to pass, in order; none for the shortest way
+- `dry_run` (true or false): true to change nothing, and only answer what it would do, or what is wrong
 
 ### wires.twist
 

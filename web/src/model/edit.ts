@@ -231,17 +231,20 @@ export const patchConnector = (d: Doc, id: string, p: Patch<Connector>): Doc => 
 export const patchSplice = (d: Doc, id: string, p: Patch<Splice>): Doc => ({ ...d, splices: patchIn(d.splices, id, p) })
 export const patchLoose = (d: Doc, id: string, p: Patch<LooseEnd>): Doc => ({ ...d, loose_ends: patchIn(d.loose_ends ?? [], id, p) })
 export const patchWire = (d: Doc, id: string, p: Patch<Wire>): Doc => ({ ...d, wires: patchIn(d.wires, id, p) })
-/** The same put into several wires. A wire has one size: one given as AWG takes a size in mm² away, and the
- *  other way round. One that goes into a cable leaves those it was twisted with outside. Returns the wires that lost a size so. */
-export function setWires(d: Doc, ids: Iterable<string>, p: Patch<Wire>): [Doc, string[]] {
-  const on = new Set(ids), other = p.awg != null ? 'mm2' : p.mm2 != null ? 'awg' : null, resized: string[] = []
+/** The same put into several wires, into each what is given for it. A wire has one size: one given as AWG takes a size in
+ *  mm² away, and the other way round. One that goes into a cable leaves those it was twisted with outside. Returns the wires
+ *  that lost a size so, unless that was asked for. */
+export function setEach(d: Doc, given: ReadonlyMap<string, Patch<Wire>>): [Doc, string[]] {
+  const resized: string[] = []
   const wires = d.wires.map(w => {
-    if (!on.has(w.id)) return w
-    if (other && w[other] != null) resized.push(w.id)
+    const p = given.get(w.id), other = p?.awg != null ? 'mm2' : p?.mm2 != null ? 'awg' : null
+    if (!p) return w
+    if (other && w[other] != null && !(other in p)) resized.push(w.id)
     return patched(w, other ? { ...p, [other]: undefined } : p)
   })
   return [settleTwists(d, { ...d, wires }), resized]
 }
+export const setWires = (d: Doc, ids: Iterable<string>, p: Patch<Wire>): [Doc, string[]] => setEach(d, new Map([...ids].map(id => [id, p])))
 export const patchSegment = (d: Doc, id: string, p: Patch<Segment>): Doc =>
   ({ ...d, topology: { ...d.topology, segments: d.topology.segments.map(s => {
     if (s.id !== id) return s

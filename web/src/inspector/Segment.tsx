@@ -41,7 +41,7 @@ export function SegmentPanel({ doc, sel, report, run, setSel }: Shown) {
       )}
       <Labels doc={doc} run={run} report={report} spots={[{ where: s.id, add: 'Add a label' }]} />
       <div className="row"><DeleteButton sel={sel} label="Delete segment" run={run} /></div>
-      <Wires wires={doc.wires.filter(w => ids.includes(w.id))} title="Wires running through" run={run} setSel={setSel} />
+      <Wires doc={doc} wires={doc.wires.filter(w => ids.includes(w.id))} title="Wires running through" run={run} setSel={setSel} />
     </aside>
   )
 }

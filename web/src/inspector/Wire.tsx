@@ -11,6 +11,7 @@ import { CablePart, WirePart } from './Buying'
 import { type Shown, num } from './common'
 import { CableFigures, WireFigures } from './Figures'
 import { Labels } from './Labels'
+import { WireTwist } from './Twist'
 import { WireRow } from './Wires'
 
 /** The other wire of a differential pair. What pairing takes from a cable is said before it is made. */
@@ -99,6 +100,7 @@ export function WirePanel({ doc, sel, report, run, setSel }: Shown) {
           </>
         )
       })()}
+      <WireTwist doc={doc} w={w} run={run} setSel={setSel} />
     </aside>
   )
 }

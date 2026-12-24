@@ -333,7 +333,9 @@ def check(design) -> None:
             continue
         silent = [c for c in open_ if not _listed(ends[c])]
         why = (["%s is not a type that is known here" % name] if known(name) is None else []) + (
-            ["the model of %s does not say which cables it takes" % join(silent)] if silent else [])
+            ["the model of %s does not say which cables it takes" % join(silent)] if silent else []) + (
+            ["%s is made for %s, and not all of these are types that are known here" % (c, join(_listed(ends[c]), 8)) for c in open_ if c not in silent]
+            if known(name) else [])
         design._issue("warning", "coax-unchecked", line["id"], "Whether %s %s made for coax %s is not checked: %s." % (
             join(open_), "is" if len(open_) == 1 else "are", line["id"], ", and ".join(why)),
-            [] if known(name) is None else [need("style", sid, "cables") for sid in dict.fromkeys(str(ends[c]["id"]) for c in silent)])
+            [] if known(name) is None else [need("style", sid, "cables") for sid in dict.fromkeys(str(ends[c]["id"]) for c in open_)])

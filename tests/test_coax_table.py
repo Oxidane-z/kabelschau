@@ -53,3 +53,19 @@ def test_the_table_is_small_and_has_a_line_for_each_cable():
     text = TABLE.read_text(encoding="utf-8")
     assert len(text) < 10_000                           # the editor loads it
     assert sum(line.lstrip().startswith('{"type"') for line in text.splitlines()) == len(coax.CABLES)
+
+
+def test_a_model_for_a_cable_that_is_not_known_is_said_to_be_unchecked_and_why():
+    from kabelschau.design import Design
+    def asked(cables, name="RG316"):
+        style = {"id": "S", "model": "Plug", "category": "RF coaxial", "pincount": 1, "cables": cables}
+        d = Design({"kabelschau": 5, "name": "x", "styles": [style], "connectors": [{"id": "J1", "style": "S"}, {"id": "J2", "style": "S"}],
+                    "topology": {"nodes": [], "segments": [{"id": "S1", "between": ["J1", "J2"], "length_mm": 300}]}, "splices": [],
+                    "cables": [{"id": "K1", "kind": "coax", "type": name}], "wires": [{"id": "W1", "from": "J1.1", "to": "J2.1", "cable": "K1"}]})
+        return [i for i in d.report()["issues"] if i["code"] in ("coax-unchecked", "coax-connector")]
+    said, = asked("Acme 5")
+    assert said["code"] == "coax-unchecked" and "J1 and J2" in said["message"] and "Acme 5" in said["message"]
+    assert [(n["kind"], n["id"], n["field"]) for n in said["needs"]] == [("style", "S", "cables")]
+    assert asked("Acme 5/RG316") == [] and asked("Acme 5", "acme 5") == []       # one of them fits, or it is the same name
+    assert [i["code"] for i in asked("RG58", "RG58A/U")] == [] and {i["code"] for i in asked("RG174", "RG58A/U")} == {"coax-connector"}
+    assert "Acme 6 is not a type that is known here" in asked("RG316", "Acme 6")[0]["message"]

@@ -1,13 +1,15 @@
 import { finishedAt } from '../bought'
 import { coreOf } from '../calc'
 import { detachEnd, joinEnd, looseEnd } from '../loose'
-import { addWire, joinLooseParts, setWires } from '../model/edit'
+import { coaxOf } from '../model/coax'
+import { joinLooseParts, setWires } from '../model/edit'
 import { COLOR_NAMES, knownColor } from '../model/colors'
 import { pinConnector, pinKey, shieldEnds } from '../model/geometry'
 import { pairMates, pairable, setPair } from '../model/rewire'
 import type { Doc, Terminal, Wire } from '../model/types'
 import { FIELDS as NEEDED } from '../needs'
 import { ACCEPT, id, number, oneOf, text, values } from './args'
+import { coaxMade, drawWire, notCoax, ofCoax } from './coax'
 import { already, done, endOf, has, missing, some } from './done'
 import { deletes, stranded } from './items'
 import { notFound, refuse } from './refuse'
@@ -32,8 +34,11 @@ const TERMINALS: { [K in keyof Terminals]-?: Schema } = {
   from_terminal: text('part number of the terminal at its first end, in place of the one chosen by size'), to_terminal: text('the same at its other end'),
 }
 
-/** A refusal if a diameter is given to a shield: it lies in its cable and has none of its own. */
+/** A refusal if a diameter is given to a shield: it lies in its cable and has none of its own. Nor has the centre conductor
+ *  of a coax, and no gauge or colour either (coax.ts). */
 export function shielded(doc: Doc, wires: Wire[], a: WireFields): Refusal | null {
+  const coax = ofCoax(doc, wires, a)
+  if (coax) return coax
   const all = a.od_mm == null ? [] : wires.filter(w => w.core === 's' && coreOf(doc, w))
   return all.length ? refuse('is-core', `${some(all.map(w => w.id))} ${all.length > 1 ? 'are shields' : 'is the shield'} of a cable, with no diameter of ${all.length > 1 ? 'their' : 'its'} own. Leave ${all.length > 1 ? 'them' : 'it'} out.`, 'od_mm', { shields: all.map(w => w.id) }) : null
 }
@@ -84,7 +89,7 @@ const add: Edit<{ from: string; to: string } & WireFields & Terminals, { wire: s
   id: 'wire.add', title: 'Add a wire', kind: 'edit',
   args: {
     type: 'object', required: ['from', 'to'], additionalProperties: false,
-    description: 'Joins two ends by a wire. What is not given it takes from a wire on the same pin, or from the pinout of the connector\'s model. A segment is made between two connectors only if neither of them has one yet (value.segment). If either has one, none is made, even where nothing leads from one to the other: a note then says that the wire has no way, and segment.add makes it one. An end that is a loose end is joined instead: the wire that ended there goes on to the other end, and value.joined names the loose end that is gone; a connector there with no segment yet gets one to where the loose end was.',
+    description: 'Joins two ends by a wire. What is not given it takes from a wire on the same pin, or from the pinout of the connector\'s model. One to a connector for coaxial cable is a coax from the start, in a cable of its own: a note says so, and which type it is, or that the type is still to be given (cable.set). Such a wire takes no gauge and no colour. A segment is made between two connectors only if neither of them has one yet (value.segment). If either has one, none is made, even where nothing leads from one to the other: a note then says that the wire has no way, and segment.add makes it one. An end that is a loose end is joined instead: the wire that ended there goes on to the other end, and value.joined names the loose end that is gone; a connector there with no segment yet gets one to where the loose end was.',
     properties: { from: id('a pin (J1.3), a splice (SP1) or a loose end (LE1)'), to: id('the other end, written the same way'), ...FIELDS, ...TERMINALS },
   },
   run: ({ doc }, { from: a, to: b, ...given }) => {
@@ -99,14 +104,14 @@ const add: Edit<{ from: string; to: string } & WireFields & Terminals, { wire: s
     const loose = [to.end, from.end].find(wired), other = loose === to.end ? from.end : to.end
     if (loose && looseEnd(doc, other)) return refuse('loose', `${from.end} and ${to.end} are both loose ends. Two wires are joined at a splice.`, b)
     const base = loose ? doc : joinLooseParts(doc, pinConnector(from.end) ?? '', pinConnector(to.end) ?? '')
-    const [made, wire] = loose ? joinEnd(doc, loose, other)! : addWire(base, from.end, to.end), w = made.wires.find(x => x.id === wire)!
-    const bad = noPin(loose ? w : { from: from.end, to: to.end }, given)
+    const [made, wire] = loose ? joinEnd(doc, loose, other)! : drawWire(base, from.end, to.end, given.cable), w = made.wires.find(x => x.id === wire)!
+    const bad = noPin(loose ? w : { from: from.end, to: to.end }, given) ?? ofCoax(made, [w], given)
     if (bad) return bad
     const segment = made.topology.segments.length > doc.topology.segments.length ? made.topology.segments.at(-1)!.id : undefined
     const [next] = setWires(made, [wire], values(given))
     return done(doc, next, { value: { wire, ...(segment && { segment }), ...(loose && { joined: loose }) }, select: { kind: 'wire', id: wire },
       notes: [loose && `${wire} now ends at ${other}, and is loose there no more.`, segment && `Added segment ${segment}: set its length.`, 
-        noRun(next, [wire], ...ends(next.wires.find(x => x.id === wire)!)), ...doubts(doc, given, next, [wire])] })
+        noRun(next, [wire], ...ends(next.wires.find(x => x.id === wire)!)), ...coaxMade(doc, next), notCoax(next, wire), ...doubts(doc, coaxOf(next, w) ? { ...given, cable: undefined } : given, next, [wire])] })
   },
 }
 
@@ -169,6 +174,8 @@ const pair: Edit<{ id: string; with: string; accept_loss?: boolean }, { cable: s
     const none = missing(doc, 'wire', a.id, a.with)
     if (none) return none
     if (a.id === a.with) return refuse('same-place', 'A wire cannot be paired with itself.', a.with)
+    const coax = ofCoax(doc, doc.wires.filter(w => w.id === a.id || w.id === a.with), { cable: null })
+    if (coax) return coax
     const mates = pairMates(doc, a.id), now = doc.wires.find(w => w.id === a.id)!.cable!
     if (mates.length === 1 && mates[0].id === a.with) return already(`${a.id} and ${a.with} are a pair already.`, { cable: now })
     const may = pairable(doc, a.id).map(w => w.id)

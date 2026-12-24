@@ -1,7 +1,8 @@
-import { type KeyboardEvent, type PointerEvent, type RefObject, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { type KeyboardEvent, type PointerEvent, type RefObject, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { BuildTab } from '../BuildStatus'
 import { BomTable } from '../Buying'
 import { CalculationsTab } from '../Calculations'
+import { causesOf } from '../causes'
 import { DOCK, DOCK_TABS, type DockTab, type DockTable, tabOf } from '../commands/view'
 import { type EngineShown, EngineTrouble } from '../EngineTrouble'
 import { Icon } from '../Icons'
@@ -53,10 +54,12 @@ export function Dock({ doc, report, setSel, engine, stale, run, dock, focus = nu
     return () => seen.disconnect()
   }, [])
 
-  const issues = report?.issues.filter(i => i.code !== 'format-version') ?? []
+  const issues = useMemo(() => report?.issues.filter(i => i.code !== 'format-version') ?? [], [report])
+  // counted by what a person has to settle: the gauge of four wires is one, though eight pins wait for it
+  const causes = useMemo(() => causesOf(issues), [issues])
   const errors = issues.filter(i => i.level === 'error').length
   const loads = report?.calculations?.loads.length
-  const counts: Partial<Record<DockTable, number>> = report ? { problems: issues.length, 'cut-list': report.cut_list.length, ends: report.ends.length, labels: report.labels.length,
+  const counts: Partial<Record<DockTable, number>> = report ? { problems: causes.length, 'cut-list': report.cut_list.length, ends: report.ends.length, labels: report.labels.length,
     nets: report.nets.length, 'parts-list': report.bom.length, tests: report.system?.tests.length ?? report.test_table.length, ...(loads && { calculations: loads }) } : {}
   const tabs = DOCK_TABS.map(id => ({ id, label: TAB[id].label, count: id === 'tests-and-build' ? undefined : counts[DOCK[id][0]], dot: id === 'problems' && errors > 0 }))
   const row = tabsAt(width, tabs, open ? tab : undefined)
@@ -70,7 +73,7 @@ export function Dock({ doc, report, setSel, engine, stale, run, dock, focus = nu
   const pick: PickWire = (e, id, rows) => { const more = adds(e); if (more) select({ kind: 'wire', id }, { rows, range: e.shiftKey, apart: true }); return more }
   const shown = (r: Report) => {
     switch (table) {
-      case 'problems': return <Issues doc={doc} report={r} issues={issues} stale={stale} run={run} confirming={confirming} setConfirming={setConfirming} />
+      case 'problems': return <Issues doc={doc} report={r} causes={causes} stale={stale} run={run} confirming={confirming} setConfirming={setConfirming} />
       case 'cut-list': return <CutList doc={doc} report={r} setSel={setSel} pick={pick} picked={picked} />
       case 'ends': return <>{ofFocus('Ends', 'tests', 'Their continuity tests')}<EndList doc={doc} report={r} focus={focus} setSel={setSel} pick={pick} picked={picked} /></>
       case 'labels': return <LabelList doc={doc} report={r} setSel={setSel} />
@@ -83,14 +86,14 @@ export function Dock({ doc, report, setSel, engine, stale, run, dock, focus = nu
   }
   const body = engine.state === 'failed' || engine.error
     ? <EngineTrouble engine={engine} what="Checking is unavailable" still="You can still edit and save YAML. Dashed wires show the endpoints only." />
-    : report ? shown(report) : <p className="muted pad">Starting the checking engine (first load downloads about 10 MB)…</p>
+    : report ? shown(report) : <p className="muted pad">Starting the checking engine (about 10 MB the first time)…</p>
 
   const views = DOCK[tab] as readonly DockTable[]
   return (
     <section className={open ? 'bottom open' : 'bottom'} ref={box}>
       <nav className={row.icons ? '' : 'plain'} aria-label="Tables">
         {tabs.filter(t => row.shown.includes(t.id)).map(({ id, label, count, dot }) => (
-          <button key={id} className={open && tab === id ? 'on' : ''} aria-expanded={open && tab === id} title={TAB[id].title} onClick={() => press(id)}>
+          <button key={id} className={open && tab === id ? 'on' : ''} aria-expanded={open && tab === id} title={TAB[id].title + (id === 'problems' && causes.length < issues.length ? `: ${issues.length} problems, ${causes.length} to settle` : '')} onClick={() => press(id)}>
             {row.icons && <Icon name={TAB[id].icon} size={15} />}<span>{label}</span>{count !== undefined && <b>{count}</b>}{dot && <span className="dot" />}
           </button>))}
         {row.more.length > 0 && <Menu label="More" icon="table" title="More tables" items={tabs.filter(t => row.more.includes(t.id)).map(({ id, label, count }) => (

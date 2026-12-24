@@ -1,6 +1,7 @@
 import type { Doc, Pos, Report, Sel } from '../doc'
 import type { View } from '../model/types'
 import type { RevealTarget } from '../commands/types'
+import type { LengthField } from '../session/lengthField'
 import type { Ask, Run } from '../session/run'
 
 export type { View }
@@ -47,5 +48,6 @@ export interface CanvasProps {
   /** everything done here, by the pointer and by the keys */ run: Run
   /** which harness is drawn: a drag ends where another one is opened under it */ harness?: string
   /** brings a thing into view */ show?: (to: NonNullable<RevealTarget>, zoom: 'fit' | 'if-hidden') => void
+  /** the run whose length is typed, and how to type that of one: not there where none can be, as in a release */ length?: LengthField
   /** something lies over all of it, as the System view does: the keyboard does not come here then */ covered?: boolean
 }

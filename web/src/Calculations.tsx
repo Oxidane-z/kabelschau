@@ -1,8 +1,9 @@
-import { Fragment, useState } from 'react'
+import { useState } from 'react'
 import type { Doc, Report, Sel } from './doc'
 import type { Load, Need } from './calc'
 import { useRows } from './dock/rows'
 import { Field } from './Field'
+import { Help } from './Help'
 import { legOf } from './ids'
 import { num } from './inspector/common'
 import { wiredPins } from './model/edit'
@@ -28,7 +29,7 @@ const PLACES = [['supply', 0, 'Supply from'], ['supply', 1, 'to the load'], ['re
 function NewLoad({ doc, run }: { doc: Doc; run: Run }) {
   const [at, setAt] = useState(['', '', '', '']), [amps, setAmps] = useState('')
   const pins = wiredPins(doc)
-  if (!pins.length) return <p className="muted pad">Add wires first: a load is a current that goes out by one and comes back by another.</p>
+  if (!pins.length) return <p className="muted pad">Add wires first.</p>
   const chosen = at.map(p => pins.some(x => x.key === p) ? p : '')        // a pin whose wire has gone since is not one to choose
   return <form className="calc-inputs" aria-label="New load" onSubmit={e => {
     e.preventDefault()
@@ -46,8 +47,9 @@ function Missing({ of, needs }: { of: string; needs: Need[] }) {
   return needs.length ? <div className="calc-missing"><b>Missing</b>
     <ul aria-label={`Missing for ${of}`}>{[...new Set(needs.map(n => n.message))].map(m => <li key={m}>{m}</li>)}</ul></div> : null
 }
+/** That a result rests on something nobody gave is in sight, and what it is, on demand. */
 const Assumes = ({ of, items }: { of: string; items: string[] }) => items.length
-  ? <ul className="muted calc-assumes" aria-label={`Assumed for ${of}`}>{items.map(a => <li key={a}>{a}</li>)}</ul> : null
+  ? <div className="asks muted calc-assumes"><p>Rests on {items.length === 1 ? 'an assumption' : `${items.length} assumptions`}.</p><Help about={`what is assumed for ${of}`}>{items.join(' ')}</Help></div> : null
 const Values = ({ of, rows }: { of: string; rows: [string, string][] }) =>
   <dl className="calc-values" aria-label={`Results of ${of}`}>{rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd className={v.startsWith('unknown') ? 'warn' : ''}>{v}</dd></div>)}</dl>
 
@@ -93,7 +95,8 @@ export function CalculationsTab({ doc, report, run, setSel }: { doc: Doc; report
   if (!c) return <p className="muted pad">Checking…</p>
   const { mass } = c
   return <div className="calc">
-    <h4>Loads: resistance, voltage drop and loss</h4>
+    <div className="asks calc-head"><h4>Loads: resistance, voltage drop and loss</h4>
+      <Help about="loads">A load is a current that goes out by one wire and comes back by another.</Help></div>
     {(doc.loads ?? []).map(l => <LoadCard key={l.id} doc={doc} load={l} report={report} run={run} setSel={setSel} />)}
     <NewLoad doc={doc} run={run} />
     {mass.rows.length > 0 && <>
@@ -109,12 +112,12 @@ export function CalculationsTab({ doc, report, run, setSel }: { doc: Doc; report
     {runs.length > 0 && <>
       <h4>Bundles: diameter and bend radius</h4>
       <table aria-label="Bundles"><thead><tr><th>Segment</th><th>Wires</th><th>Outer ⌀</th><th>Least bend radius</th><th>Installed at</th><th /></tr></thead>
-        <tbody>{runs.map((b, i) => <Fragment key={b.segment}><tr {...runRow(i, () => setSel({ kind: 'segment', id: b.segment }))}>
+        <tbody>{runs.map((b, i) => <tr key={b.segment} {...runRow(i, () => setSel({ kind: 'segment', id: b.segment }))}>
           <td>{b.segment}</td><td>{b.wires}</td><td title={b.parts.map(p => `${p.of}: ${shown(p.od_mm, 'mm')}, ${p.from}`).join('\n')}>{shown(b.diameter_mm, 'mm')}{b.diameter_is && ` (${b.diameter_is})`}</td>
           <td>{shown(b.min_bend_mm, 'mm')}{b.min_bend_mm != null && ` (${b.min_bend_is === 'given' ? `given: ${b.min_bend_from}` : 'estimate'})`}</td>
           <td>{b.bend_radius_mm == null ? 'not given' : shown(b.bend_radius_mm, 'mm')}</td>
-          <td className={b.verdict === 'too-tight' || b.verdict === 'below-estimate' ? 'warn' : ''}>{VERDICT[b.verdict]}</td></tr>
-          {b.assumes.length > 0 && <tr className="note"><td colSpan={6}>{b.assumes.join(' ')}</td></tr>}</Fragment>)}</tbody></table>
+          <td className={b.verdict === 'too-tight' || b.verdict === 'below-estimate' ? 'warn' : ''}>{VERDICT[b.verdict]}
+            {b.assumes.length > 0 && <span className="why" onClick={e => e.stopPropagation()}><Help about={`the figures of ${b.segment}`}>{b.assumes.join(' ')}</Help></span>}</td></tr>)}</tbody></table>
     </>}
   </div>
 }

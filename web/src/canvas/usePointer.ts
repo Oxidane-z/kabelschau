@@ -27,7 +27,7 @@ function hit(el: Element | null): Target {
   return { kind: 'seg', id: d.seg! }
 }
 
-type Uses = Pick<CanvasProps, 'unscaled' | 'doc' | 'report' | 'sel' | 'setSel' | 'multi' | 'wires' | 'setMulti' | 'tool' | 'panKey' | 'onMenu' | 'onOpen' | 'view' | 'setView' | 'say' | 'run' | 'harness'> & {
+type Uses = Pick<CanvasProps, 'unscaled' | 'doc' | 'report' | 'sel' | 'setSel' | 'multi' | 'wires' | 'setMulti' | 'tool' | 'panKey' | 'onMenu' | 'onOpen' | 'view' | 'setView' | 'say' | 'run' | 'harness' | 'length'> & {
   svg: RefObject<SVGSVGElement | null>
   bodies: readonly Bounds[]
   curves: Map<string, Pos[] | null>
@@ -37,9 +37,10 @@ type Uses = Pick<CanvasProps, 'unscaled' | 'doc' | 'report' | 'sel' | 'setSel' |
 
 /** The listeners for the canvas, and what a drag would join. `doc` is the design; what a drag would make of it is in
  *  the drag (`ask`), and Canvas.tsx draws it. While `preview` is on the page only what moves is drawn, there. */
-export function usePointer({ svg, bodies, curves, wirePaths, unscaled, doc, report, sel, setSel, multi, wires = [], setMulti, tool, panKey, onMenu, onOpen, view, setView, say, run, harness, drag, setDrag }: Uses) {
+export function usePointer({ svg, bodies, curves, wirePaths, unscaled, doc, report, sel, setSel, multi, wires = [], setMulti, tool, panKey, onMenu, onOpen, view, setView, say, run, harness, length, drag, setDrag }: Uses) {
   const preview = useRef<SVGPathElement>(null)
   const moved = useRef(false)                          // the drag would change the design by now: a click alone does not
+  const pressed = useRef<{ id: string; x: number; y: number } | null>(null)      // the length that the press was on
   useEffect(() => { setDrag(null) }, [harness])
   const together = togetherOf(sel, { ids: multi, wires }), some = countOf(together) > 0
 
@@ -51,6 +52,7 @@ export function usePointer({ svg, bodies, curves, wirePaths, unscaled, doc, repo
   const onDown = (e: React.PointerEvent) => {
     if (e.button === 2) return                           // the context menu's business
     moved.current = false
+    pressed.current = null
     svg.current!.setPointerCapture(e.pointerId)
     const h = hit(e.target as Element)
     const p = world(e)
@@ -80,6 +82,7 @@ export function usePointer({ svg, bodies, curves, wirePaths, unscaled, doc, repo
       return                                              // a run or a loose end, hit beside the wire that was meant: what is picked stays
     } else if (h.kind === 'seg') {
       setSel({ kind: 'segment', id: h.id })
+      if (!adds(e) && (e.target as Element).closest('.seg-label')) pressed.current = { id: h.id, x: e.clientX, y: e.clientY }
     } else if (h.kind === 'wire') {
       setSel({ kind: 'wire', id: h.id })
     } else if (multi.length + wires.length > 1 && multi.includes(h.id)) {
@@ -229,7 +232,14 @@ export function usePointer({ svg, bodies, curves, wirePaths, unscaled, doc, repo
     }
   }
 
-  const onWheel = (e: React.WheelEvent) => {
+  /** A click on a length types it. Not before the click: the browser gives the canvas the keyboard for the press. */
+  const onClick = (e: React.MouseEvent) => {
+    const on = pressed.current
+    pressed.current = null
+    if (on && Math.hypot(e.clientX - on.x, e.clientY - on.y) < 4) length?.open(on.id)
+  }
+
+  const onWheel = (e: { deltaY: number; clientX: number; clientY: number }) => {
     const r = svg.current!.getBoundingClientRect()
     const k = Math.min(3, Math.max(unscaled ? 0.001 : 0.02, view.k * (e.deltaY < 0 ? 1.1 : 1 / 1.1)))
     const mx = e.clientX - r.left, my = e.clientY - r.top
@@ -237,19 +247,19 @@ export function usePointer({ svg, bodies, curves, wirePaths, unscaled, doc, repo
     setView({ k, tx: mx - ((mx - view.tx) / view.k) * k, ty: my - ((my - view.ty) / view.k) * k })
   }
 
-  const onContextMenu = (e: React.MouseEvent) => { e.preventDefault(); if (!unscaled) onMenu(e.clientX, e.clientY, hit(e.target as Element)) }
+  const onContextMenu = (e: React.MouseEvent) => { e.preventDefault(); pressed.current = null; if (!unscaled) onMenu(e.clientX, e.clientY, hit(e.target as Element)) }
   const onDoubleClick = (e: React.MouseEvent) => {
     const element = document.elementFromPoint(e.clientX, e.clientY)
     const fold = element?.closest('[data-fold]')?.getAttribute('data-fold')
     if (fold && !unscaled) { run('segment.fold', { id: fold }); return }
     const h = hit(element)
-    if (h?.kind === 'seg') onOpen({ kind: 'segment', id: h.id })
+    if (h?.kind === 'seg') { if (length) length.open(h.id); else onOpen({ kind: 'segment', id: h.id }) }
     else if (h?.kind === 'pin') onOpen({ kind: 'pin', id: h.id })
     else if (h?.kind === 'node') onOpen({ kind: doc.connectors.some(c => c.id === h.id) ? 'connector' : 'node', id: h.id })
   }
 
   return {
     over, preview,
-    on: { onPointerDown: onDown, onPointerMove: onMove, onPointerUp: onUp, onPointerCancel: () => setDrag(null), onWheel, onContextMenu, onDoubleClick },
+    on: { onPointerDown: onDown, onPointerMove: onMove, onPointerUp: onUp, onPointerCancel: () => { pressed.current = null; setDrag(null) }, onClick, onWheel, onContextMenu, onDoubleClick },
   }
 }

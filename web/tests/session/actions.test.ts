@@ -25,7 +25,7 @@ const PAGE: Record<string, [command: string, why: string]> = {
   'Drawing sheets, A# (SVG and PDF, ZIP)': ['file.write-drawing', SAVED], 'Manufacturing drawing (SVG)': ['file.write-drawing', SAVED], 'Print, or save as PDF…': ['file.write-drawing', SAVED],
   'Formboard #:#, A# sheets (ZIP)': ['file.write-formboard', SAVED], 'Cut list (CSV)': ['file.write-table', SAVED], 'Bill of materials (CSV)': ['file.write-table', SAVED],
   'Wire ends: terminals and strip lengths (CSV)': ['file.write-table', SAVED], 'Labels to print (CSV)': ['file.write-table', SAVED], 'Continuity test table (CSV)': ['file.write-table', SAVED],
-  'Fit connected group': ['view.fit', ONE], 'Set length…': ['view.reveal', ONE], 'Name the signal…': ['view.reveal', ONE],
+  'Fit connected group': ['view.fit', ONE], 'Set length…': ['segment.set', 'opens the field on the canvas that a person types it in; the command takes the length'], 'Name the signal…': ['view.reveal', ONE],
   'Clear': ['view.back', 'only what is lit; the command closes what is on top'],
 }
 const nameOf = (e: FakeElement) => (e.getAttribute('aria-label') ?? (e.querySelector('span') ?? e).textContent).trim().replace(/\d+/g, '#')

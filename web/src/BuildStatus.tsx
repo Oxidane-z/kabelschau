@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { type Build, choices, countsText, filtered, networkOf, statusOf } from './build'
 import type { Doc, Sel } from './doc'
 import { useRows } from './dock/rows'
+import { Help } from './Help'
 import type { Run } from './session/run'
 
 // How far building is, run by run: shown, set for one or for all that are ticked, and counted for each
@@ -39,6 +40,7 @@ export function BuildTab({ doc, build, run, setSel }: { doc: Doc; build?: Build;
       <label>Set the ticked to <StatusPick doc={doc} label="Status for the ticked" value={to} set={setTo} /></label>
       <button disabled={!chosen.length} onClick={() => { if (run('segments.status', { ids: chosen, status: to }).ok) setTicked(new Set()) }}>
         Set {chosen.length || ''} segment{chosen.length === 1 ? '' : 's'}</button>
+      <Help about="build status">What has been built, not what is to be: setting it changes no check, and a review stays valid.</Help>
     </div>
     <table aria-label="Build status">
       <thead><tr><th><input type="checkbox" aria-label="Tick all shown" checked={rows.length > 0 && chosen.length === rows.length}
@@ -51,6 +53,5 @@ export function BuildTab({ doc, build, run, setSel }: { doc: Doc; build?: Build;
         <td onClick={e => e.stopPropagation()}><StatusPick doc={doc} label={`Status of ${s.id}`} value={statusOf(s)} set={v => run('segments.status', { ids: [s.id], status: v })} /></td>
       </tr>)}</tbody>
     </table>
-    <p className="muted pad">What has been built, not what is to be: setting it changes no check, and a review stays valid.</p>
   </div>
 }

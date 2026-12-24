@@ -123,7 +123,7 @@ export const HELP: [by: (string | { keys: string[]; as?: string })[], does: stri
   [[{ keys: ['mod+f'] }], 'find a connector, wire, cable, signal or net; twice for the browser’s own search'],
   [[{ keys: ['/'] }], 'search all connector families'],
   [[{ keys: ['i'] }], 'show or hide the inspector'],
-  [['Double-click a segment'], 'type its length'],
+  [['Click a length', 'double-click a segment', 'F2 on it'], 'type the length; Tab goes on to the next segment without one'],
   [['Drag on empty canvas', 'Ctrl or Shift+click'], 'select several parts or wires, also in the wire tables'],
   [[{ keys: ['space'], as: 'Space+drag' }, 'middle button', { keys: ['h'] }], 'pan'],
   [[{ keys: ['v'] }], 'select and move'],

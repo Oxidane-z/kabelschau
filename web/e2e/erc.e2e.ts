@@ -46,7 +46,7 @@ async function pick(page: Page, box: string, table: string, pin: string) {
 
 test('declaring a pin decides its net at once; a 5 V output on a 3.6 V input is found, and fixing it clears it', async ({ page }) => {
   await expect(net(page, '+3V3')).toContainText('verified')
-  await expect(page.locator('p.erc-note')).toContainText('Not enough electrical data on net GND')
+  await expect(page.locator('.erc-note')).toContainText('Not enough electrical data on net GND')
   await expect(problems(page).filter({ hasText: 'over-voltage' })).toHaveCount(0)
 
   // the sensor's ground: GND goes from not enough data to verified, and undo takes it back
@@ -55,7 +55,7 @@ test('declaring a pin decides its net at once; a 5 V output on a 3.6 V input is 
   await expect(ground).toContainText('Not enough data: it needs a role.')
   await ground.getByRole('combobox', { name: 'Role' }).selectOption('ground')
   await expect(ground).toContainText('Its net is verified.', ENGINE)
-  await expect(page.locator('p.erc-note')).toHaveCount(0)
+  await expect(page.locator('.erc-note')).toHaveCount(0)
   await expect.poll(async () => (await boardPin(page, 'sensor-J1', '4'))?.role).toBe('ground')      // kept in the draft
   await ground.getByRole('combobox', { name: 'Role' }).blur()
   await page.keyboard.press(`${mod}+z`)

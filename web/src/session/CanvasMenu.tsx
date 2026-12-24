@@ -20,6 +20,7 @@ export interface Does {
   /** select these together */ wires: (ids: string[]) => void
   /** select it, with the cursor in the field most likely wanted */ edit: (s: NonNullable<Sel>) => void
   /** twist these wires together, */ twist: (wires: string[]) => void; /** or take them out of what they are twisted in */ untwist: (wires: string[]) => void
+  /** type the length of this run, where it stands */ length: (segment: string) => void
   /** a label on this run */ label: (segment: string) => void; /** and on both ends of this wire */ labelEnds: (wire: string) => void
   paste: () => void; selectAll: () => void; fit: () => void; fitGroup: (s: NonNullable<Sel>) => void; fullSize: () => void
 }
@@ -79,7 +80,7 @@ export function menuFor(at: Target, doc: Doc, report: Report | null, held: Toget
     return { items, ...(!among && { select: s }) }
   }
   if (among) return { items: [...items, ...twisting(held.wires, doc, does), ...select(wiresOf(s, [id], doc, report), does), null, { label: `Delete ${all}`, keys: Del, danger: true, run: () => does.remove() }] }
-  if (kind === 'segment') items.push({ label: 'Set length…', run: () => does.edit(s) }, { label: 'Add a label', run: () => does.label(id) })
+  if (kind === 'segment') items.push({ label: 'Set length…', run: () => does.length(id) }, { label: 'Add a label', run: () => does.label(id) })
   if (kind === 'pin') items.push({ label: 'Name the signal…', run: () => does.edit(s) })
   if (kind === 'wire') items.push({ label: 'Label both ends', run: () => does.labelEnds(id) }, ...twisting([id], doc, does))
   items.push(...select(wiresOf(s, [id], doc, report), does))

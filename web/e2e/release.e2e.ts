@@ -118,6 +118,9 @@ test('review, release A, reload, make B and swap two pins: A stays as released, 
   await expect(toast(page, 'Revision A is released and cannot be changed.')).toBeVisible()
   await expect(page.locator('g.conn[data-node]')).toHaveCount(2)
   await expect(page.locator('aside.inspector').getByRole('heading', { name: 'Connector B' })).toBeVisible()      // refused: it stays selected
+  await page.locator('g.seg-label[data-seg="S1"]').click()                                                      // selected, and no length typed
+  await expect(page.locator('aside.inspector').getByRole('heading', { name: 'Segment S1' })).toBeVisible()
+  await expect(page.locator('.length-field')).toHaveCount(0)
   await page.keyboard.press('Escape')
   await expect(page.locator('aside.inspector label.field', { hasText: /^Revision/ }).locator('input')).toBeDisabled()
   expect((await saved(page)).text).toBe(source)

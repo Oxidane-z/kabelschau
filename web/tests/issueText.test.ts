@@ -20,9 +20,11 @@ import ast, pathlib, re
 def codes_said(folder):
     kebab = re.compile(r"[a-z][a-z0-9]*([-.][a-z0-9]+)*")
     trees = {p.name: ast.parse(p.read_text(encoding="utf-8")) for p in sorted(pathlib.Path(folder).glob("**/*.py"))}
-    takes, named, out = {}, {}, {}
+    takes, named, called, out = {}, {}, {}, {}
     for f, tree in trees.items():
         for n in ast.walk(tree):
+            if isinstance(n, ast.ImportFrom):           # from .problems import issue as _issue
+                called.update({(f, a.asname): a.name for a in n.names if a.asname})
             if isinstance(n, ast.FunctionDef):          # where a function takes the code: note(self, code, message)
                 a = [x.arg for x in n.args.args]
                 takes.setdefault(n.name, {})[f] = a.index("code") - (a[0] == "self") if "code" in a else None
@@ -49,6 +51,7 @@ def codes_said(folder):
             got = []
             if isinstance(n, ast.Call):
                 name = getattr(n.func, "attr", getattr(n.func, "id", ""))
+                name = called.get((f, name), name)
                 at = takes.get(name, {})
                 at = [at[f]] if f in at else list(at.values())
                 got = [n.args[1]] if name == "Issue" and len(n.args) > 1 else [n.args[i] for i in set(at) - {None} if i < len(n.args)]

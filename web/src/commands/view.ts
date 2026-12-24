@@ -13,7 +13,7 @@ import type { ArgSchema, Command, None, RevealHow, Schema, Viewer } from './type
 export const PANELS = ['inspector', 'parts', 'harnesses', 'pin-tables', 'true-length', 'dock'] as const
 export type Panel = typeof PANELS[number]
 /** The dialogs that need nothing more to open (session/dialogs.ts has them all). */
-export const DIALOGS = ['help', 'search', 'library', 'releases', 'package', 'pin-table', 'soldered-ends', 'route-fixes', 'replace-connector'] as const
+export const DIALOGS = ['help', 'search', 'library', 'releases', 'package', 'pin-table', 'connections', 'soldered-ends', 'route-fixes', 'replace-connector'] as const
 export type Openable = typeof DIALOGS[number]
 /** What a dialog is opened on: the connector that gets another model, and the model to start with. */
 export interface DialogOn { connector?: string; style?: string | null }
@@ -183,7 +183,7 @@ const select = moves<{ ids?: string[]; wires?: string[]; all?: boolean }>('view.
   })
 
 const dialog = moves<{ dialog: Openable | 'none' } & DialogOn>('view.dialog', 'Open a dialog',
-  args('Opens a dialog for the person, in place of the one that is open, or closes it. "search" is the search in the design; a program finds things with find. A person reviews and releases in "releases". "replace-connector" gives a connector another model; a program does that with connector.replace.', { dialog: oneOf([...DIALOGS, 'none'], 'which; none to close'),
+  args('Opens a dialog for the person, in place of the one that is open, or closes it. "search" is the search in the design; a program finds things with find. "connections" is Harnesses from a list; a program has connections.read. A person reviews and releases in "releases". "replace-connector" gives a connector another model; a program does that with connector.replace.', { dialog: oneOf([...DIALOGS, 'none'], 'which; none to close'),
     connector: { type: 'string', minLength: 1, description: 'for replace-connector: which one, as J1. If not given, the one that is selected' },
     style: { type: ['string', 'null'], description: 'for replace-connector: the model to start with, by its id in the design; null for a plain connector. If not given, the person chooses it' } }, ['dialog']),
   ({ doc, view }, { dialog: which, ...on }) => {

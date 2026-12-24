@@ -97,6 +97,7 @@ export function App() {
     if (which === 'route-fixes' && !fixes.length) return 'No cable takes another way than its own run.'
     if (which === 'soldered-ends' && (viewing || !mayBeSoldered(doc))) return 'No connector here may be soldered wire ends.'
     if (which === 'pin-table') return viewing || !doc.connectors.length ? 'There is no connector to read a pin table for.' : askPinTable()
+    if (which === 'connections' && viewing) return 'A released revision takes no list.'
     if (which === 'replace-connector') {
       const connector = on.connector ?? (sel?.kind === 'connector' ? sel.id : undefined)
       if (viewing) return `Revision ${viewing.info.revision} is released and cannot be changed. Make a new revision of it.`
@@ -210,7 +211,8 @@ export function App() {
                 onMenu={onMenu} onOpen={edit} showPins={panels.tables} focus={focus?.wires} mates={focus?.mates}
                 view={canvas.view} setView={canvas.move} say={say} run={run} harness={store.current} length={viewing || preview ? undefined : length} show={canvas.show} covered={view === 'system'} />
         {preview && <ScaleNote preview={preview} zoom={canvas.view.k} exit={() => run('view.show', { what: 'true-length', on: false })} />}
-        {blank && <Welcome key={`start-${store.current}`} choose={kinds => chooseFiles(file.current, kinds)} parts={() => run('view.find-part', {})}
+        {blank && <Welcome key={`start-${store.current}`} listed={viewing ? 0 : doc.connections?.rows?.length ?? 0} list={() => run('view.dialog', { dialog: 'connections' })}
+                           choose={kinds => chooseFiles(file.current, kinds)} parts={() => run('view.find-part', {})}
                            demo={() => void opening.demo()} />}
         {viewing && !preview && <ReleaseNote revision={viewing.info.revision} revise={() => void releasing.revise(viewing.info)} close={() => setViewing(null)} />}
         {view === 'harness' && focus && !preview && <LitNote focus={focus} rows={() => run('view.dock', { table: 'ends' })}

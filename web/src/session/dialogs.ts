@@ -21,6 +21,7 @@ export type Dialog =
   /** revised boards to compare with the design */ | { kind: 'update-boards'; boards: Board[] }
   /** boards to add a connector of to the design */ | { kind: 'add-board'; boards: Board[] }
   /** the connector the table is of, '' for several */ | { kind: 'pin-table'; connector: string }
+  /** a list of the cables of a system */ | { kind: 'connections' }
   /** another model for this connector; `style` is the one to start with, null for a plain one */ | { kind: 'replace-connector'; connector: string; style?: string | null }
   | { kind: 'releases' }
   | { kind: 'package' }

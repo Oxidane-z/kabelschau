@@ -10,7 +10,7 @@ import { dump } from './yamlWrite'
  *  line per item, per board pin (devices) and per box of the System view. Those marked are always written. */
 const SECTIONS: [keyof Doc, number, 'always'?][] = [['name', -1, 'always'], ['meta', 2], ['assembly', 2], ['styles', 2, 'always'],
   ['connectors', 2, 'always'], ['topology', 3, 'always'], ['splices', 2, 'always'], ['loose_ends', 2], ['cables', 2], ['finished_cables', 2], ['twists', 2], ['allowance', 2], ['parts', 2],
-  ['wires', 2, 'always'], ['mates', 2], ['labels', 2], ['loads', 2], ['devices', 6], ['bindings', 2], ['system_view', 3], ['confirmations', 2],
+  ['wires', 2, 'always'], ['mates', 2], ['labels', 2], ['loads', 2], ['connections', 3], ['devices', 6], ['bindings', 2], ['system_view', 3], ['confirmations', 2],
   ['review', 3], ['parent', 2]]
 
 /** YAML in the documented layout. */

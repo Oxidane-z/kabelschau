@@ -1213,6 +1213,36 @@ a split keeps them, and the assembly summary counts each project. `kabelschau ch
 the counts where a segment has a status. In the editor, **Tests and build > Build status** at the bottom shows, filters
 and sets them, for one segment or all that are ticked. A run copied on the canvas starts without one.
 
+## The list a system is made from
+
+A design may keep the list its cables come from ([compatibility.md](compatibility.md#a-list-of-connections-csv)): a row
+for each cable, from one board connector to another. It needs no newer format number, and nothing is made of it yet.
+
+```yaml
+connections:
+  source: {file: cables.csv}
+  boards: {fc: flight-computer}                   # a board the list calls otherwise than its id in devices
+  insulation: {28 AWG: 0.95}                      # od_mm of every wire of a size, where a row gives none
+  rows:
+    - {id: K01, from: fc.J1, to: sensor-A.J1, kind: twisted, awg: 28, length_mm: 350}
+    - {id: K02, from: fc.J2, to: receiver.J1, pins: "1-4, 2-3", unread: {gauge: "28"}}
+devices:                                          # every connector of a board, used or not
+  - {id: receiver, interfaces: [{id: receiver-J1, ref: J1}]}       # no file: known by name only
+```
+
+- **A row** has what its line said: `from` and `to` are a board and its connector, `kind` is `loose`, `twisted`, `coax` or
+  `finished`, then `awg` or `mm2`, `length_mm`, `od_mm`, `type`, `pins` (`straight`, or pairs) and `note`. What the list
+  leaves out is not there. `unread` has the cells that could not be taken, as they were written, by their column.
+- **`made`** is what was made of a row: `runs`, `ends` with `connector` and `style`, and `wires` with `id`, `from`, `to`, `nets`,
+  `awg` or `mm2` and `color`. Nothing writes it yet. It is kept, and a row that has it is not changed by reading the list again.
+- **Whether a line can be made is not in the file.** It is worked out from the design each time, as findings are:
+  `Design.report()["connections"]` has each line as `made`, `waits` with its reasons, or `open`, as far as can be said without a
+  library of housings, and how many are not made. What is wrong with the section itself is `bad-connections` (warning).
+- **It is in no other check**: a design may be made, or not, as it would be without the list, and the list is left out of the
+  fingerprint. A board connector that no cable meets is only a record. It raises no finding, and where a revised board
+  differs there, Update from boards takes the board's unless you say otherwise.
+- Another section of this name, a list of lists, is WireViz's. A file with that is read as a WireViz file.
+
 ## Not in the format yet
 
 - How a current divides between wires that run side by side (see "Calculations").

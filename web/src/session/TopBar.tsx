@@ -86,6 +86,7 @@ export function TopBar({ store, run, help, view, look, panels, opening, saving, 
       <Menu label="File" icon="file" title="New, open, save" items={[
         { label: 'New harness', run: newHarness },
         { label: 'Open…', keys: keyFor('project.open'), run: () => file.current?.click() },
+        ...(viewing ? [] : [{ label: 'Harnesses from a list…', run: () => run('view.dialog', { dialog: 'connections' }) }]),
         { label: 'Save as YAML', keys: keyFor('file.write-yaml'), run: saving.yaml },
         { label: `Save all ${store.all.length} harnesses (ZIP)`, run: saving.all },
         { label: 'Review and release…', run: () => run('view.dialog', { dialog: 'releases' }) },

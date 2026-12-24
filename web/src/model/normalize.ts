@@ -70,6 +70,7 @@ export function normalize(raw: unknown): Doc {
     ...(r.meta && typeof r.meta === 'object' && !Array.isArray(r.meta) ? { meta: r.meta as Doc['meta'] } : {}),
     ...(list(r.parts).length ? { parts: list(r.parts) as Doc['parts'] } : {}),
     ...(list(r.labels).length ? { labels: list(r.labels).map(l => ({ ...l, id: String(l.id), text: String(l.text ?? ''), where: String(l.where ?? '') })) as Label[] } : {}),
+    ...(r.connections != null ? { connections: r.connections as Doc['connections'] } : {}),
     ...(devices.length ? { devices } : {}),
     ...(bindings.length ? { bindings } : {}),
     ...(readView(r.system_view) ? { system_view: readView(r.system_view) } : {}),

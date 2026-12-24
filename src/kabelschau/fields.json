@@ -21,6 +21,10 @@
     "pull_up": {"volts": ["number"], "domain": "text"},
     "interface": {"id": "text", "ref": "text", "uuid": "text", "footprint": "text", "part": "text", "maker": "text",
                   "value": "text", "dnp": {"*": "flag"}, "pins": ["board_pin"], "mechanical": ["text"]},
+    "line_made": {"runs": ["text"], "ends": [{"connector": "text", "style": "text"}],
+                  "wires": [{"id": "text", "from": "text", "to": "text", "nets": ["text"], "awg": "number", "mm2": "number", "color": "text"}]},
+    "line": {"id": "text", "from": "text", "to": "text", "kind": "text", "awg": "number", "mm2": "number", "length_mm": "number",
+             "od_mm": "number", "type": "text", "pins": "text", "note": "text", "unread": {"*": "text"}, "made": "line_made"},
     "style": {
       "id": "text", "model": "text", "family": "text", "category": "text", "pincount": "number", "maker": "text",
       "part": "text", "terminal": "text", "terminals": ["terminal"], "seal": "text", "plug": "text", "mates": "text",
@@ -65,6 +69,7 @@
                "contact_ohm": "number"}],
     "parts": [{"item": "text", "part": "text", "maker": "text", "qty": "number", "unit": "text", "note": "text",
                "network": "text"}],
+    "connections": {"source": "source", "boards": {"*": "text"}, "insulation": {"*": "number"}, "rows": ["line"]},
     "devices": [{"id": "text", "name": "text", "source": "source", "sources": ["source"], "interfaces": ["interface"]}],
     "bindings": [{"interface": "text", "connector": "text", "pins": {"*": "any"}}],
     "mates": [{"from": "text", "to": "text", "direction": "text", "pins": {"*": "any"}}],

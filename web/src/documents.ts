@@ -94,7 +94,8 @@ export const named = (doc: Doc): Named => ({ name: doc.name, part_number: String
 const IDS = 'Pins are named as in every file of the package: connector, dot, cavity.', BLANK = '–'
 
 /** The interface control document: each connector with every pin of it, the board connector it meets,
- *  each board connector no harness connector meets, and the splices. */
+ *  each board connector no harness connector meets (not where the boards are recorded whole, for a list of
+ *  connections), and the splices. */
 export function icd(doc: Doc, report: Report, made: string, draft: string): string[] {
   const g = report.system
   if (!g) throw new Error('The report has no connectivity graph to write the interfaces from.')
@@ -142,7 +143,7 @@ export function icd(doc: Doc, report: Report, made: string, draft: string): stri
       rows,
     })
   }
-  for (const { d, iface } of boards) if (!g.connectors.some(c => c.interface === iface.id)) sections.push({
+  for (const { d, iface } of doc.connections ? [] : boards) if (!g.connectors.some(c => c.interface === iface.id)) sections.push({
     title: `${iface.ref ?? iface.id} on ${d.name ?? d.id}`, about: [what(iface), 'No connector of the harness meets it.'],
     cols: [{ head: 'BOARD PIN', share: 1, mono: true }, { head: 'BOARD NET', share: 5, mono: true }], rows: (iface.pins ?? []).map(p => [String(p.pin), netOf(p)]),
   })

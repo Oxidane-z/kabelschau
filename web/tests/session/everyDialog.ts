@@ -35,6 +35,7 @@ export const dialogsOf = (p: Page): Record<string, () => unknown> => ({
   'Update from boards': () => chooseBoard(p, 'Update from boards'),
   'Add a board': () => chooseBoard(p, 'Add to this harness'),
   'Import a pin table': () => p.menu('File', 'Import a pin table'),
+  'Harnesses from a list': () => p.menu('File', 'Harnesses from a list'),
   'Review and release': () => p.menu('File', 'Review and release'),
   'WireViz copy': () => p.menu('File', 'Save a WireViz copy'),
   'Package check': () => p.choose({ name: 'a.zip', data: zip([{ name: 'a.txt', text: 'hello' }]) }),

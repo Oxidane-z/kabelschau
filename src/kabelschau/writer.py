@@ -20,7 +20,7 @@ import re
 # on one line, topology's nodes and segments are at 3, and devices at 6 give one line per board pin.
 SECTIONS = (("name", -1), ("meta", 2), ("assembly", 2), ("styles", 2), ("connectors", 2), ("topology", 3),
             ("splices", 2), ("loose_ends", 2), ("cables", 2), ("finished_cables", 2), ("twists", 2), ("allowance", 2), ("parts", 2), ("wires", 2), ("mates", 2), ("labels", 2),
-            ("loads", 2), ("devices", 6), ("bindings", 2), ("system_view", 3), ("confirmations", 2), ("review", 3), ("parent", 2))
+            ("loads", 2), ("connections", 3), ("devices", 6), ("bindings", 2), ("system_view", 3), ("confirmations", 2), ("review", 3), ("parent", 2))
 OTHER_KEYS = 3          # every key the editor does not know, written together after its sections
 
 # `_quoted` is `quoted` of web/src/yamlWrite.ts: keep the two in step (tests/fixtures/yaml/awkward.yaml

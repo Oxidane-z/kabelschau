@@ -41,9 +41,9 @@ export function takePinTable(doc: Doc, { add, change, runs }: PinTableEdits): Do
 }
 
 /** The columns with column `i` in this role, and no other in it; `''` is a column that is not read. */
-export function assign(columns: PinTableChoices['columns'], i: number, role: Role | ''): Partial<Record<Role, number>> {
+export function assign<R extends string>(columns: Partial<Record<R, number>> | undefined, i: number, role: R | ''): Partial<Record<R, number>> {
   const rest = Object.fromEntries(Object.entries(columns ?? {}).filter(([r, at]) => at !== i && r !== role))
-  return role ? { ...rest, [role]: i } : rest
+  return (role ? { ...rest, [role]: i } : rest) as Partial<Record<R, number>>
 }
 
 /** `signal VBAT, was 5V; size 0.5 mm²`: what a row sets. */

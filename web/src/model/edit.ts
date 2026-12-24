@@ -319,12 +319,13 @@ const pruneLabels = (before: Doc, doc: Doc): Doc => {
   return doc.labels?.some(gone) ? withLabels(doc, doc.labels.filter(l => !gone(l))) : doc
 }
 
-/** Without the bindings of connectors that have gone, nor the board connectors only they mated. */
+/** Without the bindings of connectors that have gone, nor the board connectors only they mated: unless the design keeps
+ *  a list of connections, which has its boards recorded with every connector, used or not. */
 function pruneBindings(before: Doc, doc: Doc): Doc {
   const gone = gonePlaces(before, doc)
   if (!doc.bindings?.some(b => gone.has(b.connector))) return doc
   const bindings = doc.bindings.filter(b => !gone.has(b.connector))
-  const loose = new Set(doc.bindings.filter(b => gone.has(b.connector)).map(b => b.interface))
+  const loose = new Set(doc.connections ? [] : doc.bindings.filter(b => gone.has(b.connector)).map(b => b.interface))
   for (const b of bindings) loose.delete(b.interface)
   const devices = (doc.devices ?? []).flatMap(d => {
     const left = (d.interfaces ?? []).filter(i => !loose.has(i.id))

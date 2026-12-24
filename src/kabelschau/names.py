@@ -250,8 +250,11 @@ def known(name: str) -> bool:
 
 
 def places(design) -> set:
-    """The words the boards of a design are named with, which a signal's name may start with."""
-    return {w for did, d in design.devices.items() for text in (did, d.get("name")) for w in _words(str(text or ""))
+    """The words the boards of a design are named with, which a signal's name may start with. A board that is only
+    recorded, and none of whose connectors the harness meets, is none of them."""
+    met = {b["interface"] for b in design.bindings}
+    idle = {i["_device"] for i in design.interfaces.values()} - {i["_device"] for k, i in design.interfaces.items() if k in met}
+    return {w for did, d in design.devices.items() if did not in idle for text in (did, d.get("name")) for w in _words(str(text or ""))
             if len(w) > 1 and not known(w)}
 
 

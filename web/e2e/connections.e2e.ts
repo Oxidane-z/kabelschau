@@ -1,0 +1,64 @@
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { type Page, expect, test } from '@playwright/test'
+
+// A list of the cables of a system, in a real browser: what needs real files, a layout and a clipboard. What the dialog
+// says is in tests/session/connections.test.ts, and how the list is judged in tests/test_connections.py.
+
+const ENGINE = { timeout: 80_000 }
+const at = (name: string) => fileURLToPath(new URL(`../../tests/fixtures/connections/${name}`, import.meta.url))
+const LIST = readFileSync(at('cables.csv'), 'utf8').replace(/\r\n/g, '\n')
+const dialog = (page: Page) => page.getByRole('dialog', { name: 'Harnesses from a list' })
+const kept = (page: Page) => page.evaluate(() => {
+  const current = JSON.parse(localStorage.getItem('kabelschau.project.v1') ?? '{}').current
+  const doc = JSON.parse(localStorage.getItem(`kabelschau.harness.${current}`) ?? 'null')
+  return [doc?.connections?.rows.length ?? 0, (doc?.devices ?? []).map((d: { id: string; interfaces: unknown[] }) => `${d.id} ${d.interfaces.length}`).join(', ')]
+})
+const open = async (page: Page) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'File', exact: true }).click()      // the first page has "Open a file"
+  await page.getByRole('menuitem', { name: 'Harnesses from a list…' }).click()
+}
+
+test.describe.configure({ timeout: 180_000 })
+
+test('a list from a file and its boards: what waits is said, and keeping it is one step', async ({ page }) => {
+  await open(page)
+  const d = dialog(page)
+  await expect(d).toContainText('No cable is made of the list yet')
+  await d.getByLabel('List file').setInputFiles(at('cables.csv'))
+  await expect(d.getByText('10 lines: 0 certain, 10 wait.')).toBeVisible(ENGINE)
+  await d.getByLabel('Board files').setInputFiles([at('fc.kicad_pcb'), at('sensor.kicad_pcb')])
+  await expect(d.getByLabel('fc is', { exact: true })).toHaveValue('f:fc.kicad_pcb')              // the one of the same name
+  await d.getByLabel('sensor-A is').selectOption({ label: 'sensor.kicad_pcb' })
+  await d.getByLabel('sensor-B is').selectOption({ label: 'sensor.kicad_pcb' })
+  await expect(d.getByText('10 lines: 3 certain, 7 wait.')).toBeVisible(ENGINE)
+  await expect(d.getByRole('region', { name: 'Lines that wait' })).toContainText('K04')
+  await d.getByText('3 lines are certain').click()
+  await expect(d.getByText('4 wires: 1-1 +5V').first()).toBeVisible()
+  expect(await kept(page)).toEqual([0, ''])                                      // nothing yet
+  await d.getByRole('button', { name: 'Keep the list' }).click()
+  await expect(d).toHaveCount(0)
+  await expect.poll(() => kept(page)).toEqual([10, 'fc 9, receiver 1, sensor-A 6, sensor-B 6'])
+  await page.reload()
+  await expect(page.getByText('This design has a list of 10 connections')).toBeVisible()
+  await page.getByRole('button', { name: 'Look at the list' }).click()
+  await expect(dialog(page).getByText('10 lines: 3 certain, 7 wait.')).toBeVisible(ENGINE)
+})
+
+for (const look of ['light', 'dark'] as const) test(`sixty lines fit 390 pixels, ${look}`, async ({ page }) => {
+  await page.emulateMedia({ colorScheme: look })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await open(page)
+  const d = dialog(page), row = LIST.split('\n')[1]
+  await d.getByLabel('Cells of the list').fill([LIST.split('\n')[0], ...Array.from({ length: 60 }, (_, i) => row.replace('K01', `L${i + 1}`))].join('\n'))
+  await expect(d.getByText('60 lines: 0 certain, 60 wait.')).toBeVisible(ENGINE)
+  const wide = await d.locator('.assembly-scroll').evaluate(e => [e.scrollWidth, e.clientWidth])
+  expect(wide[0]).toBeLessThanOrEqual(wide[1])                                  // nothing is beside the page
+  const last = d.getByRole('region', { name: 'Lines that wait' }).locator('.cl-lines > li').last()
+  await last.scrollIntoViewIfNeeded()
+  await expect(last).toContainText('L60')
+  const button = (await d.getByRole('button', { name: 'Keep the list' }).boundingBox())!
+  expect(button.y + button.height).toBeLessThanOrEqual(844)
+  expect(button.x + button.width).toBeLessThanOrEqual(390)
+})

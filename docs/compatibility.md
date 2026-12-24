@@ -633,3 +633,38 @@ A cell is text: a formula is kept as it is written and nothing in it is run or f
 From Python, `kabelschau.pintable.pin_table(doc, data, choices)` returns the table as read, what each row
 is and the `edits`, as plain data. It changes nothing; the edit itself is `takePinTable(doc, edits)` in
 `web/src/pinTable.ts`, which needs no interface.
+
+## A list of connections (CSV)
+
+**File > Harnesses from a list** reads a table with a row for each cable of a system: which connector of which board it
+joins to which. It shows which lines are certain and why the others wait, and keeps the list and its boards in the design
+([format-v2.md](format-v2.md#the-list-a-system-is-made-from)), as one undo step. No cable is made of it yet.
+
+- **The file**, or cells pasted from a spreadsheet, is read as a pin table is (above). A cell is text, and nothing in it is run.
+- **The columns** are `ID`, `From board`, `From connector`, `To board`, `To connector`, which it needs, and `Kind`, `Gauge`, `Length`,
+  `Insulation`, `Type`, `Pins` and `Note`. An end may be one cell, `fc.J3`. English and German headings are known, all in one
+  table (`COLUMNS` in `src/kabelschau/connections.py`), and can be corrected. A column that is not known is named and left alone.
+- **A size, a length and a diameter** need their unit, in the cell or the heading. One without, and a word or number that could
+  be two things (`cable`, `1.200 m`), is not taken, and the line waits. An empty cell is said to be not given, and not filled in.
+- **The boards** are KiCad's or Altium's. Which file is which board of the list is asked. A file of the same name is proposed,
+  and one file may be several boards. All its connectors are recorded. A board without a file is recorded by its name, and
+  its lines wait. A board the design has stays as it is: a difference is said, and is for Update from boards.
+- **Reading it again** brings each line up to date, by its id. One the list no longer has stays until you take it out.
+
+A line is certain when nothing is open about it. Else it waits, with every reason there is:
+
+| Code | It waits because |
+| --- | --- |
+| `bad-line` | a cell cannot be used, an end is missing, or the id is there twice |
+| `no-board`, `no-connector` | the board has no file, or the file has no such connector |
+| `not-fitted` | the connector is not fitted, or the board's files disagree about it |
+| `names-open` | the nets do not say which pins go together: give them in `Pins` |
+| `pin-taken` | a wire of the harness, or a line above, is on the pin already |
+| `no-housing`, `several-housings` | no connector model of the library mates the connector, or more than one does |
+| `kind-differs` | the kind does not fit the connectors, such as loose wires between two for coaxial cable |
+| `no-terminal` | no terminal of the housing takes the wire, or its size, or the type of a coax, is not given |
+| `insulation-missing` | the terminals take only some diameters, and the wire's is not given |
+
+A net left over at one end only stops nothing, and is named. That names agree is a hint and no proof.
+
+From Python, `kabelschau.taking.take(doc, spec, boards, styles, data)` returns the design with the list, and what each line is.

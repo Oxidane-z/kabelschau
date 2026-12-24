@@ -168,11 +168,16 @@ export function UpdateFromBoards({ boards, doc, library, task, ...asking }: Aski
     </div>
   }
 
-  /** The connectors of a board: what is as it was, and nothing was said about it, is one line. */
+  /** The connectors of a board that a cable meets: what is as it was, and nothing was said about it, is one line. */
   const connectors = (all: InterfaceMatch[]) => {
     const same = fresh ? all.filter(i => i.status === 'same' && links.interfaces[i.interface] === undefined && !cmp!.changes.some(c => c.interface === i.interface)) : []
     return <>{all.filter(i => !same.includes(i)).map(interfaceBlock)}
       {same.length > 0 && <div className="bu-itf"><Fold line={`${count(same.length, 'connector')} with no change`}>{same.map(interfaceBlock)}</Fold></div>}</>
+  }
+  /** Those no cable meets: nothing hangs on them, so they are out of the way. */
+  const unmet = (all: InterfaceMatch[]) => {
+    const other = fresh ? all.filter(i => i.status !== 'same').length : 0
+    return all.length > 0 && <div className="bu-itf"><Fold line={`${count(all.length, 'connector')} no cable meets${other ? `, ${other} not as recorded` : ''}`}>{all.map(interfaceBlock)}</Fold></div>
   }
 
   const shown = cmp && fresh ? cmp.issues.filter(x => x.code !== 'no-boards') : []
@@ -194,7 +199,7 @@ export function UpdateFromBoards({ boards, doc, library, task, ...asking }: Aski
           {fresh && <span className="muted"> {d.basis}</span>}
           {/* while it is compared again, its connectors stay listed unless it is to be compared with another board */}
           {d.board !== null && (fresh || !(d.device in links.devices) || links.devices[d.device] === d.board)
-            && connectors(cmp.interfaces.filter(i => i.device === d.device))}
+            && <>{connectors(cmp.interfaces.filter(i => i.device === d.device && i.connector))}{unmet(cmp.interfaces.filter(i => i.device === d.device && !i.connector))}</>}
         </section>)}
         {fresh && cmp!.devices.some(d => d.board !== null) && !cmp!.changes.length && cmp!.ready &&
           <p role="status">The boards match what the design recorded: nothing to update.</p>}

@@ -29,7 +29,7 @@ beforeEach(() => { files.length = 0; for (let i = 0; i < 3; i++) p.key('Escape')
 describe('a menu', () => {
   const lines = () => $$('header.top .popup [role="menuitem"]'), names = () => lines().map(e => e.querySelector('span').textContent)
   const open = (menu: string) => { p.act(() => p.button(menu, $('header.top')!).focus()); h.press('Enter') }
-  const EXPORT = ['Manufacturing package (ZIP)…', 'Drawing…', 'Formboard…', 'Single files'], FILE = ['New harness', 'Open…', 'Save as YAML', 'Save all 2 harnesses (ZIP)', 'Review and release…', 'More']
+  const EXPORT = ['Manufacturing package (ZIP)…', 'Drawing…', 'Formboard…', 'Single files'], FILE = ['New harness', 'Open…', 'Harnesses from a list…', 'Save as YAML', 'Save all 2 harnesses (ZIP)', 'Review and release…', 'More']
   const SINGLE = ['Manufacturing drawing (SVG)', 'Print, or save as PDF…', 'Cut list (CSV)', 'Bill of materials (CSV)', 'Wire ends: terminals and strip lengths (CSV)', 'Labels to print (CSV)', 'Continuity test table (CSV)']
   afterEach(() => { p.key('Escape') })
 

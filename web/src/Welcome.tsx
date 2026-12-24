@@ -13,9 +13,10 @@ function Way({ icon, name, run, again, children }: { icon: string; name: string;
 }
 
 /** Give it the harness as its key: chosen to be empty, it stays so until another one is on the canvas. */
-export function Welcome({ choose, parts, demo }: {
+export function Welcome({ choose, parts, demo, listed, list }: {
   /** asks for files, and shows these kinds of them */ choose: (kinds: string) => void
   /** opens the parts, with the cursor in their search */ parts: () => void; demo: () => void
+  /** how many lines the list of connections has that the design keeps */ listed: number; /** shows it */ list: () => void
 }) {
   const [empty, setEmpty] = useState<boolean | null>(null)     // null until it is chosen
   if (empty) return <div className="start"><div className="begun">
@@ -43,6 +44,7 @@ export function Welcome({ choose, parts, demo }: {
         <Way icon="plus" name="Empty design" again={empty === false} run={() => { setEmpty(true); parts() }}>Pick connectors, and wire them yourself.</Way>
         <Way icon="open" name="Open a file" run={() => choose(DESIGN_FILES)}>
           Kabelschau (.yaml, .zip), WireViz (.yml) or an Altium wiring diagram (.WirDoc).</Way>
+        {listed > 0 && <p className="examples">This design has a list of {listed} connection{listed === 1 ? '' : 's'}: <button onClick={list}>Look at the list</button></p>}
         <p className="drop">Or drop any of these files anywhere here. They are read in this browser and sent nowhere.</p>
         <p className="examples">An example: <button onClick={demo}><Icon name="route" size={16} />Load the demo</button></p>
       </section>

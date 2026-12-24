@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import json
 
+from .connections import KINDS
 from .design import Design
 
 # ---- the words of JSON Schema, short ----
@@ -141,6 +142,36 @@ TYPES = {
                 "change": _list(_record({"wire": TEXT, "set": _is("WireSaid"), "drop": _list(_one_of("awg", "mm2"))})),
                 "runs": _list(_IDS, "new runs, two ends each, their length not known")}, says="what taking it changes")},
             says="what it says of the design")}),
+    "Lines": _record({
+        "list": _or_null(_record({
+            "encoding": TEXT, "delimiter": TEXT, "heading": _said(WHOLE, "the line of the heading, 0 for none"),
+            "columns": _list(_record({"heading": TEXT, "role": _said(TEXT, "what it holds, \"\" for a column that is not read"), "unit": TEXT})),
+            "top": _list(_record({"line": WHOLE, "cells": _IDS}), "its first rows")}),
+            "how the list was read, null where none was given"),
+        "boards": _list(_record({
+            "name": _said(TEXT, "as the list has it"), "device": _said(TEXT, "the board of the design it is"),
+            "file": _said(TEXT, "the file that board was read from, \"\" for none"), "proposed": _said(TEXT, "a file given that has the same name, \"\" for none"),
+            "state": _one_of("new", "known", "added", "differs", "no-file"), "connectors": _said(WHOLE, "how many of its connectors the design has then"),
+            "message": TEXT}), "the boards the list names"),
+        "sizes": _list(_record({"size": TEXT, "od_mm": {"type": ["number", "null"]}}), "wire sizes whose diameter over the insulation is asked for, or given for all of them"),
+        "lines": _list(_is("Line")), "gone": _list(TEXT, "ids of lines the list no longer has"),
+        "format": {"type": ["string", "null"]}, "document": _DOCUMENT, "issues": _ISSUES},
+        says="What a list of connections says of a design, and the design with it. Nothing is made of it yet."),
+    "Line": _record({
+        "id": TEXT, "from": _said(TEXT, "a board and its connector, \"fc.J3\""), "to": TEXT, "kind": _one_of("", *KINDS),
+        "state": _one_of("certain", "waits", "made"), "reasons": _list(_is("LineReason"), "why it waits: all there are"),
+        "ends": _record({"from": _is("LineEnd"), "to": _is("LineEnd")}),
+        "wires": _list(_record({"from": TEXT, "to": TEXT, "net": TEXT, "other": _said(TEXT, "the name at the other end, where it differs"),
+                                "basis": _said(TEXT, "why the two pins are joined")}, optional=("other",)), "the pins a wire would join"),
+        "left": _record({"from": _is("LineLeft"), "to": _is("LineLeft")}, says="the nets no wire takes, by end"),
+        "not_given": _list(_one_of("kind", "length", "gauge", "type"), "what the list leaves out"), "notes": _IDS,
+        "change": _said(_one_of("", "new", "changed", "same", "gone", "kept"), "against the list the design had: \"gone\" is no longer in it, \"kept\" was made and "
+                                                                               "left as it is, \"\" where no list was read"),
+        "line": _said(WHOLE, "the line of the file, 0 for one that is not in it")}, says="A cable of the list: whether all that is needed to make it is certain."),
+    "LineEnd": _record({
+        "board": TEXT, "connector": TEXT, "device": _said(TEXT, "the board of the design, \"\" where there is none"), "interface": _said(TEXT, "its recorded connector"),
+        "housing": _said(TEXT, "the connector model it would take, \"\" where that is open"), "housings": _list(_record({"style": TEXT, "model": TEXT}), "those that mate it")}),
+    "LineLeft": _list(_record({"net": TEXT, "pins": _IDS})),
     "WirevizImport": _record({
         "format": _one_of("wireviz", "altium-wiring"), "version": TEXT, "document": _DOCUMENT, "issues": _ISSUES,
         "sourceMap": _said(ANY, "of a WireViz file: where each part of the design comes from in it"),
@@ -283,6 +314,16 @@ def _pin_table(p: dict, file) -> dict:
     return pin_table(p["doc"], file, p["choices"])
 
 
+def _connections_read(p: dict, file) -> dict:
+    from .taking import read
+    return read(p["doc"], p["list"], p["boards"], p["styles"], file)
+
+
+def _connections_take(p: dict, file) -> dict:
+    from .taking import take
+    return take(p["doc"], p["list"], p["boards"], p["styles"], file)
+
+
 def _split(p: dict, file) -> list:
     from .assembly import split_networks
     return split_networks(p)
@@ -346,6 +387,17 @@ _DRAWING = _record({
 _SPEC = _record({}, more=True, says="which connectors, housings and wires (src/kabelschau/kicad.py board_harness and add_board)")
 _LINKS = _said({"type": ["object", "null"]}, "which board a device is and which connector a recorded one: {devices, interfaces}")
 
+_LISTED = _record({
+    "doc": _is("Doc"), "boards": _BOARDS, "styles": _STYLES,
+    "list": _record({
+        "name": _said(TEXT, "of the file"), "delimiter": TEXT, "heading": _said(WHOLE, "the line that has the headings"),
+        "columns": _map(WHOLE, "which column has what, from 0: {id: 0, from_board: 1}"),
+        "ties": _map(ANY, "by the name of a board in the list: the name of its file, {device: id} for a board of the design, or null for one without a file"),
+        "insulation": _map({"type": ["number", "null"]}, "by size of the wire, such as 28 AWG: the diameter over its insulation in mm, null to forget it"),
+        "remove": _list(TEXT, "ids of lines the list no longer has, to take out of the design")},
+        optional=("name", "delimiter", "heading", "columns", "ties", "insulation", "remove"),
+        says="what is known of the list; its file, or the pasted cells, go with it. Without a file the list the design has is looked at again")})
+
 OPERATIONS = {
     "report": _op("Check a design and work out everything that follows from it.", _report, _is("Doc"), _is("Report")),
     "draw": _op("The manufacturing drawing in one SVG, its sheets one below the other.", _draw, _DRAWING, TEXT),
@@ -375,6 +427,10 @@ OPERATIONS = {
     "pin-table": _op("Read a CSV file with a row for each pin, and say what it changes in the design.", _pin_table, _record({
         "doc": _is("Doc"), "choices": _said({"type": ["object", "null"]}, "what a person says instead of what is found out: {delimiter, heading, columns, connector, unit}")}),
         _is("PinTablePlan"), file="needed"),
+    "connections": {"does": "A list of the cables of a system: a row for each, from one board connector to another.", "actions": {
+        "read": _op("What the list says, which of its lines are certain, and why the others wait. Nothing is changed.", _connections_read, _LISTED,
+                    _is("Lines"), file="taken"),
+        "take": _op("The design with the list and the boards it names. No cable is made of it yet.", _connections_take, _LISTED, _is("Lines"), file="taken")}},
     "soldered": {"does": "Connectors with one pin that are soldered wire ends in truth.", "actions": {
         "list": _op("Those that may be.", _soldered_list, _record({"doc": _is("Doc")}), _list(_is("Candidate"))),
         "convert": _op("Those chosen written as soldered ends.", _soldered_convert, _record({

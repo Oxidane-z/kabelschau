@@ -32,8 +32,9 @@ DRAWN = {"styles": ("image", "image_size", "thumb", "pin_at", "exit"), "connecto
          "nodes": ("pos",), "segments": ("fold", "fold_hint")}
 # How far building is (progress.py): what has been done, not what is to be made.
 BUILT = {"segments": ("status",)}
-# The number of the format, the layout of the System view, and what people recorded about the design.
-RECORDS = ("kabelschau", "kabelplot", "system_view", "confirmations", "review", "parent")
+# The number of the format, the layout of the System view, the list the cables come from (what is made of it is in the
+# other sections), and what people recorded about the design.
+RECORDS = ("kabelschau", "kabelplot", "system_view", "connections", "confirmations", "review", "parent")
 _COUNTED = {"segments": "S%d", "wires": "W%d", "labels": "L%d", "loads": "LD%d"}      # ids by position, as the checks give them
 
 HOLDS, VOID, BAD = "holds", "void", "bad"
@@ -51,11 +52,21 @@ def _plain(v):
     return int(v) if isinstance(v, float) and v.is_integer() else v
 
 
+def _met(device: dict, met: set):
+    """A board with those of its recorded connectors that the harness meets (``met``); None where it meets none of them."""
+    held = device.get("interfaces")
+    if not isinstance(held, list) or not held:
+        return device
+    mine = [i for i in held if not isinstance(i, dict) or str(i.get("id")) in met]
+    return dict(device, interfaces=mine) if mine else None
+
+
 def made(doc) -> dict:
     """What in a design decides what is made, section by section (``nodes`` and ``segments`` of the
     topology as sections of their own): all of it, less where things are drawn (``DRAWN``), how far
     building is (``BUILT``), what people
-    recorded about it (``RECORDS``) and the connector models no connector uses. The same for a design
+    recorded about it (``RECORDS``), the connector models no connector uses and the board connectors that
+    are recorded and that no harness connector meets. The same for a design
     read from a file and for the same design as the editor holds it."""
     out = {k: v for k, v in (doc if isinstance(doc, dict) else {}).items() if k not in RECORDS}
     if isinstance(out.get("topology"), dict):
@@ -65,6 +76,10 @@ def made(doc) -> dict:
     used = {str(c.get("style")) for c in rows("connectors")}
     if isinstance(out.get("styles"), list):
         out["styles"] = [s for s in rows("styles") if str(s.get("id")) in used]
+    if isinstance(out.get("devices"), list):
+        met = {str(b.get("interface")) for b in rows("bindings")}
+        out["devices"] = [_met(d, met) for d in rows("devices")]
+        out["devices"] = [d for d in out["devices"] if d is not None]
     for key, fields in DRAWN.items():
         if isinstance(out.get(key), list):
             out[key] = [{k: v for k, v in x.items() if k not in fields + BUILT.get(key, ())} for x in rows(key)]

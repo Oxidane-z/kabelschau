@@ -62,6 +62,19 @@ def _pins(pads: dict, counts: dict, ref: str, issues: list, auto=()) -> list:
     return out
 
 
+def pin_state(p) -> str:
+    """What is known of a pin as a design records it: ``net``, one a person named, which says the same thing wherever it
+    lands; ``unnamed``, a net the board's program named; ``nc``, marked not connected; ``conflict``, its files
+    disagree; ``none``."""
+    if not p:
+        return "none"
+    if p.get("nc") or p.get("nets"):
+        return "nc" if p.get("nc") else "conflict"
+    if not p.get("net"):
+        return "none"
+    return "unnamed" if p.get("auto") or str(p["net"]).startswith(("Net-(", "unconnected-(")) else "net"
+
+
 # ---- what mates it ---------------------------------------------------------------------------------------
 
 def _norm(s) -> str:

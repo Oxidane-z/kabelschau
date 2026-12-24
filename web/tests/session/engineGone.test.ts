@@ -42,7 +42,17 @@ const dock = () => p.root.querySelector('.bottom-body').textContent as string
 const said = () => p.root.querySelector('.engine').textContent
 const dies = () => p.act(() => engine.onerror({ message: 'Uncaught RangeError: out of memory' }))
 const rename = (name: string) => p.act(() => { const field = p.root.querySelector('input.docname'); field.value = ''; type(field, name); fire(field, 'keydown', { key: 'Enter' }) })
-beforeEach(async () => { gets = null; fatal = ''; files.clear() })
+const release = () => p.button('Release and download the package')
+/** The design reviewed as it is, with the dialog open in which it is then released. */
+async function review() {
+  await call('view.dialog', { dialog: 'releases' })
+  const field = (name: string) => p.root.querySelectorAll('input').find((i: FakeElement) => i.getAttribute('aria-label') === name)!
+  expect(release().hasAttribute('disabled')).toBe(true)
+  p.act(() => { type(field('Who reviews it'), 'R. Viewer'); type(field('What makes it right'), 'looked at') })
+  p.act(() => { fire(p.root.querySelector('.rl-form'), 'submit') })
+  await p.until(() => !release().hasAttribute('disabled'), 'the review')
+}
+beforeEach(() => { gets = null; fatal = ''; files.clear() })
 afterEach(async () => {                                                 // and all is well again for the next one
   gets = null; fatal = ''
   await p.until(() => said() !== 'Checking…' && said() !== 'Starting…')
@@ -53,14 +63,7 @@ afterEach(async () => {                                                 // and a
 
 describe('an engine that stops in the middle of work', () => {
   it('is said to have stopped, and nothing is given out as checked, though the last report was good', async () => {
-    // before: reviewed, ready to be released, and every table is to be had
-    await call('view.dialog', { dialog: 'releases' })
-    const field = (name: string) => p.root.querySelectorAll('input').find((i: FakeElement) => i.getAttribute('aria-label') === name)!
-    p.act(() => { type(field('Who reviews it'), 'R. Viewer'); type(field('What makes it right'), 'looked at') })
-    p.act(() => { fire(p.root.querySelector('.rl-form'), 'submit') })
-    const off = () => p.button('Release and download the package').hasAttribute('disabled')
-    expect(off()).toBe(true)
-    await p.until(() => !off(), 'the review')
+    await review()                                                      // ready to be released, and every table is to be had
     p.menu('Export', 'Cut list (CSV)')
     expect([...files.keys()]).toEqual(['Loom-cutlist.csv'])
     files.clear()
@@ -68,7 +71,7 @@ describe('an engine that stops in the middle of work', () => {
     dies()
     expect(said()).toBe('Engine unavailable')
     expect(dock()).toContain('the checking engine has stopped (Uncaught RangeError: out of memory). You can still edit and save YAML.')
-    expect(off()).toBe(true)
+    expect(release().hasAttribute('disabled')).toBe(true)
     p.click(p.button('Done'))
     const gone = (what: string) => `The ${what} is unavailable. Check Problems for details.`, stopped = 'The drawing needs the checking engine, which has stopped.'
     for (const [item, word] of [['Cut list', gone('cut list')], ['Drawing sheets, A4', stopped], ['Bill of materials', gone('bill of materials')], ['Manufacturing drawing', stopped],
@@ -107,6 +110,19 @@ describe('an engine that stops in the middle of work', () => {
     expect(p.root.querySelector('[role="alert"]').textContent).toBe('No package was made: Engine unavailable')
     expect(files.size).toBe(0)
     p.click(p.button('Cancel'))
+  })
+
+  it('while a release is made, after it was checked and before its drawing is asked for: the page is not held, and there is no release', async () => {
+    await call('design.rename', { name: 'To be released' })
+    await p.until(() => said() === 'Checking…')
+    await p.checked()
+    await review()
+    gets = (m, answer) => { if (m.op === 'report') { answer(); engine.onerror({ message: 'gone' }) } }
+    p.click(release())
+    expect(p.root.textContent).toContain('Making the release…')
+    await p.until(() => toast() === 'Engine unavailable', 'the word that it failed')
+    expect([p.root.textContent.includes('Making the release…'), files.size, release().hasAttribute('disabled')]).toEqual([false, 0, true])
+    p.click(p.button('Done'))
   })
 
   it('between two questions of one piece of work: that ends too, and is not waited for without end', async () => {

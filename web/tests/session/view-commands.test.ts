@@ -62,6 +62,7 @@ describe('the view commands', () => {
     ['selects several, each once', 'view.select', { ids: ['J1', 'B1', 'J1'] }, ['select', ['J1', 'B1']]],
     ['selects all', 'view.select', { all: true }, ['select', ['J1', 'J2', 'B1']]],
     ['opens a dialog', 'view.dialog', { dialog: 'releases' }, ['dialog', 'releases']],
+    ['opens the faces of a connector', 'view.dialog', { dialog: 'connector-faces', connector: 'J1' }, ['dialog', 'connector-faces']],
     ['opens one for a new connector of a name', 'view.dialog', { dialog: 'new-connector', name: '2x4' }, ['dialog', 'new-connector']],
     ['looks for a part', 'view.find-part', {}, ['findPart']],
     ['closes what is on top', 'view.back', {}, ['back']],
@@ -105,6 +106,7 @@ describe('the view commands', () => {
     ['a row that is no number of one', 'view.dock', { row: 0 }, refused('bad-arguments', 'row')],
     ['a table of no height', 'view.dock', { height: 0 }, refused('bad-arguments', 'height')],
     ['a name for another dialog', 'view.dialog', { dialog: 'library', name: '2x4' }, refused('bad-arguments', 'name')],
+    ['a model for the faces of one', 'view.dialog', { dialog: 'connector-faces', connector: 'J1', style: null }, refused('bad-arguments', 'style')],
     ['a connector for a new one', 'view.dialog', { dialog: 'new-connector', connector: 'J1' }, refused('bad-arguments', 'connector')],
     ['a dialog that needs more', 'view.dialog', { dialog: 'import-report' }, refused('bad-arguments', 'dialog')],
   ])('refuses %s, and moves nothing', async (_, id, args, answer, how) => {

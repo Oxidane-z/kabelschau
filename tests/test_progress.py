@@ -84,7 +84,7 @@ def test_a_finding_confirmed_stays_confirmed_while_the_harness_is_built():
     whole = reader.load((MOVE / "harness.yaml").read_text(encoding="utf-8"))
     prints = lambda doc: [(i["code"], i["where"], i.get("fingerprint")) for i in Design(doc).report()["issues"]]   # noqa: E731
     before = prints(whole)
-    assert sum(1 for x in before if x[2]) > 3
+    assert [x[:2] for x in before if x[2]] == [("no-length", "K03"), ("no-length", "K46"), ("no-length", "K47")]
     assert prints(built(whole, *["installed"] * len(whole["topology"]["segments"]))) == before
 
 

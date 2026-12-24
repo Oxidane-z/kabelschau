@@ -1,4 +1,4 @@
-"""Build examples/move-iiia/harness.yaml, the whole MOVE-IIIa harness as a complete version-2 design,
+"""Build examples/move-iiia/harness.yaml, the whole MOVE-IIIa harness as one complete design,
 from the team's cable list (examples/move-iiia/cables.yaml, which stays as it is).
 
     python tools/examples/move_iiia.py
@@ -238,9 +238,9 @@ def build() -> dict:
         if seg.get("length_mm") is not None:
             out["length_mm"] = seg["length_mm"]
         out["network"] = NETWORKS.get(seg["network"], seg["network"])
-        for k in ("twisted", "fold_hint"):
-            if seg.get(k) is not None:
-                out[k] = seg[k]
+        for k, v in (("twisted", src.get("twisted")), ("fold_hint", seg.get("fold_hint"))):
+            if v is not None:
+                out[k] = v
         if src.get("status"):
             out["status"] = src["status"]
         if seg["id"] in NOTES:
@@ -305,7 +305,7 @@ def build() -> dict:
                 out["cable"] = k
                 made.append(out)
             if rf:
-                cable_defs.append({"id": k, "type": "RF coax, 50 ohm", "shield": True,
+                cable_defs.append({"id": k, "kind": "coax", "type": "RF coax, 50 ohm", "impedance_ohm": 50,
                                    **({"part": "265104-08-12.00", "maker": "Amphenol RF"} if k == "K10" else {})})
             elif prebuilt:
                 cable_defs.append({"id": k, "type": "Samtec AcceleRate, 2 differential pairs", "shield": True})
@@ -339,7 +339,7 @@ def build() -> dict:
                 labels.append({"text": "{wire} {here}", "where": "%s.%s" % (w["id"], side), "kind": "flag"})
 
     return {
-        "kabelschau": 2,
+        "kabelschau": 5,                # it has coaxial cables
         "name": "MOVE-IIIa",
         "meta": {"part_number": "MOVE-IIIa harness", "revision": "A",
                  "notes": ["Wire colours: black return, red supply, I2C SDA blue and SCL yellow, the rest "
@@ -410,7 +410,7 @@ WIRE_COMMENT = """\
 
 def dump(d: dict) -> str:
     assumed = "\n".join(textwrap.fill(a, 100, initial_indent="#   - ", subsequent_indent="#     ") for a in ASSUMED)
-    out = [HEADER.format(assumed=assumed), "kabelschau: 2", "name: MOVE-IIIa", ""]
+    out = [HEADER.format(assumed=assumed), "kabelschau: 5", "name: MOVE-IIIa", ""]
     out.append("meta:")
     for k, v in d["meta"].items():
         out.append("  %s: %s" % (k, flow(v)))

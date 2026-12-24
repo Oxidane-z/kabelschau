@@ -8,6 +8,7 @@ import yaml
 from kabelschau import Design
 from kabelschau import drawing, render
 from kabelschau.assembly import split_networks, summarize
+from kabelschau.coax import known
 
 ROOT = Path(__file__).resolve().parent.parent
 HARNESS = ROOT / "examples" / "move-iiia" / "harness.yaml"
@@ -33,7 +34,7 @@ def test_the_file_is_what_the_builder_makes_of_the_cable_list():
 def test_it_has_no_errors_and_only_the_lengths_the_cable_list_lacks():
     d = Design(_doc())
     assert not d.errors
-    assert sorted((i.code, i.where) for i in d.warnings if i.code != "incomplete-wire") == [
+    assert sorted((i.code, i.where) for i in d.warnings) == [
         ("no-length", "K03"), ("no-length", "K46"), ("no-length", "K47"),
         # no insulation diameter is given: said once for each of the four terminals, not for each of 400 pins
         ("terminal-diameter-unknown", "K05-1"), ("terminal-diameter-unknown", "K11-1"),
@@ -56,6 +57,16 @@ def test_every_crimped_wire_has_a_gauge_a_terminal_and_a_colour_of_its_own_in_it
         by_cable.setdefault(w["cable"], []).append(w["color"])
     shared = {c for c, colours in by_cable.items() if len(set(colours)) < len(colours)}
     assert shared == {"K27", "K28"}           # crimped already, in the cable list's own colours
+
+
+def test_its_nine_coaxial_cables_are_said_to_be_that():
+    doc = _doc()
+    coax = [c for c in doc["cables"] if c.get("kind") == "coax"]
+    assert doc["kabelschau"] == 5 and [c["id"] for c in coax] == ["K01", "K02", "K04", "K06", "K07", "K08", "K09", "K10", "K29"]
+    # the cable list names no type of coax, so the design has none that coax.json knows
+    assert {(c["type"], c["impedance_ohm"], known(c["type"]) is None) for c in coax} == {("RF coax, 50 ohm", 50, True)}
+    assert [r["cable"] for r in Design(doc).report()["cables"] if r["kind"] == "coax"] == [c["id"] for c in coax]
+    assert not [w["id"] for w in doc["wires"] if w.get("cable") in {c["id"] for c in coax} and {"awg", "mm2", "color"} & set(w)]
 
 
 def test_red_and_black_are_only_supply_and_return():

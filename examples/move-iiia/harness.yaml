@@ -22,7 +22,7 @@
 #
 # Still open in the cable list: K03, K46 and K47 have no length.
 
-kabelschau: 2
+kabelschau: 5
 name: MOVE-IIIa
 
 meta:
@@ -216,15 +216,15 @@ splices:
   - { id: K25-SH2, at: DEDRA, label: shield, shield: true }
 
 cables:
-  - { id: K01, type: "RF coax, 50 ohm", shield: true }
-  - { id: K02, type: "RF coax, 50 ohm", shield: true }
+  - { id: K01, kind: coax, type: "RF coax, 50 ohm", impedance_ohm: 50 }
+  - { id: K02, kind: coax, type: "RF coax, 50 ohm", impedance_ohm: 50 }
   - { id: K03, type: "Samtec AcceleRate, 2 differential pairs", shield: true }
-  - { id: K04, type: "RF coax, 50 ohm", shield: true }
-  - { id: K06, type: "RF coax, 50 ohm", shield: true }
-  - { id: K07, type: "RF coax, 50 ohm", shield: true }
-  - { id: K08, type: "RF coax, 50 ohm", shield: true }
-  - { id: K09, type: "RF coax, 50 ohm", shield: true }
-  - { id: K10, type: "RF coax, 50 ohm", shield: true, part: "265104-08-12.00", maker: Amphenol RF }
+  - { id: K04, kind: coax, type: "RF coax, 50 ohm", impedance_ohm: 50 }
+  - { id: K06, kind: coax, type: "RF coax, 50 ohm", impedance_ohm: 50 }
+  - { id: K07, kind: coax, type: "RF coax, 50 ohm", impedance_ohm: 50 }
+  - { id: K08, kind: coax, type: "RF coax, 50 ohm", impedance_ohm: 50 }
+  - { id: K09, kind: coax, type: "RF coax, 50 ohm", impedance_ohm: 50 }
+  - { id: K10, kind: coax, type: "RF coax, 50 ohm", impedance_ohm: 50, part: "265104-08-12.00", maker: Amphenol RF }
   - { id: K25-P1, type: "twinax, 100 ohm, 34 AWG", shield: true, pair: true }
   - { id: K25-P2, type: "twinax, 100 ohm, 34 AWG", shield: true, pair: true }
   - { id: K25-P3, type: "twinax, 100 ohm, 34 AWG", shield: true, pair: true }
@@ -233,7 +233,7 @@ cables:
   - { id: K25-P6, type: "twinax, 100 ohm, 34 AWG", shield: true, pair: true }
   - { id: K25-P7, type: "twinax, 100 ohm, 34 AWG", shield: true, pair: true }
   - { id: K25-P8, type: "twinax, 100 ohm, 34 AWG", shield: true, pair: true }
-  - { id: K29, type: "RF coax, 50 ohm", shield: true }
+  - { id: K29, kind: coax, type: "RF coax, 50 ohm", impedance_ohm: 50 }
 
 # Colours. AWG 28 hook-up wire comes in solid colours, so every colour is solid.
 #   Black is the return (GND), red the supply. Nothing else is black or red.

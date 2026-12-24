@@ -55,6 +55,11 @@ What changed for someone who uses the editor or the Python package. The number a
 - **The other panels are as short.** A connector shows its name, model and pins, with turning as two small buttons, and
   what else it is joined to in closed groups. With nothing selected there are the title block, the cut allowance and the
   labels; the list of gestures is in Help.
+- **One field says what a wire is.** `Wire` takes the place of AWG, mm² and the insulation diameter, in the panels, in the
+  problem list and where boards are wired. It reads `28`, `0.5 mm²`, `28 0.9 mm` or `UL1061 28`. With a type it knows, the
+  diameter that decides the terminal comes along, from the maker's data sheet. It offers what the design uses and what was
+  used before. Two types of one gauge are two lines in the cut list. In a list of harnesses a line that names its type is not
+  asked for the insulation.
 - **The length of a segment is typed on the canvas:** click it, or press F2 on the segment. Tab goes on to the next segment
   without one.
 - **The wires are typed in their table, as in a spreadsheet:** signal, colour, size, both ends, cable and extra length, by the
@@ -66,6 +71,8 @@ What changed for someone who uses the editor or the Python package. The number a
 - **Shorter menus.** Export has the package, the drawing, the formboard and a group with the single files. The paper is asked
   for in one small dialog, which remembers it and shares it with the package. File has the examples and what is rare under
   More.
+- **D-Sub connectors:** 9, 15, 25 and 37 ways, plug and socket, with crimp contacts or solder cups (NorComp). Each is seen on
+  its mating face. A board connector gets the other gender offered. A solder cup lacks no terminal: its wire ends say soldered.
 - **Parts begins with the models used last.** Wire-to-board comes first in the catalogue, and RF coaxial is one line at its
   end until it is opened or something in it is searched for.
 - **A harness between boards is made in two steps:** the connectors, then the length and the wires. Where one housing is

@@ -40,6 +40,12 @@ A connector with no model yet shows its `photo`, with no pins marked.
 A generic connector with no one maker (the 2.54 mm "Dupont" jumper housing) is drawn from its
 standard dimensions instead: `draw: dupont` with `gender`, `pins` and `rows`.
 
+A D-Sub of standard density is drawn from the dimensions of MIL-DTL-24308 as well (`dsub.py`): `draw: dsub` with `gender` and
+9, 15, 25 or 37 `pins`. It shows the **mating face**: pin 1 is at the top left of a plug and at the top right of a socket, and
+the wire side of each is the mirror image. Its rows are of different length, with the pins of one between those of the other. Where the
+sources and dimensions come from is in `research/dsub.yaml`. The parts are NorComp's. A connector with **solder cups** says so in
+its `model` or `family` and lists no `terminals`: the editor then misses none (`terminals.soldered` in the engine).
+
 ## What is and is not in the repository
 
 The manufacturers' CAD models are theirs and are **not** stored here. The drawings made from them

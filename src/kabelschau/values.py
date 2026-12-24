@@ -97,6 +97,11 @@ def wire_gauge(w: dict) -> str:
     return ""
 
 
+def wire_type(w: dict) -> str:
+    """What kind of wire it is, as UL1061, "" where the design does not say."""
+    return str(w.get("type") or "").strip()
+
+
 def gauge_cells(w: dict) -> dict:
     """``{awg, mm2, gauge}`` for a row: the two sizes as numbers (None where not given) and the text."""
     a, m = _size(w.get("awg")), _size(w.get("mm2"))

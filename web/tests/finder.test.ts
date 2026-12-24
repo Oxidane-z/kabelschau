@@ -144,12 +144,12 @@ describe('categories', () => {
   const w2b = (it: FinderItem): FinderItem => ({ ...it, category: 'Wire-to-board' })
   const list = [w2b(pico2), sma, w2b(ph4), bnc, odd]
 
-  it('files families under their category: wire-to-board first, then the others by name, RF coaxial at the end', () => {
+  it('files families under their category: wire-to-board and D-Sub first, then the others by name, RF coaxial at the end', () => {
     const dsub = { ...item('d9', 'DE-9 plug', 'D-Sub', 9, 'Any', 'DE-9P'), category: 'D-Sub' }, cable = { ...item('a1', 'AcceleRate', 'AcceleRate', 8, 'Samtec', 'ARC6'), category: 'Cable assemblies' }
     const { families } = findFamilies([...list, dsub, cable], EMPTY_QUERY)
     expect(families.map(f => [f.category, f.name])).toEqual([
-      ['Wire-to-board', 'JST PH'], ['Wire-to-board', 'Pico-Lock 1.00'], ['Cable assemblies', 'AcceleRate'], ['D-Sub', 'D-Sub'], [undefined, OTHER], ['RF coaxial', 'BNC'], ['RF coaxial', 'SMA']])
-    expect(['Wire-to-board', 'Cable assemblies', undefined, 'RF coaxial'].map(isClosed)).toEqual([false, false, false, true])
+      ['Wire-to-board', 'JST PH'], ['Wire-to-board', 'Pico-Lock 1.00'], ['D-Sub', 'D-Sub'], ['Cable assemblies', 'AcceleRate'], [undefined, OTHER], ['RF coaxial', 'BNC'], ['RF coaxial', 'SMA']])
+    expect(['Wire-to-board', 'D-Sub', 'Cable assemblies', undefined, 'RF coaxial'].map(isClosed)).toEqual([false, false, false, false, true])
   })
   it('makes one run per category, calling the rest "Other" only beside named ones', () => {
     const runs = byCategory(findFamilies(list, EMPTY_QUERY).families)

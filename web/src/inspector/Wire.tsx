@@ -17,7 +17,7 @@ import { CableFigures, WireFigures } from './Figures'
 import { Group, asked } from './Group'
 import { Labels } from './Labels'
 import { WireTwist } from './Twist'
-import { ColourField, SizeField } from './Wires'
+import { ColourField, WireIs } from './Wires'
 
 type Part = Omit<Shown, 'sel'> & { w: Wire }
 
@@ -44,13 +44,13 @@ function Ends({ doc, w, report, run, setSel }: Part) {
   const row = (side: 'from' | 'to') => report?.ends.find(r => r.wire === w.id && r.end === side)
   const strips = report?.ends.filter(r => r.wire === w.id && r.strip_mm != null) ?? []
   const own = (side: 'from' | 'to') => w[`${side}_terminal`] as string | undefined
-  const names = crimps.map(side => own(side) || row(side)?.terminal || ''), loose = sides.flatMap(side => looseEnd(doc, w[side])?.id ?? [])
-  const said = [...new Set([...(names.some(Boolean) ? names.map((n, i) => n || `none at ${w[crimps[i]]}`) : []), ...loose])].join(', ')
+  const names = crimps.map(side => own(side) || row(side)?.terminal || ''), cup = (side: 'from' | 'to') => row(side)?.finish === 'soldered', loose = sides.flatMap(side => looseEnd(doc, w[side])?.id ?? [])
+  const said = [...new Set([...(names.some(Boolean) || crimps.some(cup) ? names.map((n, i) => n || `${cup(crimps[i]) ? 'soldered' : 'none'} at ${w[crimps[i]]}`) : []), ...loose])].join(', ')
   return (
     <Group title="Ends and terminals" said={said} lacks={asked(report, 'wire', w.id, 'from_terminal', 'to_terminal')}
            help={coax ? crimps.length > 0 && 'The centre conductor of a coax has no gauge to choose a terminal by: give the part number of the one it takes.'
-             : "The terminal at each end is chosen from the connector model by the wire's gauge and its diameter, where that is given under Figures. Type a part number to use another."}>
-      {crimps.map(side => <Field key={side} sets={sets('wire', w.id, side + '_terminal')} label={w[side]} value={own(side) ?? ''} placeholder={row(side)?.terminal || 'no terminal'}
+             : "The terminal at each end is chosen from the connector model by the wire's size and the diameter over its insulation. Type a part number to use another."}>
+      {crimps.map(side => <Field key={side} sets={sets('wire', w.id, side + '_terminal')} label={w[side]} value={own(side) ?? ''} placeholder={row(side)?.terminal || (cup(side) ? 'soldered' : 'no terminal')}
                                  onCommit={v => run('wire.set', { id: w.id, [side + '_terminal']: v })} />)}
       {strips.length > 0 && <p className="muted">{strips.length === 2 && strips[0].strip_mm === strips[1].strip_mm ? `Strip ${strips[0].strip_mm} mm at both ends.` : strips.map(r => `Strip ${r.strip_mm} mm at ${r.at}.`).join(' ')}</p>}
       <div className="row wrap">{sides.map(side => {
@@ -144,7 +144,7 @@ export function WirePanel({ doc, sel, report, run, setSel }: Shown) {
         <Field label="Signal" sets={sets('wire', w.id, 'signal')} value={w.signal} onCommit={v => run('wire.set', { id: w.id, signal: v })} />
         {(!coax || !!w.color) && <ColourField key={w.id} w={w} run={run} />}
         {coax && <CoaxType key={`type ${coax.id}`} doc={doc} w={w} c={coax} run={run} />}
-        {(!coax || w.awg != null || w.mm2 != null) && <SizeField w={w} run={run} />}
+        {(!coax || w.awg != null || w.mm2 != null) && <WireIs doc={doc} w={w} run={run} />}
         <Cut {...part} />
       </div>
       {core && <p className="muted">This is the shield of coax {cable!.id}, joined at both ends. The rest is given with its centre conductor, <button className="link inline" onClick={() => setSel({ kind: 'wire', id: core.id })}>{core.id}</button>.</p>}

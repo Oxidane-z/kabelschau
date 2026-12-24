@@ -79,7 +79,7 @@ function opened({ state: { dialog, open, close: shut }, busy, say, run, store, e
     case 'connections': return <ConnectionList doc={doc} library={library.housings} run={run} say={say} close={close} />
     case 'replace-connector': return <ReplaceConnector {...asks} connector={dialog.connector} style={dialog.style} mine={library.mine} />
     case 'update-boards': return <UpdateFromBoards {...asks} boards={dialog.boards} library={library.housings} />
-    case 'plan-boards': return <BoardHarness {...asks} boards={dialog.boards} library={library.housings} created={opening.opened} />
+    case 'plan-boards': return <BoardHarness {...asks} doc={doc} boards={dialog.boards} library={library.housings} created={opening.opened} />
     case 'wireviz-copy': return <WirevizCopy key={dialog.copy.text ?? 'mixed'} result={dialog.copy} name={doc.name} close={close} choose={gauges => void saving.wireviz(gauges)}
       save={() => { download(`${projectStem(doc)}.wireviz.yml`, dialog.copy.text ?? '', 'text/yaml'); close() }} />
     case 'package': return <MakePackage name={doc.name} draft={draftWords(engine.report)} make={saving.package} close={close} lacks={making =>

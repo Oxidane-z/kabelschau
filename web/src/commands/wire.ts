@@ -19,11 +19,12 @@ import type { Edit, Refusal, Schema } from './types'
 
 /** What can be given of one wire or of many, and is the same thing for each. */
 export interface WireFields {
-  signal?: string | null; color?: string | null; awg?: number | null; mm2?: number | null; od_mm?: number | null; cable?: string | null; via?: string[] | null; extra_mm?: number | null
+  signal?: string | null; color?: string | null; type?: string | null; awg?: number | null; mm2?: number | null; od_mm?: number | null; cable?: string | null; via?: string[] | null; extra_mm?: number | null
 }
 export const FIELDS: { [K in keyof WireFields]-?: Schema } = {
   signal: text('the name of its signal'),
   color: text(`its colour as a code: ${Object.entries(COLOR_NAMES).map(([c, name]) => `${c} ${name}`).join(', ')}. Two with a stroke between them where it has a stripe, as GN/YE. A hex colour, as #ff8000, is taken too`),
+  type: text('what kind of wire it is, as UL1061. With its size it brings the figures that are known of it, the diameter over the insulation first: as other wires of the design have them, or from the data sheet of a type that wire.types lists. What came with the type or size it had goes'),
   awg: number('its size as AWG, from 0 to 50. A wire has one size: this takes mm2 away'),
   mm2: number('its size as a cross-section in mm², in place of awg, which this takes away'),
   od_mm: number('its diameter over the insulation in mm, measured or from its data sheet. With the size it decides which terminal fits', { exclusiveMinimum: 0 }),
@@ -41,8 +42,8 @@ const TERMINALS: { [K in keyof Terminals]-?: Schema } = {
 export function shielded(doc: Doc, wires: Wire[], a: WireFields): Refusal | null {
   const coax = ofCoax(doc, wires, a)
   if (coax) return coax
-  const all = a.od_mm == null ? [] : wires.filter(w => w.core === 's' && coreOf(doc, w))
-  return all.length ? refuse('is-core', `${some(all.map(w => w.id))} ${all.length > 1 ? 'are shields' : 'is the shield'} of a cable, with no diameter of ${all.length > 1 ? 'their' : 'its'} own. Leave ${all.length > 1 ? 'them' : 'it'} out.`, 'od_mm', { shields: all.map(w => w.id) }) : null
+  const key = (['od_mm', 'type'] as const).find(k => a[k]), all = key ? wires.filter(w => w.core === 's' && coreOf(doc, w)) : []
+  return all.length ? refuse('is-core', `${some(all.map(w => w.id))} ${all.length > 1 ? 'are shields' : 'is the shield'} of a cable, with no ${key === 'type' ? 'type' : 'diameter'} of ${all.length > 1 ? 'their' : 'its'} own. Leave ${all.length > 1 ? 'them' : 'it'} out.`, key, { shields: all.map(w => w.id) }) : null
 }
 export const twoSizes = (a: WireFields): Refusal | null =>
   a.awg != null && a.mm2 != null ? refuse('bad-gauge', "Give the wire's size as awg or as mm2, not both.", 'mm2') : null
@@ -77,6 +78,11 @@ export const doubts = (doc: Doc, a: WireFields, after: Doc, wires: string[]): (s
   return [away.length > 0 && `via names ${some(away)}, which the design does not have.`, fresh && `Cable ${a.cable} is new: say what it is by its type or part number.`,
     !!a.color?.trim() && !knownColor(a.color) && `${a.color} is no colour code that is known. Known are ${Object.keys(COLOR_NAMES).join(', ')}, two with a stroke between them as GN/YE, and a hex colour as #ff8000.`,
     ...(a.od_mm == null ? [] : tight(after, after.wires.filter(w => wires.includes(w.id)), a.od_mm))]
+}
+/** What to say of wires that have no diameter any more, because it was that of another type or size. */
+export const undone = (doc: Doc, after: Doc, a: WireFields): string | false => {
+  const had = new Set(doc.wires.filter(w => w.od_mm != null).map(w => w.id)), bare = a.od_mm !== undefined ? [] : after.wires.filter(w => had.has(w.id) && w.od_mm == null).map(w => w.id)
+  return bare.length > 0 && `${some(bare)} ${bare.length > 1 ? 'have' : 'has'} no insulation diameter now: the one ${bare.length > 1 ? 'they' : 'it'} had was that of ${bare.length > 1 ? 'their' : 'its'} type and size before.`
 }
 /** Where a terminal is named for an end that is on no pin. */
 const noPin = (w: Pick<Wire, 'from' | 'to'>, a: Terminals): Refusal | null => {
@@ -130,7 +136,7 @@ const set: Edit<{ id: string } & WireFields & Terminals> = {
     const bad = twoSizes(given) ?? noPin(w, given) ?? shielded(doc, [w], given)
     if (bad) return bad
     const [next, resized] = setWires(doc, [id], values(given))
-    return done(doc, next, { notes: [resized.length > 0 && `${id} was ${given.awg != null ? `${w.mm2} mm²` : `AWG ${w.awg}`}: that is gone, since a wire has one size.`, ...doubts(doc, given, next, [id]), ...cableParted(doc, next)] })
+    return done(doc, next, { notes: [resized.length > 0 && `${id} was ${given.awg != null ? `${w.mm2} mm²` : `AWG ${w.awg}`}: that is gone, since a wire has one size.`, undone(doc, next, given), ...doubts(doc, given, next, [id]), ...cableParted(doc, next)] })
   },
 }
 

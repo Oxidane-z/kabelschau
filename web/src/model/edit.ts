@@ -2,6 +2,7 @@ import { dropLoads, pruneLoads } from '../calc'
 import { nextId } from '../ids'
 import { rfEnds, toCoax } from './coax'
 import { pruneTwists, settleTwists } from './twist'
+import { sameWire, withFigures } from './wireTypes'
 import { ORDER, bodyOf, cavityNumber, cavityOf, center, exitOf, facing, fixedModel, foldHeadings, housings, matedPins, pinConnector, pinKey, segCurve, segPath, turns, undecided } from './geometry'
 import {
   type Cable, type Connector, type Doc, type Exit, type Label, type LooseEnd, type PinData, type PinPlace, type Pos, type Segment, type Sel, type ShieldEnd, type Splice, type Style, type Terminal, type Wire,
@@ -98,7 +99,7 @@ export function addLooseEnd(doc: Doc, at: string): [Doc, string] {
  *  is `plain`: one that goes into another cable, or is a shield. */
 export function addWire(doc: Doc, from: string, to: string, plain = false): [Doc, string] {
   const id = nextId(doc, 'W')
-  // a new wire continues whatever net it joins: inherit signal/colour/gauge from a wire already there
+  // a new wire continues whatever net it joins: signal, colour and what wire it is are those of a wire already there
   const here = [pinKey(doc, from), pinKey(doc, to)]
   const peer = doc.wires.find(w => [w.from, w.to].some(e => here.includes(pinKey(doc, e))))
   const wire: Wire = { id, from, to }
@@ -113,7 +114,7 @@ export function addWire(doc: Doc, from: string, to: string, plain = false): [Doc
   const color = peer?.color ?? fixed[0].color ?? fixed[1].color
   if (signal) wire.signal = signal
   if (color) wire.color = color
-  if (peer?.awg != null) wire.awg = peer.awg
+  Object.assign(wire, sameWire(doc, peer))
   const next = { ...doc, wires: [...doc.wires, wire] }
   return [!plain && rfEnds(doc, wire).length ? toCoax(next, id) : next, id]
 }
@@ -232,15 +233,15 @@ export const patchSplice = (d: Doc, id: string, p: Patch<Splice>): Doc => ({ ...
 export const patchLoose = (d: Doc, id: string, p: Patch<LooseEnd>): Doc => ({ ...d, loose_ends: patchIn(d.loose_ends ?? [], id, p) })
 export const patchWire = (d: Doc, id: string, p: Patch<Wire>): Doc => ({ ...d, wires: patchIn(d.wires, id, p) })
 /** The same put into several wires, into each what is given for it. A wire has one size: one given as AWG takes a size in
- *  mm² away, and the other way round. One that goes into a cable leaves those it was twisted with outside. Returns the wires
- *  that lost a size so, unless that was asked for. */
+ *  mm² away, and the other way round. Another type or size brings its figures (wireTypes.ts). One that goes into a cable
+ *  leaves those it was twisted with outside. Returns the wires that lost a size so, unless that was asked for. */
 export function setEach(d: Doc, given: ReadonlyMap<string, Patch<Wire>>): [Doc, string[]] {
   const resized: string[] = []
   const wires = d.wires.map(w => {
     const p = given.get(w.id), other = p?.awg != null ? 'mm2' : p?.mm2 != null ? 'awg' : null
     if (!p) return w
     if (other && w[other] != null && !(other in p)) resized.push(w.id)
-    return patched(w, other ? { ...p, [other]: undefined } : p)
+    return patched(w, withFigures(d, w, other ? { ...p, [other]: undefined } : p))
   })
   return [settleTwists(d, { ...d, wires }), resized]
 }

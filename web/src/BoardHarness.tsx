@@ -3,22 +3,22 @@ import { BoardSelect, ConnectorSelect, EndLine, HousingChoice, OtherIssues, firs
 import { coaxWords, declaredPairs } from './boardWires'
 import { baseName } from './boards'
 import { DialogHead } from './DialogHead'
-import type { Style } from './doc'
+import type { Doc, Style } from './doc'
 import { carries, certainEnd, sameNet, wireDoubt } from './doubts'
 import type { Board, BoardPinState, BoardPlan } from './model/answers'
 import { isRf } from './model/coax'
-import { NO_LOOK, type Proposal, type Wires, fromProposal, gaugesFor, harnessEnds, insulationFor, latestOnly, looksOf, mergeProposal, stillMissing, withRules } from './requests'
+import { NO_LOOK, type Proposal, type Wires, fromProposal, gaugesFor, harnessEnds, insulationFor, latestOnly, looksOf, odMissing, mergeProposal, stillMissing, withRules } from './requests'
 import { Dialog } from './session/Dialog'
 import { give, stops } from './session/focus'
 import { type Asking, useAsk } from './session/useAsk'
-import { BY_NAME, Before, WireFields, pinoutColour, unfitGauges, wiresFor } from './WireFields'
+import { BY_NAME, Before, WireFields, pinoutColour, unfitGauges, wireGiven, wiresFor } from './WireFields'
 import { TwistSwitch, WireTable, netText } from './WireTable'
 import './boardDialogs.css'
 
 // A harness between two boards read from KiCad or Altium (src/kabelschau/kicad.py, altium.py). The engine reads the boards,
 // says which housings mate each connector and why, and proposes wires by net name, then by rules between
 // nets of different names, which one switch takes out; the person chooses the connectors, the housings,
-// every wire, the length, and the gauge, insulation and colour of the wires. A net name only ever proposes a
+// every wire, the length, and what wires they are, with their colours. A net name only ever proposes a
 // wire, and says why; what is not given stays open, and the dialog says so before the harness is made.
 //
 // It has two steps: the connectors with their housings, then the length and the wires. Where nothing is left to choose of the
@@ -35,8 +35,8 @@ interface End { board: number; part: number; housing: string; /** the reasons fo
 /** KiCad's generic connector symbols call pin 1 "Pin_1": that says nothing. */
 const fn = (p: BoardPinState) => (p.function && !/^Pin_\w+$/.test(p.function) ? p.function : '')
 
-export function BoardHarness({ boards, library, task, created, ...asking }: Asking & {
-  boards: Board[]; /** models to look for a mating housing in, without pictures */ library: Style[]; task: Task
+export function BoardHarness({ boards, doc, library, task, created, ...asking }: Asking & {
+  boards: Board[]; /** the design that is open, whose wires are offered */ doc: Doc; /** models to look for a mating housing in, without pictures */ library: Style[]; task: Task
   /** the harness is made, and open */ created: () => void
 }) {
   const { close } = asking, { ask, busy, error, setError } = useAsk(asking), body = useRef<HTMLDivElement>(null)
@@ -124,14 +124,14 @@ export function BoardHarness({ boards, library, task, created, ...asking }: Aski
   const bought = !!models[0]?.prebuilt && models[0] === models[1]
   const insulation = insulationFor(models, Object.values(looks))
   const missing = pairs.length && request ? stillMissing(Number(length) > 0, bought || coax ? [] : Object.values(looks),
-    ends.flatMap((e, i) => (e.housing ? [] : [`${request.devices[i]} ${plan!.boards[e.board].parts[e.part].ref}`])), !coax && insulation.asked && !look.od).concat(coax?.missing ?? []) : []
+    ends.flatMap((e, i) => (e.housing ? [] : [`${request.devices[i]} ${plan!.boards[e.board].parts[e.part].ref}`])), !coax && odMissing(doc, look, models, Object.values(looks))).concat(coax?.missing ?? []) : []
   const unfit = coax ? [] : unfitGauges(looks, offered.sizes)
 
   const make = () => {
     if (!plan || !request) return
     void ask('board.harness', {
       boards: boards.map(board => ({ board })), ends: ends.map(e => ({ board: e.board, ref: plan.boards[e.board].parts[e.part].ref, housing: e.housing })), one_board: oneBoard,
-      wires: wiresFor(pairs, coax ? {} : looks), ...(look.od && !coax && { od_mm: Number(look.od) }), ...(!twist && { twist_pairs: false }),
+      wires: wiresFor(pairs, coax ? {} : looks), ...(!coax && wireGiven(look)), ...(!twist && { twist_pairs: false }),
       ...(Number(length) > 0 && { length_mm: Number(length) }), ...(name.trim() && { name: name.trim() }),
     }, ({ value, notes = [] }) => {
       created()
@@ -155,7 +155,7 @@ export function BoardHarness({ boards, library, task, created, ...asking }: Aski
   const wiring = (a: NonNullable<ReturnType<typeof part>>, b: typeof a) => <>
     {ends.map((e, i) => <EndLine key={i} name={`End ${i + 1}`} board={plan!.boards[e.board]} value={e.part} set={to => setEnd(i, { part: to })} {...said(e)}
       which={!i || !sameBoard ? '' : oneBoard && !sameConnector ? ', the same board' : ', a second board of the same design'} />)}
-    <WireFields length={length} setLength={setLength} measure="Measure the run between the boards: it is never taken from the board files."
+    <WireFields doc={doc} models={models} length={length} setLength={setLength} measure="Measure the run between the boards: it is never taken from the board files."
                 look={look} setLook={setLook} offered={offered} insulation={insulation} wires={pairs.length} colours={pinout ? `as in the pinout of ${pinout.model}.` : BY_NAME} coax={coax?.text}>
       <label className="field bh-name"><span>Name</span><input value={name} placeholder={defaultName} onChange={ev => setName(ev.target.value)} /></label>
     </WireFields>

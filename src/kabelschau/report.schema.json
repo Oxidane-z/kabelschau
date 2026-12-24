@@ -18,7 +18,7 @@
         "double_crimps": {"type": "object", "additionalProperties": {"type": "array", "items": {"type": "string"}}, "description": "by pin (\"J1.2\"), only for pins that hold more than one conductor: the ids of the wires in it, and shields as \"W1.s\""},
         "cut_list": {"type": "array", "items": {"$ref": "#/$defs/CutRow"}, "description": "one row for each wire: how long it is and where it goes. Also the wires that come inside a finished cable (class \"inside\"), which are not cut"},
         "prebuilt_wires": {"type": "array", "items": {"type": "string"}, "description": "the ids of the wires inside a finished cable assembly: nothing of them is cut, stripped or crimped"},
-        "cut_summary": {"type": "array", "items": {"$ref": "#/$defs/CutSummaryRow"}, "description": "the loose wire to cut, added up by size, colour and part number"},
+        "cut_summary": {"type": "array", "items": {"$ref": "#/$defs/CutSummaryRow"}, "description": "the loose wire to cut, added up by type, size, colour and part number"},
         "segments": {"type": "object", "additionalProperties": {"$ref": "#/$defs/SegmentInfo"}, "description": "by segment id: how thick the bundle is and how tightly it may be bent"},
         "coverings": {"type": "array", "items": {"$ref": "#/$defs/CoveringRow"}, "description": "how much of each sleeve, braid or heat-shrink is needed"},
         "cables": {"type": "array", "items": {"$ref": "#/$defs/CableRow"}, "description": "one row for each cable that has wires"},
@@ -330,7 +330,7 @@
     "CutRow": {
       "description": "A wire: how long it is and where it goes.",
       "type": "object",
-      "required": ["wire", "signal", "color", "awg", "mm2", "gauge", "cable", "from", "to", "length_mm", "cut_mm", "route", "from_terminal", "to_terminal", "class", "twist"],
+      "required": ["wire", "signal", "color", "awg", "mm2", "gauge", "cable", "from", "to", "length_mm", "cut_mm", "route", "from_terminal", "to_terminal", "class", "twist", "type"],
       "additionalProperties": false,
       "properties": {
         "wire": {"type": "string", "description": "its id"},
@@ -348,15 +348,17 @@
         "from_terminal": {"type": "string", "description": "part number of the terminal crimped to its `from` end, \"\" for none"},
         "to_terminal": {"type": "string", "description": "part number of the terminal crimped to its `to` end, \"\" for none"},
         "class": {"type": "string", "enum": ["inside", "core", "loose"], "description": "\"inside\" a finished cable (not cut), a \"core\" of a cable that is cut whole, or \"loose\": cut on its own"},
-        "twist": {"type": "string", "description": "the id of the group of wires it is twisted with, \"\" for none"}
+        "twist": {"type": "string", "description": "the id of the group of wires it is twisted with, \"\" for none"},
+        "type": {"type": "string", "description": "what kind of wire it is, as UL1061; \"\" where the design does not say"}
       }
     },
     "CutSummaryRow": {
       "description": "Loose wire of one kind.",
       "type": "object",
-      "required": ["awg", "mm2", "gauge", "color", "maker", "part", "wires", "total_mm", "unknown"],
+      "required": ["type", "awg", "mm2", "gauge", "color", "maker", "part", "wires", "total_mm", "unknown"],
       "additionalProperties": false,
       "properties": {
+        "type": {"type": "string", "description": "what kind of wire it is, as UL1061; \"\" where the design does not say"},
         "awg": {"type": ["number", "null"], "description": "conductor size as an AWG number, null where the design gives none"},
         "mm2": {"type": ["number", "null"], "description": "conductor cross-section in mm² (square millimetres), null where the design gives none"},
         "gauge": {"type": "string", "description": "the size as text, \"AWG 24\" or \"0.5 mm²\"; \"\" where neither is given"},
@@ -477,7 +479,7 @@
         "strip_mm": {"type": ["number", "null"], "description": "how much insulation to strip, in mm; null where that is not given"},
         "shared": {"type": "string", "description": "the other wires crimped into the same terminal, \"W2, W3\"; \"\" for none"},
         "kind": {"type": "string", "enum": ["pin", "splice", "loose"], "description": "what `at` is"},
-        "finish": {"type": "string", "description": "of a loose end: how it is left (tinned, soldered, ...), \"not given\" where the design does not say; \"\" for a pin or splice"},
+        "finish": {"type": "string", "description": "of a loose end: how it is left (tinned, soldered, ...), \"not given\" where the design does not say. \"soldered\" for a pin that is a solder cup. \"\" for any other pin and for a splice"},
         "goes_to": {"type": "string", "description": "of a loose end: what it is joined to outside the harness, \"\" where that is not said"}
       }
     },

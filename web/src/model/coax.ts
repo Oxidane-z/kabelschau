@@ -94,7 +94,7 @@ export function ofType(c: Cable, type: string | undefined): Cable {
 }
 
 /** What a wire no longer says once it is the centre conductor of a coax: the cable is what is bought, bent and weighed. */
-export const NOT_OF_CORE = ['awg', 'mm2', 'color', 'maker', 'part', 'od_mm', 'ohm_per_m', 'g_per_m', 'min_bend_mm', 'twist', 'core'] as const
+export const NOT_OF_CORE = ['type', 'awg', 'mm2', 'color', 'maker', 'part', 'od_mm', 'ohm_per_m', 'g_per_m', 'min_bend_mm', 'twist', 'core'] as const
 /** What a cable no longer says once it is a coax: its shield goes without saying, and it has one conductor. */
 export const NOT_OF_COAX = ['shield', 'twisted', 'pair', 'cores'] as const
 const without = <T extends object>(x: T, keys: readonly string[]): T => Object.fromEntries(Object.entries(x).filter(([k]) => !keys.includes(k))) as T

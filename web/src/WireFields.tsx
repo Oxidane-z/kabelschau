@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react'
-import { type Style, wireCss } from './doc'
+import { type Doc, type Style, wireCss } from './doc'
 import { Help } from './Help'
-import { COLOURS, type Look, type WireLook, type gaugesFor, type insulationFor } from './requests'
+import { type Look, COLOURS, type WireLook, type gaugesFor, type insulationFor, withWire } from './requests'
+import { WireInput } from './WireInput'
 
-// What wires between boards are, where the person says it: the length and one gauge, insulation and colouring for all of
+// What wires between boards are, where the person says it: the length, one wire and whether to colour them for all of
 // them (WireFields), or a gauge and a colour for one (WireCells). BoardHarness.tsx and AddBoard.tsx have them.
 
 const inWords = (words: string[]) => (words.length > 1 ? `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}` : words.join(''))
@@ -24,12 +25,13 @@ function insulationText({ taken, gauges, limits }: ReturnType<typeof insulationF
   return `${which} terminals of ${inWords(limits.map(l => l.model))} take insulation of ${mm(taken)}: measure it, or take it from the wire's data sheet.`
 }
 
-/** The length of the run, and what its wires are: one gauge and one insulation for all, and whether to colour them. A
+/** The length of the run, and what its wires are: one type, size and insulation for all, in one field, and whether to colour them. A
  *  single wire may have another gauge or colour, in the table (WireCells). With `coax`, each wire is made as a coax: that
  *  text says so, and nothing is asked of the wires. In sight is what cannot be; the rest is explained when it is asked for. */
-export function WireFields({ length, setLength, measure, look, setLook, offered, insulation, wires, colours, coax, children }: {
+export function WireFields({ doc, models, length, setLength, measure, look, setLook, offered, insulation, wires, colours, coax, children }: {
+  /** the open design, whose wires are offered too */ doc: Doc; /** at both ends */ models: (Style | undefined)[]
   length: string; setLength: (mm: string) => void; /** where the length comes from */ measure: string
-  look: Look; setLook: (l: Look) => void; offered: ReturnType<typeof gaugesFor>; insulation: ReturnType<typeof insulationFor>; /** how many there are */ wires: number
+  look: Look; setLook: (change: (l: Look) => Look) => void; offered: ReturnType<typeof gaugesFor>; insulation: ReturnType<typeof insulationFor>; /** how many there are */ wires: number
   /** where the colours come from */ colours: string; coax?: string; children?: ReactNode
 }) {
   const palette = Object.keys(COLOURS).length
@@ -42,10 +44,10 @@ export function WireFields({ length, setLength, measure, look, setLook, offered,
         ...(range ? [insulationText(insulation)] : []), `Colours: ${colours}`])].join(' ')}</Help></div>
     <div className="bh-look">
       <label className="field"><span>Length</span><input type="number" min="1" step="1" inputMode="numeric" value={length} onChange={ev => setLength(ev.target.value)} aria-label="Length in mm" /> mm</label>
-      {!coax && <><label className="field"><span>Gauge</span><GaugeSelect label="Gauge for all wires" value={look.gauge} sizes={sizes} set={gauge => setLook({ ...look, gauge })} /></label>
-      <label className="field"><span>Insulation ⌀</span><input type="number" min="0" step="any" inputMode="decimal" value={look.od} placeholder="not given" onChange={ev => setLook({ ...look, od: ev.target.value })}
-        aria-label="Insulation diameter in mm" aria-describedby={range ? 'bh-insulation' : undefined} /> mm{range && <small id="bh-insulation">{mm(insulation.taken)} fits</small>}</label>
-      <label className="check inline"><input type="checkbox" checked={look.colour} onChange={ev => setLook({ ...look, colour: ev.target.checked })} /> Colour the wires</label></>}
+      {!coax && <><WireInput doc={doc} styles={() => models} name="Wire for all" is={{ ...(look.type && { type: look.type }), ...(look.gauge && { awg: Number(look.gauge) }), ...(look.od && { od_mm: Number(look.od) }) }}
+        set={c => c.mm2 != null ? 'Give its size as AWG here: the terminals are listed so.' : (setLook(l => withWire(l, c)), true)}>
+        {range && <small id="bh-insulation">⌀{mm(insulation.taken)} fits</small>}</WireInput>
+      <label className="check inline"><input type="checkbox" checked={look.colour} onChange={ev => { const colour = ev.target.checked; setLook(l => ({ ...l, colour })) }} /> Colour the wires</label></>}
       {children}
     </div>
     {coax && <p>{coax}</p>}
@@ -74,6 +76,9 @@ export const wiresFor = (pairs: string[][], looks: Record<string, WireLook>) => 
   const { color, gauge } = looks[from] ?? {}
   return { from, to, ...(color && { color }), ...(gauge && { awg: Number(gauge) }) }
 })
+
+/** What is given for all of the wires, as the commands take it. */
+export const wireGiven = ({ type, gauge, od }: Look) => ({ ...(type && { type }), ...(type && gauge && { awg: Number(gauge) }), ...(od && { od_mm: Number(od) }) })
 
 /** The gauges chosen that no terminal of the housings takes: the engine refuses them. */
 export const unfitGauges = (looks: Record<string, WireLook>, sizes: number[]) =>

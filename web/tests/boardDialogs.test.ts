@@ -100,8 +100,8 @@ describe('what each wire is', () => {
     expect(at({ ...withOwn(l, '2', 'gauge', '28'), gauge: '30' })[2].gauge).toBe('30')     // the same as all: it goes with them again
   })
   it('has the one diameter given for all, as it was typed: whether it is one, the engine says', () => {
-    expect(pairsOf([['1', '1'], ['2', '2']], { ...at(NO_LOOK), 2: { gauge: '28', color: 'RD' } }, '0.6')).toEqual([['1', '1', { od_mm: 0.6 }], ['2', '2', { color: 'RD', awg: 28, od_mm: 0.6 }]])
-    expect(pairsOf([['1', '1']], at(NO_LOOK), '-1')).toEqual([['1', '1', { od_mm: -1 }]])
+    expect(pairsOf([['1', '1'], ['2', '2']], { ...at(NO_LOOK), 2: { gauge: '28', color: 'RD' } }, () => '0.6')).toEqual([['1', '1', { od_mm: 0.6 }], ['2', '2', { color: 'RD', awg: 28, od_mm: 0.6 }]])
+    expect(pairsOf([['1', '1']], at(NO_LOOK), () => '-1')).toEqual([['1', '1', { od_mm: -1 }]])
     expect(NO_LOOK.od).toBe('')
   })
   it('takes a colour its pin comes with before one of the palette', () => {
@@ -146,6 +146,9 @@ describe('the dialogs', () => {
   const labelled = (label: string) => root.findAll(e => e.getAttribute('aria-label') === label)[0]
   /** The value React gives a list: the page of these tests does not take a choice back when another is made. */
   const shown = (label: string) => { const el = labelled(label) as unknown as Record<string, { value: string }>; return el[Object.keys(el).find(k => k.startsWith('__reactProps'))!].value }
+  /** What all wires are, typed and left. */
+  const wire = (says: string) => { act(() => { const el = labelled('Wire for all'); type(el, says); if (!says) { Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'value')!.set!.call(el, ''); fire(el, 'input') } }); act(() => labelled('Wire for all').blur()) }
+  const offered = () => { act(() => labelled('Wire for all').focus()); return labelled('Wire for all').parentNode.querySelectorAll('option').map((o: { getAttribute: (k: string) => string }) => o.getAttribute('value')) as string[] }
   const choose = (label: string, value: string) => act(() => { const el = labelled(label); el.value = value; fire(el, 'change') })
   const colour = (on: boolean) => act(() => { const box = root.querySelectorAll('label').find(l => l.textContent.includes('Colour the wires'))!.querySelector('input'); box.checked = on; fire(box, 'click') })
   const button = (name: string) => root.querySelectorAll('button').find(b => b.textContent === name)!
@@ -195,7 +198,7 @@ describe('the dialogs', () => {
     }
     harness = async (use = boards, ready = 'Gauge of the wire on end 1 pin 1', whole = true) => {
       const { run, said, made } = page(emptyDoc())
-      const d = await mount(createElement(BoardHarness, { boards: use, library, task, run, say: s => said.push(s), created: () => {}, close: () => {} }), ready, whole)
+      const d = await mount(createElement(BoardHarness, { boards: use, doc: emptyDoc(), library, task, run, say: s => said.push(s), created: () => {}, close: () => {} }), ready, whole)
       return { ...d, said, made }
     }
     add = async (doc, use = boards[1], ready = 'Gauge of the wire on fc-J1 pin 1') => {
@@ -208,8 +211,7 @@ describe('the dialogs', () => {
   it('with nothing given: asks for all of it, sends what it always sent, and the checks find it missing', async () => {
     const d = await harness()
     expect(missing()).toBe('Still missing: the length, the gauge of all 4 wires, the colour of all 4 wires and the insulation diameter. You can give them later.')
-    expect(shown('Gauge for all wires')).toBe('')
-    expect(shown('Insulation diameter in mm')).toBe('')
+    expect(shown('Wire for all')).toBe('')
     act(() => { fire(button('Create harness'), 'click') })
     await until(d.made)
     expect(sent.at(-1)!.spec).toMatchObject({ pairs: [['1', '1'], ['2', '3'], ['3', '2'], ['4', '4']] })
@@ -221,16 +223,18 @@ describe('the dialogs', () => {
 
   it('with a length, a gauge, a diameter and colours: each in the table, one wire changed, and nothing left to ask for', async () => {
     const d = await harness()
-    expect(labelled('Gauge for all wires').options.map(o => o.getAttribute('value'))).toEqual(['', '28', '30', '32'])    // JST SH
+    expect(offered().slice(0, 4)).toEqual(['AWG 28', 'AWG 30', 'AWG 32', 'UL3302 AWG 32'])    // JST SH: the sizes and then the types that fit
+    expect(offered()).not.toContain('UL1061 AWG 28')                                        // its insulation is too thick for these terminals
     act(() => type(labelled('Length in mm'), '250'))
     expect(missing()).not.toContain('length')
-    choose('Gauge for all wires', '28')
+    wire('28')
     colour(true)
     expect(missing()).toBe('Still missing: the insulation diameter. You can give it later.')
-    expect(shown('Insulation diameter in mm')).toBe('')                                    // what a wire of AWG 28 usually has is no measure of this one
+    expect(shown('Wire for all')).toBe('AWG 28')                                           // what a wire of AWG 28 usually has is no measure of this one
     expect(text()).toContain('0.4 to 0.8 mm fits')                                         // beside the field; all of it where it is asked for
     expect(help('the length and the wire')).toContain('For AWG 28, the terminals of JST SH 1.0 mm, 4 circuits take insulation of 0.4 to 0.8 mm')
-    act(() => type(labelled('Insulation diameter in mm'), '0.6'))
+    wire('OD 0.6')
+    expect(shown('Wire for all')).toBe('AWG 28 ⌀0.6 mm')
     expect(root.querySelector('.bh-missing')).toBeNull()
     expect(['1', '2', '3', '4'].map(n => [shown(`Gauge of the wire on end 1 pin ${n}`), shown(`Colour of the wire on end 1 pin ${n}`)])).toEqual([['28', 'RD'], ['28', 'BU'], ['28', 'YE'], ['28', 'BK']])
     choose('Gauge of the wire on end 1 pin 1', '')
@@ -257,24 +261,49 @@ describe('the dialogs', () => {
 
   it('a gauge and no diameter: made all the same, and the checks ask for it', async () => {
     const d = await harness()
-    choose('Gauge for all wires', '28')
+    wire('28')
     act(() => { fire(button('Create harness'), 'click') })
     await until(d.made)
     expect(asked(d.made()!)).toEqual(['incomplete-wire', 'no-length', 'terminal-diameter-unknown'])
     d.close()
   })
 
-  it.each([['1.5', 'none of the connector\'s terminals takes insulation of 1.5 mm (SSH-003T-P0.2-H: 0.4 to 0.8 mm). Choose another wire or another housing, or leave the diameter open.'],
-    ['0', 'od_mm is the diameter over the insulation in mm, a number above 0']])('a diameter of %s: the engine says why not, beside the button, and it can be changed', async (od, why) => {
+  it('a type: its diameter comes with it, for each size its own, and is in the file with its other figures', async () => {
     const d = await harness()
-    choose('Gauge for all wires', '28')
-    act(() => type(labelled('Insulation diameter in mm'), od))
+    act(() => type(labelled('Length in mm'), '250'))
+    colour(true)
+    wire('3302 28')
+    expect([shown('Wire for all'), root.querySelector('.bh-missing')]).toEqual(['UL3302 AWG 28', null])
+    choose('Gauge of the wire on end 1 pin 1', '30')
+    expect(root.querySelector('.bh-missing')).toBeNull()
+    act(() => { fire(button('Create harness'), 'click') })
+    await until(d.made)
+    expect(d.made()!.wires.slice(0, 2).map(w => [w.type, w.awg, w.od_mm, w.ohm_per_m])).toEqual([['UL3302', 30, 0.7, 0.381], ['UL3302', 28, 0.8, 0.239]])
+    expect((engine.report(d.made()!) as Report).issues).toEqual([])
+    d.close()
+  })
+  it('what may be two things, and a size the terminals are not listed by, is said at the field and not taken', async () => {
+    const d = await harness(), said = () => root.querySelector('.refused')?.textContent
+    wire('0.5')
+    expect([shown('Wire for all'), said()]).toEqual(['0.5', '0.5 may be a cross-section or a diameter. Write 0.5 mm² or OD 0.5 mm.'])
+    wire('0.5 mm²')
+    expect(said()).toMatch(/^Give its size as AWG here/)
+    wire('28 OD 0')
+    expect(said()).toBe('0 mm is no size of a wire.')
+    wire('28')
+    expect([shown('Wire for all'), said()]).toEqual(['AWG 28', undefined])
+    d.close()
+  })
+
+  it.each([['1.5', 'none of the connector\'s terminals takes insulation of 1.5 mm (SSH-003T-P0.2-H: 0.4 to 0.8 mm). Choose another wire or another housing, or leave the diameter open.']])('a diameter of %s: the engine says why not, beside the button, and it can be changed', async (od, why) => {
+    const d = await harness()
+    wire(`28 OD ${od}`)
     act(() => { fire(button('Create harness'), 'click') })
     const said = () => root.querySelector('footer')!.querySelectorAll('p').find(p => p.getAttribute('role') === 'alert')
     await until(said)
     expect(said()!.textContent).toContain(why)
     expect(d.made()).toBeUndefined()
-    act(() => type(labelled('Insulation diameter in mm'), '0.8'))
+    wire('OD 0.8')
     act(() => { fire(button('Create harness'), 'click') })
     await until(d.made)
     expect(d.made()!.wires.map(w => w.od_mm)).toEqual([0.8, 0.8, 0.8, 0.8])
@@ -288,13 +317,13 @@ describe('the dialogs', () => {
     expect(missing()).not.toContain('insulation')                                          // no terminal to fit into
     expect(text()).not.toContain('mm fits')
     expect(help('the length and the wire')).not.toContain('insulation')
-    choose('Gauge for all wires', '20')
+    wire('20')
     expect(button('Create harness').hasAttribute('disabled')).toBe(false)
     housing(0, 'jst-sh-04')
-    expect(shown('Gauge for all wires')).toBe('20')
+    expect(shown('Wire for all')).toBe('AWG 20')
     expect(root.querySelector('.bh-unfit').textContent).toContain('No terminal listed for the housings takes AWG 20')
     expect(button('Create harness').hasAttribute('disabled')).toBe(true)
-    choose('Gauge for all wires', '')
+    wire('')
     expect(root.querySelector('.bh-unfit')).toBeNull()
     expect(button('Create harness').hasAttribute('disabled')).toBe(false)
     d.close()
@@ -316,11 +345,10 @@ describe('the dialogs', () => {
     const d = await add(doc)
     expect(missing()).toBe('Still missing: the length, the gauge of all 4 wires, the colour of all 4 wires and the insulation diameter. You can give them later.')
     expect(help('the length and the wire')).toContain('The terminals of JST SH 1.0 mm, 4 circuits take insulation of 0.4 to 0.8 mm')
-    expect(labelled('Gauge for all wires').options.map(o => o.getAttribute('value'))).toEqual(['', '28', '30', '32'])
+    expect(offered().slice(0, 5)).toEqual(['AWG 28 ⌀0.7 mm', 'UL3302 AWG 28', 'AWG 28', 'AWG 30', 'AWG 32'])      // first what the harness has, and what was said here before
     act(() => type(labelled('Length in mm'), '180'))
-    choose('Gauge for all wires', '28')
+    wire('28 0.6 mm')
     colour(true)
-    act(() => type(labelled('Insulation diameter in mm'), '0.6'))
     expect(root.querySelector('.bh-missing')).toBeNull()
     act(() => { fire(button('Add board'), 'click') })
     await until(d.made)
@@ -350,10 +378,10 @@ describe('the dialogs', () => {
     const d = await harness(radio, 'End 2 pin wired to end 1 pin 1')
     await until(() => shown('End 2 pin wired to end 1 pin 1') === '1')
     housing(0, RF)
-    expect(labelled('Gauge for all wires')).toBeTruthy()                                     // one end alone is no coax
-    choose('Gauge for all wires', '30')
+    expect(labelled('Wire for all')).toBeTruthy()                                     // one end alone is no coax
+    wire('30')
     housing(1, RF)
-    for (const gone of ['Gauge for all wires', 'Insulation diameter in mm', 'Gauge of the wire on end 1 pin 1', 'Colour of the wire on end 1 pin 1']) expect(labelled(gone)).toBeUndefined()
+    for (const gone of ['Wire for all', 'Gauge of the wire on end 1 pin 1', 'Colour of the wire on end 1 pin 1']) expect(labelled(gone)).toBeUndefined()
     expect(text()).toContain('each wire is made as a coax of its own')
     expect(text()).toContain('Its type is 1.13 mm')
     expect(missing()).toBe('Still missing: the length. You can give it later.')

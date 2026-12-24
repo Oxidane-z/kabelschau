@@ -5651,6 +5651,1878 @@
   }
  },
  {
+  "id": "dsub-crimp-m-09",
+  "model": "D-Sub, 9 way, plug (pins), crimp",
+  "pincount": 9,
+  "gender": "male",
+  "maker": "NorComp",
+  "part": "170-009-173L000",
+  "family": "D-Sub, crimp contacts",
+  "category": "D-Sub",
+  "rows": 2,
+  "pitch_mm": 2.77,
+  "row_pitch_mm": 2.84,
+  "terminals": [
+   {
+    "part": "170-001-170L001",
+    "awg": [
+     20,
+     28
+    ],
+    "od_mm": [
+     0,
+     1.02
+    ],
+    "strip_mm": 2.54
+   }
+  ],
+  "mates": "182-009-213R (NorComp, right angle) / DSUB-9_Female / DSUB-9_Socket (KiCad footprints)",
+  "note": "Seen on its mating face: pin 1 is at the top left and the numbers run to the right. The wire side is the mirror image. The contacts are bought apart. Without screws or hood.",
+  "thumb": "dsub-crimp-m-09-iso.png",
+  "image": "dsub-crimp-m-09.png",
+  "image_size": [
+   640,
+   295
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.3381,
+    0.4092
+   ],
+   "2": [
+    0.4191,
+    0.4092
+   ],
+   "3": [
+    0.5,
+    0.4092
+   ],
+   "4": [
+    0.5809,
+    0.4092
+   ],
+   "5": [
+    0.6619,
+    0.4092
+   ],
+   "6": [
+    0.3786,
+    0.5913
+   ],
+   "7": [
+    0.4595,
+    0.5913
+   ],
+   "8": [
+    0.5405,
+    0.5913
+   ],
+   "9": [
+    0.6214,
+    0.5913
+   ]
+  }
+ },
+ {
+  "id": "dsub-crimp-m-15",
+  "model": "D-Sub, 15 way, plug (pins), crimp",
+  "pincount": 15,
+  "gender": "male",
+  "maker": "NorComp",
+  "part": "170-015-173L000",
+  "family": "D-Sub, crimp contacts",
+  "category": "D-Sub",
+  "rows": 2,
+  "pitch_mm": 2.77,
+  "row_pitch_mm": 2.84,
+  "terminals": [
+   {
+    "part": "170-001-170L001",
+    "awg": [
+     20,
+     28
+    ],
+    "od_mm": [
+     0,
+     1.02
+    ],
+    "strip_mm": 2.54
+   }
+  ],
+  "mates": "182-015-213R (NorComp, right angle) / DSUB-15_Female / DSUB-15_Socket (KiCad footprints)",
+  "note": "Seen on its mating face: pin 1 is at the top left and the numbers run to the right. The wire side is the mirror image. The contacts are bought apart. Without screws or hood.",
+  "thumb": "dsub-crimp-m-15-iso.png",
+  "image": "dsub-crimp-m-15.png",
+  "image_size": [
+   640,
+   245
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.277,
+    0.4131
+   ],
+   "2": [
+    0.3407,
+    0.4131
+   ],
+   "3": [
+    0.4044,
+    0.4131
+   ],
+   "4": [
+    0.4681,
+    0.4131
+   ],
+   "5": [
+    0.5319,
+    0.4131
+   ],
+   "6": [
+    0.5956,
+    0.4131
+   ],
+   "7": [
+    0.6593,
+    0.4131
+   ],
+   "8": [
+    0.723,
+    0.4131
+   ],
+   "9": [
+    0.3089,
+    0.5857
+   ],
+   "10": [
+    0.3726,
+    0.5857
+   ],
+   "11": [
+    0.4363,
+    0.5857
+   ],
+   "12": [
+    0.5,
+    0.5857
+   ],
+   "13": [
+    0.5637,
+    0.5857
+   ],
+   "14": [
+    0.6274,
+    0.5857
+   ],
+   "15": [
+    0.6911,
+    0.5857
+   ]
+  }
+ },
+ {
+  "id": "dsub-crimp-m-25",
+  "model": "D-Sub, 25 way, plug (pins), crimp",
+  "pincount": 25,
+  "gender": "male",
+  "maker": "NorComp",
+  "part": "170-025-173L000",
+  "family": "D-Sub, crimp contacts",
+  "category": "D-Sub",
+  "rows": 2,
+  "pitch_mm": 2.77,
+  "row_pitch_mm": 2.84,
+  "terminals": [
+   {
+    "part": "170-001-170L001",
+    "awg": [
+     20,
+     28
+    ],
+    "od_mm": [
+     0,
+     1.02
+    ],
+    "strip_mm": 2.54
+   }
+  ],
+  "mates": "182-025-213R (NorComp, right angle) / DSUB-25_Female / DSUB-25_Socket (KiCad footprints)",
+  "note": "Seen on its mating face: pin 1 is at the top left and the numbers run to the right. The wire side is the mirror image. The contacts are bought apart. Without screws or hood.",
+  "thumb": "dsub-crimp-m-25-iso.png",
+  "image": "dsub-crimp-m-25.png",
+  "image_size": [
+   640,
+   196
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.2161,
+    0.42
+   ],
+   "2": [
+    0.2631,
+    0.42
+   ],
+   "3": [
+    0.3106,
+    0.42
+   ],
+   "4": [
+    0.3581,
+    0.42
+   ],
+   "5": [
+    0.4051,
+    0.42
+   ],
+   "6": [
+    0.4525,
+    0.42
+   ],
+   "7": [
+    0.5,
+    0.42
+   ],
+   "8": [
+    0.5475,
+    0.42
+   ],
+   "9": [
+    0.5949,
+    0.42
+   ],
+   "10": [
+    0.6419,
+    0.42
+   ],
+   "11": [
+    0.6894,
+    0.42
+   ],
+   "12": [
+    0.7369,
+    0.42
+   ],
+   "13": [
+    0.7839,
+    0.42
+   ],
+   "14": [
+    0.2396,
+    0.5792
+   ],
+   "15": [
+    0.2871,
+    0.5792
+   ],
+   "16": [
+    0.3341,
+    0.5792
+   ],
+   "17": [
+    0.3816,
+    0.5792
+   ],
+   "18": [
+    0.429,
+    0.5792
+   ],
+   "19": [
+    0.4761,
+    0.5792
+   ],
+   "20": [
+    0.5239,
+    0.5792
+   ],
+   "21": [
+    0.571,
+    0.5792
+   ],
+   "22": [
+    0.6184,
+    0.5792
+   ],
+   "23": [
+    0.6659,
+    0.5792
+   ],
+   "24": [
+    0.7129,
+    0.5792
+   ],
+   "25": [
+    0.7604,
+    0.5792
+   ]
+  }
+ },
+ {
+  "id": "dsub-crimp-m-37",
+  "model": "D-Sub, 37 way, plug (pins), crimp",
+  "pincount": 37,
+  "gender": "male",
+  "maker": "NorComp",
+  "part": "170-037-173L000",
+  "family": "D-Sub, crimp contacts",
+  "category": "D-Sub",
+  "rows": 2,
+  "pitch_mm": 2.77,
+  "row_pitch_mm": 2.84,
+  "terminals": [
+   {
+    "part": "170-001-170L001",
+    "awg": [
+     20,
+     28
+    ],
+    "od_mm": [
+     0,
+     1.02
+    ],
+    "strip_mm": 2.54
+   }
+  ],
+  "mates": "182-037-213R (NorComp, right angle) / DSUB-37_Female / DSUB-37_Socket (KiCad footprints)",
+  "note": "Seen on its mating face: pin 1 is at the top left and the numbers run to the right. The wire side is the mirror image. The contacts are bought apart. Without screws or hood.",
+  "thumb": "dsub-crimp-m-37-iso.png",
+  "image": "dsub-crimp-m-37.png",
+  "image_size": [
+   640,
+   164
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.1742,
+    0.4257
+   ],
+   "2": [
+    0.2102,
+    0.4257
+   ],
+   "3": [
+    0.2465,
+    0.4257
+   ],
+   "4": [
+    0.2828,
+    0.4257
+   ],
+   "5": [
+    0.3188,
+    0.4257
+   ],
+   "6": [
+    0.3551,
+    0.4257
+   ],
+   "7": [
+    0.3914,
+    0.4257
+   ],
+   "8": [
+    0.4274,
+    0.4257
+   ],
+   "9": [
+    0.4637,
+    0.4257
+   ],
+   "10": [
+    0.5,
+    0.4257
+   ],
+   "11": [
+    0.5363,
+    0.4257
+   ],
+   "12": [
+    0.5726,
+    0.4257
+   ],
+   "13": [
+    0.6086,
+    0.4257
+   ],
+   "14": [
+    0.6449,
+    0.4257
+   ],
+   "15": [
+    0.6812,
+    0.4257
+   ],
+   "16": [
+    0.7172,
+    0.4257
+   ],
+   "17": [
+    0.7535,
+    0.4257
+   ],
+   "18": [
+    0.7898,
+    0.4257
+   ],
+   "19": [
+    0.8258,
+    0.4257
+   ],
+   "20": [
+    0.1922,
+    0.5713
+   ],
+   "21": [
+    0.2285,
+    0.5713
+   ],
+   "22": [
+    0.2645,
+    0.5713
+   ],
+   "23": [
+    0.3008,
+    0.5713
+   ],
+   "24": [
+    0.3371,
+    0.5713
+   ],
+   "25": [
+    0.3731,
+    0.5713
+   ],
+   "26": [
+    0.4094,
+    0.5713
+   ],
+   "27": [
+    0.4457,
+    0.5713
+   ],
+   "28": [
+    0.4817,
+    0.5713
+   ],
+   "29": [
+    0.5183,
+    0.5713
+   ],
+   "30": [
+    0.5543,
+    0.5713
+   ],
+   "31": [
+    0.5906,
+    0.5713
+   ],
+   "32": [
+    0.6269,
+    0.5713
+   ],
+   "33": [
+    0.6629,
+    0.5713
+   ],
+   "34": [
+    0.6992,
+    0.5713
+   ],
+   "35": [
+    0.7355,
+    0.5713
+   ],
+   "36": [
+    0.7715,
+    0.5713
+   ],
+   "37": [
+    0.8078,
+    0.5713
+   ]
+  }
+ },
+ {
+  "id": "dsub-crimp-f-09",
+  "model": "D-Sub, 9 way, socket, crimp",
+  "pincount": 9,
+  "gender": "female",
+  "maker": "NorComp",
+  "part": "170-009-273L000",
+  "family": "D-Sub, crimp contacts",
+  "category": "D-Sub",
+  "rows": 2,
+  "pitch_mm": 2.77,
+  "row_pitch_mm": 2.84,
+  "terminals": [
+   {
+    "part": "170-002-170L001",
+    "awg": [
+     20,
+     28
+    ],
+    "od_mm": [
+     0,
+     1.02
+    ],
+    "strip_mm": 2.54
+   }
+  ],
+  "mates": "182-009-113R (NorComp, right angle) / DSUB-9_Male / DSUB-9_Pins (KiCad footprints)",
+  "note": "Seen on its mating face: pin 1 is at the top right and the numbers run to the left. The wire side is the mirror image. The contacts are bought apart. Without screws or hood.",
+  "thumb": "dsub-crimp-f-09-iso.png",
+  "image": "dsub-crimp-f-09.png",
+  "image_size": [
+   640,
+   295
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.6619,
+    0.4092
+   ],
+   "2": [
+    0.5809,
+    0.4092
+   ],
+   "3": [
+    0.5,
+    0.4092
+   ],
+   "4": [
+    0.4191,
+    0.4092
+   ],
+   "5": [
+    0.3381,
+    0.4092
+   ],
+   "6": [
+    0.6214,
+    0.5913
+   ],
+   "7": [
+    0.5405,
+    0.5913
+   ],
+   "8": [
+    0.4595,
+    0.5913
+   ],
+   "9": [
+    0.3786,
+    0.5913
+   ]
+  }
+ },
+ {
+  "id": "dsub-crimp-f-15",
+  "model": "D-Sub, 15 way, socket, crimp",
+  "pincount": 15,
+  "gender": "female",
+  "maker": "NorComp",
+  "part": "170-015-273L000",
+  "family": "D-Sub, crimp contacts",
+  "category": "D-Sub",
+  "rows": 2,
+  "pitch_mm": 2.77,
+  "row_pitch_mm": 2.84,
+  "terminals": [
+   {
+    "part": "170-002-170L001",
+    "awg": [
+     20,
+     28
+    ],
+    "od_mm": [
+     0,
+     1.02
+    ],
+    "strip_mm": 2.54
+   }
+  ],
+  "mates": "182-015-113R (NorComp, right angle) / DSUB-15_Male / DSUB-15_Pins (KiCad footprints)",
+  "note": "Seen on its mating face: pin 1 is at the top right and the numbers run to the left. The wire side is the mirror image. The contacts are bought apart. Without screws or hood.",
+  "thumb": "dsub-crimp-f-15-iso.png",
+  "image": "dsub-crimp-f-15.png",
+  "image_size": [
+   640,
+   245
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.723,
+    0.4131
+   ],
+   "2": [
+    0.6593,
+    0.4131
+   ],
+   "3": [
+    0.5956,
+    0.4131
+   ],
+   "4": [
+    0.5319,
+    0.4131
+   ],
+   "5": [
+    0.4681,
+    0.4131
+   ],
+   "6": [
+    0.4044,
+    0.4131
+   ],
+   "7": [
+    0.3407,
+    0.4131
+   ],
+   "8": [
+    0.277,
+    0.4131
+   ],
+   "9": [
+    0.6911,
+    0.5857
+   ],
+   "10": [
+    0.6274,
+    0.5857
+   ],
+   "11": [
+    0.5637,
+    0.5857
+   ],
+   "12": [
+    0.5,
+    0.5857
+   ],
+   "13": [
+    0.4363,
+    0.5857
+   ],
+   "14": [
+    0.3726,
+    0.5857
+   ],
+   "15": [
+    0.3089,
+    0.5857
+   ]
+  }
+ },
+ {
+  "id": "dsub-crimp-f-25",
+  "model": "D-Sub, 25 way, socket, crimp",
+  "pincount": 25,
+  "gender": "female",
+  "maker": "NorComp",
+  "part": "170-025-273L000",
+  "family": "D-Sub, crimp contacts",
+  "category": "D-Sub",
+  "rows": 2,
+  "pitch_mm": 2.77,
+  "row_pitch_mm": 2.84,
+  "terminals": [
+   {
+    "part": "170-002-170L001",
+    "awg": [
+     20,
+     28
+    ],
+    "od_mm": [
+     0,
+     1.02
+    ],
+    "strip_mm": 2.54
+   }
+  ],
+  "mates": "182-025-113R (NorComp, right angle) / DSUB-25_Male / DSUB-25_Pins (KiCad footprints)",
+  "note": "Seen on its mating face: pin 1 is at the top right and the numbers run to the left. The wire side is the mirror image. The contacts are bought apart. Without screws or hood.",
+  "thumb": "dsub-crimp-f-25-iso.png",
+  "image": "dsub-crimp-f-25.png",
+  "image_size": [
+   640,
+   196
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.7839,
+    0.42
+   ],
+   "2": [
+    0.7369,
+    0.42
+   ],
+   "3": [
+    0.6894,
+    0.42
+   ],
+   "4": [
+    0.6419,
+    0.42
+   ],
+   "5": [
+    0.5949,
+    0.42
+   ],
+   "6": [
+    0.5475,
+    0.42
+   ],
+   "7": [
+    0.5,
+    0.42
+   ],
+   "8": [
+    0.4525,
+    0.42
+   ],
+   "9": [
+    0.4051,
+    0.42
+   ],
+   "10": [
+    0.3581,
+    0.42
+   ],
+   "11": [
+    0.3106,
+    0.42
+   ],
+   "12": [
+    0.2631,
+    0.42
+   ],
+   "13": [
+    0.2161,
+    0.42
+   ],
+   "14": [
+    0.7604,
+    0.5792
+   ],
+   "15": [
+    0.7129,
+    0.5792
+   ],
+   "16": [
+    0.6659,
+    0.5792
+   ],
+   "17": [
+    0.6184,
+    0.5792
+   ],
+   "18": [
+    0.571,
+    0.5792
+   ],
+   "19": [
+    0.5239,
+    0.5792
+   ],
+   "20": [
+    0.4761,
+    0.5792
+   ],
+   "21": [
+    0.429,
+    0.5792
+   ],
+   "22": [
+    0.3816,
+    0.5792
+   ],
+   "23": [
+    0.3341,
+    0.5792
+   ],
+   "24": [
+    0.2871,
+    0.5792
+   ],
+   "25": [
+    0.2396,
+    0.5792
+   ]
+  }
+ },
+ {
+  "id": "dsub-crimp-f-37",
+  "model": "D-Sub, 37 way, socket, crimp",
+  "pincount": 37,
+  "gender": "female",
+  "maker": "NorComp",
+  "part": "170-037-273L000",
+  "family": "D-Sub, crimp contacts",
+  "category": "D-Sub",
+  "rows": 2,
+  "pitch_mm": 2.77,
+  "row_pitch_mm": 2.84,
+  "terminals": [
+   {
+    "part": "170-002-170L001",
+    "awg": [
+     20,
+     28
+    ],
+    "od_mm": [
+     0,
+     1.02
+    ],
+    "strip_mm": 2.54
+   }
+  ],
+  "mates": "182-037-113R (NorComp, right angle) / DSUB-37_Male / DSUB-37_Pins (KiCad footprints)",
+  "note": "Seen on its mating face: pin 1 is at the top right and the numbers run to the left. The wire side is the mirror image. The contacts are bought apart. Without screws or hood.",
+  "thumb": "dsub-crimp-f-37-iso.png",
+  "image": "dsub-crimp-f-37.png",
+  "image_size": [
+   640,
+   164
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.8258,
+    0.4257
+   ],
+   "2": [
+    0.7898,
+    0.4257
+   ],
+   "3": [
+    0.7535,
+    0.4257
+   ],
+   "4": [
+    0.7172,
+    0.4257
+   ],
+   "5": [
+    0.6812,
+    0.4257
+   ],
+   "6": [
+    0.6449,
+    0.4257
+   ],
+   "7": [
+    0.6086,
+    0.4257
+   ],
+   "8": [
+    0.5726,
+    0.4257
+   ],
+   "9": [
+    0.5363,
+    0.4257
+   ],
+   "10": [
+    0.5,
+    0.4257
+   ],
+   "11": [
+    0.4637,
+    0.4257
+   ],
+   "12": [
+    0.4274,
+    0.4257
+   ],
+   "13": [
+    0.3914,
+    0.4257
+   ],
+   "14": [
+    0.3551,
+    0.4257
+   ],
+   "15": [
+    0.3188,
+    0.4257
+   ],
+   "16": [
+    0.2828,
+    0.4257
+   ],
+   "17": [
+    0.2465,
+    0.4257
+   ],
+   "18": [
+    0.2102,
+    0.4257
+   ],
+   "19": [
+    0.1742,
+    0.4257
+   ],
+   "20": [
+    0.8078,
+    0.5713
+   ],
+   "21": [
+    0.7715,
+    0.5713
+   ],
+   "22": [
+    0.7355,
+    0.5713
+   ],
+   "23": [
+    0.6992,
+    0.5713
+   ],
+   "24": [
+    0.6629,
+    0.5713
+   ],
+   "25": [
+    0.6269,
+    0.5713
+   ],
+   "26": [
+    0.5906,
+    0.5713
+   ],
+   "27": [
+    0.5543,
+    0.5713
+   ],
+   "28": [
+    0.5183,
+    0.5713
+   ],
+   "29": [
+    0.4817,
+    0.5713
+   ],
+   "30": [
+    0.4457,
+    0.5713
+   ],
+   "31": [
+    0.4094,
+    0.5713
+   ],
+   "32": [
+    0.3731,
+    0.5713
+   ],
+   "33": [
+    0.3371,
+    0.5713
+   ],
+   "34": [
+    0.3008,
+    0.5713
+   ],
+   "35": [
+    0.2645,
+    0.5713
+   ],
+   "36": [
+    0.2285,
+    0.5713
+   ],
+   "37": [
+    0.1922,
+    0.5713
+   ]
+  }
+ },
+ {
+  "id": "dsub-cup-m-09",
+  "model": "D-Sub, 9 way, plug (pins), solder cup",
+  "pincount": 9,
+  "gender": "male",
+  "maker": "NorComp",
+  "part": "171-009-103L001",
+  "family": "D-Sub, solder cups",
+  "category": "D-Sub",
+  "rows": 2,
+  "pitch_mm": 2.77,
+  "row_pitch_mm": 2.84,
+  "mates": "182-009-213R (NorComp, right angle) / DSUB-9_Female / DSUB-9_Socket (KiCad footprints)",
+  "note": "Drawn from 170-009-173L000, whose face is the same. Seen on its mating face: pin 1 is at the top left and the numbers run to the right. The wire side, where the solder cups are, is the mirror image. The cups take AWG 28 to 20. Without screws or hood.",
+  "image": "dsub-crimp-m-09.png",
+  "thumb": "dsub-crimp-m-09-iso.png",
+  "image_size": [
+   640,
+   295
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.3381,
+    0.4092
+   ],
+   "2": [
+    0.4191,
+    0.4092
+   ],
+   "3": [
+    0.5,
+    0.4092
+   ],
+   "4": [
+    0.5809,
+    0.4092
+   ],
+   "5": [
+    0.6619,
+    0.4092
+   ],
+   "6": [
+    0.3786,
+    0.5913
+   ],
+   "7": [
+    0.4595,
+    0.5913
+   ],
+   "8": [
+    0.5405,
+    0.5913
+   ],
+   "9": [
+    0.6214,
+    0.5913
+   ]
+  }
+ },
+ {
+  "id": "dsub-cup-m-15",
+  "model": "D-Sub, 15 way, plug (pins), solder cup",
+  "pincount": 15,
+  "gender": "male",
+  "maker": "NorComp",
+  "part": "171-015-103L001",
+  "family": "D-Sub, solder cups",
+  "category": "D-Sub",
+  "rows": 2,
+  "pitch_mm": 2.77,
+  "row_pitch_mm": 2.84,
+  "mates": "182-015-213R (NorComp, right angle) / DSUB-15_Female / DSUB-15_Socket (KiCad footprints)",
+  "note": "Drawn from 170-015-173L000, whose face is the same. Seen on its mating face: pin 1 is at the top left and the numbers run to the right. The wire side, where the solder cups are, is the mirror image. The cups take AWG 28 to 20. Without screws or hood.",
+  "image": "dsub-crimp-m-15.png",
+  "thumb": "dsub-crimp-m-15-iso.png",
+  "image_size": [
+   640,
+   245
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.277,
+    0.4131
+   ],
+   "2": [
+    0.3407,
+    0.4131
+   ],
+   "3": [
+    0.4044,
+    0.4131
+   ],
+   "4": [
+    0.4681,
+    0.4131
+   ],
+   "5": [
+    0.5319,
+    0.4131
+   ],
+   "6": [
+    0.5956,
+    0.4131
+   ],
+   "7": [
+    0.6593,
+    0.4131
+   ],
+   "8": [
+    0.723,
+    0.4131
+   ],
+   "9": [
+    0.3089,
+    0.5857
+   ],
+   "10": [
+    0.3726,
+    0.5857
+   ],
+   "11": [
+    0.4363,
+    0.5857
+   ],
+   "12": [
+    0.5,
+    0.5857
+   ],
+   "13": [
+    0.5637,
+    0.5857
+   ],
+   "14": [
+    0.6274,
+    0.5857
+   ],
+   "15": [
+    0.6911,
+    0.5857
+   ]
+  }
+ },
+ {
+  "id": "dsub-cup-m-25",
+  "model": "D-Sub, 25 way, plug (pins), solder cup",
+  "pincount": 25,
+  "gender": "male",
+  "maker": "NorComp",
+  "part": "171-025-103L001",
+  "family": "D-Sub, solder cups",
+  "category": "D-Sub",
+  "rows": 2,
+  "pitch_mm": 2.77,
+  "row_pitch_mm": 2.84,
+  "mates": "182-025-213R (NorComp, right angle) / DSUB-25_Female / DSUB-25_Socket (KiCad footprints)",
+  "note": "Drawn from 170-025-173L000, whose face is the same. Seen on its mating face: pin 1 is at the top left and the numbers run to the right. The wire side, where the solder cups are, is the mirror image. The cups take AWG 28 to 20. Without screws or hood.",
+  "image": "dsub-crimp-m-25.png",
+  "thumb": "dsub-crimp-m-25-iso.png",
+  "image_size": [
+   640,
+   196
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.2161,
+    0.42
+   ],
+   "2": [
+    0.2631,
+    0.42
+   ],
+   "3": [
+    0.3106,
+    0.42
+   ],
+   "4": [
+    0.3581,
+    0.42
+   ],
+   "5": [
+    0.4051,
+    0.42
+   ],
+   "6": [
+    0.4525,
+    0.42
+   ],
+   "7": [
+    0.5,
+    0.42
+   ],
+   "8": [
+    0.5475,
+    0.42
+   ],
+   "9": [
+    0.5949,
+    0.42
+   ],
+   "10": [
+    0.6419,
+    0.42
+   ],
+   "11": [
+    0.6894,
+    0.42
+   ],
+   "12": [
+    0.7369,
+    0.42
+   ],
+   "13": [
+    0.7839,
+    0.42
+   ],
+   "14": [
+    0.2396,
+    0.5792
+   ],
+   "15": [
+    0.2871,
+    0.5792
+   ],
+   "16": [
+    0.3341,
+    0.5792
+   ],
+   "17": [
+    0.3816,
+    0.5792
+   ],
+   "18": [
+    0.429,
+    0.5792
+   ],
+   "19": [
+    0.4761,
+    0.5792
+   ],
+   "20": [
+    0.5239,
+    0.5792
+   ],
+   "21": [
+    0.571,
+    0.5792
+   ],
+   "22": [
+    0.6184,
+    0.5792
+   ],
+   "23": [
+    0.6659,
+    0.5792
+   ],
+   "24": [
+    0.7129,
+    0.5792
+   ],
+   "25": [
+    0.7604,
+    0.5792
+   ]
+  }
+ },
+ {
+  "id": "dsub-cup-m-37",
+  "model": "D-Sub, 37 way, plug (pins), solder cup",
+  "pincount": 37,
+  "gender": "male",
+  "maker": "NorComp",
+  "part": "171-037-103L001",
+  "family": "D-Sub, solder cups",
+  "category": "D-Sub",
+  "rows": 2,
+  "pitch_mm": 2.77,
+  "row_pitch_mm": 2.84,
+  "mates": "182-037-213R (NorComp, right angle) / DSUB-37_Female / DSUB-37_Socket (KiCad footprints)",
+  "note": "Drawn from 170-037-173L000, whose face is the same. Seen on its mating face: pin 1 is at the top left and the numbers run to the right. The wire side, where the solder cups are, is the mirror image. The cups take AWG 28 to 20. Without screws or hood.",
+  "image": "dsub-crimp-m-37.png",
+  "thumb": "dsub-crimp-m-37-iso.png",
+  "image_size": [
+   640,
+   164
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.1742,
+    0.4257
+   ],
+   "2": [
+    0.2102,
+    0.4257
+   ],
+   "3": [
+    0.2465,
+    0.4257
+   ],
+   "4": [
+    0.2828,
+    0.4257
+   ],
+   "5": [
+    0.3188,
+    0.4257
+   ],
+   "6": [
+    0.3551,
+    0.4257
+   ],
+   "7": [
+    0.3914,
+    0.4257
+   ],
+   "8": [
+    0.4274,
+    0.4257
+   ],
+   "9": [
+    0.4637,
+    0.4257
+   ],
+   "10": [
+    0.5,
+    0.4257
+   ],
+   "11": [
+    0.5363,
+    0.4257
+   ],
+   "12": [
+    0.5726,
+    0.4257
+   ],
+   "13": [
+    0.6086,
+    0.4257
+   ],
+   "14": [
+    0.6449,
+    0.4257
+   ],
+   "15": [
+    0.6812,
+    0.4257
+   ],
+   "16": [
+    0.7172,
+    0.4257
+   ],
+   "17": [
+    0.7535,
+    0.4257
+   ],
+   "18": [
+    0.7898,
+    0.4257
+   ],
+   "19": [
+    0.8258,
+    0.4257
+   ],
+   "20": [
+    0.1922,
+    0.5713
+   ],
+   "21": [
+    0.2285,
+    0.5713
+   ],
+   "22": [
+    0.2645,
+    0.5713
+   ],
+   "23": [
+    0.3008,
+    0.5713
+   ],
+   "24": [
+    0.3371,
+    0.5713
+   ],
+   "25": [
+    0.3731,
+    0.5713
+   ],
+   "26": [
+    0.4094,
+    0.5713
+   ],
+   "27": [
+    0.4457,
+    0.5713
+   ],
+   "28": [
+    0.4817,
+    0.5713
+   ],
+   "29": [
+    0.5183,
+    0.5713
+   ],
+   "30": [
+    0.5543,
+    0.5713
+   ],
+   "31": [
+    0.5906,
+    0.5713
+   ],
+   "32": [
+    0.6269,
+    0.5713
+   ],
+   "33": [
+    0.6629,
+    0.5713
+   ],
+   "34": [
+    0.6992,
+    0.5713
+   ],
+   "35": [
+    0.7355,
+    0.5713
+   ],
+   "36": [
+    0.7715,
+    0.5713
+   ],
+   "37": [
+    0.8078,
+    0.5713
+   ]
+  }
+ },
+ {
+  "id": "dsub-cup-f-09",
+  "model": "D-Sub, 9 way, socket, solder cup",
+  "pincount": 9,
+  "gender": "female",
+  "maker": "NorComp",
+  "part": "171-009-203L001",
+  "family": "D-Sub, solder cups",
+  "category": "D-Sub",
+  "rows": 2,
+  "pitch_mm": 2.77,
+  "row_pitch_mm": 2.84,
+  "mates": "182-009-113R (NorComp, right angle) / DSUB-9_Male / DSUB-9_Pins (KiCad footprints)",
+  "note": "Drawn from 170-009-273L000, whose face is the same. Seen on its mating face: pin 1 is at the top right and the numbers run to the left. The wire side, where the solder cups are, is the mirror image. The cups take AWG 28 to 20. Without screws or hood.",
+  "image": "dsub-crimp-f-09.png",
+  "thumb": "dsub-crimp-f-09-iso.png",
+  "image_size": [
+   640,
+   295
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.6619,
+    0.4092
+   ],
+   "2": [
+    0.5809,
+    0.4092
+   ],
+   "3": [
+    0.5,
+    0.4092
+   ],
+   "4": [
+    0.4191,
+    0.4092
+   ],
+   "5": [
+    0.3381,
+    0.4092
+   ],
+   "6": [
+    0.6214,
+    0.5913
+   ],
+   "7": [
+    0.5405,
+    0.5913
+   ],
+   "8": [
+    0.4595,
+    0.5913
+   ],
+   "9": [
+    0.3786,
+    0.5913
+   ]
+  }
+ },
+ {
+  "id": "dsub-cup-f-15",
+  "model": "D-Sub, 15 way, socket, solder cup",
+  "pincount": 15,
+  "gender": "female",
+  "maker": "NorComp",
+  "part": "171-015-203L001",
+  "family": "D-Sub, solder cups",
+  "category": "D-Sub",
+  "rows": 2,
+  "pitch_mm": 2.77,
+  "row_pitch_mm": 2.84,
+  "mates": "182-015-113R (NorComp, right angle) / DSUB-15_Male / DSUB-15_Pins (KiCad footprints)",
+  "note": "Drawn from 170-015-273L000, whose face is the same. Seen on its mating face: pin 1 is at the top right and the numbers run to the left. The wire side, where the solder cups are, is the mirror image. The cups take AWG 28 to 20. Without screws or hood.",
+  "image": "dsub-crimp-f-15.png",
+  "thumb": "dsub-crimp-f-15-iso.png",
+  "image_size": [
+   640,
+   245
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.723,
+    0.4131
+   ],
+   "2": [
+    0.6593,
+    0.4131
+   ],
+   "3": [
+    0.5956,
+    0.4131
+   ],
+   "4": [
+    0.5319,
+    0.4131
+   ],
+   "5": [
+    0.4681,
+    0.4131
+   ],
+   "6": [
+    0.4044,
+    0.4131
+   ],
+   "7": [
+    0.3407,
+    0.4131
+   ],
+   "8": [
+    0.277,
+    0.4131
+   ],
+   "9": [
+    0.6911,
+    0.5857
+   ],
+   "10": [
+    0.6274,
+    0.5857
+   ],
+   "11": [
+    0.5637,
+    0.5857
+   ],
+   "12": [
+    0.5,
+    0.5857
+   ],
+   "13": [
+    0.4363,
+    0.5857
+   ],
+   "14": [
+    0.3726,
+    0.5857
+   ],
+   "15": [
+    0.3089,
+    0.5857
+   ]
+  }
+ },
+ {
+  "id": "dsub-cup-f-25",
+  "model": "D-Sub, 25 way, socket, solder cup",
+  "pincount": 25,
+  "gender": "female",
+  "maker": "NorComp",
+  "part": "171-025-203L001",
+  "family": "D-Sub, solder cups",
+  "category": "D-Sub",
+  "rows": 2,
+  "pitch_mm": 2.77,
+  "row_pitch_mm": 2.84,
+  "mates": "182-025-113R (NorComp, right angle) / DSUB-25_Male / DSUB-25_Pins (KiCad footprints)",
+  "note": "Drawn from 170-025-273L000, whose face is the same. Seen on its mating face: pin 1 is at the top right and the numbers run to the left. The wire side, where the solder cups are, is the mirror image. The cups take AWG 28 to 20. Without screws or hood.",
+  "image": "dsub-crimp-f-25.png",
+  "thumb": "dsub-crimp-f-25-iso.png",
+  "image_size": [
+   640,
+   196
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.7839,
+    0.42
+   ],
+   "2": [
+    0.7369,
+    0.42
+   ],
+   "3": [
+    0.6894,
+    0.42
+   ],
+   "4": [
+    0.6419,
+    0.42
+   ],
+   "5": [
+    0.5949,
+    0.42
+   ],
+   "6": [
+    0.5475,
+    0.42
+   ],
+   "7": [
+    0.5,
+    0.42
+   ],
+   "8": [
+    0.4525,
+    0.42
+   ],
+   "9": [
+    0.4051,
+    0.42
+   ],
+   "10": [
+    0.3581,
+    0.42
+   ],
+   "11": [
+    0.3106,
+    0.42
+   ],
+   "12": [
+    0.2631,
+    0.42
+   ],
+   "13": [
+    0.2161,
+    0.42
+   ],
+   "14": [
+    0.7604,
+    0.5792
+   ],
+   "15": [
+    0.7129,
+    0.5792
+   ],
+   "16": [
+    0.6659,
+    0.5792
+   ],
+   "17": [
+    0.6184,
+    0.5792
+   ],
+   "18": [
+    0.571,
+    0.5792
+   ],
+   "19": [
+    0.5239,
+    0.5792
+   ],
+   "20": [
+    0.4761,
+    0.5792
+   ],
+   "21": [
+    0.429,
+    0.5792
+   ],
+   "22": [
+    0.3816,
+    0.5792
+   ],
+   "23": [
+    0.3341,
+    0.5792
+   ],
+   "24": [
+    0.2871,
+    0.5792
+   ],
+   "25": [
+    0.2396,
+    0.5792
+   ]
+  }
+ },
+ {
+  "id": "dsub-cup-f-37",
+  "model": "D-Sub, 37 way, socket, solder cup",
+  "pincount": 37,
+  "gender": "female",
+  "maker": "NorComp",
+  "part": "171-037-203L001",
+  "family": "D-Sub, solder cups",
+  "category": "D-Sub",
+  "rows": 2,
+  "pitch_mm": 2.77,
+  "row_pitch_mm": 2.84,
+  "mates": "182-037-113R (NorComp, right angle) / DSUB-37_Male / DSUB-37_Pins (KiCad footprints)",
+  "note": "Drawn from 170-037-273L000, whose face is the same. Seen on its mating face: pin 1 is at the top right and the numbers run to the left. The wire side, where the solder cups are, is the mirror image. The cups take AWG 28 to 20. Without screws or hood.",
+  "image": "dsub-crimp-f-37.png",
+  "thumb": "dsub-crimp-f-37-iso.png",
+  "image_size": [
+   640,
+   164
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.8258,
+    0.4257
+   ],
+   "2": [
+    0.7898,
+    0.4257
+   ],
+   "3": [
+    0.7535,
+    0.4257
+   ],
+   "4": [
+    0.7172,
+    0.4257
+   ],
+   "5": [
+    0.6812,
+    0.4257
+   ],
+   "6": [
+    0.6449,
+    0.4257
+   ],
+   "7": [
+    0.6086,
+    0.4257
+   ],
+   "8": [
+    0.5726,
+    0.4257
+   ],
+   "9": [
+    0.5363,
+    0.4257
+   ],
+   "10": [
+    0.5,
+    0.4257
+   ],
+   "11": [
+    0.4637,
+    0.4257
+   ],
+   "12": [
+    0.4274,
+    0.4257
+   ],
+   "13": [
+    0.3914,
+    0.4257
+   ],
+   "14": [
+    0.3551,
+    0.4257
+   ],
+   "15": [
+    0.3188,
+    0.4257
+   ],
+   "16": [
+    0.2828,
+    0.4257
+   ],
+   "17": [
+    0.2465,
+    0.4257
+   ],
+   "18": [
+    0.2102,
+    0.4257
+   ],
+   "19": [
+    0.1742,
+    0.4257
+   ],
+   "20": [
+    0.8078,
+    0.5713
+   ],
+   "21": [
+    0.7715,
+    0.5713
+   ],
+   "22": [
+    0.7355,
+    0.5713
+   ],
+   "23": [
+    0.6992,
+    0.5713
+   ],
+   "24": [
+    0.6629,
+    0.5713
+   ],
+   "25": [
+    0.6269,
+    0.5713
+   ],
+   "26": [
+    0.5906,
+    0.5713
+   ],
+   "27": [
+    0.5543,
+    0.5713
+   ],
+   "28": [
+    0.5183,
+    0.5713
+   ],
+   "29": [
+    0.4817,
+    0.5713
+   ],
+   "30": [
+    0.4457,
+    0.5713
+   ],
+   "31": [
+    0.4094,
+    0.5713
+   ],
+   "32": [
+    0.3731,
+    0.5713
+   ],
+   "33": [
+    0.3371,
+    0.5713
+   ],
+   "34": [
+    0.3008,
+    0.5713
+   ],
+   "35": [
+    0.2645,
+    0.5713
+   ],
+   "36": [
+    0.2285,
+    0.5713
+   ],
+   "37": [
+    0.1922,
+    0.5713
+   ]
+  }
+ },
+ {
   "id": "we-66026021110320",
   "model": "MMCX jack, straight, crimp, RG174/RG316/RG188",
   "pincount": 1,

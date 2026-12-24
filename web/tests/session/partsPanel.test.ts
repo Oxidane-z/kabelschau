@@ -36,9 +36,9 @@ describe('the parts panel', () => {
     expect(sections()).toEqual(['Basic parts', 'Used last', 'Others in this design', 'Catalogue'])
     expect([titles(section('Used last')), titles(section('Others in this design'))]).toEqual([[NAME.ph3, NAME.dupont], [NAME.ph2, 'Bench plug']])
   })
-  it('has wire-to-board first and RF coaxial last, which is one line with its count', () => {
-    expect(kinds()).toEqual(['Wire-to-board', 'Cable assemblies', 'RF coaxial'])
-    expect(kinds().map(k => families(section(k!, '.fd-cat')))).toEqual([12, 1, 0])
+  it('has wire-to-board first, then D-Sub, and RF coaxial last, which is one line with its count', () => {
+    expect(kinds()).toEqual(['Wire-to-board', 'D-Sub', 'Cable assemblies', 'RF coaxial'])
+    expect(kinds().map(k => families(section(k!, '.fd-cat')))).toEqual([12, 2, 1, 0])
     const line = rf().querySelector('button')
     expect([rf().querySelectorAll('button').length, line.textContent, line.getAttribute('aria-expanded')]).toEqual([1, `RF coaxial${BUILTIN.filter(b => b.category === 'RF coaxial').length}`, 'false'])
   })

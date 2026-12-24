@@ -56,7 +56,7 @@ export interface Splice { id: string; at: string; label?: string; [k: string]: u
 export interface LooseEnd { id: string; at: string; /** cut, stripped, tinned, soldered or insulated */ finish?: string
   /** how much of the conductor is bared */ strip_mm?: number; /** what it is joined to outside the harness */ goes_to?: string; [k: string]: unknown }
 export interface Wire extends Figures { id: string; from: string; to: string; signal?: string; color?: string; awg?: number
-  /** the size as a cross-section in mm², instead of `awg` */ mm2?: number; cable?: string
+  /** the size as a cross-section in mm², instead of `awg` */ mm2?: number; /** what kind of wire it is, as UL1061 (wireTypes.ts) */ type?: string; cable?: string
   /** which core of its cable this wire is, counted from 1, or `s` for its shield */ core?: number | 's'; via?: string[]; extra_mm?: number
   /** the group of wires it is twisted with (`twists`, twist.ts) */ twist?: string
   /** what a wire cut from a reel is ordered as; a core of a cable is bought with it */ maker?: string; part?: string; [k: string]: unknown }

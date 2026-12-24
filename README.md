@@ -6,7 +6,7 @@ length and gives you what a harness is built from: a drawing, a full-size formbo
 materials, a cut list, what to do to every wire end, and a continuity test table.
 
 It is for small harnesses of signal connectors (JST, Molex Pico-Lock and PicoBlade, Harwin Gecko,
-Dupont), built in-house or by a small shop. A design is one YAML file that reads well in a diff.
+Dupont, D-Sub), built in-house or by a small shop. A design is one YAML file that reads well in a diff.
 There is no server and no account: a design never leaves your machine.
 
 **[Open the editor](https://oxidane-z.github.io/kabelschau/)** and choose **Load the demo**.
@@ -39,13 +39,14 @@ There is no server and no account: a design never leaves your machine.
 1. [Open the editor](https://oxidane-z.github.io/kabelschau/). **Load the demo** shows a finished
    harness; **File > New harness** starts an empty one.
 2. Press `/` and search Parts by family, model or part number. Drag two connectors onto the canvas.
-   What you used last comes first. The catalogue is filed by kind (wire-to-board, cable assemblies, RF coaxial),
-   then by family; RF coaxial, one line at the end that opens, holds Würth Elektronik's cable connectors from MMCX
-   and U.FL-size UMRF to N-type.
+   What you used last comes first. The catalogue is filed by kind (wire-to-board, D-Sub, cable assemblies,
+   RF coaxial), then by family; RF coaxial, one line at the end that opens, holds Würth Elektronik's cable
+   connectors from MMCX and U.FL-size UMRF to N-type.
 3. Drag from a pin of one to a pin of the other. That makes the wire and, if there is none yet, the
    segment between the two connectors.
 4. Click the segment's label and type its length in millimetres; `Tab` goes on to the next segment without one.
-   Select the wire, or several with `Ctrl` and click, and give a gauge and a colour.
+   Select the wire, or several with `Ctrl` and click, say which wire it is (`28`, `0.5 mm²`, or `UL1061 28`, which brings
+   the insulation diameter) and pick a colour.
 5. Look at **Problems** at the bottom: a click on one goes to what is missing. When it is empty, take
    what you need from **Export**:
    **Manufacturing package** is everything at once.
@@ -92,7 +93,7 @@ Read this before you send anything to a manufacturer.
   each version so far opens the files of those before it. The project is young and has one maintainer.
   [CHANGELOG.md](https://github.com/Oxidane-z/kabelschau/blob/main/CHANGELOG.md) says what changed.
 - **Part numbers of wire, cables and coverings are yours to give.** None are built in. Until you give one the
-  BOM says "AWG 28 RD", not an insulation type, and that a part number is missing. How a splice is made
+  BOM says "AWG 28 RD", with the type of the wire if you named one, and that a part number is missing. How a splice is made
   is not described: add what your shop uses for it as extra `parts`.
 - **What is read from Altium has not been compared with Altium's own lists**: no board with a netlist it
   exported, no wiring diagram with its wiring list

@@ -8,6 +8,8 @@ import type { Doc, Sel } from './model/types'
 
 export interface Need { kind: string; id: string; field: string }
 
+/** What the one field `Wire` gives, marked as `awg`. */
+export const WIRE_IS: readonly string[] = ['type', 'awg', 'mm2', 'od_mm']
 /** The mark of the field that sets this: `wire W1 awg`. */
 export const sets = (kind: string, id: string, field: string) => `${kind} ${id} ${field}`
 
@@ -24,7 +26,7 @@ const IN_THE_FILE = 'The editor has no field for it. It is given in the design f
 
 export const FIELDS: Record<string, Record<string, Said>> = {
   wire: {
-    awg: 'gauge', mm2: 'gauge', color: 'colour', od_mm: 'insulation diameter', signal: 'signal', from_terminal: 'terminal', to_terminal: 'terminal', via: 'way',
+    awg: 'gauge', mm2: 'gauge', type: 'type', color: 'colour', od_mm: 'insulation diameter', signal: 'signal', from_terminal: 'terminal', to_terminal: 'terminal', via: 'way',
     cable: 'cable', extra_mm: 'extra length', min_bend_mm: 'least bend radius', ohm_per_m: 'resistance', g_per_m: 'mass', part: ['part number', IN_THE_LIST], from: ['first end', DRAWN], to: ['second end', DRAWN],
   },
   segment: { length_mm: 'length', covering: 'covering', covering_part: ['part number of the covering', IN_THE_LIST], bend_radius_mm: 'bend radius', between: ['ends', DRAWN] },
@@ -84,8 +86,8 @@ export function placeOf(doc: Doc, need: Need): { at: NonNullable<Sel>; mark: str
   if (typeof what !== 'string') return { none: what[1] }
   const at = itemOf(doc, kind, id)
   if (!at) return { none: `There is no ${NAMES[kind]?.[0] ?? kind} ${id} to give it for.` }
-  // the size of a wire is one field, and shows the one the wire has
-  if (kind === 'wire' && (field === 'awg' || field === 'mm2')) field = doc.wires.find(w => w.id === id)!.mm2 != null ? 'mm2' : 'awg'
+  // what a wire is, its type, size and diameter, is one field
+  if (kind === 'wire' && WIRE_IS.includes(field)) field = 'awg'
   const mate = kind === 'mate' && mateOf(doc, id)
   return { at, mark: sets(kind, mate ? `${mate.from}-${mate.to}` : id, field) }
 }

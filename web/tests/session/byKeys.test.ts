@@ -38,7 +38,7 @@ describe('by keys alone', () => {
     expect(chosen()).toEqual([])                                              // going through selects nothing
     h.press('Enter')
     expect([onCanvas(), p.root.querySelector('.right').contains(h.holder()), chosen()]).toEqual([false, true, ['W1']])
-    h.tabTo(e => e.parentNode.textContent.startsWith('AWG') || e.getAttribute('aria-label') === 'AWG')
+    h.tabTo(e => e.parentNode.textContent.startsWith('Wire') && e.nodeName === 'INPUT')
     h.write('26'); h.press('Enter')
     expect(wire('W1').awg).toBe(26)
     h.press('Escape')

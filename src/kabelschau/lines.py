@@ -339,7 +339,10 @@ class _Line:
     def crimped(self) -> None:
         kind, row = self.row.get("kind") or "", self.row
         ends = [(end, self.ends[end]["_found"][0]) for end in ENDS if len(self.ends[end]["_found"]) == 1]
-        if kind == "finished" or not ends or any(s.get("prebuilt") for _, s in ends):       # they come with their ends on
+        if kind == "finished" or any(s.get("prebuilt") for _, s in ends):       # they come with their ends on
+            return
+        ends = [(end, s) for end, s in ends if not terminals.soldered(s)]
+        if not ends:
             return
         if kind == "coax":
             for end, style in ends:

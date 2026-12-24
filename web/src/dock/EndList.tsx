@@ -12,7 +12,7 @@ export function EndList({ doc, report, focus, setSel, pick, picked }: { doc: Doc
   const { ends } = manufacturing(report, focus), row = useRows(ends.length), coax = coaxWires(doc, report)
   const wires = [...new Set(ends.filter(r => r.end !== 'shield').map(r => r.wire))]
   return <>
-    {!report.ends.some(r => r.terminal || r.seal || r.strip_mm != null || r.kind === 'loose')
+    {!report.ends.some(r => r.terminal || r.seal || r.strip_mm != null || r.finish || r.kind === 'loose')
       && <div className="asks muted pad"><p>No terminals yet.</p>
         <Help about="terminals">Every wire end shows its terminal and strip length here once its connector model lists the crimp terminals it takes, each with its wire gauges: Manage… in the parts panel.</Help></div>}
     <table role="grid" aria-multiselectable="true" aria-label="Terminations">

@@ -86,7 +86,8 @@ test('the length, the gauge, the insulation and the colours given in the dialog:
   await allWires(d)
   await expect(d).toContainText('Still missing: the length, the gauge of all 4 wires, the colour of all 4 wires and the insulation diameter.', ENGINE)
   await d.getByLabel('Length in mm').fill('250')
-  await d.getByLabel('Gauge for all wires').selectOption('28')
+  const wire = async (says: string) => { await d.getByLabel('Wire for all').fill(says); await d.getByLabel('Wire for all').blur() }
+  await wire('28')
   await d.getByLabel('Colour the wires').check()
   await expect(d.getByLabel('Colour of the wire on end 1 pin 4')).toHaveValue('BK')          // GND
   await d.getByLabel('Gauge of the wire on end 1 pin 1').selectOption('30')
@@ -96,10 +97,10 @@ test('the length, the gauge, the insulation and the colours given in the dialog:
   await expect(d).toContainText('the terminals of JST SH 1.0 mm, 4 circuits take insulation of 0.4 to 0.8 mm')
   await page.keyboard.press('Escape')                                                        // the explanation, and not the dialog
   await expect(d).not.toContainText('take insulation of')
-  await d.getByLabel('Insulation diameter in mm').fill('1.5')
+  await wire('28 1.5 mm')
   await d.getByRole('button', { name: 'Create harness' }).click()
   await expect(d.getByRole('alert')).toContainText('takes insulation of 1.5 mm', ENGINE)     // the engine says it, and the dialog stays
-  await d.getByLabel('Insulation diameter in mm').fill('0.6')
+  await wire('28 0.6 mm')
   await expect(d).not.toContainText('Still missing')
   await d.getByRole('button', { name: 'Create harness' }).click()
   await expect(page.getByLabel('Design name')).toHaveValue('fc J1 to sensor J1')

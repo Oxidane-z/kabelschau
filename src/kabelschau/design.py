@@ -33,7 +33,7 @@ from .formats import BOARD_FORMAT_VERSION, END_FORMAT_VERSION, FINISHED_FORMAT_V
 from .graph import graph
 from .problems import Issue, need
 from .reader import load, section_keys
-from .values import _fmt_len, _known_color, _num, _NUMBER, _pin_count, COLOR_CODES, gauge_cells, meant
+from .values import _fmt_len, _known_color, _num, _NUMBER, _pin_count, COLOR_CODES, gauge_cells, meant, wire_type
 
 LABEL_KINDS = ("flag", "sleeve", "wrap")
 WIRE_LABEL_AT_MM = 20.0        # where a label on a wire end sits when the design does not say
@@ -1177,7 +1177,7 @@ class Design:
         wires together are too much for the terminal). Where several take the wire, ``choice`` lists them, the first
         is taken and a person is asked (``terminals.findings``); ``refuses`` says what speaks against one named by hand:
         "gauge", "diameter", or "list" (the housing does not list it). ``takes`` is what the terminal is for,
-        ``no_od`` the wires whose insulation diameter is not given. Pins of pre-built cable assemblies are left out. A
+        ``no_od`` the wires whose insulation diameter is not given, ``soldered`` a pin with a solder cup. Pins of pre-built cable assemblies are left out. A
         shield terminated on a pin is crimped there as a wire is, as ``W1.s``, with no size of its own: its
         ``terminal``, if it names one, is the one it takes."""
         return terminals.at_pins(self)
@@ -1185,8 +1185,8 @@ class Design:
     def ends(self) -> list:
         """One row per wire end, what to do to it: ``[{wire, end, at, signal, color, awg, terminal,
         seal, strip_mm, shared, kind, finish, goes_to}]``. ``at`` is the pin, the splice or the loose
-        end, as ``kind`` says (``pin``, ``splice`` or ``loose``); ``finish`` and ``goes_to`` are what is
-        known of a loose end, which takes no terminal (loose.py); ``shared`` lists the other
+        end, as ``kind`` says (``pin``, ``splice`` or ``loose``); ``finish`` and ``goes_to`` are what is known of a
+        loose end, which takes no terminal (loose.py), and ``finish`` is "soldered" in a solder cup; ``shared`` lists the other
         wires crimped into the same terminal. ``strip_mm`` is None where it is not given. A shield
         terminated on a pin or a splice has a row of its own: ``wire`` is ``W1.s`` and ``end`` is
         "shield". A wire inside a finished cable assembly has no row: its ends come made, but for a bare
@@ -1208,7 +1208,7 @@ class Design:
                 "strip_mm": None if t.get("strip_mm") is None else _fmt_len(t["strip_mm"]),
                 "shared": ", ".join(i for i in t.get("wires", []) if i != w["id"]),
                 "kind": "loose" if end else "splice" if ep["splice"] else "pin",
-                **(loose.cells(end) if end else {"finish": "", "goes_to": ""}),
+                **(loose.cells(end) if end else {"finish": "soldered" if t.get("soldered") else "", "goes_to": ""}),
             })
         return rows
 
@@ -1320,18 +1320,18 @@ class Design:
                 "route": " > ".join(s["id"] for s in self.route(w) or []),
                 "from_terminal": (pins.get(w["_from"]["key"]) or {}).get("part", ""),
                 "to_terminal": (pins.get(w["_to"]["key"]) or {}).get("part", ""),
-                "class": kinds[w["id"]], "twist": twist.of(w),
+                "class": kinds[w["id"]], "twist": twist.of(w), "type": wire_type(w),
             })
         return rows
 
     def cut_summary(self) -> list:
-        """The loose wire to cut, by size, colour and part number, as the bill of materials buys it
-        (``bought.reels``): ``[{awg, mm2, gauge, color, maker, part, wires, total_mm, unknown}]``, summing
+        """The loose wire to cut, by type, size, colour and part number, as the bill of materials buys it
+        (``bought.reels``): ``[{type, awg, mm2, gauge, color, maker, part, wires, total_mm, unknown}]``, summing
         the cut lengths; ``unknown``
         counts wires whose length could not be computed (not in ``total_mm``). The cores of a cable are
         cut with it (``cut_cables``), and what is inside a finished assembly is not cut."""
         return [dict(r, wires=len(r["wires"]), total_mm=_fmt_len(r["total_mm"]))
-                for r in sorted(bought.reels(self), key=lambda r: (r["gauge"], r["color"], r["maker"], r["part"]))]
+                for r in sorted(bought.reels(self), key=lambda r: (r["gauge"], r["color"], r["type"], r["maker"], r["part"]))]
 
     def populated(self) -> dict:
         """``{connector id: [pin, ...]}`` -- the pins of each connector that hold a wire, or a shield
@@ -1537,7 +1537,7 @@ class Design:
                 note=[text, "" if row["cut_mm"] is not None else "+ %s of unknown length" % row["cable"]],
                 ref=row["cable"], spec=key, unknown=int(row["cut_mm"] is None))
         for r in bought.reels(self):
-            name = " ".join(x for x in (r["gauge"], r["color"]) if x)
+            name = " ".join(x for x in (r["type"], r["gauge"], r["color"]) if x)
             add("wire", name or "wire", r["total_mm"], "mm", maker=r["maker"], part=r["part"], ref=r["wires"], unknown=r["unknown"],
                 note="+ unknown lengths" if r["unknown"] else "", spec=r["color"])      # one number may come in several colours
         for c in self.coverings():

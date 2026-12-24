@@ -138,7 +138,7 @@ describe('the editor', () => {
     act(() => type(field('Signal'), 'CAN_H'))
     expect(calls).toEqual([])
     act(() => field('Signal').blur())
-    act(() => type(field('AWG'), '24')); act(() => field('AWG').blur())
+    act(() => type(field('Wire'), '24')); act(() => field('Wire').blur())
     act(() => type(field('Via'), 'S1, B2')); act(() => field('Via').blur())
     click(root.querySelectorAll('.swatch').find(b => b.textContent === 'GN')!)
     expect(calls).toEqual([['wire.set', { id: 'W1', signal: 'CAN_H' }], ['wire.set', { id: 'W1', awg: 24 }], ['wire.set', { id: 'W1', via: ['S1', 'B2'] }], ['wire.set', { id: 'W1', color: 'GN' }]])

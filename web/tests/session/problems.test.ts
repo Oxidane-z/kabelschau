@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs'
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { type Doc, normalize } from '../../src/doc'
-import { FIELDS, sets } from '../../src/needs'
+import { WIRE_IS, FIELDS, sets } from '../../src/needs'
 import { load } from '../../src/yamlRead'
 import { type FakeElement, fire, type } from '../dom'
 import { type Page, fixture, openEditor } from './page'
@@ -107,7 +107,7 @@ describe('one value for all', () => {
     expect(list().querySelectorAll('.cause button.small').map(text)).toEqual(['Give all 4 one gauge…'])        // the pins do not need a colour
     p.click(p.button('Give all 4 one gauge…'))
     expect([form().getAttribute('aria-label'), form().querySelector('input').value, form().querySelector('input').getAttribute('placeholder'), form().querySelector('button').hasAttribute('disabled')])
-      .toEqual(['Gauge of 4 wires', '', null, true])
+      .toEqual(['Gauge of 4 wires', '', 'e.g. UL1061 28', true])
     p.click(p.button('Cancel', form()))
     expect([form(), text(document.activeElement as unknown as FakeElement)], 'the keyboard is where it was').toEqual([null, 'Give all 4 one gauge…'])
   })
@@ -122,10 +122,18 @@ describe('one value for all', () => {
   }, 20_000)
   it('takes a cross-section too', async () => {
     p.click(p.button('Give all 4 one gauge…'))
-    const unit = form().querySelector('select')
-    p.act(() => { unit.value = 'mm2'; fire(unit, 'change') }); fill(0, '0.14')
+    fill(0, '0.14')                                                              // which may be either: said, and nothing is given
+    p.act(() => fire(form(), 'submit'))
+    expect([text(form().querySelector('[role="alert"]')), p.stored().wires.some(w => w.mm2 != null)]).toEqual(['0.14 may be a cross-section or a diameter. Write 0.14 mm² or OD 0.14 mm.', false])
+    fill(0, '0.14 mm²')
     p.act(() => fire(form(), 'submit'))
     expect(p.stored().wires.map(w => [w.awg, w.mm2])).toEqual(Array(4).fill([undefined, 0.14]))
+    await undo()
+  }, 20_000)
+  it('takes a type with it, and what is known of that', async () => {
+    p.click(p.button('Give all 4 one gauge…')); fill(0, '3302 28')
+    p.act(() => fire(form(), 'submit'))
+    expect(p.stored().wires.map(w => [w.type, w.awg, w.od_mm])).toEqual(Array(4).fill(['UL3302', 28, 0.8]))
     await undo()
   }, 20_000)
   it('says so where the wires are of different gauges, for one insulation is seldom right for them all', async () => {
@@ -210,10 +218,10 @@ describe('every field a problem can lead to', () => {
   const of = (kind: string, field: string) => (`${kind} ${field}` === 'cable impedance_ohm' ? 'C2' : ID[kind])
   const reveal = (kind: string, field: string, id = of(kind, field)) => kabelschau().execute('view.reveal', { target: { kind, id }, field })
 
-  it.each(fields.filter(f => f[2] && f[1] !== 'mm2'))('%s %s is in the inspector, and the cursor goes there', async (kind, field) => {
+  it.each(fields.filter(f => f[2]))('%s %s is in the inspector, and the cursor goes there', async (kind, field) => {
     expect(ID[kind], 'the design of this test has one').toBeTruthy()
     expect(await reveal(kind, field)).toMatchObject({ ok: true })
-    expect(cursor()).toBe(sets(kind, of(kind, field), field))
+    expect(cursor()).toBe(kind === 'wire' && WIRE_IS.includes(field) ? 'wire W1 awg' : sets(kind, of(kind, field), field))      // what a wire is, is one field
   })
   it.each(['type', 'od_mm', 'min_bend_mm', 'ohm_per_m', 'g_per_m', 'shield_ends'])('and with a coax, cable %s', async field => {
     expect(await reveal('cable', field, 'C2')).toMatchObject({ ok: true })
@@ -221,7 +229,7 @@ describe('every field a problem can lead to', () => {
   })
   it('a wire that says its size in mm² has the cursor there', async () => {
     expect(await reveal('wire', 'awg', 'W2')).toMatchObject({ ok: true })
-    expect(cursor()).toBe('wire W2 mm2')
+    expect(cursor()).toBe('wire W2 awg')
   })
   it.each(fields.filter(f => !f[2] && ID[f[0]]))('%s %s is not, and the command says why', async (kind, field) => {
     expect(await reveal(kind, field)).toMatchObject({ ok: false, code: 'no-field', message: expect.stringMatching(/\.$/) })

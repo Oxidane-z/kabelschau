@@ -98,8 +98,8 @@ describe('boards', () => {
   })
   it('that are refused: said in the dialog, which stays', async () => {
     await board('sensor.kicad_pcb', 'Add to this harness')
-    await p.until(() => labelled('Insulation diameter in mm', Add()) && !p.button('Add board').hasAttribute('disabled'))
-    p.act(() => type(labelled('Insulation diameter in mm'), '0'))
+    await p.until(() => labelled('Id of the new board', Add()) && !p.button('Add board').hasAttribute('disabled'))
+    p.act(() => type(labelled('Id of the new board'), 'fc'))                          // which is another board of the harness
     p.click(p.button('Add board'))
     await p.until(() => Add()!.querySelectorAll('[role="alert"]').length)
     expect([can(), p.button('Add board').hasAttribute('disabled')]).toEqual([false, false])

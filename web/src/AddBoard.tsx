@@ -6,10 +6,10 @@ import { DialogHead } from './DialogHead'
 import { type Doc, type Style, center, wireCss } from './doc'
 import type { Board, BoardPinState, BoardPlan } from './model/answers'
 import { isRf } from './model/coax'
-import { NO_LOOK, type Proposal, type Wires, gaugesFor, insulationFor, latestOnly, looksOf, stillMissing, withRules } from './requests'
+import { NO_LOOK, type Proposal, type Wires, gaugesFor, insulationFor, latestOnly, looksOf, odMissing, stillMissing, withRules } from './requests'
 import { Dialog } from './session/Dialog'
 import { type Asking, useAsk } from './session/useAsk'
-import { BY_NAME, Before, WireFields, pinoutColour, unfitGauges, wiresFor } from './WireFields'
+import { BY_NAME, Before, WireFields, pinoutColour, unfitGauges, wireGiven, wiresFor } from './WireFields'
 import { TwistSwitch, WireTable } from './WireTable'
 import './boardDialogs.css'
 
@@ -110,7 +110,7 @@ export function AddBoard({ boards, doc, library, task, added, ...asking }: Askin
   const looks = looksOf(look, pins.map(p => ({ pin: p.pin, net: p.name,
     color: colourOn(p.wires) ?? pinoutColour(models[0], p.pin) ?? pinoutColour(models[1], wires[p.pin]?.to) })), pairs.map(([pin]) => pin))
   const insulation = insulationFor(models, Object.values(looks))
-  const missing = part && to ? stillMissing(Number(length) > 0, coax ? [] : Object.values(looks), housing ? [] : [part.ref], !coax && insulation.asked && !look.od).concat(coax?.missing ?? []) : []
+  const missing = part && to ? stillMissing(Number(length) > 0, coax ? [] : Object.values(looks), housing ? [] : [part.ref], !coax && odMissing(doc, look, models, Object.values(looks))).concat(coax?.missing ?? []) : []
   const unfit = coax ? [] : unfitGauges(looks, offered.sizes)
   const existing = device !== NEW ? (doc.devices ?? []).find(d => d.id === device) : undefined
   const already = existing && part && (existing.interfaces ?? []).some(i => i.ref === part.ref && doc.bindings?.some(b => b.interface === i.id))
@@ -119,7 +119,7 @@ export function AddBoard({ boards, doc, library, task, added, ...asking }: Askin
   const add = () => {
     if (!b || !part || !to) return
     void ask('board.add', {
-      boards: [{ board: b }], to, at: at || to, ...(Number(length) > 0 && { length_mm: Number(length) }), ...(look.od && !coax && { od_mm: Number(look.od) }), ...(!twist && { twist_pairs: false }),
+      boards: [{ board: b }], to, at: at || to, ...(Number(length) > 0 && { length_mm: Number(length) }), ...(!coax && wireGiven(look)), ...(!twist && { twist_pairs: false }),
       end: { board: 0, ref: part.ref, housing, device: existing ? existing.id : newId, ...(!existing && name.trim() && { name: name.trim() }) },
       wires: wiresFor(pairs, coax ? {} : looks),
     }, ({ value, notes }) => {
@@ -160,7 +160,7 @@ export function AddBoard({ boards, doc, library, task, added, ...asking }: Askin
             </fieldset>
           </div>
           {part && to && <>
-            <WireFields length={length} setLength={setLength} measure="Measure the new run: it is never taken from the board files."
+            <WireFields doc={doc} models={models} length={length} setLength={setLength} measure="Measure the new run: it is never taken from the board files."
                         look={look} setLook={setLook} offered={offered} insulation={insulation} wires={pairs.length} colours={`that of a wire on the pin already, else ${BY_NAME}`} coax={coax?.text} />
             <h4>Wires</h4>
             <WireTable heads={[`${to} pin`, 'Carries', `${part.ref} pin`, 'On the board']} ends={[to, part.ref]} to={part.pins} wires={wires}

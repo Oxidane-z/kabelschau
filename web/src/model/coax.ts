@@ -1,5 +1,7 @@
 import TABLE from '../../../src/kabelschau/coax.json'
-import type { Cable, Doc, Style, Wire } from './types'
+import { nextId } from '../ids'
+import { pinConnector } from './geometry'
+import { type Cable, type Doc, type Style, type Wire, formatOf } from './types'
 
 // Coaxial cables, as src/kabelschau/coax.py has them: the engine judges, this side offers and fills in.
 
@@ -28,4 +30,20 @@ export const knownCoax = (type: string | undefined): CoaxType | undefined => COA
 export function takesCoax(s: Style | undefined, type: string | undefined): boolean | undefined {
   const row = knownCoax(type), listed = (s?.cables ?? []).flatMap(x => String(x).split('/')).map(name)
   return row && listed.length ? namesOf(row).some(n => listed.includes(n)) : undefined
+}
+
+/** The one type of coaxial cable that every one of these connector models is made for, if there is just one. */
+export function onlyCoax(styles: (Style | undefined)[]): CoaxType | undefined {
+  const fit = COAX_TYPES.filter(t => styles.length > 0 && styles.every(s => takesCoax(s && { ...s, cables: [s.cables ?? []].flat() }, t.type)))
+  return fit.length === 1 ? fit[0] : undefined
+}
+/** A wire in no cable between two connectors for coaxial cable, as the centre conductor of a coax of its own: that has no
+ *  gauge and no colour. The type is given, with its figures, where only one fits both. Any other wire stays as it is. */
+export function asCoax(doc: Doc, wire: string): Doc {
+  const w = doc.wires.find(x => x.id === wire)
+  const styles = [w?.from, w?.to].map(end => doc.styles.find(s => s.id === doc.connectors.find(c => c.id === pinConnector(end ?? ''))?.style))
+  if (!w || w.cable || !styles.every(isRf)) return doc
+  const { awg: _a, mm2: _m, color: _c, od_mm: _o, ...core } = w, id = nextId(doc, 'C'), { also: _n, source: _s, ...known } = onlyCoax(styles) ?? {} as Partial<CoaxType>
+  const next: Doc = { ...doc, cables: [...doc.cables ?? [], { id, kind: 'coax', ...known }], wires: doc.wires.map(x => (x === w ? { ...core, cable: id } : x)) }
+  return { ...next, kabelschau: formatOf(next) }
 }

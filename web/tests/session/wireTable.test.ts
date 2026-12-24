@@ -13,6 +13,10 @@ const doc = thaw(harness())
 const special = { ...thaw(toCoax(doc, 'W3', 'C1', 'RG316')), name: 'Special' }
 special.cables!.push({ id: 'C2', shield: true })
 Object.assign(special.wires[0], { cable: 'C2', core: 's' })
+/** The pins of J1 have names. */
+const names = { ...thaw(doc), name: 'Names' } as Doc
+names.styles[0].pins = ['A', 'B', 'C', 'D']
+names.connectors[0].style = 'cs1'
 const none = { ...doc, name: 'Empty', wires: [], labels: [], loose_ends: undefined, splices: [] } as Doc
 
 let p: Page, t: ReturnType<typeof wireTable>
@@ -24,7 +28,7 @@ const open = async (id: string) => { await run('project.select', { id }); await 
 const oneStep = (before: Doc) => { p.key('z', { ctrlKey: true, target: t.holder() }); expect(p.stored()).toEqual(before) }
 
 beforeAll(async () => {
-  p = await openEditor([doc, special, none], { size: [1440, 900] })
+  p = await openEditor([doc, special, none, names], { size: [1440, 900] })
   t = wireTable(p)
   await run('view.dock', { table: 'cut-list' })
   await p.checked()
@@ -235,6 +239,16 @@ describe('what is refused', () => {
     const before = p.stored()
     t.to('W1', 'From'); t.enter('J1.2'); expect([wire('W1').from, p.stored().labels, t.at()]).toEqual(['J1.2', before.labels, 'W2 From'])
     oneStep(before)
+  })
+  it('a pin is typed and pasted by its name too', async () => {
+    await open('h4')
+    const before = p.stored()
+    expect(t.says('W1', 'From')).toBe('J1.A')
+    t.press('a', { ctrlKey: true }); t.paste(t.copy()); expect([p.stored(), t.refused()]).toEqual([before, []])
+    t.to('W1', 'From'); t.enter('J1.B'); expect([t.says('W1', 'From'), t.refused()]).toEqual(['J1.B', []])
+    t.to('W1', 'From'); t.enter('J1.A'); expect(t.says('W1', 'From')).toBe('J1.A')
+    for (let i = 0; i < 2; i++) p.key('z', { ctrlKey: true, target: t.holder() })
+    expect(p.stored()).toEqual(before)
   })
   it('a colour that nobody knows is kept, and said so', () => {
     t.to('W1', 'Colour'); t.enter('mauve'); expect([wire('W1').color, toast()]).toEqual(['mauve', expect.stringContaining('mauve is no colour code that is known.')])

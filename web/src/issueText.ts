@@ -281,6 +281,7 @@ const REFUSED = {
   'already-joined': 'These two are joined already',
   'ambiguous': 'More than one thing fits',
   'bad-arguments': 'Something needed was not given, or not right',
+  'bad-rows': 'Something in the rows cannot be used',
   'bad-range': 'Lowest and highest are the wrong way round',
   'changed': 'The design changed in the meantime',
   'damaged': 'The released package is damaged',

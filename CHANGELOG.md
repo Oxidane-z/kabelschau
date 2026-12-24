@@ -57,6 +57,10 @@ What changed for someone who uses the editor or the Python package. The number a
   labels; the list of gestures is in Help.
 - **The length of a segment is typed on the canvas:** click it, or press F2 on the segment. Tab goes on to the next segment
   without one.
+- **The wires are typed in their table, as in a spreadsheet:** signal, colour, size, both ends, cable and extra length, by the
+  arrows, Enter, Tab and Delete, with a block copied and pasted, also from and to a spreadsheet. The last row makes a wire
+  from its two ends. A paste with one cell wrong is not taken, and each such cell is named. One command does the same for a
+  program (`wires.set-rows`). A wire is now selected by the first cell of its row.
 - **The Problems tab counts what is to be settled**, not how often it is met with: a new harness with four wires that have
   no gauge and no length says 2, not 10.
 - **Shorter menus.** Export has the package, the drawing, the formboard and a group with the single files. The paper is asked

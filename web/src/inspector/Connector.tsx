@@ -4,6 +4,7 @@ import { exitOf, pinConnector, pinCount } from '../model/geometry'
 import { sets } from '../needs'
 import { isoFor, partOf } from '../shelf'
 import { BoardMate } from './BoardMate'
+import { MadeFor } from './Coax'
 import { DeleteButton, SpliceButton } from './Buttons'
 import { FinishedCables } from './Buying'
 import { type Shown, num } from './common'
@@ -34,6 +35,7 @@ export function ConnectorPanel({ doc, sel, report, run, setSel }: Shown) {
           {model.prebuilt ? <><br /><span className="note">Bought as a finished cable assembly: its wiring is fixed: choose which of the maker's wirings it has under “Wire to another connector”.</span></> : null}
         </p>
       )}
+      <MadeFor model={model} />
       {!!model?.note && <details className="more"><summary>Model notes</summary><p className="muted">{String(model.note)}</p></details>}
       <BoardMate doc={doc} id={k.id} />
       {!k.style && (
@@ -52,7 +54,7 @@ export function ConnectorPanel({ doc, sel, report, run, setSel }: Shown) {
       <Mates doc={doc} id={k.id} report={report} run={run} />
       <FinishedCables doc={doc} id={k.id} report={report} run={run} />
       <details className="more"><summary>Wires ({wires.length}): gauge, delete</summary>
-        <Wires wires={wires} title="Wires" run={run} setSel={setSel} /></details>
+        <Wires doc={doc} wires={wires} title="Wires" run={run} setSel={setSel} /></details>
     </aside>
   )
 }

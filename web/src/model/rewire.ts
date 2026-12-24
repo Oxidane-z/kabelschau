@@ -1,7 +1,8 @@
 import { nextId } from '../ids'
 import { addSplice, addWire, withLabels } from './edit'
 import { cavityNames, cavityNumber, pinConnector, pinCount, pinKey, pinName, shieldEnds } from './geometry'
-import { bundleOf, partedBy, pruneTwists, settleTwists, twist, twistOf, twistable, twistsOf, untwist } from './twist'
+import { twistable } from './coax'
+import { bundleOf, partedBy, pruneTwists, settleTwists, twist, twistOf, twistsOf, untwist } from './twist'
 import { type Doc, type Wire, formatOf } from './types'
 
 /** How two connectors are joined pin by pin: `to(i, n)` is the pin of the second for pin i of the first. */

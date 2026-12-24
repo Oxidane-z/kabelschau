@@ -3,6 +3,7 @@ import { flushSync } from 'react-dom'
 import type { WireFields } from '../commands/wire'
 import { useRows } from '../dock/rows'
 import { TypedInput } from '../Field'
+import { coaxOf } from '../model/coax'
 import { wireCss } from '../model/colors'
 import { pinKey, pinsOf, shieldEnds } from '../model/geometry'
 import type { Wire } from '../model/types'
@@ -27,15 +28,15 @@ export function PinGrid({ doc, id, run, setSel }: Common & { id: string }) {
     <div className="pingrid">
       {pins.map((pin, i) => {
         const key = `${id}.${pin}`, select = () => setSel({ kind: 'pin', id: key })
-        const ws = doc.wires.filter(w => on(w, key))
+        const ws = doc.wires.filter(w => on(w, key)), coloured = ws.some(w => !coaxOf(doc, w))       // a coax has no colour
         const peers = [...ws.map(w => (pinKey(doc, w.from) === key ? w.to : w.from)), ...shieldEnds(doc).get(key) ?? []].join(', ')
         const { onClick: _, onMouseDown: __, ...keys } = row(i, e => openBy(e, select))          // a click in the line is for what is in it
         return (
           <div key={key} className={`pinrow${peers ? '' : ' free'}`} role="group" aria-label={`Pin ${pin}, ${peers ? `to ${peers}` : 'not wired'}`} {...keys}
                onFocus={e => { if (e.target.tagName !== 'INPUT') keys.onFocus() }}>
             <button className="pinno" tabIndex={-1} onClick={select} title={`Select pin ${pin}`} aria-label={`Select pin ${pin}`}>{pin}</button>
-            <button className="dot" tabIndex={keys.tabIndex} disabled={!ws.length} style={{ background: ws.length ? wireCss(ws[0].color) : undefined }}
-                    title={ws.length ? 'Wire colour' : 'No wire on this pin yet'} aria-label={`Colour of pin ${pin}`} aria-expanded={picking === key}
+            <button className="dot" tabIndex={keys.tabIndex} disabled={!coloured} style={{ background: ws.length ? wireCss(ws[0].color) : undefined }}
+                    title={coloured ? 'Wire colour' : ws.length ? 'A coax has no colour' : 'No wire on this pin yet'} aria-label={`Colour of pin ${pin}`} aria-expanded={picking === key}
                     onClick={({ currentTarget: dot, detail }) => {
                       if (picking === key) return setPicking(null)
                       flushSync(() => setPicking(key))

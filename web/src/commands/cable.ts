@@ -1,10 +1,12 @@
 import { looseEnd } from '../loose'
+import { shielded } from '../model/coax'
 import { patchCable, patchWire } from '../model/edit'
 import { pinConnector } from '../model/geometry'
 import type { Doc } from '../model/types'
-import { dropShield, endsText, joinShield, setShieldEnd, shieldEndsOf, shieldWire } from '../shields'
-import { ACCEPT, flag, id, text, values } from './args'
-import { count, done, endOf, has, some } from './done'
+import { dropShield, endsText, joinShield, onShell, setShieldEnd, shieldEndsOf, shieldWire } from '../shields'
+import { ACCEPT, flag, id, number, oneOf, text, values } from './args'
+import { type CoaxGiven, coaxSet, coaxShield } from './coax'
+import { already, count, done, endOf, has, some } from './done'
 import { refuse } from './refuse'
 import type { Edit } from './types'
 
@@ -14,26 +16,35 @@ const CABLE = id('the cable, as C1')
 const noCable = (doc: Doc, cable: string) => has(doc, 'cable', cable) || doc.wires.some(w => w.cable === cable) ? null
   : refuse('not-found', `There is no cable ${cable}. Wires make it: give several the cable ${cable} with wires.set.`, cable)
 
-const set: Edit<{ id: string; type?: string | null; twisted?: boolean; pair?: boolean; maker?: string | null; part?: string | null }> = {
+const set: Edit<{ id: string; maker?: string | null; part?: string | null } & CoaxGiven> = {
   id: 'cable.set', title: 'Change a cable', kind: 'edit',
   args: {
-    type: 'object', required: ['id'], minProperties: 2, additionalProperties: false, description: 'Says what a cable is, and leaves the rest. null, or an empty text, takes a value away. Its shield has commands of its own.',
-    properties: { id: CABLE, type: text('what it is, as 2-core shielded'), twisted: flag('whether its cores are twisted'), pair: flag('whether its two cores are a differential pair'), maker: text('who makes it'), part: text('its part number, to order it by') },
+    type: 'object', required: ['id'], minProperties: 2, additionalProperties: false, description: 'Says what a cable is, and leaves the rest. null, or an empty text, takes a value away. Its shield has commands of its own, and its diameter, bend radius and mass are given with cable.figures.',
+    properties: { id: CABLE, kind: oneOf(['coax', null], 'coax for a coaxial cable: one centre conductor, in a shield that is part of the line. It has to have one wire, which then has no gauge or colour (wire.coax says more). null for any other cable'),
+      type: text('what it is, as 2-core shielded. For a coax, its type, as RG316: one that coax.types lists brings its impedance, diameter and least bend radius with it, in place of those of the type before. What was given otherwise stays, and a note says so'),
+      impedance_ohm: number('of a coax: its nominal impedance, in ohm', { exclusiveMinimum: 0 }),
+      twisted: flag('whether its cores are twisted'), pair: flag('whether its two cores are a differential pair'), maker: text('who makes it'), part: text('its part number, to order it by'), accept_loss: ACCEPT },
   },
   run: ({ doc }, { id: cable, ...given }) => {
     const none = noCable(doc, cable), n = doc.wires.filter(w => w.cable === cable && w.core !== 's').length
     if (none) return none
-    const said = Object.fromEntries(Object.entries(values(given)).map(([k, v]) => [k, typeof v === 'string' ? v.trim() : v]))
-    return done(doc, patchCable(doc, cable, said), { notes: [given.pair === true && n !== 2 && `${cable} is marked as a pair, and has ${count(n, 'wire')}.`] })
+    const { kind: _, accept_loss: __, ...rest } = given, r = coaxSet(doc, cable, given)
+    if (!r.ok) return r
+    const said = Object.fromEntries(Object.entries(values(rest)).map(([k, v]) => [k, typeof v === 'string' ? v.trim() : v]))
+    const next = Object.keys(said).length ? patchCable(r.doc, cable, said) : r.doc
+    if (next === doc) return already(`${cable} is like that already.`)
+    return done(doc, next, { notes: [...r.notes, given.pair === true && n !== 2 && `${cable} is marked as a pair, and has ${count(n, 'wire')}.`] })
   },
 }
 
 const shield: Edit<{ id: string; on: boolean; accept_loss?: boolean }> = {
   id: 'cable.shield', title: 'Say whether a cable is shielded', kind: 'edit',
-  args: { type: 'object', required: ['id', 'on'], additionalProperties: false, description: 'Says that a cable has a shield, or has none. What the shield does at each end goes with it.', properties: { id: CABLE, on: flag('whether it has one'), accept_loss: ACCEPT } },
+  args: { type: 'object', required: ['id', 'on'], additionalProperties: false, description: 'Says that a cable has a shield, or has none. What the shield does at each end goes with it. A coax always has one, which cannot be taken away.', properties: { id: CABLE, on: flag('whether it has one'), accept_loss: ACCEPT } },
   run: ({ doc }, a) => {
     const none = noCable(doc, a.id)
     if (none) return none
+    const coax = coaxShield(doc, a.id)
+    if (coax) return a.on ? already(`${a.id} is a coax, which always has a shield.`) : coax
     if (a.on) return done(doc, patchCable(doc, a.id, { shield: true }))
     const ends = shieldEndsOf(doc, a.id), core = shieldWire(doc, a.id)
     if (ends.some(e => e.how !== 'none') && !a.accept_loss)
@@ -46,7 +57,7 @@ const end: Edit<{ id: string; at: string; on?: string; insulated?: true; not_giv
   id: 'cable.shield-end', title: 'Say what a shield does at one end', kind: 'edit',
   args: {
     type: 'object', required: ['id', 'at'], minProperties: 3, additionalProperties: false,
-    description: 'Says what the shield of a cable does where the cable ends: on a pin or splice, insulated and left floating, or not given. A shield that is on a pin at both ends is a wire of the cable (core s): with the second end that wire is made, and value.wire is its id.',
+    description: 'Says what the shield of a cable does where the cable ends: on a pin or splice, insulated and left floating, or not given. A shield that is on a pin at both ends is a wire of the cable (core s): with the second end that wire is made, and value.wire is its id. At a connector for coaxial cable the shield of a coax is on the shell by itself, and nothing is said of that end.',
     properties: {
       id: CABLE, at: { type: 'string', description: 'the end of the cable: the connector or node its wires end at, as J1. An empty text for an end that a file gives no place' }, on: id('the pin or splice it is on, as J1.3 or SP1'),
       insulated: { enum: [true], description: 'true if it is cut back and insulated there' }, not_given: { enum: [true], description: 'true to take away what is said of this end' },
@@ -59,8 +70,9 @@ const end: Edit<{ id: string; at: string; on?: string; insulated?: true; not_giv
     const given = [a.on, a.insulated, a.not_given].filter(x => x !== undefined).length, spec = doc.cables?.find(c => c.id === a.id)
     const ends = shieldEndsOf(doc, a.id), here = ends.find(e => e.at === a.at), core = shieldWire(doc, a.id), said = ends.some(e => e.how !== 'none')
     if (given > 1) return refuse('bad-arguments', 'Give one of on, insulated and not_given.', 'on')
-    if (!spec?.shield && !said) return refuse('no-shield', `${a.id} is not marked as shielded. Say so first, with cable.shield.`, a.id)
+    if (!shielded(spec) && !said) return refuse('no-shield', `${a.id} is not marked as shielded. Say so first, with cable.shield.`, a.id)
     if (!here) return refuse('not-found', `${a.at ? `${a.id} does not end at ${a.at}` : `Every end of ${a.id} has a place`}. It ends at ${some(ends.map(e => e.at))}.`, a.at)
+    if (onShell(doc, a.id, a.at) && !a.not_given) return refuse('on-shell', `The shield of ${a.id} is on the shell of ${a.at} by itself, as that of every coax at such a connector: nothing is said of that end.`, a.at)
     if (core && !said) return refuse('is-wire', `The shield of ${a.id} is wire ${core.id}, from ${core.from} to ${core.to}: joined at both ends. Delete that wire to connect one end only.`, core.id)
     if (a.insulated && !a.at) return refuse('bad-arguments', 'An end with no place cannot be insulated. Say what it is on, or take it away with not_given.', 'at')
     if (a.insulated || a.not_given) {

@@ -1,5 +1,6 @@
 import { dropLoads, pruneLoads } from '../calc'
 import { nextId } from '../ids'
+import { rfEnds, toCoax } from './coax'
 import { pruneTwists, settleTwists } from './twist'
 import { ORDER, bodyOf, cavityNumber, cavityOf, center, exitOf, facing, fixedModel, foldHeadings, housings, matedPins, pinConnector, pinKey, segCurve, segPath, turns, undecided } from './geometry'
 import {
@@ -93,7 +94,9 @@ export function addLooseEnd(doc: Doc, at: string): [Doc, string] {
   return [{ ...doc, loose_ends: [...doc.loose_ends ?? [], { id, at }] }, id]
 }
 
-export function addWire(doc: Doc, from: string, to: string): [Doc, string] {
+/** Add a wire. One to a connector for coaxial cable is a coax from the start, in a cable of its own (coax.ts), unless it
+ *  is `plain`: one that goes into another cable, or is a shield. */
+export function addWire(doc: Doc, from: string, to: string, plain = false): [Doc, string] {
   const id = nextId(doc, 'W')
   // a new wire continues whatever net it joins: inherit signal/colour/gauge from a wire already there
   const here = [pinKey(doc, from), pinKey(doc, to)]
@@ -111,7 +114,8 @@ export function addWire(doc: Doc, from: string, to: string): [Doc, string] {
   if (signal) wire.signal = signal
   if (color) wire.color = color
   if (peer?.awg != null) wire.awg = peer.awg
-  return [{ ...doc, wires: [...doc.wires, wire] }, id]
+  const next = { ...doc, wires: [...doc.wires, wire] }
+  return [!plain && rfEnds(doc, wire).length ? toCoax(next, id) : next, id]
 }
 
 /** Turn a connector a quarter turn (clockwise unless `back`), about the middle of its body. */

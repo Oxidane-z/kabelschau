@@ -1,5 +1,4 @@
 import { nextId } from '../ids'
-import { coaxOf } from './coax'
 import { type Doc, type Twist, type Wire, formatOf } from './types'
 
 // Wires twisted together (src/kabelschau/twist.py): each names its group in `twist`, and `twists` has what else is known
@@ -40,8 +39,6 @@ export function bundleOf(doc: Doc, w: Wire): string {
   const name = String(w.cable ?? '')
   return !doc.cables?.some(c => c.id === name) && doc.topology.segments.some(s => s.id === name) ? '' : name
 }
-/** Whether a wire can be twisted with another at all: not a shield, nor what is inside a coax. */
-export const twistable = (doc: Doc, w: Wire): boolean => String(w.core) !== 's' && !coaxOf(doc, w)
 const together = (doc: Doc, wires: Wire[]) => new Set(wires.map(w => bundleOf(doc, w))).size < 2
 
 const loose = (w: Wire): Wire => { const { twist: _, ...rest } = w; return rest as Wire }

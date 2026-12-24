@@ -1,4 +1,5 @@
 import { addStyle, inOrder, markPins, patchStyle, removeStyle, setStyle, terminalsOf } from '../model/edit'
+import { RF } from '../model/coax'
 import { ORDER } from '../model/geometry'
 import type { Doc, Exit, Pos, Style, Terminal } from '../model/types'
 import { asPins, namesOf, pinNameProblems, setPinNames, strayPins, styleCount } from '../pins'
@@ -13,6 +14,7 @@ import type { Edit, Refusal, Schema } from './types'
 
 const MODEL = id('the model, by its id in the design, as cs1'), MOST_PINS = 200, MOST_PIXELS = 640
 interface Given { model?: string; pins?: number; maker?: string | null; part?: string | null; prebuilt?: boolean; exit?: Exit | null; terminals?: Terminal[] | null
+  category?: string | null; cables?: string[] | null; impedance_ohm?: number | null
   picture?: { data: string; width: number; height: number } | null; pin_marks?: Record<string, { x: number; y: number } | null> | null }
 const AWG = { anyOf: [{ type: 'number' }, { type: 'array', items: { type: 'number' }, minItems: 2 }], description: 'the wire it is for: one AWG size, or two for a range, as [22, 26]' } satisfies Schema
 const OD = 'the diameters over the insulation it takes, in mm, as [0.8, 1.4]; [0, 1.4] where only the largest is known', STRIP = 'how much of the wire is bared for it, in mm'
@@ -22,6 +24,9 @@ const FIELDS: { [K in keyof Given]-?: Schema } = {
   maker: text('who makes it'), part: text('its part number, to order it by'),
   prebuilt: flag('true if it comes only on a finished cable, which is bought and not made here'),
   exit: oneOf([...ORDER, null], 'the side of the picture its cable leaves by; null for not known'),
+  category: text(`the kind of connector, by which the library sorts it. ${RF} says that it is one for coaxial cable, whose shell is the outer conductor: a wire drawn to it is a coax`),
+  cables: { type: ['array', 'null'], items: { type: 'string' }, description: 'for a connector for coaxial cable: the types of cable it is made for, as ["RG174", "RG316"]' },
+  impedance_ohm: number('for a connector for coaxial cable: its nominal impedance, in ohm', { exclusiveMinimum: 0 }),
   terminals: { type: ['array', 'null'], description: 'the crimp terminals it takes, in place of those listed now; null for none. The one for a wire is chosen by the size and the diameter of the wire', items: {
     type: 'object', required: ['part'], additionalProperties: false, properties: {
       part: id('its part number'), maker: { type: 'string', description: BY }, seal: { type: 'string', description: SEAL }, awg: AWG, od_mm: { type: 'array', ...DIAMETERS }, strip_mm: { type: 'number', minimum: 0, description: STRIP },
@@ -43,6 +48,8 @@ function apply(doc: Doc, style: string, given: Given): { ok: true; doc: Doc; not
   if (picture && !/^data:image\/(png|jpeg);base64,/.test(picture.data)) return wrong('picture.data', 'has to be a PNG or JPEG as a data URL, data:image/png;base64,…')
   if (picture && Math.max(picture.width, picture.height) > MOST_PIXELS) return wrong('picture', `may be ${MOST_PIXELS} pixels wide and high: scale it down first`)
   const said = values(rest)
+  if (given.cables) said.cables = given.cables.map(c => c.trim()).filter(Boolean)
+  if (Array.isArray(said.cables) && !said.cables.length) said.cables = undefined
   if ('prebuilt' in said) said.prebuilt = said.prebuilt || undefined
   let next = setStyle(doc, style, { ...said, ...(pins !== undefined && { pincount: pins }), ...(terminals !== undefined && { terminals: terminals?.map(inOrder) }),
     ...(picture !== undefined && { image: picture?.data, image_size: picture ? [picture.width, picture.height] : undefined }) })

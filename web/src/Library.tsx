@@ -5,6 +5,7 @@ import { download } from './store'
 import { TypedInput } from './Field'
 import { Icon } from './Icons'
 import { num } from './inspector/common'
+import { RF, cablesOf, isRf } from './model/coax'
 import { terminalsOf } from './model/edit'
 import { PinNames } from './PinNames'
 import { namesOf, styleCount } from './pins'
@@ -266,6 +267,14 @@ export function Library({ doc, run, onClose, say, mine, setMine }: {
                   <TypedInput value={String(style.maker ?? '')} placeholder="e.g. Molex" onCommit={maker => patch({ maker })} /></label>
                 <label className="field"><span>Part number</span>
                   <TypedInput value={String(style.part ?? '')} placeholder="what to order" onCommit={part => patch({ part })} /></label>
+                {(isRf(style) || !style.category) && <label className="check inline" title="Its shell is the outer conductor of a coaxial cable. A wire drawn to it is a coax">
+                  <input type="checkbox" checked={isRf(style)} onChange={e => patch({ category: e.target.checked ? RF : null })} /> For coaxial cable</label>}
+                {isRf(style) && <>
+                  <label className="field"><span>Cable types</span>
+                    <TypedInput value={cablesOf(style).join(', ')} placeholder="e.g. RG174, RG316" onCommit={v => patch({ cables: v.split(',') })} /></label>
+                  <label className="field"><span>Impedance (Ω)</span>
+                    <TypedInput type="number" min={0} value={String(style.impedance_ohm ?? '')} placeholder="not given" onCommit={v => patch({ impedance_ohm: num(v) ?? null })} /></label>
+                </>}
                 <label className="check inline" title="The harness cannot be made or changed by hand: it is bought as a finished cable assembly">
                   <input type="checkbox" checked={!!style.prebuilt} onChange={e => patch({ prebuilt: e.target.checked })} /> Pre-built cable only</label>
                 <label className="field" title="The side of the picture the cable comes out of"><span>Cable leaves</span>

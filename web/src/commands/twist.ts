@@ -1,4 +1,5 @@
-import { type Twisted, bundleOf, joins, partedBy, patchTwist, twist, twistable, twistsOf, untwist } from '../model/twist'
+import { twistable } from '../model/coax'
+import { type Twisted, bundleOf, joins, partedBy, patchTwist, twist, twistsOf, untwist } from '../model/twist'
 import type { Doc, Wire } from '../model/types'
 import { flag, id, ids, number } from './args'
 import { already, count, done, missing, some } from './done'

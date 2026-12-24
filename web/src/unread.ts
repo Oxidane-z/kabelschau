@@ -15,8 +15,8 @@ export const UNREAD = '$unread'
 const DEFS = FIELDS.defs as Record<string, Kind>
 const DESIGN = FIELDS.design as unknown as Record<string, Kind>
 const SCALARS = ['text', 'number', 'flag', 'any']
-/** The lists that may also be given as the one value in them. */
-const LONE = ['via', 'notes', 'volts', 'wires']
+/** The lists that may also be given as the one value in them: `cables` is what a connector model is made for, `RG178/RG196`. */
+const LONE = ['via', 'notes', 'volts', 'wires', 'cables']
 /** And the single values that may be given as a span: `awg: [28, 32]`. */
 const SPAN = ['awg', 'mm2']
 /** And the mappings that may be only `true`: a pull-up to nobody knows what. */

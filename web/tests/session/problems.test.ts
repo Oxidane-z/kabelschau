@@ -26,8 +26,8 @@ const all = normalize({
   topology: { nodes: [{ id: 'N1', pos: [300, 0] }], segments: [{ id: 'S1', between: ['J1', 'N1'], length_mm: 100 }, { id: 'S2', between: ['N1', 'J2'], length_mm: 100 }, { id: 'S3', between: ['J3', 'J4'], length_mm: 100 }, { id: 'S4', between: ['J3', 'J5'], length_mm: 100 }] },
   splices: [{ id: 'SP1', at: 'N1' }], loose_ends: [{ id: 'LE1', at: 'N1', finish: 'stripped' }],
   wires: [{ id: 'W1', from: 'J1.1', to: 'J2.1', awg: 26, color: 'RD' }, { id: 'W2', from: 'J1.2', to: 'J2.2', mm2: 0.14, cable: 'C1', color: 'BK' }, { id: 'W3', from: 'J1.3', to: 'LE1', awg: 26 },
-    { id: 'W4', from: 'J1.4', to: 'SP1', awg: 26, twist: 'T1' }, { id: 'W5', from: 'J2.4', to: 'SP1', awg: 26, twist: 'T1' }, { id: 'W6', from: 'J3.1', to: 'J4.1', awg: 26 }, { id: 'W7', from: 'J3.2', to: 'J5.1', awg: 26 }],
-  cables: [{ id: 'C1', shield: true }], finished_cables: [{ id: 'FC1', ends: ['J3', 'J4'] }], labels: [{ id: 'L1', text: 'a', where: 'S1' }], mates: [{ from: 'J3', to: 'J1', pins: {} }],
+    { id: 'W4', from: 'J1.4', to: 'SP1', awg: 26, twist: 'T1' }, { id: 'W5', from: 'J2.4', to: 'SP1', awg: 26, twist: 'T1' }, { id: 'W6', from: 'J3.1', to: 'J4.1', awg: 26 }, { id: 'W7', from: 'J3.2', to: 'J5.1', awg: 26 }, { id: 'W8', from: 'J4.2', to: 'J5.2', cable: 'C2' }],
+  cables: [{ id: 'C1', shield: true }, { id: 'C2', kind: 'coax' }], finished_cables: [{ id: 'FC1', ends: ['J3', 'J4'] }], labels: [{ id: 'L1', text: 'a', where: 'S1' }], mates: [{ from: 'J3', to: 'J1', pins: {} }],
 } as unknown as Partial<Doc>)
 /** Its terminals take only some insulation, and that of the wires is not given. */
 const bare = normalize({ ...one, name: 'Bare', styles: [{ id: 'cs1', model: 'Housing', pincount: 4, terminals: [{ part: 'T', awg: [26, 24], od_mm: [0.5, 0.9] }] }],
@@ -203,12 +203,18 @@ describe('every field a problem can lead to', () => {
   const ID: Record<string, string> = { wire: 'W1', segment: 'S1', connector: 'J1', cable: 'C1', twist: 'T1', finished_cable: 'FC1', mate: 'J3-J1', splice: 'SP1', loose_end: 'LE1', label: 'L1' }
   const fields = Object.entries(FIELDS).flatMap(([kind, all]) => Object.entries(all).map(([field, said]) => [kind, field, typeof said === 'string'] as const))
   beforeAll(() => harness(2), 30_000)
-  const reveal = (kind: string, field: string, id = ID[kind]) => kabelschau().execute('view.reveal', { target: { kind, id }, field })
+  /** What only a coax has is given with one. */
+  const of = (kind: string, field: string) => (`${kind} ${field}` === 'cable impedance_ohm' ? 'C2' : ID[kind])
+  const reveal = (kind: string, field: string, id = of(kind, field)) => kabelschau().execute('view.reveal', { target: { kind, id }, field })
 
   it.each(fields.filter(f => f[2] && f[1] !== 'mm2'))('%s %s is in the inspector, and the cursor goes there', async (kind, field) => {
     expect(ID[kind], 'the design of this test has one').toBeTruthy()
     expect(await reveal(kind, field)).toMatchObject({ ok: true })
-    expect(cursor()).toBe(sets(kind, ID[kind], field))
+    expect(cursor()).toBe(sets(kind, of(kind, field), field))
+  })
+  it.each(['type', 'part', 'od_mm', 'min_bend_mm', 'ohm_per_m', 'g_per_m', 'shield_ends'])('and with a coax, cable %s', async field => {
+    expect(await reveal('cable', field, 'C2')).toMatchObject({ ok: true })
+    expect(cursor()).toBe(`cable C2 ${field}`)
   })
   it('a wire that says its size in mm² has the cursor there', async () => {
     expect(await reveal('wire', 'awg', 'W2')).toMatchObject({ ok: true })

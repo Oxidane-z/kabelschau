@@ -4,8 +4,9 @@ import { asFile, normalize } from '../model/normalize'
 import { coaxOf, isRf } from '../model/coax'
 import { wireCss } from '../model/colors'
 import type { Doc, Style } from '../model/types'
+import { withKnown } from '../model/wireTypes'
 import { pinColour } from '../made'
-import { type Look, type Proposal, type WireLook, type Wires, fromProposal, gaugesFor, harnessEnds, insulationFor, looksOf, pairsOf, stillMissing } from '../requests'
+import { type Look, type Proposal, type WireLook, type Wires, fromProposal, gaugesFor, harnessEnds, insulationFor, looksOf, odMissing, odOf, pairsOf, stillMissing } from '../requests'
 import { BUILTIN, fromBuiltin } from '../shelf'
 import { type EngineIssue, noEngine, refused } from './bridge'
 import { args } from './check'
@@ -35,8 +36,9 @@ const REF: Schema = { type: 'string', description: 'the reference of the connect
 const HOUSING: Schema = { type: 'string', description: 'the id of the connector model that plugs into it, as board.list offers them, or any other model of the library with that many pins. If not given, the best match is taken; "" for none yet' }
 const LENGTH: Schema = { type: 'number', exclusiveMinimum: 0, description: 'the length of the run in mm. No board says it: if it is not given the harness has none, and cannot be made until it has' }
 const AWG: Schema = { type: 'integer', minimum: 0, description: 'the AWG size of every wire that has none of its own' }
+const TYPE: Schema = { type: 'string', minLength: 1, description: 'what kind of wire every one is, as UL1061. With its size it brings the diameter over the insulation and the other figures that are known of it: as wires of the open design have them, or from the data sheet of a type that wire.types lists' }
 /** Whether it is a diameter at all, the engine says too: in words for the person at the dialog. */
-const OD: Schema = { type: 'number', description: 'the diameter over the insulation of every wire, in mm, above 0, measured or from its data sheet. A terminal takes only some: board.propose answers which in "insulation_mm", and the engine refuses another. If it is not given, whether the terminals take the wires stays open' }
+const OD: Schema = { type: 'number', description: 'the diameter over the insulation of every wire, in mm, above 0, measured or from its data sheet. Where a type is given it is that of the size in awg, and need not be given if it is known. A terminal takes only some: board.propose answers which in "insulation_mm", and the engine refuses another. If it is not given, whether the terminals take the wires stays open' }
 const COLOURS: Schema = { type: 'boolean', description: 'true to give each wire a colour that has none of its own: the usual one of the connector\'s pins, black for a ground, red for a supply, and the others in turn' }
 const RULES: Schema = { type: 'boolean', description: 'false to propose wires only between nets of one name, and not between nets of different names that belong together by a rule, as TX to RX. Only counts where wires are not given; true if not given' }
 const TWIST: Schema = { type: 'boolean', description: 'false to leave wires side by side that a board declares as the two halves of a differential pair ("pair" and "polarity" of its pins). Otherwise such two are twisted together and marked as a pair. True if not given' }
@@ -93,19 +95,19 @@ function endOf(ctx: Context, plan: Plan, e: End, where: string): { board: number
 }
 
 /** The wires as the engine takes them, and what they are: or why they cannot be made. */
-function wiresOf(wired: Wires, given: Wanted[] | undefined, awg: number | undefined, od_mm: number | undefined, colour: boolean, pins: { pin: string; net: string; color?: string }[], models: (Style | undefined)[]):
+function wiresOf(doc: Doc, wired: Wires, given: Wanted[] | undefined, { type = '', awg, od_mm }: Pick<Make, 'type' | 'awg' | 'od_mm'>, colour: boolean, pins: { pin: string; net: string; color?: string }[], models: (Style | undefined)[]):
   { pairs: ReturnType<typeof pairsOf>; looks: WireLook[]; /** the terminals ask for a diameter that is not given */ insulation: boolean; /** what else is open */ open: string[]; notes: string[] } | Refusal {
   if (models.every(isRf)) {
-    const said = awg !== undefined || od_mm !== undefined || colour || given?.some(w => w.awg !== undefined || w.color)
+    const said = type || awg !== undefined || od_mm !== undefined || colour || given?.some(w => w.awg !== undefined || w.color)
     return { pairs: pins.flatMap(p => (wired[p.pin]?.to ? [[p.pin, wired[p.pin].to]] : [])), looks: [], insulation: false, open: coaxWords(models).missing,
-      notes: said ? ['The gauge, insulation and colour given are left out: a wire between two connectors for coaxial cable is a coax, which has none of its own.'] : [] }
+      notes: said ? ['The type, gauge, insulation and colour given are left out: a wire between two connectors for coaxial cable is a coax, which has none of its own.'] : [] }
   }
   const own: Look['own'] = Object.fromEntries((given ?? []).map(w => [w.from, { ...(w.awg !== undefined && { gauge: String(w.awg) }), ...(w.color && { color: w.color }) }]))
   const pairs = pins.flatMap(p => (wired[p.pin]?.to ? [[p.pin, wired[p.pin].to]] : []))
-  const od = od_mm === undefined ? '' : String(od_mm), looks = looksOf({ gauge: awg === undefined ? '' : String(awg), od, colour, own }, pins, pairs.map(([pin]) => pin)), { sizes, limits } = gaugesFor(models)
+  const look: Look = { type, gauge: awg === undefined ? '' : String(awg), od: od_mm === undefined ? '' : String(od_mm), colour, own }, looks = looksOf(look, pins, pairs.map(([pin]) => pin)), { sizes, limits } = gaugesFor(models)
   const unfit = [...new Set(Object.values(looks).map(l => l.gauge))].filter(g => g && !sizes.includes(Number(g)))
   if (unfit.length) return refuse('unfit-gauge', `No terminal listed for the housings takes AWG ${unfit.join(', ')}. They take AWG ${sizes.join(', ') || 'none in common'}.`, 'awg', { sizes, limits })
-  return { pairs: pairsOf(pairs, looks, od), looks: Object.values(looks), insulation: !od && insulationFor(models, Object.values(looks)).asked, open: [], notes: [] }
+  return { pairs: pairsOf(pairs, looks, gauge => odOf(doc, look, gauge), type), looks: Object.values(looks), insulation: odMissing(doc, look, models, Object.values(looks)), open: [], notes: [] }
 }
 /** The declared pairs among the wires sent, by their places. */
 const twins = (on: boolean | undefined, pairs: ReturnType<typeof pairsOf>, a: (Half & { pin: string })[], b: (Half & { pin: string })[]) =>
@@ -171,16 +173,16 @@ const propose: Command<{ boards: Given[]; a: Side; b: Side; rules?: boolean }, o
   },
 }
 
-interface Make { boards: Given[]; ends: End[]; wires?: Wanted[]; rules?: boolean; awg?: number; od_mm?: number; colours?: boolean; length_mm?: number; name?: string; one_board?: boolean; twist_pairs?: boolean }
+interface Make { boards: Given[]; ends: End[]; wires?: Wanted[]; rules?: boolean; type?: string; awg?: number; od_mm?: number; colours?: boolean; length_mm?: number; name?: string; one_board?: boolean; twist_pairs?: boolean }
 interface Special { coax?: string[]; twisted?: string[][] }
 const make: Command<Make, Opened & { wires: number; missing: string[] } & Special> = {
   id: 'board.harness', title: 'New harness between boards…', kind: 'file',
   args: args<Make>('Makes a harness between two board connectors and opens it: in place of the open harness if that is empty, otherwise beside it. Its connectors know which board pin each meets, so that the checks see what a wire joins. '
     + 'What is not given stays open, and the answer lists it in "missing": the length, and the gauge, insulation and colour of the wires.' + COAX, {
     boards: BOARDS, ends: { type: 'array', minItems: 2, description: 'the two connectors it joins, two of them', items: object('one end', { board: BOARD, ref: REF, housing: HOUSING }, ['board', 'ref']) },
-    wires: wires('ends[0]', 'ends[1]'), rules: RULES, twist_pairs: TWIST, awg: AWG, od_mm: OD, colours: COLOURS, length_mm: LENGTH, name: { type: 'string', minLength: 1, description: 'its name; made of the boards and connectors if not given' },
+    wires: wires('ends[0]', 'ends[1]'), rules: RULES, twist_pairs: TWIST, type: TYPE, awg: AWG, od_mm: OD, colours: COLOURS, length_mm: LENGTH, name: { type: 'string', minLength: 1, description: 'its name; made of the boards and connectors if not given' },
     one_board: { type: 'boolean', description: 'true where both ends are on one physical board. Two ends on one board file are otherwise on two boards of that design' } }, ['boards', 'ends']),
-  run: async (ctx, { boards, ends, wires, rules, twist_pairs, awg, od_mm, colours, length_mm, name, one_board }) => {
+  run: async (ctx, { boards, ends, wires, rules, twist_pairs, type, awg, od_mm, colours, length_mm, name, one_board }) => {
     if (ends.length !== 2) return refuse('bad-arguments', 'A harness from boards joins two connectors: give two ends. Add a third with board.add.', 'ends')
     const plan = await planOf(ctx, boards, 'A harness between boards')
     if (isRefusal(plan)) return plan
@@ -192,7 +194,7 @@ const make: Command<Make, Opened & { wires: number; missing: string[] } & Specia
     if (isRefusal(chosen)) return chosen
     if (!Object.keys(chosen).length) return unnamed()
     const models = [a.style, b.style], numbered = [...a.part.pins, ...b.part.pins].every(p => /^\d+$/.test(p.pin)), pinout = numbered && models.some(m => m?.colors)
-    const made = wiresOf(chosen, wires, awg, od_mm, !!colours, a.part.pins.map(p => {
+    const made = wiresOf(ctx.doc, chosen, wires, { type, awg, od_mm }, !!colours, a.part.pins.map(p => {
       const to = chosen[p.pin]?.to, q = b.part.pins.find(x => x.pin === to)
       return { pin: p.pin, net: baseName([p, q].find(x => x?.state === 'net')?.net), ...(pinout && { color: pinColour(a.style, p.pin) ?? pinColour(b.style, to) }) }
     }), models)
@@ -204,12 +206,12 @@ const make: Command<Make, Opened & { wires: number; missing: string[] } & Specia
     if (!r.document) return refused(r.issues, 'The harness could not be made.')
     const bought = !!a.style?.prebuilt && a.style === b.style                       // a finished cable has its gauge and colours already
     const missing = stillMissing(!!length_mm, bought ? [] : made.looks, [a, b].flatMap((e, i) => (e.housing ? [] : [`${sent.devices[i]} ${e.part.ref}`])), made.insulation).concat(made.open)
-    const base = normalize(r.document), ids = base.wires.map(w => w.id), doc = settled(base, ids, twins(twist_pairs, made.pairs, a.part.pins, b.part.pins))
+    const base = normalize(r.document), ids = base.wires.map(w => w.id), doc = settled(withKnown(base, ids, ctx.doc), ids, twins(twist_pairs, made.pairs, a.part.pins, b.part.pins))
     return put(ctx, doc, { wires: made.pairs.length, missing, ...special(doc, ids) }, [...r.issues.map(i => i.message), ...made.notes])
   },
 }
 
-interface Add { boards: Given[]; end: End & { device?: string; name?: string }; to?: string; at?: string; wires?: Wanted[]; rules?: boolean; awg?: number; od_mm?: number; colours?: boolean; length_mm?: number; twist_pairs?: boolean }
+interface Add { boards: Given[]; end: End & { device?: string; name?: string }; to?: string; at?: string; wires?: Wanted[]; rules?: boolean; type?: string; awg?: number; od_mm?: number; colours?: boolean; length_mm?: number; twist_pairs?: boolean }
 const add: Command<Add, { connector: string; device: string; run: string; wires: string[]; missing: string[] } & Special> = {
   id: 'board.add', title: 'Add a board…', kind: 'engine',
   args: args<Add>('Adds one more board connector to the open harness, on a run of its own, and wires it to a connector the harness has: a third board, another board of a design it has already, or another connector of a board it has. As board.harness, it leaves open what is not given.' + COAX, {
@@ -218,8 +220,8 @@ const add: Command<Add, { connector: string; device: string; run: string; wires:
       name: { type: 'string', description: 'what a new board is called' } }, ['board', 'ref']),
     to: { type: 'string', description: 'the harness connector it is wired to, as X1. If not given, the one whose nets fit best' },
     at: { type: 'string', description: 'the connector, splice or branch point its run starts from; the connector in "to" if not given' },
-    wires: wires('the harness connector', 'the board connector'), rules: RULES, twist_pairs: TWIST, awg: AWG, od_mm: OD, colours: COLOURS, length_mm: LENGTH }, ['boards', 'end']),
-  run: async (ctx, { boards, end, to, at, wires, rules, twist_pairs, awg, od_mm, colours, length_mm }) => {
+    wires: wires('the harness connector', 'the board connector'), rules: RULES, twist_pairs: TWIST, type: TYPE, awg: AWG, od_mm: OD, colours: COLOURS, length_mm: LENGTH }, ['boards', 'end']),
+  run: async (ctx, { boards, end, to, at, wires, rules, twist_pairs, type, awg, od_mm, colours, length_mm }) => {
     const { doc } = ctx, plan = await planOf(ctx, boards, 'Adding a board')
     if (isRefusal(plan)) return plan
     const engine = ctx.engine!, e = endOf(ctx, plan, end, 'end')
@@ -235,7 +237,7 @@ const add: Command<Add, { connector: string; device: string; run: string; wires:
     const finished = doc.finished_cables?.some(f => f.ends.includes(partner))                // its terminals come with the cable
     const models = [finished ? undefined : doc.styles.find(s => s.id === c.style), e.style]
     const already = (on: string[]) => doc.wires.find(w => on.includes(w.id) && w.color && wireCss(w.color) !== wireCss())?.color
-    const made = wiresOf(chosen, wires, awg, od_mm, !!colours, pins.map(p => ({ pin: p.pin, net: p.name, color: already(p.wires) ?? pinColour(models[0], p.pin) ?? pinColour(models[1], chosen[p.pin]?.to) })), models)
+    const made = wiresOf(doc, chosen, wires, { type, awg, od_mm }, !!colours, pins.map(p => ({ pin: p.pin, net: p.name, color: already(p.wires) ?? pinColour(models[0], p.pin) ?? pinColour(models[1], chosen[p.pin]?.to) })), models)
     if (isRefusal(made)) return made
     const styles = e.housing ? [await full(ctx, e.housing)].filter(Boolean) : []
     const known = doc.devices?.some(d => d.id === end.device)
@@ -245,7 +247,7 @@ const add: Command<Add, { connector: string; device: string; run: string; wires:
       spec: { boards: [board], end: { board: 0, ref: e.part.ref, ...(e.housing && { housing: e.housing }), device, ...(!known && end.name && { name: end.name }) },
         to: partner, at: at ?? partner, length_mm, pairs: made.pairs, last: doc.last } })
     if (!r.document || !r.added) return refused(r.issues, 'The board could not be added.')
-    const ids = r.added.wires, next = settled(placeAdded(r.document, r.added.connector, at ?? partner, doc), ids, twins(twist_pairs, made.pairs, pins, e.part.pins)), notes = [...r.issues.map(i => i.message), ...made.notes]
+    const ids = r.added.wires, next = settled(withKnown(placeAdded(r.document, r.added.connector, at ?? partner, doc), ids), ids, twins(twist_pairs, made.pairs, pins, e.part.pins)), notes = [...r.issues.map(i => i.message), ...made.notes]
     return { ok: true, doc: next, select: { kind: 'connector', id: r.added.connector }, ...(notes.length && { notes }),
       value: { connector: r.added.connector, device: r.added.device, run: r.added.segment, wires: ids, missing: stillMissing(!!length_mm, made.looks, e.housing ? [] : [e.part.ref], made.insulation).concat(made.open), ...special(next, ids) } }
   },

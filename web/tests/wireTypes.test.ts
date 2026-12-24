@@ -14,14 +14,14 @@ describe('what a person writes for a wire', () => {
     ['UL1061', { type: 'UL1061' }], ['1061', { type: 'UL1061' }],
     ['M22759/32 26', { type: 'AS22759/32', awg: 26 }], ['22759/32 26', { type: 'AS22759/32', awg: 26 }],
     ['FLRY-B 0.35', { type: 'FLRY-B', mm2: 0.35 }], ['flry-b 1', { type: 'FLRY-B', mm2: 1 }], ['FLRY-B 0,5 mm²', { type: 'FLRY-B', mm2: 0.5 }],
-    ['28 0.9 mm', { awg: 28, od_mm: 0.9 }], ['AWG 28 ⌀0.9 mm', { awg: 28, od_mm: 0.9 }], ['28, ø 0,9', { awg: 28, od_mm: 0.9 }], ['⌀0.9 mm', { od_mm: 0.9 }],
+    ['28 0.9 mm', { awg: 28, od_mm: 0.9 }], ['AWG 28 ⌀0.9 mm', { awg: 28, od_mm: 0.9 }], ['28, ø 0,9', { awg: 28, od_mm: 0.9 }], ['⌀0.9 mm', { od_mm: 0.9 }], ['OD 0,9 mm', { od_mm: 0.9 }], ['28 od 0.9', { awg: 28, od_mm: 0.9 }], ['UL1061 28 dia. 0.9mm', { type: 'UL1061', awg: 28, od_mm: 0.9 }],
     ['UL1061 28 1.0 mm', { type: 'UL1061', awg: 28, od_mm: 1 }],
     ['LiYv 0.25 mm² 1.3 mm', { type: 'LiYv', mm2: 0.25, od_mm: 1.3 }], ['H05V-K 0.75 mm²', { type: 'H05V-K', mm2: 0.75 }], ['Tefzel blue 26', { type: 'Tefzel blue', awg: 26 }],
     ['', {}],
   ])('%s', (text, is) => expect(said(text)).toEqual(is))
 
   it.each([
-    ['0.5', /0\.5 mm² or ⌀0\.5 mm/], ['0,5', /mm² or ⌀/], ['0.5 mm', /0\.5 mm² or ⌀0\.5 mm/], ['LiYv 0.25', /mm² or ⌀/], ['120', /no size of a wire, and no type/], ['1234 28', /1234 is no type/],
+    ['0.5', /0\.5 mm² or OD 0\.5 mm/], ['0,5', /mm² or OD/], ['0.5 mm', /0\.5 mm² or OD 0\.5 mm/], ['LiYv 0.25', /mm² or OD/], ['120', /no size of a wire, and no type/], ['1234 28', /1234 is no type/],
     ['AWG 28 0.5 mm²', /two sizes/], ['AWG 60', /from 0 to 50/], ['RG316', /coaxial cable/], ['0 mm²', /no size/],
   ])('is not guessed: %s', (text, why) => expect(said(text)).toMatch(why))
 

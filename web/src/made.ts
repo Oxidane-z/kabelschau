@@ -8,7 +8,7 @@ import { wireCss } from './model/colors'
 import { pinName } from './model/geometry'
 import { twist } from './model/twist'
 import type { Doc, LineMade, ListedRow, Style } from './model/types'
-import { looksOf } from './requests'
+import { NO_LOOK, looksOf } from './requests'
 
 /** The colour a connector model gives a pin, where its pinout is fixed (Qwiic, Grove). */
 export const pinColour = (s: Style | undefined, pin: string | undefined) => (pin && /^\d+$/.test(pin) ? s?.colors?.[Number(pin) - 1] : undefined)
@@ -31,7 +31,7 @@ function coloured(doc: Doc, row: ListedRow, made: LineMade): Doc {
   const [a, b] = made.ends.map(e => ({ pins: harnessPins(doc, e.connector), style: doc.styles.find(s => s.id === e.style) }))
   const to = Object.fromEntries(wiresOf(doc, made).map(w => [pinName(w.from), { id: w.id, pin: pinName(w.to) }]))
   const has = (on: string[]) => doc.wires.find(w => on.includes(w.id) && w.color && wireCss(w.color) !== wireCss())?.color
-  const looks = looksOf({ gauge: '', od: '', colour: true, own: {} }, a.pins.map(p => {
+  const looks = looksOf({ ...NO_LOOK, colour: true }, a.pins.map(p => {
     const far = b.pins.find(q => q.pin === to[p.pin]?.pin)
     return { pin: p.pin, net: baseName(p.name || far?.name), color: has(p.wires) ?? has(far?.wires ?? []) ?? pinColour(a.style, p.pin) ?? pinColour(b.style, far?.pin) }
   }), Object.keys(to))

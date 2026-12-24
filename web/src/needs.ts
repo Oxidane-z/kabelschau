@@ -9,7 +9,7 @@ import type { Doc, Sel } from './model/types'
 export interface Need { kind: string; id: string; field: string }
 
 /** What the one field `Wire` gives, marked as `awg`. */
-const WIRE_IS = ['type', 'awg', 'mm2', 'od_mm']
+export const WIRE_IS: readonly string[] = ['type', 'awg', 'mm2', 'od_mm']
 /** The mark of the field that sets this: `wire W1 awg`. */
 export const sets = (kind: string, id: string, field: string) => `${kind} ${id} ${field}`
 

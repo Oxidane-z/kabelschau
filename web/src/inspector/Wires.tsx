@@ -1,17 +1,19 @@
 import { type KeyboardEvent, type MouseEvent, useState } from 'react'
 import { flushSync } from 'react-dom'
-import { sizeOf } from '../calc'
 import { useRows } from '../dock/rows'
 import { Field } from '../Field'
 import { COLOR_NAMES, WIRE_COLORS, wireCss } from '../model/colors'
 import { coaxOf } from '../model/coax'
-import type { Wire } from '../model/types'
+import { pinConnector } from '../model/geometry'
+import type { Doc, Wire } from '../model/types'
+import { saidOf, wireText } from '../model/wireTypes'
 import { sets } from '../needs'
 import type { Run } from '../session/run'
 import { give } from '../session/focus'
 import { adds } from '../session/selection'
 import { remove } from '../session/several'
-import { type Common, num, openBy } from './common'
+import { WireInput } from '../WireInput'
+import { type Common, openBy } from './common'
 
 /** Dark text on light colours, light on dark, so the code stays readable on its own colour. */
 const inkOn = (css: string): string => {
@@ -55,16 +57,21 @@ export function ColourField({ w, run }: { w: Wire; run: Run }) {
     }}><span className="chip-lg" style={{ background: wireCss(w.color) }} />{said}{w.color && said !== w.color && <i>{w.color}</i>}</button></div>
 }
 
-/** The size of a wire: in mm² where it has one so, as from a WireViz file; cleared, the wire takes an AWG size. */
-export const SizeField = ({ w, run }: { w: Wire; run: Run }) => w.mm2 != null
-  ? <Field label="mm²" sets={sets('wire', w.id, 'mm2')} type="number" value={w.mm2} onCommit={v => run('wire.set', { id: w.id, mm2: num(v) ?? null })} />
-  : <Field label="AWG" sets={sets('wire', w.id, 'awg')} type="number" value={w.awg} onCommit={v => run('wire.set', { id: w.id, awg: num(v) ?? null })} />
+/** The connector models at the ends of wires. */
+export const stylesAt = (doc: Doc, wires: Wire[]) => () => [...new Set(wires.flatMap(w => [w.from, w.to]).map(at => doc.connectors.find(c => c.id === pinConnector(at))?.style))]
+  .map(id => doc.styles.find(s => s.id === id))
+/** What a wire is: its type, its size and the diameter over its insulation, in one text. */
+export const WireIs = ({ doc, w, run }: { doc: Doc; w: Wire; run: Run }) =>
+  <WireInput key={w.id} doc={doc} styles={stylesAt(doc, [w])} is={saidOf(w)} sets={sets('wire', w.id, 'awg')} set={c => run('wire.set', { id: w.id, ...c }).ok} />
+
+/** Its type and size, for a list: `UL1061 AWG 28`. */
+export const wireName = ({ type, awg, mm2 }: Wire): string => wireText({ type, awg, mm2 })
 
 type Row = ReturnType<ReturnType<typeof useRows>>
 
 /** A wire of a list, with what is given of it; a click opens it. The centre conductor of a coax has no colour and no gauge:
  *  one that a file gives it is shown, to be read and taken away. */
-function WireRow({ w, run, row, coax }: { w: Wire; run: Run; row: Row; coax: boolean }) {
+function WireRow({ doc, w, run, row, coax }: { doc: Doc; w: Wire; run: Run; row: Row; coax: boolean }) {
   return (
     <div className="wire-row" role="group" aria-label={`Wire ${w.id}, ${w.from} to ${w.to}`} {...row}>
       <div className="wire-ends">
@@ -76,7 +83,7 @@ function WireRow({ w, run, row, coax }: { w: Wire; run: Run; row: Row; coax: boo
       <div className="wire-fields" onClick={e => e.stopPropagation()} onMouseDown={e => e.stopPropagation()}>
         <Field label="Signal" sets={sets('wire', w.id, 'signal')} value={w.signal} onCommit={v => run('wire.set', { id: w.id, signal: v })} />
         {(!coax || !!w.color) && <ColourField w={w} run={run} />}
-        {(!coax || w.awg != null || w.mm2 != null) && <SizeField w={w} run={run} />}
+        {(!coax || w.awg != null || w.mm2 != null) && <WireIs doc={doc} w={w} run={run} />}
       </div>
     </div>
   )
@@ -98,7 +105,7 @@ export function WireLines({ wires, title, setSel }: { wires: Wire[]; /** where t
     {title && <h4>{title} ({wires.length})</h4>}
     {!wires.length && <p className="muted">None yet.</p>}
     <div className="wire-lines">{wires.map((w, i) => (
-      <div key={w.id} className="wire-line" role="button" aria-label={['Wire ' + w.id, w.signal, `${w.from} to ${w.to}`, sizeOf(w)].filter(Boolean).join(', ')} {...row(i)}>
+      <div key={w.id} className="wire-line" role="button" aria-label={['Wire ' + w.id, w.signal, `${w.from} to ${w.to}`, wireName(w)].filter(Boolean).join(', ')} {...row(i)}>
         <span className="chip-lg" style={{ background: wireCss(w.color) }} /><b>{w.id}</b><span className="signal" title={w.signal}>{w.signal}</span><span className="way">{w.from} → {w.to}</span>
       </div>))}</div>
   </>
@@ -111,7 +118,7 @@ export function Wires({ doc, wires, title, run, setSel }: Common & { wires: Wire
     <>
       <h4>{title} ({wires.length})</h4>
       {wires.length === 0 && <p className="muted">None yet. Drag from the pin to another pin or to a splice.</p>}
-      <div>{wires.map((w, i) => <WireRow key={w.id} w={w} run={run} coax={!!coaxOf(doc, w)} row={row(i)} />)}</div>
+      <div>{wires.map((w, i) => <WireRow key={w.id} doc={doc} w={w} run={run} coax={!!coaxOf(doc, w)} row={row(i)} />)}</div>
     </>
   )
 }

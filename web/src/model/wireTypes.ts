@@ -34,12 +34,12 @@ export const sameType = (a: string | undefined, b: string | undefined): boolean 
 /** The types the wires of a design name. */
 export const typesOf = (doc: Doc): string[] => [...new Set(doc.wires.map(w => String(w.type ?? '').trim()).filter(Boolean))]
 /** The wires a design has, each kind of them once: what has a size, with its type and diameter as far as they are given. */
-export const usedIn = (doc: Doc): Said[] => [...new Map(doc.wires.filter(sized).map(w => {
-  const is: Said = { ...(w.type && { type: w.type }), ...(w.awg != null ? { awg: w.awg } : { mm2: w.mm2 }), ...(w.od_mm != null && { od_mm: w.od_mm }) }
-  return [wireText(is), is] as const
-})).values()]
+export const usedIn = (doc: Doc): Said[] => [...new Map(doc.wires.filter(w => sized(w) && !coaxOf(doc, w)).map(w => [wireText(saidOf(w)), saidOf(w)])).values()]
+/** What a wire of a design says of it. */
+export const saidOf = (w: Wire): Said => Object.fromEntries((['type', 'awg', 'mm2', 'od_mm'] as const).flatMap(k => (w[k] == null || w[k] === '' ? [] : [[k, w[k]]])))
 const figures = (x: Figures): Figures => Object.fromEntries(OF_TYPE.flatMap(k => (x[k] == null ? [] : [[k, x[k]]])))
-const inTable = (w: Said): WireSize | undefined => knownWire(w.type)?.sizes.find(s => sameSize(s, w))
+/** The size of a type as the list has it, if it does. */
+export const inTable = (w: Said): WireSize | undefined => knownWire(w.type)?.sizes.find(s => sameSize(s, w))
 /** What is known of a type and size: as the wires of this design have it, if they agree, else as its data sheet says. */
 export function figuresOf(doc: Doc, w: Said): Figures | undefined {
   if (!w.type || !sized(w)) return undefined
@@ -53,16 +53,31 @@ const sizeText = (w: Size) => (w.awg != null ? `AWG ${w.awg}` : w.mm2 != null ? 
 /** What a wire is, as it is written in its field: `UL1061 AWG 28`. The diameter is there where it is not the one of the data sheet. */
 export const wireText = (w: Said): string => [w.type, sizeText(w), w.od_mm != null && w.od_mm !== inTable(w)?.od_mm && mm(w.od_mm)].filter(Boolean).join(' ')
 
+/** What of a wire is to be changed, null for what is to be taken away. */
+export type Change = { [K in keyof Said]?: Said[K] | null }
+/** What a text typed in place of another changes: all that it says, and what it leaves out stays. A text that says nothing
+ *  new was typed to leave something out: that goes. A diameter that goes from a known type is that of its data sheet again. */
+export function changeOf(was: Said, said: Said): Change {
+  const all = ['type', 'awg', 'mm2', 'od_mm'] as const, out: Change = { ...said }
+  if (all.some(k => said[k] != null && said[k] !== was[k])) return out
+  const sheet = inTable(was)?.od_mm
+  for (const k of all) if (was[k] != null && said[k] == null && !(k === 'od_mm' && was.od_mm === sheet)) out[k] = null
+  if (out.od_mm === null && sheet != null && sameType(said.type, was.type) && sameSize(said, was)) out.od_mm = sheet
+  return out
+}
+
 const N = String.raw`(\d+(?:[.,]\d+)?)`
 const AREA = new RegExp(String.raw`${N}\s*(?:mm\s*(?:²|\^?2)|qmm|sq\s?mm)(?![a-z0-9])`, 'i')
 const AWG = [String.raw`(?<![a-z])awg\s*#?\s*${N}`, String.raw`(?<![\d.,/])#?${N}\s*awg(?![a-z])`].map(r => new RegExp(r, 'i'))
-const WIDTH = [String.raw`[⌀øØ]\s*${N}\s*(?:mm)?(?![a-z0-9²^])`, String.raw`(?<![\d.,/])${N}\s*mm(?![a-z0-9²^])`].map(r => new RegExp(r, 'i'))
+const WIDTH = [String.raw`(?:[⌀øØ]|(?<![a-z0-9])(?:od|dia)\.?)\s*=?\s*${N}\s*(?:mm)?(?![a-z0-9²^])`, String.raw`(?<![\d.,/])${N}\s*mm(?![a-z0-9²^])`].map(r => new RegExp(r, 'i'))
 const number = (t: string) => Number(t.replace(',', '.'))
 
 /** Reads what a person writes for a wire. What it does not say is left out, for the wire keeps that. A text that may mean two
- *  things is refused, with what to write. `more` are types that are known besides those of the list. */
-export function readWire(text: string, more: Iterable<string> = []): { ok: true; said: Said } | { ok: false; why: string } {
-  const said: Said = {}, no = (why: string) => ({ ok: false as const, why })
+ *  things is refused, with what to write. `more` are types that are known besides those of the list; `lone` is what a number
+ *  alone is, where just that is asked for. */
+export function readWire(text: string, more: Iterable<string> = [], lone?: 'od_mm'): { ok: true; said: Said } | { ok: false; why: string } {
+  const said: Said = {}, no = (why: string) => ({ ok: false as const, why }), alone = lone && /^\s*(\d+(?:[.,]\d+)?)\s*(?:mm)?\s*$/i.exec(text)
+  if (alone && number(alone[1])) return { ok: true, said: { od_mm: number(alone[1]) } }
   let rest = text.normalize('NFC').replace(/[,;·](?=\s|$)/g, ' ').trim()          // 0,5 is a number, and 28, is one with a comma after it
   const take = (...ways: RegExp[]) => {
     const m = ways.map(way => way.exec(rest)).find(Boolean)
@@ -79,10 +94,10 @@ export function readWire(text: string, more: Iterable<string> = []): { ok: true;
     // a type that is made in this size says which it is; and a name of digits alone is no size where one is known by it
     if (type?.sizes.some(s => s.mm2 === n) && !type.sizes.some(s => s.awg === n)) said.mm2 = n
     else if (Number.isInteger(n) && n <= 50) said.awg = n
-    else if (before || !typeCalled(last, more)) return no(Number.isInteger(n) ? `${last} is no size of a wire, and no type that is known here.` : `${last} may be a cross-section or a diameter. Write ${last} mm² or ${mm(n)}.`)
+    else if (before || !typeCalled(last, more)) return no(Number.isInteger(n) ? `${last} is no size of a wire, and no type that is known here.` : `${last} may be a cross-section or a diameter. Write ${last} mm² or OD ${last} mm.`)
     if (sized(said)) words.pop()
   }
-  if (width && !sized(said) && !words.length && !/^[⌀ø]/i.test(width.as)) return no(`${width.as} may be a cross-section or a diameter. Write ${width.n} mm² or ${mm(width.n)}.`)
+  if (width && !sized(said) && !words.length && /^\d/.test(width.as)) return no(`${width.as} may be a cross-section or a diameter. Write ${width.n} mm² or OD ${width.n} mm.`)
   if (width) said.od_mm = width.n
   const named = words.join(' ')
   if (named) said.type = typeCalled(named, more) ?? named
@@ -115,3 +130,5 @@ export function withFigures(doc: Doc, w: Wire, p: Given): Given {
 /** What a new wire takes over from one it goes on from, besides signal and colour: which wire it is. */
 export const sameWire = (doc: Doc, w: Wire | undefined): Partial<Wire> =>
   !w || w.core === 's' || coaxOf(doc, w) ? {} : Object.fromEntries((['type', 'awg', 'mm2', ...(w.cable ? [] : OF_TYPE)] as const).flatMap(k => (w[k] == null || w[k] === '' ? [] : [[k, w[k]]])))
+/** The wires with what is known of their type and size, where they do not say it themselves. */
+export const withKnown = (doc: Doc, ids: string[], from: Doc = doc): Doc => ({ ...doc, wires: doc.wires.map(w => (ids.includes(w.id) && w.type && !w.cable ? { ...w, ...figuresOf(from, w), ...figures(w) } : w)) })

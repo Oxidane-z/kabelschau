@@ -1,18 +1,19 @@
 import { Fragment, useState } from 'react'
-import { sizeOf } from '../calc'
 import { count } from '../commands/done'
 import type { WireFields } from '../commands/wire'
 import { type Lack, lacks } from '../commands/wires'
 import { Field } from '../Field'
 import { wireCss } from '../model/colors'
 import type { Align } from '../model/edit'
-import type { Wire } from '../model/types'
+import type { Doc, Wire } from '../model/types'
+import { saidOf, wireText } from '../model/wireTypes'
 import type { Run } from '../session/run'
 import { type Select, type Together, placed } from '../session/selection'
 import { duplicate, remove } from '../session/several'
+import { WireInput } from '../WireInput'
 import { type Common, num } from './common'
 import { WiresTwist } from './Twist'
-import { Swatches } from './Wires'
+import { Swatches, stylesAt, wireName } from './Wires'
 
 /** What several wires say of one thing: the value they all have, or that they differ. One that has none differs from one that has. */
 export function shared(wires: Wire[], k: Lack): { value?: string; mixed: boolean } {
@@ -38,33 +39,28 @@ function Gaps({ wires, run }: { wires: Wire[]; run: Run }) {
 
 /** The fields the wires have in common. One that differs says "mixed", and what is typed into it goes to all of
  *  them; one that is left alone changes nothing. */
-function SharedFields({ wires, run }: { wires: Wire[]; run: Run }) {
+function SharedFields({ doc, wires, run }: { doc: Doc; wires: Wire[]; run: Run }) {
   const [refused, setRefused] = useState<{ why: string; given: WireFields; others: string[] } | null>(null)
   const set = (given: WireFields, ids = wires.map(w => w.id)) => {
     const r = run('wires.set', { ids, ...given })
     // refused for some of them: which is said here as well, where the rest can be given it
     const not = r.ok ? undefined : (r.details as { shields?: string[] } | undefined)?.shields
     setRefused(!r.ok && not ? { why: r.message, given, others: ids.filter(id => !not.includes(id)) } : null)
+    return r.ok
   }
   const text = (label: string, k: 'signal' | 'cable', none: string) => {
     const { value, mixed } = shared(wires, k)
     return <Field label={label} value={value} placeholder={mixed ? 'mixed' : none} onCommit={v => set({ [k]: v })} />
   }
-  const number = (label: string, k: 'awg' | 'mm2' | 'od_mm' | 'extra_mm', none: string) => {
-    const { value, mixed } = shared(wires, k)
-    return <Field label={label} type="number" value={value} placeholder={mixed ? 'mixed' : none} onCommit={v => set({ [k]: num(v) ?? null })} />
-  }
-  const colour = shared(wires, 'color'), sized = wires.some(w => !lacks(w, 'size'))
+  const colour = shared(wires, 'color'), extra = shared(wires, 'extra_mm'), differ = new Set(wires.map(w => wireText(saidOf(w)))).size > 1
   return <>
-    {number('AWG', 'awg', sized ? '' : 'not given')}
-    {number('or mm²', 'mm2', sized ? '' : 'not given')}
-    {number('Insulation ⌀ (mm)', 'od_mm', 'not given')}
+    <WireInput doc={doc} styles={stylesAt(doc, wires)} is={differ ? {} : saidOf(wires[0])} mixed={differ} set={set} />
     {refused && <div className="refused" role="alert">{refused.why}
       {refused.others.length > 0 && <button onClick={() => set(refused.given, refused.others)}>Give it to the other {refused.others.length}</button>}</div>}
     <Swatches value={colour.value} mixed={colour.mixed} onPick={color => set({ color })} />
     {text('Signal', 'signal', 'none')}
     {text('Cable', 'cable', 'none (single wires)')}
-    {number('Extra (mm)', 'extra_mm', '0')}
+    <Field label="Extra (mm)" type="number" value={extra.value} placeholder={extra.mixed ? 'mixed' : '0'} onCommit={v => set({ extra_mm: num(v) ?? null })} />
   </>
 }
 
@@ -76,7 +72,7 @@ function Picks({ wires, on, setSel }: { wires: Wire[]; on: Set<string>; setSel: 
     <button key={w.id} type="button" role="checkbox" aria-checked={on.has(w.id)} data-wire={w.id} className="wire-pick"
             onClick={e => setSel({ kind: 'wire', id: w.id }, { rows, range: e.shiftKey })}>
       <span className="chip-lg" style={{ background: wireCss(w.color) }} /><b>{w.id}</b> {w.from} → {w.to}
-      <span className="muted">{[w.signal, sizeOf(w)].filter(Boolean).join(' · ')}</span>
+      <span className="muted">{[w.signal, wireName(w)].filter(Boolean).join(' · ')}</span>
     </button>
   ))}</div>
 }
@@ -102,7 +98,7 @@ export function MultiPanel({ doc, many: { ids, wires: picked }, rows, run, setSe
       {wires.length > 0 && <>
         {ids.length > 0 && <h4>{count(wires.length, 'wire')}</h4>}
         <Gaps wires={wires} run={run} />
-        <SharedFields key={picked.join(' ')} wires={wires} run={run} />
+        <SharedFields key={picked.join(' ')} doc={doc} wires={wires} run={run} />
         <WiresTwist doc={doc} wires={wires} run={run} setSel={setSel} />
       </>}
       {n > 0 && <div className="row">

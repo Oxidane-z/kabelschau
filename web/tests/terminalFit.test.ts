@@ -46,10 +46,10 @@ describe('the insulation a terminal takes', () => {
     expect(toYaml(wrong)).toContain('od_mm: 1.1')
   })
 
-  it('can be given for a core of a cable, over its own insulation, and not for the shield', () => {
+  it('is given with what the wire is: under Figures is only one that a shield has from a file, to be taken away', () => {
     const fields = (n: number) => renderToStaticMarkup(createElement(WireFigures, { doc, w: doc.wires[n], run: () => ({ ok: true }) }))
-    expect(fields(0)).toContain('Outer ⌀')
-    expect(fields(1)).not.toContain('Outer ⌀')
+    expect([fields(0), fields(1)].map(f => f.includes('Outer ⌀'))).toEqual([false, false])
+    expect(renderToStaticMarkup(createElement(WireFigures, { doc, w: { ...doc.wires[1], od_mm: 2 }, run: () => ({ ok: true }) }))).toContain('Outer ⌀')
   })
 })
 

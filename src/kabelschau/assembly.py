@@ -3,8 +3,10 @@ from __future__ import annotations
 
 from uuid import uuid4
 
+from .connections import split_end
 from .design import Design
 from .formats import format_version
+from .lines import device_of
 from .progress import count
 
 
@@ -72,6 +74,15 @@ def split_networks(doc: dict) -> list[dict]:
         whole = "for all of %s" % (doc.get("name") or "the harness")
         extra[network or min(groups)].append(p if network else dict(p, note="; ".join(x for x in (str(p.get("note") or ""), whole) if x)))
 
+    # a line of a list of connections goes with the cable that was made of it, and one that waits into the first project,
+    # so that none is made twice
+    held, listed = doc.get("connections") if isinstance(doc.get("connections"), dict) else {}, {name: [] for name in groups}
+    network_of = {s["id"]: name for name, runs in groups.items() for s in runs}
+    for row in held.get("rows") if isinstance(held.get("rows"), list) else []:
+        made = row["made"] if isinstance(row, dict) and isinstance(row.get("made"), dict) else {}
+        named = [network_of.get(str(r)) for r in made.get("runs") or []] + [owners.get(str(e.get("connector"))) for e in made.get("ends") or [] if isinstance(e, dict)]
+        listed[next((n for n in named if n), min(groups))].append(row)
+
     assembly = {"id": uuid4().hex, "name": doc.get("name", "Assembly"), "networks": sorted(groups)}
     all_wires = {w["id"] for w in design.wires}
     bound_anywhere = {str(b.get("interface")) for b in doc.get("bindings") or [] if isinstance(b, dict)}
@@ -95,6 +106,10 @@ def split_networks(doc: dict) -> list[dict]:
             part["parts"] = extra[name]
             if not part["parts"]:
                 del part["parts"]
+        if held and not listed[name]:
+            del part["connections"]
+        elif listed[name]:
+            part["connections"] = dict(held, rows=listed[name])
         if doc.get("finished_cables"):
             part["finished_cables"] = [f for f in doc["finished_cables"] if owners[design.finished[str(f["id"])]["ends"][0]] == name]
             if not part["finished_cables"]:
@@ -108,12 +123,14 @@ def split_networks(doc: dict) -> list[dict]:
             part["cables"] = [c for c in doc["cables"] if cable_owner[str(c["id"])] == name]
         if doc.get("devices") or doc.get("bindings"):
             # a binding goes with its connector, a board with the bindings of its connectors; a board
-            # bound nowhere stays in every project, so that nothing read from it is lost
+            # bound nowhere stays in every project, so that nothing read from it is lost, and one that a line of
+            # the list names in that of the line
             here = {str(c["id"]) for c in connectors}
+            named = {device_of(design, held, split_end(r.get(end))[0]) for r in listed[name] if isinstance(r, dict) for end in ("from", "to")}
             part["bindings"] = [b for b in doc.get("bindings") or [] if str(b.get("connector")) in here]
             bound = {str(b.get("interface")) for b in part["bindings"]}
             part["devices"] = [d for d in doc.get("devices") or []
-                               if {str(i.get("id")) for i in d.get("interfaces") or []} & bound
+                               if str(d.get("id")) in named or {str(i.get("id")) for i in d.get("interfaces") or []} & bound
                                or not {str(i.get("id")) for i in d.get("interfaces") or []} & bound_anywhere]
             for key in ("devices", "bindings"):
                 if not part[key]:

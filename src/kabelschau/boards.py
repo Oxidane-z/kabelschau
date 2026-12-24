@@ -120,6 +120,14 @@ def _board_count(pins) -> int:
     return max(int(p) for p in pins) if pins and all(re.fullmatch(r"[0-9]{1,9}", p) for p in pins) else len(pins)
 
 
+def cavities(pins: list) -> tuple:
+    """``({board pin: harness pin}, how many)`` of the plug on a board connector with these pins: the same number where every
+    pin is numbered, as housings number their cavities as the header does its pins; else the pins in order, from 1."""
+    if pins and all(p.isdigit() for p in pins):
+        return {p: int(p) for p in pins}, max(int(p) for p in pins)
+    return {p: i for i, p in enumerate(sorted(pins, key=_natural), 1)}, len(pins)
+
+
 # ---- whether it is fitted --------------------------------------------------------------------------------
 
 def dnp_state(value) -> str:

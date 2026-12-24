@@ -131,6 +131,7 @@ const DESIGN = {
   'kind-differs': 'The kind of cable does not fit the connectors',
   'insulation-missing': 'The insulation diameter is not given',
   'line-made': 'Something was made of the line, so it stays',
+  'settled-lapsed': 'What was settled of a line no longer holds',
   'board-not-used': 'A board that is given is not in the list',
   'board-forgotten': 'A board without a file is no longer in the list',
   // how the design is written

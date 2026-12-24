@@ -1216,7 +1216,7 @@ and sets them, for one segment or all that are ticked. A run copied on the canva
 ## The list a system is made from
 
 A design may keep the list its cables come from ([compatibility.md](compatibility.md#a-list-of-connections-csv)): a row
-for each cable, from one board connector to another. It needs no newer format number, and nothing is made of it yet.
+for each cable, from one board connector to another. It needs no newer format number.
 
 ```yaml
 connections:
@@ -1226,6 +1226,7 @@ connections:
   rows:
     - {id: K01, from: fc.J1, to: sensor-A.J1, kind: twisted, awg: 28, length_mm: 350}
     - {id: K02, from: fc.J2, to: receiver.J1, pins: "1-4, 2-3", unread: {gauge: "28"}}
+    - {id: K03, from: fc.J8, to: sensor-A.J4, awg: 28, settled: {pins: "1-1, 2-3", to: jst-zh-03}}
 devices:                                          # every connector of a board, used or not
   - {id: receiver, interfaces: [{id: receiver-J1, ref: J1}]}       # no file: known by name only
 ```
@@ -1234,12 +1235,16 @@ devices:                                          # every connector of a board, 
   `finished`, then `awg` or `mm2`, `length_mm`, `od_mm`, `type`, `pins` (`straight`, or pairs) and `note`. What the list
   leaves out is not there. `unread` has the cells that could not be taken, as they were written, by their column.
 - **`made`** is what was made of a row: `runs`, `ends` with `connector` and `style`, and `wires` with `id`, `from`, `to`, `nets`,
-  `awg` or `mm2` and `color`. Nothing writes it yet. It is kept, and a row that has it is not changed by reading the list again.
+  `awg` or `mm2` and `color`. It is written once, when the cable is made, and stays as it is when the design changes. A row
+  that has it is not changed by reading the list again. Wires and runs that it names lend their number to no new one.
+- **`settled`** is what a person decided of a row that would wait: `pins`, as pairs or `straight`, and `from` and `to`, the id of the
+  connector model at that end. It goes before the list and the names of the nets. It goes away when the list gives the row
+  other ends or pins.
 - **Whether a line can be made is not in the file.** It is worked out from the design each time, as findings are:
   `Design.report()["connections"]` has each line as `made`, `waits` with its reasons, or `open`, as far as can be said without a
   library of housings, and how many are not made. What is wrong with the section itself is `bad-connections` (warning).
 - **It is in no other check**: a design may be made, or not, as it would be without the list, and the list is left out of the
-  fingerprint. A board connector that no cable meets is only a record. It raises no finding, and where a revised board
+  fingerprint. A split puts each row with its cable, and one that is not made into the first part. A board connector that no cable meets is only a record. It raises no finding, and where a revised board
   differs there, Update from boards takes the board's unless you say otherwise.
 - Another section of this name, a list of lists, is WireViz's. A file with that is read as a WireViz file.
 

@@ -25,7 +25,7 @@ test.describe.configure({ timeout: 180_000 })
 test('a list from a file and its boards: what waits is said, and keeping it is one step', async ({ page }) => {
   await open(page)
   const d = dialog(page)
-  await expect(d).toContainText('No cable is made of the list yet')
+  await expect(d).toContainText('are kept in the design')
   await d.getByLabel('List file').setInputFiles(at('cables.csv'))
   await expect(d.getByText('10 lines: 0 certain, 10 wait.')).toBeVisible(ENGINE)
   await d.getByLabel('Board files').setInputFiles([at('fc.kicad_pcb'), at('sensor.kicad_pcb')])
@@ -44,6 +44,16 @@ test('a list from a file and its boards: what waits is said, and keeping it is o
   await expect(page.getByText('This design has a list of 10 connections')).toBeVisible()
   await page.getByRole('button', { name: 'Look at the list' }).click()
   await expect(dialog(page).getByText('10 lines: 3 certain, 7 wait.')).toBeVisible(ENGINE)
+
+  // and its certain lines are made into cables, which are all to be seen at once
+  await dialog(page).getByRole('button', { name: 'Make 3 cables' }).click()
+  await expect(dialog(page)).toHaveCount(0, ENGINE)
+  await expect(page.getByText('Made K01, K02 and K03: 3 cables with 10 wires.')).toBeVisible()
+  const { width, height } = page.viewportSize()!
+  for (const pin of ['fc-J1.1', 'sensor-A-J1.1', 'fc-J3.1', 'sensor-A-J2.1']) {
+    const b = (await page.locator(`g.pin-dot[data-pin="${pin}"] .pin-face`).boundingBox())!
+    expect(b.x > 0 && b.y > 0 && b.x + b.width < width && b.y + b.height < height, pin).toBe(true)
+  }
 })
 
 for (const look of ['light', 'dark'] as const) test(`sixty lines fit 390 pixels, ${look}`, async ({ page }) => {

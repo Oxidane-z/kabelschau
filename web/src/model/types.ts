@@ -207,7 +207,11 @@ export interface Doc {
 
 /** A line of the list a system is made from: a cable from one board connector to another, "fc.J3". `unread` is what its
  *  cells said that could not be taken, and `made` what was made of it. */
-export interface ListedRow { id?: string; from?: string; to?: string; unread?: Record<string, string>; made?: Record<string, unknown>; [k: string]: unknown }
+export interface ListedRow { id?: string; from?: string; to?: string; unread?: Record<string, string>; settled?: Settled; made?: LineMade; [k: string]: unknown }
+/** What a person settled of a line: which pins go together, and the connector model at each end. */
+export interface Settled { pins?: string; from?: string; to?: string }
+/** What was made of a line, as making.py writes it. */
+export interface LineMade { runs: string[]; ends: { connector: string; style: string }[]; wires: { id: string; from: string; to: string; nets?: string[]; awg?: number; mm2?: number; color?: string }[] }
 export interface Connections { source?: Record<string, unknown>; boards?: Record<string, string>; insulation?: Record<string, number>; rows?: ListedRow[]; [k: string]: unknown }
 
 export type Sel =

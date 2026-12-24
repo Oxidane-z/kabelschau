@@ -1,8 +1,9 @@
 // A board added to a harness that has some already (kicad.add_board in src/kabelschau/kicad.py): what
 // the dialog needs to know about the open design, and where the new connector goes on the canvas.
 // Nothing here talks to the engine.
-import { type Connector, type Doc, type Pos, bodyOf, center, footprint, mateOf, move, normalize, pinName, pinConnector, pinsOf } from './doc'
+import { type Connector, type Doc, type Pos, autoLayout, bodyOf, center, footprint, mateOf, move, normalize, packComponents, pinName, pinConnector, pinsOf } from './doc'
 import type { Board, BoardPinState } from './model/answers'
+import { freeSpot } from './model/layout'
 import type { Half } from './boardWires'
 import type { Wires } from './requests'
 
@@ -83,29 +84,73 @@ const overlaps = (a: number[], b: number[], pad = 16) => a[0] - pad < b[2] && b[
 const crosses = (p: Pos, q: Pos, b: number[]) => Array.from({ length: 25 }, (_, i) => i / 24)
   .some(t => { const x = p[0] + (q[0] - p[0]) * t, y = p[1] + (q[1] - p[1]) * t; return x > b[0] && x < b[2] && y > b[1] && y < b[3] })
 
-/** The design the engine made, with the connector it added put on the canvas beside where its run
- *  starts: across from the runs already there, clear of every connector and run. Everything else
- *  keeps its place. */
-export function placeAdded(raw: { connectors?: unknown }, connector: string, near: string, before: Doc): Doc {
-  const at = center(before, near) ?? [0, 0]
-  const tryAt = (pos: Pos) => {
-    const r = { ...raw, connectors: (raw.connectors as Record<string, unknown>[]).map(c => (c.id === connector ? { ...c, pos } : c)) }
-    return normalize(r)
-  }
-  const first = tryAt([at[0] + 240, at[1] - 40])
-  const mine = first.connectors.find(c => c.id === connector)!, { w, h } = bodyOf(first, mine)
-  const others = first.connectors.filter(c => c.id !== connector).map(c => footprint(first, c))
-  const runs = before.topology.segments.map(s => s.between.map(id => center(before, id))).filter((r): r is [Pos, Pos] => !!r[0] && !!r[1])
+/** Where a new connector goes: across from the runs already at `near`, clear of every connector and run that is drawn.
+ *  `doc` has it, with all else that is drawn; `runs` are the lines between those. Null where it is crowded all around. */
+function besides(doc: Doc, connector: string, near: string): Pos | null {
+  const at = center(doc, near) ?? [0, 0], mine = doc.connectors.find(c => c.id === connector)!, { w, h } = bodyOf(doc, mine)
+  const others = doc.connectors.filter(c => c.id !== connector).map(c => footprint(doc, c)), old = doc.topology.segments.filter(s => !s.between.includes(connector))
+  const runs = old.map(s => s.between.map(id => center(doc, id))).filter((r): r is [Pos, Pos] => !!r[0] && !!r[1])
   // the way the runs from `near` go, on average: the new one goes off square to it, or back from it
-  const out = before.topology.segments.filter(s => s.between.includes(near))
-    .map(s => center(before, s.between.find(x => x !== near) ?? near)).filter((p): p is Pos => !!p)
+  const out = old.filter(s => s.between.includes(near)).map(s => center(doc, s.between.find(x => x !== near) ?? near)).filter((p): p is Pos => !!p)
   const base = out.length ? Math.atan2(out.reduce((t, p) => t + p[1] - at[1], 0), out.reduce((t, p) => t + p[0] - at[0], 0)) : 0
   const turns = out.length ? [90, -90, 135, -135, 180, 45, -45, 0] : [0, 90, -90, 180]
   for (const r of [300, 450, 600, 800]) for (const deg of turns) {
     const a = base + deg * Math.PI / 180, c: Pos = [at[0] + r * Math.cos(a), at[1] + r * Math.sin(a)]
     const pos: Pos = [Math.round(c[0] - w / 2), Math.round(c[1] - h / 2)]
-    const moved = move(first, connector, pos), box = footprint(moved, moved.connectors.find(x => x.id === connector)!)
-    if (!others.some(o => overlaps(box, o)) && !runs.some(([p, q]) => crosses(p, q, box))) return tryAt(pos)
+    const moved = move(doc, connector, pos), box = footprint(moved, moved.connectors.find(x => x.id === connector)!)
+    if (!others.some(o => overlaps(box, o)) && !runs.some(([p, q]) => crosses(p, q, box))) return pos
   }
-  return first
+  return null
+}
+
+type Raw = { connectors?: unknown }
+/** The design the engine made, with these connectors at these places. */
+const placedAt = (raw: Raw, at: Map<string, Partial<Connector>>) =>
+  normalize({ ...raw, connectors: (raw.connectors as Record<string, unknown>[]).map(c => ({ ...c, ...at.get(String(c.id)) })) })
+
+/** The design the engine made, with the connector it added put on the canvas beside where its run
+ *  starts: across from the runs already there, clear of every connector and run. Everything else
+ *  keeps its place. */
+export function placeAdded(raw: Raw, connector: string, near: string, before: Doc): Doc {
+  const at = center(before, near) ?? [0, 0], first = placedAt(raw, new Map([[connector, { pos: [at[0] + 240, at[1] - 40] }]])), pos = besides(first, connector, near)
+  return pos ? placedAt(raw, new Map([[connector, { pos }]])) : first
+}
+
+/** The design the engine made, with all the connectors it added put on the canvas: those whose run comes from one that
+ *  is drawn already beside that, and the others, which are harnesses of their own, laid out below all that is there.
+ *  Everything else keeps its place. */
+export function placeAll(raw: Raw, before: Doc): Doc {
+  const old = new Set([...before.connectors, ...before.topology.nodes].map(x => x.id))
+  const ids = (raw.connectors as { id: string }[]).map(c => String(c.id)).filter(id => !old.has(id))
+  const all = placedAt(raw, new Map(ids.map(id => [id, { pos: [0, 0] }]))), at = new Map<string, Partial<Connector>>()
+  /** What is drawn so far, and this one. */
+  const drawn = (id?: string): Doc => {
+    const here = (x: string) => old.has(x) || at.has(x) || x === id
+    return { ...all, connectors: all.connectors.filter(c => here(c.id)).map(c => ({ ...c, ...at.get(c.id) })), topology: { ...all.topology, segments: all.topology.segments.filter(s => s.between.every(here)) } }
+  }
+  const beside = () => {
+    for (let found = true; found;) {
+      found = false
+      for (const s of all.topology.segments) {
+        const [x, y] = s.between, here = (i: string) => old.has(i) || at.has(i)
+        if (here(x) === here(y)) continue
+        const [near, id] = here(x) ? [x, y] : [y, x]
+        if (!ids.includes(id)) continue
+        const stage = drawn(id), c = stage.connectors.find(k => k.id === id)!, { w, h } = bodyOf(stage, c)
+        at.set(id, { pos: besides(stage, id, near) ?? freeSpot(drawn(), center(stage, near) ?? [0, 0], w + 40, h + 160) })
+        found = true
+      }
+    }
+  }
+  beside()
+  const rest = ids.filter(id => !at.has(id))
+  if (rest.length) {
+    const inside = (id: string) => rest.includes(id), there = drawn().connectors.map(c => footprint(all, c)), nodes = all.topology.nodes.map(n => n.pos ?? [0, 0])
+    const own = packComponents(autoLayout({ ...all, connectors: all.connectors.filter(c => inside(c.id)).map(({ pos: _, exit: _e, ...c }) => c), topology: { ...all.topology, nodes: [], segments: all.topology.segments.filter(s => s.between.every(inside)) } }), true)
+    const boxes = own.connectors.map(c => footprint(own, c)), least = (of: number[]) => (of.length ? Math.min(...of) : 0)
+    const dx = least([...there.map(b => b[0]), ...nodes.map(p => p[0])]) - least(boxes.map(b => b[0]))
+    const dy = (there.length || nodes.length ? Math.max(...there.map(b => b[3]), ...nodes.map(p => p[1])) + 160 : 0) - least(boxes.map(b => b[1]))
+    for (const c of own.connectors) at.set(c.id, { pos: [Math.round(c.pos![0] + dx), Math.round(c.pos![1] + dy)], ...(c.exit && { exit: c.exit }), ...(c.rot != null && { rot: c.rot }) })
+  }
+  return placedAt(raw, at)
 }

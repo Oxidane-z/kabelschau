@@ -76,7 +76,7 @@ function opened({ state: { dialog, open, close: shut }, busy, say, run, store, e
       add={doc.connectors.length && !viewing ? boards => open({ kind: 'add-board', boards }) : undefined} />
     case 'add-board': return <AddBoard {...asks} boards={dialog.boards} library={library.housings} added={added} />
     case 'pin-table': return <ImportPinTable {...asks} connector={dialog.connector} />
-    case 'connections': return <ConnectionList doc={doc} run={run} say={say} close={close} />
+    case 'connections': return <ConnectionList doc={doc} library={library.housings} run={run} say={say} close={close} />
     case 'replace-connector': return <ReplaceConnector {...asks} connector={dialog.connector} style={dialog.style} mine={library.mine} />
     case 'update-boards': return <UpdateFromBoards {...asks} boards={dialog.boards} library={library.housings} />
     case 'plan-boards': return <BoardHarness {...asks} boards={dialog.boards} library={library.housings} created={opening.opened} />

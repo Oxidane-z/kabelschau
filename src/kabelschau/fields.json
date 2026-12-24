@@ -24,7 +24,8 @@
     "line_made": {"runs": ["text"], "ends": [{"connector": "text", "style": "text"}],
                   "wires": [{"id": "text", "from": "text", "to": "text", "nets": ["text"], "awg": "number", "mm2": "number", "color": "text"}]},
     "line": {"id": "text", "from": "text", "to": "text", "kind": "text", "awg": "number", "mm2": "number", "length_mm": "number",
-             "od_mm": "number", "type": "text", "pins": "text", "note": "text", "unread": {"*": "text"}, "made": "line_made"},
+             "od_mm": "number", "type": "text", "pins": "text", "note": "text", "unread": {"*": "text"},
+             "settled": {"pins": "text", "from": "text", "to": "text"}, "made": "line_made"},
     "style": {
       "id": "text", "model": "text", "family": "text", "category": "text", "pincount": "number", "maker": "text",
       "part": "text", "terminal": "text", "terminals": ["terminal"], "seal": "text", "plug": "text", "mates": "text",

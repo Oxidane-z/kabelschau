@@ -14,7 +14,13 @@
 .connection-list ul.cl-lines p { margin: 2px 0 0; font-size: 12.5px; }
 .connection-list ul.cl-why { margin: 3px 0 0; padding-left: 18px; font-size: 12.5px; }
 .connection-list ul.cl-why li { margin: 2px 0; }
+/* what a person settles of a line: the models at its two ends, and its pins */
+.connection-list .cl-settle > * + * { margin-top: 8px; }
+.connection-list .cl-settle .field > span:first-child { width: 230px; overflow-wrap: anywhere; }
+.connection-list .cl-settle table { max-width: 620px; }
 @media (max-width: 720px) {
+  .connection-list .cl-settle .field { flex-direction: column; align-items: stretch; gap: 3px; }
+  .connection-list .cl-settle .field > span:first-child { width: auto; }
   .connection-list footer { flex-direction: column; align-items: stretch; gap: 8px; }
   .connection-list .bh-wires th, .connection-list .bh-wires td { padding: 4px 5px; }
 }

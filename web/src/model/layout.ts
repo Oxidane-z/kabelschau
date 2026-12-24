@@ -24,11 +24,12 @@ export function connectedGroups(doc: Doc): string[][] {
   return groups
 }
 
-/** Pack independent diagrams by their actual extents, including tall headers and folds. */
-export function packComponents(doc: Doc): Doc {
+/** Pack independent diagrams by their actual extents, including tall headers and folds. `tables`: with room for the pin
+ *  table of each connector too, for many small harnesses side by side. */
+export function packComponents(doc: Doc, tables = false): Doc {
   const components = connectedGroups(doc)
   if (components.length < 2) return doc
-  const rects = housings(doc)
+  const rects = tables ? doc.connectors.map(c => footprint(doc, c)) : housings(doc), [gapX, gapY] = tables ? [60, 60] : [200, 144]
   const bounds = new Map(doc.connectors.map((c, i): [string, [...Bounds]] => [c.id, [...rects[i]]]))      // its own copies: they are widened below
   for (const n of doc.topology.nodes) {
     const [x, y] = n.pos!
@@ -44,8 +45,8 @@ export function packComponents(doc: Doc): Doc {
   const groups = components.map(ids => {
     const boxes = ids.map(key => bounds.get(key)!)
     const x = Math.min(...boxes.map(b => b[0])), y = Math.min(...boxes.map(b => b[1]))
-    return { ids, x, y, w: Math.max(...boxes.map(b => b[2])) - x + 200,
-      h: Math.max(...boxes.map(b => b[3])) - y + 144 }
+    return { ids, x, y, w: Math.max(...boxes.map(b => b[2])) - x + gapX,
+      h: Math.max(...boxes.map(b => b[3])) - y + gapY }
   })
   const height = Math.max(...groups.map(g => g.h), Math.sqrt(groups.reduce((a, g) => a + g.w * g.h, 0) / 1.5))
   let x = 0, y = 0, width = 0

@@ -25,7 +25,7 @@
 .import-report footer .actions { display: flex; gap: 8px; }
 .package .line { display: flex; align-items: center; gap: 10px; margin: 10px 0; }
 .package [role=alert] { margin: 8px 0; }
-/* what the design still lacks: four lines, each with a word on its state, and what is behind it unfolds */
+/* what the design still lacks: a few lines, each with a word on its state, and what is behind it unfolds */
 .package .lacks { margin: 10px 0 14px; padding-bottom: 4px; border-bottom: 1px solid var(--line); }
 .package .lacks p { margin: 6px 0; font-size: 12.5px; }
 .package .lacks ul { list-style: none; margin: 0; padding: 0; }

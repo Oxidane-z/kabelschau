@@ -24,6 +24,7 @@ function named(doc: Doc): string[] {
     ...(doc.finished_cables ?? []).flatMap(f => f.ends), ...(doc.loose_ends ?? []).map(e => e.at), ...(doc.loads ?? []).flatMap(l => [...legOf(l, 'supply'), ...legOf(l, 'return')]),
     ...(doc.labels ?? []).map(l => l.where), ...(doc.bindings ?? []).map(b => b.connector), ...(doc.mates ?? []).flatMap(m => [m.from, m.to]),
     ...(doc.confirmations ?? []).flatMap(c => c.wires), ...Object.keys(doc.system_view?.connectors ?? {}),
+    ...(Array.isArray(doc.connections?.rows) ? doc.connections.rows : []).flatMap(r => strings(r.made)),      // what was made of a line of the list
     ...strings(doc.unread), ...doc.wires.flatMap(w => strings(w[UNREAD])),        // what the editor cannot use may still name one
   ].filter(x => x != null).map(String)
   return at.flatMap(x => (x.includes('.') ? [x, x.slice(0, x.lastIndexOf('.'))] : [x]))

@@ -178,6 +178,8 @@ export interface Doc {
   /** Extra lines for the bill of materials: ties, labels, tape. */
   parts?: { item?: string; part?: string; maker?: string; qty?: number; unit?: string; note?: string; /** the system network it is for, where the design is split into them */ network?: string }[]
   labels?: Label[]
+  /** The list the cables come from, as it was read. What of it can be made is worked out by the engine (src/kabelschau/lines.py). */
+  connections?: Connections
   /** The boards the harness plugs into, and which connector mates which of their connectors (format 3). */
   devices?: Device[]
   bindings?: Binding[]
@@ -202,6 +204,11 @@ export interface Doc {
   /** What the file has that the editor cannot use, to be put back where it was (unread.ts). */
   unread?: Unread[]
 }
+
+/** A line of the list a system is made from: a cable from one board connector to another, "fc.J3". `unread` is what its
+ *  cells said that could not be taken, and `made` what was made of it. */
+export interface ListedRow { id?: string; from?: string; to?: string; unread?: Record<string, string>; made?: Record<string, unknown>; [k: string]: unknown }
+export interface Connections { source?: Record<string, unknown>; boards?: Record<string, string>; insulation?: Record<string, number>; rows?: ListedRow[]; [k: string]: unknown }
 
 export type Sel =
   | { kind: 'connector' | 'node' | 'segment' | 'splice' | 'loose' | 'wire' | 'pin'; id: string }

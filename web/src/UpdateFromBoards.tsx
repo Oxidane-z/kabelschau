@@ -165,6 +165,13 @@ export function UpdateFromBoards({ boards, doc, library, task, ...asking }: Aski
     </div>
   }
 
+  /** The recorded connectors no cable meets: nothing hangs on them, so they are out of the way. */
+  const unmet = (device: string) => {
+    const all = cmp!.interfaces.filter(i => i.device === device && !i.connector), other = all.filter(i => i.status !== 'same').length
+    return all.length > 0 && <details className="more"><summary>Connectors no cable meets ({all.length}{fresh && other ? `, ${other} not as recorded` : ''})</summary>
+      {all.map(interfaceBlock)}</details>
+  }
+
   const shown = cmp && fresh ? cmp.issues.filter(x => x.code !== 'no-boards') : []
   return <Dialog name="Update from boards" className="assembly board-update" close={close}>
       <header><div><span className="muted">{doc.name}</span><h3>Update from boards</h3></div>
@@ -184,7 +191,7 @@ export function UpdateFromBoards({ boards, doc, library, task, ...asking }: Aski
           {fresh && <span className="muted"> {d.basis}</span>}
           {/* while it is compared again, its connectors stay listed unless it is to be compared with another board */}
           {d.board !== null && (fresh || !(d.device in links.devices) || links.devices[d.device] === d.board)
-            && cmp.interfaces.filter(i => i.device === d.device).map(interfaceBlock)}
+            && <>{cmp.interfaces.filter(i => i.device === d.device && i.connector).map(interfaceBlock)}{unmet(d.device)}</>}
         </section>)}
         {fresh && cmp!.devices.some(d => d.board !== null) && !cmp!.changes.length && cmp!.ready &&
           <p role="status">The boards match what the design recorded: nothing to update.</p>}

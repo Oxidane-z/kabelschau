@@ -60,7 +60,9 @@ export function SidePanel({ doc, g, focus, page, setPage, list, setList, closed,
         <h3>{device.name}{device.name !== device.id && ` (${device.id})`}</h3>
         <p className="muted">{device.board ? `Read from ${device.board}. ` : ''}{device.instances.length > 1 ? `One of ${device.instances.length} boards of this design: ${device.instances.join(', ')}. ` : ''}
           Pick a pin to declare what it does.</p>
-        {device.interfaces.map(i => pinTable(i.id, `${i.ref} pin`, pins.filter(n => n.interface === i.id)))}
+        {device.interfaces.filter(i => i.connector).map(i => pinTable(i.id, `${i.ref} pin`, pins.filter(n => n.interface === i.id)))}
+        {device.interfaces.some(i => !i.connector) && <p className="muted">No connector of the harness
+          meets {device.interfaces.filter(i => !i.connector).map(i => i.ref).join(', ')}.</p>}
       </> : <>
         <h3>{name}</h3>
         <p className="muted">{label && label !== name ? `${label}. ` : ''}{g.devices.length ? 'It mates no board in the design. ' : ''}Pick a pin to declare what it does.</p>

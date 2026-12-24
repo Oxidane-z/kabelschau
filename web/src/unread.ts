@@ -82,6 +82,9 @@ export function takeOut(raw: Fields): { raw: Fields; unread: Unread[] } {
     else if (key === 'topology') {
       const { nodes, segments } = kind as Record<string, Kind[]>, topo = v as Fields
       out[key] = { ...topo, nodes: list('topology.nodes', topo.nodes, nodes), segments: list('topology.segments', topo.segments, segments) }
+    } else if (key === 'connections') {                              // the list a system is made from: each row on its own
+      const { rows } = kind as Record<string, Kind[]>, listed = v as Fields
+      out[key] = item({ ...listed, ...(listed.rows != null && { rows: list('connections.rows', listed.rows, rows) }) }, kind as { [k: string]: Kind }, [])
     } else if (key === 'system_view') {                              // where boxes are drawn: each place on its own
       const bad: Fields = {}, good: Fields = {}
       for (const [k, m] of Object.entries(v as Fields)) {
@@ -117,9 +120,10 @@ const whole = <T>(v: T): T => {
  *  section is no list, its field `x-unread`. */
 export function putBack(file: Fields, unread: Unread[] = []): Fields {
   const out = Object.fromEntries(Object.entries(file).map(([k, v]) => [k, Array.isArray(v) ? v.map(whole) : whole(v)]))
-  if (plain(out.topology)) out.topology = Object.fromEntries(Object.entries(out.topology).map(([k, v]) => [k, Array.isArray(v) ? v.map(whole) : v]))
+  for (const at of ['topology', 'connections'])
+    if (plain(out[at])) out[at] = Object.fromEntries(Object.entries(out[at] as Fields).map(([k, v]) => [k, Array.isArray(v) ? v.map(whole) : v]))
   for (const { at, index, value } of unread) {
-    const key = at.slice(at.indexOf('.') + 1), holder = (at === key ? out : out.topology ?? {}) as Fields, now = holder[key]
+    const key = at.slice(at.indexOf('.') + 1), holder = (at === key ? out : out[at.slice(0, at.indexOf('.'))] ?? {}) as Fields, now = holder[key]
     if (index != null) holder[key] = [...(now as unknown[] ?? []).slice(0, index), value, ...(now as unknown[] ?? []).slice(index)]
     else if (empty(now) || (key === 'topology' && Object.values(now as Fields).every(empty))) holder[key] = value
     else if (Array.isArray(now)) holder[key] = [value, ...now]
@@ -151,6 +155,8 @@ export function setAside(doc: Doc): { where: string; says: string; whole: string
     items(key, doc[key as keyof Doc], (d, change) => ({ ...d, [key]: change(d[key as keyof Doc] as unknown as Fields[]) }))
   for (const key of ['nodes', 'segments'] as const)
     items(key, doc.topology[key], (d, change) => ({ ...d, topology: { ...d.topology, [key]: change(d.topology[key] as unknown as Fields[]) } as Doc['topology'] }))
+  fields('connections', doc.connections, (d, next) => ({ ...d, connections: next(d.connections as Fields) }))
+  items('connections.rows', doc.connections?.rows, (d, change) => ({ ...d, connections: { ...d.connections, rows: change(d.connections?.rows as Fields[]) } }))
   const met = new Map<string, number>()
   return out.map(x => { const key = `${x.where} ${x.whole}`, nth = (met.get(key) ?? 0) + 1; met.set(key, nth); return { ...x, nth } })
 }

@@ -114,7 +114,7 @@ export function AddBoard({ boards, doc, library, task, added, ...asking }: Askin
   const missing = part && to ? stillMissing(Number(length) > 0, coax ? [] : Object.values(looks), housing ? [] : [part.ref], !coax && insulation.asked && !look.od).concat(coax?.missing ?? []) : []
   const unfit = coax ? [] : unfitGauges(looks, offered.sizes)
   const existing = device !== NEW ? (doc.devices ?? []).find(d => d.id === device) : undefined
-  const already = existing && part && (existing.interfaces ?? []).some(i => i.ref === part.ref)
+  const already = existing && part && (existing.interfaces ?? []).some(i => i.ref === part.ref && doc.bindings?.some(b => b.interface === i.id))
   const newId = idOf(id.trim(), '') || defaultId
 
   const add = () => {

@@ -66,7 +66,7 @@ def check(design) -> None:
 
 def rows(design) -> list:
     """One row for each group: ``[{twist, wires, pair, pitch_mm, cable}]``."""
-    of = {w["id"]: str(w.get("cable") or "") for w in design.wires}
+    of = {w["id"]: c if (c := str(w.get("cable") or "")) in design.cables else "" for w in design.wires}      # else it names a run: loose wires
     return [{"twist": t["id"], "wires": list(t["wires"]), "pair": t["pair"], "pitch_mm": t["pitch_mm"], "cable": of[t["wires"][0]]}
             for t in design.twists.values()]
 

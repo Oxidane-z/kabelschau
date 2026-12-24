@@ -112,10 +112,30 @@ describe('a coax', () => {
   })
 })
 
+describe('what the checks miss of a coax', () => {
+  const problems = () => p.root.querySelector('.bottom-body') as FakeElement
+  /** The button of the problem of this rule on W4 or C1, which leads to where it is given. */
+  const go = (rule: string) => problems().querySelectorAll('ul.issues li').find(l => l.querySelector('code.rule')?.textContent === rule && /\b(W4|C1)\b/.test(l.textContent))?.querySelector('button.go')
+  const cursor = () => (document.activeElement as unknown as FakeElement).getAttribute('data-sets')
+
+  it('leads to its type, and to the end of its shield, and is gone once they are given', async () => {
+    p.click(p.button('Problems', p.root.querySelector('.bottom')))
+    await p.until(() => go('incomplete-wire') && go('coax-shield'), 'the problems of W4')
+    p.click(go('incomplete-wire'))
+    expect(cursor()).toBe('cable C1 type')
+    p.click(go('coax-shield'))
+    expect(cursor()).toBe('cable C1 shield_ends')
+    expect(group('Ends of the shield of C1')!.querySelector('.found')?.textContent).toMatch(/^At J2\.3 the shield of coax C1 goes nowhere\./)
+    choose(field('cable C1 type'), 'RG316')
+    choose(field('cable C1 shield_ends'), 'insulated')
+    await p.until(() => !go('incomplete-wire') && !go('coax-shield'), 'the problems to go')
+  }, 20_000)
+})
+
 describe('a wire that is no coax', () => {
   it('at a connector for coaxial cable says so, and is made one once what is lost is accepted', () => {
     wire('W3')
-    expect(text()).toContain('R1 is a connector for coaxial cable, and this wire is none.')
+    expect(text()).toContain('R1 is a connector for coaxial cable, and this wire is not given as a coax.')
     press('Make it a coax')
     expect(p.stored()).toEqual(before)
     expect(group('Make W3 a coax')!.textContent).toMatch(/W3 would lose AWG 26 and colour WH/)

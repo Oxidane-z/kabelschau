@@ -59,7 +59,7 @@ export const coaxMade = (before: Doc, after: Doc): string[] => after.wires.flatM
 /** What to say where a wire that was there now ends at a connector for a coax, and is none. */
 export const notCoax = (doc: Doc, wire: string): string | false => {
   const w = doc.wires.find(x => x.id === wire)!, at = rfEnds(doc, w).map(e => e.id)
-  return at.length > 0 && !coaxOf(doc, w) && `${some(at)} ${at.length > 1 ? 'are connectors' : 'is a connector'} for coaxial cable, and ${wire} is none.`
+  return at.length > 0 && !coaxOf(doc, w) && `${some(at)} ${at.length > 1 ? 'are connectors' : 'is a connector'} for coaxial cable, and ${wire} is not given as a coax.`
 }
 
 /** A refusal where wires are given what a centre conductor does not have, or are put in or out of the cable of a coax. */

@@ -182,7 +182,7 @@ describe('a wire drawn to a connector for coaxial cable', () => {
     expect(r.notes.join(' ')).not.toMatch(/say what it is/)
     const there = freeze({ ...patchWire(doc, 'W1', { cable: 'C1' }), cables: [{ id: 'C1', type: '4-core' }] }), core = await did(there, 'wire.add', { from: 'R1.1', to: 'J2.4', cable: 'C1' })
     expect([core.doc.cables, wireOf(core.doc, 'W6').cable]).toEqual([there.cables, 'C1'])
-    expect(core.notes).toContain('R1 is a connector for coaxial cable, and W6 is none.')
+    expect(core.notes).toContain('R1 is a connector for coaxial cable, and W6 is not given as a coax.')
   })
   it('is none between other connectors: the control', async () => {
     const r = await did(doc, 'wire.add', { from: 'J1.4', to: 'J3.2', awg: 24 })
@@ -190,7 +190,7 @@ describe('a wire drawn to a connector for coaxial cable', () => {
   })
   it('stays what it was where a wire that ended loose goes on to one, and that is said', async () => {
     const r = await did(doc, 'loose.join', { id: 'LE1', to: 'R1.1' })
-    expect([r.doc.cables, r.notes.at(-1)]).toEqual([undefined, 'R1 is a connector for coaxial cable, and W4 is none.'])
+    expect([r.doc.cables, r.notes.at(-1)]).toEqual([undefined, 'R1 is a connector for coaxial cable, and W4 is not given as a coax.'])
   })
   it('goes with its cable when it is deleted', async () => {
     const [d, w] = addWire(doc, 'R1.1', 'R2.1')

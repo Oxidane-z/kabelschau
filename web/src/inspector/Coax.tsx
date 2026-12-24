@@ -37,7 +37,7 @@ export function MakeCoax({ doc, w, run }: Props) {
   const at = rfEnds(doc, w).map(e => e.id), alone = !w.cable || !doc.wires.some(x => x !== w && x.cable === w.cable && x.core !== 's')
   if (coaxOf(doc, w) || w.core === 's' || (!at.length && !alone)) return null
   return <>
-    {at.length > 0 && <p className="muted note">{join(at)} {at.length > 1 ? 'are connectors' : 'is a connector'} for coaxial cable, and this wire is none.</p>}
+    {at.length > 0 && <p className="muted note">{join(at)} {at.length > 1 ? 'are connectors' : 'is a connector'} for coaxial cable, and this wire is not given as a coax.</p>}
     <Asked key={w.id} label="Make it a coax" primary="Make it one" name={`Make ${w.id} a coax`} lost={alone ? coaxLoses(doc, w.id) : ''} go={seen => run('wire.coax', { id: w.id, ...seen })} />
   </>
 }

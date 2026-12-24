@@ -5,6 +5,7 @@ import { type Mapping, type Moved, type MovedShield, type Rewiring, mappingOf, m
 import type { Doc, Exit } from '../model/types'
 import { keepCavities } from '../pins'
 import { ACCEPT, type Point, flag, id, oneOf, point, posOf, text } from './args'
+import { coaxMade } from './coax'
 import { already, count, done, has, missing, some } from './done'
 import { deletes } from './items'
 import { notFound, refuse } from './refuse'
@@ -41,7 +42,7 @@ const add: Edit<{ style?: string; pins?: number; label?: string; exit?: Exit; at
     const wires = next.wires.map(w => w.id).filter(w => !had.has(w))
     return done(doc, next, { select: { kind: 'connector', id: made.id },
       value: { connector: made.id, ...(made.far && { far: made.far, segment: made.segment, wires }) },
-      notes: [made.far && `${made.id} and ${made.far} are the two ends of a finished cable.`] })
+      notes: [made.far && `${made.id} and ${made.far} are the two ends of a finished cable.`, ...coaxMade(doc, next)] })
   },
 }
 
@@ -130,7 +131,7 @@ const connect: Edit<{ from: string; to: string; mapping?: string; dry_run?: bool
     if ((lost || r.doubts.length) && !a.accept_loss)
       return refuse('would-lose', `${lost ? `This takes away ${lost}. ` : ''}${r.doubts.length ? `${r.doubts.join(' ')} ` : ''}Look at it with dry_run, and call it with accept_loss: true to do it.`, 'accept_loss')
     return done(doc, r.doc, { value, notes: [rewiredText(r, a.from, a.to, mode.name), value.segment && `Added segment ${value.segment} between them: set its length.`,
-      noRun(r.doc, value.added, a.from, a.to)] })
+      noRun(r.doc, value.added, a.from, a.to), ...coaxMade(doc, r.doc)] })
   },
 }
 

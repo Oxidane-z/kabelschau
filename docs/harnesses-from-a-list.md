@@ -1,10 +1,10 @@
 # All harnesses from a list of connections, made again without losing work
 
-A design for [0.4](development-plan.md), step 1. The owner approved it on 2026-12-24, with all of [section 9](#9-decided) as proposed.
+A design. Reading a list and making its harnesses (parts 1 and 2) come with 0.3.0, the rest after it. The owner approved it on 2026-12-24, with all of [section 9](#9-decided) as proposed.
 **Built so far: parts 1 and 2** of [section 11](#11-how-it-is-built-afterwards), reading the list and making its cables. A line that was made is
 not brought up to date yet when the list or a board changes (part 3).
 
-Today a person picks the two connectors of every cable. In 0.4 a list says which connectors are joined, the boards say what
+Today a person picks the two connectors of every cable. With this a list says which connectors are joined, the boards say what
 is on their pins, and all harnesses are made at once. Lists and boards change, and people work on what was made. So the
 question comes first: how is it all made again without undoing what a person did?
 

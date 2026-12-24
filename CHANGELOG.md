@@ -205,8 +205,8 @@ What changed for someone who uses the editor or the Python package. The number a
   past column Z have names of their own. [#10]
 - Of two versions of the editor published within minutes, the browser could keep a mix that stayed blank without a
   network.
-- A design that keeps a list of connections, as 0.4 is to write it, is opened and saved with that list as it is, and no longer
-  taken for a WireViz file.
+- A design that keeps a list of connections is opened and saved with that list as it is, and no longer taken for a WireViz
+  file.
 - A connector on the canvas is only the connector: the white or black box round its picture is gone, in the light and the
   dark look, and its lines stay clear when it is drawn small.
 - **A part number, terminal or number of pins changed by hand on a model of the catalogue stays when the design is

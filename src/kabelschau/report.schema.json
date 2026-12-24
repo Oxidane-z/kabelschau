@@ -33,7 +33,45 @@
         "system": {"$ref": "#/$defs/SystemGraph", "description": "boards, connectors and wires as one graph"},
         "calculations": {"$ref": "#/$defs/Calculations", "description": "voltage drop, mass, bundle diameters and bend radii"},
         "build": {"$ref": "#/$defs/Build", "description": "how far building is, as the status of each segment says"},
-        "missing_for_quote": {"type": "array", "items": {"$ref": "#/$defs/MissingForQuote"}, "description": "what a harness maker needs for a quote and the design does not say. It stops nothing: whether the design may be made is `release` alone"}
+        "missing_for_quote": {"type": "array", "items": {"$ref": "#/$defs/MissingForQuote"}, "description": "what a harness maker needs for a quote and the design does not say. It stops nothing: whether the design may be made is `release` alone"},
+        "connections": {"$ref": "#/$defs/Connections", "description": "what is not made of the list of connections the design keeps, only of a design that keeps one"}
+      }
+    },
+    "Connections": {
+      "description": "How far the list of connections a design keeps is made: a line of it is a cable between two board connectors. It stops nothing: whether the design may be made is `release` alone.",
+      "type": "object",
+      "required": ["lines", "made", "not_made"],
+      "additionalProperties": false,
+      "properties": {
+        "lines": {"type": "array", "items": {"$ref": "#/$defs/ListedLine"}, "description": "one for each line, in the order of the list"},
+        "made": {"type": "integer", "description": "of how many there is something in the design"},
+        "not_made": {"type": "integer", "description": "of how many there is nothing in the design"}
+      }
+    },
+    "ListedLine": {
+      "description": "A line of the list, as far as the design itself shows it. Which connector models mate the boards is not looked up here: the operation `connections` does, with the models there are.",
+      "type": "object",
+      "required": ["id", "from", "to", "state", "reasons"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {"type": "string", "description": "its id in the list, \"\" for none"},
+        "from": {"type": "string", "description": "the board and the connector it comes from, \"fc.J3\""},
+        "to": {"type": "string", "description": "the board and the connector it goes to"},
+        "state": {"type": "string", "enum": ["waits", "open", "made"], "description": "made: it is in the design. waits: `reasons` say why it cannot be made. open: nothing here speaks against it, and its housings are still to be looked up"},
+        "reasons": {"type": "array", "items": {"$ref": "#/$defs/LineReason"}, "description": "why it waits, each reason there is"}
+      }
+    },
+    "LineReason": {
+      "description": "One thing that is open about a line of the list.",
+      "type": "object",
+      "required": ["code", "message", "end"],
+      "additionalProperties": false,
+      "properties": {
+        "code": {"type": "string", "enum": ["bad-line", "no-board", "no-connector", "not-fitted", "names-open", "pin-taken", "no-housing", "several-housings", "kind-differs", "no-terminal", "insulation-missing"], "description": "a stable id of the kind of reason"},
+        "message": {"type": "string", "description": "the reason in a sentence for a person"},
+        "end": {"type": "string", "enum": ["", "from", "to"], "description": "the end of the cable it is about, \"\" for both or neither"},
+        "size": {"type": "string", "description": "for insulation-missing: the size of the wire whose diameter is asked for, such as \"28 AWG\""},
+        "missing": {"type": "string", "description": "for no-terminal where the size of the wire is not given: \"gauge\""}
       }
     },
     "Issue": {

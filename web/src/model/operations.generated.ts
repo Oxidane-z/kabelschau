@@ -1,7 +1,7 @@
 // Made by tools/engine_types.py from the table in src/kabelschau/bridge.py: change that, and run it again.
 // What the engine can be asked besides checking the open design (engine.ts `task`), and what it answers.
 import type { Doc, Style } from './types'
-import type { Report, CutRow } from './report.generated'
+import type { Report, LineReason, CutRow } from './report.generated'
 /** A problem with what was asked for. */
 export type EngineIssue = {
   level: 'error' | 'warning'; /** a stable id of the kind of problem */ code: string; /** the id or the place it is about, "" for none */ where: string
@@ -90,6 +90,29 @@ export type PinTablePlan = {
   /** the file as read */ table: { encoding: string; delimiter: string; /** the line of the heading, 0 for none */ heading: number; rows: { line: number; cells: string[] }[]; columns: ({ heading: string; /** what it holds, "" for a column that is not read */ role: string; unit: '' | 'awg' | 'mm2' })[]; /** what a person should know of it. With an error among them nothing was made */ issues: EngineIssue[] }
   /** what it says of the design */ plan: { /** by role: the column it is in, from 0 */ columns: Record<string, number>; /** what a person should know of it. With an error among them nothing was made */ issues: EngineIssue[]; rows: ({ line: number; does: 'add' | 'change' | 'same'; /** "" for a new one */ wire: string; from: string; to: string; set: WireSaid; was: WireSaid; notes: string[] })[]; skipped: { line: number; code: string; reason: string; cells: string[] }[]; /** what taking it changes */ edits: { /** new wires: {from, to} and what WireSaid has */ add: unknown[]; change: ({ wire: string; set: WireSaid; drop: ('awg' | 'mm2')[] })[]; /** new runs, two ends each, their length not known */ runs: string[][] } }
 }
+/** What a list of connections says of a design, and the design with it. Nothing is made of it yet. */
+export type Lines = {
+  /** how the list was read, null where none was given */ list: { encoding: string; delimiter: string; /** the line of the heading, 0 for none */ heading: number; columns: { heading: string; /** what it holds, "" for a column that is not read */ role: string; unit: string }[] } | null
+  /** the boards the list names */ boards: ({ /** as the list has it */ name: string; /** the board of the design it is */ device: string; /** the file that board was read from, "" for none */ file: string; /** a file given that has the same name, "" for none */ proposed: string; state: 'new' | 'known' | 'added' | 'differs' | 'no-file'; /** how many of its connectors the design has then */ connectors: number; message: string })[]
+  /** wire sizes whose diameter over the insulation is asked for, or given for all of them */ sizes: ({ size: string; od_mm: number | null })[]; lines: Line[]
+  /** ids of lines the list no longer has */ gone: string[]; format: string | null; /** the design made, a new one; null where it was refused */ document: Doc | null
+  /** what a person should know of it. With an error among them nothing was made */ issues: EngineIssue[]
+}
+/** A cable of the list: whether all that is needed to make it is certain. */
+export type Line = {
+  id: string; /** a board and its connector, "fc.J3" */ from: string; to: string; kind: '' | 'loose' | 'twisted' | 'coax' | 'finished'; state: 'certain' | 'waits' | 'made'
+  /** why it waits: all there are */ reasons: LineReason[]; ends: { from: LineEnd; to: LineEnd }
+  /** the pins a wire would join */ wires: { from: string; to: string; net: string; /** the name at the other end, where it differs */ other?: string; /** why the two pins are joined */ basis: string }[]
+  /** the nets no wire takes, by end */ left: { from: LineLeft; to: LineLeft }; /** what the list leaves out */ not_given: ('kind' | 'length' | 'gauge' | 'type')[]
+  notes: string[]
+  /** against the list the design had: "gone" is no longer in it, "kept" was made and left as it is, "" where no list was read */ change: '' | 'new' | 'changed' | 'same' | 'gone' | 'kept'
+  /** the line of the file, 0 for one that is not in it */ line: number
+}
+export type LineEnd = {
+  board: string; connector: string; /** the board of the design, "" where there is none */ device: string; /** its recorded connector */ interface: string
+  /** the connector model it would take, "" where that is open */ housing: string; /** those that mate it */ housings: { style: string; model: string }[]
+}
+export type LineLeft = { net: string; pins: string[] }[]
 /** A design made of another program's file. */
 export type WirevizImport = {
   format: 'wireviz' | 'altium-wiring'; version: string; /** the design made, a new one; null where it was refused */ document: Doc | null
@@ -196,6 +219,10 @@ export type Operations = {
   'new-revision': { payload: { /** the design of the release */ doc: Doc; /** the checksums of its files, one or both */ parent: { source_sha256?: string; package_sha256?: string }; /** revisions there are already */ taken?: string[] }; result: Made }
   /** Read a CSV file with a row for each pin, and say what it changes in the design. */
   'pin-table': { payload: { doc: Doc; /** what a person says instead of what is found out: {delimiter, heading, columns, connector, unit} */ choices: Record<string, unknown> | null }; file: Uint8Array; result: PinTablePlan }
+  /** A list of the cables of a system: a row for each, from one board connector to another. */
+  connections:
+    | /** What the list says, which of its lines are certain, and why the others wait. Nothing is changed. */ { payload: { action: 'read'; doc: Doc; /** boards as `read` and `plan` give them */ boards: Board[]; /** connector models to look for a mating housing in */ styles: Style[]; /** what is known of the list; its file, or the pasted cells, go with it. Without a file the list the design has is looked at again */ list: { /** of the file */ name?: string; delimiter?: string; /** the line that has the headings */ heading?: number; /** which column has what, from 0: {id: 0, from_board: 1} */ columns?: Record<string, number>; /** by the name of a board in the list: the name of its file, {device: id} for a board of the design, or null for one without a file */ ties?: Record<string, unknown>; /** by size of the wire, such as 28 AWG: the diameter over its insulation in mm, null to forget it */ insulation?: Record<string, number | null>; /** ids of lines the list no longer has, to take out of the design */ remove?: string[] } }; file?: Uint8Array; result: Lines }
+    | /** The design with the list and the boards it names. No cable is made of it yet. */ { payload: { action: 'take'; doc: Doc; /** boards as `read` and `plan` give them */ boards: Board[]; /** connector models to look for a mating housing in */ styles: Style[]; /** what is known of the list; its file, or the pasted cells, go with it. Without a file the list the design has is looked at again */ list: { /** of the file */ name?: string; delimiter?: string; /** the line that has the headings */ heading?: number; /** which column has what, from 0: {id: 0, from_board: 1} */ columns?: Record<string, number>; /** by the name of a board in the list: the name of its file, {device: id} for a board of the design, or null for one without a file */ ties?: Record<string, unknown>; /** by size of the wire, such as 28 AWG: the diameter over its insulation in mm, null to forget it */ insulation?: Record<string, number | null>; /** ids of lines the list no longer has, to take out of the design */ remove?: string[] } }; file?: Uint8Array; result: Lines }
   /** Connectors with one pin that are soldered wire ends in truth. */
   soldered:
     | /** Those that may be. */ { payload: { action: 'list'; doc: Doc }; result: Candidate[] }

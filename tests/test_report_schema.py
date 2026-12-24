@@ -18,7 +18,9 @@ from kabelschau.convert import v1_to_v2
 from kabelschau.design import Design
 from kabelschau.file_format import detect_bytes
 from kabelschau.wireviz import import_wireviz
+from listed import LIST
 from test_calc import LOAD, bent, tee
+from test_connections import taken
 from test_design import _bom_doc
 from test_erc_through import IN3, OUT5, PASS, hub
 from test_finished_cables import two as finished
@@ -32,7 +34,8 @@ SCHEMA = json.loads((ROOT / "src" / "kabelschau" / "report.schema.json").read_te
 
 # What the schema describes and no design here brings out, each with the reason. One that a report has after all is
 # no fault, so these may stand here before the engine gives them and after.
-RARE: dict = {}
+_LIBRARY = "a report has no library of connector models to look housings up in: the operation `connections` gives it"
+RARE: dict = {"LineReason.%s" % k: _LIBRARY for k in ("size", "missing", "code=no-housing", "code=several-housings", "code=no-terminal", "code=insulation-missing")}
 
 
 # ---- as much of JSON Schema as the schema uses ---------------------------------------------------------------
@@ -210,6 +213,13 @@ def _named_by_its_model() -> dict:
     return dict(doc, devices=doc["devices"][:1], bindings=doc["bindings"][:1])
 
 
+def _listed() -> dict:
+    """A list of connections none of whose lines is made but one, over boards of which one has no file."""
+    doc = taken(LIST + "K11;fc;J9;sensor-A;J4;twisted;28;1;0.8;;1-1;\n")["document"]
+    doc["connections"]["rows"][3]["made"] = {"wires": [{"id": "W1"}]}
+    return doc
+
+
 def _logic() -> dict:
     """An output whose levels an input does not read, through a board that joins two connectors, and a pull-up."""
     return hub(dict(OUT5, voh=2.4, vol=0.4), PASS, PASS, dict(IN3, vih=2.6, vil=0.3, pull_up={"volts": [4.75, 5.25]}))
@@ -235,6 +245,7 @@ SMALL = {
     "a coax beside a twisted pair": _coax_and_twist,
     "coax in the wrong places": _coax_in_the_wrong_places,
     "twists the rules find something in": _twists_at_odds,
+    "a list of connections": _listed,
 }
 
 

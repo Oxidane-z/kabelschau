@@ -1,0 +1,342 @@
+"""A list of connections and its boards taken into a design: the rows kept in its section ``connections``, and each board
+the list names recorded with all its connectors and their pins, used or not (docs/harnesses-from-a-list.md).
+
+No cable, wire, connector or housing is made of it. What of the list is certain and what waits is worked out from the
+design by lines.py, each time it is asked for.
+
+    take(doc, spec, boards, styles, data)     the design with the list and its boards, and what the lines are then
+    read(...)                                 the same without the design: a look at what taking it would give
+"""
+from __future__ import annotations
+
+import copy
+
+from . import connections, lines
+from .boards import _natural
+from .cells import DASH, gauge, issue, key
+from .design import Design
+from .formats import format_version
+from .kicad import _files, _free, _id, _snapshot, combine, compare
+from .names import join as _join
+from .values import _number
+
+# What a row of the list says. Anything else a kept row has (what was made of it, a field of a later version) stays.
+FIELDS = ("id", "from", "to", "kind", "awg", "mm2", "length_mm", "od_mm", "type", "pins", "note", "unread")
+
+
+class Refused(ValueError):
+    """Nothing is taken: a choice that cannot be read, or a design that cannot be added to."""
+
+    def __init__(self, code: str, message: str):
+        super().__init__(message)
+        self.issue = issue(code, message)
+
+
+# ---- the choices ---------------------------------------------------------------------------------------------
+
+def _called(board: dict) -> str:
+    """The file a board is known by: that of the board, not of a netlist beside it."""
+    return str((board.get("source") or {}).get("file") or board.get("name") or "")
+
+
+def _stems(board: dict) -> set:
+    """What a board is called, to compare with a name in the list: its files without their ending, its name and title."""
+    said = {f.rsplit("/", 1)[-1].rsplit("\\", 1)[-1].rsplit(".", 1)[0] for f in _files(board)} | {str(board.get(k) or "") for k in ("name", "title")}
+    return {key(s) for s in said} - {""}
+
+
+def _insulation(given) -> dict:
+    """``{"28 AWG": 0.95 or None}`` of what was given for each size of wire; None takes it away."""
+    out = {}
+    if not isinstance(given or {}, dict):
+        raise Refused("bad-choice", "The diameters over the insulation are given by size of the wire, such as 28 AWG: 0.95.")
+    for text, od in (given or {}).items():
+        size, why = gauge(str(text))
+        if why or not (od is None or (_number(od) and od <= connections.MAX_OD_MM)):
+            raise Refused("bad-choice", "%s: %s is no size of a wire with a diameter over its insulation in mm." % (text, od))
+        out[connections.size(size)] = od
+    return out
+
+
+def _tie(name: str, given, boards: list, devices: dict):
+    """What a name in the list was said to be: ``("board", board)``, ``("device", id)``, or ``("", None)`` for no file."""
+    if given in (None, ""):
+        return "", None
+    if isinstance(given, dict) and str(given.get("device") or "") in devices:
+        return "device", str(given["device"])
+    if isinstance(given, str):
+        found = [b for b in boards if given in _files(b) | {_called(b)}]
+        if len(found) == 1:
+            return "board", found[0]
+        if found:
+            raise Refused("bad-choice", "%d of the files are called %s: give them names of their own." % (len(found), given))
+    raise Refused("bad-choice", "%s is to be %s, which is neither a file that was given nor a board of the design." % (
+        name, given.get("device") if isinstance(given, dict) else given))
+
+
+# ---- the rows ------------------------------------------------------------------------------------------------
+
+def _said(row: dict) -> dict:
+    return {k: row[k] for k in FIELDS if row.get(k) not in (None, "", {})}
+
+
+def _merge(held: list, fresh: list, remove) -> list:
+    """The rows of a design (``held``) with those of a list read again (``fresh``, as connections.read gives them):
+    ``[(row, change, line)]``. A row is known again by its id; one the list no longer has stays until ``remove`` names it.
+    A row something was made of is left as it is. ``change`` is ``new``, ``changed``, ``same``, ``gone`` or ``kept`` (made,
+    and the list says something else now), ``line`` the line of the file, 0 for a row that is not in it."""
+    old: dict = {}
+    for r in held:
+        old.setdefault(str(r.get("id") or ""), []).append(r)
+    out, seen = [], set()
+    for it in fresh:
+        r, line = it["row"], it["line"]
+        rid = str(r.get("id") or "")
+        before = old.get(rid, []) if rid else []
+        if any(connections.is_made(b) for b in before):         # made of the list as it was: another step brings it up to date
+            out += [(b, "same" if _said(b) == _said(r) else "kept", line) for b in before if rid not in seen]
+        else:
+            b = before[0] if len(before) == 1 and rid not in seen else {}
+            out.append((dict(r, **{k: v for k, v in b.items() if k not in FIELDS}),
+                        "new" if not before else "same" if any(_said(x) == _said(r) for x in before) else "changed", line))
+        seen.add(rid)
+    for r in held:
+        rid = str(r.get("id") or "")
+        made = connections.is_made(r)
+        if (rid and rid in seen) or (not made and (not rid or rid in remove)):      # one without an id cannot be known again
+            continue
+        out.append((r, "gone", 0))
+    return out
+
+
+# ---- the boards ----------------------------------------------------------------------------------------------
+
+class _Recorder:
+    """Puts boards into the document that is being made."""
+
+    def __init__(self, doc: dict, styles):
+        self.doc, self.styles = doc, styles
+        self.devices = {str(d["id"]): d for d in doc.get("devices") or [] if isinstance(d, dict) and d.get("id") not in (None, "")}
+        self.bound = {str(b.get("interface")) for b in doc.get("bindings") or [] if isinstance(b, dict)}
+        self.ids = {str(i.get("id")) for d in self.devices for i in self.held(d)}
+
+    def held(self, did: str) -> list:
+        return [i for i in self.devices[did].get("interfaces") or [] if isinstance(i, dict)]
+
+    def filed(self, did: str) -> bool:
+        return bool(self.devices[did].get("source")) or any(i.get("pins") for i in self.held(did))
+
+    def new(self, name: str) -> str:
+        did = _free(_id(name, "BOARD"), self.devices)
+        dev = {"id": did} if did == name else {"id": did, "name": name}
+        self.doc.setdefault("devices", []).append(dev)
+        self.devices[did] = dev
+        return did
+
+    def _iid(self, did: str, ref: str) -> str:
+        iid = _free(_id("%s-%s" % (did, ref), "IF"), self.ids)
+        self.ids.add(iid)
+        return iid
+
+    def _put(self, did: str, interfaces: list) -> None:
+        dev = self.devices[did]
+        dev.pop("interfaces", None)                     # last in the file
+        dev["interfaces"] = interfaces
+
+    def name_only(self, did: str, refs: list) -> None:
+        """A board without a file: the connectors the list names, with nothing known of their pins."""
+        keep = [i for i in self.held(did) if str(i.get("id")) in self.bound or i.get("pins") or str(i.get("ref")) in refs]
+        self._put(did, keep)
+        for ref in refs:
+            if all(str(i.get("ref")) != ref for i in keep):
+                keep.append({"id": self._iid(did, ref), "ref": ref})
+
+    def record(self, did: str, board: dict, refs: list) -> int:
+        """All connectors of a board, and any other part the list names: how many were not recorded with their pins yet."""
+        before = self.held(did)
+        out = [i for i in before if i.get("pins") or str(i.get("id")) in self.bound]
+        there, n = [str(i.get("ref")) for i in out], 0
+        self._put(did, out)
+        for part in sorted((p for p in board["parts"] if p.get("pins") and (p.get("connector") or p["ref"] in refs)), key=lambda p: _natural(p["ref"])):
+            if part["ref"] in there:
+                continue
+            was = next((str(i["id"]) for i in before if str(i.get("ref")) == part["ref"] and i.get("id") and i not in out), None)
+            out.append(_snapshot(part, was if was and all(str(i.get("id")) != was for i in out) else self._iid(did, part["ref"]), board))
+            n += 1
+        dev = self.devices[did]
+        if not dev.get("source"):
+            interfaces = dev.pop("interfaces")
+            dev["source"] = dict(board.get("source") or {})
+            if board.get("sources"):
+                dev["sources"] = [dict(s) for s in board["sources"]]
+            dev["interfaces"] = interfaces
+        return n
+
+    def forget(self, dids) -> list:
+        """Boards that are only known by a name the list no longer has: they go, and it is said which."""
+        gone = [d for d in dids if d in self.devices and not self.filed(d) and all(str(i.get("id")) not in self.bound for i in self.held(d))]
+        self.doc["devices"] = [d for d in self.doc.get("devices") or [] if not (isinstance(d, dict) and str(d.get("id")) in gone)]
+        for d in gone:
+            del self.devices[d]
+        return gone
+
+    def differ(self, ties: list) -> set:
+        """Which boards the design has recorded are not as their files, ``[(id, board)]``, have them now. Taking the
+        differences is Update from boards."""
+        ties = [(did, board) for did, board in ties if did and self.filed(did)]
+        if not ties:
+            return set()
+        boards = list({id(b): b for _, b in ties}.values())
+        at = {did: next(i for i, b in enumerate(boards) if b is board) for did, board in ties}
+        found = compare(self.doc, boards, {"devices": {d: at.get(d) for d in self.devices}}, self.styles)
+        return {c["device"] for c in found["changes"]} | {i["device"] for i in found["interfaces"] if i["status"] == "choose"}
+
+
+def _named(rows: list) -> dict:
+    """The boards rows name, each with the connectors they name on it."""
+    out: dict = {}
+    for r in rows:
+        for end in lines.ENDS:
+            board, ref = connections.split_end(r.get(end))
+            if board:
+                refs = out.setdefault(board, [])
+                if ref and ref not in refs:
+                    refs.append(ref)
+    return out
+
+
+def _boards(rec: _Recorder, held: dict, rows: list, boards: list, ties: dict) -> list:
+    """Records each board the rows name, and says what became of it."""
+    named = _named(rows)
+    for name in ties:
+        if name not in named:
+            raise Refused("bad-choice", "The list names no board %s." % name)
+    out, ids = [], held.setdefault("boards", {})
+    tied = {name: _tie(name, ties.get(name), boards, rec.devices) for name in named}
+    known = {name: lines.device_of(rec, held, name) for name in named}
+    differ = rec.differ([(known[name], given) for name, (what, given) in tied.items() if what == "board"])
+    for name in sorted(named, key=_natural):
+        refs, did, (what, given) = sorted(named[name], key=_natural), known[name], tied[name]
+        alike = [_called(b) for b in boards if key(name) in _stems(b)]
+        said = {"name": name, "device": "", "file": "", "proposed": alike[0] if len(alike) == 1 else "", "state": "no-file", "connectors": 0, "message": ""}
+        if what == "device":
+            did = given
+        elif not did:
+            did = rec.new(name)
+        if what == "board":
+            if did in differ:
+                said.update(state="differs", message="%s is not as the design recorded %s. It stays as it is: take the differences with "
+                                                     "Update from boards, then read the list again." % (_called(given), did))
+            else:
+                was, n = rec.filed(did), rec.record(did, given, refs)
+                said.update(state="known" if was and not n else "added" if was else "new", message="" if not was or not n else
+                            "%d more connector%s of it %s recorded." % (n, "" if n == 1 else "s", "is" if n == 1 else "are"))
+        elif rec.filed(did):
+            said["state"] = "known"
+        else:
+            rec.name_only(did, refs)
+            said["message"] = "No file is given for it, so its pins are not known and its lines wait."
+        said.update(device=did, connectors=len(rec.held(did)), file=str((rec.devices[did].get("source") or {}).get("file") or ""))
+        if lines.device_of(rec, {}, name) == did:
+            ids.pop(name, None)
+        else:
+            ids[name] = did
+        out.append(said)
+    for name in [n for n in ids if n not in named]:         # tied for lines that are gone
+        del ids[name]
+    return out
+
+
+# ---- all of it -----------------------------------------------------------------------------------------------
+
+def _start(doc, spec) -> tuple:
+    if not isinstance(doc, dict) or not isinstance(spec, dict):
+        raise Refused("bad-choice", "Give the design, and what is known of the list.")
+    faults = Design(doc).faults
+    if faults:
+        raise Refused("design-errors", "The design has %d error%s: put %s right first. The first is: %s" % (
+            len(faults), "" if len(faults) == 1 else "s", "it" if len(faults) == 1 else "them", faults[0].message))
+    bad = [m for w, m in connections.problems(doc) if w == "connections"]
+    if bad:
+        raise Refused("bad-connections", "The list the design has cannot be read: %s." % bad[0])
+    ties, remove = spec.get("ties") or {}, spec.get("remove") or []
+    if not isinstance(ties, dict) or not isinstance(remove, list):
+        raise Refused("bad-choice", "ties says for each board of the list which file it is, and remove is a list of ids.")
+    return {str(k): v for k, v in ties.items()}, {str(r) for r in remove}
+
+
+def take(doc: dict, spec: dict, boards=(), styles=(), data=None) -> dict:
+    """``{list, boards, sizes, lines, gone, format, document, issues}``: the design with a list of connections and its
+    boards, as a new document; ``doc`` itself is left as it was.
+
+    ``data``: the list, a CSV file or pasted cells; without it the list the design has is looked at again, with the
+    boards and sizes given now. ``spec``: ``name`` of its file; ``delimiter``, ``heading`` and ``columns`` where they
+    are not to be found out (connections.read); ``ties``, for each board the list names ``"sensor.kicad_pcb"``, a file of
+    ``boards``, ``{"device": "fc"}``, a board the design has, or None for one without a file: one file may be several
+    boards; ``insulation``, the diameter over the insulation in mm for every wire of a size (``{"28 AWG": 0.95}``), where
+    a line does not give its own; ``remove``, the ids of lines the list no longer has that are to go.
+
+    ``list`` is how it was read, None where none was given. ``boards`` says of each name ``{name, device, file, proposed,
+    state, connectors, message}``: ``state`` is ``new``, ``known``, ``added`` (more of its connectors), ``differs`` or
+    ``no-file``, and ``proposed`` a file given that has the same name. ``lines`` are those of lines.judge, each with its
+    ``line`` in the file (0 for none) and its ``change``. ``sizes`` are the wire sizes whose insulation is asked for, or
+    given for all of them. ``gone`` are the lines the list no longer has, which stay until ``remove`` names them."""
+    out = {"list": None, "boards": [], "sizes": [], "lines": [], "gone": [], "format": None, "document": None, "issues": []}
+    issues = out["issues"]
+    try:
+        ties, remove = _start(doc, spec)
+        ods = _insulation(spec.get("insulation"))
+        got = combine(list(boards or []))
+        issues += got["issues"]
+        new = copy.deepcopy(doc)
+        held = new.get("connections") if isinstance(new.get("connections"), dict) else {}
+        odd = [r for r in held.get("rows") or [] if not isinstance(r, dict)]        # kept, though nobody can read them
+        before = connections.rows(new)
+        rows = [(r, "", 0) for r in before if connections.is_made(r) or str(r.get("id") or "") not in remove]
+        if data is not None:
+            read = connections.read(data, spec.get("delimiter") or "", spec.get("heading"), spec.get("columns"))
+            out["list"] = {k: read[k] for k in ("encoding", "delimiter", "heading", "columns")}
+            issues += read["issues"]
+            if any(i["level"] == "error" for i in read["issues"]):
+                return out
+            rows = _merge(before, read["rows"], remove)
+            held["source"] = {"file": str(spec["name"])} if spec.get("name") else {}
+        elif not before:
+            raise Refused("no-list", "The design has no list of connections yet, and none was given.")
+        lost = [r for r in before if str(r.get("id") or "") in remove and connections.is_made(r)]
+        if lost:
+            issues.append(issue("line-made", "Something is made of %s, so it stays in the list." % _join([str(r["id"]) for r in lost]), "warning"))
+        sizes = {k: v for k, v in dict(held.get("insulation") or {}, **ods).items() if v is not None}
+        held = dict(held, insulation=sizes, boards=dict(held.get("boards") or {}), rows=[r for r, _, _ in rows] + odd)
+        rec = _Recorder(new, styles)
+        was = {lines.device_of(rec, held, name) for name in _named(before)} - {""}
+        out["boards"] = _boards(rec, held, [r for r, _, _ in rows], got["boards"], ties)
+        gone = rec.forget(was - {b["device"] for b in out["boards"]})
+        if gone:
+            issues.append(issue("board-forgotten", "The list no longer names %s, and nothing but the name was known of %s: taken out of the design." % (
+                _join(sorted(gone, key=_natural)), "it" if len(gone) == 1 else "them"), "warning"))
+        used = {b["file"] for b in out["boards"]} | {str(v) for v in ties.values() if isinstance(v, str)}
+        for b in got["boards"]:
+            if not used & (_files(b) | {_called(b)}):
+                issues.append(issue("board-not-used", "%s is given, and no board of the list is said to be it." % _called(b), "warning"))
+        order = ("source", "boards", "insulation", "rows")
+        new["connections"] = dict({k: held[k] for k in order if held.get(k) or k == "rows"}, **{k: v for k, v in held.items() if k not in order})
+        new["kabelschau"] = format_version(new)
+        design = Design(new)
+        if design.faults:
+            raise Refused("invalid-result", "Taking the list would leave the design failing its checks: %s Please report this." % design.faults[0].message)
+        out["lines"] = lines.judge(design, new, styles)
+        for line, (_row, change, n) in zip(out["lines"], rows):
+            line.update(change=change, line=n)
+        out["gone"] = [x["id"] for x in out["lines"] if x["change"] == "gone"]
+        asked = {r["size"] for x in out["lines"] for r in x["reasons"] if r["code"] == "insulation-missing"} | set(sizes)
+        out["sizes"] = [{"size": s, "od_mm": sizes.get(s)} for s in sorted(asked, key=_natural)]
+        out.update(document=new, format="kabelschau-%d" % new["kabelschau"])
+    except Refused as e:
+        issues.append(e.issue)
+    return out
+
+
+def read(doc: dict, spec: dict, boards=(), styles=(), data=None) -> dict:
+    """What :func:`take` would give, without the design."""
+    return dict(take(doc, spec, boards, styles, data), document=None)

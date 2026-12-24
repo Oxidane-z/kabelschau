@@ -314,7 +314,7 @@ NOTHING_IS_MISSING = set("""
     review-void shield-off-end tight-segment unknown-cable unknown-color unknown-key unwired-connector wire-spec-conflict
     bend-radius declared-vs-board dnp-conflict dnp-wired drive-conflict finished-length finished-short logic-high logic-low
     nc-wired over-voltage pair-polarity pin-type-changed power-conflict pull-up-conflict signal-conflict supply-conflict
-    supply-to-ground under-voltage idle-twist
+    supply-to-ground under-voltage idle-twist bad-connections
     coax-shorted coax-connector coax-impedance coax-joint not-coax bad-coax twist-apart pair-length pair-not-twisted""".split())
 
 

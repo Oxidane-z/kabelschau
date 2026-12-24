@@ -1149,7 +1149,7 @@ class _Writer:
                 self.warn("not-written", str(key), "Not written: '%s'." % key, [str(key)])
         if d.devices or d.bindings:
             self.warn("not-written", "devices", "Not written: the boards the harness connects, and which pin of theirs "
-                      "each harness pin meets (devices and bindings).", sorted(d.interfaces) or sorted(d.devices))
+                      "each harness pin meets (devices and bindings).", sorted(b["interface"] for b in d.bindings) or sorted(d.devices))
         if d.finished:
             self.warn("not-written", "finished_cables", "Not written: that these cables are bought finished, with their part "
                       "numbers and lengths. WireViz lists their connectors and wires as if they were made here.", list(d.finished))

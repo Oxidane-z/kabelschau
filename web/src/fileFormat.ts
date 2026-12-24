@@ -161,7 +161,9 @@ export function detectData(data: unknown): Detection {
   const cables = data.cables
   if (Array.isArray(cables) && cables.length && cables.every(endpointCable)) matches.push(['kabelschau-1', ['cables']])
   let partialWireviz = false
-  if ('connections' in data) {
+  // a design may keep the list it is made from under this name (src/kabelschau/connections.py): a mapping, where WireViz has a list
+  const ours = matches.some(([f]) => NATIVE.includes(f)) && (data.connections == null || isMap(data.connections))
+  if ('connections' in data && !ours) {
     const maps = (['connectors', 'cables'] as const).filter(k => isMap(data[k]))
     const whole = Array.isArray(data.connections) && maps.length > 0
       && (['connectors', 'cables'] as const).every(k => !(k in data) || maps.includes(k))

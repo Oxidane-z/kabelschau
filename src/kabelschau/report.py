@@ -8,7 +8,7 @@ This module is above them all and below the design, which it is handed: design.p
 """
 from __future__ import annotations
 
-from . import bought, calc, checks, coax, findings, names, problems, progress, quote, standing, terminals, twist
+from . import bought, calc, checks, coax, connections, findings, lines, names, problems, progress, quote, standing, terminals, twist
 from .problems import Issue, need
 
 
@@ -49,6 +49,9 @@ def judge(design, doc: dict) -> None:
                       "and the checksum of its source or package. This one does not say which release that is.",
                       [need("parent", "", k) for k in ("revision", "source_sha256")
                       if not (isinstance(doc["parent"], dict) and doc["parent"].get(k))])
+    design.listed = doc if "connections" in doc else {}
+    for where, message in connections.problems(doc):
+        design._issue("warning", "bad-connections", where, message[0].upper() + message[1:] + ". It is kept as it is, and not read.")
     design.issues = problems.settle(design)
 
 
@@ -81,4 +84,7 @@ def report(design) -> dict:
         "build": progress.build(design.segments),
     }
     out["missing_for_quote"] = quote.missing(design, out)
+    listed = lines.block(design, design.listed)
+    if listed is not None:                  # only of a design that keeps a list of connections
+        out["connections"] = listed
     return out

@@ -21,6 +21,26 @@ export type Report = {
   /** the labels to print and where each goes */ labels: LabelRow[]; /** boards, connectors and wires as one graph */ system: SystemGraph
   /** voltage drop, mass, bundle diameters and bend radii */ calculations: Calculations; /** how far building is, as the status of each segment says */ build: Build
   /** what a harness maker needs for a quote and the design does not say. It stops nothing: whether the design may be made is `release` alone */ missing_for_quote: MissingForQuote[]
+  /** what is not made of the list of connections the design keeps, only of a design that keeps one */ connections?: Connections
+}
+/** How far the list of connections a design keeps is made: a line of it is a cable between two board connectors. It stops nothing: whether the design may be made is `release` alone. */
+export type Connections = {
+  /** one for each line, in the order of the list */ lines: ListedLine[]; /** of how many there is something in the design */ made: number
+  /** of how many there is nothing in the design */ not_made: number
+}
+/** A line of the list, as far as the design itself shows it. Which connector models mate the boards is not looked up here: the operation `connections` does, with the models there are. */
+export type ListedLine = {
+  /** its id in the list, "" for none */ id: string; /** the board and the connector it comes from, "fc.J3" */ from: string
+  /** the board and the connector it goes to */ to: string
+  /** made: it is in the design. waits: `reasons` say why it cannot be made. open: nothing here speaks against it, and its housings are still to be looked up */ state: 'waits' | 'open' | 'made'
+  /** why it waits, each reason there is */ reasons: LineReason[]
+}
+/** One thing that is open about a line of the list. */
+export type LineReason = {
+  /** a stable id of the kind of reason */ code: 'bad-line' | 'no-board' | 'no-connector' | 'not-fitted' | 'names-open' | 'pin-taken' | 'no-housing' | 'several-housings' | 'kind-differs' | 'no-terminal' | 'insulation-missing'
+  /** the reason in a sentence for a person */ message: string; /** the end of the cable it is about, "" for both or neither */ end: '' | 'from' | 'to'
+  /** for insulation-missing: the size of the wire whose diameter is asked for, such as "28 AWG" */ size?: string
+  /** for no-terminal where the size of the wire is not given: "gauge" */ missing?: string
 }
 /** A problem. An issue with a `severity` was found by one of the rules a design is judged by: it says exactly what was found, and a person may confirm it where the severity is "review". */
 export type Issue = {

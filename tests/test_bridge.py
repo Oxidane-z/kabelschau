@@ -12,6 +12,8 @@ import pytest
 
 from kabelschau import bridge, revision, rules
 from kabelschau.design import Design
+from test_connections import BOARDS, STYLES, taken
+from listed import EMPTY, LIST, TIES
 from test_kicad import LIBRARY, board, harness, part, text
 from test_kicad_add import I2C, fc_and_sensor_a
 from test_network_parts import two_networks
@@ -69,6 +71,11 @@ def _cases():
     recorded = harness()["document"]
     revised = {"doc": recorded, "boards": [new], "styles": LIBRARY}
     alt = FIXTURES / "altium"
+    listed = {"doc": EMPTY, "boards": BOARDS, "styles": STYLES, "list": {"name": "cables.csv", "ties": TIES}}
+    record = taken()["document"]                                      # with one line made, and one whose nets have two names
+    record["connections"]["rows"][0]["made"] = {"wires": [{"id": "W1"}]}
+    next(i for i in record["devices"][0]["interfaces"] if i["ref"] == "J4")["pins"][1]["net"] = "3V3_AUX"
+    first = recorded["devices"][0]["id"]
     return [
         ("report", demo, None), ("draw", drawing, None), ("sheets", drawing, None),
         ("convert", {"source": V1, "name": "old"}, None),
@@ -85,6 +92,17 @@ def _cases():
         ("pin-table", {"doc": bench(), "choices": {"connector": "J1"}}, (HEAD + "1,12V,,20,J2.1\n2,GND,BK,24,J2.2\n3,X,RD,24,J3.1\n9,X,RD,24,J3.1\n").encode()),
         ("pin-table", {"doc": metric, "choices": {"connector": "J1", "unit": "mm2"}}, b"Pin;Signal;Size (mm2)\n1;5V;0,25\n2;;0.5\n"),
         ("pin-table", {"doc": metric, "choices": {"connector": "J1"}}, b"Pin,Gauge (AWG)\n2,20\n"),
+        ("connections", dict(listed, action="read"), LIST.encode()), ("connections", dict(listed, action="take"), LIST.encode()),
+        ("connections", {"action": "read", "doc": record, "boards": [], "styles": STYLES, "list": {
+            "delimiter": ",", "heading": 1, "columns": {"id": 0, "from": 1, "to": 2}, "remove": ["K05"], "insulation": {"28 AWG": 0.95, "30 AWG": None}}},
+         b"Ref,A,B\nK01,fc.J2,sensor-A.J1\nK99,fc.J9,new.J1\n"),
+        ("connections", {"action": "take", "doc": record, "boards": [dict(BOARDS[0], parts=BOARDS[0]["parts"][1:])], "styles": STYLES,
+                         "list": {"ties": {"fc": "fc.kicad_pcb", "receiver": {"device": "sensor-A"}}}}, None),
+        ("connections", {"action": "take", "doc": record, "boards": [], "styles": STYLES, "list": {}},
+         (LIST.replace("0.6 m", "0.7 m") + "K11;fc;J9;sensor-A;J4;coax;;1;;;;\nK12;fc;J9;sensor-A;J4;finished;;1;;;;\n").encode()),
+        ("connections", {"action": "take", "doc": demo, "boards": [], "styles": [], "list": {}}, None),
+        ("connections", {"action": "take", "doc": recorded, "boards": [fc], "styles": STYLES, "list": {"ties": {first: "fc"}}},
+         ("ID,From,To,Type\nK1,%s.J1,%s.J2,RG178\n" % (first, first)).encode()),
         ("soldered", {"action": "list", "doc": soldered_lead()}, None),
         ("soldered", {"action": "convert", "doc": soldered_lead(), "connectors": ["CELL"], "at": {"CELL": [1, 2]}, "accept_loss": False}, None),
         ("soldered", {"action": "convert", "doc": soldered_lead(), "connectors": ["J"]}, None),

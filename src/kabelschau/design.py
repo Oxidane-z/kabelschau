@@ -1108,12 +1108,12 @@ class Design:
         return sum(s["length_mm"] for s in path)
 
     def cut_length(self, wire: dict) -> float | None:
-        """Length to cut: the routed length plus the design's allowance (a percentage and a fixed
-        amount at each end) and the wire's own ``extra_mm``. None when the routed length is unknown."""
+        """Length to cut: the routed length, with what the turns of a twist take up (``twist.laid``), plus the allowance
+        (a percentage and a fixed amount at each end) and the wire's own ``extra_mm``. None when the routed length is unknown."""
         length = self.wire_length(wire)
         if length is None:
             return None
-        return (length * (1 + self.allowance["percent"] / 100.0) + 2 * self.allowance["per_end_mm"]
+        return (twist.laid(self, wire, length) * (1 + self.allowance["percent"] / 100.0) + 2 * self.allowance["per_end_mm"]
                 + (_num(wire.get("extra_mm")) or 0.0))
 
     def segment_info(self) -> dict:
@@ -1320,7 +1320,7 @@ class Design:
                 "route": " > ".join(s["id"] for s in self.route(w) or []),
                 "from_terminal": (pins.get(w["_from"]["key"]) or {}).get("part", ""),
                 "to_terminal": (pins.get(w["_to"]["key"]) or {}).get("part", ""),
-                "class": kinds[w["id"]],
+                "class": kinds[w["id"]], "twist": twist.of(w),
             })
         return rows
 

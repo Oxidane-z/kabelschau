@@ -56,11 +56,11 @@ export type Endpoint = {
 }
 /** What one thing in a finding is given as, and by whom. `basis` says which kind of record it is, and so which of the other keys it has. */
 export type Evidence = {
-  /** "board": what the board's file says of a pin. "connector": what the connector model calls a pin. "unbound": pins that no board pin is bound to. "declared": what a person declared of a pin; "none": a pin of which nothing is declared. "signal": the signal of a wire. "segment": a run with no length. "wires": wires that lack something. "fitting": whether the board fits a connector. "pin": a board pin that a revised board changed. "mating": a housing and the board connector it is on. "bend": a segment and its bend. "terminal": crimp terminals. "finished cable": a cable bought ready-made */ basis: 'board' | 'connector' | 'unbound' | 'declared' | 'signal' | 'none' | 'segment' | 'wires' | 'fitting' | 'pin' | 'mating' | 'bend' | 'terminal' | 'finished cable'
+  /** "board": what the board's file says of a pin. "connector": what the connector model calls a pin. "unbound": pins that no board pin is bound to. "declared": what a person declared of a pin; "none": a pin of which nothing is declared. "signal": the signal of a wire. "segment": a run with no length. "wires": wires that lack something. "fitting": whether the board fits a connector. "pin": a board pin that a revised board changed. "mating": a housing and the board connector it is on. "bend": a segment and its bend. "terminal": crimp terminals. "finished cable": a cable bought ready-made. "twist": a wire that is twisted with others, or one of a differential pair */ basis: 'board' | 'connector' | 'unbound' | 'declared' | 'signal' | 'none' | 'segment' | 'wires' | 'fitting' | 'pin' | 'mating' | 'bend' | 'terminal' | 'finished cable' | 'twist'
   /** the pin, "fc-J1.1" */ at?: string; /** the id of the harness connector */ connector?: string
   /** the id of the board, null for a pin on none */ device?: string | null; /** the id of the board connector, null for a pin on none */ interface?: string | null
-  /** the connector as its board calls it */ ref?: string; /** the pin as its board or its housing calls it */ pin?: string; /** signal: the id of the wire */ wire?: string
-  /** the name the pin or wire is given, without the sheet path; "" where it has none */ name?: string
+  /** the connector as its board calls it */ ref?: string; /** the pin as its board or its housing calls it */ pin?: string
+  /** signal, twist: the id of the wire */ wire?: string; /** the name the pin or wire is given, without the sheet path; "" where it has none */ name?: string
   /** the same name as written, with the sheet path; "" where it has none */ net?: string
   /** board: the nets the board's files give the pin, where they disagree */ nets?: string[]
   /** what the pin is. Read from a name: ground, supply, other or unknown. Declared: supply-out, supply-in, ground, output, input, bidirectional, passive or nc; null where nothing is declared */ role?: string | null
@@ -82,9 +82,11 @@ export type Evidence = {
   /** mating: how many pins the board connector has. unbound, terminal: the pins it is about */ pins?: number | string[]
   /** terminal: the part number of the one the lists have */ terminal?: string; /** bend: the radius it is installed at, in mm */ bend_radius_mm?: number
   /** bend: the least radius allowed, in mm */ min_bend_mm?: number; /** bend: who gives that least radius, or "estimate" */ from?: string
-  /** finished cable: its id */ id?: string; /** finished cable: the connectors and nodes it ends at */ ends?: string[]
+  /** finished cable: its id. twist: that of the group the wire is in, "" for none */ id?: string
+  /** finished cable: the connectors and nodes it ends at */ ends?: string[]
   /** finished cable: the length it is ordered in, in mm; null where the design does not say */ length_mm?: number | null
   /** finished cable: the length of its run in the harness, in mm; null where that is not known */ run_mm?: number | null
+  /** twist: the segments the wire runs through, from its `from` end */ route?: string[]; /** twist: the length the wire is cut to, in mm */ cut_mm?: number
 }
 /** A pull-up a person declared at a pin. */
 export type PullUp = {
@@ -171,6 +173,7 @@ export type CutRow = {
   /** part number of the terminal crimped to its `from` end, "" for none */ from_terminal: string
   /** part number of the terminal crimped to its `to` end, "" for none */ to_terminal: string
   /** "inside" a finished cable (not cut), a "core" of a cable that is cut whole, or "loose": cut on its own */ class: 'inside' | 'core' | 'loose'
+  /** the id of the group of wires it is twisted with, "" for none */ twist: string
 }
 /** Loose wire of one kind. */
 export type CutSummaryRow = {
@@ -209,6 +212,7 @@ export type TwistRow = {
   /** whether the design says that its two wires are a differential pair */ pair: boolean
   /** length of one full turn in mm, null where it is not given */ pitch_mm: number | null
   /** the id of the cable whose cores they are, "" for loose wires */ cable: string
+  /** how much longer than its run each loose wire is cut, in percent, for its turns; it is in cut_mm. 0 for the cores of a cable, which is cut whole. null where it is not known, and so not worked in: the pitch or the insulation diameter (od_mm) of a wire is not given */ take_up_percent: number | null
 }
 /** A line of the bill of materials. */
 export type BomRow = {

@@ -3,7 +3,7 @@
     "The columns of each table a harness is made from, in order, as every CSV file has them: from the command line, from the editor's",
     "Export menu and in a manufacturing package. A row is one of the design's report (Design.report), or of the two named after it."
   ],
-  "cut_list": ["wire", "signal", "color", "awg", "mm2", "cable", "from", "to", "length_mm", "cut_mm", "route", "from_terminal", "to_terminal"],
+  "cut_list": ["wire", "signal", "color", "awg", "mm2", "cable", "from", "to", "length_mm", "cut_mm", "route", "from_terminal", "to_terminal", "twist"],
   "bom": ["find", "kind", "item", "maker", "part", "qty", "unit", "note", "refs", "missing"],
   "ends": ["wire", "end", "at", "signal", "color", "awg", "mm2", "terminal", "seal", "strip_mm", "shared", "kind", "finish", "goes_to", "plug"],
   "cables": ["cable", "type", "shield", "twisted", "wires", "length_mm", "cut_mm"],

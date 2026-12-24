@@ -92,14 +92,14 @@
       "required": ["basis"],
       "additionalProperties": false,
       "properties": {
-        "basis": {"type": "string", "enum": ["board", "connector", "unbound", "declared", "signal", "none", "segment", "wires", "fitting", "pin", "mating", "bend", "terminal", "finished cable"], "description": "\"board\": what the board's file says of a pin. \"connector\": what the connector model calls a pin. \"unbound\": pins that no board pin is bound to. \"declared\": what a person declared of a pin; \"none\": a pin of which nothing is declared. \"signal\": the signal of a wire. \"segment\": a run with no length. \"wires\": wires that lack something. \"fitting\": whether the board fits a connector. \"pin\": a board pin that a revised board changed. \"mating\": a housing and the board connector it is on. \"bend\": a segment and its bend. \"terminal\": crimp terminals. \"finished cable\": a cable bought ready-made"},
+        "basis": {"type": "string", "enum": ["board", "connector", "unbound", "declared", "signal", "none", "segment", "wires", "fitting", "pin", "mating", "bend", "terminal", "finished cable", "twist"], "description": "\"board\": what the board's file says of a pin. \"connector\": what the connector model calls a pin. \"unbound\": pins that no board pin is bound to. \"declared\": what a person declared of a pin; \"none\": a pin of which nothing is declared. \"signal\": the signal of a wire. \"segment\": a run with no length. \"wires\": wires that lack something. \"fitting\": whether the board fits a connector. \"pin\": a board pin that a revised board changed. \"mating\": a housing and the board connector it is on. \"bend\": a segment and its bend. \"terminal\": crimp terminals. \"finished cable\": a cable bought ready-made. \"twist\": a wire that is twisted with others, or one of a differential pair"},
         "at": {"type": "string", "description": "the pin, \"fc-J1.1\""},
         "connector": {"type": "string", "description": "the id of the harness connector"},
         "device": {"type": ["string", "null"], "description": "the id of the board, null for a pin on none"},
         "interface": {"type": ["string", "null"], "description": "the id of the board connector, null for a pin on none"},
         "ref": {"type": "string", "description": "the connector as its board calls it"},
         "pin": {"type": "string", "description": "the pin as its board or its housing calls it"},
-        "wire": {"type": "string", "description": "signal: the id of the wire"},
+        "wire": {"type": "string", "description": "signal, twist: the id of the wire"},
         "name": {"type": "string", "description": "the name the pin or wire is given, without the sheet path; \"\" where it has none"},
         "net": {"type": "string", "description": "the same name as written, with the sheet path; \"\" where it has none"},
         "nets": {"type": "array", "items": {"type": "string"}, "description": "board: the nets the board's files give the pin, where they disagree"},
@@ -132,10 +132,12 @@
         "bend_radius_mm": {"type": "number", "description": "bend: the radius it is installed at, in mm"},
         "min_bend_mm": {"type": "number", "description": "bend: the least radius allowed, in mm"},
         "from": {"type": "string", "description": "bend: who gives that least radius, or \"estimate\""},
-        "id": {"type": "string", "description": "finished cable: its id"},
+        "id": {"type": "string", "description": "finished cable: its id. twist: that of the group the wire is in, \"\" for none"},
         "ends": {"type": "array", "items": {"type": "string"}, "description": "finished cable: the connectors and nodes it ends at"},
         "length_mm": {"type": ["number", "null"], "description": "finished cable: the length it is ordered in, in mm; null where the design does not say"},
-        "run_mm": {"type": ["number", "null"], "description": "finished cable: the length of its run in the harness, in mm; null where that is not known"}
+        "run_mm": {"type": ["number", "null"], "description": "finished cable: the length of its run in the harness, in mm; null where that is not known"},
+        "route": {"type": "array", "items": {"type": "string"}, "description": "twist: the segments the wire runs through, from its `from` end"},
+        "cut_mm": {"type": "number", "description": "twist: the length the wire is cut to, in mm"}
       }
     },
     "PullUp": {
@@ -286,7 +288,7 @@
     "CutRow": {
       "description": "A wire: how long it is and where it goes.",
       "type": "object",
-      "required": ["wire", "signal", "color", "awg", "mm2", "gauge", "cable", "from", "to", "length_mm", "cut_mm", "route", "from_terminal", "to_terminal", "class"],
+      "required": ["wire", "signal", "color", "awg", "mm2", "gauge", "cable", "from", "to", "length_mm", "cut_mm", "route", "from_terminal", "to_terminal", "class", "twist"],
       "additionalProperties": false,
       "properties": {
         "wire": {"type": "string", "description": "its id"},
@@ -303,7 +305,8 @@
         "route": {"type": "string", "description": "the segments it runs through, \"S1 > S3\"; \"\" where it has no route"},
         "from_terminal": {"type": "string", "description": "part number of the terminal crimped to its `from` end, \"\" for none"},
         "to_terminal": {"type": "string", "description": "part number of the terminal crimped to its `to` end, \"\" for none"},
-        "class": {"type": "string", "enum": ["inside", "core", "loose"], "description": "\"inside\" a finished cable (not cut), a \"core\" of a cable that is cut whole, or \"loose\": cut on its own"}
+        "class": {"type": "string", "enum": ["inside", "core", "loose"], "description": "\"inside\" a finished cable (not cut), a \"core\" of a cable that is cut whole, or \"loose\": cut on its own"},
+        "twist": {"type": "string", "description": "the id of the group of wires it is twisted with, \"\" for none"}
       }
     },
     "CutSummaryRow": {
@@ -368,14 +371,15 @@
     "TwistRow": {
       "description": "Wires twisted together: loose ones, or cores of one cable.",
       "type": "object",
-      "required": ["twist", "wires", "pair", "pitch_mm", "cable"],
+      "required": ["twist", "wires", "pair", "pitch_mm", "cable", "take_up_percent"],
       "additionalProperties": false,
       "properties": {
         "twist": {"type": "string", "description": "its id, which its wires name"},
         "wires": {"type": "array", "items": {"type": "string"}, "description": "the ids of its wires"},
         "pair": {"type": "boolean", "description": "whether the design says that its two wires are a differential pair"},
         "pitch_mm": {"type": ["number", "null"], "description": "length of one full turn in mm, null where it is not given"},
-        "cable": {"type": "string", "description": "the id of the cable whose cores they are, \"\" for loose wires"}
+        "cable": {"type": "string", "description": "the id of the cable whose cores they are, \"\" for loose wires"},
+        "take_up_percent": {"type": ["number", "null"], "description": "how much longer than its run each loose wire is cut, in percent, for its turns; it is in cut_mm. 0 for the cores of a cable, which is cut whole. null where it is not known, and so not worked in: the pitch or the insulation diameter (od_mm) of a wire is not given"}
       }
     },
     "BomRow": {

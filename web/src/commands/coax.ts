@@ -125,7 +125,7 @@ export interface CoaxGiven { kind?: 'coax' | null; type?: string | null; impedan
 export function coaxSet(doc: Doc, cable: string, a: CoaxGiven): { ok: true; doc: Doc; notes: string[] } | Refusal {
   const c = doc.cables?.find(x => x.id === cable) ?? { id: cable }, cores = doc.wires.filter(w => w.cable === cable && w.core !== 's'), will = a.kind === undefined ? isCoax(c) : a.kind === 'coax'
   const type = a.type === undefined ? undefined : a.type?.trim() || undefined
-  if (!will && a.impedance_ohm != null) return refuse('not-coax', `${cable} is no coax, and only that has an impedance. Say that it is one first, with kind: coax.`, 'impedance_ohm')
+  if (!will && a.impedance_ohm != null) return refuse('no-coax', `${cable} is no coax, and only that has an impedance. Say that it is one first, with kind: coax.`, 'impedance_ohm')
   const twice = will && (['twisted', 'pair'] as const).find(k => a[k])
   if (twice) return refuse('is-coax', `${cable} is a coax, with one conductor: ${twice === 'pair' ? 'it is no pair' : 'there is nothing to twist in it'}.`, twice)
   if (isCoax(c) && !will) {

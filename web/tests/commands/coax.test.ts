@@ -125,7 +125,7 @@ describe('cable.set of a coax', () => {
     expect((await did(plain, 'cable.set', { id: 'C1', type: '2-core' })).notes).toEqual([])                  // the control
   })
   const two = freeze({ ...['W1', 'W2'].reduce((d, w) => patchWire(d, w, { cable: 'C1' }), harness()), cables: [{ id: 'C1' }] }), gauged = freeze({ ...patchWire(harness(), 'W1', { cable: 'C1' }), cables: [{ id: 'C1' }] })
-  refuses('cable.set', two, [['two wires as one coax', { id: 'C1', kind: 'coax' }, 'not-alone', 'kind'], ['an impedance of what is no coax', { id: 'C1', impedance_ohm: 50 }, 'not-coax', 'impedance_ohm']])
+  refuses('cable.set', two, [['two wires as one coax', { id: 'C1', kind: 'coax' }, 'not-alone', 'kind'], ['an impedance of what is no coax', { id: 'C1', impedance_ohm: 50 }, 'no-coax', 'impedance_ohm']])
   refuses('cable.set', gauged, [['to lose the gauge of its wire unasked', { id: 'C1', kind: 'coax' }, 'would-lose', 'accept_loss']])
   refuses('cable.set', coax, [['to twist one conductor', { id: 'C1', twisted: true }, 'is-coax', 'twisted'], ['a pair of one', { id: 'C1', pair: true }, 'is-coax', 'pair']])
   refuses('cable.set', patchCable(coax, 'C1', { impedance_ohm: 75 }), [['to lose an impedance a person gave', { id: 'C1', kind: null }, 'would-lose', 'accept_loss']])

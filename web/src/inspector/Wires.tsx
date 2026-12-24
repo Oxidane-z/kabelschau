@@ -2,6 +2,7 @@ import type { KeyboardEvent, MouseEvent } from 'react'
 import { useRows } from '../dock/rows'
 import { Field } from '../Field'
 import { COLOR_NAMES, WIRE_COLORS, wireCss } from '../model/colors'
+import { coaxOf } from '../model/coax'
 import type { Wire } from '../model/types'
 import { sets } from '../needs'
 import type { Run } from '../session/run'
@@ -37,8 +38,9 @@ export function Swatches({ value, mixed = false, onPick, sets }: { value: string
   )
 }
 
-/** A wire with what is given of it. `row` makes it one of a list, which opens it; without, it is the wire that is open. */
-export function WireRow({ w, run, row }: { w: Wire; run: Run; row?: ReturnType<ReturnType<typeof useRows>> }) {
+/** A wire with what is given of it. `row` makes it one of a list, which opens it; without, it is the wire that is open.
+ *  The centre conductor of a coax has no colour and no gauge: one that a file gives it is shown, to be read and taken away. */
+export function WireRow({ w, run, row, coax = false }: { w: Wire; run: Run; row?: ReturnType<ReturnType<typeof useRows>>; coax?: boolean }) {
   return (
     <div className={`wire-row${row ? '' : ' active'}`} role="group" aria-label={`Wire ${w.id}, ${w.from} to ${w.to}`} {...row}>
       <div className="wire-ends">
@@ -49,8 +51,8 @@ export function WireRow({ w, run, row }: { w: Wire; run: Run; row?: ReturnType<R
       </div>
       <div className="wire-fields" onClick={e => e.stopPropagation()} onMouseDown={e => e.stopPropagation()}>
         <Field label="Signal" sets={sets('wire', w.id, 'signal')} value={w.signal} onCommit={v => run('wire.set', { id: w.id, signal: v })} />
-        <Swatches value={w.color} sets={sets('wire', w.id, 'color')} onPick={color => run('wire.set', { id: w.id, color })} />
-        {w.mm2 != null   /* a size in mm², as from a WireViz file; cleared, the wire takes an AWG size */
+        {(!coax || !!w.color) && <Swatches value={w.color} sets={sets('wire', w.id, 'color')} onPick={color => run('wire.set', { id: w.id, color })} />}
+        {coax && w.awg == null && w.mm2 == null ? null : w.mm2 != null   /* a size in mm², as from a WireViz file; cleared, the wire takes an AWG size */
           ? <Field label="mm²" sets={sets('wire', w.id, 'mm2')} type="number" value={w.mm2} onCommit={v => run('wire.set', { id: w.id, mm2: num(v) ?? null })} />
           : <Field label="AWG" sets={sets('wire', w.id, 'awg')} type="number" value={w.awg} onCommit={v => run('wire.set', { id: w.id, awg: num(v) ?? null })} />}
       </div>
@@ -59,7 +61,7 @@ export function WireRow({ w, run, row }: { w: Wire; run: Run; row?: ReturnType<R
 }
 
 /** A list of wires. With Ctrl or Shift one is picked together with others of the list. */
-export function Wires({ wires, title, run, setSel }: Pick<Common, 'run' | 'setSel'> & { wires: Wire[]; title: string }) {
+export function Wires({ doc, wires, title, run, setSel }: Common & { wires: Wire[]; title: string }) {
   const row = useRows(wires.length), rows = wires.map(w => w.id)
   const go = (id: string) => (e: MouseEvent | KeyboardEvent) => openBy(e, () => setSel({ kind: 'wire', id }, adds(e) ? { rows, range: e.shiftKey } : undefined),
     // one that was picked with others: on to it in their list, to pick more
@@ -68,7 +70,7 @@ export function Wires({ wires, title, run, setSel }: Pick<Common, 'run' | 'setSe
     <>
       <h4>{title} ({wires.length})</h4>
       {wires.length === 0 && <p className="muted">None yet. Drag from a pin to another pin or to a splice.</p>}
-      <div>{wires.map((w, i) => <WireRow key={w.id} w={w} run={run} row={row(i, go(w.id))} />)}</div>
+      <div>{wires.map((w, i) => <WireRow key={w.id} w={w} run={run} coax={!!coaxOf(doc, w)} row={row(i, go(w.id))} />)}</div>
     </>
   )
 }

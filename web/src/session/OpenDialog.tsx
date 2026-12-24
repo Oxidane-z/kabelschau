@@ -5,7 +5,6 @@ import { BoardHarness } from '../BoardHarness'
 import type { useEngine } from '../engine'
 import { ImportPinTable } from '../ImportPinTable'
 import { ImportReport, WirevizCopy } from '../ImportReport'
-import { issueText } from '../model/answers'
 import { Library } from '../Library'
 import { MakePackage, PackageCheck } from '../PackageDialog'
 import { draftWords } from '../release'
@@ -75,12 +74,7 @@ function opened({ state: { dialog, open, close: shut }, busy, say, run, store, e
     case 'add-board': return <AddBoard {...asks} boards={dialog.boards} library={library.housings} added={added} />
     case 'pin-table': return <ImportPinTable {...asks} connector={dialog.connector} />
     case 'update-boards': return <UpdateFromBoards {...asks} boards={dialog.boards} library={library.housings} />
-    case 'plan-boards': return <BoardHarness boards={dialog.boards} library={library.housings} task={engine.task} resolve={library.full} close={close}
-      create={(d, issues) => {
-        close()
-        opening.openDocs([d])
-        say(`Created ${d.name}.` + (issues.length ? ` To check: ${issues.slice(0, 2).map(issueText).join(' ')}${issues.length > 2 ? ` And ${issues.length - 2} more.` : ''}` : ''))
-      }} />
+    case 'plan-boards': return <BoardHarness {...asks} boards={dialog.boards} library={library.housings} created={opening.opened} />
     case 'wireviz-copy': return <WirevizCopy key={dialog.copy.text ?? 'mixed'} result={dialog.copy} name={doc.name} close={close} choose={gauges => void saving.wireviz(gauges)}
       save={() => { download(`${projectStem(doc)}.wireviz.yml`, dialog.copy.text ?? '', 'text/yaml'); close() }} />
     case 'package': return <MakePackage name={doc.name} draft={draftWords(engine.report)} make={saving.package} close={close} />

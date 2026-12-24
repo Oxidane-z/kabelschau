@@ -39,14 +39,15 @@ _UNSUPPORTED = {"kicad-sch": "Recognized as a KiCad schematic. Kabelschau reads 
 
 
 def format_version(doc: dict) -> int:
-    """The lowest format that holds everything ``doc`` says: 5 when it lists finished cables, else 4 when
+    """The lowest format that holds everything ``doc`` says: 5 when it lists finished cables, has a
+    coaxial cable or wires twisted together, else 4 when
     a cable lists the ends of its shield, a connector model names its pins or connectors are mated, else 3
     when it records boards, else 2. A Kabelschau after 0.2.0 refuses a version it does not know, rather than
     reading the file without what it cannot hold; 0.2.0 itself only warns."""
     doc = doc if isinstance(doc, dict) else {}
     listed = lambda key, field: any(isinstance(x, dict) and x.get(field) not in (None, [], "")   # noqa: E731
                                     for x in (doc.get(key) if isinstance(doc.get(key), list) else []))
-    if doc.get("finished_cables"):
+    if doc.get("finished_cables") or doc.get("twists") or listed("cables", "kind") or listed("wires", "twist"):
         return FINISHED_FORMAT_VERSION
     if listed("cables", "shield_ends") or listed("styles", "pins") or doc.get("mates"):
         return END_FORMAT_VERSION

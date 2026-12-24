@@ -9,9 +9,9 @@ import { num } from './common'
 
 const LABEL: Record<typeof FIGURES[number], string> = { ohm_per_m: 'Ω per m', g_per_m: 'g per m', od_mm: 'Outer ⌀ (mm)', min_bend_mm: 'Min. bend (mm)' }
 
-function FigureFields({ kind, id, it, keys, hint, set }: { kind: 'wire' | 'cable'; id: string; it: Figures; keys: readonly (typeof FIGURES[number])[]
-  hint?: string; set: (p: { [K in keyof Figures]?: number | null }) => void }) {
-  return <div role="group" aria-label={`Figures of ${kind} ${id}`}>{keys.map(k =>
+export function FigureFields({ kind, id, name = `Figures of ${kind} ${id}`, it, keys, hint, set }: { kind: 'wire' | 'cable'; id: string; it: Figures; keys: readonly (typeof FIGURES[number])[]
+  /** what they are called together */ name?: string; hint?: string; set: (p: { [K in keyof Figures]?: number | null }) => void }) {
+  return <div role="group" aria-label={name}>{keys.map(k =>
     <Field key={k} sets={sets(kind, id, k)} label={LABEL[k]} type="number" value={it[k]} placeholder={k === 'ohm_per_m' && hint ? hint : 'not given'} onCommit={v => set({ [k]: num(v) ?? null })} />)}</div>
 }
 

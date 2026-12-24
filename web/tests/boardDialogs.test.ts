@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { beforeAll, describe, expect, it } from 'vitest'
 import type { Board } from '../src/model/answers'
-import { type Doc, type Report, type Style, WIRE_COLORS, normalize } from '../src/doc'
+import { type Doc, type Report, type Style, WIRE_COLORS, emptyDoc, normalize } from '../src/doc'
 import { type Project, commitAt, holds, projectOf, ticketOf } from '../src/project'
 import { runner } from '../src/session/run'
 import { COLOURS, NO_LOOK, type Look, gaugesFor, insulationFor, looksOf, pairsOf, stillMissing, wireColours, withOwn } from '../src/requests'
@@ -128,8 +128,8 @@ const ASKED = ['terminal-needs-gauge', 'terminal-diameter-unknown', 'incomplete-
 describe('the dialogs', () => {
   let engine: TestEngine, root: FakeElement, act: (step: () => void) => void
   let boards: Board[], sent: { action: string; spec?: { pairs: unknown[]; length_mm?: number } }[] = []
-  let harness: (use?: Board[]) => Promise<{ made: () => Doc | undefined; close: () => void }>
-  let add: (doc: Doc) => Promise<{ made: () => Doc | undefined; close: () => void; said: string[] }>
+  let harness: (use?: Board[], ready?: string) => Promise<{ made: () => Doc | undefined; close: () => void; said: string[] }>
+  let add: (doc: Doc, use?: Board, ready?: string) => Promise<{ made: () => Doc | undefined; close: () => void; said: string[] }>
 
   const task = async <T,>(_: 'kicad', data: unknown): Promise<T> => {
     const d = data as { action: string }
@@ -159,22 +159,30 @@ describe('the dialogs', () => {
     const { createRoot } = await import('react-dom/client')
     const { BoardHarness } = await import('../src/BoardHarness')
     const { AddBoard } = await import('../src/AddBoard')
-    const resolve = async (id: string) => model(id)
-    const mount = async (draw: (done: (d: Doc) => void) => Parameters<ReturnType<typeof createRoot>['render']>[0], ready: string) => {
-      let made: Doc | undefined
+    const mount = async (dialog: Parameters<ReturnType<typeof createRoot>['render']>[0], ready: string) => {
       sent = []
       const r = createRoot(root as unknown as Element)
-      act(() => r.render(draw(d => { made = d })))
+      act(() => r.render(dialog))
       await until(() => labelled(ready))
-      return { made: () => made, close: () => act(() => r.unmount()) }
+      return { close: () => act(() => r.unmount()) }
     }
-    harness = (use = boards) => mount(done => createElement(BoardHarness, { boards: use, library, task, resolve, create: done, close: () => {} }), 'Gauge of the wire on end 1 pin 1')
-    add = async doc => {
+    /** The way to the commands, on this design, as the page has it (session/run.ts). */
+    const page = (doc: Doc) => {
       let p: Project = projectOf([['a', doc]], 'a')
       const said: string[] = [], now = () => p.hists.a.doc
-      const run = runner({ now, ticket: () => ticketOf(p), commit: () => {}, commitAt: (t, d) => { const same = holds(p, t); p = commitAt(p, t, d); return same } }, { say: s => said.push(s), select: () => {} }, { engine: { task: task as never } })
-      const d = await mount(() => createElement(AddBoard, { boards: [boards[1]], doc, library, task, run, say: s => said.push(s), added: () => {}, close: () => {} }), 'Gauge of the wire on fc-J1 pin 1')
-      return { ...d, said, made: () => (now() === doc ? undefined : now()) }
+      const run = runner({ now, ticket: () => ticketOf(p), commit: () => {}, commitAt: (t, d) => { const same = holds(p, t); p = commitAt(p, t, d); return same } }, { say: s => said.push(s), select: () => {} },
+        { engine: { task: task as never }, project: { now: () => p, update: f => (p = f(p)) } })
+      return { run, said, made: () => { const { doc: open } = p.hists[p.current]; return open === doc ? undefined : open } }
+    }
+    harness = async (use = boards, ready = 'Gauge of the wire on end 1 pin 1') => {
+      const { run, said, made } = page(emptyDoc())
+      const d = await mount(createElement(BoardHarness, { boards: use, library, task, run, say: s => said.push(s), created: () => {}, close: () => {} }), ready)
+      return { ...d, said, made }
+    }
+    add = async (doc, use = boards[1], ready = 'Gauge of the wire on fc-J1 pin 1') => {
+      const { run, said, made } = page(doc)
+      const d = await mount(createElement(AddBoard, { boards: [use], doc, library, task, run, say: s => said.push(s), added: () => {}, close: () => {} }), ready)
+      return { ...d, said, made }
     }
   }, 120_000)
 
@@ -214,6 +222,17 @@ describe('the dialogs', () => {
     expect(d.made()!.wires.map(w => [w.awg, w.od_mm, w.color])).toEqual([[30, 0.6, 'RD'], [28, 0.6, 'GN'], [28, 0.6, 'YE'], [28, 0.6, 'BK']])
     expect((engine.report(d.made()!) as Report).issues).toEqual([])
     d.close()
+  })
+
+  it('closed before the answer comes: no harness is opened', async () => {
+    const d = await harness()
+    act(() => { fire(button('Create harness'), 'click') })
+    d.close()
+    await until(() => sent.some(x => x.action === 'harness'))
+    await new Promise(ok => setTimeout(ok, 300))
+    expect(sent.at(-1)!.action).toBe('harness')                                            // it was made, and is put nowhere
+    expect(d.made()).toBeUndefined()
+    expect(d.said).toEqual([])
   })
 
   it('a gauge and no diameter: made all the same, and the checks ask for it', async () => {
@@ -299,5 +318,71 @@ describe('the dialogs', () => {
     act(() => { fire(button('Pin to pin'), 'click') })
     expect(button('Add board').hasAttribute('disabled')).toBe(false)
     d.close()
+  })
+
+  /** A board with one connector, J1, and what its pins carry. */
+  const made = (name: string, pins: object[]) => ({ name, title: name, source: { file: `${name}.kicad_pcb`, format: 'kicad-pcb', version: '', tool: '' }, parts: [
+    { ref: 'J1', value: '', footprint: '', part: '', maker: '', uuid: '', connector: true, why: [], mechanical: [], dnp: false, pins: pins.map((x, i) => ({ pin: String(i + 1), state: 'net', ...x })) }] }) as unknown as Board
+  const RF = 'we-66036020212120', twistBox = () => root.querySelectorAll('label').find(l => l.textContent.includes('Twist differential pairs'))
+  const housing = (i: number, value: string) => act(() => { const el = root.querySelectorAll('.bh-end')[i].querySelectorAll('select')[2]; el.value = value; fire(el, 'change') })
+
+  it('two connectors for coaxial cable: a coax is made, and nothing is asked of its wire', async () => {
+    const radio = [made('radio', [{ net: 'RF_IN' }]), made('antenna', [{ net: 'RF_IN' }])]
+    const d = await harness(radio, 'End 2 pin wired to end 1 pin 1')
+    await until(() => shown('End 2 pin wired to end 1 pin 1') === '1')
+    housing(0, RF)
+    expect(labelled('Gauge for all wires')).toBeTruthy()                                     // one end alone is no coax
+    choose('Gauge for all wires', '30')
+    housing(1, RF)
+    for (const gone of ['Gauge for all wires', 'Insulation diameter in mm', 'Gauge of the wire on end 1 pin 1', 'Colour of the wire on end 1 pin 1']) expect(labelled(gone)).toBeUndefined()
+    expect(notes()).toContain('each wire is made as a coax of its own')
+    expect(notes()).toContain('Its type is 1.13 mm')
+    expect(missing()).toBe('Still missing: the length. You can give it later.')
+    act(() => type(labelled('Length in mm'), '120'))
+    act(() => { fire(button('Create harness'), 'click') })
+    await until(d.made)
+    expect(d.made()!.cables).toMatchObject([{ id: 'C1', kind: 'coax', type: '1.13 mm' }])
+    expect(d.made()!.wires).toEqual([{ id: 'W1', from: 'radio-J1.1', to: 'antenna-J1.1', signal: 'RF_IN', cable: 'C1' }])
+    d.close()
+  })
+  it('no one type that fits both: the dialog says it is still missing', async () => {
+    const d = await harness([made('radio', [{ net: 'RF_IN' }]), made('antenna', [{ net: 'RF_IN' }])], 'End 2 pin wired to end 1 pin 1')
+    await until(() => shown('End 2 pin wired to end 1 pin 1') === '1')
+    housing(0, RF); housing(1, 'we-66036011210320')
+    expect(notes()).toContain('Its type is still to be chosen')
+    expect(missing()).toBe('Still missing: the length and the type of the coax. You can give them later.')
+    d.close()
+  })
+
+  const usb = [{ net: 'USB_P', pair: 'USB', polarity: 'P' }, { net: 'USB_N', pair: 'USB', polarity: 'N' }, { net: 'GND' }], plain = [{ net: 'USB_P' }, { net: 'USB_N' }, { net: 'GND' }]
+  it.each([[true, ['T1', 'T1', undefined], [{ id: 'T1', pair: true }]], [false, [undefined, undefined, undefined], undefined]])('a declared differential pair is twisted while the switch is on: %s', async (on, twist, twists) => {
+    const d = await harness([made('hub', usb), made('port', plain)])
+    await until(twistBox)
+    const box = twistBox()!.querySelector('input')
+    expect(twistBox()!.textContent).toContain('pins 1 and 2')
+    expect(box.checked).toBe(true)                                                          // on, unless it is taken out
+    if (!on) act(() => { box.checked = false; fire(box, 'click') })
+    act(() => { fire(button('Create harness'), 'click') })
+    await until(d.made)
+    expect([d.made()!.wires.map(w => w.twist), d.made()!.twists]).toEqual([twist, twists])
+    d.close()
+  })
+  it('no pair declared: nothing to switch', async () => {
+    const d = await harness([made('hub', plain), made('port', plain)])
+    await until(() => button('Create harness') && !button('Create harness').hasAttribute('disabled'))
+    expect(twistBox()).toBeUndefined()
+    d.close()
+  })
+  it('a board added: its declared pair is twisted, or not, by the same switch', async () => {
+    const doc = normalize(engine.ask<{ document: Doc }>('kicad', { action: 'harness', styles: [], spec: { boards: [made('hub', plain), made('port', plain)], ends: [0, 1].map(board => ({ board, ref: 'J1' })), pairs: [['1', '1'], ['2', '2'], ['3', '3']] } }).document)
+    for (const on of [true, false]) {
+      const d = await add(doc, made('probe', usb), 'Gauge of the wire on hub-J1 pin 1')
+      await until(twistBox)
+      if (!on) act(() => { const box = twistBox()!.querySelector('input'); box.checked = false; fire(box, 'click') })
+      act(() => { fire(button('Add board'), 'click') })
+      await until(d.made)
+      expect(d.made()!.wires.slice(3).map(w => w.twist)).toEqual(on ? ['T1', 'T1', undefined] : [undefined, undefined, undefined])
+      d.close()
+    }
   })
 })

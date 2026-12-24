@@ -52,7 +52,7 @@ export function namedIn(doc: Doc, nets: readonly Net[] = []): Named[] {
     const s = styles.get(c.style ?? '')
     add({ kind: 'connector', id: c.id, text: line(c.label, s?.model ?? c.style), item: c }, [c.label, s?.model, c.style], s && [s.part, ...along(s).map(([, number]) => number)])
   }
-  for (const w of doc.wires) add({ kind: 'wire', id: w.id, text: line(w.signal, `${w.from} – ${w.to}`), item: w }, [w.signal, w.from, w.to, w.color], [w.part])
+  for (const w of doc.wires) add({ kind: 'wire', id: w.id, text: line(w.signal, `${w.from} – ${w.to}`), item: w }, [w.signal, w.from, w.to, w.color, w.twist], [w.part])
   for (const c of doc.cables ?? []) add({ kind: 'cable', id: c.id, text: [c.type, c.maker, c.part].filter(Boolean).join(' '), item: c, wires: doc.wires.filter(w => w.cable === c.id).map(w => w.id) }, [c.type, c.maker], [c.part])
   for (const f of doc.finished_cables ?? []) {
     const on = (end: string) => f.ends.includes(placeOf(doc, end) ?? '')

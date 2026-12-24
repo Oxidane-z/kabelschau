@@ -1,0 +1,42 @@
+{
+  "$comment": [
+    "Coaxial cables by their type, for the engine (coax.py) and the editor (web/src/model/coax.ts).",
+    "type: the name a design has it by (cables[].type). also: other names of the same cable. impedance_ohm: its nominal impedance.",
+    "od_mm: diameter over the jacket (of a semi-rigid cable, over its tube). g_per_m: weight. A figure the data sheet does not give is left out.",
+    "min_bend_mm: the least radius it may be bent to once, when it is installed (static). One that is bent repeatedly needs a larger one.",
+    "The sheets of RG55 (10 times its diameter), 0.81, 1.13, 1.32 and 1.37 mm give one radius and do not say for which of the two.",
+    "source: the data sheet of the one maker the figures are of. A type is made by many, and theirs differ a little: a design may give its own.",
+    "LL195 and LL200 are a connector maker's names (Low Loss 195). That LMR-195 and LMR-200 are the same is concluded from size and impedance: no sheet says it.",
+    ".047\", RG405 and RG402 are the bare semi-rigid cables. A flexible one of the same size with a jacket is thicker."
+  ],
+  "cables": [
+    {"type": "RG55", "also": ["RG55B/U"], "impedance_ohm": 53.5, "od_mm": 5.11, "min_bend_mm": 51, "source": "Alpha Wire 9055B: https://www.farnell.com/datasheets/2348548.pdf"},
+    {"type": "RG58", "also": ["RG58C/U"], "impedance_ohm": 50, "od_mm": 4.95, "min_bend_mm": 25, "g_per_m": 37, "source": "HUBER+SUHNER RG_58_C/U: https://media.onlinecomponents.com/productfiles/mf-hub/hub-rg58cu.pdf"},
+    {"type": "RG59", "also": ["RG59B/U"], "impedance_ohm": 75, "od_mm": 6.1, "min_bend_mm": 35, "g_per_m": 50, "source": "HUBER+SUHNER RG_59_B/U: https://media.onlinecomponents.com/productfiles/mf-hub/hub-rg59bu.pdf"},
+    {"type": "RG141", "also": ["RG141A/U"], "impedance_ohm": 50, "od_mm": 4.83, "g_per_m": 54, "source": "Times Microwave catalogue, RG-141A/U: https://www.acomee.com.mx/catalogos/catalogost/TIMES%20MICROWAVE%20SYSTEMS%20COMPLETE%20COAXIAL%20CABLE%20CATALOG.pdf"},
+    {"type": "RG142", "also": ["RG142B/U"], "impedance_ohm": 50, "od_mm": 4.95, "min_bend_mm": 30, "g_per_m": 64, "source": "HUBER+SUHNER RG_142_B/U: https://media.onlinecomponents.com/productfiles/mf-hub/hub-rg142bu.pdf"},
+    {"type": "RG174", "also": ["RG174/U"], "impedance_ohm": 50, "od_mm": 2.55, "min_bend_mm": 15, "g_per_m": 11.2, "source": "HUBER+SUHNER RG_174_/U: https://media.onlinecomponents.com/productfiles/mf-hub/hub-rg174u.pdf"},
+    {"type": "RG178", "also": ["RG178B/U"], "impedance_ohm": 50, "od_mm": 1.8, "min_bend_mm": 10, "g_per_m": 8.4, "source": "HUBER+SUHNER RG_178_B/U: https://media.onlinecomponents.com/productfiles/mf-hub/hub-rg178bu.pdf"},
+    {"type": "RG179", "also": ["RG179B/U"], "impedance_ohm": 75, "od_mm": 2.54, "min_bend_mm": 15, "g_per_m": 14.8, "source": "HUBER+SUHNER RG_179_B/U: https://media.onlinecomponents.com/productfiles/mf-hub/hub-rg179bu.pdf"},
+    {"type": "RG188", "also": ["RG188A/U"], "impedance_ohm": 50, "od_mm": 2.6, "min_bend_mm": 15, "g_per_m": 17, "source": "HUBER+SUHNER RG_188_A/U: https://media.onlinecomponents.com/productfiles/mf-hub/hub-rg188au.pdf"},
+    {"type": "RG196", "also": ["RG196A/U"], "impedance_ohm": 50, "od_mm": 1.83, "min_bend_mm": 10, "g_per_m": 9.2, "source": "HUBER+SUHNER RG_196_A/U: https://media.onlinecomponents.com/productfiles/mf-hub/hub-rg196au.pdf"},
+    {"type": "RG213", "also": ["RG213/U"], "impedance_ohm": 50, "od_mm": 10.3, "min_bend_mm": 50, "g_per_m": 153, "source": "HUBER+SUHNER RG_213_/U: https://media.onlinecomponents.com/productfiles/mf-hub/hub-rg213u.pdf"},
+    {"type": "RG214", "also": ["RG214/U"], "impedance_ohm": 50, "od_mm": 10.8, "min_bend_mm": 55, "g_per_m": 185, "source": "HUBER+SUHNER RG_214_/U: https://media.onlinecomponents.com/productfiles/mf-hub/hub-rg214u.pdf"},
+    {"type": "RG223", "also": ["RG223/U"], "impedance_ohm": 50, "od_mm": 5.4, "min_bend_mm": 30, "g_per_m": 55, "source": "HUBER+SUHNER RG_223_/U: https://media.onlinecomponents.com/productfiles/mf-hub/hub-rg223u.pdf"},
+    {"type": "RG316", "also": ["RG316/U"], "impedance_ohm": 50, "od_mm": 2.5, "min_bend_mm": 15, "g_per_m": 16, "source": "HUBER+SUHNER RG_316_/U: https://media.onlinecomponents.com/productfiles/mf-hub/hub-rg316u.pdf"},
+    {"type": "RG316 double braid", "also": ["RG316D", "RG316/D", "RG316DB", "RD316"], "impedance_ohm": 50, "od_mm": 3, "min_bend_mm": 18, "g_per_m": 24, "source": "HUBER+SUHNER K_02252_D: https://media.onlinecomponents.com/productfiles/mf-hub/hub-k02252d.pdf"},
+    {"type": "RG393", "also": ["RG393/U"], "impedance_ohm": 50, "od_mm": 9.9, "min_bend_mm": 60, "g_per_m": 229, "source": "HUBER+SUHNER RG_393_/U: https://media.onlinecomponents.com/productfiles/mf-hub/hub-rg393u.pdf"},
+    {"type": "RG400", "also": ["RG400/U"], "impedance_ohm": 50, "od_mm": 4.95, "min_bend_mm": 30, "g_per_m": 64, "source": "HUBER+SUHNER RG_400_/U: https://media.onlinecomponents.com/productfiles/mf-hub/hub-rg400u.pdf"},
+    {"type": "LL195", "also": ["LMR-195", "Low Loss 195"], "impedance_ohm": 50, "od_mm": 4.95, "min_bend_mm": 12.7, "g_per_m": 33, "source": "Times Microwave LMR-195, by Fairview: https://fairviewmicrowave.com/content/dam/infinite-electronics/product-assets/fairview-microwave/product-datasheets/LMR-195.pdf"},
+    {"type": "LL200", "also": ["LMR-200", "Low Loss 200"], "impedance_ohm": 50, "od_mm": 4.95, "min_bend_mm": 12.7, "g_per_m": 36, "source": "Times Microwave LMR-200, by Fairview: https://fairviewmicrowave.com/content/dam/infinite-electronics/product-assets/fairview-microwave/product-datasheets/LMR-200.pdf"},
+    {"type": "LMR-240", "impedance_ohm": 50, "od_mm": 6.1, "min_bend_mm": 19.05, "g_per_m": 49, "source": "Times Microwave LMR-240, by Fairview: https://fairviewmicrowave.com/content/dam/infinite-electronics/product-assets/fairview-microwave/product-datasheets/LMR-240.pdf"},
+    {"type": "LMR-400", "impedance_ohm": 50, "od_mm": 10.29, "min_bend_mm": 25.4, "g_per_m": 100, "source": "Times Microwave LMR-400, by Fairview: https://fairviewmicrowave.com/content/dam/infinite-electronics/product-assets/fairview-microwave/product-datasheets/LMR-400.pdf"},
+    {"type": "0.81 mm", "also": ["0.81"], "impedance_ohm": 50, "od_mm": 0.81, "min_bend_mm": 5, "g_per_m": 2, "source": "Taoglas 300815C010000A: https://www.taoglas.com/specifications/300815C010000A_Taoglas.pdf"},
+    {"type": "1.13 mm", "also": ["1.13"], "impedance_ohm": 50, "od_mm": 1.13, "min_bend_mm": 6.8, "g_per_m": 3, "source": "Taoglas 300115B000098A: https://cdn.taoglas.com/specifications/300115B000098A_Taoglas.pdf"},
+    {"type": "1.32 mm", "also": ["1.32"], "impedance_ohm": 50, "od_mm": 1.32, "min_bend_mm": 6, "source": "Wellshow D132D115: https://www.wellshow.com/wp-content/uploads/2024/03/D132D115XT-CABLE-SPEC.pdf"},
+    {"type": "1.37 mm", "also": ["1.37"], "impedance_ohm": 50, "od_mm": 1.37, "min_bend_mm": 9, "g_per_m": 5, "source": "Taoglas 300415B000098A: https://cdn.taoglas.com/specifications/300415B000098A_Taoglas.pdf"},
+    {"type": ".047\"", "impedance_ohm": 50, "od_mm": 1.19, "min_bend_mm": 3.18, "g_per_m": 7.1, "source": "HUBER+SUHNER SR_47_TP_M17: https://mm.digikey.com/Volume0/opasdata/d220001/medias/docus/8888/PdfFile_262642.pdf"},
+    {"type": "RG405", "also": [".085\"", ".086\"", "RG405 (.085\")", "RG405/U"], "impedance_ohm": 50, "od_mm": 2.2, "min_bend_mm": 3.18, "g_per_m": 23.5, "source": "HUBER+SUHNER SR_86_TP_M17: https://mm.digikey.com/Volume0/opasdata/d220001/medias/docus/7138/3628_PdfFile_236647.pdf"},
+    {"type": "RG402", "also": [".141\"", "RG402 (.141\")", "RG402/U"], "impedance_ohm": 50, "od_mm": 3.58, "min_bend_mm": 6.35, "g_per_m": 52.1, "source": "HUBER+SUHNER SR_141_CU_TP: https://mm.digikey.com/Volume0/opasdata/d220001/medias/docus/7138/3628_PdfFile_181444.pdf"}
+  ]
+}

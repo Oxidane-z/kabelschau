@@ -3,7 +3,8 @@
 // is cut into sheets of paper that overlap and say how they join.
 import { type Doc, type Pos, type Report, housings, pinWorld, pinsOf, segFold, segPath, styleOf } from './doc'
 import { lengthPreview, measured } from './lengthPreview'
-import { wireEnds } from './tables'
+import { join } from './needs'
+import { coaxWires, madeHere, pitchText, wireEnds } from './tables'
 import { looseWords } from './loose'
 import { draftWords } from './release'
 import { distances, tightest } from './routing'
@@ -85,8 +86,8 @@ export function board(source: Doc, report: Report | null): Board | null {
   const plain = lengthPreview(source, report?.segment_load)
   const bend: Record<string, number> = Object.fromEntries(Object.entries(report?.segments ?? {})
     // a run shorter than its radius has no room to turn at it: it is drawn as the editor has it, and says so if it bends
-    .filter(([id, v]) => v.min_bend_mm > 0 && v.min_bend_mm <= Number(source.topology.segments.find(s => s.id === id)?.length_mm ?? 0))
-    .map(([id, v]) => [id, v.min_bend_mm]))
+    .map(([id, v]) => [id, v.min_bend_mm ?? 0] as const)             // null where a coax gives none: as if nothing were known
+    .filter(([id, least]) => least > 0 && least <= Number(source.topology.segments.find(s => s.id === id)?.length_mm ?? 0)))
   // the layout is found by trial, and may miss a length at one radius yet meet it a little wider
   const least = { ...bend }, wider = [1.1, 1.25], tried: Record<string, number> = {}
   let preview = plain
@@ -105,6 +106,7 @@ export function board(source: Doc, report: Report | null): Board | null {
     if (!Object.keys(bend).length) preview = plain
   }
   const doc = preview.doc, k = 1 / preview.scale
+  const coax = coaxWires(doc, report), twists = madeHere(report), twistOf = new Map(twists.flatMap(t => t.wires.map(w => [w, t.twist] as const)))
   const boxes = housings(doc), mm = (p: Pos): Pos => [p[0] * k, p[1] * k]
   const runs: Run[] = [], met = new Map<string, { at: Pos; dir: Pos }[]>()      // where the runs end at each part
   for (const s of doc.topology.segments) {
@@ -216,7 +218,11 @@ export function board(source: Doc, report: Report | null): Board | null {
         out.push(across(at, thick / 2 + 1.3, 1.3, '#fff'))
       }
     }
-    const more = [info?.wires ? `${info.wires} wire${info.wires > 1 ? 's' : ''}` : '', info?.diameter_mm ? `⌀${info.diameter_mm}` : '', covered || (s.covering ? String(s.covering) : ''),
+    // how many wires, and how many of them are coax or twisted
+    const load = report?.segment_load[r.id] ?? [], coaxes = load.filter(w => coax.has(w) && coax.get(w)![1] !== 'shield').length, turned = load.filter(w => twistOf.has(w)).length
+    const some = [coaxes && `${coaxes} coax`, turned && `${turned} twisted`].filter(Boolean).join(', ')
+    const wires = !info?.wires ? '' : coaxes === info.wires ? some : `${info.wires} wire${info.wires > 1 ? 's' : ''}${some && ` (${some})`}`
+    const more = [wires, info?.diameter_mm ? `⌀${info.diameter_mm}` : '', covered || (s.covering ? String(s.covering) : ''),
       r.tight ? `bend drawn tighter than R${info?.min_bend_mm}` : ''].filter(Boolean).join(' · ')
     // its name and length, and under that what it is, by the middle of the dimension; or further along,
     // where another run or its text is in the way there
@@ -315,10 +321,11 @@ export function board(source: Doc, report: Report | null): Board | null {
       const mine = here.filter(e => e.at === `${c.id}.${pin}`)
       for (const e of mine) {
         const w = doc.wires.find(x => x.id === e.wire)
-        rows.push([pin, e.wire, e.color, e.awg != null ? String(e.awg) : e.mm2 != null ? `${e.mm2} mm²` : '', e.signal, (e.end === 'from' ? w?.to : w?.from) ?? '', e.terminal])
+        rows.push([pin, e.wire, e.color, e.awg != null ? String(e.awg) : e.mm2 != null ? `${e.mm2} mm²` : coax.get(e.wire)?.join(': ') ?? '', e.signal, (e.end === 'from' ? w?.to : w?.from) ?? '', e.terminal])
       }
       if (!mine.length && pins.length <= 16) rows.push([pin, '–', '', '', '', 'empty', ''])
     }
+    if (here.some(e => twistOf.has(e.wire))) rows.forEach((r, i) => r.splice(2, 0, i ? twistOf.get(r[1]) ?? '' : 'TWIST'))
     const widths = rows[0].map((_, i) => (Math.max(...rows.map(r => r[i].length)) + 1.5) * CHAR), tw = widths.reduce((x, y) => x + y, 0), th = rows.length * ROW
     // beside the name where that is free; else as near as it can be without covering a run, a housing or another table
     const wantX = flat ? (dir[0] > 0 ? t[0] : t[0] - tw) : t[0] - tw / 2, wantY = !flat && dir[1] < 0 ? t[1] - 4 - th : t[1] + 3
@@ -364,6 +371,8 @@ export function board(source: Doc, report: Report | null): Board | null {
     '8. A dashed run or dimension is not to scale (NTS): cut to the length written, not to the drawing.',
     `9. After joining the sheets, measure A to B and C to D: both ${n2(Math.round(diagonal * 10) / 10)} mm when the board lies square and at full size.`,
   ]
+  const byHand = twists.filter(t => !t.cable && t.wires.length > 1)       // the cores of a cable are bought twisted
+  if (byHand.length) notes.push(`${notes.length}. Twist together before laying: ${byHand.map(t => `${join(t.wires)}, ${pitchText(t)}`).join('; ')}.`)
   // in lines short enough to stay on one sheet, the later lines of a note set in
   const lines = notes.flatMap(note => {
     const fit: string[] = []

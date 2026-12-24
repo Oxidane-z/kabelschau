@@ -57,7 +57,7 @@ test('Print opens every sheet of a draft on a page of its own, each stamped', as
   await opened(page, 'move-iiia')
   const [tab] = await Promise.all([context.waitForEvent('page'), choose(page, 'Print, or save as PDF')])
   await expect(tab.locator('body > svg').first()).toBeVisible(ENGINE)
-  const sheets = await tab.locator('body > svg').evaluateAll(all => all.map(s => [s.getAttribute('width'), (s.textContent ?? '').includes('NOT FOR MANUFACTURE  \u00b7  5 TO CONFIRM')]))
+  const sheets = await tab.locator('body > svg').evaluateAll(all => all.map(s => [s.getAttribute('width'), (s.textContent ?? '').includes('NOT FOR MANUFACTURE  \u00b7  9 TO CONFIRM')]))
   expect(sheets.length).toBeGreaterThan(20)
   for (const s of sheets) expect(s).toEqual(['297mm', true])
 })

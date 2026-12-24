@@ -1,0 +1,41 @@
+{
+  "$comment": [
+    "Which types of coaxial cable a connector model is made for, as its `cables` says it. coax.py (tests/test_coax_table.py) and",
+    "web/src/model/coax.ts (web/tests/coaxTypes.test.ts) both go through this file, so that they give one answer.",
+    "yes: made for it. no: made for others. unknown: cannot be said, which is not no.",
+    "known: the type of coax.json a name stands for, or null where the table has none."
+  ],
+  "catalogue": [
+    {"cables": "RG174/RG316/RG188", "yes": ["RG174", "RG316", "RG188", "rg 316 /u", "RG-188 A/U", "RG174A/U"], "no": ["RG316 double braid", "RG316D", "RG178", "1.37 mm", "RG58"], "unknown": ["RG999", ""]},
+    {"cables": "RG178/RG196", "yes": ["RG178", "RG196", "RG178B/U", "RG196A/U"], "no": ["RG179", "RG316", "RG174", "1.37 mm"], "unknown": ["RG999"]},
+    {"cables": "RG316 double braid", "yes": ["RG316 double braid", "RG316D", "RG316/D", "RD316", "RG316DB"], "no": ["RG316", "RG316/U", "RG174", "RG188"], "unknown": ["RG316 triple braid"]},
+    {"cables": "RG58", "yes": ["RG58", "RG58C/U", "RG58/U", "RG58 A/U"], "no": ["RG141", "LL195", "RG223", "RG59"], "unknown": ["RG999"]},
+    {"cables": "RG58/RG141", "yes": ["RG58", "RG141", "RG141A/U"], "no": ["LL195", "RG402", ".141\"", "RG142"], "unknown": ["RG999"]},
+    {"cables": "RG58/RG141/LL195", "yes": ["RG58", "RG141", "LL195", "LMR-195", "Low Loss 195"], "no": ["LL200", "LMR-200", "RG142", "RG402"], "unknown": ["LMR-195-UF"]},
+    {"cables": "RG142/RG223/RG400", "yes": ["RG142", "RG223", "RG400", "RG142B/U"], "no": ["RG55", "RG58", "RG141", "RG316 double braid"], "unknown": ["RG999"]},
+    {"cables": "RG142/RG55/RG223/RG400", "yes": ["RG142", "RG55", "RG55B/U", "RG223", "RG400/U"], "no": ["RG58", "LL200"], "unknown": ["RG999"]},
+    {"cables": "LL200", "yes": ["LL200", "LMR-200", "Low Loss 200"], "no": ["LL195", "LMR-195", "RG58"], "unknown": ["LL2000"]},
+    {"cables": "RG402 (.141\")", "yes": ["RG402", ".141\"", "0.141 in", "RG402/U"], "no": ["RG405", ".085\"", "RG141", ".047\""], "unknown": [".250\""]},
+    {"cables": "RG405 (.085\")", "yes": ["RG405", ".085\"", "0.085\"", ".086\"", "RG405/U"], "no": ["RG402", ".141\"", ".047\"", "RG400"], "unknown": ["0.085 mm"]},
+    {"cables": ".085\"/.086\"", "yes": [".085\"", ".086\"", ".086 inch", "RG405"], "no": [".047\"", ".141\"", "RG402"], "unknown": [".118\""]},
+    {"cables": ".047\"", "yes": [".047\"", "0.047\"", ".047”"], "no": [".085\"", "RG405", "1.13 mm"], "unknown": ["0.47\""]},
+    {"cables": "1.13 mm", "yes": ["1.13 mm", "1.13mm", "1.13", "1,13 mm"], "no": ["1.32 mm", "1.37 mm", "0.81 mm", "RG178"], "unknown": ["1.3 mm"]},
+    {"cables": "1.32 mm", "yes": ["1.32 mm", "1.32"], "no": ["1.13 mm", "1.37 mm", "RG178"], "unknown": ["RG999"]},
+    {"cables": "1.37 mm", "yes": ["1.37 mm", "1.37"], "no": ["1.13 mm", "1.32 mm", "RG178"], "unknown": ["RG999"]}
+  ],
+  "own": [
+    {"cables": ["RG174", "RG316/U"], "yes": ["RG174", "RG316"], "no": ["RG188", "RG316D"], "unknown": ["RG999"]},
+    {"cables": ["RG178/RG196", "RG316 (double braid)"], "yes": ["RG178", "RG316D"], "no": ["RG316"], "unknown": []},
+    {"cables": "RG188A/U/RG316/U", "yes": ["RG188", "RG316"], "no": ["RG174", "RG316D"], "unknown": []},
+    {"cables": "RG174, RG316; RG188", "yes": ["RG174", "RG316", "RG188"], "no": ["RG58"], "unknown": []},
+    {"cables": "Acme 5/RG316", "yes": ["RG316", "acme 5"], "no": [], "unknown": ["RG58", "Acme 6"]},
+    {"cables": [1.13], "yes": ["1.13 mm"], "no": ["1.32 mm"], "unknown": []},
+    {"cables": "", "yes": [], "no": [], "unknown": ["RG316"]},
+    {"cables": [], "yes": [], "no": [], "unknown": ["RG316", "RG999"]},
+    {"cables": null, "yes": [], "no": [], "unknown": ["RG316"]}
+  ],
+  "known": {
+    "RG316": "RG316", " rg-316 /u ": "RG316", "RG_178_B/U": "RG178", "RG316D": "RG316 double braid", "Rg316  Double Braid": "RG316 double braid",
+    "RG58C/U": "RG58", "RG58/U": null, "RG58A/U": null, "RG174A/U": null, "RG55A/U": null, "LMR195": "LL195", "0.086\"": "RG405", "RG999": null, "": null
+  }
+}

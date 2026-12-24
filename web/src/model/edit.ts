@@ -1,5 +1,7 @@
 import { dropLoads, pruneLoads } from '../calc'
 import { nextId } from '../ids'
+import { rfEnds, toCoax } from './coax'
+import { pruneTwists, settleTwists } from './twist'
 import { ORDER, bodyOf, cavityNumber, cavityOf, center, exitOf, facing, fixedModel, foldHeadings, housings, matedPins, pinConnector, pinKey, segCurve, segPath, turns, undecided } from './geometry'
 import {
   type Cable, type Connector, type Doc, type Exit, type Label, type LooseEnd, type PinData, type PinPlace, type Pos, type Segment, type Sel, type ShieldEnd, type Splice, type Style, type Terminal, type Wire,
@@ -92,7 +94,9 @@ export function addLooseEnd(doc: Doc, at: string): [Doc, string] {
   return [{ ...doc, loose_ends: [...doc.loose_ends ?? [], { id, at }] }, id]
 }
 
-export function addWire(doc: Doc, from: string, to: string): [Doc, string] {
+/** Add a wire. One to a connector for coaxial cable is a coax from the start, in a cable of its own (coax.ts), unless it
+ *  is `plain`: one that goes into another cable, or is a shield. */
+export function addWire(doc: Doc, from: string, to: string, plain = false): [Doc, string] {
   const id = nextId(doc, 'W')
   // a new wire continues whatever net it joins: inherit signal/colour/gauge from a wire already there
   const here = [pinKey(doc, from), pinKey(doc, to)]
@@ -110,7 +114,8 @@ export function addWire(doc: Doc, from: string, to: string): [Doc, string] {
   if (signal) wire.signal = signal
   if (color) wire.color = color
   if (peer?.awg != null) wire.awg = peer.awg
-  return [{ ...doc, wires: [...doc.wires, wire] }, id]
+  const next = { ...doc, wires: [...doc.wires, wire] }
+  return [!plain && rfEnds(doc, wire).length ? toCoax(next, id) : next, id]
 }
 
 /** Turn a connector a quarter turn (clockwise unless `back`), about the middle of its body. */
@@ -227,7 +232,7 @@ export const patchSplice = (d: Doc, id: string, p: Patch<Splice>): Doc => ({ ...
 export const patchLoose = (d: Doc, id: string, p: Patch<LooseEnd>): Doc => ({ ...d, loose_ends: patchIn(d.loose_ends ?? [], id, p) })
 export const patchWire = (d: Doc, id: string, p: Patch<Wire>): Doc => ({ ...d, wires: patchIn(d.wires, id, p) })
 /** The same put into several wires. A wire has one size: one given as AWG takes a size in mm² away, and the
- *  other way round. Returns the wires that lost a size so. */
+ *  other way round. One that goes into a cable leaves those it was twisted with outside. Returns the wires that lost a size so. */
 export function setWires(d: Doc, ids: Iterable<string>, p: Patch<Wire>): [Doc, string[]] {
   const on = new Set(ids), other = p.awg != null ? 'mm2' : p.mm2 != null ? 'awg' : null, resized: string[] = []
   const wires = d.wires.map(w => {
@@ -235,7 +240,7 @@ export function setWires(d: Doc, ids: Iterable<string>, p: Patch<Wire>): [Doc, s
     if (other && w[other] != null) resized.push(w.id)
     return patched(w, other ? { ...p, [other]: undefined } : p)
   })
-  return [{ ...d, wires }, resized]
+  return [settleTwists(d, { ...d, wires }), resized]
 }
 export const patchSegment = (d: Doc, id: string, p: Patch<Segment>): Doc =>
   ({ ...d, topology: { ...d.topology, segments: d.topology.segments.map(s => {
@@ -250,8 +255,8 @@ export function patchCable(d: Doc, id: string, p: Partial<Cable>): Doc {
   const cur = d.cables?.find(c => c.id === id) ?? { id }
   const next: Record<string, unknown> = { ...cur, ...p }
   for (const k of Object.keys(next)) if (next[k] === '' || next[k] === false || next[k] === undefined) delete next[k]
-  const rest = (d.cables ?? []).filter(c => c.id !== id)
-  return { ...d, cables: Object.keys(next).length > 1 ? [...rest, next as Cable] : rest }
+  const all = d.cables ?? [], left = Object.keys(next).length > 1 ? [next as Cable] : []
+  return { ...d, cables: all.includes(cur) ? all.flatMap(c => (c === cur ? left : [c])) : [...all, ...left] }      // it stays where it was in the list
 }
 
 /** Set (or, left blank, drop) an extra length added to every cut. */
@@ -418,13 +423,13 @@ function pruneFinished(before: Doc, doc: Doc): Doc {
 }
 
 /** Delete the selected item and everything that cannot exist without it: its wires, labels, binding, mates,
- *  shield ends, loads, loose ends, its end of a finished cable, and a cable none of whose wires is left. Two things that name it stay, for the checks to
+ *  shield ends, loads, loose ends, its end of a finished cable, a twist with one wire left, and a cable none of whose wires is left. Two things that name it stay, for the checks to
  *  report, because dropping them would hide what a person decided: the `via` of a wire (without it the
  *  wire would quietly take another way, and be cut to another length; `bad-via` says so instead), and a
  *  confirmation (`confirmation-void`). */
 export function remove(doc: Doc, sel: NonNullable<Sel>): Doc {
   const pin = sel.kind === 'pin' ? sel.id : undefined, left = removeOnly(doc, sel)
-  return pruneFinished(doc, pruneLoose(doc, pruneMates(doc, pruneCables(doc, pruneShields(doc, pruneView(doc, pruneBindings(doc, pruneLoads(doc, pruneLabels(doc, left)))), pin)), pin)))
+  return pruneTwists(doc, pruneFinished(doc, pruneLoose(doc, pruneMates(doc, pruneCables(doc, pruneShields(doc, pruneView(doc, pruneBindings(doc, pruneLoads(doc, pruneLabels(doc, left)))), pin)), pin))))
 }
 function removeOnly(doc: Doc, sel: NonNullable<Sel>): Doc {
   switch (sel.kind) {

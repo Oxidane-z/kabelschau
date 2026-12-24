@@ -152,30 +152,33 @@ describe('wire.detach', () => {
 })
 
 describe('wire.pair', () => {
-  it('makes a cable of the two, and wire.unpair takes it apart', async () => {
+  it('twists the two together as a pair, and wire.unpair takes it apart', async () => {
     const r = await did(doc, 'wire.pair', { id: 'W1', with: 'W2' })
-    expect(r.value).toEqual({ cable: 'C1' })
-    expect(r.doc.cables).toEqual([{ id: 'C1', type: 'differential pair', pair: true }])
-    expect(r.doc.wires.filter(w => w.cable === 'C1').map(w => w.id)).toEqual(['W1', 'W2'])
-    expect(await did(r.doc, 'wire.pair', { id: 'W2', with: 'W1' })).toMatchObject({ same: true, value: { cable: 'C1' } })
+    expect(r.value).toEqual({ twist: 'T1' })
+    expect([r.doc.twists, r.doc.cables]).toEqual([[{ id: 'T1', pair: true }], undefined])
+    expect(r.doc.wires.filter(w => w.twist === 'T1').map(w => w.id)).toEqual(['W1', 'W2'])
+    expect(await did(r.doc, 'wire.pair', { id: 'W2', with: 'W1' })).toMatchObject({ same: true, value: { twist: 'T1' } })
     const apart = await did(r.doc, 'wire.unpair', { id: 'W2' })
-    expect(apart.doc.wires.filter(w => w.cable)).toEqual([])
+    expect(apart.doc.wires).toEqual(doc.wires)
     expect(await did(doc, 'wire.unpair', { id: 'W1' })).toMatchObject({ same: true, notes: ['W1 is in no pair.'] })
   })
   const three = harness({ wires: [1, 2, 3].map(n => ({ id: `W${n}`, from: `J1.${n}`, to: `J2.${n}` })), labels: [], loose_ends: [] })
   it('says which wire is left without its other half', async () => {
     const r = await did((await did(three, 'wire.pair', { id: 'W1', with: 'W2' })).doc, 'wire.pair', { id: 'W2', with: 'W3' })
-    expect(r.value).toEqual({ cable: 'C2' })
-    expect(wireOf(r.doc, 'W1').cable).toBeUndefined()
+    expect(r.value).toEqual({ twist: 'T2' })
+    expect(wireOf(r.doc, 'W1').twist).toBeUndefined()
     expect(r.notes).toEqual(['W1 is no longer paired.'])
   })
   const cored: Doc = { ...three, cables: [{ id: 'C1', type: '3-core', part: 'X' }], wires: three.wires.map(w => ({ ...w, cable: 'C1' })) }
   const shielded: Doc = { ...three, cables: [{ id: 'C1', type: 'RG', shield: true, pair: true }], wires: three.wires.map(w => (w.id === 'W3' ? w : { ...w, cable: 'C1' })) }
-  it('takes wires out of a cable of more cores only if told to', async () =>
-    expect((await did(cored, 'wire.pair', { id: 'W1', with: 'W2', accept_loss: true })).doc.wires.map(w => w.cable)).toEqual(['C2', 'C2', 'C1']))
+  const mixed = patchWire(cored, 'W3', { cable: undefined })
+  it('leaves two cores in their cable, and takes one out of it for a loose wire only if told to', async () => {
+    expect((await did(cored, 'wire.pair', { id: 'W1', with: 'W2' })).doc.wires.map(w => [w.cable, w.twist])).toEqual([['C1', 'T1'], ['C1', 'T1'], ['C1', undefined]])
+    expect((await did(mixed, 'wire.pair', { id: 'W1', with: 'W3', accept_loss: true })).doc.wires.map(w => [w.cable, w.twist])).toEqual([[undefined, 'T1'], ['C1', undefined], [undefined, 'T1']])
+  })
   it('drops what is said of a pair only if told to', async () => expect((await did(shielded, 'wire.unpair', { id: 'W1', accept_loss: true })).doc.cables).toEqual([]))
   it('says what is lost in words, as the inspector does before it asks for it', async () => {
-    expect(pairingLoses(cored, 'W1', 'W2')).toBe('To pair them, W1 and W2 would leave cable C1.')
+    expect([pairingLoses(mixed, 'W1', 'W3'), pairingLoses(cored, 'W1', 'W2')]).toEqual(['To pair them, W1 would leave cable C1.', ''])
     const said = { ...shielded, cables: [{ ...shielded.cables![0], shield_ends: [{ to: 'J1.4' }], part: 'P', od_mm: 5 }] }
     expect(pairingLoses(said, 'W1')).toBe('With the pair, what is said of cable C1 (type, shield, ends of the shield, part number and diameter) would go.')
     expect(await execute({ doc: said }, 'wire.unpair', { id: 'W1' })).toMatchObject({ message: `${pairingLoses(said, 'W1')} Call it with accept_loss: true to do it.` })
@@ -184,7 +187,7 @@ describe('wire.pair', () => {
   refuses('wire.pair', doc, [
     ['a wire that is not there', { id: 'W1', with: 'W9' }, 'not-found', 'W9'], ['a wire with itself', { id: 'W1', with: 'W1' }, 'same-place'],
     ['wires between other places', { id: 'W1', with: 'W3' }, 'not-beside', 'W3']])
-  refuses('wire.pair', cored, [['to take cores out of a cable', { id: 'W1', with: 'W2' }, 'would-lose', 'accept_loss']])
+  refuses('wire.pair', mixed, [['to take a core out of its cable', { id: 'W1', with: 'W3' }, 'would-lose', 'accept_loss']])
   refuses('wire.unpair', shielded, [['to lose what is said of the cable', { id: 'W1' }, 'would-lose', 'accept_loss'], ['a wire that is not there', { id: 'W9' }, 'not-found', 'W9']])
 })
 

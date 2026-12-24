@@ -474,7 +474,7 @@ def _snapshot(part: dict, iid: str, board=None) -> dict:
             q["nc"] = True
         elif p["state"] == "conflict":
             q["nets"] = ["%s (%s)" % (c["net"], c["source"]) for c in p["conflict"]]
-        for k in ("function", "type"):
+        for k in ("function", "type", "pair", "polarity"):
             if p.get(k):
                 q[k] = p[k]
         pins.append(q)

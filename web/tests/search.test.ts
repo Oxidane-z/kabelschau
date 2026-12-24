@@ -29,6 +29,12 @@ const NETS = [net('5V', ['J1.1', 'J10.1'], ['W1']), net('GND', ['J1.2', 'J10.2',
 const names = namedIn(doc, NETS)
 const find = (text: string, ...kinds: Kind[]) => search(names, text, kinds.length ? kinds : undefined).map(h => `${h.found.kind} ${h.found.id}`)
 
+it('a wire is found by the group it is twisted in, and that is said', () => {
+  const twisted = normalize({ ...doc, wires: doc.wires.map(w => (['W1', 'W3'].includes(w.id) ? { ...w, twist: 'T1' } : w)) } as Partial<Doc>)
+  expect(search(namedIn(twisted), 't1', ['wire']).map(h => [h.found.id, h.rank, h.by])).toEqual([['W1', 1, 'T1'], ['W3', 1, 'T1']])
+  expect(search(names, 't1', ['wire'])).toEqual([])                                        // the control
+})
+
 describe('a search', () => {
   it('has the exact id first, then ids that start with it, then what has it as a word, then what has it inside', () => {
     expect(find('j1', 'connector')).toEqual(['connector J1', 'connector J10', 'connector XJ1'])

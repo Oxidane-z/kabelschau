@@ -91,6 +91,7 @@ async function paperFile(stem: string, sheets: string[], about: string, { doc, a
 const table = (t: Table): Maker => (frozen, draft, _given, note) => {
   const { report, at } = frozen, lacks = t.from.filter(k => !report[k])
   if (lacks.length) { note(`There is no ${t.what}: the report it is made from has no ${lacks.join(' or ')}.`); return [] }
+  if (t.some && !t.rows(report).length) return []
   if (t !== TABLES.bom) return [textFile(fileName(t.file, 'csv', draft), csv(t, report, draft), t.about)]
   const { cols, rows } = grid(t, report, draft)
   return [{ name: fileName(t.file, 'xlsx', draft), data: xlsx(draft ? 'BOM DRAFT' : 'BOM', cols, rows, new Date(at), !!draft), about: t.about }]

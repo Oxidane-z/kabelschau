@@ -3,11 +3,13 @@ import { setWires } from '../model/edit'
 import { pinConnector, pinKey } from '../model/geometry'
 import { connectedGroups } from '../model/layout'
 import type { Report } from '../model/report'
+import { twistName } from '../model/twist'
 import type { Doc, Wire } from '../model/types'
 import { id, ids, values } from './args'
 import { bare } from './bridge'
 import { already, count, done, endOf, missing, some } from './done'
 import { refuse } from './refuse'
+import { cableParted } from './twist'
 import type { Command, Edit, Refusal, Schema } from './types'
 import { FIELDS, type WireFields, doubts, shielded, twoSizes } from './wire'
 
@@ -15,12 +17,12 @@ import { FIELDS, type WireFields, doubts, shielded, twoSizes } from './wire'
 
 const NONE = ['size', 'awg', 'mm2', 'od_mm', 'color', 'signal', 'cable', 'via', 'extra_mm', 'part'] as const
 export type Lack = typeof NONE[number]
-export interface Where { all?: true; cable?: string; connector?: string; pin?: string; segment?: string; signal?: string; net?: string; has_none?: Lack[] }
+export interface Where { all?: true; cable?: string; twist?: string; connector?: string; pin?: string; segment?: string; signal?: string; net?: string; has_none?: Lack[] }
 const WHERE: Schema = {
   type: 'object', minProperties: 1, additionalProperties: false, description: 'which wires: those that all of these are true of',
   properties: {
     all: { enum: [true], description: 'true for every wire of the design' },
-    cable: id('the wires in this cable, as C1'), connector: id('those with an end on this connector, as J1'), pin: id('those on this pin, as J1.3'),
+    cable: id('the wires in this cable, as C1'), twist: id('the wires twisted together in this group, as T1'), connector: id('those with an end on this connector, as J1'), pin: id('those on this pin, as J1.3'),
     segment: id('those that run through this segment, as S1'), signal: id('those with exactly this signal'),
     net: id('those on this net, which is all that is electrically joined: its name, as GND, or a pin on it, as J1.3. Only wires.find works that out: ask it, and give the ids to the other'),
     has_none: { type: 'array', minItems: 1, items: { enum: [...NONE] }, description: 'those where none of these is given; size is awg and mm2 together' },
@@ -57,7 +59,7 @@ function onNet(doc: Doc, net: string, nets: Report['nets']): Set<string> | Refus
 /** The wires `where` means, in the order of the design. `load` is what runs through each segment and `nets` are the nets,
  *  where the engine has said. */
 export function pick(doc: Doc, where: Where, load?: Report['segment_load'], nets?: Report['nets']): { ok: true; wires: Wire[] } | Refusal {
-  const { connector, segment, cable, signal } = where, pin = where.pin === undefined ? undefined : endOf(doc, where.pin)
+  const { connector, segment, cable, twist, signal } = where, pin = where.pin === undefined ? undefined : endOf(doc, where.pin)
   const none = (connector !== undefined && missing(doc, 'connector', connector)) || (segment !== undefined && missing(doc, 'segment', segment))
   if (none) return none
   if (pin && !pin.ok) return pin
@@ -66,7 +68,7 @@ export function pick(doc: Doc, where: Where, load?: Report['segment_load'], nets
   if (where.net !== undefined && !nets) return refuse('needs-route', 'Which wires are on one net is worked out from all that joins them. Ask wires.find for them, and give their ids.', 'where.net')
   const net = where.net === undefined ? undefined : onNet(doc, where.net, nets!)
   if (net && 'ok' in net) return net
-  const wires = doc.wires.filter(w => (!net || net.has(w.id)) && (cable === undefined || w.cable === cable) && (signal === undefined || w.signal === signal) && (!on || on.has(w.id))
+  const wires = doc.wires.filter(w => (!net || net.has(w.id)) && (cable === undefined || w.cable === cable) && (twist === undefined || twistName(w) === twist) && (signal === undefined || w.signal === signal) && (!on || on.has(w.id))
     && (connector === undefined || pinConnector(w.from) === connector || pinConnector(w.to) === connector)
     && (!pin || pinKey(doc, w.from) === pin.end || pinKey(doc, w.to) === pin.end) && (where.has_none ?? []).every(k => lacks(w, k)))
   return wires.length ? { ok: true, wires } : refuse('no-match', doc.wires.length ? `None of the ${count(doc.wires.length, 'wire')} is like that.` : 'The design has no wires yet.', 'where')
@@ -89,9 +91,9 @@ const set: Edit<{ ids?: string[]; where?: Where } & WireFields, { wires: string[
     const shield = shielded(doc, doc.wires.filter(w => meant.includes(w.id)), given)
     if (shield) return shield
     const was = new Map(doc.wires.map(w => [w.id, w])), differs = (w: Wire) => { const old = was.get(w.id)!; return w !== old && [...new Set([...Object.keys(w), ...Object.keys(old)])].some(k => JSON.stringify(w[k]) !== JSON.stringify(old[k])) }
-    const changed = next.wires.filter(differs).map(w => w.id), value = { wires: meant, changed }
+    const changed = next.wires.filter(w => meant.includes(w.id) && differs(w)).map(w => w.id), value = { wires: meant, changed }
     if (!changed.length) return already(`${count(meant.length, 'wire')} ${meant.length === 1 ? 'is' : 'are'} like that already.`, value)
-    return done(doc, next, { value, notes: [`Changed ${count(changed.length, 'wire')}: ${some(changed)}.`, resized.length > 0 && `The size ${some(resized)} had before is gone, since a wire has one size.`, ...doubts(doc, given, next, meant)] })
+    return done(doc, next, { value, notes: [`Changed ${count(changed.length, 'wire')}: ${some(changed)}.`, resized.length > 0 && `The size ${some(resized)} had before is gone, since a wire has one size.`, ...doubts(doc, given, next, meant), ...cableParted(doc, next)] })
   },
 }
 

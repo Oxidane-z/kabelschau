@@ -144,6 +144,6 @@ export function opening({ store, run, engine, notices: { say, attempt }, dialog,
     if (!r.ok) throw new Error(`Could not open MOVE-IIIa: ${r.message}`)
     opened(); list()
   })
-  return { files, openDocs, prepare, earlier, networks, demo, move }
+  return { files, openDocs, opened, prepare, earlier, networks, demo, move }
 }
 export type Opening = ReturnType<typeof opening>

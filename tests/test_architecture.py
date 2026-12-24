@@ -27,7 +27,7 @@ LINES = 600
 # Longer than that already, and how long.
 LONG = {
     "altium_wiring": 730,
-    "design": 1690,
+    "design": 1579,
     "erc": 737,
     "kicad": 1595,
     "render": 1249,

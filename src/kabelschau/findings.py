@@ -3,7 +3,8 @@ of a finding, and whether the design may be made.
 
 A rule is ``block`` (an error: only a change to the design clears it) or ``review`` (a warning a person may confirm with a
 reason). The rules themselves are where what they judge is: checks.py (names and what is still to be given), erc.py (what is
-declared), mating.py (what a harness plugs into), calc.py (bends), bought.py (finished cables) and terminals.py.
+declared), mating.py (what a harness plugs into), calc.py (bends), bought.py (finished cables), terminals.py,
+coax.py and twist.py.
 
 Nothing here is stored. The findings are worked out from the design each time it is checked, so they
 follow every change to it. Each says where what it rests on came from (``evidence``) and has a ``fingerprint`` of
@@ -30,8 +31,13 @@ RULES.update({FINISHED_LENGTH: REVIEW, FINISHED_SHORT: BLOCK, INCOMPLETE_FINISHE
 TERMINAL_CHOICE, TERMINAL_MISFIT, TERMINAL_UNLISTED, TERMINAL_CONFLICT = TERMINALS = (
     "terminal-choice", "terminal-misfit", "terminal-not-listed", "terminal-conflict")                                 # terminals.py
 RULES.update({rule: REVIEW for rule in TERMINALS})
+COAX_SHORTED, COAX_CONNECTOR, COAX_IMPEDANCE, COAX_JOINT, COAX_SHIELD, NOT_COAX = COAXIAL = (
+    "coax-shorted", "coax-connector", "coax-impedance", "coax-joint", "coax-shield", "not-coax")                       # coax.py
+RULES.update({rule: BLOCK if rule == COAX_SHORTED else REVIEW for rule in COAXIAL})
+TWIST_APART, PAIR_LENGTH, PAIR_NOT_TWISTED = TWISTED = ("twist-apart", "pair-length", "pair-not-twisted")              # twist.py
+RULES.update({rule: REVIEW for rule in TWISTED})
 # about cutting and buying the wires, not about what they join
-MAKING = (NO_LENGTH, INCOMPLETE_WIRE, FINISHED_LENGTH, FINISHED_SHORT, INCOMPLETE_FINISHED) + TERMINALS
+MAKING = (NO_LENGTH, INCOMPLETE_WIRE, FINISHED_LENGTH, FINISHED_SHORT, INCOMPLETE_FINISHED) + TERMINALS + COAXIAL + TWISTED
 BEND_RADIUS, BEND_ESTIMATE = "bend-radius", "bend-estimate"      # of a segment, worked out in calc.py
 BENDS = {BEND_RADIUS: BLOCK, BEND_ESTIMATE: REVIEW}
 RULES.update(BENDS)

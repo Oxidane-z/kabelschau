@@ -26,7 +26,7 @@ export function LoosePanel({ doc, sel, run, setSel }: Shown) {
              onCommit={goes_to => run('loose.set', { id: e.id, goes_to })} />
       <p className="muted">To put it in a connector, drag the pin onto this end. A continuity tester reaches it by hand, as {e.id}.</p>
       <div className="row"><DeleteButton sel={sel} label="Delete with its wire" run={run} /></div>
-      <Wires wires={doc.wires.filter(w => w.from === e.id || w.to === e.id)} title="Wire ending here" run={run} setSel={setSel} />
+      <Wires doc={doc} wires={doc.wires.filter(w => w.from === e.id || w.to === e.id)} title="Wire ending here" run={run} setSel={setSel} />
     </aside>
   )
 }

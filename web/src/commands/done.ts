@@ -3,6 +3,7 @@ import type { Doc, Sel } from '../model/types'
 import { cavityNames, pinConnector, pinKey, pinName, pinsOf } from '../model/geometry'
 import { asFile } from '../model/normalize'
 import { listed } from '../model/rewire'
+import { twistsOf } from '../model/twist'
 import { notFound, refuse } from './refuse'
 import type { Refusal, Result } from './types'
 
@@ -22,10 +23,12 @@ export const count = (n: number, what: string) => `${n} ${what}${n === 1 ? '' : 
 /** The first of a list in words, and how many more there are. */
 export const some = (list: string[], most = 12) => (list.length > most ? `${list.slice(0, most).join(', ')} and ${list.length - most} more` : listed(list))
 
+/** The groups of twisted wires, those too that nothing more is said of, and those a file says something of and no wire is in. */
+const groups = (d: Doc): { id: string }[] => { const all = [...twistsOf(d).values()].map(t => t.said); return [...all, ...(d.twists ?? []).filter(t => !all.includes(t))] }
 const LISTS = {
   connector: (d: Doc) => d.connectors, node: (d: Doc) => d.topology.nodes, segment: (d: Doc) => d.topology.segments,
   splice: (d: Doc) => d.splices, 'loose end': (d: Doc) => d.loose_ends ?? [], wire: (d: Doc) => d.wires, cable: (d: Doc) => d.cables ?? [],
-  label: (d: Doc) => d.labels ?? [], load: (d: Doc) => d.loads ?? [], 'finished cable': (d: Doc) => d.finished_cables ?? [], model: (d: Doc) => d.styles,
+  label: (d: Doc) => d.labels ?? [], load: (d: Doc) => d.loads ?? [], 'finished cable': (d: Doc) => d.finished_cables ?? [], twist: groups, model: (d: Doc) => d.styles,
 } satisfies Record<string, (d: Doc) => { id: string }[]>
 export type What = keyof typeof LISTS
 
@@ -58,11 +61,11 @@ export function endsOf(doc: Doc, ends: string[]): { ok: true; ends: string[] } |
 }
 
 /** What a design has that another does not, by the section of the file it is in. */
-export type Gone = Partial<Record<'connectors' | 'nodes' | 'segments' | 'splices' | 'loose_ends' | 'wires' | 'cables' | 'labels' | 'loads' | 'finished_cables' | 'mates' | 'boards', string[]>>
+export type Gone = Partial<Record<'connectors' | 'nodes' | 'segments' | 'splices' | 'loose_ends' | 'wires' | 'cables' | 'labels' | 'loads' | 'finished_cables' | 'twists' | 'mates' | 'boards', string[]>>
 const SECTION: Record<keyof Gone, (d: Doc) => [id: string, item: object][]> = (() => {
   const by = (list: (d: Doc) => { id: string }[]) => (d: Doc) => list(d).map((x): [string, object] => [x.id, x])
   return { connectors: by(LISTS.connector), nodes: by(LISTS.node), segments: by(LISTS.segment), splices: by(LISTS.splice), loose_ends: by(LISTS['loose end']), wires: by(LISTS.wire), cables: by(LISTS.cable),
-    labels: by(LISTS.label), loads: by(LISTS.load), finished_cables: by(LISTS['finished cable']), mates: d => (d.mates ?? []).map(m => [`${m.from}-${m.to}`, m]), boards: by(d => d.devices ?? []) }
+    labels: by(LISTS.label), loads: by(LISTS.load), finished_cables: by(LISTS['finished cable']), twists: by(LISTS.twist), mates: d => (d.mates ?? []).map(m => [`${m.from}-${m.to}`, m]), boards: by(d => d.devices ?? []) }
 })()
 const bySection = (of: (key: keyof Gone) => string[]): Gone =>
   Object.fromEntries((Object.keys(SECTION) as (keyof Gone)[]).map(key => [key, of(key)] as const).filter(([, list]) => list.length))
@@ -89,7 +92,7 @@ export function changesOf(before: Doc, after: Doc): Changes {
   return { ...(any(came) && { came }), ...(any(went) && { went }), ...(any(changed) && { changed }), ...(other.length && { other }) }
 }
 const NAMES: Record<keyof Gone, string> = { connectors: 'connector', nodes: 'node', segments: 'segment', splices: 'splice', loose_ends: 'loose end', wires: 'wire', cables: 'cable', labels: 'label',
-  loads: 'load', finished_cables: 'finished cable', mates: 'mate', boards: 'board' }
+  loads: 'load', finished_cables: 'finished cable', twists: 'twist', mates: 'mate', boards: 'board' }
 /** That in words: `wires W1 and W2, label L1`. `but` is what was asked for, and is not said. */
 export const goneText = (gone: Gone, but: string[] = []): string => (Object.entries(gone) as [keyof Gone, string[]][]).flatMap(([key, list]) => {
   const more = list.filter(x => !but.includes(x))

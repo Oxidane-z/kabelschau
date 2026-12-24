@@ -27,13 +27,13 @@ import json
 import re
 from pathlib import Path
 
-from . import bought, calc, checks, erc, findings, loose, problems, report, standing, terminals
+from . import bought, cabling, calc, checks, coax, continuity, erc, findings, loose, problems, report, standing, terminals, twist
 from .boards import dnp_state, dnp_words
 from .formats import BOARD_FORMAT_VERSION, END_FORMAT_VERSION, FINISHED_FORMAT_VERSION, FORMAT_VERSION, format_version
 from .graph import graph
 from .problems import Issue, need
 from .reader import load, section_keys
-from .values import _count, _fmt_len, _known_color, _num, _NUMBER, _pin_count, _size, COLOR_CODES, gauge_cells, meant, spec_text
+from .values import _fmt_len, _known_color, _num, _NUMBER, _pin_count, COLOR_CODES, gauge_cells, meant
 
 LABEL_KINDS = ("flag", "sleeve", "wrap")
 WIRE_LABEL_AT_MM = 20.0        # where a label on a wire end sits when the design does not say
@@ -42,7 +42,7 @@ WIRE_LABEL_AT_MM = 20.0        # where a label on a wire end sits when the desig
 # the fields of each section (fields.json, which the editor reads too), to tell a misspelt one from
 # a note of the user's own
 _KEYS = {s: section_keys(s) for s in ("top", "meta", "allowance", "connectors", "nodes", "segments",
-                                      "splices", "loose_ends", "wires", "cables", "finished_cables", "labels", "parts", "devices", "bindings",
+                                      "splices", "loose_ends", "wires", "cables", "finished_cables", "twists", "labels", "parts", "devices", "bindings",
                                       "confirmations", "review", "parent", "loads")}
 
 
@@ -65,6 +65,7 @@ class Design:
         self.wires: list = []
         self.cables: dict = {}
         self.finished: dict = {}       # cables bought ready-made, by id (bought.py, format 5)
+        self.twists: dict = {}         # wires twisted together, by the id they name (twist.py)
         self.allowance: dict = {"per_end_mm": 0.0, "percent": 0.0}
         self.meta: dict = {}           # title block: part_number, revision, author, date, notes
         self.parts: list = []          # extra items for the bill of materials (ties, labels, tape)
@@ -141,8 +142,8 @@ class Design:
                         "expected 'kabelschau: %d' at the top of the file (found %r)" % (lowest, v), number)
         elif lowest == FINISHED_FORMAT_VERSION and v != FINISHED_FORMAT_VERSION:
             self._issue("warning", "format-version", "",
-                        "finished cables are format 5: write 'kabelschau: 5', so that an older Kabelschau refuses the file "
-                        "instead of cutting and crimping what is bought", number)
+                        "finished cables, coaxial cables and twisted wires are format 5: write 'kabelschau: 5', so that an older "
+                        "Kabelschau refuses the file instead of making something else", number)
         elif lowest == END_FORMAT_VERSION and v < END_FORMAT_VERSION:
             self._issue("warning", "format-version", "",
                         "the ends of a cable's shield, the names of pins and mates are format 4: write 'kabelschau: 4', "
@@ -204,7 +205,7 @@ class Design:
             elif str(cid) in self.cables:
                 self._issue("error", "duplicate-id", cid, "duplicate cable id")
             else:
-                self.cables[str(cid)] = dict(c, id=str(cid))
+                self.cables[str(cid)] = dict(c, id=str(cid), **({"shield": True} if coax.is_coax(c) else {}))
         self.finished = bought.parse(self, self._items(doc.get("finished_cables"), "finished_cables"))
 
         al = doc.get("allowance")
@@ -247,6 +248,7 @@ class Design:
 
         self._check_pincounts()
         self._parse_wires(self._items(doc.get("wires"), "wires"))
+        self.twists = twist.parse(self, self._items(doc.get("twists"), "twists"))
         self._parse_shields()
         self._parse_mates(self._items(doc.get("mates"), "mates"))
         self._parse_labels(self._items(doc.get("labels"), "labels"))
@@ -435,54 +437,10 @@ class Design:
             if sid not in needed:
                 self._issue("warning", "no-length", sid, "segment has no length_mm; no wire that needs it runs through it",
                             [need("segment", sid, "length_mm")])
-        self._check_cables()
+        cabling.check(self)
+        coax.check(self)
+        twist.check(self)
         bought.check(self)
-
-    def _check_cables(self) -> None:
-        """What each wire's ``cable`` names, a cable's count of cores against the wires in it, and one
-        part number bought as one spec. A name is a cable of ``cables``, or a run: loose wires named
-        after the run they were listed with, as a converted cable list has them."""
-        runs, unknown = {s["id"] for s in self.segments}, {}
-        for w in self.wires:
-            name = str(w.get("cable") or "")
-            if name and name not in self.cables and name not in runs:
-                unknown.setdefault(name, []).append(w["id"])
-        for name, ids in unknown.items():
-            self._issue("error", "unknown-cable", ids[0], "%s in cable %r, which is neither one of the design's cables nor "
-                        "a run, so it would not be bought%s" % (
-                            "wire %s is" % ids[0] if len(ids) == 1 else "wires %s are" % ", ".join(ids), name,
-                            meant(name, [*self.cables, *sorted(runs)]) or ": describe it in cables, by its type or part number"))
-        for cid, spec in self.cables.items():
-            n = spec.get("cores")
-            if n is None:
-                continue
-            if _count(n) is None:
-                self._issue("error", "bad-core", cid, "cores is the number of cores of cable %s, a whole number "
-                            "from 1 (found %r)" % (cid, n))
-                continue
-            inside = [w for w in self.wires if str(w.get("cable")) == cid and w.get("core") != "s"]
-            over = [w for w in inside if isinstance(w.get("core"), int) and w["core"] > n]
-            for w in over:
-                self._issue("error", "bad-core", w["id"], "cable %s has %d cores; there is no core %s" % (cid, n, w["core"]))
-            if not over and len(inside) > n:
-                self._issue("error", "bad-core", cid, "cable %s has %d cores, and %d wires are in it" % (cid, n, len(inside)))
-        by_part: dict = {}
-        for cid, spec in self.cables.items():
-            part = str(spec.get("part") or "").strip()
-            if not part or not any(str(w.get("cable")) == cid for w in self.wires):
-                continue
-            key = (str(spec.get("maker") or "").strip(), part)
-            if key not in by_part:
-                by_part[key] = cid
-                continue
-            first = by_part[key]
-            a, b = self.cable_spec(first), self.cable_spec(cid)
-            # a count of cores not given is the wires in the cable: the part may have more
-            na, nb = (_count(self.cables[x].get("cores")) for x in (first, cid))
-            cores = a["cores"] != b["cores"] if na and nb else (na or b["cores"]) < b["cores"] or (nb or a["cores"]) < a["cores"]
-            if cores or any(a[k] != b[k] for k in ("sizes", "shield", "twisted", "pair")):
-                self._issue("error", "cable-spec-conflict", cid, "cable %s is bought as %s, as cable %s is, but is %s, "
-                            "not %s" % (cid, " ".join(x for x in key if x), first, spec_text(b), spec_text(a)))
 
     def _check_keys(self, doc: dict, topo: dict) -> None:
         """A field the format does not know is kept and ignored, so that a file may carry notes of
@@ -509,7 +467,7 @@ class Design:
                              ("segments", topo.get("segments")), ("splices", doc.get("splices")),
                              ("loose_ends", doc.get("loose_ends")),
                              ("wires", doc.get("wires")), ("cables", doc.get("cables")),
-                             ("finished_cables", doc.get("finished_cables")),
+                             ("finished_cables", doc.get("finished_cables")), ("twists", doc.get("twists")),
                              ("labels", doc.get("labels")), ("parts", doc.get("parts")),
                              ("devices", doc.get("devices")), ("bindings", doc.get("bindings")),
                              ("confirmations", doc.get("confirmations")), ("loads", doc.get("loads"))):
@@ -1150,12 +1108,12 @@ class Design:
         return sum(s["length_mm"] for s in path)
 
     def cut_length(self, wire: dict) -> float | None:
-        """Length to cut: the routed length plus the design's allowance (a percentage and a fixed
-        amount at each end) and the wire's own ``extra_mm``. None when the routed length is unknown."""
+        """Length to cut: the routed length, with what the turns of a twist take up (``twist.laid``), plus the allowance
+        (a percentage and a fixed amount at each end) and the wire's own ``extra_mm``. None when the routed length is unknown."""
         length = self.wire_length(wire)
         if length is None:
             return None
-        return (length * (1 + self.allowance["percent"] / 100.0) + 2 * self.allowance["per_end_mm"]
+        return (twist.laid(self, wire, length) * (1 + self.allowance["percent"] / 100.0) + 2 * self.allowance["per_end_mm"]
                 + (_num(wire.get("extra_mm")) or 0.0))
 
     def segment_info(self) -> dict:
@@ -1185,43 +1143,12 @@ class Design:
         return [dict(a, total_mm=_fmt_len(a["total_mm"])) for _k, a in sorted(acc.items())]
 
     def cable_list(self) -> list:
-        """One row per cable that has wires: ``[{cable, type, shield, twisted, wires, length_mm,
-        cut_mm}]``. A cable is cut once, to its longest wire."""
-        groups: dict = {}
-        for w in self.wires:
-            if w.get("cable") not in (None, ""):
-                groups.setdefault(str(w["cable"]), []).append(w)
-        rows = []
-        for cid, ws in groups.items():
-            spec = self.cables.get(cid, {})
-            lengths, cuts = [self.wire_length(w) for w in ws], [self.cut_length(w) for w in ws]
-            known = None not in lengths
-            rows.append({
-                "cable": cid, "type": str(spec.get("type") or ""),
-                "shield": bool(spec.get("shield")), "twisted": bool(spec.get("twisted")),
-                "wires": [w["id"] for w in ws],
-                "length_mm": _fmt_len(max(lengths)) if known else None,
-                "cut_mm": _fmt_len(max(cuts)) if known else None,
-            })
-        return rows
+        """One row per cable that has wires (``cabling.cable_list``)."""
+        return cabling.cable_list(self)
 
     def cable_spec(self, cid: str) -> dict:
-        """What a cable is bought as: ``{type, cores, sizes, shield, twisted, pair}``. ``cores`` is the
-        cable's own count when it gives one, else the number of its wires but the shield (or its highest
-        core number, if more); ``sizes`` the sizes of those wires, each once and sorted, as ``(unit,
-        number)`` with unit "awg" or "mm2", and ``("", 0.0)`` for a wire with neither. Cables of equal
-        specs are the same thing to buy. What a cable gives for the calculations (its resistance, mass,
-        diameter and least bend radius: calc.py) describes it and is not part of its spec."""
-        spec = self.cables.get(cid) or {}
-        cores = [w for w in self.wires if str(w.get("cable")) == cid and w.get("core") != "s"]
-        numbers = [w["core"] for w in cores if isinstance(w.get("core"), int) and not isinstance(w["core"], bool)]
-        n = _count(spec.get("cores")) or max([len(cores)] + numbers)
-        sizes = set()
-        for w in cores:
-            a, m = _size(w.get("awg")), _size(w.get("mm2"))
-            sizes.add(("awg", float(a)) if a is not None else ("mm2", float(m)) if m is not None else ("", 0.0))
-        return {"type": str(spec.get("type") or "").strip(), "cores": n, "sizes": sorted(sizes),
-                "shield": bool(spec.get("shield")), "twisted": bool(spec.get("twisted")), "pair": bool(spec.get("pair"))}
+        """What a cable is bought as (``cabling.cable_spec``)."""
+        return cabling.cable_spec(self, cid)
 
     def segment_load(self) -> dict:
         """``{segment id: [wire id, ...]}`` -- which wires run through each segment."""
@@ -1393,7 +1320,7 @@ class Design:
                 "route": " > ".join(s["id"] for s in self.route(w) or []),
                 "from_terminal": (pins.get(w["_from"]["key"]) or {}).get("part", ""),
                 "to_terminal": (pins.get(w["_to"]["key"]) or {}).get("part", ""),
-                "class": kinds[w["id"]],
+                "class": kinds[w["id"]], "twist": twist.of(w),
             })
         return rows
 
@@ -1605,17 +1532,9 @@ class Design:
                 style = self.styles.get(str(self.connectors[pin.rsplit(".", 1)[0]].get("style"))) or {}
                 add("seal", t["seal"], 1, maker=t["maker"] or style.get("maker") or "", part=t["seal"], ref=pin)
         for row in self.cut_cables():
-            spec = self.cables[row["cable"]]
-            name = str(spec.get("type") or "cable %s" % row["cable"])
-            # bought by its part number (one spec to a number, see _check_cables), else by its spec: cables of
-            # one type differing in size, cores, shield or twist are not added up
-            want = self.cable_spec(row["cable"])
-            text = spec_text(want)
-            key = None if str(spec.get("part") or "").strip() else (
-                want["cores"], tuple(want["sizes"]), want["shield"], want["twisted"], want["pair"])
+            spec, (name, text, key) = self.cables[row["cable"]], cabling.item(self, row["cable"])
             add("cable", name, row["cut_mm"] or 0.0, "mm", maker=spec.get("maker") or "", part=spec.get("part") or "",
-                note=["" if text in name else text,
-                      "" if row["cut_mm"] is not None else "+ %s of unknown length" % row["cable"]],
+                note=[text, "" if row["cut_mm"] is not None else "+ %s of unknown length" % row["cable"]],
                 ref=row["cable"], spec=key, unknown=int(row["cut_mm"] is None))
         for r in bought.reels(self):
             name = " ".join(x for x in (r["gauge"], r["color"]) if x)
@@ -1643,43 +1562,13 @@ class Design:
                                              ("length", r["unknown"])) if no]}
                 for n, r in enumerate(rows.values(), 1)]
 
-    def test_table(self) -> list:
-        """What to check with a continuity tester: ``[{net, from, to, expect, probe}]``. Each net is one
-        chain of ``continuity`` checks from its first pin to each of its others; every numbered pin
-        with no wire is listed as ``open``. A shield terminated at one end only is ``open`` from the
-        pin it is on: nothing at the cable's other end is joined to it. A loose end is a test point
-        too, named by its id: it has no pin for the tester to plug into, so ``probe`` says how it is
-        reached (by hand) and what is known of the conductor there; it is "" where both ends are pins."""
-        rows, reach = [], self._reach
-        for net in self.nets():
-            pins = net["pins"] + net["loose"]
-            for other in pins[1:]:
-                rows.append({"net": net["name"], "from": pins[0], "to": other, "expect": "continuity",
-                             "probe": reach(pins[0], other)})
-            if len(pins) == 1:
-                rows.append({"net": net["name"], "from": pins[0], "to": "", "expect": "open", "probe": reach(pins[0])})
-        populated = self.populated()
-        for cid in self.connectors:
-            for pin in self.pin_names(cid):
-                if pin not in populated[cid]:
-                    rows.append({"net": "", "from": "%s.%s" % (cid, pin), "to": "", "expect": "open", "probe": ""})
-        return rows
-
-    def _reach(self, *points) -> str:
-        """How the loose ends among these points of a test are reached (``loose.probe``)."""
-        return "; ".join(loose.probe(self.loose_ends[p]) for p in points if p in self.loose_ends)
+    def test_table(self, proving: bool = False) -> list:
+        """What to check with a continuity tester (``continuity.test_table``)."""
+        return continuity.test_table(self, proving)
 
     def isolation(self) -> list:
-        """What must not be joined, from the same nets as ``test_table`` and with its columns: one
-        ``isolated`` row for each net of several pins or loose ends. Its first pin must show no continuity to any
-        pin of another net. As ``test_table`` proves each net joined through that pin, one row does for
-        all of the net's pins; a net of one pin and an empty cavity are its ``open`` rows. So the pins
-        of the isolated and open rows, each against all the others, are every check there is to make,
-        and no pair needs a row. Connectors mated as a whole are tested apart: what meets what is not
-        given."""
-        points = [(n["name"], n["pins"] + n["loose"]) for n in self.nets()]
-        return [{"net": net, "from": at[0], "to": "", "expect": "isolated", "probe": self._reach(at[0])}
-                for net, at in points if len(at) > 1]
+        """What must not be joined, with the columns of ``test_table`` (``continuity.isolation``)."""
+        return continuity.isolation(self)
 
     def report(self) -> dict:
         """Everything derived, as plain JSON-serialisable data (what an editor needs to show)."""

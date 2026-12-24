@@ -8,14 +8,15 @@ This module is above them all and below the design, which it is handed: design.p
 """
 from __future__ import annotations
 
-from . import bought, calc, checks, findings, names, problems, progress, quote, standing, terminals
+from . import bought, calc, checks, coax, findings, names, problems, progress, quote, standing, terminals, twist
 from .problems import Issue, need
 
 
 def judge(design, doc: dict) -> None:
     """The last step of reading a design (``doc``, as written): its findings, with the confirmations and the review that
     are matched with them, and what each problem needs."""
-    design.risks = checks.check(design) + calc.bend_findings(design) + bought.findings(design) + terminals.findings(design)
+    design.risks = (checks.check(design) + calc.bend_findings(design) + bought.findings(design) + terminals.findings(design)
+                    + coax.findings(design) + twist.findings(design))
     design.confirmations = findings.settle(design, doc.get("confirmations"))
     design.erc = checks.states(design)
     for it in design.risks:
@@ -68,6 +69,7 @@ def report(design) -> dict:
         "coverings": design.coverings(),
         "cables": design.cable_list(),
         "cut_cables": design.cut_cables(),
+        "twists": twist.rows(design),
         "bom": design.bom(),
         "test_table": design.test_table(),
         "isolation": design.isolation(),

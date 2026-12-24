@@ -13,9 +13,9 @@ export type Report = {
   /** by segment id: how thick the bundle is and how tightly it may be bent */ segments: Record<string, SegmentInfo>
   /** how much of each sleeve, braid or heat-shrink is needed */ coverings: CoveringRow[]; /** one row for each cable that has wires */ cables: CableRow[]
   /** those rows of `cables` that are cut here: cables the design describes, not one inside a finished assembly */ cut_cables: CableRow[]
-  /** the bill of materials */ bom: BomRow[]
-  /** what to check with a continuity tester: `continuity` from the first pin of each net to each of its others, `open` for each pin with no wire */ test_table: TestRow[]
-  /** one `isolated` row for each net of several pins: its first pin must be joined to no pin of another net */ isolation: TestRow[]
+  /** one row for each group of wires twisted together */ twists: TwistRow[]; /** the bill of materials */ bom: BomRow[]
+  /** what to check with a continuity tester: `continuity` from the first pin of each net to each of its others, `open` for each pin with no wire, and `continuity` for the shield of a coax, from shell to shell or to what it is terminated on */ test_table: TestRow[]
+  /** one `isolated` row for each net of several pins: its first pin must be joined to no pin of another net; and one for each coax, its centre conductor against its shield (`J1.1` to `J1.shell`) */ isolation: TestRow[]
   /** one row for each wire end made here: what to do to it */ ends: EndRow[]
   /** one row for each empty cavity to close with a plug, where the connector model names one */ plugs: PlugRow[]
   /** the labels to print and where each goes */ labels: LabelRow[]; /** boards, connectors and wires as one graph */ system: SystemGraph
@@ -31,7 +31,7 @@ export type Issue = {
   /** a key that all problems which come of one lack share, such as "wire-size:W1" (what is missing, and of what): give it once and all of them go. Not there where the engine cannot say what is missing */ cause?: string
   /** what a person has to give for it to be settled, field by field. There where `cause` is */ needs?: Need[]
   /** whether it keeps the design from being made: an error, or a finding that is not confirmed */ blocks: boolean
-  /** the rule that found it. They cannot be confirmed (block): power-conflict, nc-wired, supply-to-ground, supply-conflict, over-voltage, under-voltage, drive-conflict, pair-polarity, finished-short, bend-radius, dnp-wired. A person may confirm (review): net-mismatch, signal-conflict, no-length, incomplete-wire, domain-mismatch, declared-vs-board, no-pull-up, pull-up-conflict, logic-high, logic-low, finished-length, incomplete-finished, terminal-choice, terminal-misfit, terminal-not-listed, terminal-conflict, bend-estimate, dnp-conflict, pin-type-changed, mating-unverified, unbound-pin. For a confirmation that no longer holds (code "confirmation-void") it is the rule as that names it */ rule?: string
+  /** the rule that found it. They cannot be confirmed (block): power-conflict, nc-wired, supply-to-ground, supply-conflict, over-voltage, under-voltage, drive-conflict, pair-polarity, finished-short, bend-radius, dnp-wired, coax-shorted. A person may confirm (review): net-mismatch, signal-conflict, no-length, incomplete-wire, domain-mismatch, declared-vs-board, no-pull-up, pull-up-conflict, logic-high, logic-low, finished-length, incomplete-finished, terminal-choice, terminal-misfit, terminal-not-listed, terminal-conflict, bend-estimate, dnp-conflict, pin-type-changed, mating-unverified, unbound-pin, coax-connector, coax-impedance, coax-joint, coax-shield, not-coax, twist-apart, pair-length, pair-not-twisted. For a confirmation that no longer holds (code "confirmation-void") it is the rule as that names it */ rule?: string
   /** "block": only a change of the design clears it. "review": a person may confirm it with a reason, which an AI must not do */ severity?: 'block' | 'review'
   /** the ids of the wires it is about; may be empty */ wires?: string[]; /** the ids of everything it is about: wires, pins, connectors, segments */ refs?: string[]
   /** for a finding about pins: those pins, on the board where a board is known */ endpoints?: Endpoint[]
@@ -56,17 +56,19 @@ export type Endpoint = {
 }
 /** What one thing in a finding is given as, and by whom. `basis` says which kind of record it is, and so which of the other keys it has. */
 export type Evidence = {
-  /** "board": what the board's file says of a pin. "connector": what the connector model calls a pin. "unbound": pins that no board pin is bound to. "declared": what a person declared of a pin; "none": a pin of which nothing is declared. "signal": the signal of a wire. "segment": a run with no length. "wires": wires that lack something. "fitting": whether the board fits a connector. "pin": a board pin that a revised board changed. "mating": a housing and the board connector it is on. "bend": a segment and its bend. "terminal": crimp terminals. "finished cable": a cable bought ready-made */ basis: 'board' | 'connector' | 'unbound' | 'declared' | 'signal' | 'none' | 'segment' | 'wires' | 'fitting' | 'pin' | 'mating' | 'bend' | 'terminal' | 'finished cable'
-  /** the pin, "fc-J1.1" */ at?: string; /** the id of the harness connector */ connector?: string
+  /** "board": what the board's file says of a pin. "connector": what the connector model calls a pin. "unbound": pins that no board pin is bound to. "declared": what a person declared of a pin; "none": a pin of which nothing is declared. "signal": the signal of a wire. "segment": a run with no length. "wires": wires that lack something. "fitting": whether the board fits a connector. "pin": a board pin that a revised board changed. "mating": a housing and the board connector it is on. "bend": a segment and its bend. "terminal": crimp terminals. "finished cable": a cable bought ready-made. "coax": a coaxial cable, or a connector for one. "twist": a wire that is twisted with others, or one of a differential pair */ basis: 'board' | 'connector' | 'unbound' | 'declared' | 'signal' | 'none' | 'segment' | 'wires' | 'fitting' | 'pin' | 'mating' | 'bend' | 'terminal' | 'finished cable' | 'coax' | 'twist'
+  /** the pin, "fc-J1.1". coax: the end of the centre conductor it is about */ at?: string; /** the id of the harness connector */ connector?: string
   /** the id of the board, null for a pin on none */ device?: string | null; /** the id of the board connector, null for a pin on none */ interface?: string | null
-  /** the connector as its board calls it */ ref?: string; /** the pin as its board or its housing calls it */ pin?: string; /** signal: the id of the wire */ wire?: string
+  /** the connector as its board calls it */ ref?: string; /** the pin as its board or its housing calls it */ pin?: string
+  /** signal, twist: the id of the wire. coax: that of a wire on the connector that is in no coax */ wire?: string
   /** the name the pin or wire is given, without the sheet path; "" where it has none */ name?: string
   /** the same name as written, with the sheet path; "" where it has none */ net?: string
   /** board: the nets the board's files give the pin, where they disagree */ nets?: string[]
   /** what the pin is. Read from a name: ground, supply, other or unknown. Declared: supply-out, supply-in, ground, output, input, bidirectional, passive or nc; null where nothing is declared */ role?: string | null
   /** in V. A number where a name gives one (3.3 for +3V3); [lowest, highest] where a person declared it; null where it is not known */ volts?: number | number[] | null
   /** why the name is read so, or why the housing is not known to mate */ why?: string
-  /** the pin type the board's program gives it, such as "power_in"; "" for none */ type?: string; /** pin: what the pin does, as the board now says */ function?: string
+  /** the pin type the board's program gives it, such as "power_in"; "" for none. coax: the type of the cable */ type?: string
+  /** pin: what the pin does, as the board now says */ function?: string
   /** pin: what `function` or `type` was before the board was revised */ was?: Record<string, string>
   /** the file the board was read from, "" where that is not recorded */ file?: string; /** the version of that file, "" where that is not recorded */ version?: string
   /** declared: the supply domain, such as "3V3" */ domain?: string | null; /** declared: push-pull, open-drain or tri-state */ drive?: string | null
@@ -74,17 +76,22 @@ export type Evidence = {
   /** declared: the pull-up the board has on the net at this pin */ pull_up?: PullUp; /** declared: the lowest level it drives as a high, in V */ voh?: number
   /** declared: the highest level it drives as a low, in V */ vol?: number; /** declared: the level it reads as a high from, in V */ vih?: number
   /** declared: the level it reads as a low up to, in V */ vil?: number; /** segment, bend: the id of the segment */ segment?: string
-  /** segment: the two nodes it runs between */ between?: string[]; /** wires: what they lack */ missing?: ('gauge' | 'colour')[]
+  /** segment: the two nodes it runs between */ between?: string[]
+  /** wires: what they lack. "type" is that of the coax they are the centre conductor of */ missing?: ('gauge' | 'colour' | 'type')[]
   /** fitting: whether the board leaves the connector out (DNP, do not populate), by the format of the file that says so: {"kicad-pcb": true}. True or false alone where a person wrote it */ dnp?: Record<string, boolean> | boolean | null
-  /** mating: the connector model as the design has it, {id, model, maker, part, mates, pincount}. terminal: the housing by its part number or name */ housing?: string | Record<string, unknown>
+  /** mating: the connector model as the design has it, {id, model, maker, part, mates, pincount}. terminal, coax: the housing by its part number or name */ housing?: string | Record<string, unknown>
   /** mating: the part number of the board connector. finished cable: that of the cable. "" where it is not given */ part?: string
   /** mating: the footprint of the board connector, "" where it is not recorded */ footprint?: string
-  /** mating: how many pins the board connector has. unbound, terminal: the pins it is about */ pins?: number | string[]
+  /** mating: how many pins the board connector has. unbound, terminal: the pins it is about. coax: where its centre conductor and its shield are joined */ pins?: number | string[]
   /** terminal: the part number of the one the lists have */ terminal?: string; /** bend: the radius it is installed at, in mm */ bend_radius_mm?: number
   /** bend: the least radius allowed, in mm */ min_bend_mm?: number; /** bend: who gives that least radius, or "estimate" */ from?: string
-  /** finished cable: its id */ id?: string; /** finished cable: the connectors and nodes it ends at */ ends?: string[]
+  /** finished cable: its id. twist: that of the group the wire is in, "" for none */ id?: string
+  /** finished cable: the connectors and nodes it ends at */ ends?: string[]
   /** finished cable: the length it is ordered in, in mm; null where the design does not say */ length_mm?: number | null
-  /** finished cable: the length of its run in the harness, in mm; null where that is not known */ run_mm?: number | null
+  /** finished cable: the length of its run in the harness, in mm; null where that is not known */ run_mm?: number | null; /** coax: the id of the cable */ cable?: string
+  /** coax: the types of cable the connector is made for, as its model says; empty where it does not */ cables?: string[]
+  /** coax: the impedance given of the cable or the connector, in ohm; null where none is given */ impedance_ohm?: number | null
+  /** twist: the segments the wire runs through, from its `from` end */ route?: string[]; /** twist: the length the wire is cut to, in mm */ cut_mm?: number
 }
 /** A pull-up a person declared at a pin. */
 export type PullUp = {
@@ -171,6 +178,7 @@ export type CutRow = {
   /** part number of the terminal crimped to its `from` end, "" for none */ from_terminal: string
   /** part number of the terminal crimped to its `to` end, "" for none */ to_terminal: string
   /** "inside" a finished cable (not cut), a "core" of a cable that is cut whole, or "loose": cut on its own */ class: 'inside' | 'core' | 'loose'
+  /** the id of the group of wires it is twisted with, "" for none */ twist: string
 }
 /** Loose wire of one kind. */
 export type CutSummaryRow = {
@@ -185,8 +193,8 @@ export type CutSummaryRow = {
 /** The bundle in a segment. calculations.bundles says where each value came from. */
 export type SegmentInfo = {
   /** how many wires run through it */ wires: number
-  /** outside diameter in mm, estimated from the wires where it is not given; 0 for an empty segment */ diameter_mm: number
-  /** least bend radius in mm, 0 for an empty segment */ min_bend_mm: number
+  /** outside diameter in mm, estimated from the wires where it is not given; 0 for an empty segment, null where a coax in it gives none */ diameter_mm: number | null
+  /** least bend radius in mm, 0 for an empty segment, null where a coax in it gives neither that nor its diameter */ min_bend_mm: number | null
 }
 /** A sleeve, braid or heat-shrink. */
 export type CoveringRow = {
@@ -196,10 +204,20 @@ export type CoveringRow = {
 }
 /** A cable that has wires. It is cut once, to its longest wire. */
 export type CableRow = {
-  /** its id */ cable: string; /** what it is, as the design says ("2-core 28 AWG, shielded"); "" where it does not */ type: string
+  /** its id */ cable: string; /** "coax" for a coaxial cable, "" for any other */ kind: '' | 'coax'
+  /** what it is, as the design says ("2-core 28 AWG, shielded"); "" where it does not */ type: string
+  /** nominal impedance of a coaxial cable in ohm, as the design gives it; null where it gives none */ impedance_ohm: number | null
   /** whether it has a shield */ shield: boolean; /** whether its cores are twisted */ twisted: boolean; /** the ids of its wires */ wires: string[]
   /** length of its run in mm, null where that is not known */ length_mm: number | null
   /** length to cut it to in mm, allowance included; null where the run has no known length */ cut_mm: number | null
+}
+/** Wires twisted together: loose ones, or cores of one cable. */
+export type TwistRow = {
+  /** its id, which its wires name */ twist: string; /** the ids of its wires */ wires: string[]
+  /** whether the design says that its two wires are a differential pair */ pair: boolean
+  /** length of one full turn in mm, null where it is not given */ pitch_mm: number | null
+  /** the id of the cable whose cores they are, "" for loose wires */ cable: string
+  /** how much longer than its run each loose wire is cut, in percent, for its turns; it is in cut_mm. 0 for the cores of a cable, which is cut whole. null where it is not known, and so not worked in: the pitch or the insulation diameter (od_mm) of a wire is not given */ take_up_percent: number | null
 }
 /** A line of the bill of materials. */
 export type BomRow = {
@@ -215,10 +233,11 @@ export type BomRow = {
 }
 /** One check with a continuity tester. */
 export type TestRow = {
-  /** the net it tests, "" for an empty cavity */ net: string; /** the pin or loose end to test from */ from: string
-  /** the one to test to; "" for every pin that is not on the net */ to: string
-  /** "continuity": the two are joined. "open": `from` is joined to nothing. "isolated": `from` is joined to no pin of another net */ expect: 'continuity' | 'open' | 'isolated'
-  /** how a loose end is reached, as it has no pin for the tester; "" where both ends are pins */ probe: string
+  /** the net it tests, "" for an empty cavity */ net: string
+  /** the pin or loose end to test from, or `J1.shell`: the metal shell of J1, a connector for coaxial cable, which the shield of the coax is on and which is no pin */ from: string
+  /** the one to test to, also a shell (`J2.shell`), or a splice the shield of a coax ends in; "" for every pin that is not on the net */ to: string
+  /** "continuity": the two are joined. "open": `from` is joined to nothing. "isolated": `from` is not joined to `to`, or to no pin of another net where that is empty */ expect: 'continuity' | 'open' | 'isolated'
+  /** how a loose end, a shell or a splice is reached, as it has no pin for the tester; "" where both ends are pins */ probe: string
 }
 /** One end of a wire, or of a shield, and what to do to it. */
 export type EndRow = {
@@ -248,7 +267,7 @@ export type LabelRow = {
 }
 /** Something a harness maker will ask for. */
 export type MissingForQuote = {
-  /** what is missing; "wire" is a wire left out of every list because of an error */ need: 'length' | 'gauge' | 'colour' | 'insulation diameter' | 'part number' | 'terminal' | 'quantity' | 'tolerance' | 'workmanship' | 'revision' | 'wire'
+  /** what is missing; "wire" is a wire left out of every list because of an error */ need: 'length' | 'gauge' | 'colour' | 'cable type' | 'insulation diameter' | 'part number' | 'terminal' | 'quantity' | 'tolerance' | 'workmanship' | 'revision' | 'wire'
   /** a stable id of why it is asked, such as "no-part-number" */ code: string; /** the ids of what it is about, empty for the design as a whole */ where: string[]
   /** the same in a sentence for a person */ message: string; /** who settled it otherwise and how, "A. Tester: cut to fit"; "" where nobody did */ confirmed: string
 }
@@ -327,8 +346,8 @@ export type NetCheck = {
 }
 /** What is not known of a pin. */
 export type NetGap = {
-  /** the pin, "fc-J1.1" */ at: string; /** the pin in words, "fc J1 pin 1" */ pin: string; /** what is to be declared, "a role" */ needs: string
-  /** the net the pin is on, where it is another one that a board carries this one on to */ net?: string
+  /** the pin, "fc-J1.1". coax: the end of the centre conductor it is about */ at: string; /** the pin in words, "fc J1 pin 1" */ pin: string
+  /** what is to be declared, "a role" */ needs: string; /** the net the pin is on, where it is another one that a board carries this one on to */ net?: string
 }
 /** A board that carries a net on. */
 export type NetThrough = {
@@ -336,10 +355,11 @@ export type NetThrough = {
 }
 /** A row of the test table, and what it proves. */
 export type SystemTest = {
-  /** the net it tests, "" for an empty cavity */ net: string; /** the pin or loose end to test from */ from: string
-  /** the one to test to; "" for every pin that is not on the net */ to: string
+  /** the net it tests, "" for an empty cavity */ net: string
+  /** the pin or loose end to test from, or `J1.shell`: the metal shell of J1, a connector for coaxial cable, which the shield of the coax is on and which is no pin */ from: string
+  /** the one to test to, also a shell (`J2.shell`), or a splice the shield of a coax ends in; "" for every pin that is not on the net */ to: string
   /** "continuity": the two are joined. "open": `from` is joined to nothing. */ expect: 'continuity' | 'open'
-  /** how a loose end is reached, as it has no pin for the tester; "" where both ends are pins */ probe: string
+  /** how a loose end, a shell or a splice is reached, as it has no pin for the tester; "" where both ends are pins */ probe: string
   /** the ids of the wires a passed test proves */ wires: string[]
 }
 /** Two places of the system that wires or mated pins join directly. */
@@ -413,22 +433,25 @@ export type MassRow = {
 }
 /** What runs through a segment. */
 export type Bundle = {
-  /** its id */ segment: string; /** how many wires run through it */ wires: number; /** outside diameter in mm, 0 for an empty segment */ diameter_mm: number
-  /** where the diameter is from; "" for an empty segment */ diameter_is: 'given' | 'estimate' | ''; /** the wires and cables in it */ parts: BundlePart[]
-  /** least bend radius in mm, 0 for an empty segment */ min_bend_mm: number
-  /** where that radius is from; "" for an empty segment */ min_bend_is: 'given' | 'estimate' | ''
-  /** what gives it, "cable C1" or "6 times the diameter of W1"; "" for an empty segment */ min_bend_from: string
+  /** its id */ segment: string; /** how many wires run through it */ wires: number
+  /** outside diameter in mm, 0 for an empty segment, null where a coax in it gives none */ diameter_mm: number | null
+  /** where the diameter is from; "" for an empty segment or where it is not known */ diameter_is: 'given' | 'estimate' | ''
+  /** the wires and cables in it */ parts: BundlePart[]
+  /** least bend radius in mm, 0 for an empty segment, null where a coax in it gives neither that nor its diameter */ min_bend_mm: number | null
+  /** where that radius is from; "" for an empty segment or where it is not known */ min_bend_is: 'given' | 'estimate' | ''
+  /** what gives it, "cable C1" or "6 times the diameter of W1"; "" for an empty segment or where it is not known */ min_bend_from: string
   /** the largest least radius given for anything in it, in mm; null where none is given */ given_min_mm: number | null
   /** what gives that one, "" where none is given */ given_min_from: string
   /** in mm, a rule of thumb for what gives no least radius; null where everything gives one */ estimated_min_mm: number | null
   /** the ids of the wires and cables that estimate is for */ estimated_for: string[]
   /** the radius it is installed at, in mm; null where that is not given */ bend_radius_mm: number | null
-  /** on that radius: below one that is given, below one that is only estimated, or neither; "" where no radius is given */ verdict: 'pass' | 'too-tight' | 'below-estimate' | ''
+  /** on that radius: below one that is given, below one that is only estimated, or neither; "" where no radius is given or the least one is not known */ verdict: 'pass' | 'too-tight' | 'below-estimate' | ''
   /** what the result takes for granted, a sentence each */ assumes: string[]
 }
 /** A wire or cable in a segment. */
 export type BundlePart = {
-  /** its id */ of: string; /** its outside diameter in mm */ od_mm: number; /** where that is from, "given on wire W1" or "estimated from AWG 24" */ from: string
+  /** its id */ of: string; /** its outside diameter in mm, null for a coax that gives none */ od_mm: number | null
+  /** where that is from, "given on wire W1", "estimated from AWG 24" or "not given" */ from: string
 }
 /** How far building is. What has been done, not what is to be made: it stops nothing. */
 export type Build = {

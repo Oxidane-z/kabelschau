@@ -3,15 +3,18 @@
 import { useMemo, useRef } from 'react'
 import { type Doc, type Pos, type Report, housings, matedPins, segPath, shieldEnds } from '../doc'
 import { useSame } from '../keep'
-import { type Lanes, laneOrder } from '../lanes'
-import { LANE, crossings, distances, sleeveHits } from '../routing'
+import { type Lanes, halfOf, laneOrder, widths } from '../lanes'
+import { crossings, distances, sleeveHits } from '../routing'
+import { windingsOf } from '../winding'
 import { foldsOf, pinWays } from './lines'
 import { wiresByPin } from './lit'
 import { labelMarksOf, mateLinesOf } from './marks'
 import { nameRooms } from './names'
 import { bridgesOf, layWires } from './wireLines'
+import { type WoundBefore, woundOf } from './wound'
 
-export function useDrawing(doc: Doc, report: Report | null, loading: boolean) {
+/** `near`: the drawing is large enough for wires twisted together to be seen winding round each other. */
+export function useDrawing(doc: Doc, report: Report | null, loading: boolean, near = true) {
   // The lines follow from these parts of the design and of the report only. A new name, length or note
   // leaves them all as they are, and so does a report that says the same of them.
   const runs = JSON.stringify(doc.topology.segments.map(({ length_mm: _, ...s }) => s))
@@ -25,26 +28,32 @@ export function useDrawing(doc: Doc, report: Report | null, loading: boolean) {
   const mateLines = useMemo(() => mateLinesOf(shape), [shape])
 
   const bodies = housings(doc)
-  const folds = useMemo(() => foldsOf(shape, load, bodies), [shape, load, bodies])
+  /** how many lanes wide each run is */
+  const wide = useSame(useMemo(() => widths(shape, load), [shape, load]))
+  const folds = useMemo(() => foldsOf(shape, wide, bodies), [shape, wide, bodies])
   const curves = useSame(useMemo(() => new Map(doc.topology.segments.map(s => {
     const legs = folds.get(s.id)?.legs
-    return [s.id, legs ? [...legs[0], ...legs[1].slice(1)] : segPath(doc, s, report?.segment_load[s.id]?.length, bodies)] as const
-  })), [shape, load, folds, bodies]))
+    return [s.id, legs ? [...legs[0], ...legs[1].slice(1)] : segPath(doc, s, wide.get(s.id), bodies)] as const
+  })), [shape, wide, folds, bodies]))
   // the whole width of the bundle, not only its centre line: an outer wire can clip a corner the middle clears
   const blocked = useMemo(() => new Set([...curves].filter(([id, path]) =>
-    path && sleeveHits(path, Math.max(0, ((report?.segment_load[id]?.length ?? 0) - 1) * LANE / 2), bodies)
-  ).map(([id]) => id)), [curves, bodies, load])
+    path && sleeveHits(path, halfOf(wide.get(id)), bodies)
+  ).map(([id]) => id)), [curves, bodies, wide])
   const rooms = useMemo(() => nameRooms(shape, bodies, curves), [shape, bodies, curves])
   const lengths = useMemo(() => new Map([...curves].map(([sid, path]) => [sid, path && distances(path)])), [curves])
   const lanes = useMemo(() => (plan ? laneOrder(shape, plan, curves) : new Map<string, Lanes>()), [shape, plan, curves])
 
   const ways = useMemo(() => pinWays(shape), [shape])
   const lines = useRef(new Map<string, Pos[]>())
-  const wirePaths = useMemo(() => layWires(shape, plan, loading, { curves, lengths, lanes, ways, folds, kept: lines.current }), [shape, plan, curves, lanes, ways, lengths, loading, folds])
+  const windings = useMemo(() => windingsOf(shape), [shape]), waves = useRef<WoundBefore>(new Map())
+  // a step of the zoom changes nothing here, but that at which the waves come and go
+  const waving = near || !windings.size
+  const { wound, marks: twistMarks } = useMemo(() => (plan ? woundOf(shape, plan, windings, { curves, lengths, lanes, folds }, waving, waves.current) : { wound: new Map(), marks: [] }), [shape, plan, windings, curves, lengths, lanes, folds, waving])
+  const wirePaths = useMemo(() => layWires(shape, plan, loading, { curves, lengths, lanes, ways, folds, windings, wound, kept: lines.current }), [shape, plan, curves, lanes, ways, lengths, loading, folds, wound])
 
   const crossed = useMemo(() => crossings([...curves].filter((e): e is [string, Pos[]] => !!e[1] && !!load?.[e[0]]?.length)), [curves, load])
-  const bridges = useMemo(() => bridgesOf(plan, crossed, { curves, lengths }, wirePaths), [plan, crossed, curves, lengths, wirePaths])
-  const labelMarks = useMemo(() => labelMarksOf(doc, report, curves, wirePaths), [doc, report, curves, wirePaths])
+  const bridges = useMemo(() => bridgesOf(shape, plan, crossed, { curves, lengths }, wirePaths), [plan, crossed, curves, lengths, wirePaths])
+  const labelMarks = useMemo(() => labelMarksOf(doc, report, curves, wirePaths, wide), [doc, report, curves, wirePaths, wide])
 
-  return { bodies, folds, curves, blocked, rooms, lengths, ways, wirePaths, bridges, labelMarks, mateLines, wiresAt, shieldsAt, matedAt }
+  return { bodies, wide, folds, curves, blocked, rooms, lengths, ways, wirePaths, twistMarks, bridges, labelMarks, mateLines, wiresAt, shieldsAt, matedAt }
 }

@@ -6,14 +6,14 @@ import { type Folds, type Loads, polyD } from './lines'
 import { type Lit, isSel } from './lit'
 
 /** The sleeve of each run, under its wires. */
-export const Sleeves = memo(function Sleeves({ segments, curves, folds, loads, sel, hot }: {
-  segments: Segment[]; curves: Map<string, Pos[] | null>; folds: Folds; loads?: Loads; sel: Sel; hot: Lit
+export const Sleeves = memo(function Sleeves({ segments, curves, folds, wide, sel, hot }: {
+  segments: Segment[]; curves: Map<string, Pos[] | null>; folds: Folds; /** how many lanes each has */ wide: Map<string, number>; sel: Sel; hot: Lit
 }) {
   const is = isSel(sel)
   return segments.map(s => {
     const c = curves.get(s.id)
     if (!c) return null
-    const load = loads?.[s.id]?.length ?? 0
+    const load = wide.get(s.id) ?? 0
     return (
       <g key={s.id} data-seg={s.id}
          className={`seg${is('segment', s.id) ? ' selected' : ''}${hot.segs.has(s.id) ? ' hot' : ''}${load ? '' : ' bare'}`}>

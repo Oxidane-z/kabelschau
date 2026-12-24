@@ -6,7 +6,8 @@ import type { Doc } from './doc'
 import { UNREAD } from './unread'
 
 const owned = (doc: Doc): string[] => [doc.styles, doc.connectors, doc.topology.nodes, doc.topology.segments, doc.splices, doc.wires,
-  doc.cables ?? [], doc.labels ?? [], doc.loose_ends ?? [], doc.loads ?? [], doc.finished_cables ?? []].flatMap(items => (items as { id: string }[]).map(x => x.id))
+  doc.cables ?? [], doc.labels ?? [], doc.loose_ends ?? [], doc.loads ?? [], doc.finished_cables ?? [], doc.twists ?? []].flatMap(items => (items as { id: string }[]).map(x => x.id))
+  .concat(doc.wires.flatMap(w => (w.twist ? [String(w.twist)] : [])))      // a twist that nothing else is said of is only named by its wires
 
 const strings = (v: unknown): string[] => typeof v === 'string' ? [v]
   : v && typeof v === 'object' ? Object.entries(v).flatMap(([k, x]) => [k, ...strings(x)]) : []
@@ -18,7 +19,7 @@ export const legOf = (l: { supply: unknown; return: unknown }, leg: 'supply' | '
 function named(doc: Doc): string[] {
   const at = [
     ...doc.connectors.map(c => c.style), ...doc.topology.segments.flatMap(s => s.between), ...doc.splices.map(s => s.at),
-    ...doc.wires.flatMap(w => [w.from, w.to, w.cable, ...w.via ?? []]),
+    ...doc.wires.flatMap(w => [w.from, w.to, w.cable, w.twist, ...w.via ?? []]),
     ...(doc.cables ?? []).flatMap(c => (c.shield_ends ?? []).flatMap(e => [e.to, e.at])),
     ...(doc.finished_cables ?? []).flatMap(f => f.ends), ...(doc.loose_ends ?? []).map(e => e.at), ...(doc.loads ?? []).flatMap(l => [...legOf(l, 'supply'), ...legOf(l, 'return')]),
     ...(doc.labels ?? []).map(l => l.where), ...(doc.bindings ?? []).map(b => b.connector), ...(doc.mates ?? []).flatMap(m => [m.from, m.to]),

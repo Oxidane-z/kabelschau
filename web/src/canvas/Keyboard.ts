@@ -8,6 +8,8 @@ import { type Doc, type Pos, type Report, type Sel, bodyOf, center, matedPins, p
 import { looseEnd, looseWords, placeOf } from '../loose'
 import { COLOR_NAMES } from '../model/colors'
 import type { View } from '../model/types'
+import { coaxOf } from '../model/coax'
+import { windingWords, windingsOf } from '../winding'
 import { locate } from '../session/locate'
 
 export type Thing = NonNullable<Sel>
@@ -176,8 +178,8 @@ export function nameOf(doc: Doc, report: Report | null, thing: Thing): string {
     if (s) says.push(`from ${s.between[0]} to ${s.between[1]}`, s.length_mm == null ? 'no length' : `${s.length_mm} mm`, carries !== undefined && count(carries, 'wire'))
   } else if (kind === 'wire') {
     const w = doc.wires.find(x => x.id === id)
-    if (w) says.push(w.signal, `from ${end(w.from)} to ${end(w.to)}`, w.awg != null ? `${w.awg} AWG` : w.mm2 != null ? `${w.mm2} mm²` : 'no gauge',
-      w.color && (COLOR_NAMES[w.color.toUpperCase()] ?? w.color))
+    if (w) says.push(w.signal, `from ${end(w.from)} to ${end(w.to)}`, w.awg != null ? `${w.awg} AWG` : w.mm2 != null ? `${w.mm2} mm²` : !coaxOf(doc, w) && 'no gauge',
+      w.color && (COLOR_NAMES[w.color.toUpperCase()] ?? w.color), windingWords(doc, w, windingsOf(doc)))
   } else if (kind === 'pin') {
     const on = wiresOn(id), mate = matedPins(doc).get(id), shield = shieldEnds(doc).get(id)
     says.push([...new Set(on.map(w => w.signal).filter(Boolean))].join(' and '), toWhere(id), shield && `shield ${shield.join(' and ')}`, mate && `mated with ${mate}`,

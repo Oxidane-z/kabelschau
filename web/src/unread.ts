@@ -15,15 +15,15 @@ export const UNREAD = '$unread'
 const DEFS = FIELDS.defs as Record<string, Kind>
 const DESIGN = FIELDS.design as unknown as Record<string, Kind>
 const SCALARS = ['text', 'number', 'flag', 'any']
-/** The lists that may also be given as the one value in them. */
-const LONE = ['via', 'notes', 'volts', 'wires']
+/** The lists that may also be given as the one value in them: `cables` is what a connector model is made for, `RG178/RG196`. */
+const LONE = ['via', 'notes', 'volts', 'wires', 'cables']
 /** And the single values that may be given as a span: `awg: [28, 32]`. */
 const SPAN = ['awg', 'mm2']
 /** And the mappings that may be only `true`: a pull-up to nobody knows what. */
 const JUST_TRUE = ['pull_up']
 /** The fields without which there is nothing to draw or to name. */
 const NEEDS: Record<string, string[]> = {
-  styles: ['id'], connectors: ['id'], 'topology.nodes': ['id'], 'topology.segments': ['between'], splices: ['id', 'at'], loose_ends: ['id', 'at'], cables: ['id'], finished_cables: ['id', 'ends'],
+  styles: ['id'], connectors: ['id'], 'topology.nodes': ['id'], 'topology.segments': ['between'], splices: ['id', 'at'], loose_ends: ['id', 'at'], cables: ['id'], finished_cables: ['id', 'ends'], twists: ['id'],
   wires: ['from', 'to'], labels: ['where'], devices: ['id'], bindings: ['interface', 'connector'], mates: ['from', 'to'],
   interface: ['id'], board_pin: ['pin'], electrical_pin: ['pin'],
 }

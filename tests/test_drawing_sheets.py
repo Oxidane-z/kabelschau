@@ -100,12 +100,27 @@ def finished(**more):
     return d
 
 
+def many():
+    """Eighteen coaxial cables and eight twisted pairs of loose wires, two of these with no pitch given, all in one run."""
+    plugs = {"%s%d" % (side, i): {"style": "sma"} for side in "AB" for i in range(1, 19)}
+    pairs = [(i, sign) for i in range(1, 9) for sign in "+-"]
+    return design(dict(plugs, P1={"pincount": 16}, P2={"pincount": 16}),
+                  [("%s-%s" % (n, c), n, c, 60, {}) for n, side in (("N1", "A"), ("N2", "B")) for c in [side + str(i) for i in range(1, 19)] + ["P1" if side == "A" else "P2"]]
+                  + [("TRUNK", "N1", "N2", 400, {"covering": "Braided sleeve"})],
+                  [{"id": "W%d" % i, "from": "A%d.1" % i, "to": "B%d.1" % i, "signal": "RF_%d" % i, "cable": "K%d" % i} for i in range(1, 19)]
+                  + [{"id": "P%d%s" % (i, s), "from": "P1.%d" % n, "to": "P2.%d" % n, "signal": "LVDS_%d_%s" % (i, "PN"[s == "-"]), "color": "GN" if s == "+" else "WHGN", "awg": 28,
+                      "twist": "T%d" % i} for n, (i, s) in enumerate(pairs, 1)], ["N1", "N2"], kabelschau=5,
+                  styles=[{"id": "sma", "model": "SMA plug", "category": "RF coaxial", "pincount": 1, "cables": ["RG316"], "impedance_ohm": 50}],
+                  cables=[{"id": "K%d" % i, "kind": "coax", "type": "RG316", "impedance_ohm": 50} for i in range(1, 19)],
+                  twists=[{"id": "T%d" % i, "pitch_mm": 15, "pair": True} for i in range(1, 7)])
+
+
 def small():
     return Design.load(DEMO)
 
 
 DESIGNS = {"move": lambda: Design.load(MOVE), "small": small, "long": long_names, "star": lambda: star(30), "chain": lambda: chain(14), "ring": ring, "hung": hung, "finished": finished,
-           "empty": lambda: Design({})}
+           "many": many, "empty": lambda: Design({})}
 
 
 @pytest.fixture(scope="module", params=[(n, p) for n in DESIGNS for p in PAPERS], ids=lambda x: "-".join(x))
@@ -393,7 +408,7 @@ def test_a_design_that_may_not_be_made_says_so_on_every_sheet(paper):
     assert not d.release()["formal"]
     for g in sheets(d, "", paper):
         s = Sheet(g["svg"])
-        assert [t["s"] for t in s.texts].count("NOT FOR MANUFACTURE  ·  5 TO CONFIRM") == 1
+        assert [t["s"] for t in s.texts].count("NOT FOR MANUFACTURE  ·  9 TO CONFIRM") == 1
         assert [e.text for e in s.root.iter(SVG + "text") if e.get("data-stamp") is not None] == ["NOT FOR MANUFACTURE"]
 
 
@@ -538,7 +553,7 @@ def test_what_a_quote_needs_and_the_design_does_not_say_is_listed_as_data_and_on
     of = lambda what: [m for m in need if m["need"] == what]                                      # noqa: E731
     assert sorted(w for m in of("length") if m["code"] == "no-length" for w in m["where"]) == ["K03", "K46", "K47"]
     assert sorted(w for m in of("length") if m["code"] == "no-order-length" for w in m["where"]) == ["CDH-1", "DEDRA", "PLSB-1", "SBC-3"]      # two cables bought ready-made
-    assert {w for m in of("gauge") for w in m["where"]} == {"K01-1", "K02-1", "K04-1", "K06-1", "K07-1", "K08-1", "K09-1", "K29-1"}
+    assert not of("gauge") and not of("colour")                                                 # a coax has neither to give
     assert len(of("tolerance")) == len(of("workmanship")) == 1 and any(m["code"] == "no-build-quantity" for m in of("quantity"))
     open_ = {b["find"] for b in d.bom() if not b["part"] and b["kind"] in ("connector", "cable")}
     assert {int(re.search(r"\(find (\d+)\) has none", m["message"])[1]) for m in of("part number") if m["message"].endswith(") has none.")} == open_

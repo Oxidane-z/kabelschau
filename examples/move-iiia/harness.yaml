@@ -22,7 +22,7 @@
 #
 # Still open in the cable list: K03, K46 and K47 have no length.
 
-kabelschau: 2
+kabelschau: 5
 name: MOVE-IIIa
 
 meta:
@@ -32,13 +32,13 @@ meta:
 allowance: { per_end_mm: 3 }   # strip and crimp; check against the crimp tool
 
 styles:
-  - { id: cs-5ab04926, model: "MMCX, straight", pincount: 1, family: MMCX, note: "No part number: the generic connector of the MOVE-IIIa design, shown by its photo. The Würth parts beside it say what to order." }
-  - { id: ump-u3, model: UMP-U3 (adapt to MMCX), pincount: 1, family: RF coax }
+  - { id: cs-5ab04926, model: "MMCX, straight", pincount: 1, family: MMCX, note: "No part number: the generic connector of the MOVE-IIIa design, shown by its photo. The Würth parts beside it say what to order.", category: RF coaxial }
+  - { id: ump-u3, model: UMP-U3 (adapt to MMCX), pincount: 1, family: RF coax, category: RF coaxial }
   - { id: cs-5b88b5da, model: "AcceleRate cable, 2 differential pairs", pincount: 4, maker: Samtec, family: AcceleRate, mates: AMF6-02-S-RA-TR, prebuilt: true, note: "Bought as a finished cable assembly; its part number is not known yet." }
-  - { id: cs-e8944dec, model: "MCX, right angle", pincount: 1, family: MCX, note: "No part number: the generic connector of the MOVE-IIIa design, shown by its photo. The Würth parts beside it say what to order." }
-  - { id: cs-b7aea173, model: "MMCX, right angle", pincount: 1, family: MMCX, note: "No part number: the generic connector of the MOVE-IIIa design, shown by its photo. The Würth parts beside it say what to order." }
+  - { id: cs-e8944dec, model: "MCX, right angle", pincount: 1, family: MCX, note: "No part number: the generic connector of the MOVE-IIIa design, shown by its photo. The Würth parts beside it say what to order.", category: RF coaxial }
+  - { id: cs-b7aea173, model: "MMCX, right angle", pincount: 1, family: MMCX, note: "No part number: the generic connector of the MOVE-IIIa design, shown by its photo. The Würth parts beside it say what to order.", category: RF coaxial }
   - { id: cs-0452e5bb, model: "Pico-Lock 1.00 mm, 5 circuits", pincount: 5, maker: Molex, part: "503764-0501", family: Pico-Lock 1.00, pitch_mm: 1.0, terminals: [{ part: "503765-0098", awg: [28, 30], od_mm: [0.5, 0.7], strip_mm: 1.1 }], mates: "503763" }
-  - { id: cs-71554b88, model: UMRF, pincount: 1, family: UMRF, note: "No part number: the generic connector of the MOVE-IIIa design, shown by its photo. The Würth parts beside it say what to order." }
+  - { id: cs-71554b88, model: UMRF, pincount: 1, family: UMRF, note: "No part number: the generic connector of the MOVE-IIIa design, shown by its photo. The Würth parts beside it say what to order.", category: RF coaxial }
   - { id: solder, model: "Soldered, no connector", pincount: 1 }
   - { id: cs-e5e128c5, model: "Gecko 1.25 mm, 34 contacts, cable housing with latches", pincount: 34, maker: Harwin, part: G125-2043496L0, family: Gecko G125, pitch_mm: 1.25, rows: 2, terminals: [{ part: G125-0010005, awg: 26, od_mm: [0, 0.84], strip_mm: 1.6 }, { part: G125-0020005, awg: [28, 32], od_mm: [0, 0.74], strip_mm: 1.6 }] }
   - { id: cs-8634b461, model: "Pico-Lock 1.00 mm, 4 circuits", pincount: 4, maker: Molex, part: "503764-0401", family: Pico-Lock 1.00, pitch_mm: 1.0, terminals: [{ part: "503765-0098", awg: [28, 30], od_mm: [0.5, 0.7], strip_mm: 1.1 }], mates: "503763" }
@@ -216,15 +216,15 @@ splices:
   - { id: K25-SH2, at: DEDRA, label: shield, shield: true }
 
 cables:
-  - { id: K01, type: "RF coax, 50 ohm", shield: true }
-  - { id: K02, type: "RF coax, 50 ohm", shield: true }
+  - { id: K01, kind: coax, type: "RF coax, 50 ohm", impedance_ohm: 50 }
+  - { id: K02, kind: coax, type: "RF coax, 50 ohm", impedance_ohm: 50 }
   - { id: K03, type: "Samtec AcceleRate, 2 differential pairs", shield: true }
-  - { id: K04, type: "RF coax, 50 ohm", shield: true }
-  - { id: K06, type: "RF coax, 50 ohm", shield: true }
-  - { id: K07, type: "RF coax, 50 ohm", shield: true }
-  - { id: K08, type: "RF coax, 50 ohm", shield: true }
-  - { id: K09, type: "RF coax, 50 ohm", shield: true }
-  - { id: K10, type: "RF coax, 50 ohm", shield: true, part: "265104-08-12.00", maker: Amphenol RF }
+  - { id: K04, kind: coax, type: "RF coax, 50 ohm", impedance_ohm: 50 }
+  - { id: K06, kind: coax, type: "RF coax, 50 ohm", impedance_ohm: 50 }
+  - { id: K07, kind: coax, type: "RF coax, 50 ohm", impedance_ohm: 50 }
+  - { id: K08, kind: coax, type: "RF coax, 50 ohm", impedance_ohm: 50 }
+  - { id: K09, kind: coax, type: "RF coax, 50 ohm", impedance_ohm: 50 }
+  - { id: K10, kind: coax, type: "RF coax, 50 ohm", impedance_ohm: 50, part: "265104-08-12.00", maker: Amphenol RF }
   - { id: K25-P1, type: "twinax, 100 ohm, 34 AWG", shield: true, pair: true }
   - { id: K25-P2, type: "twinax, 100 ohm, 34 AWG", shield: true, pair: true }
   - { id: K25-P3, type: "twinax, 100 ohm, 34 AWG", shield: true, pair: true }
@@ -233,7 +233,7 @@ cables:
   - { id: K25-P6, type: "twinax, 100 ohm, 34 AWG", shield: true, pair: true }
   - { id: K25-P7, type: "twinax, 100 ohm, 34 AWG", shield: true, pair: true }
   - { id: K25-P8, type: "twinax, 100 ohm, 34 AWG", shield: true, pair: true }
-  - { id: K29, type: "RF coax, 50 ohm", shield: true }
+  - { id: K29, kind: coax, type: "RF coax, 50 ohm", impedance_ohm: 50 }
 
 # Colours. AWG 28 hook-up wire comes in solid colours, so every colour is solid.
 #   Black is the return (GND), red the supply. Nothing else is black or red.

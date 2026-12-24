@@ -6,15 +6,15 @@ import type { Report } from './model/report'
 import type { Doc, Sel } from './model/types'
 import { sets } from './needs'
 import type { Run } from './session/run'
-import { type EndOf, endsText, shieldEndsOf, shieldWire } from './shields'
+import { type EndOf, endsText, onShell, shieldEndsOf, shieldWire } from './shields'
+
+interface Props { doc: Doc; cable: string; report: Report | null; run: Run; setSel: (s: Sel) => void }
 
 /** The shield of a cable: whether it has one, and what it does at each end of the cable. Turning it
  *  off takes the ends it was given with it, in one step, and says so first. */
-export function Shield({ doc, cable, report, run, setSel }: { doc: Doc; cable: string; report: Report | null; run: Run; setSel: (s: Sel) => void }) {
+export function Shield({ doc, cable, report, run, setSel }: Props) {
   const [asking, setAsking] = useState(false)            // the shield is being turned off, and has ends
-  const spec = doc.cables?.find(c => c.id === cable), wire = shieldWire(doc, cable), ends = shieldEndsOf(doc, cable)
-  const given = ends.filter(e => e.how !== 'none'), asked = ends.find(e => e.how === 'none') ?? ends[0]    // the end to be given
-  const found = report?.issues.filter(i => i.where === `${cable}.s` || (i.code === 'bad-shield' && i.where === cable)) ?? []
+  const spec = doc.cables?.find(c => c.id === cable), ends = shieldEndsOf(doc, cable), given = ends.filter(e => e.how !== 'none')
   return (
     <>
       <label className="check"><input type="checkbox" data-sets={sets('cable', cable, 'shield')} checked={!!spec?.shield} onChange={e => {
@@ -30,19 +30,36 @@ export function Shield({ doc, cable, report, run, setSel }: { doc: Doc; cable: s
           </div>
         </div>
       )}
-      {(!!spec?.shield || given.length > 0) && (
-        <div className="shield-ends" role="group" aria-label={`Ends of the shield of ${cable}`}>
-          {wire && !given.length
-            ? <p className="muted">Shield: wire <button className="link inline" onClick={() => setSel({ kind: 'wire', id: wire.id })}>{wire.id}</button>, core s of
-                the cable, from {wire.from} to {wire.to}: joined at both ends. Delete that wire to connect one end only.</p>
-            : <>
-              {ends.map(e => <End key={e.at} asked={e === asked} doc={doc} cable={cable} end={e} ends={ends} report={report} run={run} />)}
-              <p className="muted">An end left as “not given” is not checked. An end on a pin is crimped there, and no wire is cut for it.</p>
-            </>}
-          {found.map((i, n) => <p key={n} className={`found ${i.level}`} role="status">{i.message}</p>)}
-        </div>
-      )}
+      {(!!spec?.shield || given.length > 0) && <Ends doc={doc} cable={cable} report={report} run={run} setSel={setSel} shown={ends} />}
     </>
+  )
+}
+
+/** The shield of a coax, which is always there: on the shell of a connector made for one by itself, and to be said at any
+ *  other end. What a file says of an end on a shell is shown, so that it can be taken away. */
+export const CoaxShield = (p: Props) => {
+  const ends = shieldEndsOf(p.doc, p.cable), shell = (e: EndOf) => e.how === 'none' && onShell(p.doc, p.cable, e.at)
+  return <>
+    {ends.filter(shell).map(e => <p key={e.at} className="muted">At {e.at}: on the shell.</p>)}
+    <Ends {...p} shown={ends.filter(e => !shell(e))} says="At an end on no connector for coaxial cable, say where the shield goes: on a pin or a splice, or insulated." />
+  </>
+}
+
+/** What a shield does at each of these ends, and what the checks say of it. */
+function Ends({ doc, cable, report, run, setSel, shown, says = 'An end left as “not given” is not checked. An end on a pin is crimped there, and no wire is cut for it.' }: Props & { shown: EndOf[]; says?: string }) {
+  const ends = shieldEndsOf(doc, cable), wire = shieldWire(doc, cable), given = ends.filter(e => e.how !== 'none'), asked = shown.find(e => e.how === 'none') ?? shown[0]    // the end to be given
+  const found = report?.issues.filter(i => i.where === `${cable}.s` || ((i.code === 'bad-shield' || i.code === 'coax-shield') && i.where === cable)) ?? []
+  return !shown.length && !wire && !found.length ? null : (
+    <div className="shield-ends" role="group" aria-label={`Ends of the shield of ${cable}`}>
+      {wire && !given.length
+        ? <p className="muted">Shield: wire <button className="link inline" onClick={() => setSel({ kind: 'wire', id: wire.id })}>{wire.id}</button>, core s of
+            the cable, from {wire.from} to {wire.to}: joined at both ends. Delete that wire to connect one end only.</p>
+        : shown.length > 0 && <>
+          {shown.map(e => <End key={e.at} asked={e === asked} doc={doc} cable={cable} end={e} ends={ends} report={report} run={run} />)}
+          <p className="muted">{says}</p>
+        </>}
+      {found.map((i, n) => <p key={n} className={`found ${i.level}`} role="status">{i.message}</p>)}
+    </div>
   )
 }
 

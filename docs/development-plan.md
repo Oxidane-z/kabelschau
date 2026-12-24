@@ -112,11 +112,12 @@ In this order unless something asks for another:
 - Whether the README and `playwright.config.ts` keep the installed Chrome as a way to run the browser tests.
 - Whether a linter is added.
 
-**What MOVE-IIIa still lacks** (for the team, not the tool): K03, K46 and K47 have no length. K47 lands six wires on a
-housing of four circuits. K25's assembly (305 mm) is longer than its run (170 mm). Eight coax wires have no gauge or
-colour. 25 of the 40 rows of its bill of materials lack a part number, a length or both. The pins of CDH's Gecko
-housings beyond K11 and K12, and the signals of most cables, are not given. The team's Altium harness documents hold
-them.
+**What MOVE-IIIa still lacks** (for the team, not the tool): K03, K46 and K47 have no length. K47 lands six wires on
+a housing of four circuits. K25's assembly (305 mm) is longer than its run (170 mm). Eight of the nine coaxes have
+neither a type nor a part number, and four of them, soldered to an antenna, do not say where their shield goes
+there. Nothing says whether the two RS-485 pairs of K27 are twisted. 25 of the 40 rows of its bill of materials lack
+a part number, a length or both. The pins of CDH's Gecko housings beyond K11 and K12, and the signals of most
+cables, are not given. The team's Altium harness documents hold them.
 
 **Not planned:** prices and distributor lookup, output for cutting machines, routing in 3D, writing to KiCad or Altium, and
 matching nets with a language model.

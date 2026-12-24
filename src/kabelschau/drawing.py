@@ -12,6 +12,8 @@ the paper and its tables, ``runs.py`` the layout.
 """
 from __future__ import annotations
 
+from . import twist
+from .names import join
 from .quote import missing
 from .runs import LONGEST, TITLE, Runs
 from .sheets import BORDER, COLORS, GAP, GREY, INK, INSET, PAPERS, RED, RULE, SANS, SMALL, Sheets, Table, css, fmt, path, rect, text, \
@@ -38,6 +40,11 @@ def _size(r: dict) -> str:
         if isinstance(v, (int, float)) and not isinstance(v, bool):
             return ("%d" % v if float(v).is_integer() else ("%g" % v)) + unit
     return ""
+
+
+def _coax(c: dict) -> str:
+    """A coaxial cable, a row of ``cable_list``, by its type: "RG316 coax"."""
+    return c["type"] if "coax" in c["type"].lower() else ("%s coax" % c["type"]).strip()
 
 
 def _plural(n: int, one: str, more: str = "") -> str:
@@ -171,8 +178,13 @@ class _Drawing:
         return out
 
     def _index(self) -> None:
-        """The rows of each table by the node they are about."""
+        """The rows of each table by the node they are about, and what of the wires is coax or twisted."""
         d = self.d
+        cables = {c["cable"]: c for c in d.cable_list() if c["kind"] == "coax"}
+        # what a wire of a coax is, as it has no size of its own: (its cable, "RG316 coax"), or that it is the shield of one
+        self.coax = {w["id"]: (cid, "shield" if w.get("core") == "s" else _coax(cables[cid]))
+                     for w in d.wires for cid in [str(w.get("cable") or "")] if cid in cables}
+        self.twists = [t for t in twist.rows(d) if not set(t["wires"]) <= self._inside()]       # what comes in a finished cable is made
         self.at_pin: dict = {}
         for w in d.wires:
             for near, far in (("_from", "_to"), ("_to", "_from")):
@@ -189,6 +201,10 @@ class _Drawing:
                 self.mated.setdefault(a["key"], []).append(b["key"])
                 self.mated.setdefault(b["key"], []).append(a["key"])
         self.wire_at = {w["id"]: w["_from"]["node"] for w in d.wires}
+
+    def _gauge(self, row, wire) -> str:
+        """A wire's size, or else the coax it is in."""
+        return _size(row) or ": ".join(self.coax.get(wire, ()))
 
     # ---- a network -------------------------------------------------------------------------------------
     def _layout(self, parts, scale) -> None:
@@ -215,7 +231,7 @@ class _Drawing:
             names = d.pin_names(cid)
             for pin in names + [p for p in self.held[cid] if p not in names]:      # its cavities, then any other pin wires use
                 key = "%s.%s" % (cid, pin)
-                mine = [[str(w.get("signal") or ""), ("color", str(w.get("color") or "")), _size(w), w["id"], far] for w, far in self.at_pin.get(key, [])]
+                mine = [[str(w.get("signal") or ""), ("color", str(w.get("color") or "")), self._gauge(w, w["id"]), w["id"], far] for w, far in self.at_pin.get(key, [])]
                 mine += [["shield", "", "", ref, ""] for ref in self.shields.get(key, [])]
                 mine += [["mated", "", "", "", far] for far in self.mated.get(key, [])]
                 rows += [[pin if not i else ""] + r for i, r in enumerate(mine or [[""] * 5])]
@@ -264,7 +280,7 @@ class _Drawing:
             self.flow.table(Table(title, cols, rows, more.pop("room", self.flow.width), self.flow.high, keep=keep, **more), whole)
 
     def _tables(self, parts) -> None:
-        """The splices, loose ends, cut list, cables, wire ends and labels of one network."""
+        """The splices, loose ends, cut list, cables, twisted wires, wire ends and labels of one network."""
         d, start, end = self.d, "start", "end"
         here = {n for p in parts for n in p[1]}
         mine = {w for w, at in self.wire_at.items() if at in here}
@@ -276,22 +292,30 @@ class _Drawing:
         ends = d.ends()
         self._table("ENDS IN NO CONNECTOR", [("END", start), ("AT", start), ("WIRE", start), ("SIZE", start), ("COLOUR", start), ("FINISH", start),
                                              ("STRIP mm", end), ("GOES TO", start)],
-                    [[e["at"], d.loose_ends[e["at"]]["at"], e["wire"], _size(e), ("color", e["color"]), e["finish"],
+                    [[e["at"], d.loose_ends[e["at"]]["at"], e["wire"], self._gauge(e, e["wire"]), ("color", e["color"]), e["finish"],
                       "" if e["strip_mm"] is None else fmt(e["strip_mm"]), e["goes_to"]]
                      for e in ends if e["kind"] == "loose" and d.loose_ends[e["at"]]["at"] in here])
         number = {ref: str(b.get("find", "")) for b in self.bom if b.get("kind") in ("wire", "cable") for ref in b.get("refs") or []}
-        self._table("CUT LIST", [("WIRE", start), ("FIND", end), ("SIGNAL", start), ("COLOUR", start), ("SIZE", end), ("CABLE", start), ("FROM", start), ("TO", start),
-                                 ("ROUTED mm", end), ("CUT mm", end), ("ROUTE", start)],
-                    [[r["wire"], number.get(r["wire"], ""), r["signal"], ("color", r["color"]), _size(r), r["cable"], r["from"], r["to"], fmt(r["length_mm"]), fmt(r["cut_mm"]), r["route"]]
+        twists = [t for t in self.twists if any(w in mine for w in t["wires"])]
+        group = {w: t["twist"] for t in twists for w in t["wires"]}
+        self._table("CUT LIST", [("WIRE", start), ("FIND", end), ("SIGNAL", start), ("COLOUR", start), ("SIZE", end), ("CABLE", start)] + [("TWIST", start)] * bool(group)
+                    + [("FROM", start), ("TO", start), ("ROUTED mm", end), ("CUT mm", end), ("ROUTE", start)],
+                    [[r["wire"], number.get(r["wire"], ""), r["signal"], ("color", r["color"]), _size(r) or self.coax.get(r["wire"], ("", ""))[1], r["cable"]]
+                     + [group.get(r["wire"], "")] * bool(group) + [r["from"], r["to"], fmt(r["length_mm"]), fmt(r["cut_mm"]), r["route"]]
                      for r in d.cut_list() if r["wire"] in mine and r["wire"] not in self._inside()])
+        rated = lambda c: ", %g Ω" % c["impedance_ohm"] if c["impedance_ohm"] is not None else ", impedance not given"      # noqa: E731
         self._table("CABLES", [("CABLE", start), ("FIND", end), ("TYPE", start), ("SHIELD", start), ("TWISTED", start), ("CORES", start), ("CUT mm", end)],
-                    [[c["cable"], number.get(c["cable"], ""), c["type"], "yes" if c["shield"] else "", "yes" if c["twisted"] else "", ", ".join(c["wires"]), fmt(c["cut_mm"])]
+                    [[c["cable"], number.get(c["cable"], ""), _coax(c) + rated(c) if c["kind"] == "coax" else c["type"], "yes" if c["shield"] else "", "yes" if c["twisted"] else "", ", ".join(c["wires"]), fmt(c["cut_mm"])]
                      for c in d.cut_cables() if c["wires"][0] in mine])
+        cores = any(t["cable"] for t in twists)
+        self._table("TWISTED WIRES", [("TWIST", start), ("WIRES", start), ("PAIR", start), ("PITCH mm", end)] + [("CORES OF CABLE", start)] * cores,
+                    [[t["twist"], ", ".join(t["wires"]), "yes" if t["pair"] else "", "not given" if t["pitch_mm"] is None else "%g" % t["pitch_mm"]] + [t["cable"]] * cores
+                     for t in twists])
         ends = [e for e in ends if e["kind"] != "loose"]           # those have a table of their own
         if any(e["terminal"] or e["seal"] or e["strip_mm"] is not None for e in ends):
             self._table("WIRE ENDS", [("WIRE", start), ("END", start), ("AT", start), ("SIZE", start), ("COLOUR", start), ("TERMINAL", start), ("SEAL", start),
                                       ("STRIP mm", end), ("SAME TERMINAL AS", start)],
-                        [[e["wire"], e["end"], e["at"], _size(e), ("color", e["color"]), e["terminal"], e["seal"],
+                        [[e["wire"], e["end"], e["at"], self._gauge(e, e["wire"]), ("color", e["color"]), e["terminal"], e["seal"],
                           "" if e["strip_mm"] is None else fmt(e["strip_mm"]), e["shared"]]
                          for e in ends if (e["wire"] in mine if e["end"] != "shield" else e["at"].rsplit(".", 1)[0] in here or (d.splices.get(e["at"]) or {}).get("at") in here)],
                         keep=("TERMINAL", "SEAL"))
@@ -348,6 +372,9 @@ class _Drawing:
         if d.cut_cables():
             notes.append("A wire in a cable that CABLES lists is a core of it: cut the cable, once, to its length there. WIRE TO "
                          "CUT is the loose wire only.")
+        if any(c["kind"] == "coax" for c in d.cut_cables()):
+            notes.append("The wire of a coax is its centre conductor. On a connector made for coax its shield goes on the shell.")
+        notes += self._twisting()
         inside = self._inside()
         if inside:
             notes.append("%d wire%s run%s inside a finished cable assembly, bought as it comes: %s in the pin tables, and not in the "
@@ -374,6 +401,18 @@ class _Drawing:
         if not self.release["formal"]:
             notes.append(self.release["message"])
         return notes
+
+    def _twisting(self) -> list:
+        """What is twisted by hand, one note for each pitch: loose wires only. Cores of a cable are bought as they are. And
+        which of them are cut to their run alone, as what their turns take up is not known."""
+        by, short = {}, []
+        for t in self.twists:
+            if len(t["wires"]) > 1 and not t["cable"]:
+                by.setdefault(t["pitch_mm"], []).append(join(t["wires"]))
+                short += t["wires"] if t["take_up_percent"] is None else []
+        said = ["The cut lengths of %s leave out what their turns take up: allow for it." % join(short)] if short else []
+        return ["Twist %s together%s." % (groups[0], "; the pitch is not given" if pitch is None else ", %g mm per turn" % pitch)
+                + (" The same for each of these: %s." % "; ".join(groups[1:]) if groups[1:] else "") for pitch, groups in by.items()] + said
 
     # ---- what is on every sheet ------------------------------------------------------------------------
     def _title(self, date) -> tuple:

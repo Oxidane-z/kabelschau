@@ -52,6 +52,9 @@ const EDITS: [string, (d: D.Doc) => D.Doc][] = [
   ['a wire gone', d => D.remove(d, { kind: 'wire', id: first(d).w })],
   ['cables renamed in type', d => ({ ...d, cables: d.cables?.map(c => ({ ...c, type: 'other' })) })],
   ['a wire in no cable', d => ({ ...d, wires: d.wires.map(({ cable: _, ...w }) => w) })],
+  ['two wires twisted', d => ({ ...d, wires: d.wires.map((w, i) => (i < 2 ? { ...w, twist: 'T1' } : w)) })],
+  ['one of them moved', d => D.moveBy(d, [first(d).far], 20, 15)],
+  ['a coaxial cable', d => ({ ...d, cables: [...d.cables ?? [], { id: 'KX', kind: 'coax', type: 'RG316' }], wires: d.wires.map((w, i) => (i === 2 ? { ...w, cable: 'KX' } : w)) })],
   ['a mate', d => ({ ...d, mates: [...d.mates ?? [], { from: first(d).c, to: first(d).far }] })],
 ]
 

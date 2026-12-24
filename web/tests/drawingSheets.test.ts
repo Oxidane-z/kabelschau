@@ -42,7 +42,7 @@ describe('the drawing sheets', () => {
     for (const f of made.files) expect(f.name).toMatch(/-drawing-A3-draft(-\d\d\.svg|\.pdf)$/)
     const pages = readPdf((made.files[0] as { data: Uint8Array }).data).pages
     expect(pages).toHaveLength(drawn.length)
-    for (const p of pages) expect(words(p).join(' ')).toMatch(/NOT FOR MANUFACTURE {1,2}· {1,2}5 TO CONFIRM/)
+    for (const p of pages) expect(words(p).join(' ')).toMatch(/NOT FOR MANUFACTURE {1,2}· {1,2}9 TO CONFIRM/)
     expect(() => isDraft([{ ...drawn[0], svg: '<svg/>' }, ...drawn.slice(1)])).toThrow('Not every sheet')
     expect(isDraft([])).toBe(false)
   })

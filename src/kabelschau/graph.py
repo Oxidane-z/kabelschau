@@ -264,16 +264,19 @@ def _copper_net(record):
 
 def _tests(design, g: dict) -> list:
     """The test table, each check with the wires it goes through: the wires a passing check proves.
-    An ``open`` check of a pin is about the wires on that pin, if any."""
+    An ``open`` check of a pin is about the wires on that pin, if any; one of the shell of a connector for
+    coax about the coax, and the way on from where its shield ends (continuity.py)."""
     adj, trees = _adjacency(g), {}
     on = {n["id"]: n["wires"] for n in g["nodes"]}
     mate = {e["id"] for e in g["edges"] if e["kind"] == "mate"}
     out = []
-    for row in design.test_table():
+    for row in design.test_table(proving=True):
+        coax = row.pop("wires", [])
+        start = row.pop("at", None) if coax else row["from"]
         if row["to"]:
-            if row["from"] not in trees:
-                trees[row["from"]] = _tree(adj, row["from"])
-            wires = [w for w in _walk(trees[row["from"]], row["to"])[1] if w not in mate]
+            if start not in trees:
+                trees[start] = _tree(adj, start)
+            wires = coax + [w for w in _walk(trees[start], row["to"])[1] if w not in mate and w not in coax]
         else:
             wires = list(on.get(row["from"], []))
         out.append(dict(row, wires=wires))

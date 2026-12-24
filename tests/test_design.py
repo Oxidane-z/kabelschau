@@ -215,7 +215,7 @@ def test_cli_check_and_cutlist(tmp_path, capsys):
     assert "0 error(s), 0 warning(s)" in capsys.readouterr().out
     out = tmp_path / "cut.csv"
     assert main(["cutlist", str(DEMO), "-o", str(out)]) == 0
-    assert out.read_text(encoding="utf-8").splitlines()[1] == "W1,5V,RD,26,,,J1.1,J2.1,230,230,S1 > S2,,"
+    assert out.read_text(encoding="utf-8").splitlines()[1] == "W1,5V,RD,26,,,J1.1,J2.1,230,230,S1 > S2,,,"
     bad = tmp_path / "bad.yaml"
     bad.write_text(yaml.safe_dump(_doc(wires=[{"from": "J9.1", "to": "J2.1"}])), encoding="utf-8")
     assert main(["check", str(bad)]) == 1 and main(["cutlist", str(bad)]) == 1
@@ -226,7 +226,7 @@ def test_report_is_json_serialisable():
     rep = json.loads(json.dumps(Design.load(DEMO).report()))
     assert rep["routes"]["W5"] == ["S3", "S4"] and rep["issues"] == []
     assert sorted(rep) == ["bom", "build", "cables", "calculations", "coverings", "cut_cables", "cut_list", "cut_summary", "double_crimps", "ends",
-                           "isolation", "issues", "labels", "missing_for_quote", "nets", "plugs", "prebuilt_wires", "release", "routes", "segment_load", "segments", "system", "test_table"]
+                           "isolation", "issues", "labels", "missing_for_quote", "nets", "plugs", "prebuilt_wires", "release", "routes", "segment_load", "segments", "system", "test_table", "twists"]
     assert rep["release"]["formal"] is True
 
 
@@ -264,7 +264,7 @@ def test_cables_and_coverings():
     doc["topology"]["segments"][0]["covering"] = "braid"
     doc["topology"]["segments"][1]["covering"] = "braid"
     d = Design(doc)
-    assert d.cable_list() == [{"cable": "C1", "type": "2-core shielded", "shield": True,
+    assert d.cable_list() == [{"cable": "C1", "kind": "", "type": "2-core shielded", "impedance_ohm": None, "shield": True,
                                "twisted": False, "wires": ["W1", "W2"], "length_mm": 130,
                                "cut_mm": 130}]
     assert d.coverings() == [{"covering": "braid", "segments": ["a", "b"], "total_mm": 130,

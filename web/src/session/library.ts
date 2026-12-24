@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Doc, Style } from '../model/types'
-import { BUILTIN, fromBuiltin, loadLibrary, refreshBuiltins, saveLibrary } from '../shelf'
+import { BUILTIN, loadLibrary, refreshBuiltins, saveLibrary } from '../shelf'
 
 /** The connector models kept for every design. */
 export function useLibrary(say: (what: string) => void) {
@@ -15,12 +15,7 @@ export function useLibrary(say: (what: string) => void) {
     const own = mine.map(({ image: _i, pin_at: _p, ...s }) => s)
     return [...own, ...BUILTIN.filter(b => !own.some(s => s.id === b.id)).map(({ url: _u, iso: _s, ...s }) => s)]
   }, [mine])
-  /** One model, with its picture. */
-  const full = async (id: string): Promise<Style | undefined> => {
-    const b = BUILTIN.find(x => x.id === id)
-    return mine.find(s => s.id === id) ?? (b ? fromBuiltin(b) : undefined)
-  }
-  return { mine, setMine, housings, full }
+  return { mine, setMine, housings }
 }
 export type Shelf = ReturnType<typeof useLibrary>
 

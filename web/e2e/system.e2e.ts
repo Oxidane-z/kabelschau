@@ -229,12 +229,12 @@ test('the move is one step to undo, and the boxes go back to where they were dra
 // its pins taken from the harness's own signals
 function moveWithABoard() {
   const text = readFileSync(fileURLToPath(new URL('../../examples/move-iiia/harness.yaml', import.meta.url)), 'utf-8')
-  expect(text).toMatch(/^kabelschau: 2\r?$/m)
+  expect(text).toMatch(/^kabelschau: 5\r?$/m)                // its coax makes it so, whatever is recorded of its boards
   const pins = [['1', 'GND'], ['2', '5V'], ['3', 'SCK'], ['4', 'BCK'], ['5', 'DIN'], ['6', 'LRCK']]
   const board = `\ndevices:\n  - id: PLSB\n    name: Payload SB\n    interfaces:\n      - id: PLSB-J4\n        ref: J4\n        pins:\n`
     + pins.map(([p, n]) => `          - { pin: '${p}', net: ${n} }\n`).join('')
     + `bindings:\n  - { interface: PLSB-J4, connector: PLSB-4, pins: { ${pins.map(([p]) => `'${p}': ${p}`).join(', ')} } }\n`
-  return { name: 'move-iiia-plsb.yaml', mimeType: 'text/yaml', buffer: Buffer.from(text.replace(/^kabelschau: 2\r?$/m, 'kabelschau: 3') + board) }
+  return { name: 'move-iiia-plsb.yaml', mimeType: 'text/yaml', buffer: Buffer.from(text + board) }
 }
 
 test('MOVE-IIIa: each of its seven networks found in the harness, wire for wire', async ({ page }) => {

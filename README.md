@@ -18,6 +18,7 @@ There is no server and no account: a design never leaves your machine.
 | | |
 |---|---|
 | **Checks as you draw** | A pin that does not exist, a wire with no way through, a gauge or an insulation no terminal of the connector takes, two wires too thick for one terminal, a wire with no gauge or colour, a misspelt field. Each says where it is. |
+| **Coax and twisted wires** | A wire between RF connectors is a coax, with the impedance, diameter and least bend radius of its type from a maker's data sheet, held against the connectors on it. Wires can be twisted together, several pairs in one cable, and are cut longer by what the turns take up. A differential pair that is not twisted is asked about. |
 | **Electrical checks** | A supply on a ground, 5 V on a 3.6 V input, two outputs on one net, a swapped pair, from the boards' nets and from what you say a pin is. |
 | **Cut list** | Every wire with its route and length, plus the allowance you set. |
 | **Wire ends** | Which terminal to crimp on each end, chosen by the wire's gauge and its insulation from those the connector model lists, and how far to strip. Where two fit, or one named by hand does not, you are asked. |
@@ -62,7 +63,8 @@ can no longer be read, is reported until that is put right, and can be downloade
 boards (`.PcbDoc`, [what is read](https://github.com/Oxidane-z/kabelschau/blob/main/docs/compatibility.md#altium)). Choose two, of either, or one twice,
 and **Plan a harness between boards…**: pick the connector on each, take a recommended
 housing from the library (each says why it mates), check the wires it proposes, and give the length you
-measured and, if you know them, the gauge and colours of the wires. The harness opens as a new design that keeps what each board said about its connector.
+measured and, if you know them, the gauge and colours of the wires. Between two RF connectors each wire is a coax, and
+two pins that a board declares as a differential pair can be wired twisted. The harness opens as a new design that keeps what each board said about its connector.
 When a board is revised, open it the same way and choose **Update from boards…**: it lists each
 difference with the wires and continuity tests it touches, and takes only what you choose, as one step
 you can undo.
@@ -383,8 +385,9 @@ cables described as cables. Open it in the editor with **File > Load MOVE-IIIa**
 one rule: black is the return, red the supply, I2C is SDA blue and SCL yellow, and every other wire
 takes brown, orange, yellow, green, blue, violet, grey, white in pin order, so no two wires of a
 cable share a colour. What the builder assumes rather than reads is listed at the top of the file.
-Three runs have no length and eight coax wires no gauge or colour, as in the cable list, so it is not ready
-to be made until those are given or confirmed. The wires soldered to the antennas and the battery are still
+Three runs have no length, four coaxes soldered to an antenna do not say where their shield goes, and two RS-485
+pairs do not say that they are twisted, as in the cable list, so it is not ready to be made until those are given
+or confirmed. The wires soldered to the antennas and the battery are still
 written as connectors with one pin, and the Samtec cables do not say which length is ordered.
 
 ## Development

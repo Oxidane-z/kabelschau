@@ -90,6 +90,12 @@ describe('editing', () => {
     expect('covering' in d.topology.segments[0]).toBe(false)
     expect('via' in patchWire(d, 'W1', { via: undefined }).wires[0]).toBe(false)
   })
+  it('leaves a cable where it is in the list when it is changed', () => {
+    const three = { ...emptyDoc(), cables: [{ id: 'C1', type: 'a' }, { id: 'C2', type: 'b' }, { id: 'C3', type: 'c' }] }
+    expect(patchCable(three, 'C2', { type: 'x' }).cables).toEqual([{ id: 'C1', type: 'a' }, { id: 'C2', type: 'x' }, { id: 'C3', type: 'c' }])
+    expect(patchCable(three, 'C2', { type: '' }).cables!.map(c => c.id)).toEqual(['C1', 'C3'])
+    expect(patchCable(three, 'C4', { type: 'd' }).cables!.map(c => c.id)).toEqual(['C1', 'C2', 'C3', 'C4'])
+  })
 })
 
 describe('geometry', () => {
@@ -345,11 +351,11 @@ describe('two rows, pairs, tight bends', () => {
     const [w1, w2, w3] = d.wires.map(w => w.id)
     d = setPair(d, w1, w2)
     expect(pairMates(d, w1).map(w => w.id)).toEqual([w2])
-    expect(d.cables).toEqual([{ id: 'C1', type: 'differential pair', pair: true }])
+    expect([d.twists, d.cables]).toEqual([[{ id: 'T1', pair: true }], undefined])
     d = setPair(d, w1, w3)                                          // re-pairing frees the old partner
-    expect([pairMates(d, w2).length, pairMates(d, w3)[0].id, d.cables!.length]).toEqual([0, w1, 1])
+    expect([pairMates(d, w2).length, pairMates(d, w3)[0].id, d.twists!.length]).toEqual([0, w1, 1])
     d = setPair(d, w3)
-    expect([d.cables!.length, d.wires.some(w => w.cable)]).toEqual([0, false])
+    expect([d.twists, d.wires.some(w => w.twist)]).toEqual([undefined, false])
   })
   it('an offset lane never runs backwards on the inside of a tight bend', () => {
     const hairpin: [Pos, Pos, Pos, Pos] = [[0, 0], [-60, 0], [-60, 30], [0, 30]]

@@ -107,6 +107,7 @@ whose signal is not its pin's label, `signal`), so `strict=True` refuses it; the
 | A connector used in a connection, also `T.NAME` and auto-numbered `T.` | A connector of that style. A template used several times gives several connectors with one style |
 | A connector that is defined but in no connection | Not imported (WireViz does not draw it either); warning `unused-definition` |
 | A cable | A run (segment) named after it, with the cable's length in mm (from m, cm, mm, in or ft). A length of 0 or none is unknown. Plus a `cables` entry with what it is bought as: its type, shield, maker, part and `cores` (its `wirecount`, though a wire is connected at neither end); a bundle has no entry, and each of its wires has its own `manufacturer` and `mpn` as its `maker` and `part` |
+| A cable whose `type` or `category` says coax | A cable of that type, as any other: WireViz has no field for the kind of a cable, and a name is no proof. Choose **Coax** for it in the editor |
 | A cable that fans out to several connectors at one end | A branch node where it splits, and runs of 0 mm from there to each connector, so every wire keeps the cable's length as in WireViz. Warning `fan-out`: give those runs their real lengths |
 | A wire of a cable | A wire `W1-3` (cable W1, core 3) from pin to pin, with `cable`, `core`, `via` (the cable's runs), its colour (`GNYE` becomes `GN/YE`), and the cable's gauge |
 | Gauge in AWG | `awg` |
@@ -195,6 +196,8 @@ size is written with it and reads back with it.
 | A connector | A connector of its id: its model as `type`, the style's maker and part as `manufacturer` and `mpn`, its pin count, or its style's pin names as `pins` (with numbers for the cavities past them); wires end on the pins by name |
 | The style's `signals`, and each wire's `signal` | `pinlabels`: a pin's label is its model's signal, else the signal of the wires at it; read back, a wire whose two pins agree gets the signal again |
 | A cable in `cables` | A cable of its id: `type`, `manufacturer`, `mpn`, `shield`, `cores` as its `wirecount` (or its highest core, if more); its wires' gauge (`24 AWG`, `0.5 mm2`), colours (`GN/YE` becomes `GNYE`, `#ff8000` stays), labels and the length of their run in metres |
+| A coax (`kind: coax`) | A cable with its `type` and a `shield`. That it is a coax, and its impedance, are not written (`not-written`): the one `category` WireViz knows is `bundle` |
+| Wires twisted together (`twist`), and the pitch and the pair of a twist | Not written (`not-written`): WireViz has no word for a twist, in a cable or in a bundle |
 | A wire's `core` | The wire number in the cable; `core: s` is the shield, `s` in the connection |
 | An end of a shield, terminated (`shield_ends: [{to: A.3}]`) | A connection set of the connector's pin and the cable's `s`, with no other side: `[{A: [3]}, {W1: [s]}]`. An insulated end, and a terminal named on an end, are not written (`not-written`): WireViz has no way to say them |
 | A wire with a loose end | A connection set with one side: `[{J1: [1]}, {W1: [1]}]`. How the end is finished, its strip length and what it goes to are not written (`not-written`), nor is a loose end no wire is on, or a shield brought to one |
@@ -567,7 +570,7 @@ r["document"], r["issues"], r["summary"]      # a design, or None; what to know 
 | Wire | A wire with its designator, its colour and its gauge. Between each two places there is one run, for all the wires between them |
 | Cable | A cable with its type (comment), part number and manufacturer. One drawn at several places is one cable |
 | Splice | A splice at a branch point |
-| Shield, twist | Around all the wires of a cable, the cable's own. A shield around all the wires of a run of loose wires is the run's covering. Other wires twisted together keep `twist`, which nothing shows. Any other shield is listed and not kept |
+| Shield, twist | Around all the wires of a cable, the cable's own. A shield around all the wires of a run of loose wires is the run's covering. Other wires twisted together, loose or of one cable, are a twist (`T1`, format 5): a cable may so hold several pairs. A twist around wires that are not all in one cable, or that are in another twist, is listed and not kept, and so is any other shield |
 | No-connect | At the end of a wire, an open end (`loose_ends`) with no finish given. On a pin, listed: the pin is one with no wire |
 | Connections the project asks for | Listed where no wire makes them |
 | Title, revision, author, date, text | The design's name, `meta`, and its notes |
@@ -583,6 +586,8 @@ r["document"], r["issues"], r["summary"]      # a design, or None; what to know 
 - **Nothing is left out silently.** Records of an unknown kind are counted with their number and their text,
   and so are unknown fields of a wire, splice, no-connect, cable, shield or twist (`unknown-record`, `unknown-field`).
   Parameters that are not kept are named.
+- **No cable is taken for a coax.** Nothing known of these files, and nothing in Altium's documentation of the wiring diagram,
+  says which kind a cable is; a comment such as `RG316` is only its type. Choose **Coax** for it in the editor.
 - Any component is read as a connector: a fuse or a lamp placed on a diagram is one too. A name with a dot or a space is
   changed (`renamed`), and two things with one designator are kept apart (`duplicate-ref`). A drawing of more than one
   sheet is several files, each a design of its own.

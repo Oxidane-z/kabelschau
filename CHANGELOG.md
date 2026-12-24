@@ -8,7 +8,7 @@ What changed for someone who uses the editor or the Python package. The number a
 
 - Designs saved by 0.2.0, and harnesses it kept in the browser, open as before and give the same cut list and bill of
   materials. 0.3.0 does not write a newer format unless a design uses something new: boards need format 3, shield ends,
-  pin names or mates format 4, and cables bought finished format 5.
+  pin names or mates format 4, and cables bought finished, coaxial cables and twisted wires format 5.
 - **Do not open a file of format 3, 4 or 5 in 0.2.0.** It does not refuse it: its editor opens the file without the
   sections it does not know and saves it without them, its command line only warns, and its cut list has the wires of a
   cable you buy finished. The editor published last before this version reads formats 3 and 4 and refuses 5.
@@ -23,6 +23,10 @@ What changed for someone who uses the editor or the Python package. The number a
   insulation, that the housing does not list, or that differs from what another wire in the pin names, and a choice
   between two that both fit, each wait for you to correct or confirm them. A design with one of these gives no cut list
   until then. [#16]
+- **Two wires named as a differential pair have to be twisted together, or somebody has to say why not.** `CAN_H` and
+  `CAN_L`, `USB_D+` and `USB_D-` or `RS485_A` and `RS485_B` between the same two places are such a pair. A wire on a
+  connector for coaxial cable that is not in a coax waits for you too. A design with one of these gives no cut list until
+  it is changed or confirmed. [#23]
 - **Cut lists and wire ends exported before may list wires inside cables that are bought finished.** Export them again.
   [#11]
 - The tables saved as CSV have more columns, some of them in front or in between: read them by their headings. The bill
@@ -95,6 +99,25 @@ What changed for someone who uses the editor or the Python package. The number a
   Harwin takes, from the makers' own sheets. Give a wire's outer diameter and the terminal that fits is chosen; where it
   is not given, Problems says once for each terminal that this was not checked. Models already in a design
   stay as they are until you press Take the catalogue's figures, under Manage in Parts. [#16]
+- **Coaxial cables.** A wire drawn to an RF connector is a coax from the start, in a cable of its own, and any single wire
+  can be made one. Choose one of 28 types, such as RG178, RG316 or 1.13 mm, and its impedance, diameter and least bend
+  radius come from a maker's data sheet. The catalogue's Würth RF connectors have their impedance too. It is asked for no gauge and no colour, and the bill of materials lists it by type and
+  impedance. [#23]
+- **Coax is checked**: a centre conductor joined to its shield is an error. A connector that is not made for the cable,
+  impedances that differ, a joint in the middle and a shield that goes nowhere wait for you to correct or confirm them.
+  The tests of a harness check the shield from shell to shell, and against the centre conductor. [#23]
+- **Twisted wires.** Twist wires together in the inspector or the canvas menu, several pairs in one cable too, and say how
+  long one turn is. With that and the insulation diameters the wires are cut longer by what the turns take up. [#23]
+- **Pairs are checked**: twisted wires that take different ways, a pair whose wires are cut to different lengths, and a
+  pair that is not twisted together wait for you to correct or confirm them. [#23]
+- **A differential pair of loose wires is two twisted wires now**, and no cable in the bill of materials any more. Two
+  cores of one cable can be a pair within it. Cables marked as a pair before stay as they are. [#23]
+- **Wiring boards knows both**: between two RF connectors each wire is a coax, and two pins that a board declares as a
+  differential pair are twisted together unless you switch that off. [#23]
+- An Altium harness wiring diagram keeps its twists, several in one cable too, and an old cable list its coax and what it
+  says is twisted. MOVE-IIIa says that its nine RF cables are coaxial. [#23]
+- On the canvas, twisted wires wind round each other, and a coax is a centre conductor in its sheath. Hover over one to
+  read what it is. Where there is no room for the turns, a small mark says that the wires are twisted. [#23]
 - **Soldered wire ends**: File > Soldered wire ends makes connectors with one pin loose ends that are soldered, so they are
   no longer counted as housings to buy. It asks before a confirmation lapses. [#15]
 - **Large designs answer at once.** In MOVE-IIIa (99 connectors, 241 wires) an edit in the inspector took 0.4 s, and the
@@ -128,6 +151,10 @@ What changed for someone who uses the editor or the Python package. The number a
   into one SVG, one below the other. [#15]
 - **What is missing for a quote** is listed on the last sheet: lengths, gauges, part numbers, quantities, tolerance and
   workmanship. [#15]
+- **Coax and twisted wires** are named on the drawing, the formboard and in the tables, with type and impedance, and with
+  the length of a turn or that it is not given. The notes list what is twisted by hand. A package has `Twists.csv` where
+  there are twisted wires, `Cables.csv` has the columns `kind` and `impedance_ohm`, and the cut list ends with `twist`.
+  [#23]
 - Find numbers with balloons, numbered notes, a row of cavities under each pin table, and the length tolerance and
   workmanship you state.
 - Wire sizes in mm² as well as AWG, never converted from one to the other. [#3], [#4]
@@ -218,3 +245,4 @@ What changed for someone who uses the editor or the Python package. The number a
 [#19]: https://github.com/Oxidane-z/kabelschau/pull/19
 [#20]: https://github.com/Oxidane-z/kabelschau/pull/20
 [#21]: https://github.com/Oxidane-z/kabelschau/pull/21
+[#23]: https://github.com/Oxidane-z/kabelschau/pull/23

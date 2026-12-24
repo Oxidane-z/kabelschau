@@ -298,11 +298,15 @@ class _Drawing:
         number = {ref: str(b.get("find", "")) for b in self.bom if b.get("kind") in ("wire", "cable") for ref in b.get("refs") or []}
         twists = [t for t in self.twists if any(w in mine for w in t["wires"])]
         group = {w: t["twist"] for t in twists for w in t["wires"]}
-        self._table("CUT LIST", [("WIRE", start), ("FIND", end), ("SIGNAL", start), ("COLOUR", start), ("SIZE", end), ("CABLE", start)] + [("TWIST", start)] * bool(group)
+        cuts = [r for r in d.cut_list() if r["wire"] in mine and r["wire"] not in self._inside()]
+        typed = any(r["type"] for r in cuts)
+        self._table("CUT LIST", [("WIRE", start), ("FIND", end), ("SIGNAL", start), ("COLOUR", start)] + [("TYPE", start)] * typed + [("SIZE", end), ("CABLE", start)]
+                    + [("TWIST", start)] * bool(group)
                     + [("FROM", start), ("TO", start), ("ROUTED mm", end), ("CUT mm", end), ("ROUTE", start)],
-                    [[r["wire"], number.get(r["wire"], ""), r["signal"], ("color", r["color"]), _size(r) or self.coax.get(r["wire"], ("", ""))[1], r["cable"]]
+                    [[r["wire"], number.get(r["wire"], ""), r["signal"], ("color", r["color"])] + [r["type"]] * typed
+                     + [_size(r) or self.coax.get(r["wire"], ("", ""))[1], r["cable"]]
                      + [group.get(r["wire"], "")] * bool(group) + [r["from"], r["to"], fmt(r["length_mm"]), fmt(r["cut_mm"]), r["route"]]
-                     for r in d.cut_list() if r["wire"] in mine and r["wire"] not in self._inside()])
+                     for r in cuts])
         rated = lambda c: ", %g Ω" % c["impedance_ohm"] if c["impedance_ohm"] is not None else ", impedance not given"      # noqa: E731
         self._table("CABLES", [("CABLE", start), ("FIND", end), ("TYPE", start), ("SHIELD", start), ("TWISTED", start), ("CORES", start), ("CUT mm", end)],
                     [[c["cable"], number.get(c["cable"], ""), _coax(c) + rated(c) if c["kind"] == "coax" else c["type"], "yes" if c["shield"] else "", "yes" if c["twisted"] else "", ", ".join(c["wires"]), fmt(c["cut_mm"])]
@@ -336,8 +340,9 @@ class _Drawing:
             self.flow.turn()
         reels, sleeves = d.cut_summary(), d.coverings()
         order = lambda rows: [("MAKER", start), ("PART NO.", start)] if any(r["part"] for r in rows) else []      # noqa: E731
-        self._table("WIRE TO CUT", [("SIZE", end), ("COLOUR", start)] + order(reels) + [("WIRES", end), ("TOTAL mm", end), ("NOTE", start)],
-                    [[_size(t) or "?", ("color", t["color"])] + [t[h.split()[0].lower()] for h, _a in order(reels)]
+        typed = any(t["type"] for t in reels)
+        self._table("WIRE TO CUT", [("TYPE", start)] * typed + [("SIZE", end), ("COLOUR", start)] + order(reels) + [("WIRES", end), ("TOTAL mm", end), ("NOTE", start)],
+                    [[t["type"]] * typed + [_size(t) or "?", ("color", t["color"])] + [t[h.split()[0].lower()] for h, _a in order(reels)]
                      + [str(t["wires"]), fmt(t["total_mm"]), "+ %d of unknown length" % t["unknown"] if t["unknown"] else ""] for t in reels], keep=("PART NO.",))
         self._table("COVERINGS", [("COVERING", start)] + order(sleeves) + [("ON RUNS", start), ("TOTAL mm", end), ("NOTE", start)],
                     [[c["covering"]] + [c[h.split()[0].lower()] for h, _a in order(sleeves)]

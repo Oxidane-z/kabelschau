@@ -393,8 +393,8 @@ def test_the_cut_list_names_the_twist_of_each_wire(tmp_path, capsys):
     assert [r["twist"] for r in Design(doc).cut_list()] == ["T1", "T1", "", ""]
     (tmp_path / "h.yaml").write_text(dump(doc), encoding="utf-8")
     assert main(["cutlist", str(tmp_path / "h.yaml")]) == 0
-    rows = list(csv.reader(io.StringIO(capsys.readouterr().out)))
-    assert rows[0][-1] == "twist" and [r[-1] for r in rows[1:5]] == ["T1", "T1", "", ""]
+    rows = list(csv.DictReader(io.StringIO(capsys.readouterr().out)))
+    assert [r["twist"] for r in rows[:4]] == ["T1", "T1", "", ""]
 
 
 def test_a_comparison_says_that_wires_were_twisted_or_their_pitch_changed():

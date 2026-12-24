@@ -62,7 +62,7 @@
     "wires": [{"id": "text", "from": "text", "to": "text", "signal": "text", "color": "text", "awg": "number",
                "mm2": "number", "cable": "text", "core": "any", "via": ["text"], "extra_mm": "number",
                "from_terminal": "text", "to_terminal": "text", "label": "text", "stripe": "text", "twist": "text",
-               "network": "text", "ohm_per_m": "number", "g_per_m": "number", "od_mm": "number", "min_bend_mm": "number",
+               "network": "text", "type": "text", "ohm_per_m": "number", "g_per_m": "number", "od_mm": "number", "min_bend_mm": "number",
                "maker": "text", "part": "text"}],
     "labels": [{"id": "text", "text": "text", "where": "text", "at_mm": "number", "kind": "text", "part": "text",
                 "maker": "text"}],

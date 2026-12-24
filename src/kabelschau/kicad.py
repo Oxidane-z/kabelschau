@@ -16,10 +16,10 @@ other programs:
     apply_update(doc, ...)    the design with the differences chosen taken, as a new document
 
 Only what a harness needs is read from a board: each footprint's reference, footprint, value,
-part number and maker, whether it is fitted (DNP), and each pad's number, net, pin function and
-pin type. Copper, tracks and drawings are passed over. Pads with the same number are one pin; mechanical pads (no number,
-NPTH, or an unconnected MP, MH or SH pad) are listed apart. A pin is on a named net, on a net
-KiCad named itself (``Net-(...)``, function unknown), marked not connected, or on no net at all.
+part number and maker, whether it is fitted (DNP), and each pad's number, net, pin function and pin type. Copper, tracks
+and drawings are passed over. Pads with the same number are one pin; mechanical pads (no number, NPTH, an unconnected MP,
+MH or SH pad, or one of a connector's shell: boards.set_apart) are listed apart. A pin is on a named net, on a net KiCad
+named itself (``Net-(...)``, function unknown), marked not connected, or on no net at all.
 Nothing is inferred from a net's name: a match by name is a suggestion for the user to confirm.
 """
 from __future__ import annotations
@@ -30,7 +30,7 @@ import json
 import re
 
 from . import altium, sexpr
-from .boards import _field, _MAKER_FIELDS, _natural, _PART_FIELDS, _pins, _REF_CONNECTOR, _summary, cavities, dnp_state, dnp_words, electrical_count, pin_state      # noqa: F401  electrical_count asked for here too
+from .boards import _field, _MAKER_FIELDS, _natural, _PART_FIELDS, _pins, _REF_CONNECTOR, _summary, cavities, dnp_state, dnp_words, electrical_count, pin_state, put_back, set_apart      # noqa: F401  electrical_count asked for here too
 from .checks import board_pin
 from .design import Design
 from .erc import ATTRIBUTES
@@ -68,7 +68,7 @@ def read_board(text: str, name: str = "board") -> dict:
 
     ``name`` is the file's name: the board is named after it without its extension, and the source
     keeps it whole. ``board`` is ``{name, title, source: {file, format, version, tool}, parts}``; each part is
-    ``{ref, value, footprint, part, maker, uuid, connector, why, pins, mechanical, dnp, dnp_by}`` and each
+    ``{ref, value, footprint, part, maker, uuid, connector, why, pins, mechanical, shell?, dnp, dnp_by}`` and each
     pin ``{pin, state, net?, function?, type?, alone?, conflict?}``, ``state`` being ``net``,
     ``unnamed``, ``nc``, ``none`` or ``conflict``. ``dnp`` is true where the file marks the part not
     fitted, false where it is fitted, and None where the file cannot say (a format older than those
@@ -94,6 +94,7 @@ def read_board(text: str, name: str = "board") -> dict:
                 "issues": [_issue("schematic" if root == "kicad_sch" else "not-kicad", message, level="error")]}
     board["name"] = re.sub(r"\.(?:kicad_pcb|net)\Z", "", name, flags=re.I) or name
     _mark_connectors(board["parts"])
+    board["parts"] = [set_apart(p) for p in board["parts"]]
     return {"format": fmt, "board": board, "issues": issues, "summary": _summary(board)}
 
 
@@ -170,7 +171,7 @@ def _pcb(tree: list, name: str):
             "ref": ref, "value": props.get("Value", ""), "footprint": fp[1] if len(fp) > 1 and isinstance(fp[1], str) else "",
             "part": _field(props, _PART_FIELDS), "maker": _field(props, _MAKER_FIELDS),
             "uuid": sexpr.value(fp, "path") or sexpr.value(fp, "uuid") or sexpr.value(fp, "tstamp"),
-            "pins": _pins(pads, counts, ref, issues), "mechanical": mechanical,
+            "pins": _pins(pads, counts, ref, issues), "mechanical": mechanical, "pads": {k: len(v) for k, v in pads.items()},
             **_dnp("dnp" in attrs, version >= min(TESTED), "kicad-pcb"),
             **_sheet(sexpr.value(fp, "sheetname") or props.get("Sheetname"))})
     title = sexpr.value(sexpr.child(tree, "title_block") or [], "title")
@@ -254,11 +255,9 @@ def _mark_connectors(parts: list) -> None:
             why.append("reference %s" % p["ref"])
         if lib.lower().startswith("connector") or lib.lower().startswith("conn_"):
             why.append("footprint library %s" % lib)
-        name = p["footprint"].split(":")[-1]
-        if _NOT_CONNECTOR.match(lib) or _NOT_CONNECTOR.match(name) or not p["pins"]:
+        if any(_NOT_CONNECTOR.match(x) for x in (lib, p["footprint"].split(":")[-1])) or not p["pins"]:
             why = []
-        p["connector"] = bool(why)
-        p["why"] = why
+        p.update(connector=bool(why), why=why)
 
 
 # ---- the board and the netlist of one design ----------------------------------------------------
@@ -332,6 +331,7 @@ def _merge(pcb: dict, net: dict, issues: list) -> dict:
             issues.append(_issue("only-on-board", "%s is on the board but not in the netlist." % p["ref"], p["ref"], refs=[p["ref"]]))
             parts.append(p)
             continue
+        p, q = put_back(p), put_back(q)                     # whether a pad is one of the shell is asked of both together
         merged = dict(p, part=p["part"] or q["part"], maker=p["maker"] or q["maker"])
         if not p.get("sheet") and q.get("sheet"):
             merged["sheet"] = q["sheet"]
@@ -360,7 +360,7 @@ def _merge(pcb: dict, net: dict, issues: list) -> dict:
         for y in theirs.values():
             pins.append(dict(y))
         merged["pins"] = sorted(pins, key=lambda x: _natural(x["pin"]))
-        parts.append(merged)
+        parts.append(set_apart(merged))
     for q in net["parts"]:
         if id(q) not in seen:
             issues.append(_issue("only-in-netlist", "%s is in the netlist but not on the board." % q["ref"], q["ref"], refs=[q["ref"]]))
@@ -871,7 +871,7 @@ def _fits(itf: dict, p: dict) -> bool:
     """The board part could be the recorded connector: its footprint and its pins, where recorded."""
     pins = {str(q.get("pin")) for q in itf.get("pins") or [] if isinstance(q, dict)}
     return ((not itf.get("footprint") or p.get("footprint") == itf["footprint"])
-            and (not pins or {q["pin"] for q in p["pins"]} == pins))
+            and (not pins or {q["pin"] for q in put_back(p, itf)["pins"]} == pins))
 
 
 def _candidates(itf: dict, parts: list, by_uuid=(), tag="KiCad uuid") -> list:
@@ -886,7 +886,7 @@ def _candidates(itf: dict, parts: list, by_uuid=(), tag="KiCad uuid") -> list:
             same.append("reference")
         if itf.get("footprint") and p.get("footprint") == itf.get("footprint"):
             same.append("footprint")
-        if pins and {q["pin"] for q in p["pins"]} == pins:
+        if pins and {q["pin"] for q in put_back(p, itf)["pins"]} == pins:
             same.append("pins")
         if same[:1] == [tag] or "reference" in same or ("footprint" in same and "pins" in same):
             out.append({"ref": p["ref"], "same": same, "path": p.get("uuid") or "", **({"sheet": p["sheet"]} if p.get("sheet") else {})})
@@ -1204,7 +1204,7 @@ def _changes(did, itf, part, row, binding, on, tests, design, library, board) ->
         c["wires"] = wires
         return [c]
 
-    new = _snapshot(part, iid, board)
+    new = _snapshot(put_back(part, itf), iid, board)            # a pad of the shell that is recorded as a pin stays one
     out = []
     all_wires = everything() if conn else ([], [])
     if new["ref"] != itf.get("ref"):
@@ -1434,7 +1434,7 @@ def _apply(doc: dict, cmp: dict, boards: list, decisions: dict, design=None) -> 
         itf = next(i for i in dev["interfaces"] if str(i.get("id")) == ch["interface"])
         row = next(r for r in cmp["interfaces"] if r["interface"] == ch["interface"])
         part = next((p for p in board_of[ch["device"]]["parts"] if p["ref"] == row["ref"]), None)
-        new = _snapshot(part, ch["interface"], board_of[ch["device"]]) if part is not None else None
+        new = _snapshot(put_back(part, itf), ch["interface"], board_of[ch["device"]]) if part is not None else None
         binding = bindings.get(ch["interface"])
         if ch["kind"] == "gone":
             forgotten.append(ch["interface"])

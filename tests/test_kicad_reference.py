@@ -83,7 +83,7 @@ def test_pins_share_the_nets_kicad_lists(path):
     ours: dict = {}
     left_out, on_none = set(), set()
     for part in got["board"]["parts"]:
-        for pin in part["pins"]:
+        for pin in part["pins"] + part.get("shell", []):          # KiCad lists the pads of a shell among them
             key = (part["ref"][:6], pin["pin"][:4])                 # as long as IPC-D-356 keeps them
             if pin["state"] in ("net", "unnamed"):
                 ours.setdefault(pin["net"], set()).add(key)
@@ -124,7 +124,7 @@ def test_each_pin_is_on_the_net_kicad_names(path):
     assert set(parts) == refs
     checked = 0
     for (ref, num), (net, ptype) in nodes.items():
-        pin = next((q for q in parts[ref]["pins"] if q["pin"] == num), None)
+        pin = next((q for q in parts[ref]["pins"] + parts[ref].get("shell", []) if q["pin"] == num), None)
         assert pin is not None, (ref, num)
         if pin["state"] == "conflict":
             continue

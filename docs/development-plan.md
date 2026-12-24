@@ -60,9 +60,9 @@ panels are shown to the user before the rest is done.
   cells at once, copy and paste of several rows from and to one, a new wire in the last row. A paste is checked whole first; what cannot be read
   is named and nothing of it is taken. One paste is one undo. Lengths that are worked out stay read only. All of it by commands (`wires.set`, `wire.add`
   and one for a table).
-- **Wire types:** [a page of design](wire-types.md). A type and its size are picked once for one wire or many, and bring gauge and insulation diameter,
-  which decide the terminal. The owner does not order with this tool, so no part number is asked for. Cables of several cores are kept in the same way
-  and laid in one step. **The new field of a wire, `type`, waits for the owner's yes.**
+- **Wire types:** [a page of design](wire-types.md), agreed by the owner on 2026-12-24 with one condition: every further value to fill in by hand makes the tool harder to use.
+  So one field, `Wire`, takes the place of gauge and insulation diameter, reads `1061 28`, and brings the diameter that decides the terminal. No part number is
+  asked for. What is used is remembered by itself.
 
 ### More connectors
 

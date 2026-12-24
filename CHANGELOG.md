@@ -64,6 +64,9 @@ What changed for someone who uses the editor or the Python package. The number a
   More.
 - **D-Sub connectors:** 9, 15, 25 and 37 ways, plug and socket, with crimp contacts or solder cups (NorComp). Each is seen on
   its mating face. A board connector gets the other gender offered. A solder cup lacks no terminal: its wire ends say soldered.
+- **A connector's shell on a KiCad board is no pin**, also where it is soldered to a ground: the pads `0` or `SH` of a D-Sub,
+  and `MP`, `SH` or `S1` of others. The housing is found, no wire is proposed for the shell, and the harness can be made. A
+  saved design that has it as a pin keeps it.
 - **A tab on a signal such as `PERST` stays a pin** on an Altium board. It was taken for one on the protective earth, `PE`.
 - **Parts begins with the models used last.** Wire-to-board comes first in the catalogue, and RF coaxial is one line at its
   end until it is opened or something in it is searched for.

@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import re
 
-from .names import join as _join, net_role
+from .names import base, join as _join, net_role
 from .problems import issue as _issue
 
 _REF_CONNECTOR = re.compile(r"(?:J|P|X|CN|CON|XS|XP|XJ|JK)\d", re.I)
@@ -78,6 +78,11 @@ def pin_state(p) -> str:
 # ---- the pads of its shell -------------------------------------------------------------------------------
 
 _CHASSIS = re.compile(r"(?:CHASSIS|CHGND|SHIELD|SHLD|SHELL|EARTH|PE(?![A-Z]))", re.I)
+# what KiCad's footprints call the pads of a shell and of mounting tabs, what its symbols call such a pin, and a D-Sub
+_SHELL = re.compile(r"(?:(?:MP|MH|SH|SHELL|SHIELD|S)[-_]?\d*|0)\Z", re.I)
+_CALLED = re.compile(r"(?:SHIELD|SHLD|SHELL|CHASSIS|PAD|MOUNT(?:ING)?[-_ ]?(?:PIN|PAD|TAB)?)[-_]?\d*", re.I)
+_DSUB = re.compile(r"(?<![A-Z])D-?SUB(?![A-Z])", re.I)
+_SWITCH = re.compile(r"S[-_]?\d*\Z", re.I)
 
 
 def idle(nets) -> bool:
@@ -93,6 +98,54 @@ def contact_numbers(pads, shell):
     if numbers != list(range(1, len(numbers) + 1)) or not all(shell.match(p) for p in pads if not re.fullmatch(r"[1-9]\d{0,3}", p)):
         return None
     return numbers
+
+
+def set_apart(part: dict) -> dict:
+    """A part of a KiCad board with the pads of its shell and its mounting tabs taken from its pins to its ``mechanical``.
+    ``shell`` keeps what was read of them, as pins are, with the number of ``pads``. Such a pad is on a connector whose
+    contacts are numbered 1 to n without a gap, has the name of one, and is on no net, a ground or the chassis, or
+    its symbol calls it one or its footprint is a D-Sub. ``0`` is one by the symbol or the D-Sub alone. ``S1`` and ``S2``
+    are a switch if one of them is on a signal. Anything less certain stays a pin."""
+    part = dict(part)
+    counts, pins, dsub = part.pop("pads", {}), part["pins"], bool(_DSUB.search(part["footprint"]))
+    if not (part["connector"] or dsub) or not contact_numbers([p["pin"] for p in pins], _SHELL):
+        return part
+
+    def free(p):
+        return p["state"] in ("none", "nc") or p["state"] != "unnamed" and idle(
+            base(n) for n in ([c["net"] for c in p["conflict"]] if p["state"] == "conflict" else [p["net"]]))
+
+    def called(p):                                          # KiCad 10 writes the pad's name behind the pin's: Shield_SH
+        return _CALLED.fullmatch(re.sub("_%s\\Z" % re.escape(p["pin"]), "", p.get("function") or ""))
+    named = [p for p in pins if _SHELL.match(p["pin"])]
+    switch = not all(free(p) for p in named if _SWITCH.match(p["pin"]))
+    shell = [p for p in named if dsub or called(p)
+             or p["pin"] != "0" and free(p) and not (switch and _SWITCH.match(p["pin"]))]
+    if shell:
+        # a pad on no net is in `mechanical` already: a netlist that has the pin adds no pad
+        part["shell"] = [dict(p, pads=counts.get(p["pin"], 0 if p["pin"] in part["mechanical"] else 1)) for p in shell]
+        part["pins"] = [p for p in pins if p not in shell]
+        part["mechanical"] = part["mechanical"] + [p["pin"] for p in part["shell"] for _ in range(p["pads"])]
+    return part
+
+
+def put_back(part: dict, itf: dict = None) -> dict:
+    """The part with pads of its shell among its pins again: those that a design has recorded as pins of the connector
+    (``itf``), so that nothing it was made for is gone; without ``itf`` all, as ``set_apart`` was given them."""
+    was = None if itf is None else {str(p.get("pin")) for p in itf.get("pins") or [] if isinstance(p, dict)}
+    back = [p for p in part.get("shell") or [] if was is None or p["pin"] in was]
+    if not back:
+        return part
+    held = list(part["mechanical"])
+    for name in [p["pin"] for p in back for _ in range(p["pads"])]:
+        if name in held:
+            held.remove(name)
+    pins = part["pins"] + [{k: v for k, v in p.items() if k != "pads"} for p in back]
+    out = dict(part, pins=sorted(pins, key=lambda p: _natural(p["pin"])), mechanical=held,
+               shell=[p for p in part["shell"] if p not in back])
+    if not out["shell"]:
+        del out["shell"]
+    return out if itf is not None else dict(out, pads={p["pin"]: p["pads"] for p in back if p["pads"]})
 
 
 # ---- what mates it ---------------------------------------------------------------------------------------

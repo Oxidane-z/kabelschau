@@ -190,6 +190,23 @@ describe('what cannot be written or read', () => {
     }
   })
 
+  // an earlier editor is put up again, and meets what the newer one kept: read as its own, the harness would be saved with
+  // a lower format number, and cut and bought without what is new in it
+  it('kept by a newer editor in a format this one does not know, it is left as it is, and said', () => {
+    const later = JSON.stringify({ ...JSON.parse(draftOf(design('Y'))), kabelschau: 6, future: [{ id: 'F1' }] })
+    const box = holding(design('X'), design('Y'))
+    box.all.set(entry('b'), later)
+    const a = tab(box).settle()
+    a.do(cut(150)).settle(true)
+    expect([a.names(), a.k.trouble().damaged]).toEqual([['X'], [{ key: entry('b'), text: later, newer: '6' }]])
+    expect(box.all.get(entry('b'))).toBe(later)
+    // open here, and kept by a newer editor in another tab: neither takes the other's place
+    box.all.set(entry('a'), later)
+    a.settle()
+    expect([a.names(), a.length('X'), box.all.get(entry('a')), a.k.trouble().damaged.map(d => d.newer)]).toEqual([['X'], 150, later, ['6', '6']])
+    expect(() => fromDraft(later)).toThrow("'kabelschau: 6' is not a version this Kabelschau reads")
+  })
+
   it('damaged while the harness is open: both are kept', () => {
     const box = holding(design('X')), a = tab(box).settle()
     box.all.set(entry('a'), 'not a draft')

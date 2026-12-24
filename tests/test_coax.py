@@ -188,6 +188,20 @@ def test_impedances_that_differ_are_compared_only_where_both_are_given():
     assert codes(doc) == []
 
 
+def test_a_connector_made_for_a_type_has_settled_the_impedance_of_that_type():
+    """RG55 has 53.5 ohm by its data sheet, and connectors of 50 ohm are made for it."""
+    doc = coax(type="RG55B/U", impedance_ohm=53.5)
+    for s in doc["styles"]:
+        s["cables"] = "RG142/RG55/RG223/RG400"
+    assert codes(doc) == []
+    doc["cables"][0]["impedance_ohm"] = 75                                  # the controls: another figure than the type has,
+    assert len(found(doc, "coax-impedance")) == 2
+    doc["cables"][0]["impedance_ohm"] = 53.5
+    for s in doc["styles"]:
+        del s["cables"]                                                     # and a connector that is not said to be made for it
+    assert len(found(doc, "coax-impedance")) == 2
+
+
 def test_a_coax_that_goes_on_in_another_impedance():
     assert found(joined(), "coax-impedance") == []
     doc = joined(impedance_ohm=75)

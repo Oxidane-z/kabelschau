@@ -229,7 +229,7 @@ the line (format 5):
 
 ```yaml
 cables:
-  - { id: K1, kind: coax, type: RG316, impedance_ohm: 50, od_mm: 2.49, min_bend_mm: 12.7 }
+  - { id: K1, kind: coax, type: RG316, impedance_ohm: 50, od_mm: 2.5, min_bend_mm: 15 }
 wires:
   - { id: W1, from: J1.1, to: J2.1, signal: RF_IN, cable: K1 }
 ```
@@ -250,7 +250,7 @@ The checks hold a coax against the connectors it is on:
 |---|---|---|
 | `coax-shorted` | its centre conductor and its shield are on one net | error, cannot be confirmed |
 | `coax-connector` | a connector on it is not made for its type | for review |
-| `coax-impedance` | its impedance and that of a connector or of the coax it goes on in differ | for review |
+| `coax-impedance` | its impedance and that of a connector or of the coax it goes on in differ. Not where a connector is made for its type and the figure is that of the type: RG55 has 53.5 Ω | for review |
 | `coax-joint` | its centre conductor is joined in a splice | for review |
 | `coax-shield` | at one end its shield goes nowhere | for review |
 | `not-coax` | a wire that is not in a coax is on a connector for one | for review |

@@ -219,15 +219,16 @@ def _connectors(line: dict) -> list:
 
 
 def _impedances(all_: list) -> list:
-    """The impedance of a coax against that of each connector on it, and of each coax it goes on in through a splice."""
+    """The impedance of a coax against that of each connector on it, and of each coax it goes on in through a splice. A
+    connector that is made for its type has settled that of the type: RG55 has 53.5 ohm, and goes on connectors of 50."""
     out, given = [], [(line, _ohm(line["spec"])) for line in all_]
     tail = "Part of the signal comes back from there. Use one impedance all along, or confirm why it is right."
     for n, (line, ohm) in enumerate(given):
         if ohm is None:
             continue
         for end in {e["connector"]: e for e in line["ends"] if e["style"]}.values():
-            theirs = _ohm(end["style"])
-            if theirs not in (None, ohm):
+            theirs, name = _ohm(end["style"]), _type(line["spec"])
+            if theirs not in (None, ohm) and not (_fits(end["style"], name) and ohm == (known(name) or {}).get("impedance_ohm")):
                 out.append(finding(COAX_IMPEDANCE, line["id"], "Coax %s has %s Ω, and %s (%s) on it has %s Ω. %s" % (
                     line["id"], ohm, end["connector"], _housing(end["style"]), theirs, tail), [line["wire"]["id"]],
                     [line["id"], end["connector"], line["wire"]["id"]], [_said(line), _fitted(end)],

@@ -16,7 +16,9 @@ import type { CanvasProps, Drag } from './canvas/types'
 import { useDrawing } from './canvas/useDrawing'
 import { usePointer } from './canvas/usePointer'
 import { useWalk } from './canvas/useWalk'
+import { Twists } from './canvas/Twists'
 import { Bridges, Wires } from './canvas/Wires'
+import { WAVES } from './canvas/wound'
 import { wouldBe } from './session/run'
 
 export type { Target, Tool, View } from './canvas/types'
@@ -27,7 +29,7 @@ export function Canvas(props: CanvasProps) {
   const [drag, setDrag] = useState<Drag | null>(null), ask = drag && 'ask' in drag ? drag.ask : undefined
   /** what is drawn: the design, or as a drag would leave it */
   const doc = useMemo(() => wouldBe(props.doc, ask), [props.doc, ask])
-  const { bodies, folds, curves, blocked, rooms, lengths, ways, wirePaths, bridges, labelMarks, mateLines, wiresAt, shieldsAt, matedAt } = useDrawing(doc, report, loading)
+  const { bodies, wide, folds, curves, blocked, rooms, lengths, ways, wirePaths, twistMarks, bridges, labelMarks, mateLines, wiresAt, shieldsAt, matedAt } = useDrawing(doc, report, loading, view.k >= WAVES)
   const { over, preview, on } = usePointer({ ...props, svg, bodies, curves, wirePaths, drag, setDrag })
   const { at, walking, label, hint, says, on: keys } = useWalk({ ...props, doc, svg })
   // wires selected together are lit in place of a way that is
@@ -46,6 +48,7 @@ export function Canvas(props: CanvasProps) {
     return (over && (drag.type === 'segment' ? center(doc, over) : endPoint(doc, over))) || drag.at
   }
   const onto = `translate(${view.tx},${view.ty}) scale(${view.k})`
+  const labelled = Math.min(unscaled ? 4 : 1.45, Math.max(0.7, 1 / view.k))
   const grid = 32 * view.k * 2 ** Math.max(0, Math.ceil(Math.log2(0.5 / view.k)))
   return (<>
     <svg ref={svg} className={`canvas${walking ? ' walking' : ''} tool-${panKey ? 'hand' : tool}${drag?.type === 'pan' ? ' panning' : ''}${drag?.type === 'segment' ? ' running' : ''}`} {...on} {...keys}
@@ -76,19 +79,20 @@ export function Canvas(props: CanvasProps) {
       <rect width="100%" height="100%" fill="url(#grid)" />
       {/* what is heard of it is the one thing the keyboard is at (Ring.tsx): the letters of all of it, one after another, say nothing */}
       <g transform={onto} aria-hidden="true">
-        <Sleeves {...{ segments, curves, folds, loads, sel, hot }} />
+        <Sleeves {...{ segments, curves, folds, wide, sel, hot }} />
         <Bodies {...{ doc, rooms, zoom, sel, multi, over }} />
         <Wires paths={wirePaths} cables={doc.cables} picked={wires} {...{ sel, hot, dim }} />
         <Bridges bridges={bridges} cables={doc.cables} picked={wires} {...{ sel, hot, dim }} />
+        <Twists marks={twistMarks} size={Math.min(2.2, Math.max(0.8, 0.8 / view.k))} label={labelled} {...{ hot, dim }} />
         <Labels marks={labelMarks} {...{ sel, hot }} held={ask && drag?.type === 'label' ? drag.id : undefined} />
         <FoldGrips folds={folds} sel={sel} size={Math.min(25, Math.max(11, 10 / view.k))} />
       </g>
       {/* under the lengths and the pins, which can be read in it */}
       {at && <g transform={onto}>
-        <Ring {...{ doc, at, label, curves, lengths, wirePaths, ways }} carries={loads?.[at.thing.id]?.length ?? 0} zoom={at.thing.kind === 'wire' ? view.k : undefined} />
+        <Ring {...{ doc, at, label, curves, lengths, wirePaths, ways }} carries={wide.get(at.thing.id) ?? 0} zoom={at.thing.kind === 'wire' ? view.k : undefined} />
       </g>}
       <g transform={onto} aria-hidden="true">
-        <RunLabels {...{ segments, curves, lengths, blocked, unscaled, loads, sel }} scale={Math.min(unscaled ? 4 : 1.45, Math.max(0.7, 1 / view.k))} />
+        <RunLabels {...{ segments, curves, lengths, blocked, unscaled, loads, sel }} scale={labelled} />
         <Nodes {...{ nodes, sel, multi, over }} />
         <Mates lines={mateLines} {...{ hot, dim }} />
         <Pins radius={ways.radius} {...{ doc, wiresAt, shieldsAt, matedAt, sel, hot, over }} />

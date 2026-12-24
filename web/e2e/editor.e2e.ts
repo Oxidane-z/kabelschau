@@ -24,7 +24,7 @@ test('a wire and a run of the demo are shown without scrolling, and an explanati
   await demo(page)
   const inspector = page.locator('.inspector'), scrolls = () => inspector.evaluate(e => e.scrollHeight - e.clientHeight)
   await openTable(page, 'Cut list')
-  await page.locator('.bottom-body tbody tr').first().click()
+  await page.locator('.bottom-body tbody tr').first().getByRole('rowheader').click()
   await expect(inspector.getByRole('heading', { level: 3 })).toHaveText(/^Wire /)
   expect(await scrolls()).toBeLessThanOrEqual(0)
   await expect(inspector.getByLabel('Via')).toBeHidden()                               // in a group that is closed

@@ -27,6 +27,8 @@ const seen = (target: NonNullable<RevealTarget>, doc: Doc) => {
 }
 const SEEN = { inView: true, readable: true }
 const row = (text: string) => p.root.querySelectorAll('.bottom-body tr, .bottom-body li').find(r => r.textContent.includes(text) && r.listeners !== undefined)!
+/** The first cell of the row of a wire: that one goes to it, as the others are typed in. */
+const handle = (text: string) => row(text).querySelector('td')
 const press = (within: string, name: string) => { if (!p.root.querySelectorAll(`${within} button.on`).some(b => b.textContent.startsWith(name))) p.click(p.button(name, p.root.querySelector(within))) }
 /** Opens a table: its tab, and in it the view of that name. */
 const tab = (name: string) => { press('.bottom nav', name === 'Problems' ? name : 'Wires'); if (name !== 'Problems') press('.dock-views', name) }
@@ -40,13 +42,13 @@ describe('from a row of the tables', () => {
 
   it('opens the inspector on it, if it is closed', () => {
     inspector(false)
-    tab('Cut list'); p.click(row('CAN_L'))
+    tab('Cut list'); p.click(handle('CAN_L'))
     expect([has('.right'), p.root.querySelector('.inspector').textContent.includes('W2')]).toEqual([true, true])
     expect(seen({ kind: 'wire', id: 'W2' }, far)).toEqual(SEEN)
   })
   it('comes closer, if it is too small to read', () => {
     expect(seen(W1, far)).toEqual({ inView: true, readable: false })         // the control: everything in view, a few pixels each
-    tab('Cut list'); p.click(row('CAN_H'))
+    tab('Cut list'); p.click(handle('CAN_H'))
     expect(seen(W1, far)).toEqual(SEEN)
   })
   it('brings it in, if it is out of view, and keeps the zoom', () => {
@@ -72,7 +74,7 @@ describe('from a row of the tables', () => {
     expect(view()).toEqual(there)
   })
   it('stays there when the stage changes its size, until the person moves away', () => {
-    tab('Cut list'); p.click(row('CAN_H'))
+    tab('Cut list'); p.click(handle('CAN_H'))
     inspector(false); expect(seen(W1, far)).toEqual(SEEN)
     p.resize([1100, 700]); expect(seen(W1, far)).toEqual(SEEN)
     p.resize(size); inspector(true); expect(seen(W1, far)).toEqual(SEEN)
@@ -92,7 +94,7 @@ describe('from a row of the tables', () => {
     p.resize([900, 700])
     p.click(p.button('Parts'))
     expect([has('.parts'), has('.right')]).toEqual([true, false])
-    tab('Cut list'); p.click(row('CAN_H'))
+    tab('Cut list'); p.click(handle('CAN_H'))
     expect([has('.parts'), has('.right'), seen(W1, far)]).toEqual([false, true, SEEN])
     p.resize(size)
     expect([has('.parts'), has('.right')]).toEqual([true, true])            // there is room for both again
@@ -100,7 +102,7 @@ describe('from a row of the tables', () => {
   })
   it('in True length shows it there, and also in the view it comes back to', () => {
     p.click(p.button('True length'))
-    tab('Cut list'); p.click(row('CAN_H'))
+    tab('Cut list'); p.click(handle('CAN_H'))
     expect([has('.scale-note'), view().k >= READABLE]).toEqual([true, true])
     p.key('Escape')
     expect([has('.scale-note'), seen(W1, far)]).toEqual([false, SEEN])
@@ -114,7 +116,7 @@ describe('from the System view', () => {
   it('a row goes to the harness, with the inspector, which is closed in there', () => {
     inspector(false)
     expect(pressed()).toEqual(['false', 'true'])
-    tab('Cut list'); p.click(row('CAN_H'))
+    tab('Cut list'); p.click(handle('CAN_H'))
     expect([pressed(), has('.system-view'), has('.right'), seen(W1, far)]).toEqual([['true', 'false'], false, true, SEEN])
   })
   it('"Show in harness" shows the whole way, also once the inspector has taken its place again', () => {

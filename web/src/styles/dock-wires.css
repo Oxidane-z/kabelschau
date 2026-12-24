@@ -1,0 +1,24 @@
+/* the table of wires (dock/CutList.tsx): it scrolls in itself, so that what was refused stays in sight below it */
+.bottom-body:has(> .wire-table) { display: flex; overflow: hidden; }
+.wire-table { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.wire-scroll { flex: 1; min-height: 0; overflow: auto; scroll-padding: 34px 0 6px; }
+.wire-table td { cursor: cell; user-select: none; }
+.wire-table td[role="rowheader"] { cursor: pointer; }
+.wire-table td[aria-readonly] { color: var(--muted); }
+.wire-table td[role="rowheader"], .wire-table td.warn { color: inherit; }
+.wire-table td.warn { color: var(--hot); }
+.wire-table td.marked { background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent-mid); }
+.wire-table td:focus { outline: 2px solid var(--accent); outline-offset: -2px; }        /* also after a click: the keys go there */
+/* what the checks say is missing: a small mark, and nothing in any other empty cell */
+.wire-table td.lacks::after { content: ''; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--hot); }
+.wire-table tfoot td { color: var(--muted); border-bottom: 0; }
+/* the field lies over its cell, whose text stays below it, so that no column changes its width */
+.wire-table td:has(> .cell-field) { position: relative; }
+.wire-table td > .under { visibility: hidden; }
+.wire-table th { z-index: 2; }
+.cell-field { position: absolute; z-index: 1; inset: 0 auto 0 0; width: 100%; min-width: 110px; margin: 0; padding: 0 12px; border: 2px solid var(--accent); border-radius: 0; background: var(--card); color: var(--ink); outline: none; }
+.cell-field[aria-invalid] { border-color: var(--danger); }
+.wire-refused { flex: none; display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; align-items: start; max-height: 45%; overflow: auto; padding: 6px 14px; border-top: 1px solid var(--line); background: var(--card); font-size: 12px; }
+.wire-refused p { margin: 0; color: var(--danger); font-weight: 600; }
+.wire-refused ul { grid-column: 1; margin: 0; padding: 0; list-style: none; }
+.wire-refused .small { grid-area: 1 / 2; font-size: 11px; padding: 1px 8px; }

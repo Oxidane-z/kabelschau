@@ -10,11 +10,12 @@ const decimal = (n: string) => Number(n.replace(',', '.'))
 
 /** The whole numbers that are common cross-sections (IEC 60228) and AWG sizes too. */
 const EITHER = [1, 4, 6, 10, 16, 25, 35, 50]
-/** A gauge: `AWG 24`, `24 AWG`, `24`, `0.5 mm²`, `0,5 mm2`; null for none. */
-export function readGauge(text: string): Read<{ awg: number } | { mm2: number } | null> {
+export type Unit = 'awg' | 'mm2'
+/** A gauge: `AWG 24`, `24 AWG`, `24`, `0.5 mm²`, `0,5 mm2`; null for none. `is` is the unit where something else says it, as the heading of a column. */
+export function readGauge(text: string, is?: Unit): Read<{ awg: number } | { mm2: number } | null> {
   const said = text.trim(), plain = said.normalize('NFKC').toLowerCase().replace(/mm\^2|qmm/g, 'mm2')
   if (!said) return { ok: true, value: null }
-  const m = /^(awg|mm2)?\s*(\d+(?:[.,]\d+)?)\s*(awg|mm2)?$/.exec(plain), n = m ? decimal(m[2]) : NaN, unit = m?.[1] ?? m?.[3]
+  const m = /^(awg|mm2)?\s*(\d+(?:[.,]\d+)?)\s*(awg|mm2)?$/.exec(plain), n = m ? decimal(m[2]) : NaN, unit = m?.[1] ?? m?.[3] ?? is
   if (!m || (m[1] && m[3])) return no(`${said} is no gauge: write AWG 24 or 0.5 mm².`)
   if (unit === 'mm2') return n > 0 && n <= 500 ? { ok: true, value: { mm2: n } } : no(`${said} is no gauge: a cross-section is more than 0 and up to 500 mm².`)
   if (!unit && !Number.isInteger(n)) return no(`${said} has no unit: write AWG or mm² with it.`)

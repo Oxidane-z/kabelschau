@@ -17,6 +17,10 @@ describe('a gauge', () => {
     expect([1, 4, 6, 10, 16, 25, 35, 50].filter(n => readGauge(String(n)).ok)).toEqual([])
     expect([0, 8, 12, 14, 18, 20, 22, 24, 26, 28, 30, 32].filter(n => !readGauge(String(n)).ok)).toEqual([])
   })
+  it('has the unit that its column says, if it says none itself', () => {
+    expect([readGauge('0.5', 'mm2'), readGauge('16', 'awg'), readGauge('AWG 24', 'mm2')]).toEqual([{ mm2: 0.5 }, { awg: 16 }, { awg: 24 }].map(value => ({ ok: true, value })))
+    expect(readGauge('0.5', 'awg').ok).toBe(false)
+  })
   it.each(['thick', 'AWG', 'AWG 24.5', 'AWG 51', '24 AWG mm²', '-24', '0 mm²', '501 mm²', '1.234,5 mm²', '60'])('%s is none', text => {
     expect(readGauge(text)).toMatchObject({ ok: false, message: expect.stringContaining(text) })
   })

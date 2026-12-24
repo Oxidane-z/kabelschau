@@ -10,7 +10,7 @@ export type Args<K extends keyof Commands> = Parameters<Commands[K]['run']>[1]
 export type Answer<K extends keyof Commands> = Commands[K] extends Edit<any, any> ? ReturnType<Commands[K]['run']> : Promise<Awaited<ReturnType<Commands[K]['run']>>>
 /** How the one who calls takes the answer. */
 export interface How {
-  /** says a refusal and the notes itself, as a dialog does within itself */ quiet?: true
+  /** says a refusal and the notes itself, as a dialog does within itself; `refusal`: only that */ quiet?: true | 'refusal'
   /** asked once an answer that took its time is there: false if what it was for is gone, as a dialog that was closed.
    *  Nothing is put in then, and nothing said */ still?: () => boolean
 }
@@ -41,7 +41,7 @@ export function runner(store: Store, page: { say: (what: string) => void; select
       if (!r.ok) { if (!quiet) page.say(r.message) }
       else {
         if (r.select !== undefined) page.select(r.select)
-        if (r.notes?.length && !quiet) page.say(r.notes.join(' '))
+        if (r.notes?.length && quiet !== true) page.say(r.notes.join(' '))
       }
       return r
     }

@@ -120,7 +120,7 @@ test('a wire let go over open canvas ends loose there; its finish, save, reload 
 test('a wire is detached from a pin where it is, and a pin dragged onto its loose end joins it again', async ({ page }) => {
   await open(page)
   await openTable(page, 'Cut list')
-  await page.locator('.bottom tbody tr', { hasText: 'W1' }).click()
+  await page.locator('.bottom tbody tr', { hasText: 'W1' }).getByRole('rowheader').click()
   await openGroup(page, 'Ends and terminals')
   await inspector(page).getByRole('button', { name: 'Detach from J2.1' }).click()
   await expect(inspector(page).getByRole('heading', { name: 'Loose end LE1' })).toBeVisible()

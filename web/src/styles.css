@@ -27,6 +27,7 @@
 @import './styles/dialogs-releases.css';  /* review and release */
 @import './styles/dialogs-replace.css';   /* another model for a connector */
 @import './styles/dock-calculations.css'; /* Calculations and Build */
+@import './styles/dock-wires.css';        /* the table of wires, typed in cell by cell */
 @import './styles/canvas-twists.css';      /* coaxial cables, and wires twisted together */
 @import './styles/canvas-keyboard.css';   /* the canvas while it has the keyboard */
 @import './styles/welcome.css';           /* the first page */

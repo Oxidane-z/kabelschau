@@ -7,7 +7,7 @@ something is the way it is. What each version brought is in [CHANGELOG.md](../CH
 ## 1. Release 0.3.0
 
 **It is released only after waves 0 to 3** of [the next section](#2-the-architecture-and-the-interface-in-waves) are
-merged.
+merged, which they are, **and after coaxial cables and twisted wires** (decided 2026-12-24).
 
 ### What the work for it left open
 
@@ -30,9 +30,15 @@ changelog. Open from them:
 2. **The user prints one formboard sheet** at 100 % and measures the 100 mm scale and both diagonals. No sheet has been
    checked on paper. Afterwards the README line that says so goes.
 3. **The user opens `BOM.xlsx`** of a manufacturing package in Excel itself. Only openpyxl has read it.
-4. The first publication after CI is watched once: the Pages run starts when CI on `main` has finished, and its summary
+   Leading zeros, umlauts and Chinese, units, numbers of terminals and total lengths are compared with the report.
+4. **A design and a browser draft of 0.2.0 are opened, saved and opened again** in the build to be released. Connectors,
+   pins, wire ids, cut lengths and quantities are compared, and every difference is explained by the changelog. One file
+   of each format from 2 to 5 is opened again too, and one of a higher format is refused with the open design unchanged.
+5. **The way back is written down:** which build was the last good one, and how to publish it again. A browser that holds
+   the older editor offline is updated once and keeps its drafts.
+6. The first publication after CI is watched once: the Pages run starts when CI on `main` has finished, and its summary
    names the commit it publishes. It could not be tried before it was on `main`.
-5. The version is in `src/kabelschau/__init__.py` and `web/package.json` (and its lock file); a test compares them and the
+7. The version is in `src/kabelschau/__init__.py` and `web/package.json` (and its lock file); a test compares them and the
    changelog. In the changelog, "not released yet" becomes the date.
 
 **The user's to approve, one by one:** the tag `v0.3.0`, the GitHub release, and PyPI. Nothing in the repository tags,
@@ -83,27 +89,85 @@ operations into the Python API: they exist in TypeScript, and would have been wr
 - **A person signs.** Confirming a finding, recording a review and releasing a revision are listed with the commands, and
   refused with `needs-person` for every caller but the interface. A program only prepares them.
 
-An MCP server on top of the commands comes later. Whether, how it is given out, and whether it works on files or on the
-open page is the user's decision.
+An MCP server on top of the commands is part of [0.4](#04-from-a-list-of-connections-to-all-harnesses). How it is given
+out, and whether it works on files or on the open page, is the user's decision.
 
-## 3. After that
+## 3. After 0.3.0
 
-In this order unless something asks for another:
+Decided 2026-12-24, after an outside review of 0.3.0 at 8579150. The aim is one: **from drawing one harness at a time to
+describing a whole system and getting all its harnesses.** Today a person picks the two connectors of every cable, which
+is slow and easy to get wrong with a dozen boards and more than fifty connectors. The order holds unless something asks
+for another. Whatever can make a harness wrong, a pin or a terminal, goes before all of it.
 
-1. **A board connector added between two others**: Add to this harness gives it a run to a connector or a branch point
-   that is there, not to a new branch point on a run.
-2. **Electrical rules, the rest**: roles read from a board's schematic instead of declared, the name rules followed
-   through boards, and how a current divides between wires side by side.
-3. **Jumpers** between pins of one connector (WireViz `loops`), and bussed pins.
-4. **The drawing and the formboard, the rest**: a covering over part of a segment, balloons for terminals and labels, and
-   labels on wire ends on the formboard. True views of a connector's face need the shape, rows and keying of the housing
-   in the catalogue first.
-5. **The canvas, the rest**: a detour may pass through another connector's fanned-out wires, a fold close behind its own
-   connector has no room and is marked, a striped wire is drawn in its first colour only, and true length does not solve
-   loops and parallel runs of lengths that do not fit.
-6. **One of each**: the colour table is kept three times (editor, drawing, cable renderer).
-7. **Housings to check against the maker's drawing**: pin 1 of Grove and the latch side of ARC6. What was not verified of
-   the terminals (strip lengths, mostly) is in [terminals.md](../tools/connectors/research/terminals.md).
+### 0.3.x: what is made can be trusted
+
+1. **What an export still lacks is said before it.** The Pico-Lock demo has no problems and may be made, yet 11 of the 18
+   rows of its bill of materials lack a part number. The export dialog shows apart from each other: whether the design may
+   be made, nets that could not be judged, rows that cannot be ordered yet, and the state of the review. Each leads to
+   its place. A missing part number does not change `release.formal`. *Done when* filling in one row takes one off the
+   count, and the dialog and the report agree.
+2. **The Altium readers against Altium itself**, as [above](#what-the-work-for-it-left-open): three boards, one of several
+   sheets or channels, and one wiring diagram. *Done when* no difference is left unexplained. Needs exports from the user.
+3. **Another connector in place of one, with its pins mapped first.** A preview shows old pin to new pin, pins that are
+   lost, pins wanted twice, and what happens to boards and terminals. *Done when* four pins to three deletes nothing in
+   silence, wire ids and labels stay, giving up changes nothing, and one undo takes it back. Making harnesses again (0.4)
+   needs the same.
+4. **One real harness made from the package alone**, by someone who did not design it: cut, crimped, laid on the printed
+   formboard and tested. The first cable of a real project serves, no sample is made for it. *Done when* everything that
+   had to be said aloud is in the package. Needs the user.
+5. **Gaps in the tests, not new work:** taking a newer catalogue's terminals into an old design and undoing it, a browser
+   whose storage is full, and an engine that does not start while there are unsaved changes.
+
+### 0.4: from a list of connections to all harnesses
+
+1. **How it can be made again without losing what a person changed.** First, on paper, for the user to approve before any
+   of the rest is built: what comes from the list, what from the boards and what from a person, how a wire is known again
+   when one of them changes, and what is shown when they disagree. The place for a board's outline and its connectors is
+   settled in the same step, so that the format changes once.
+2. **A list of connections as input**, one cable a line: its id, the board and connector at each end, the kind of wire
+   (loose, twisted, coaxial, bought finished), gauge, length and a note. Pasted from a spreadsheet or read from CSV. An
+   empty cell stays unknown and is named. Checked as a whole first, and a line in doubt says why. The user is writing the
+   first real one; the columns are settled with it.
+3. **All harnesses from the list and the boards at once**, by the rules for wires there are. What is certain is confirmed
+   together, what is not waits in a list of its own with the reason: names that do not match, numbers of pins that
+   differ, no terminal that fits.
+4. **Made again** when the list or a board changes: only differences, taken one by one, as Update from boards does.
+5. **The view of a connector's face**, for the side the wires enter and the side that mates, with pin 1, latch and keying.
+   One double-row housing with a latch first, checked against the maker's drawing and a real part. Without the data there
+   is a table of pins, never a guessed mirror image.
+6. **A board as it is made up, in the System view:** its outline and holes, connectors at their place, side and turn, pin 1,
+   and which are wired. No tracks, no other parts, no 3D, nothing to edit, and no lengths worked out from it. A board
+   without the data stays a box. First of it comes a small picture of where one connector is on its board.
+7. **An AI can do all of this through the commands**, drafting the list included, and signs nothing. For it the MCP server
+   comes earlier than last. How it is given out is still the user's decision.
+
+Prepared now, for later: **every row of the test table gets an id that does not depend on its place**, so that results can
+be kept against it one day.
+
+### Later, when a real design needs it
+
+- **A board connector added between two others**: Add to this harness gives it a run to a connector or a branch point
+  that is there, not to a new branch point on a run. Splitting a run keeps lengths, coverings and labels where they are.
+- **Electrical rules, the rest**: roles read from a board's schematic instead of declared, the name rules followed
+  through boards, a return shared by several loads, the resistance of contacts, and how a current divides between wires
+  side by side.
+- **Jumpers** between pins of one connector (WireViz `loops`), and bussed pins.
+- **The drawing and the formboard, the rest**: a covering over part of a segment, balloons for terminals and labels, and
+  labels on wire ends on the formboard.
+- **The canvas, the rest**: a detour may pass through another connector's fanned-out wires, a fold close behind its own
+  connector has no room and is marked, a striped wire is drawn in its first colour only, and true length does not solve
+  loops and parallel runs of lengths that do not fit.
+- **One of each**: the colour table is kept three times (editor, drawing, cable renderer).
+- **Housings to check against the maker's drawing**: pin 1 of Grove and the latch side of ARC6. What was not verified of
+  the terminals (strip lengths, mostly) is in [terminals.md](../tools/connectors/research/terminals.md).
+- **More connector series**, only those a real design uses.
+- **Records of each piece made**: serial numbers, measured results, rework, what to test again after a change, and results
+  from a test device. The review put them at the centre of 0.4. For one or two pieces of each cable the printed test table
+  with a signature does, so they wait.
+
+**Not taken from the review:** `check --strict`, as there are no new commands or options for the command line, and
+`issues.list` says whether a design may be made; and recordings, screenshots and a second person for every task. Tests and
+the text of the pull request do, and only a harness really made needs photos and measurements.
 
 **The user's to decide:**
 

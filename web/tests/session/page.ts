@@ -104,6 +104,9 @@ export async function openEditor(docs: Doc[], { flags = {}, answers = {}, size }
       fire(input, 'change')
     }),
     stored: () => { act(() => { fire(window, 'pagehide') }); const d = JSON.parse(storage.getItem(`kabelschau.harness.${JSON.parse(storage.getItem('kabelschau.project.v1')!).current}`)!); return d.doc ?? d },
-    checked: () => until(() => /^Check(ed| errors)$/.test(root.querySelector('.engine').textContent), 'the check'),
+    checked: async () => {
+      await new Promise(ok => setTimeout(ok))                    // right after a change the page still says what the check before it found
+      await until(() => /^Check(ed| errors)$/.test(root.querySelector('.engine').textContent), 'the check')
+    },
   }
 }

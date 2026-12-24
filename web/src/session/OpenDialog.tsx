@@ -7,6 +7,7 @@ import { ImportPinTable } from '../ImportPinTable'
 import { ImportReport, WirevizCopy } from '../ImportReport'
 import { Library } from '../Library'
 import { MakePackage, PackageCheck } from '../PackageDialog'
+import { ReadinessLines } from '../Readiness'
 import { draftWords } from '../release'
 import { ReplaceConnector } from '../ReplaceConnector'
 import { Review } from '../Review'
@@ -79,7 +80,8 @@ function opened({ state: { dialog, open, close: shut }, busy, say, run, store, e
     case 'plan-boards': return <BoardHarness {...asks} boards={dialog.boards} library={library.housings} created={opening.opened} />
     case 'wireviz-copy': return <WirevizCopy key={dialog.copy.text ?? 'mixed'} result={dialog.copy} name={doc.name} close={close} choose={gauges => void saving.wireviz(gauges)}
       save={() => { download(`${projectStem(doc)}.wireviz.yml`, dialog.copy.text ?? '', 'text/yaml'); close() }} />
-    case 'package': return <MakePackage name={doc.name} draft={draftWords(engine.report)} make={saving.package} close={close} />
+    case 'package': return <MakePackage name={doc.name} draft={draftWords(engine.report)} make={saving.package} close={close} lacks={making =>
+      <ReadinessLines doc={doc} report={engine.stale ? null : engine.report} standing={releasing.stands} run={run} busy={making} leave={() => { found(); close() }} />} />
     case 'package-check': return <PackageCheck checked={dialog.checked} close={close} open={() => {
       const { doc, name } = dialog.checked
       close()

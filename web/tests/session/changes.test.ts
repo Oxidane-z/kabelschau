@@ -108,6 +108,7 @@ describe('boards', () => {
 
 describe('the routes that are found to be wrong', () => {
   it('are mended in one step, for those that are ticked', async () => {
+    await p.checked()                                                             // the menu has it when the check is done
     p.menu('File', 'Review 1 cable route')
     const at = dialogIn(p, 'Review cable routes')!, go = at.querySelectorAll('button').at(-1)!
     p.click(go)

@@ -101,6 +101,7 @@ puts the file where it belongs. What is in a file is data. Nothing in it is run 
 | [`design.fix-routes`](#designfix-routes) | Send wires along their run | engine |
 | [`design.remove-unread`](#designremove-unread) | Remove what was kept and not used | edit |
 | [`design.get`](#designget) | The design | read |
+| [`design.readiness`](#designreadiness) | What an export still lacks | engine |
 | [`file.read`](#fileread) | Read a file | file |
 | [`file.write-yaml`](#filewrite-yaml) | Save as YAML | read |
 | [`file.write-all`](#filewrite-all) | Save all harnesses (ZIP) | read |
@@ -587,6 +588,14 @@ Answers the open design as data, in the form of its file: name, meta (part numbe
 - `sections` (list of text): only these sections, as ["wires", "connectors"]; all if not given. One that is not in the design is named in "notes"
 - `pictures` (true or false): true for the pictures of the connector models too, as data URLs. They are large
 
+### design.readiness
+
+What an export still lacks: kind `engine`.
+
+Has the open design checked and says what is still lacking before it is exported, bought or released, in four answers beside each other. In value.readiness, "may_be_made" is whether it may be made, and "in_the_way" how many problems keep it from that: issues.list has them. "nets" has the names of the nets the electrical rules could not decide on ("undecided"), and "checked" is false where they were not applied at all, as there is no board and nothing is declared of a pin: pin.declare says what a pin is. "to_order" says how many rows the bill of materials has, and lists in "lacking" those that cannot be ordered yet. Each has in "lacks" what it lacks (a part number, a length, a quantity), with "needs": the fields where that is given, as {kind, id, field}. Give a part number with part.give to all the ids of a row at once: there a segment is a covering, a finished_cable is finished and a style is a model. A field finished_cable of a connector is given with finished.add, the field style with connector.set, and length_mm with segment.set or finished.set. "review" is the review the design has. Only the first holds an export back, which is a draft until then; without a part number a design may be made all the same. "state" is how far it is, draft, checked, reviewed or released, and "needs" what the next step takes: that it is released is known from the releases kept beside the design, and is not in the report.
+
+It takes no arguments.
+
 ## File
 
 ### file.read
@@ -986,10 +995,10 @@ Deletes a branch node, with the runs that end there and the splices and loose en
 
 Give a part number: kind `edit`.
 
-Gives one maker and part number to several wires, cables, coverings or finished cables. Of the two, one left out stays as it is. The number of a housing is that of its model (style.set), and that of a terminal is the terminal itself.
+Gives one maker and part number to several things that are bought: wires, cables, coverings, finished cables, connector models or extra parts. Of the two, one left out stays as it is. design.readiness lists what has no number yet, with the ids to give here: a row of the bill of materials goes off that list once all that it is made of has one. The number of a housing is that of its model, for every connector that has it, and that of a terminal is the terminal itself.
 
-- `kind` (`"wire"`, `"cable"`, `"covering"`, `"finished"`, needed): what the ids are: covering is what is around a segment
-- `ids` (list of text, needed): wires (W1), cables (C1), segments for their covering (S1), or finished cables (FC1)
+- `kind` (`"wire"`, `"cable"`, `"covering"`, `"finished"`, `"model"`, `"part"`, needed): what the ids are: covering is what is around a segment, model a connector model, part an extra part of the design
+- `ids` (list of text, needed): wires (W1), cables (C1), segments for their covering (S1), finished cables (FC1), connector models by their id in the design, or extra parts by their place in the list, from 0 (parts[0])
 - `maker` (text or null): who makes it; null for none
 - `part` (text or null): its part number; null for none
 
@@ -1218,7 +1227,7 @@ The report: kind `engine`.
 
 Has the open design checked and worked out, and answers that: issues, release (whether it may be made), nets, cut_list (the length of each wire), bom (what to buy), test_table (continuity), ends (what to crimp), segments (bundle diameters), calculations (voltage drop, mass), system (the boards and what joins them; in each of its nets "erc" says what the electrical rules make of it, and what they still need) and more. It answers cut_list and bom for a draft too, of which file.write-table gives no file. It is large: ask for the sections needed. For the issues alone, issues.list says more.
 
-- `sections` (list of `"issues"`, `"release"`, `"nets"`, `"routes"`, `"segment_load"`, `"double_crimps"`, `"cut_list"`, `"prebuilt_wires"`, `"cut_cables"`, `"twists"`, `"cut_summary"`, `"segments"`, `"coverings"`, `"cables"`, `"bom"`, `"test_table"`, `"isolation"`, `"ends"`, `"plugs"`, `"labels"`, `"system"`, `"calculations"`, `"missing_for_quote"`, `"build"`): only these sections; all if not given
+- `sections` (list of `"issues"`, `"release"`, `"nets"`, `"routes"`, `"segment_load"`, `"double_crimps"`, `"cut_list"`, `"prebuilt_wires"`, `"cut_cables"`, `"twists"`, `"cut_summary"`, `"segments"`, `"coverings"`, `"cables"`, `"bom"`, `"test_table"`, `"isolation"`, `"ends"`, `"plugs"`, `"labels"`, `"system"`, `"calculations"`, `"missing_for_quote"`, `"readiness"`, `"build"`): only these sections; all if not given
 
 ## Review
 
@@ -1550,10 +1559,11 @@ Shows or hides what stands beside the canvas, the pin tables of every connector,
 
 Open a table: kind `view`.
 
-Opens one of the tables under the canvas, or makes them higher or lower. The canvas has the room above them, and keeps what it needs: value says the height it came to. view.show closes them.
+Opens one of the tables under the canvas, or makes them higher or lower. The canvas has the room above them, and keeps what it needs: value says the height it came to. With row, a person can type the part number of that row at once, for all that it is made of. view.show closes them.
 
 - `table` (`"problems"`, `"wires"`, `"parts-list"`, `"tests-and-build"`, `"calculations"`, `"cut-list"`, `"ends"`, `"labels"`, `"nets"`, `"tests"`, `"build"` or `"issues"`, `"cut"`, `"bom"`, `"calc"`, `"mfg"`): which; wires and tests-and-build open what was last looked at there
 - `height` (number, more than 0): pixels, the row of tabs included
+- `row` (whole number, 1 or more): a row of the parts-list that has no part number yet, by its number (find in bom, and in design.readiness). Refused with not-now where that is not to be given there, and says why
 
 ### view.open
 

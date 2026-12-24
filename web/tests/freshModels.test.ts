@@ -31,6 +31,11 @@ it('still brings a model up to date whose pins were moved in the library', async
   const old = { ...model, image: 'data:old', pin_at: { 1: { x: 0.01, y: 0.01 } } } as Style
   expect((await refreshBuiltins(design(old)))!.styles[0]).toMatchObject({ image: 'data:image/png;base64,AA', pin_at: model.pin_at })
 })
+it('leaves the part number given here to a model that has none in the library, also where its pins were moved', async () => {
+  const { url: _, iso: __, ...bare } = BUILTIN.find(b => b.url && !b.part && b.pin_at)!, given = { ...bare, image: 'data:own', maker: 'Acme', part: 'H-1' } as Style
+  expect(await refreshBuiltins(design(given))).toBeNull()
+  expect((await refreshBuiltins(design({ ...given, pin_at: { 1: { x: 0.01, y: 0.01 } } })))!.styles[0]).toMatchObject({ pin_at: bare.pin_at, maker: 'Acme', part: 'H-1' })
+})
 it('leaves the terminals the design lists for it, also where it is brought up to date', async () => {
   const moved = { ...model, image: 'data:old', pin_at: { 1: { x: 0.01, y: 0.01 } } }, { terminals: _t, ...bare } = moved
   const terminals = [{ part: model.terminals![0].part, awg: [28, 30], od_mm: [0.9, 1.2] }, { part: 'MINE', awg: 24 }] as Style['terminals']

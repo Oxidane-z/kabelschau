@@ -1,5 +1,7 @@
 import type { Viewer } from '../commands/types'
 import { type DialogOn, type Openable, PANELS, type Screen } from '../commands/view'
+import { numbered, rowKey } from '../bought'
+import type { Report } from '../model/report'
 import type { Doc } from '../model/types'
 import { type At, closes } from './keys'
 import { locate } from './locate'
@@ -10,7 +12,7 @@ import type { CanvasView } from './useView'
 import { groupOf } from './view'
 
 interface Uses {
-  doc: Doc; at: At; reveal: Reveal; selection: Selection; panels: Panels; canvas: CanvasView
+  doc: Doc; /** what the engine says of it, null while it is checking */ report: Report | null; at: At; reveal: Reveal; selection: Selection; panels: Panels; canvas: CanvasView
   open: Screen['view']; setOpen: (v: Screen['view']) => void
   tool: Screen['tool']; setTool: (t: Screen['tool']) => void
   look: Screen['look']; setLook: (l: Screen['look']) => void
@@ -21,7 +23,7 @@ interface Uses {
 }
 
 /** The editor on the screen, as the commands of commands/view.ts move it, and the keys and buttons through them. */
-export function viewerOf({ doc, at, reveal, selection, panels, canvas, system, ...page }: Uses): Viewer {
+export function viewerOf({ doc, report, at, reveal, selection, panels, canvas, system, ...page }: Uses): Viewer {
   const inSystem = page.open === 'system'
   const { sel, multi, wires, focus } = selection
   const now = (): Screen => ({
@@ -44,7 +46,15 @@ export function viewerOf({ doc, at, reveal, selection, panels, canvas, system, .
       system.current?.('to' in how ? 'mod+0' : how.by > 1 ? 'mod+=' : 'mod+-')      // it has steps of its own
     },
     show: (panel, on) => (panel === 'true-length' ? page.setTrueLength(on) : panels.show(panel, on)),
-    dock: panels.dock.set,
+    dock: ({ row, ...how }) => {
+      if (row === undefined) return panels.dock.set(how)
+      if (!report) return 'The design is still being checked. Ask again when that is done.'
+      const r = report.bom.find(r => r.find === row)
+      if (!r) return `The bill of materials has no row ${row}.`
+      if (r.part) return `Row ${row}, ${r.item}, has the part number ${r.part}.`
+      if (!numbered(doc, r)) return `The part number of row ${row}, ${r.item}, is not given in the list. design.readiness says where it is.`
+      panels.dock.set({ ...how, row: rowKey(r) })
+    },
     open: view => {
       if (view === 'system') { page.setTrueLength(false); selection.select(null) }
       page.setOpen(view)

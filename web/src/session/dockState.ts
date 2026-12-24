@@ -8,6 +8,7 @@ import { dockHeight } from './room'
 export interface DockState {
   open: boolean; table: DockTable
   /** as the person gave it, whatever the window has room for now */ height?: number
+  /** the row of the parts list that is being given its part number, by what it is (rowKey in bought.ts). Another one each time it is asked for */ giving?: { row: string }
   /** what was last looked at in each tab that has several */ last: Partial<Record<DockTab, DockTable>>
 }
 const KEY = 'kabelschau.dock', FIRST: DockState = { open: false, table: 'problems', last: {} }
@@ -34,7 +35,7 @@ export function dockOf(box: Pick<Storage, 'getItem' | 'setItem'>) {
   const told = new Set<() => void>(), fits = (height?: number) => dockHeight(window.innerWidth, window.innerHeight, height)
   const set = (next: Partial<DockState>) => {
     is = { ...is, ...next }
-    const { open: _, ...keep } = is
+    const { open: _, giving: __, ...keep } = is
     try { box.setItem(KEY, JSON.stringify(keep)) } catch { /* the storage is full: it is then as it was, the next time */ }
     told.forEach(f => f())
   }
@@ -43,9 +44,10 @@ export function dockOf(box: Pick<Storage, 'getItem' | 'setItem'>) {
     /** the height it has in the window there is */ height: () => fits(is.height),
     listen: (f: () => void) => { told.add(f); return () => { told.delete(f) } },
     show: (open: boolean) => { if (open !== is.open) set({ open }) },
-    set: ({ table: name, height }: { table?: DockTab | DockTable; height?: number }) => {
+    give: (row?: string) => { set({ giving: row === undefined ? undefined : { row } }) },
+    set: ({ table: name, height, row }: { table?: DockTab | DockTable; height?: number; /** of the parts list, to be given a part number (rowKey) */ row?: string }) => {
       const table = name && tableOf(name, is.last), tab = table && tabOf(table)
-      set({ ...(height !== undefined && { height: fits(height) }), ...(table && { open: true, table }), ...(tab && DOCK[tab].length > 1 && { last: { ...is.last, [tab]: table } }) })
+      set({ ...(height !== undefined && { height: fits(height) }), ...(table && { open: true, table, giving: row === undefined ? undefined : { row } }), ...(tab && DOCK[tab].length > 1 && { last: { ...is.last, [tab]: table } }) })
     },
   }
 }

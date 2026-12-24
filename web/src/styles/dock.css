@@ -32,7 +32,7 @@
 .engine.ready::before { background: var(--accent); }
 .engine.failed { color: var(--danger); }
 .engine.failed::before { background: currentColor; }
-.bottom-body { overflow: auto; flex: 1; min-height: 0; }
+.bottom-body { overflow: auto; flex: 1; min-height: 0; scroll-padding: 34px 0 6px; }        /* what is scrolled to stops below the head of its table */
 .issues { list-style: none; margin: 0; padding: 0; }
 .issues li { padding: 6px 14px; border-bottom: 1px solid var(--soft); cursor: pointer; display: flex; gap: 8px; align-items: baseline; }
 .issues li:hover, tbody tr:hover { background: var(--soft); }

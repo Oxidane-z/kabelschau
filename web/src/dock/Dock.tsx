@@ -75,7 +75,7 @@ export function Dock({ doc, report, setSel, engine, stale, run, dock, focus = nu
       case 'ends': return <>{ofFocus('Ends', 'tests', 'Their continuity tests')}<EndList doc={doc} report={r} focus={focus} setSel={setSel} pick={pick} picked={picked} /></>
       case 'labels': return <LabelList doc={doc} report={r} setSel={setSel} />
       case 'nets': return <NetList report={r} setSel={setSel} />
-      case 'parts-list': return <BomTable doc={doc} report={r} run={run} stale={stale} />
+      case 'parts-list': return <BomTable doc={doc} report={r} run={run} stale={stale} giving={state.giving} give={dock.give} />
       case 'tests': return <>{ofFocus('Continuity tests', 'ends', 'Their ends')}<TestList report={r} focus={focus} setSel={setSel} /></>
       case 'build': return <BuildTab doc={doc} build={r.build} run={run} setSel={setSel} />
       case 'calculations': return <CalculationsTab doc={doc} report={r} run={run} setSel={setSel} />

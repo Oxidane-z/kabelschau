@@ -8,7 +8,7 @@ This module is above them all and below the design, which it is handed: design.p
 """
 from __future__ import annotations
 
-from . import bought, calc, checks, coax, findings, names, problems, progress, quote, standing, terminals, twist
+from . import bought, calc, checks, coax, findings, names, problems, progress, quote, readiness, standing, terminals, twist
 from .problems import Issue, need
 
 
@@ -81,4 +81,5 @@ def report(design) -> dict:
         "build": progress.build(design.segments),
     }
     out["missing_for_quote"] = quote.missing(design, out)
+    out["readiness"] = readiness.readiness(design, out)
     return out

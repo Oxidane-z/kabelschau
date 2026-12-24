@@ -2,6 +2,7 @@
 // come finished, wire, cable and covering by the length, and the one-pin connectors that are soldered wire
 // ends. Each takes the design and plain values, and gives the design changed or says why it cannot be.
 import { type BomRow, type Doc, type FinishedCable, type Pos, type Report, center, formatOf, patchCable, patchSegment, patchWire, pinConnector, pinCount } from './doc'
+import { setStyle } from './model/edit'
 import { nextId } from './ids'
 import { placeOf } from './loose'
 
@@ -59,24 +60,40 @@ export function removeFinished(doc: Doc, id: string): Edit {
 }
 
 // ---- part numbers ----
-/** What a row of the bill of materials is given a part number on; null where that is not done from there:
- *  the number of a housing is its model's, and that of a terminal is the terminal. */
-export function numbered(doc: Doc, row: Pick<BomRow, 'kind' | 'finished' | 'refs'>): { kind: 'wire' | 'cable' | 'covering' | 'finished'; ids: string[] } | null {
-  if (row.finished) {
-    const ids = (doc.finished_cables ?? []).filter(f => f.ends.every(e => row.refs.includes(e))).map(f => f.id)
-    return ids.length ? { kind: 'finished', ids } : null
+/** What a part number can be given to. A housing has that of its model; one of the design's own extra parts has no id
+ *  and goes by its place in their list, `parts[0]`. */
+export type Numbered = 'wire' | 'cable' | 'covering' | 'finished' | 'model' | 'part'
+
+/** What a row of the bill of materials is given a part number on, all of it at once; null where that is not done from
+ *  there: a connector without a model is to have one first, a finished cable is to be described, and the number of a
+ *  terminal is the terminal. */
+export function numbered(doc: Doc, row: Pick<BomRow, 'kind' | 'finished' | 'refs'> & Partial<Pick<BomRow, 'item' | 'maker' | 'part' | 'unit'>>): { kind: Numbered; ids: string[] } | null {
+  const some = (kind: Numbered, ids: string[]) => (ids.length ? { kind, ids } : null)
+  if (row.finished) return some('finished', (doc.finished_cables ?? []).filter(f => f.ends.every(e => row.refs.includes(e))).map(f => f.id))
+  if (row.kind === 'connector') {
+    const models = row.refs.map(id => doc.connectors.find(c => c.id === id)?.style)
+    return models.every(m => m && doc.styles.some(s => s.id === m)) ? some('model', [...new Set(models as string[])]) : null
   }
+  if (row.kind === 'part') return some('part', (doc.parts ?? []).flatMap((p, i) => (
+    [p.item || p.part, p.maker ?? '', p.part ?? '', p.unit || 'pcs'].map(x => String(x).trim()).join('|') === [row.item, row.maker, row.part, row.unit].join('|') ? [`parts[${i}]`] : [])))
   return row.kind === 'wire' || row.kind === 'cable' || row.kind === 'covering' ? { kind: row.kind, ids: row.refs } : null
 }
+/** What tells a row from the others while the design is edited: its number is another one when a row before it goes. */
+export const rowKey = (r: BomRow) => [r.kind, r.item, r.maker, r.part, ...r.refs].join('|')
 
-/** One maker and part number for these wires, cables, finished cables, or coverings (by their segment).
- *  Of the two, one left out stays as it is, and a blank one is taken away. */
-export function setPart(doc: Doc, p: { kind: 'wire' | 'cable' | 'covering' | 'finished'; ids: string[]; maker?: string; part?: string }): Edit {
-  const has = { wire: doc.wires, cable: doc.cables ?? [], covering: doc.topology.segments, finished: doc.finished_cables ?? [] }[p.kind]
+/** One maker and part number for these wires, cables, finished cables, connector models, extra parts, or coverings (by
+ *  their segment). Of the two, one left out stays as it is, and a blank one is taken away. */
+export function setPart(doc: Doc, p: { kind: Numbered; ids: string[]; maker?: string; part?: string }): Edit {
+  const extra = (doc.parts ?? []).map((it, i) => ({ id: `parts[${i}]`, it }))
+  const has: { id: string }[] = { wire: doc.wires, cable: doc.cables ?? [], covering: doc.topology.segments, finished: doc.finished_cables ?? [], model: doc.styles, part: extra }[p.kind]
   const unknown = p.ids.find(id => !has.some(x => x.id === id))
   if (!p.ids.length || unknown != null) return no('not-found', unknown == null ? 'Nothing is named to give a part number to.' : `There is no ${unknown} in this design any more.`)
   const said = Object.fromEntries((['maker', 'part'] as const).filter(k => p[k] != null).map(k => [k, p[k]!.trim()]))
+  const named = p.kind === 'part' && said.part === '' && extra.find(x => p.ids.includes(x.id) && !x.it.item)
+  if (named) return no('no-name', `${named.id} is called by its part number and by nothing else, so it cannot be taken away.`)
+  if (p.kind === 'part') return { ok: true, doc: { ...doc, parts: extra.map(x => (p.ids.includes(x.id) ? Object.fromEntries(Object.entries({ ...x.it, ...said }).filter(([k, v]) => v !== '' || !(k in said))) : x.it)) } }
   const next = p.ids.reduce((d, id) => p.kind === 'wire' ? patchWire(d, id, said) : p.kind === 'cable' ? patchCable(d, id, said)
+    : p.kind === 'model' ? setStyle(d, id, Object.fromEntries(Object.entries(said).map(([k, v]) => [k, v || undefined])))
     : p.kind === 'covering' ? patchSegment(d, id, Object.fromEntries(Object.entries(said).map(([k, v]) => [`covering_${k}`, v])))
     : withFinished(d, d.finished_cables!.map(f => (f.id === id ? given({ ...f, ...said }) : f))), doc)
   return { ok: true, doc: next }

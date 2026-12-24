@@ -1,11 +1,11 @@
 import { asFile } from '../model/normalize'
-import type { Issue, Report } from '../model/report'
+import type { Issue, Readiness, Report } from '../model/report'
 import { type Found, KINDS, namedIn, search } from '../model/search'
 import { confirmable } from '../release'
 import { standing } from '../releases'
 import { bare, releasesOf } from './bridge'
 import { args } from './check'
-import type { Command, Read, Schema } from './types'
+import type { Command, None, Read, Schema } from './types'
 
 // What a program reads before it changes anything, and after: the design, the engine's report of it, and
 // where something is.
@@ -26,7 +26,7 @@ const design: Read<{ sections?: string[]; pictures?: boolean }, { design: object
 }
 
 const SECTIONS = ['issues', 'release', 'nets', 'routes', 'segment_load', 'double_crimps', 'cut_list', 'prebuilt_wires', 'cut_cables', 'twists', 'cut_summary', 'segments', 'coverings', 'cables', 'bom', 'test_table',
-  'isolation', 'ends', 'plugs', 'labels', 'system', 'calculations', 'missing_for_quote', 'build'] as const satisfies readonly (keyof Report)[]
+  'isolation', 'ends', 'plugs', 'labels', 'system', 'calculations', 'missing_for_quote', 'readiness', 'build'] as const satisfies readonly (keyof Report)[]
 const report: Command<{ sections?: (typeof SECTIONS)[number][] }, { report: object }> = {
   id: 'report.get', title: 'The report', kind: 'engine',
   args: args('Has the open design checked and worked out, and answers that: issues, release (whether it may be made), nets, cut_list (the length of each wire), bom (what to buy), test_table (continuity), ends (what to crimp), segments (bundle diameters), calculations (voltage drop, mass), system (the boards and what joins them; in each of its nets "erc" says what the electrical rules make of it, and what they still need) and more. It answers cut_list and bom for a draft too, of which file.write-table gives no file. It is large: ask for the sections needed. For the issues alone, issues.list says more.', {
@@ -44,9 +44,20 @@ const issues: Command<{ level?: Issue['level']; code?: string; where?: string },
     const r = await ctx.engine!.task<Report>('report', bare(ctx.engine!, ctx.doc)), at = standing(r.release, ctx.doc.name, await releasesOf(ctx))
     const about = (i: Issue) => !where || i.where === where || i.where.startsWith(`${where}.`) || !!i.wires?.includes(where)
     return { ok: true, value: { state: at.state, needs: at.needs, may_be_made: !!r.release?.formal, errors: r.issues.filter(i => i.level === 'error').length, warnings: r.issues.filter(i => i.level === 'warning').length,
-      nets_not_judged: (r.system?.nets ?? []).filter(n => n.erc?.state === 'not-enough-data').length,
+      nets_not_judged: r.readiness?.nets.undecided.length ?? 0,
       issues: r.issues.filter(i => (!level || i.level === level) && (!code || i.code === code) && about(i)).map(i => ({ ...i, ...(confirmable(i) && { person_can_confirm: true as const }) })),
       confirmed: r.release?.confirmed ?? [] } }
+  },
+}
+
+const readiness: Command<None, { readiness?: Readiness; state: string; needs: string[] }> = {
+  id: 'design.readiness', title: 'What an export still lacks', kind: 'engine',
+  args: args<None>('Has the open design checked and says what is still lacking before it is exported, bought or released, in four answers beside each other. In value.readiness, "may_be_made" is whether it may be made, and "in_the_way" how many problems keep it from that: issues.list has them. "nets" has the names of the nets the electrical rules could not decide on ("undecided"), and "checked" is false where they were not applied at all, as there is no board and nothing is declared of a pin: pin.declare says what a pin is. '
+    + '"to_order" says how many rows the bill of materials has, and lists in "lacking" those that cannot be ordered yet. Each has in "lacks" what it lacks (a part number, a length, a quantity), with "needs": the fields where that is given, as {kind, id, field}. Give a part number with part.give to all the ids of a row at once: there a segment is a covering, a finished_cable is finished and a style is a model. A field finished_cable of a connector is given with finished.add, the field style with connector.set, and length_mm with segment.set or finished.set. "review" is the review the design has. '
+    + 'Only the first holds an export back, which is a draft until then; without a part number a design may be made all the same. "state" is how far it is, draft, checked, reviewed or released, and "needs" what the next step takes: that it is released is known from the releases kept beside the design, and is not in the report.', {}),
+  run: async ctx => {
+    const r = await ctx.engine!.task<Report>('report', bare(ctx.engine!, ctx.doc)), at = standing(r.release, ctx.doc.name, await releasesOf(ctx))
+    return { ok: true, value: { ...(r.readiness && { readiness: r.readiness }), state: at.state, needs: at.needs } }
   },
 }
 
@@ -63,4 +74,4 @@ const find: Read<{ text: string; kinds?: (typeof KINDS)[number][]; limit?: numbe
   },
 }
 
-export const read = { 'design.get': design, 'report.get': report, 'issues.list': issues, find }
+export const read = { 'design.get': design, 'report.get': report, 'issues.list': issues, 'design.readiness': readiness, find }

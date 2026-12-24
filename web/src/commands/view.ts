@@ -62,7 +62,8 @@ const shownOn = (item: Item): item is Extract<Item, { kind: keyof typeof SHOWN_O
 const SHOWN_ON = { loose_end: 'loose end', cable: 'cable with a wire in it', twist: 'twist with a wire in it', finished_cable: 'finished cable', mate: 'mate', label: 'label' } as const
 type Item = NonNullable<Sel> | { kind: keyof typeof SHOWN_ON; id: string }
 export type Target = string | Item | null | { wires: string[]; mates?: string[]; label?: string }
-type Reveal = { target: Target; field?: string } & Omit<RevealHow, 'cursor'>
+/** What view.reveal takes. */
+export type Reveal = { target: Target; field?: string } & Omit<RevealHow, 'cursor'>
 const NO_FIELD = 'A field is of one item, with the inspector open on it: give the item as target, and leave inspect out.'
 const reveal: Command<Reveal, { selected: Sel; lit?: { wires: string[]; mates?: string[] } }> = {
   id: 'view.reveal', title: 'Go to', kind: 'view',
@@ -138,16 +139,19 @@ const open = moves<{ view: Screen['view'] }>('view.open', 'Harness or System',
   args('Goes to the harness (its connectors, runs and wires) or to the system (the boards, and what joins them).', { view: oneOf(['harness', 'system'], 'which') }, ['view']),
   (ctx, { view }) => does(ctx.view!.open(view)))
 
-const dock: Command<{ table?: string; height?: number }, Screen['dock']> = {
+const dock: Command<{ table?: string; height?: number; row?: number }, Screen['dock']> = {
   id: 'view.dock', title: 'Open a table', kind: 'view',
-  args: { ...args<{ table?: string; height?: number }>('Opens one of the tables under the canvas, or makes them higher or lower. The canvas has the room above them, and keeps what it needs: value says the height it came to. view.show closes them.', {
+  args: { ...args<{ table?: string; height?: number; row?: number }>('Opens one of the tables under the canvas, or makes them higher or lower. The canvas has the room above them, and keeps what it needs: value says the height it came to. With row, a person can type the part number of that row at once, for all that it is made of. view.show closes them.', {
     table: { description: 'which; wires and tests-and-build open what was last looked at there', anyOf: [
       oneOf(DOCK_NAMES, 'wires has cut-list, ends, labels and nets; parts-list is the bill of materials; tests-and-build has tests (of continuity) and build (how far building is)'),
       oneOf(Object.keys(DOCK_WAS), 'names from before, still taken') ] },
     height: { type: 'number', exclusiveMinimum: 0, description: 'pixels, the row of tabs included' },
+    row: { type: 'integer', minimum: 1, description: 'a row of the parts-list that has no part number yet, by its number (find in bom, and in design.readiness). Refused with not-now where that is not to be given there, and says why' },
   }), minProperties: 1 },
-  run: ({ view }, { table, height }) => {
-    view!.dock({ ...(table !== undefined && { table: dockNamed(table)! }), ...(height !== undefined && { height }) })
+  run: ({ view }, { table, height, row }) => {
+    if (row !== undefined && table !== undefined && dockNamed(table) !== 'parts-list') return refuse('bad-arguments', 'A row is one of the parts-list.', 'row')
+    const why = view!.dock({ ...(row !== undefined ? { table: 'parts-list', row } : table !== undefined && { table: dockNamed(table)! }), ...(height !== undefined && { height }) })
+    if (why) return refuse('not-now', why, 'row')
     return { ok: true, value: view!.now().dock }
   },
 }

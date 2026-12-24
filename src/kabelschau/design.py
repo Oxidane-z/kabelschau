@@ -240,7 +240,7 @@ class Design:
                 self._issue("error", "bad-part", "parts[%d]" % (i - 1),
                             "qty must be a non-negative number (found %r)" % it.get("qty"))
                 continue
-            self.parts.append(dict(it, qty=qty))
+            self.parts.append(dict(it, qty=qty, _at="parts[%d]" % (i - 1)))
             runs = {str(s.get("network") or "").strip() for s in self.segments}
             if it.get("network") not in (None, "") and str(it["network"]).strip() not in runs:
                 self._issue("warning", "bad-part", "parts[%d]" % (i - 1), "network must be that of a segment, %r is not one%s"

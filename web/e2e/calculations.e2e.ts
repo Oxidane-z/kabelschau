@@ -70,7 +70,8 @@ test('a load and the figures of its wires give resistance, drop, loss and mass; 
     await expect(result(page, 'wire mass', 'Wires and cables')).toHaveText('20 g')
   }
   await four()
-  await expect(page.getByRole('list', { name: 'Assumed for LD1' })).toContainText('Contact resistance is left out')
+  await page.getByRole('button', { name: 'About what is assumed for LD1' }).click()
+  await expect(page.locator('.calc-load .help-text')).toContainText('Contact resistance is left out')
   await expect(page.getByRole('table', { name: 'Wires of LD1' }).getByRole('row').nth(1)).toHaveText(/supply\s*W1\s*1000 mm\s*1000 mm\s*0\.02 Ω\/m\s*wire W1\s*0\.02 Ω\s*2 A/)
   await expect.poll(async () => (await stored(page))?.loads).toEqual([{ id: 'LD1', supply: ['J1.1', 'J2.1'], return: ['J2.2', 'J1.2'], amps: 2 }])
   if (shots) await page.screenshot({ path: `${shots}/calculations.png` })

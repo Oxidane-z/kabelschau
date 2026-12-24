@@ -5,6 +5,7 @@
 // pins, splices and loose ends of each are one step in. Arrow keys move what is selected, as they always did. So
 // they go from thing to thing only while nothing that can be moved is selected; with Ctrl they always do.
 import { type Doc, type Pos, type Report, type Sel, bodyOf, center, matedPins, pinConnector, pinKey, pinsOf, shieldEnds } from '../doc'
+import { causesOf } from '../causes'
 import { looseEnd, looseWords, placeOf } from '../loose'
 import { COLOR_NAMES } from '../model/colors'
 import type { View } from '../model/types'
@@ -151,13 +152,13 @@ const KINDS: Record<Thing['kind'], string> = { connector: 'Connector', node: 'Br
 /** "Wire W3", as the inspector heads it. */
 export const shortName = ({ kind, id }: Thing) => `${KINDS[kind]} ${id}`
 
-/** How many of the problems are about a thing: those that go to it, and those that name it among others. */
+/** How many problems are about a thing, counted by their cause as the dock does: those that go to it, and those that name it among others. */
 export function problemsOf(doc: Doc, report: Report | null, thing: Thing): number {
-  return (report?.issues ?? []).filter(i => i.code !== 'format-version').filter(i => {
+  return causesOf((report?.issues ?? []).filter(i => i.code !== 'format-version').filter(i => {
     if (thing.kind === 'wire' && i.wires?.includes(thing.id)) return true
     const at = [i.where, ...i.refs ?? []].map(where => where && locate(doc, where))
     return at.some(t => t && same(t, thing))
-  }).length
+  })).length
 }
 
 /** What a thing is, in a line to be heard: what it is called, what it joins, and what is not given of it. */

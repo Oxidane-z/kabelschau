@@ -2,6 +2,7 @@
 // step to undo, and stops where a person signs.
 import { beforeAll, describe, expect, it } from 'vitest'
 import type { Doc } from '../../src/doc'
+import { causesOf } from '../../src/causes'
 import type { Entrance } from '../../src/commands/page'
 import { normalize } from '../../src/model/normalize'
 import { load } from '../../src/yamlRead'
@@ -32,7 +33,7 @@ describe('a program in the page', () => {
     await p.checked()
     const { value } = await call('issues.list')
     expect(value.issues.map((i: { code: string }) => i.code)).toContain('incomplete-wire')
-    expect(p.root.querySelector('.bottom').textContent).toContain(`Problems${value.issues.length}`)
+    expect(p.root.querySelector('.bottom').textContent).toContain(`Problems${causesOf(value.issues).length}`)      // the tab counts what is to be settled
   })
   it('moves what is on the screen', async () => {
     expect(await call('view.reveal', { target: 'W2' })).toEqual({ ok: true, value: { selected: { kind: 'wire', id: 'W2' } } })

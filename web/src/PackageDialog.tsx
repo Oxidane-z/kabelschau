@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { type ReactNode, useRef, useState } from 'react'
 import type { Paper } from './formboard'
 import { type Manifest, SOURCE } from './package'
 import { Dialog } from './session/Dialog'
@@ -7,7 +7,8 @@ const count = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
 
 /** What to make a manufacturing package with: the paper of the formboard and of the drawing, and an earlier
  *  design to list the changes against. `make` resolves to what went wrong, or to '' once the package is handed over. */
-export function MakePackage({ name, draft, make, close }: { name: string; /** what stands in the way of making it for real, or '' */ draft: string
+export function MakePackage({ name, draft, lacks, make, close }: { name: string; /** what stands in the way of making it for real, or '' */ draft: string
+  /** what the design still lacks, said before it is made (Readiness.tsx) */ lacks: (making: boolean) => ReactNode
   make: (options: { paper: Paper; drawingPaper: Paper; drawingSvg: boolean }, previous: File | null) => Promise<string>; close: () => void }) {
   const [paper, setPaper] = useState<Paper>('A4'), [previous, setPrevious] = useState<File | null>(null)
   const [drawingPaper, setDrawingPaper] = useState<Paper>('A3'), [drawingSvg, setDrawingSvg] = useState(false)
@@ -23,6 +24,7 @@ export function MakePackage({ name, draft, make, close }: { name: string; /** wh
         <p>One ZIP file, made from the design as it is now: the formboard at full size, the drawing, the interfaces, the bill of materials, the cut list,
           wire ends, labels and tests, the design itself, and a list of their checksums.</p>
         {draft && <p role="alert">The design is not ready to be made ({draft}). The package will be a draft: every page and every table in it says NOT FOR MANUFACTURE.</p>}
+        {lacks(making)}
         <label className="line">Formboard paper
           <select value={paper} onChange={e => setPaper(e.target.value as Paper)}><option>A4</option><option>A3</option></select></label>
         <label className="line">Drawing paper

@@ -106,6 +106,10 @@ What changed for someone who uses the editor or the Python package. The number a
   one item to buy, nothing of it is cut or crimped, and one that is too short for its run is an error. [#15]
 - **Part numbers for wire, cables and coverings.** The bill of materials adds up the length of each, says what a row still
   lacks, and takes a number for all the wires in a row at once. [#15]
+- **Before a manufacturing package is made, its dialog says what the design still lacks**: whether it may be made, the
+  nets that could not be judged, the rows of the bill of materials that cannot be ordered yet, and the review. A click
+  goes to each, with the cursor in the field that is empty. None but the first makes the package a draft.
+- The Parts list takes the part number of a housing and of an extra part too.
 - **Terminals by insulation diameter.** The connector library says which diameters each crimp terminal of Molex, JST and
   Harwin takes, from the makers' own sheets. Give a wire's outer diameter and the terminal that fits is chosen; where it
   is not given, Problems says once for each terminal that this was not checked. Models already in a design

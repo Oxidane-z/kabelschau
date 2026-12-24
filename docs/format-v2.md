@@ -388,6 +388,7 @@ it is cut, and a wire's own `extra_mm` adds to that wire only (a service loop, s
 | **System** | One connectivity graph of the boards and the harness (`graph.py`; `report()["system"]`): each board pin a harness pin meets, with its net on the board; each harness pin and splice, with the net it is on; each wire, with its route; the nets with every pin and wire in them; each continuity test with the wires it goes through; what joins each two boards; and the network projects the segments are labelled with. The editor's System view draws it. See "The system" below. |
 | **Drawing** | `kabelschau draw`: all of the above on sheets of A3 or A4, with the layout drawn square and dimensioned. Runs are drawn in proportion where the labels leave room, but the sheets are not to scale. A segment that closes a loop is drawn dashed. See "The drawing" below. |
 | **Missing for a quote** | `report()["missing_for_quote"]` (`quote.py`), and on the drawing's last sheet: what a harness maker needs and the design does not say, `{need, code, where, message, confirmed}`. Lengths, gauges and colours come from the checks, and part numbers, order lengths and open totals from the bill of materials (`missing`); then terminals left open, insulation diameters, the terminals of housings whose model names none, open quantities, tolerance, workmanship, part number, revision, and how many to make, which no design says. It stops nothing: whether a design may be made is `release` alone. |
+| **Before an export** | `report()["readiness"]` (`readiness.py`): what an export still lacks, in four answers beside each other: whether the design may be made and how many problems are in the way; the nets the electrical rules could not decide on, and whether they were applied at all; each row of the bill of materials that cannot be ordered yet, with what it lacks (a part number, a length, a quantity) and the `needs` that say where that is given, as those of a problem do; and the review. Only the first holds something back. A row without a part number is no problem of the design. |
 
 ## Checks
 
@@ -446,11 +447,11 @@ An interface may rely on this:
 
   | `kind` | `field` |
   |---|---|
-  | `wire` | `awg`, `mm2`, `color`, `od_mm`, `from_terminal`, `to_terminal`, `from`, `to`, `via`, `cable`, `extra_mm`, `min_bend_mm` |
-  | `segment` | `length_mm`, `between` |
-  | `connector` | `style` |
-  | `style` | `mates`, `terminals`, `cables` |
-  | `cable` | `type`, `shield`, `shield_ends`, `min_bend_mm` |
+  | `wire` | `awg`, `mm2`, `color`, `od_mm`, `from_terminal`, `to_terminal`, `from`, `to`, `via`, `cable`, `extra_mm`, `min_bend_mm`, `part` |
+  | `segment` | `length_mm`, `between`, `covering_part` |
+  | `connector` | `style`, `finished_cable`; the second is no field of the file: a finished cable is to be described, with this connector as an end |
+  | `style` | `mates`, `terminals`, `cables`, `part` |
+  | `cable` | `type`, `shield`, `shield_ends`, `min_bend_mm`, `part` |
   | `twist` | `pitch_mm` |
   | `finished_cable` | `part`, `length_mm`, `ends` |
   | `interface` | `part`, `pins` |
@@ -461,7 +462,7 @@ An interface may rely on this:
   | `loose_end` | `at`, `finish` |
   | `load` | `supply`, `return` |
   | `label` | `text`, `where` |
-  | `part` | `item` |
+  | `part` | `item`, `part` |
   | `confirmation` | `rule`, `fingerprint`, `by`, `why`: for a person to sign |
   | `review` | `by`, `why`, `fingerprint`, `rules`: for a person to sign |
   | `parent` | `revision`, `source_sha256` |

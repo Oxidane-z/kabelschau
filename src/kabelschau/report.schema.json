@@ -34,6 +34,7 @@
         "calculations": {"$ref": "#/$defs/Calculations", "description": "voltage drop, mass, bundle diameters and bend radii"},
         "build": {"$ref": "#/$defs/Build", "description": "how far building is, as the status of each segment says"},
         "missing_for_quote": {"type": "array", "items": {"$ref": "#/$defs/MissingForQuote"}, "description": "what a harness maker needs for a quote and the design does not say. It stops nothing: whether the design may be made is `release` alone"},
+        "readiness": {"$ref": "#/$defs/Readiness", "description": "what an export still lacks, to be said before it is made: whether the design may be made, the nets that could not be judged, the rows of `bom` that cannot be ordered yet, and the review"},
         "connections": {"$ref": "#/$defs/Connections", "description": "what is not made of the list of connections the design keeps, only of a design that keeps one"}
       }
     },
@@ -519,6 +520,63 @@
         "where": {"type": "array", "items": {"type": "string"}, "description": "the ids of what it is about, empty for the design as a whole"},
         "message": {"type": "string", "description": "the same in a sentence for a person"},
         "confirmed": {"type": "string", "description": "who settled it otherwise and how, \"A. Tester: cut to fit\"; \"\" where nobody did"}
+      }
+    },
+    "Readiness": {
+      "description": "What an export of the design still lacks. Four answers beside each other: only `may_be_made` holds something back, and none of the others changes it. Each is judged elsewhere in the report and only brought together here.",
+      "type": "object",
+      "required": ["may_be_made", "in_the_way", "nets", "to_order", "review"],
+      "additionalProperties": false,
+      "properties": {
+        "may_be_made": {"type": "boolean", "description": "`release.formal`: until it is true, what is exported is a draft"},
+        "in_the_way": {"type": "integer", "description": "how many problems keep it from being made: those of `issues` whose `blocks` is true"},
+        "nets": {"$ref": "#/$defs/NetsJudged", "description": "what the electrical rules could judge"},
+        "to_order": {"$ref": "#/$defs/ToOrder", "description": "what of the bill of materials can be ordered"},
+        "review": {"type": "string", "enum": ["none", "holds", "void", "bad"], "description": "the review the design has: \"none\", or as `release.reviewed` says it. Whether the design is released is not in the report: a release is kept beside the design, and only the editor knows of it"}
+      }
+    },
+    "NetsJudged": {
+      "description": "How far the electrical rules could judge the nets.",
+      "type": "object",
+      "required": ["total", "checked", "undecided"],
+      "additionalProperties": false,
+      "properties": {
+        "total": {"type": "integer", "description": "how many nets the design has"},
+        "checked": {"type": "boolean", "description": "whether the electrical rules were applied. False where the design has no board and nothing is declared of any pin: then no net was judged, and `undecided` is empty"},
+        "undecided": {"type": "array", "items": {"type": "string"}, "description": "the names of the nets on which a rule could not be decided. What each still needs is in `system.nets`, in `erc.missing`"}
+      }
+    },
+    "ToOrder": {
+      "description": "Which rows of the bill of materials can be ordered.",
+      "type": "object",
+      "required": ["rows", "lacking"],
+      "additionalProperties": false,
+      "properties": {
+        "rows": {"type": "integer", "description": "how many rows the bill of materials has"},
+        "lacking": {"type": "array", "items": {"$ref": "#/$defs/LackingRow"}, "description": "those that lack something, in the order of `bom`"}
+      }
+    },
+    "LackingRow": {
+      "description": "A row of the bill of materials that cannot be ordered yet.",
+      "type": "object",
+      "required": ["find", "kind", "item", "confirmed", "lacks"],
+      "additionalProperties": false,
+      "properties": {
+        "find": {"type": "integer", "description": "its number, as in `bom`"},
+        "kind": {"type": "string", "description": "what it is, as in `bom`"},
+        "item": {"type": "string", "description": "its name, as in `bom`"},
+        "confirmed": {"type": "string", "description": "of a finished cable: who confirmed that it is ordered with less, and why, \"A. Tester: ordered with the box\"; \"\" where nobody did. It is a row that lacks something all the same"},
+        "lacks": {"type": "array", "items": {"$ref": "#/$defs/RowLack"}, "description": "what it lacks, one or two things"}
+      }
+    },
+    "RowLack": {
+      "description": "One thing a row lacks before it can be ordered, and where that is given.",
+      "type": "object",
+      "required": ["what", "needs"],
+      "additionalProperties": false,
+      "properties": {
+        "what": {"type": "string", "enum": ["part number", "length", "quantity"], "description": "\"length\": the one a finished cable is ordered in. \"quantity\": how much of what comes by the length, as a run it lies in has no length"},
+        "needs": {"type": "array", "items": {"$ref": "#/$defs/Need"}, "description": "every field that has to be given for it: one part number goes on all that the row is made of. Empty where no field would do, as for a wire that no run leads to"}
       }
     },
     "SystemGraph": {

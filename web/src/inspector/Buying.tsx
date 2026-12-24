@@ -14,7 +14,7 @@ function PartFields({ kind, id, maker, part, run }: { kind: 'wire' | 'cable' | '
   const labels = kind === 'covering' ? ['Its maker', 'Its part no.'] : ['Maker', 'Part no.']
   return <>
     <Field label={labels[0]} value={maker} placeholder="not given" onCommit={v => run('part.give', { kind, ids: [id], maker: v })} />
-    <Field label={labels[1]} value={part} placeholder="not given" sets={kind === 'cable' ? sets(kind, id, 'part') : undefined} onCommit={v => run('part.give', { kind, ids: [id], part: v })} />
+    <Field label={labels[1]} value={part} placeholder="not given" sets={kind === 'covering' ? sets('segment', id, 'covering_part') : sets(kind, id, 'part')} onCommit={v => run('part.give', { kind, ids: [id], part: v })} />
   </>
 }
 
@@ -56,7 +56,7 @@ export function FinishedCables({ id, doc, report, run }: Props & { id: string })
       <div className="row"><button onClick={() => run('finished.delete', { id: f.id })}>Made here, not bought finished</button></div>
     </div>)}
     {more.length > 0 && <label className="field"><span>{mine.length ? 'Also ends at' : 'As one with'}</span>
-      <select value="" data-sets={mine.length ? sets('finished_cable', mine[0].id, 'ends') : undefined} onChange={e => { const at = e.target.value
+      <select value="" data-sets={mine.length ? sets('finished_cable', mine[0].id, 'ends') : sets('connector', id, 'finished_cable')} onChange={e => { const at = e.target.value
         if (at) void (mine.length ? run('finished.set', { id: mine[0].id, ends: [...mine[0].ends, at] }) : run('finished.add', { ends: [id, at] })) }}>
         <option value="">{mine.length ? 'nowhere else' : 'nothing: made here'}</option>
         {more.map(e => <option key={e} value={e}>{e}{doc.connectors.some(c => c.id === e) ? '' : ' (bare leads)'}</option>)}

@@ -1,4 +1,4 @@
-import { type Edit as Bought, addFinished, removeFinished, setFinished, setPart } from '../bought'
+import { type Edit as Bought, type Numbered, addFinished, removeFinished, setFinished, setPart } from '../bought'
 import type { Doc } from '../model/types'
 import { id, ids, number, oneOf, text, values } from './args'
 import { done } from './done'
@@ -10,12 +10,13 @@ import type { Edit, Result } from './types'
 /** The answer of bought.ts, as a command gives it. */
 const answer = <R = void>(doc: Doc, r: Bought, value?: R): Result<R> => (r.ok ? done(doc, r.doc, value === undefined ? {} : { value }) : refuse(r.code, r.message))
 
-const KINDS = ['wire', 'cable', 'covering', 'finished'] as const
+const KINDS = ['wire', 'cable', 'covering', 'finished', 'model', 'part'] as const satisfies readonly Numbered[]
 const give: Edit<{ kind: typeof KINDS[number]; ids: string[]; maker?: string | null; part?: string | null }> = {
   id: 'part.give', title: 'Give a part number', kind: 'edit',
   args: {
-    type: 'object', required: ['kind', 'ids'], minProperties: 3, additionalProperties: false, description: 'Gives one maker and part number to several wires, cables, coverings or finished cables. Of the two, one left out stays as it is. The number of a housing is that of its model (style.set), and that of a terminal is the terminal itself.',
-    properties: { kind: oneOf(KINDS, 'what the ids are: covering is what is around a segment'), ids: ids('wires (W1), cables (C1), segments for their covering (S1), or finished cables (FC1)'), maker: text('who makes it; null for none'), part: text('its part number; null for none') },
+    type: 'object', required: ['kind', 'ids'], minProperties: 3, additionalProperties: false, description: 'Gives one maker and part number to several things that are bought: wires, cables, coverings, finished cables, connector models or extra parts. Of the two, one left out stays as it is. design.readiness lists what has no number yet, with the ids to give here: a row of the bill of materials goes off that list once all that it is made of has one. The number of a housing is that of its model, for every connector that has it, and that of a terminal is the terminal itself.',
+    properties: { kind: oneOf(KINDS, 'what the ids are: covering is what is around a segment, model a connector model, part an extra part of the design'),
+      ids: ids('wires (W1), cables (C1), segments for their covering (S1), finished cables (FC1), connector models by their id in the design, or extra parts by their place in the list, from 0 (parts[0])'), maker: text('who makes it; null for none'), part: text('its part number; null for none') },
   },
   run: ({ doc }, { maker, part, ...of }) => answer(doc, setPart(doc, { ...of, ...(maker !== undefined && { maker: maker ?? '' }), ...(part !== undefined && { part: part ?? '' }) })),
 }

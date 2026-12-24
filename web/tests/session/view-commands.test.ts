@@ -53,6 +53,8 @@ describe('the view commands', () => {
     ['opens a table', 'view.dock', { table: 'nets' }, ['dock', { table: 'nets' }]],
     ['opens a tab', 'view.dock', { table: 'wires' }, ['dock', { table: 'wires' }]],
     ['makes the tables higher', 'view.dock', { height: 400 }, ['dock', { height: 400 }]],
+    ['opens a row of the bill of materials, to be given its part number', 'view.dock', { row: 3 }, ['dock', { table: 'parts-list', row: 3 }]],
+    ['and by the old name of the table', 'view.dock', { table: 'bom', row: 3 }, ['dock', { table: 'parts-list', row: 3 }]],
     ['opens a table at a height', 'view.dock', { table: 'ends', height: 400 }, ['dock', { table: 'ends', height: 400 }]],
     ['goes to the system', 'view.open', { view: 'system' }, ['open', 'system']],
     ['takes the hand', 'view.tool', { tool: 'hand' }, ['tool', 'hand']],
@@ -98,6 +100,8 @@ describe('the view commands', () => {
     ['both some and all', 'view.select', { ids: ['J1'], all: true }, refused('bad-arguments', 'ids')],
     ['a table that is not there', 'view.dock', { table: 'toString' }, refused('bad-arguments', 'table')],
     ['neither a table nor a height', 'view.dock', {}, refused('bad-arguments')],
+    ['a row of another table', 'view.dock', { table: 'nets', row: 3 }, refused('bad-arguments', 'row')],
+    ['a row that is no number of one', 'view.dock', { row: 0 }, refused('bad-arguments', 'row')],
     ['a table of no height', 'view.dock', { height: 0 }, refused('bad-arguments', 'height')],
     ['a dialog that needs more', 'view.dialog', { dialog: 'import-report' }, refused('bad-arguments', 'dialog')],
   ])('refuses %s, and moves nothing', async (_, id, args, answer, how) => {

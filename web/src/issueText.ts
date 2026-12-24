@@ -302,6 +302,7 @@ const REFUSED = {
   'no-engine': 'The checks are not running',
   'no-field': 'There is no field for this in the inspector',
   'no-match': 'Nothing else fits',
+  'no-name': 'It would have no name left',
   'no-networks': 'Not one of the networks of a system',
   'no-parent': 'Not made from a release',
   'no-picture': 'The connector model has no picture',

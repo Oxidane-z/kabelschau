@@ -25,6 +25,26 @@
 .import-report footer .actions { display: flex; gap: 8px; }
 .package .line { display: flex; align-items: center; gap: 10px; margin: 10px 0; }
 .package [role=alert] { margin: 8px 0; }
+/* what the design still lacks: four lines, each with a word on its state, and what is behind it unfolds */
+.package .lacks { margin: 10px 0 14px; padding-bottom: 4px; border-bottom: 1px solid var(--line); }
+.package .lacks p { margin: 6px 0; font-size: 12.5px; }
+.package .lacks ul { list-style: none; margin: 0; padding: 0; }
+.package .ready > li { border-top: 1px solid var(--soft); }
+/* over the rule of a hovered .go in dock-issues.css, which has no room about it */
+.package .lacks .ready .go { display: flex; flex-wrap: wrap; gap: 2px 8px; width: 100%; padding: 6px 2px; font-size: 13px; }
+.package .ready .go::before { content: ''; width: 1em; }
+.package .ready button.go::before { content: '▸'; content: '▸' / ''; }
+.package .ready button.go[aria-expanded="true"]::before { content: '▾'; content: '▾' / ''; }
+.package .ready button.go.to::before { content: '→'; content: '→' / ''; }
+.package .ready strong { width: 88px; font-weight: 600; }
+.package .state { flex: 1; min-width: 150px; color: var(--muted); }
+.package .state.good { color: var(--accent); }
+.package .state.open { color: var(--hot); }
+.package .state.bad { color: var(--danger); }
+.package .more { padding: 0 0 8px calc(1em + 10px); font-size: 12.5px; }
+.package .more li { margin: 3px 0; overflow-wrap: anywhere; }
+.package .more ul.row { display: flex; flex-wrap: wrap; gap: 2px 14px; }
+.package .more button.link { padding: 0; text-align: left; text-decoration: underline; text-underline-offset: 2px; }
 .package dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 14px; margin: 10px 0; }
 .package dt { color: var(--muted); }
 .package dd { margin: 0; overflow-wrap: anywhere; }

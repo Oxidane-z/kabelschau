@@ -17,9 +17,9 @@ def missing(design, made: dict | None = None) -> list:
     out = []
     listed = lambda what: made[what] if made else getattr(design, what)()      # noqa: E731
 
-    def add(need, code, where, message, confirmed=None):
+    def add(need, code, where, message, confirmed=""):
         out.append({"need": need, "code": code, "where": [str(x) for x in where], "message": message,
-                    "confirmed": "%s: %s" % (confirmed["by"], confirmed["why"]) if confirmed else ""})
+                    "confirmed": _who(confirmed) if isinstance(confirmed, dict) else confirmed or ""})
 
     if design.dropped_wires:
         add("wire", "dropped-wire", design.dropped_wires, "Left out of every list and total because of errors in the design.")
@@ -41,24 +41,18 @@ def missing(design, made: dict | None = None) -> list:
         if i.code == "terminal-diameter-unknown":
             add("insulation diameter", i.code, i.item["wires"], i.message)
 
-    settled: dict = {}                      # who confirmed that a finished cable is ordered with less, by its ends
-    for r in design.risks:
-        if r["rule"] == INCOMPLETE_FINISHED:
-            for end in design.finished[r["where"]]["ends"]:
-                settled.setdefault(end, []).append(r.get("confirmed"))
     # What a row lacks to be ordered, the row says itself: ``missing`` of Design.bom.
+    by = agreed(design)
     reel, totals = [], []                   # wire by gauge and colour, all of it without a number: said once
     for b in listed("bom"):
-        lacks, refs, item = b.get("missing") or [], b.get("refs") or [], "%s (find %s)" % (b.get("item") or b.get("kind"), b.get("find"))
-        who = [c for ref in refs for c in settled.get(ref, [None])]
-        who = who[0] if b.get("finished") and who and all(who) else None
-        if "part" in lacks and b.get("kind") == "wire":
+        missed, refs, item = b.get("missing") or [], b.get("refs") or [], "%s (find %s)" % (b.get("item") or b.get("kind"), b.get("find"))
+        if "part" in missed and b.get("kind") == "wire":
             reel.append(b)
-        elif "part" in lacks:
-            add("part number", "no-part-number", refs, "%s has none." % item, who)
-        if "length" in lacks and b.get("finished"):
-            add("length", "no-order-length", refs, "%s: in which length to order it is not given." % item, who)
-        elif "length" in lacks:
+        elif "part" in missed:
+            add(lacks(b, "part"), "no-part-number", refs, "%s has none." % item, by(b))
+        if "length" in missed and b.get("finished"):
+            add(lacks(b, "length"), "no-order-length", refs, "%s: in which length to order it is not given." % item, by(b))
+        elif "length" in missed:
             totals.append(b)
     if reel:
         add("part number", "no-part-number", [w for b in reel for w in b.get("refs") or []],
@@ -76,7 +70,7 @@ def missing(design, made: dict | None = None) -> list:
     if totals:
         no_length = ({r["wire"] for r in listed("cut_list") if r["cut_mm"] is None} | {c["cable"] for c in listed("cut_cables") if c["cut_mm"] is None}
                      | {s["id"] for s in design.segments if not s["length_mm"]})
-        add("quantity", "open-quantity", dict.fromkeys(x for b in totals for x in b["refs"] if x in no_length),
+        add(lacks(totals[0], "length"), "open-quantity", dict.fromkeys(x for b in totals for x in b["refs"] if x in no_length),
             "Of unknown length, and not in the total to order (find %s)." % _spans([b.get("find") for b in totals]))
     add("quantity", "no-build-quantity", [], "How many harnesses to make is not part of the design: give it with the request.")
     for key, need, message in (
@@ -87,6 +81,31 @@ def missing(design, made: dict | None = None) -> list:
         if design.meta.get(key) in (None, ""):
             add(need, "no-" + key.replace("_", "-"), [], message)
     return out
+
+
+def lacks(row: dict, what: str) -> str:
+    """What a row of the bill of materials lacks, by the word in its ``missing``: a finished cable is ordered in a length,
+    and of what comes by the length it is the quantity that is open."""
+    return "part number" if what == "part" else "length" if row.get("finished") else "quantity"
+
+
+def agreed(design):
+    """A function that says of a row who confirmed that it is ordered with less, and why: a finished cable, or several
+    alike of which each is confirmed. "" for every other row."""
+    settled: dict = {}                      # by the ends of the cable
+    for r in design.risks:
+        if r["rule"] == INCOMPLETE_FINISHED:
+            for end in design.finished[r["where"]]["ends"]:
+                settled.setdefault(end, []).append(r.get("confirmed"))
+
+    def of(row: dict) -> str:
+        who = [c for ref in row.get("refs") or [] for c in settled.get(ref, [None])]
+        return _who(who[0]) if row.get("finished") and who and all(who) else ""
+    return of
+
+
+def _who(confirmed: dict) -> str:
+    return "%s: %s" % (confirmed["by"], confirmed["why"])
 
 
 def _spans(numbers) -> str:

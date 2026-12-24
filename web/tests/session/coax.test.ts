@@ -60,6 +60,7 @@ describe('a coax', () => {
     choose(field('cable C1 type'), 'RG316')
     expect(cable()).toEqual({ id: 'C1', kind: 'coax', type: 'RG316', ...table('RG316') })
     expect(field('cable C1 impedance_ohm').value).toBe(String(knownCoax('RG316')!.impedance_ohm))
+    expect(p.root.querySelectorAll('a').filter(a => a.textContent?.includes('RG_316')).map(a => [a.getAttribute('href')?.slice(0, 8), a.getAttribute('rel')])).toEqual([['https://', 'noopener noreferrer']])     // where the figures are from
     undone()
   })
   it('takes any other by its name', () => {

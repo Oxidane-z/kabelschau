@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { type ReactNode, useState } from 'react'
 import { coaxLoses, looseLoses } from '../commands/coax'
 import { Field } from '../Field'
 import { COAX_TYPES, FROM_TABLE, cablesOf, coaxOf, fitting, isRf, knownCoax, rfEnds } from '../model/coax'
@@ -65,11 +65,13 @@ function CoaxType({ doc, w, c, run }: Props & { c: Cable }) {
 }
 
 /** What is known of the figures of a coax: which data sheet they are from, or that they are to be given. */
-function figuresFrom(c: Cable): string {
+function figuresFrom(c: Cable): ReactNode {
   const row = knownCoax(c.type), brought = FROM_TABLE.some(k => row?.[k] != null && c[k] === row[k])
   if (!c.type) return c.part ? 'With the part number it can be ordered. Its figures are in its data sheet.' : 'Choose a type, which brings its figures with it where they are known here, or give a part number: without either nothing says what to buy.'
   if (!row) return `${c.type} is not known here: give its impedance and its figures from its data sheet.`
-  return brought ? `Figures of ${row.type}${row.source ? ` from ${row.source}` : ', as they are known here'}. Give others where the data sheet of yours says so.` : 'Its figures were given here.'
+  if (!brought) return 'Its figures were given here.'
+  const at = /^(.*): (https?:\S+)$/.exec(row.source ?? ''), sheet = at?.[1] ?? row.source, url = at?.[2]
+  return <>Figures of {row.type}{sheet ? <> from {url ? <a href={url} target="_blank" rel="noopener noreferrer" title={`The data sheet, at ${new URL(url).host}`}>{sheet}</a> : sheet}</> : ', as they are known here'}. Give others where the data sheet of yours says so.</>
 }
 
 /** Everything there is to say of a coax, in place of what a wire has. */

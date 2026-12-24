@@ -1,0 +1,9 @@
+kind,item,maker,part,qty,unit,note
+connector,Picolock 4c 1mm pitch,,,1,pcs,
+connector,Picolock 2c 2mm pitch,,,3,pcs,
+wire,AWG 26 RD,,,490,mm,
+wire,AWG 26 BK,,,150,mm,
+wire,AWG 28 BK,,,180,mm,
+wire,AWG 28 YE,,,250,mm,
+wire,AWG 28 GN,,,260,mm,
+splice,splice,,,1,pcs,

@@ -1,0 +1,8 @@
+wire,signal,color,awg,cable,from,to,length_mm,cut_mm,route
+W1,5V,RD,26,,J1.1,J2.1,230,230,S1 > S2
+W2,5V,RD,26,,J1.1,J4.1,260,260,S1 > S3 > S5
+W3,GND,BK,26,,J1.2,SP1,150,150,S1
+W4,GND,BK,28,,SP1,J2.2,80,80,S2
+W5,GND,BK,28,,SP1,J3.2,100,100,S3 > S4
+W6,SENSE_B,YE,28,,J1.3,J3.1,250,250,S1 > S3 > S4
+W7,TX_EN,GN,28,,J1.4,J4.2,260,260,S1 > S3 > S5

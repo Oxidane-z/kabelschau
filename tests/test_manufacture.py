@@ -129,6 +129,8 @@ ROUTED = {
     "tests/fixtures/formats/v4.yaml": 600,
     "tests/fixtures/formats/v5.yaml": 710,
     "tests/fixtures/formats/wireviz.yml": 1200,
+    "tests/fixtures/release-0.2.0/bench.yaml": 8172,
+    "tests/fixtures/release-0.2.0/branch.yaml": 1330,
     "tests/fixtures/release-0.2.0/demo.yaml": 3325,         # as in the cut list 0.2.0 wrote beside it
     "tests/fixtures/wireviz/fan-out.yml": 6000,
     "tests/fixtures/wireviz/lettered-pins.yml": 600,

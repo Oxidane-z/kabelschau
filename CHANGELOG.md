@@ -7,8 +7,17 @@ What changed for someone who uses the editor or the Python package. The number a
 ### Read this first if you used 0.2.0
 
 - Designs saved by 0.2.0, and harnesses it kept in the browser, open as before and give the same cut list and bill of
-  materials. 0.3.0 does not write a newer format unless a design uses something new: boards need format 3, shield ends,
-  pin names or mates format 4, and cables bought finished, coaxial cables and twisted wires format 5.
+  materials, but for what the next two lines say. 0.3.0 does not write a newer format unless a design uses something new:
+  boards need format 3, shield ends, pin names or mates format 4, and cables bought finished, coaxial cables and twisted
+  wires format 5.
+- **What a design of 0.2.0 counts otherwise now.** A cable bought finished is one item, not one for each end, and its
+  wires, shields and joints are no longer bought again. Cables of one type that differ in cores, gauge or shield are
+  separate lines. The totals of wire to cut leave out the cores of cables. A wire sent `via` a run goes along it once, so it
+  can come out shorter, or longer by another way. A wire that comes out 0 mm long, such as a jumper without an extra
+  length, is an error, and the test table also lists the nets that must be apart.
+- **What is written by hand is read as it is written.** In a file written by hand, 0.2.0 took a part number `0012345`, a
+  revision `1.10`, a signal `ON` or a length `0100` for another number, or for yes. If its editor saved such a file since,
+  check the part numbers in it: the zeros are gone.
 - **Do not open a file of format 3, 4 or 5 in 0.2.0.** It does not refuse it: its editor opens the file without the
   sections it does not know and saves it without them, its command line only warns, and its cut list has the wires of a
   cable you buy finished. The editor published last before this version reads formats 3 and 4 and refuses 5.
@@ -211,6 +220,7 @@ What changed for someone who uses the editor or the Python package. The number a
 - Each problem in the report says whether it keeps the design from being made (`blocks`) and, where something is missing,
   what has to be given (`needs`) and which problems come of the same lack (`cause`). Codes, messages and confirmations
   stay as they were. [#19]
+- A wire without a gauge has `awg: None` in `Design.cut_list()`, where 0.2.0 had an empty text.
 - No command was added. `kabelschau check` and `kabelschau summary` also count the build status, where a design has one.
 
 ## 0.2.0 (2026-12-18)

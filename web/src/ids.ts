@@ -7,6 +7,7 @@ import { UNREAD } from './unread'
 
 const owned = (doc: Doc): string[] => [doc.styles, doc.connectors, doc.topology.nodes, doc.topology.segments, doc.splices, doc.wires,
   doc.cables ?? [], doc.labels ?? [], doc.loose_ends ?? [], doc.loads ?? [], doc.finished_cables ?? [], doc.twists ?? []].flatMap(items => (items as { id: string }[]).map(x => x.id))
+  .concat(doc.wires.flatMap(w => (w.twist ? [String(w.twist)] : [])))      // a twist that nothing else is said of is only named by its wires
 
 const strings = (v: unknown): string[] => typeof v === 'string' ? [v]
   : v && typeof v === 'object' ? Object.entries(v).flatMap(([k, x]) => [k, ...strings(x)]) : []

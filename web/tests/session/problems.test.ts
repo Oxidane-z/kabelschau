@@ -26,7 +26,7 @@ const all = normalize({
   topology: { nodes: [{ id: 'N1', pos: [300, 0] }], segments: [{ id: 'S1', between: ['J1', 'N1'], length_mm: 100 }, { id: 'S2', between: ['N1', 'J2'], length_mm: 100 }, { id: 'S3', between: ['J3', 'J4'], length_mm: 100 }, { id: 'S4', between: ['J3', 'J5'], length_mm: 100 }] },
   splices: [{ id: 'SP1', at: 'N1' }], loose_ends: [{ id: 'LE1', at: 'N1', finish: 'stripped' }],
   wires: [{ id: 'W1', from: 'J1.1', to: 'J2.1', awg: 26, color: 'RD' }, { id: 'W2', from: 'J1.2', to: 'J2.2', mm2: 0.14, cable: 'C1', color: 'BK' }, { id: 'W3', from: 'J1.3', to: 'LE1', awg: 26 },
-    { id: 'W4', from: 'J1.4', to: 'SP1', awg: 26 }, { id: 'W5', from: 'J2.4', to: 'SP1', awg: 26 }, { id: 'W6', from: 'J3.1', to: 'J4.1', awg: 26 }, { id: 'W7', from: 'J3.2', to: 'J5.1', awg: 26 }],
+    { id: 'W4', from: 'J1.4', to: 'SP1', awg: 26, twist: 'T1' }, { id: 'W5', from: 'J2.4', to: 'SP1', awg: 26, twist: 'T1' }, { id: 'W6', from: 'J3.1', to: 'J4.1', awg: 26 }, { id: 'W7', from: 'J3.2', to: 'J5.1', awg: 26 }],
   cables: [{ id: 'C1', shield: true }], finished_cables: [{ id: 'FC1', ends: ['J3', 'J4'] }], labels: [{ id: 'L1', text: 'a', where: 'S1' }], mates: [{ from: 'J3', to: 'J1', pins: {} }],
 } as unknown as Partial<Doc>)
 /** Its terminals take only some insulation, and that of the wires is not given. */
@@ -200,7 +200,7 @@ describe('a finding', () => {
 })
 
 describe('every field a problem can lead to', () => {
-  const ID: Record<string, string> = { wire: 'W1', segment: 'S1', connector: 'J1', cable: 'C1', finished_cable: 'FC1', mate: 'J3-J1', splice: 'SP1', loose_end: 'LE1', label: 'L1' }
+  const ID: Record<string, string> = { wire: 'W1', segment: 'S1', connector: 'J1', cable: 'C1', twist: 'T1', finished_cable: 'FC1', mate: 'J3-J1', splice: 'SP1', loose_end: 'LE1', label: 'L1' }
   const fields = Object.entries(FIELDS).flatMap(([kind, all]) => Object.entries(all).map(([field, said]) => [kind, field, typeof said === 'string'] as const))
   beforeAll(() => harness(2), 30_000)
   const reveal = (kind: string, field: string, id = ID[kind]) => kabelschau().execute('view.reveal', { target: { kind, id }, field })

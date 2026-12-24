@@ -83,5 +83,13 @@ export const dropShield = (doc: Doc, cable: string): Doc => patch(doc, cable, c 
 })
 
 /** The ends of a shield in a few words: "terminated on A.3 (T-1) and insulated at B". */
+/** What a shield does at each end, in a few words: "on the shell at both ends", "on J1.5 at J1, not given at J2". */
+export function shieldText(doc: Doc, cable: string): string {
+  const wire = shieldWire(doc, cable)
+  const all = shieldEndsOf(doc, cable).map(e => [e.at, e.how === 'pin' ? `on ${e.on}` : e.how === 'insulated' ? 'insulated' : onShell(doc, cable, e.at) ? 'on the shell' : 'not given'])
+  if (wire) return `wire ${wire.id}, from ${wire.from} to ${wire.to}`
+  return all.length === 2 && all[0][1] === all[1][1] ? `${all[0][1]} at both ends` : all.map(([at, how]) => `${how} at ${at}`).join(', ')
+}
+
 export const endsText = (ends: EndOf[]): string => ends.filter(e => e.how !== 'none').map(e =>
   e.how === 'insulated' ? `insulated at ${e.at}` : `terminated on ${e.on}${e.terminal ? ` (${e.terminal})` : ''}`).join(' and ')

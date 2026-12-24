@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { Board, ImportRow, Networks } from '../model/answers'
 import type { WirevizExport } from '../model/operations.generated'
 import type { verifyPackage } from '../package'
+import type { OnPaper } from './paper'
 
 /** A package that was opened: what was chosen, and what checking it said (package.ts). */
 interface Checked extends Awaited<ReturnType<typeof verifyPackage>> { name: string; sha256: string; /** its design can be read */ readable: boolean }
@@ -24,6 +25,7 @@ export type Dialog =
   /** another model for this connector; `style` is the one to start with, null for a plain one */ | { kind: 'replace-connector'; connector: string; style?: string | null }
   | { kind: 'releases' }
   | { kind: 'package' }
+  /** the paper to make it on */ | { kind: 'paper'; of: OnPaper }
   /** a package that was opened */ | { kind: 'package-check'; checked: Checked }
   /** a WireViz copy, written and waiting to be saved */ | { kind: 'wireviz-copy'; copy: WirevizExport }
 /** What a dialog of this kind was opened on. */

@@ -1,7 +1,8 @@
 import { type Page, expect, test } from '@playwright/test'
+import { openTable } from './dock'
 
-// What a design still lacks, said before its package is made, in the browser with the engine as published: the dialog leads to
-// the field that is empty, with the keyboard in it, and the count goes down once it is filled in.
+// What a design still lacks, said before its package is made, in the browser with the engine as published; and the field for
+// a part number in the Parts list, which the head of the table must not cover.
 const ENGINE = { timeout: 60_000 }
 const dialog = (page: Page) => page.getByRole('dialog', { name: 'Manufacturing package' })
 const line = (page: Page, name: string) => dialog(page).getByRole('region', { name: 'What the design still lacks' }).getByRole('button', { name: new RegExp(`^${name}`) })
@@ -14,14 +15,21 @@ const ask = (page: Page) => expect(async () => {
 
 test.describe.configure({ timeout: 180_000 })
 
-test('a row that cannot be ordered leads to its part number, and is off the count once it has one', async ({ page }) => {
+test('a row of the parts list takes its part number where it stands, and the dialog asks for none', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('button', { name: 'Load the demo' }).click()
   await ask(page)
-  await expect(line(page, 'To order')).toContainText('11 of 18 rows lack something')
-  await line(page, 'To order').press('Enter')
-  await dialog(page).getByRole('button', { name: /^part number of / }).first().press('Enter')
-  await expect(dialog(page)).toHaveCount(0)
+  const lacks = dialog(page).getByRole('region', { name: 'What the design still lacks' })
+  expect((await lacks.boundingBox())!.width).toBeGreaterThan(300)      // a rule for a class of the same name once made it a dot
+  await expect(lacks).toContainText('Not reviewed')
+  await expect(lacks).not.toContainText('part number')
+  await page.keyboard.press('Escape')
+  await openTable(page, 'Parts list')
+  const rows = await page.evaluate(async () => {
+    const { value } = await (window as any).kabelschau.execute('design.readiness', {})
+    return value.readiness.to_order.lacking.map((r: { find: number }) => r.find)
+  })
+  await page.evaluate(row => (window as any).kabelschau.execute('view.dock', { table: 'parts-list', row }), rows[0])
   const field = page.getByRole('form', { name: /^Part number of / }).getByLabel('Part number')
   await expect(field).toBeFocused()
   const seen = () => field.evaluate(e => { const r = e.getBoundingClientRect(); return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === e })
@@ -29,8 +37,7 @@ test('a row that cannot be ordered leads to its part number, and is off the coun
   await field.fill('PN-1')
   await field.press('Enter')
   await expect(page.locator('.engine')).toHaveText('Checked', ENGINE)
-  await ask(page)
-  await expect(line(page, 'To order')).toContainText('10 of 18 rows lack something', ENGINE)
+  await expect(page.locator('.bottom-body')).toContainText('PN-1')
 })
 
 test('the review is one step from the package, and fits on a phone', async ({ page }) => {

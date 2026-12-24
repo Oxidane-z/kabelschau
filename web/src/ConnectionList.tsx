@@ -3,7 +3,10 @@ import { type Board, toBase64 } from './commands/content'
 import type { Given } from './commands/connections'
 import type { Answer } from './session/run'
 import { EXAMPLE, type Line, ROLES, type Role, besides, canSettle, countOf, countText, housingsText, wiresText } from './connections'
+import { DialogHead } from './DialogHead'
 import type { Doc, Style } from './doc'
+import { Fold } from './Fold'
+import { Help } from './Help'
 import { madeText } from './made'
 import { issueText } from './model/answers'
 import type { Lines } from './model/operations.generated'
@@ -100,8 +103,9 @@ export function ConnectionList({ doc, library, ...asking }: Asking & { doc: Doc;
   })
 
   return <Dialog name="Harnesses from a list" className="assembly board-harness connection-list" close={close}>
-    <header><div><span className="muted">{doc.name}</span><h3>Harnesses from a list</h3></div>
-      <button onClick={close}>Cancel</button></header>
+    <DialogHead over={doc.name} title="Harnesses from a list" close={close} about="the list" help={<>
+      Each line that is certain, and why each other one waits, is shown before anything changes. Then the cables of the certain ones are made, and the list and
+      all connectors of its boards are kept in the design. It is one step, which you can undo.</>} />
     <div className="assembly-scroll">
       {!source && doc.connections && <p>The design has a list{typeof file === 'string' && file ? `, from ${file}` : ''}. Give it again when it has changed: each line is known by its id.</p>}
       <label>File <input key={pasted} type="file" accept=".csv,.tsv,.txt" aria-label="List file" onChange={e => {
@@ -110,14 +114,13 @@ export function ConnectionList({ doc, library, ...asking }: Asking & { doc: Doc;
       }} /></label>
       <label className="cl-paste">or paste its cells <textarea rows={source?.text ? 6 : 3} aria-label="Cells of the list" spellCheck={false} wrap="off" value={source?.text ?? ''}
         onChange={e => give(e.target.value.trim() ? { text: e.target.value } : null)} /></label>
-      {!there && <p className="muted">A table with a line for each cable: which connector of which board it joins to which. Each line that is certain, and why
-        each other one waits, is shown before anything changes.</p>}
-      <details className="more cl-example"><summary>What a list looks like</summary>
+      {!there && <p className="muted">A table with a line for each cable: which connector of which board it joins to which.</p>}
+      <Fold line="What a list looks like">
         <p>Needed: {NEEDED.map(([, name]) => name).join(', ')}. The others may be left out. Headings may be English or German, and a size or length needs its unit, in the heading
           or in the cell. The boards of this example are made up.</p>
-        <pre tabIndex={0} aria-label="Example list">{EXAMPLE}</pre>
+        <pre className="cl-example" tabIndex={0} aria-label="Example list">{EXAMPLE}</pre>
         <CopyExample /> <button type="button" onClick={() => download('connections-example.csv', EXAMPLE, 'text/csv')}>Save as a file</button>
-      </details>
+      </Fold>
 
       {there && !read && !error && <p className="muted" role="status">Reading the list…</p>}
       {read?.why && <p role="alert">{read.why}</p>}
@@ -126,18 +129,17 @@ export function ConnectionList({ doc, library, ...asking }: Asking & { doc: Doc;
       {table && table.columns.length > 0 && <Columns table={table} open={!value} say={c => setHow(was => ({ ...was, ...c }))} />}
 
       {value && <>
-        <h4>Boards</h4>
+        <div className="bh-head"><h4>Boards</h4><Help about="the files of the boards">KiCad (.kicad_pcb, .net) or Altium (.PcbDoc). One file may be several boards.</Help></div>
         <label>Board files <input type="file" multiple accept=".kicad_pcb,.net,.PcbDoc" aria-label="Board files" onChange={e => void addBoards([...e.target.files ?? []])} /></label>
-        <p className="muted">KiCad (.kicad_pcb, .net) or Altium (.PcbDoc). One file may be several boards.</p>
         {ofBoards.busy && <p role="status" className="muted">{ofBoards.busy}</p>}
         {ofBoards.bad && <p role="alert">{ofBoards.bad}</p>}
         <Boards boards={value.boards} files={files.map(f => f.name)} chosen={chosen} doc={doc} choose={(name, tie) => setChosen(was => ({ ...was, [name]: tie }))} />
 
-        {value.sizes.length > 0 && <><h4>Diameter over the insulation</h4>
+        {value.sizes.length > 0 && <><div className="bh-head"><h4>Diameter over the insulation</h4>
+            <Help about="the diameter">Measured, or from the data sheet of the wire: it says which terminal fits. It is for every line that does not give its own.</Help></div>
           <div className="bh-look">{value.sizes.map(({ size, od_mm }) => <label key={size} className="field"><span>{size} wire, mm</span>
             <input type="number" step="any" min="0" aria-label={`Insulation diameter of ${size} wire in mm`} aria-invalid={wrong.some(w => w.size === size)}
                    value={typed[size] ?? od_mm ?? ''} onChange={e => setTyped(was => ({ ...was, [size]: e.target.value }))} /></label>)}</div>
-          <p className="muted">Measured, or from the data sheet of the wire: it says which terminal fits. For every line that does not give its own.</p>
           {wrong.length > 0 && <p role="alert">A diameter is a number of mm above 0 and up to 100.</p>}</>}
 
         <p className="cl-count" role="status">{countText(countOf(value))}</p>
@@ -148,15 +150,13 @@ export function ConnectionList({ doc, library, ...asking }: Asking & { doc: Doc;
           <ul className="cl-lines">{gone.map((l, i) => <OneLine key={i} line={l}>{l.state === 'made' ? <p>Something was made of it, so it stays.</p>
             : l.id && <label><input type="checkbox" checked={remove.includes(l.id)} onChange={() => setRemove(was => [...was, l.id])} /> Take {l.id} out</label>}</OneLine>)}</ul></section>}
         {remove.length > 0 && <p>To be taken out: {remove.join(', ')}. <button type="button" onClick={() => setRemove([])}>Keep {remove.length === 1 ? 'it' : 'them'}</button></p>}
-        {certain.length > 0 && <details className="more"><summary>{plural(certain.length, 'line')} {certain.length === 1 ? 'is' : 'are'} certain</summary>
-          <ul className="cl-lines">{certain.map((l, i) => <OneLine key={i} line={l}><p>{wiresText(l)}</p><p>{housingsText(l)}</p>{settling(l)}</OneLine>)}</ul></details>}
-        {made.length > 0 && <details className="more"><summary>{plural(made.length, 'line')} {made.length === 1 ? 'is' : 'are'} made</summary>
-          <ul className="cl-lines">{made.map((l, i) => <OneLine key={i} line={l}><p>{madeText(doc.connections?.rows?.find(r => r.id === l.id) ?? {})}</p></OneLine>)}</ul></details>}
+        {certain.length > 0 && <Fold asks={certain.some(l => settled[l.id])} line={`${plural(certain.length, 'line')} ${certain.length === 1 ? 'is' : 'are'} certain`}>
+          <ul className="cl-lines">{certain.map((l, i) => <OneLine key={i} line={l}><p>{wiresText(l)}</p><p>{housingsText(l)}</p>{settling(l)}</OneLine>)}</ul></Fold>}
+        {made.length > 0 && <Fold line={`${plural(made.length, 'line')} ${made.length === 1 ? 'is' : 'are'} made`}>
+          <ul className="cl-lines">{made.map((l, i) => <OneLine key={i} line={l}><p>{madeText(doc.connections?.rows?.find(r => r.id === l.id) ?? {})}</p></OneLine>)}</ul></Fold>}
       </>}
     </div>
-    <footer><div><span className="muted">{certain.length ? 'The cables of the lines that are certain are made, and the list is kept with the lines that wait.'
-        : 'The list and all connectors of its boards are kept in the design.'} One step, which you can undo.</span>
-        {certain.length > 0 && <label className="check inline"><input type="checkbox" checked={colours} onChange={e => setColours(e.target.checked)} /> Colour the wires</label>}</div>
+    <footer><div>{certain.length > 0 && <label className="check inline"><input type="checkbox" checked={colours} onChange={e => setColours(e.target.checked)} /> Colour the wires</label>}</div>
       <button className={certain.length ? '' : 'primary'} disabled={!ready || !touched} onClick={() => take(false)}>Keep the list</button>
       {certain.length > 0 && <button className="primary" disabled={!ready} onClick={() => take(true)}>Make {plural(certain.length, 'cable')}</button>}</footer>
   </Dialog>
@@ -203,7 +203,7 @@ function Boards({ boards, files, chosen, doc, choose }: { boards: Read['boards']
 function Columns({ table, open, say }: { table: Table; open: boolean; say: (c: How) => void }) {
   const columns = Object.fromEntries(table.columns.flatMap((c, i) => (c.role ? [[c.role, i]] : []))) as Partial<Record<Role, number>>, n = Object.keys(columns).length
   const first = table.top.find(r => r.line > table.heading)
-  return <details className="more" open={open}><summary>{n} of {plural(table.columns.length, 'column')} read</summary>
+  return <Fold asks={open} line={`${n} of ${plural(table.columns.length, 'column')} read`}>
     <div className="bh-ends">
       <label>Cells end at <select aria-label="Delimiter" value={table.delimiter} onChange={e => say({ delimiter: e.target.value, heading: undefined, columns: undefined })}>
         {[[',', 'a comma'], [';', 'a semicolon'], ['\t', 'a tab'], ...(',;\t'.includes(table.delimiter) ? [] : [[table.delimiter, table.delimiter]])].map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select></label>
@@ -216,5 +216,5 @@ function Columns({ table, open, say }: { table: Table; open: boolean; say: (c: H
         <td><select aria-label={`Column ${c.heading || i + 1} is`} value={c.role} onChange={e => say({ columns: assign(columns, i, e.target.value as Role | '') })}>
           <option value="">not read</option>{ROLES.map(([r, name]) => <option key={r} value={r}>{name}</option>)}</select></td></tr>)}</tbody>
     </table>
-  </details>
+  </Fold>
 }

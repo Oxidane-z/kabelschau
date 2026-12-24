@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { toBase64 } from './commands/content'
+import { DialogHead } from './DialogHead'
 import type { Doc } from './doc'
+import { Fold } from './Fold'
 import { issueText } from './model/answers'
 import { type PinTableChoices, type PinTablePlan, type Role, ROLES, assign, setText } from './pinTable'
 import { latestOnly } from './requests'
@@ -45,9 +47,16 @@ export function ImportPinTable({ doc, connector, task, ...asking }: Asking & {
     const chosen = Object.fromEntries(Object.entries(choices).filter(([, v]) => v !== undefined && v !== '')) as Omit<PinTableChoices, 'unit'> & { unit?: 'awg' | 'mm2' }
     void ask('pins.import-table', { base64: toBase64(file.data), ...chosen }, r => `Imported ${file.name}: ${r.notes!.join(' ')}`)
   }
+  const same = plan?.rows.filter(r => r.does === 'same' && !r.notes.length) ?? [], doing = plan?.rows.filter(r => !same.includes(r)) ?? []
+  const taken = (label: string, rows: typeof same) => <table className="bh-wires" aria-label={label}>
+    <thead><tr><th>Line</th><th>Does</th><th>From</th><th>To</th><th>Sets</th><th>Note</th></tr></thead>
+    <tbody>{rows.map(r => <tr key={r.line}>
+      <td>{r.line}</td><td>{DOES[r.does]}{r.wire && ` ${r.wire}`}</td><td>{r.from}</td><td>{r.to}</td><td>{setText(r)}</td>
+      <td className={r.notes.length ? 'doubt' : ''}>{r.notes.join('; ')}</td></tr>)}</tbody>
+  </table>
   return <Dialog name="Import a pin table" className="assembly board-harness pin-table" close={close}>
-      <header><div><span className="muted">{doc.name}</span><h3>Import a pin table</h3></div>
-        <button onClick={close}>Cancel</button></header>
+      <DialogHead over={doc.name} title="Import a pin table" close={close} about="a pin table"
+                  help="A CSV file with a row for each pin: the pin, and any of its signal, colour, size and where the wire goes (J2.1). Its columns are recognised by their headings, and you can correct them. An empty cell changes nothing. Importing is one step you can undo." />
       <div className="assembly-scroll">
         <label>File <input type="file" accept=".csv,.tsv,.txt" aria-label="Pin table file" onChange={e => {
           const f = e.target.files?.[0]
@@ -59,8 +68,6 @@ export function ImportPinTable({ doc, connector, task, ...asking }: Asking & {
         <label>Pins of <select aria-label="Pins of" value={choices.connector ?? ''} onChange={e => say({ connector: e.target.value })}>
           <option value="">the connectors the table names</option>
           {doc.connectors.map(c => <option key={c.id} value={c.id}>{c.id}{c.label && c.label !== c.id ? ` · ${c.label}` : ''}</option>)}</select></label>
-        {!file && <p className="muted">A CSV file with a row for each pin: the pin, and any of its signal, colour, size and where the wire goes
-          (J2.1). Its columns are recognised by their headings, and you can correct them.</p>}
         {file && !got && !error && <p className="muted" role="status">Reading {file.name}…</p>}
         {issues.map((i, k) => <p key={k} role={i.level === 'error' ? 'alert' : 'note'} className={i.level === 'error' ? '' : 'muted'}>{issueText(i)}</p>)}
         {error && <p role="alert">{error}</p>}
@@ -89,13 +96,8 @@ export function ImportPinTable({ doc, connector, task, ...asking }: Asking & {
               </tr>
             })}</tbody>
           </table>
-          {plan.rows.length > 0 && <><h4>{count(plan.rows.length, 'row')} taken</h4>
-            <table className="bh-wires" aria-label="Rows taken">
-              <thead><tr><th>Line</th><th>Does</th><th>From</th><th>To</th><th>Sets</th><th>Note</th></tr></thead>
-              <tbody>{plan.rows.map(r => <tr key={r.line}>
-                <td>{r.line}</td><td>{DOES[r.does]}{r.wire && ` ${r.wire}`}</td><td>{r.from}</td><td>{r.to}</td><td>{setText(r)}</td>
-                <td className={r.notes.length ? 'doubt' : ''}>{r.notes.join('; ')}</td></tr>)}</tbody>
-            </table></>}
+          {doing.length > 0 && <><h4>{count(doing.length, 'row')} taken</h4>{taken('Rows taken', doing)}</>}
+          {same.length > 0 && <Fold line={`${count(same.length, 'row')} that change${same.length === 1 ? 's' : ''} nothing`}>{taken('Rows that change nothing', same)}</Fold>}
           {plan.skipped.length > 0 && <><h4>{count(plan.skipped.length, 'row')} not taken</h4>
             <table className="bh-wires" aria-label="Rows not taken">
               <thead><tr><th>Line</th><th>Why</th><th>Its cells</th></tr></thead>
@@ -103,7 +105,7 @@ export function ImportPinTable({ doc, connector, task, ...asking }: Asking & {
             </table></>}
         </>}
       </div>
-      <footer><span className="muted">{plan ? `${count(adds, 'new wire')}, ${changes} changed. ` : ''}Importing is one step you can undo. An empty cell changes nothing.</span>
+      <footer><span className="muted">{plan && `${count(adds, 'new wire')}, ${changes} changed`}</span>
         <button className="primary" disabled={busy || !plan || !now || !(adds + changes)} onClick={take}>Import</button></footer>
   </Dialog>
 }

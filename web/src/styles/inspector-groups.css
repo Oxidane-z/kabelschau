@@ -1,0 +1,58 @@
+/* the panel of one thing: what is asked of it most, then closed groups that say what is set in them */
+.item-head { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; margin-bottom: 4px; }
+.inspector .item-head h3 { margin: 0; }
+.item-head .ghost { padding: 2px 6px; color: var(--muted); font-size: 12px; }
+.item-head .ghost:last-of-type { margin-left: auto; }
+.item-head .ghost:last-of-type:hover { color: var(--danger); }
+.item-head .turn { font-size: 15px; line-height: 1; }
+.item-head .turn + .turn { margin-left: -8px; }
+.item-head .help-text { order: 1; width: 100%; margin: 0 0 6px; }
+.item-ends { margin: 0 0 10px; font: 12px var(--mono); overflow-wrap: anywhere; }
+.field .value { flex: 1; min-width: 0; }
+.field .value span { width: auto; }
+.field i.value { color: var(--muted); font-size: 12px; }
+.colour-one { display: flex; align-items: center; gap: 7px; flex: 1; padding: 5px 7px; border: 1px solid var(--line); border-radius: 7px; background: var(--card); text-align: left; }
+.colour-one i { margin-left: auto; color: var(--muted); font: 11px var(--mono); }
+.field .colour-one span { width: 11px; }
+
+.groups { margin: 14px 0; border-top: 1px solid var(--line); }
+.group { position: relative; border-bottom: 1px solid var(--line); }
+.group summary { display: flex; align-items: center; gap: 8px; padding: 7px 2px; cursor: pointer; list-style: none; border-radius: 6px; }
+.group summary::-webkit-details-marker { display: none; }
+.group summary::before { content: ''; flex: none; width: 5px; height: 5px; margin: 0 2px 0 1px; border: solid var(--muted); border-width: 0 1.5px 1.5px 0; transform: rotate(-45deg); }
+.group[open] > summary::before { transform: rotate(45deg); }
+.group summary:hover { background: var(--soft); }
+.group-name { flex: none; }
+.group .said { flex: 1; min-width: 44px; text-align: right; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.group .said.none { color: var(--muted); }
+.group[open] > summary .said { visibility: hidden; }           /* what it says is in sight below, and the ? takes its place */
+.lacks { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--hot); }
+.group-body { padding: 2px 0 10px; }
+.group-body > .help { position: absolute; top: 6px; right: 2px; }
+.group-body .help-text:first-of-type { margin-top: 0; }
+
+table.board-mate { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 4px; }
+.board-mate :is(th, td) { text-align: left; padding: 2px 6px; border-bottom: 1px solid var(--line); }
+.board-mate th { color: var(--muted); font-weight: 500; }
+.item > .doubt, .item > .note { margin: 6px 0; font-size: 12px; }
+.pingrid + .groups { margin-top: 12px; }
+
+/* the ? that opens an explanation */
+.help { flex: none; width: 19px; height: 19px; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: var(--card); color: var(--muted); font-size: 11px; line-height: 1; }
+.help:hover, .help[aria-expanded="true"] { color: var(--accent); border-color: var(--accent); }
+.asks { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 6px 0; font-size: 12px; }
+.asks > p { margin: 0; flex: 1; }
+.group-body .asks { margin-top: 14px; }
+.asks > .help-text { flex: none; width: 100%; }
+.inspector .asks > h4 { flex: 1; }
+.inspector .asks:has(> h4) { align-items: flex-end; }
+.inspector .asks > h4 + .help { margin-bottom: 5px; }
+.asks > [role="group"] { width: 100%; }
+
+/* wires, one line each */
+.wire-line { display: flex; align-items: center; gap: 7px; padding: 4px 5px; border-radius: 6px; cursor: pointer; font-size: 12px; }
+.wire-line:hover { background: var(--soft); }
+.wire-line b { font-family: var(--mono); }
+.wire-line .chip-lg { flex: none; }
+.wire-line .signal { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wire-line .way { flex: none; max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font: 11px var(--mono); }

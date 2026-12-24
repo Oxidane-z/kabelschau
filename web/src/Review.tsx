@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { DialogHead } from './DialogHead'
 import type { RouteFix } from './routeFixes'
 import { Dialog } from './session/Dialog'
 
@@ -10,11 +11,10 @@ export function Review({ fixes, apply, close }: { fixes: RouteFix[]; apply: (cho
   const chosen = fixes.filter(f => !off.has(f.run))
   const toggle = (run: string) => { const next = new Set(off); if (!next.delete(run)) next.add(run); setOff(next) }
   return <Dialog name="Review cable routes" className="assembly" close={close}>
-      <header><div><span className="muted">Converted cable list</span><h3>Review cable routes</h3></div>
-        <button onClick={close}>Keep as they are</button></header>
+      <DialogHead over="Converted cable list" title="Review cable routes" leave="Keep as they are" close={close} about="cable routes"
+                  help="Tick the ones that should follow their own run. Those routed by hand can be left alone. It is one step: undo brings the routes back." />
       <div className="assembly-scroll">
-        <p className="muted">These cables take a shorter way than their own run, so their cut lengths differ from the cable list they came from.
-          Tick the ones that should follow their own run. Hand-routed designs can be left alone.</p>
+        <p>These cables take a shorter way than their own run, so their cut lengths differ from the cable list.</p>
         <table>
           <thead><tr><th>Cable</th><th>Wires</th><th>Routed now</th><th>Length now</th><th>Own run</th></tr></thead>
           <tbody>{fixes.map(f => <tr key={f.run}>
@@ -23,8 +23,7 @@ export function Review({ fixes, apply, close }: { fixes: RouteFix[]; apply: (cho
           </tr>)}</tbody>
         </table>
       </div>
-      <footer><span className="muted">One step: undo brings the current routes back.</span>
-        <button className="primary" autoFocus disabled={!chosen.length} onClick={() => apply(chosen)}>
+      <footer><button className="primary" autoFocus disabled={!chosen.length} onClick={() => apply(chosen)}>
           Use own run for {chosen.length} cable{chosen.length === 1 ? '' : 's'}</button></footer>
   </Dialog>
 }

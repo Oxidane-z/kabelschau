@@ -20,6 +20,7 @@ button.go, button.go:hover:not(:disabled) { border: 0; padding: 0; border-radius
 .cause-head form.confirm input, .issues form.confirm select, .cause-head form.confirm select { font-size: 12px; padding: 2px 6px; }
 .issues form.confirm .doubt, .cause-head .doubt { color: var(--ink); }
 .bottom-body > h4.pad { margin: 0; padding: 8px 14px 4px; font-size: 10.5px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); }
-p.erc-note { margin: 0; padding: 6px 14px; border-bottom: 1px solid var(--soft); }
+.erc-note { margin: 0; padding: 6px 14px; border-bottom: 1px solid var(--soft); }
+.bottom-body .asks > p:not(.help-text) { flex: 0 1 auto; }        /* the ? right after what it explains, not at the far end */
 .focus-note { color: var(--hot); z-index: 2; flex-wrap: nowrap; }
 button.link.inline { display: inline; }

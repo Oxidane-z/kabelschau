@@ -2,6 +2,10 @@
 .modal { background: var(--card); border-radius: 16px; width: min(990px, 96vw); height: min(740px, 92vh); display: flex; flex-direction: column; box-shadow: 0 16px 48px rgba(0, 0, 0, .28); overflow: hidden; }
 .modal > header { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; border-bottom: 1px solid var(--line); }
 .modal h3 { margin: 0; font-size: 14px; }
+.modal select { padding: 4px 7px; border: 1px solid var(--line); border-radius: 7px; background: var(--card); }
+/* a heading in a dialog with a ? beside it, and what that says under both */
+.titled { flex: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; min-width: 0; }
+.titled > .help-text { width: 100%; max-width: 72ch; margin: 8px 12px 0 0; }
 .lib { display: grid; flex: 1; min-height: 0; }
 .lib > section { padding: 14px 16px; overflow: auto; }
 .lib-fields { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }

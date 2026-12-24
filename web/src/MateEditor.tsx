@@ -3,6 +3,7 @@ import { directPins, mateKind, mateProblems } from './mates'
 import { matesOf, pinKey, pinName, pinsOf } from './model/geometry'
 import type { Report } from './model/report'
 import { type Doc, type Mate, mateOf } from './model/types'
+import { Group, asked } from './inspector/Group'
 import { sets } from './needs'
 import type { Run } from './session/run'
 
@@ -16,13 +17,16 @@ export function Mates({ doc, id, report, run }: { doc: Doc; id: string; report: 
   const others = doc.connectors.filter(c => c.id !== id && !mine.some(m => m.other === c.id))
   const target = others.find(c => c.id === to)
   const found = report?.issues.filter(i => i.code === 'bad-mate' && (i.where === id || mine.some(m => m.mate.from === i.where))) ?? []
+  if (!mine.length && !others.length) return null
   return (
-    <>
+    <Group title="Mated without a wire" said={mine.map(m => m.other).join(', ')}
+           lacks={found.length > 0 || mine.some(({ mate: { from, to } }) => asked(report, 'mate', `${from}-${to}`, 'pins') || asked(report, 'mate', `${to}-${from}`, 'pins'))}
+           help="For a plug in its socket or a ferrule in a screw terminal: pins that meet conduct, and nothing is cut or crimped for it.">
       {mine.map(({ other, mate }) => {
         const at = list.indexOf(mate), twins = mine.filter(m => m.other === other)
         const it = { from: id, to: other, ...(twins.length > 1 && { nth: twins.findIndex(m => m.mate === mate) + 1 }) }
         return <div key={at} className="mate-edit" role="group" aria-label={`Mated with ${other}`}>
-          <h4>Mated with {other}, no wire</h4>
+          <h4>Mated with {other}</h4>
           <PinMap doc={doc} id={id} other={other} mate={mate} at={at} onChange={pins => run('mate.set', { ...it, pins })} />
           {mate.direction && mate.direction !== 'none' ? <p className="muted">Its arrow in a WireViz copy: {mate.direction === 'both' ? 'both ways'
             : mate.direction === 'forward' ? `from ${mate.from} to ${mate.to}` : `from ${mate.to} to ${mate.from}`}.</p> : null}
@@ -30,20 +34,17 @@ export function Mates({ doc, id, report, run }: { doc: Doc; id: string; report: 
         </div>
       })}
       {found.map((i, n) => <p key={n} className={`found ${i.level}`} role="status">{i.message}</p>)}
-      {others.length > 0 && (
-        <details className="more"><summary>Mate with {mine.length ? 'another' : 'a'} connector, no wire</summary>
-          <p className="muted">For a plug in its socket or a ferrule in a screw terminal: pins that meet conduct, and nothing is cut or crimped for it.</p>
-          <label className="field"><span>With</span>
-            <select aria-label="Mate with" value={target?.id ?? ''} onChange={e => setTo(e.target.value)}>
-              <option value="">choose…</option>
-              {others.map(c => { const b = mateOf(doc, c.id)
-                return <option key={c.id} value={c.id}>{c.label ? `${c.id} · ${c.label}` : c.id}{b ? ` (plugs into ${b.device.name ?? b.device.id})` : ''}</option> })}
-            </select></label>
-          {target && <PinMap key={target.id} doc={doc} id={id} other={target.id} mate={{ from: id, to: target.id, pins: directPins(doc, id, target.id) }} at={-1} adding
-                             onChange={pins => { if (run('mate.set', { from: id, to: target.id, pins }).ok) setTo('') }} />}
-        </details>
-      )}
-    </>
+      {others.length > 0 && <>
+        <label className="field"><span>{mine.length ? 'Also with' : 'With'}</span>
+          <select aria-label="Mate with" value={target?.id ?? ''} onChange={e => setTo(e.target.value)}>
+            <option value="">choose…</option>
+            {others.map(c => { const b = mateOf(doc, c.id)
+              return <option key={c.id} value={c.id}>{c.label ? `${c.id} · ${c.label}` : c.id}{b ? ` (plugs into ${b.device.name ?? b.device.id})` : ''}</option> })}
+          </select></label>
+        {target && <PinMap key={target.id} doc={doc} id={id} other={target.id} mate={{ from: id, to: target.id, pins: directPins(doc, id, target.id) }} at={-1} adding
+                           onChange={pins => { if (run('mate.set', { from: id, to: target.id, pins }).ok) setTo('') }} />}
+      </>}
+    </Group>
   )
 }
 

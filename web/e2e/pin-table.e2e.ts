@@ -1,4 +1,5 @@
 import { type Page, expect, test } from '@playwright/test'
+import { fromMenu } from './menus'
 
 // A pin table (CSV) into a connector: the file is read in the engine, each row says what it would do or why
 // it is not taken, the person corrects a column, and importing is one step that one undo takes back.
@@ -30,8 +31,7 @@ test('previews a table, takes a corrected column, and imports it as one step', a
   await expect(page.locator('g.conn[data-node]')).toHaveCount(2)
   await expect(page.locator('.engine')).toHaveText('Checked', ENGINE)
 
-  await page.getByRole('button', { name: 'File' }).click()
-  await page.getByRole('menuitem', { name: 'Import a pin table (CSV)…' }).click()
+  await fromMenu(page, 'File', 'Import a pin table (CSV)…')
   const d = page.getByRole('dialog', { name: 'Import a pin table' })
   await d.getByLabel('Pin table file').setInputFiles({ name: 'pins.csv', mimeType: 'text/csv', buffer: Buffer.from(TABLE) })
   await expect(d.getByRole('alert')).toContainText('Say which connector', ENGINE)

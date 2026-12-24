@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { count } from './commands/done'
+import { DialogHead } from './DialogHead'
 import type { Doc, Style } from './doc'
 import { FinderRow } from './Finder'
+import { FoldLine } from './Fold'
 import { type PinMap, type Preview, type Row, SHELL } from './model/replace'
 import { type ModelPart, Models } from './Models'
 import { latestOnly } from './requests'
@@ -11,7 +13,8 @@ import { type Asking, useAsk } from './session/useAsk'
 
 // Another model in place of the one a connector has. A model is chosen, and then for each pin with something on it
 // where that goes. What that comes to is asked of connector.replacement after every choice, and shown; nothing is
-// changed, the models of the design included, until "Replace" gives connector.replace, which is one step.
+// changed, the models of the design included, until "Replace" gives connector.replace, which is one step. The pins that
+// keep their number, and of which there is nothing to say, are one line, which opens them.
 
 /** The model as the commands take it: one of the design, a plain one (null), a built-in one, or one of your library. */
 type Into = { style: string | null } | { catalogue: string } | { model: Style }
@@ -40,6 +43,7 @@ export function ReplaceConnector({ doc, connector, style, mine, ...asking }: Ask
   /** The pins that the rules left open. They stand first, and stay there once they are settled. */
   const [first, setFirst] = useState<string[]>([])
   const [checked, setChecked] = useState<{ value: Checked; into: Into; map: PinMap } | null>(null), [trouble, setTrouble] = useState('')
+  const [all, setAll] = useState(false)          // the pins that keep their number in sight too
   const [reads] = useState(latestOnly), [checks] = useState(latestOnly)
   useEffect(() => () => { reads.stop(); checks.stop() }, [])   // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -67,7 +71,7 @@ export function ReplaceConnector({ doc, connector, style, mine, ...asking }: Ask
   // the list the person chose from is gone, and the keyboard with it
   useEffect(() => { if (document.activeElement === document.body) give(box.current?.querySelector('input, button')) }, [into])
 
-  const take = (next: Into | null) => { setInto(next); setGiven({}); setJoined([]); setSeen(null); setFirst([]); setChecked(null); setError(''); setTrouble('') }
+  const take = (next: Into | null) => { setInto(next); setGiven({}); setJoined([]); setSeen(null); setFirst([]); setAll(false); setChecked(null); setError(''); setTrouble('') }
   const pick = (p: ModelPart) => take(p.kind === 'design' ? { style: p.id } : p.kind === 'builtin' ? { catalogue: p.id } : { model: mine.find(s => s.id === p.id)! })
 
   const value = seen?.value, now = !!seen && seen.doc === doc && seen.into === into && seen.given === given     // not of what was there before the last choice
@@ -81,10 +85,14 @@ export function ReplaceConnector({ doc, connector, style, mine, ...asking }: Ask
   }
   /** What the checks say of a pin, once they are of where it goes by now. */
   const checkOf = (r: Row) => (checked && checked.into === into && checked.map[r.pin] === r.to ? checked.value.pins[r.pin] : undefined)
+  /** Nothing has to be said of it: it goes where it was, nobody chose that, and neither the rules nor the checks have a remark. */
+  const keeps = (r: Row) => r.to === r.pin && r.how !== 'given' && !first.includes(r.pin) && !r.says.length && !doubled.some(l => l.pins.includes(r.pin)) && !checkOf(r)?.says.length
+  const kept = rows.filter(keeps), pins = kept.filter(r => r.pin !== SHELL).length, shown = all ? rows : rows.filter(r => !kept.includes(r))
+  const keptText = [...(pins ? [count(pins, 'pin')] : []), ...(kept.length > pins ? ['the shell'] : [])].join(' and ')
 
   return <Dialog name="Replace with another model" className="assembly replace-connector" close={close}>
-      <header><div><span className="muted">{connector}{label && label !== connector ? ` · ${label}` : ''}</span><h3>Replace with another model</h3></div>
-        <button onClick={close}>Cancel</button></header>
+      <DialogHead over={<>{connector}{label && label !== connector ? ` · ${label}` : ''}</>} title="Replace with another model" close={close} about="another model"
+                  help="Choose a model, then say for each pin with something on it where that goes. Nothing changes before you have seen what is lost. It is one step: undo brings the old model back." />
       {!into ? <div ref={box} className="fd" data-fd-scope>
         <Models doc={doc} mine={mine} label="Search connector models" mode="pick" hint="Look at what it would change" onActivate={pick}>
           <section className="fd-sec" aria-label="Basic parts"><ul className="fd-items fd-quick">
@@ -95,15 +103,16 @@ export function ReplaceConnector({ doc, connector, style, mine, ...asking }: Ask
         <p>{value && <>From <b>{value.from.model}</b> ({count(value.from.pins, 'pin')}) to <b>{value.to.model}</b> ({count(value.to.pins.length, 'pin')}). </>}
           <button onClick={() => take(null)}>Choose another model…</button></p>
         {error && <p role="alert">{error}</p>}
-        {value?.board && <p className="muted">It plugs into {value.board.ref} on {value.board.device}{value.board.part && ` (${value.board.part})`}, which has {count(value.board.pins, 'pin')}.
-          Each pin of the new model meets what the old one met at the same number.</p>}
+        {value?.board && <p>It plugs into {value.board.ref} on {value.board.device}{value.board.part && ` (${value.board.part})`}, {count(value.board.pins, 'pin')}:
+          each pin of the new model meets there what the old one met at the same number.</p>}
         {checked?.into === into && checked.value.says.map((s, i) => <p key={i} className="doubt">{s}</p>)}
         {trouble && <p className="doubt">The terminals could not be checked: {trouble}</p>}
         {!value && !error && <p className="muted" role="status">Looking…</p>}
         {value && !rows.length && <p className="muted">Nothing is on its pins, so nothing has to move.</p>}
-        {value && rows.length > 0 && <table aria-label="Where what is on each pin goes">
+        {kept.length > 0 && <FoldLine line={`${keptText} keep${kept.length === 1 ? 's its' : ' their'} number`} open={all} turn={setAll} />}
+        {value && shown.length > 0 && <table aria-label="Where what is on each pin goes">
           <thead><tr><th>Old pin</th><th>Signal</th><th>Wires</th><th>New pin</th><th>Terminal</th><th>Remark</th></tr></thead>
-          <tbody>{rows.map(r => {
+          <tbody>{shown.map(r => {
             const [says, doubt] = standing(r, doubled.some(l => l.pins.includes(r.pin))), check = checkOf(r), crimped = r.to != null && r.wires.length > 0 && r.pin !== SHELL
             return <tr key={r.pin}>
               <th scope="row">{r.pin === SHELL ? 'Shell' : r.pin}</th><td>{r.signal}</td><td>{r.wires.join(', ')}</td>
@@ -125,9 +134,9 @@ export function ReplaceConnector({ doc, connector, style, mine, ...asking }: Ask
         {lost.length > 0 && <><h4>What is lost</h4><ul>{lost.map((l, i) => <li key={i}>{l.says}</li>)}</ul></>}
         {value.notes.length > 0 && <><h4>What else changes</h4><ul className="muted">{value.notes.map((n, i) => <li key={i}>{n}</li>)}</ul></>}
       </div>}
-      <footer><span className="muted" role="status">{!into ? 'Nothing changes before you have seen what it does.'
+      <footer><span className="muted" role="status">{!into ? ''
         : value?.unsettled.length ? `${count(value.unsettled.length, 'pin')} still to be settled.`
-        : value && !settled && !value.wrong.length ? 'Two pins go to one: say that they are to be joined.' : 'One step: undo brings the old model back.'}</span>
+        : value && !settled && !value.wrong.length ? 'Two pins go to one: say that they are to be joined.' : ''}</span>
         <button className="primary" disabled={busy || !now || !settled} onClick={replace}>Replace</button></footer>
   </Dialog>
 }

@@ -1,5 +1,6 @@
 import { type Page, expect, test } from '@playwright/test'
 import { openTable } from './dock'
+import { openGroup } from './inspector'
 
 // Coaxial cable and twisted wires, as a person makes them: a wire drawn between two RF connectors is a coax, whose type
 // brings its figures; two wires picked in the cut list are twisted together, which settles what was asked of the pair.
@@ -43,9 +44,10 @@ test('a wire drawn between two RF connectors is a coax, and its type brings its 
   await page.mouse.move(tx, ty)
   await page.mouse.up()
   await expect(page.locator('g[data-wire="W3"]')).toHaveCount(1)
-  await expect(inspector(page)).toContainText('Coaxial cable C1')                       // selected as it is drawn
+  await expect(inspector(page)).toContainText('Coax C1')                               // selected as it is drawn
   await expect(inspector(page).getByLabel(/^Gauge/)).toHaveCount(0)
-  await inspector(page).getByRole('combobox', { name: 'Type', exact: true }).selectOption('RG316')
+  await inspector(page).getByRole('combobox', { name: 'Coax type', exact: true }).selectOption('RG316')
+  await openGroup(page, 'Coax C1')
   await expect(inspector(page).getByLabel('Impedance (Ω)')).toHaveValue('50')
   await expect(inspector(page).getByRole('link', { name: /RG_316/ })).toBeVisible()
 })

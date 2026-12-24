@@ -1,6 +1,7 @@
 import { type ReactNode, useLayoutEffect, useRef, useState } from 'react'
 import { type Doc, pinData } from '../doc'
 import { useRows } from '../dock/rows'
+import { Help } from '../Help'
 import { Icon } from '../Icons'
 import type { Run } from '../session/run'
 import { type Focus, type SystemGraph, type SystemNode, CHECK_WORDS, checkNotes, focusCount } from '../system'
@@ -58,14 +59,13 @@ export function SidePanel({ doc, g, focus, page, setPage, list, setList, closed,
       {head()}
       {device ? <>
         <h3>{device.name}{device.name !== device.id && ` (${device.id})`}</h3>
-        <p className="muted">{device.board ? `Read from ${device.board}. ` : ''}{device.instances.length > 1 ? `One of ${device.instances.length} boards of this design: ${device.instances.join(', ')}. ` : ''}
-          Pick a pin to declare what it does.</p>
+        {(device.board || device.instances.length > 1) && <p className="muted">{device.board ? `Read from ${device.board}. ` : ''}{device.instances.length > 1 ? `One of ${device.instances.length} boards of this design: ${device.instances.join(', ')}.` : ''}</p>}
         {device.interfaces.filter(i => i.connector).map(i => pinTable(i.id, `${i.ref} pin`, pins.filter(n => n.interface === i.id)))}
         {device.interfaces.some(i => !i.connector) && <p className="muted">No connector of the harness
           meets {device.interfaces.filter(i => !i.connector).map(i => i.ref).join(', ')}.</p>}
       </> : <>
         <h3>{name}</h3>
-        <p className="muted">{label && label !== name ? `${label}. ` : ''}{g.devices.length ? 'It mates no board in the design. ' : ''}Pick a pin to declare what it does.</p>
+        {(label && label !== name || g.devices.length > 0) && <p className="muted">{label && label !== name ? `${label}. ` : ''}{g.devices.length ? 'It mates no board in the design.' : ''}</p>}
         {pinTable(name, 'Pin', pins)}
       </>}
     </>
@@ -108,8 +108,8 @@ function Lists({ g, list, setList, on, pick, closed, foldAll, addBoard }: {
   const rows = found(g, list, text), picked = rows.find(r => on(r.key))?.key, items = useRef<HTMLUListElement>(null)
   useLayoutEffect(() => { items.current?.querySelector('button.on')?.scrollIntoView?.({ block: 'nearest' }) }, [picked])      // picked in the diagram
   return <>
-    <p>{overview(g)}{!g.devices.length && addBoard && <> <button className="link inline" onClick={addBoard}>Add a board…</button></>}</p>
-    <p className="muted">Pick {g.networks.length ? 'a network, ' : ''}a net, a {g.devices.length ? 'board' : 'connector'} or a connection to find its wires. Ctrl-click adds to what is picked.</p>
+    <div className="asks"><p>{overview(g)}{!g.devices.length && addBoard && <> <button className="link inline" onClick={addBoard}>Add a board…</button></>}</p>
+      <Help about="the System view">Pick {g.networks.length ? 'a network, ' : ''}a net, a {g.devices.length ? 'board' : 'connector'} or a connection to find its wires. Ctrl-click adds to what is picked. A pin of a {g.devices.length ? 'board' : 'connector'} takes what it does, for the electrical checks.</Help></div>
     {g.issues.map((x, k) => <p key={k} className="doubt">{x.message}</p>)}
     <div className="sys-tabs" role="group" aria-label="List">{listsOf(g).map(l =>
       <button key={l} className={l === list ? 'on' : ''} aria-pressed={l === list} onClick={() => setList(l)}>{LISTS[l]} <b>{g[l].length}</b></button>)}</div>

@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { type Page, expect, test } from '@playwright/test'
+import { fromMenu } from './menus'
 
 // One spec everywhere (PR 7F): what the network projects changed, as the command line lists it; and a WireViz
 // copy of a cable whose wires differ in size, written only with a size chosen for it.
@@ -88,8 +89,7 @@ wires:
 `
 
 async function wirevizCopy(page: Page) {
-  await page.getByRole('button', { name: 'File' }).click()
-  await page.getByRole('menuitem', { name: 'Save a WireViz copy…' }).click()
+  await fromMenu(page, 'File', 'Save a WireViz copy…')
   return page.getByRole('dialog', { name: 'WireViz copy' })
 }
 

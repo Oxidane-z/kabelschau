@@ -28,7 +28,7 @@ const press = (name: string) => p.click(p.button(name, inspector()))
 const menu = (id: string) => { p.act(() => { fire(wire(id), 'contextmenu') }); return p.root.querySelector('.popup.context') }
 const group = () => inspector().querySelectorAll('[role="group"]').find(g => /^Twist /.test(g.getAttribute('aria-label') ?? ''))
 const twists = (d = p.stored()) => [d.wires.map(w => w.twist ?? '-').join(' '), d.twists]
-const heads = () => inspector().querySelectorAll('h4').map(h => h.textContent)
+const heads = () => [...inspector().querySelectorAll('h4').map(h => h.textContent), ...inspector().querySelectorAll('.group summary').map(g => `${g.querySelector('.group-name').textContent}: ${g.querySelector('.said').textContent}`)]
 const title = () => inspector().querySelector('h3').textContent
 const toast = () => p.root.querySelector('.toast')?.textContent ?? ''
 const input = (kind: string) => group()!.querySelectorAll('input').find(i => i.type === kind) as FakeElement, turn = () => input('number')
@@ -58,9 +58,9 @@ describe('wires twisted together', () => {
     expect(title()).toBe('Wire W3')
     press('Take W3 out')
     expect([twists()[0], group()]).toEqual(['T1 T1 - - - -', undefined])
-    expect(inspector().textContent).toContain('W3 is twisted with nothing.')
+    expect(heads()).toContain('Twist: none')
     pick('W6')                                                                                       // a shield is twisted with none
-    expect(heads()).not.toContain('Twist')
+    expect(heads().filter(h => h.startsWith('Twist'))).toEqual([])
   })
   it('by the menu of the canvas, which selects them too', () => {
     pick('W3', 'W4')

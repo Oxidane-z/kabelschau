@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import { wiring } from '../commands/connector'
-import { pinCount } from '../model/geometry'
+import { pinConnector, pinCount } from '../model/geometry'
 import { mappingOf, mappingsFor, wiresBetween } from '../model/rewire'
 import type { Doc, Wire } from '../model/types'
 import type { Run } from '../session/run'
+import { Group } from './Group'
 
 type Plan = ReturnType<typeof wiring>
 
@@ -24,6 +25,7 @@ export function MapTo({ doc, from, run }: { doc: Doc; from: string; run: Run }) 
   const modes = mappingsFor(doc, from, target)
   const mode = modes.find(m => m.key === (picked ?? now)) ?? modes[0]
   const name = mode.name
+  const joined = others.filter(c => doc.wires.some(w => [w.from, w.to].map(pinConnector).sort().join(' ') === [from, c.id].sort().join(' '))).map(c => c.id)
   const shown = review && review.base === doc && review.from === from && review.to === target && review.key === mode.key ? review.plan : null
   /** With what it takes away once that was shown, and else only where it takes nothing. */
   const make = (seen: boolean) => {
@@ -32,8 +34,8 @@ export function MapTo({ doc, from, run }: { doc: Doc; from: string; run: Run }) 
     setMode(null)
   }
   return (
-    <>
-      <h4>Wire to another connector</h4>
+    <Group title="Wire to another connector" said={joined.join(', ')}
+           help={`All pins at once, by a standard mapping. Where the two are wired already, what changes is shown before it is made; where only the pins at ${target} change, each wire keeps its id, cable, route, terminals and labels.`}>
       <label className="field"><span>To</span>
         <select value={target} onChange={e => { setTo(e.target.value); setMode(null) }}>
           {others.map(c => <option key={c.id} value={c.id}>{c.label ? `${c.id} · ${c.label}` : c.id}</option>)}
@@ -49,9 +51,8 @@ export function MapTo({ doc, from, run }: { doc: Doc; from: string; run: Run }) 
           else setReview({ base: doc, from, to: target, key: mode.key, plan })
         }}>{now === mode.key ? `Wired ${name}` : had ? `Rewire ${name}` : `Add ${n} wire${n > 1 ? 's' : ''}`}</button>
       </div>
-      {shown ? <RewirePreview plan={shown} from={from} to={target} onApply={() => make(true)} onCancel={() => setReview(null)} />
-        : had > 0 && now !== mode.key && <p className="muted">Shows what changes before it is made. Where only the pins at {target} change, each wire keeps its id, cable, route, terminals and labels.</p>}
-    </>
+      {shown && <RewirePreview plan={shown} from={from} to={target} onApply={() => make(true)} onCancel={() => setReview(null)} />}
+    </Group>
   )
 }
 

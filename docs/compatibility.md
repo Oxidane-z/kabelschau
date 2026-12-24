@@ -13,7 +13,7 @@ recognises a KiCad or an Altium schematic, saying what to open instead. Why desi
 | --- | --- |
 | **Readable** | Connectors, cables and bundles, wires with their cores, colours, gauges and labels, pin labels, shields joined at both ends or at one (format 4), fan-out, lengths, BOM items, title, part number and notes |
 | **Editable** | Everything read becomes an ordinary design: edit it like any other |
-| **Writable** | All of the above, from any design (File > Save a WireViz copy). What a WireViz file cannot say is listed first; see below |
+| **Writable** | All of the above, from any design (File > More > Save a WireViz copy). What a WireViz file cannot say is listed first; see below |
 | **Kept only in Kabelschau** | Branch points and shared runs, splices (written as one-pin connectors), terminals, seals and mating parts, coverings, printed labels, allowance, a wire's extra length, positions and pictures |
 | **Refused on reading** | Loops, split wires, a mating arrow at the start or end of a connection, a pin name with a dot or a space, cables back to their own connector, cables with more than two ends |
 
@@ -157,7 +157,7 @@ Nothing in the file is fetched, opened or run: an image path stays a path that i
 
 ### Writing a WireViz copy
 
-**File > Save a WireViz copy…** writes the open design as a new WireViz file, `<name>.wireviz.yml`.
+**File > More > Save a WireViz copy…** writes the open design as a new WireViz file, `<name>.wireviz.yml`.
 The design stays as it is. Before anything is saved, a list shows what the copy holds and
 everything it leaves out or changes. From Python:
 
@@ -229,12 +229,15 @@ colours, sizes and lengths; the reference test has WireViz 0.4.1 read the same f
 
 The editor reads a KiCad board (`.kicad_pcb`) or its netlist (`.net`) with **File > Open**, one or
 several at a time. A board is not a design: it is where a harness plugs in. The list of chosen files
-shows each board with its connectors, and **Plan a harness between boards…** opens a dialog:
+shows each board with its connectors, and **Plan a harness between boards…** opens a dialog in two steps: the
+connectors with their housings (1 and 2 below), then the wires and the length (3 and 4). Where one housing is known to
+mate each connector and nothing speaks against it, it opens on the second step. What is certain is one line that opens;
+what a person has to look at is in sight:
 
 1. **The two ends.** For each, a board and one of its connectors. A part counts as a connector by its
    reference (`J`, `P`, `X`, `CN`, `CON`, `XS`, `XP`, `XJ`, `JK` and a number) or its footprint library
    (`Connector…`), unless it is a mounting hole, test point, fiducial, net tie, jumper or logo; the
-   dialog says which. **List every part** lets any other part with pins be chosen. One board may be
+   dialog says which. Any other part with pins can be chosen too, further down the same list. One board may be
    both ends: as one board (a loop between two of its connectors) or as two boards of the same design.
    A board read once is a design. Each end is on one physical board of it, so a loop is one device
    with two connectors, and two boards of one design are two devices (`fc` and `fc-2`), each with its
@@ -523,7 +526,7 @@ differs is what the file says:
   (`J? (1)`), with `duplicate-ref`.
 - **Which part is a connector** is told by its reference, as for KiCad, or by how the part is described:
   its description, library part, comment or footprint says connector, header, socket and the like. The
-  dialog says which. **List every part** lets any other be chosen.
+  dialog says which. Any other can be chosen too, further down the same list.
 - **A part's path** is its unique id in the schematic below those of its sheets (`/<sheet>/<symbol>`). A
   part placed on the board alone has none, and is known by its reference, footprint and pins.
 - **Nets Altium named itself**, after one of their pins (`NetC4_1`), propose no wire and are given no
@@ -604,7 +607,7 @@ in this repository.
 
 ## Pin tables (CSV)
 
-**File > Import a pin table** reads a CSV file with a row for each pin into the open harness: the pin, and
+**File > More > Import a pin table** reads a CSV file with a row for each pin into the open harness: the pin, and
 any of its signal, colour, size and where the wire goes. A row says more of the wire its pins have, or
 adds one. The dialog shows what each row would do before anything changes, and the import is one undo step.
 

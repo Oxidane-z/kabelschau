@@ -29,6 +29,9 @@ const model = (name: string) => box().querySelectorAll('[data-fd-row]').find(r =
 const replace = () => p.button('Replace', box().querySelector('footer'))
 const barred = () => replace().hasAttribute('disabled')
 const said = () => box().querySelector('.replace-said')?.textContent ?? ''
+/** The line of the pins that keep their number, and all of them in sight. */
+const kept = () => box().querySelector('button.fold')
+const unfold = () => { if (kept()?.getAttribute('aria-expanded') === 'false') p.click(kept()) }
 /** Opens it on a connector, from the inspector, and takes this model. */
 const open = async (id: string, name: string) => {
   await select(id)
@@ -42,6 +45,9 @@ beforeEach(() => { for (let i = 0; i < 4; i++) p.key('Escape'); expect(dialogIn(
 describe('four pins to three', () => {
   it('shows first the pin that has no place, says so in words, and is not done before it has one', async () => {
     await open('J1', 'Three')
+    await p.until(() => row('3'), 'what the checks say of pin 3')                    // that it keeps its number is not all there is to say of it
+    expect([box().querySelectorAll('tbody tr').map(r => r.querySelector('th').textContent), kept().textContent]).toEqual([['4', '3'], '2 pins keep their number'])
+    unfold()
     expect(box().querySelectorAll('tbody tr').map(r => r.querySelector('th').textContent)).toEqual(['4', '1', '2', '3'])
     expect(row('4').textContent).toContain('Not settled. The new model has no pin 4.')
     expect(row('1').textContent).toContain('By number.')
@@ -54,6 +60,7 @@ describe('four pins to three', () => {
   })
   it('shows the terminal each wire takes, and what the checks find of it', async () => {
     await open('J1', 'Three')
+    unfold()
     await p.until(() => row('1').textContent.includes('T-1'), 'the terminals')
     await p.until(() => row('3').textContent.includes('takes AWG 26 (T-1)'), 'what does not fit')       // 26 AWG in 22 to 24
     expect(row('3').textContent).toContain('none yet')
@@ -144,7 +151,8 @@ describe('by other ways', () => {
     await p.until(() => dialogIn(p, NAME))
     p.act(() => model('Row of 49').focus())
     h.press('Enter')
-    await p.until(() => box().querySelectorAll('tbody tr').length === 50, 'fifty rows')
+    await p.until(() => box().querySelector('tbody tr'), 'the pin that is lost')
+    expect([box().querySelectorAll('tbody tr').length, kept().textContent]).toEqual([1, '49 pins keep their number'])
     expect(box().contains(h.holder())).toBe(true)
     const met: string[] = []
     for (let i = 0; i < 60 && !met.at(-1)?.startsWith('Pin 50'); i++) { h.press('Tab'); met.push(h.holder().getAttribute('aria-label') ?? h.holder().textContent) }
@@ -152,5 +160,12 @@ describe('by other ways', () => {
     expect(met.length).toBeLessThan(4)
     choose(goes('50'), 'open')
     await p.until(() => !barred(), 'Replace')
+    p.act(() => kept().focus())
+    h.press('Enter')
+    expect([box().querySelectorAll('tbody tr').length, box().querySelectorAll('tbody tr')[0].querySelector('th').textContent]).toEqual([50, '50'])
+    choose(goes('7'), 'open')                                                    // what a person chose is not folded with the others
+    h.press('Enter')
+    await p.until(() => box().querySelectorAll('tbody tr').length === 2)
+    expect(kept().textContent).toBe('48 pins keep their number')
   })
 })

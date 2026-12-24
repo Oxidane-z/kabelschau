@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { type Page, expect, test } from '@playwright/test'
 import { openTable } from './dock'
+import { openGroup } from './inspector'
 
 // Format 4 made in the editor: the ends of a cable's shield, the names of a housing's pins and mates
 // with no wire, from tests/fixtures/editor/joints.yaml, which has none of them. Each is one step, is in
@@ -62,6 +63,7 @@ async function shot(page: Page, what: ReturnType<Page['locator']>, name: string)
 test('each end of a shield is set on its own; both on pins make it a wire; off takes its ends away in one step', async ({ page }) => {
   await open(page, 'joints.yaml')
   await wire(page, 'W1')
+  await openGroup(page, 'Cable')
   const ends = page.getByRole('group', { name: 'Ends of the shield of C1' })
   await expect(ends.getByRole('combobox', { name: /^Shield at \w+$/ })).toHaveCount(2)
   await expect(ends.getByRole('combobox', { name: 'Shield at A', exact: true })).toHaveValue('none')
@@ -90,6 +92,7 @@ test('each end of a shield is set on its own; both on pins make it a wire; off t
 
   // the second end on a pin too: the shield is a wire of its cable then, and one undo takes it back
   await wire(page, 'W1')
+  await openGroup(page, 'Cable')
   await ends.getByRole('combobox', { name: 'Shield at K', exact: true }).selectOption('pin')
   await expect(ends.getByRole('combobox', { name: 'Shield at K', exact: true }).locator('option:checked')).toHaveText('On a pin too, as a wire (core s)')
   await ends.getByRole('combobox', { name: 'Shield at K: pin' }).selectOption('3')
@@ -181,12 +184,12 @@ test('two connectors are mated pin to pin with no wire: one net, nothing cut, an
   await openTable(page, 'Cut list')
   const cut = await page.locator('.bottom table').innerText()
   await connector(page, 'K')
-  await inspector(page).getByText('Mate with a connector, no wire').click()
+  await openGroup(page, 'Mated without a wire')
   const other = inspector(page).getByRole('combobox', { name: 'Mate with' })
   await expect(other.locator('option')).toHaveText(['choose…', 'A (plugs into Flight computer)', 'X', 'Z'])              // not itself
   await other.selectOption('X')
   await expect(inspector(page)).toContainText('1–1, 2–2, 3–3.')
-  await shot(page, inspector(page).locator('details', { hasText: 'Mate with a connector' }), 'mate-new')
+  await shot(page, inspector(page).locator('details.group', { has: other }), 'mate-new')
   await inspector(page).getByRole('button', { name: 'Mate K with X' }).click()
   await expect(page.locator('path.mate[data-mate="K-X"]')).toHaveCount(3)
   await expect.poll(async () => (await stored(page)).mates).toEqual([{ from: 'K', to: 'X', pins: { 1: '1', 2: '2', 3: '3' } }])
@@ -196,6 +199,7 @@ test('two connectors are mated pin to pin with no wire: one net, nothing cut, an
 
   // crossed from the other side, a pin at a time: a pin twice is said and held back, then it is one step
   await connector(page, 'X')
+  await openGroup(page, 'Mated without a wire')
   const mate = page.getByRole('group', { name: 'Mated with K' })
   await mate.getByRole('combobox', { name: 'Pins of the mate with K' }).selectOption('map')
   await mate.getByRole('combobox', { name: 'X.1 meets' }).selectOption('2')
@@ -215,6 +219,7 @@ test('two connectors are mated pin to pin with no wire: one net, nothing cut, an
   await page.getByRole('group', { name: 'View' }).getByRole('button', { name: 'Harness' }).click()
 
   await connector(page, 'X')
+  await openGroup(page, 'Mated without a wire')
   await mate.getByRole('button', { name: 'Remove the mate' }).click()
   await expect(page.locator('path.mate')).toHaveCount(0)
   await page.getByRole('button', { name: 'Undo' }).click()

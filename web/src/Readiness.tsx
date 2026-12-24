@@ -1,7 +1,7 @@
-// What the design still lacks, said before it is exported: whether it may be made, the nets that could not be judged, the
-// rows of the bill of materials that cannot be ordered yet, and the review. Four lines, and each leads to its place, and a
-// fifth for a design made from a list of connections, of which there may be more to make. The engine judges and counts
-// (readiness.py); only that a design is released is known here.
+// What the design still lacks, said before it is exported: whether it may be made, the nets that could not be judged, and the
+// review. Three lines, and each leads to its place, and a fourth for a design made from a list of connections, of which there
+// may be more to make. The engine judges (readiness.py), and the problems are counted by their cause, as the dock does; only
+// that a design is released is known here. Rows without a part number are in the Parts list.
 import { type ReactNode, useState } from 'react'
 import { causeTitle, causesOf } from './causes'
 import { titleOf } from './issueText'
@@ -9,7 +9,7 @@ import type { Readiness, Report } from './model/report'
 import type { Doc } from './model/types'
 import type { ReleaseInfo, State } from './releases'
 import type { Run } from './session/run'
-import { wayOfLack, wayOfNet, wayOfProblem } from './session/ways'
+import { wayOfNet, wayOfProblem } from './session/ways'
 
 /** How many of a list are shown: the rest is where the whole list is. */
 const FEW = 8
@@ -33,7 +33,7 @@ export function ReadinessLines({ doc, report, standing, run, busy, leave }: {
   const made = (): Said => {
     if (ready.may_be_made) return { state: 'Yes', tone: 'good' }
     const causes = causesOf(report.issues).filter(c => c.blocks)
-    return { state: `No, ${count(ready.in_the_way, 'problem')} in the way`, tone: 'bad', more: <>
+    return { state: `No, ${count(causes.length, 'problem')} in the way`, tone: 'bad', more: <>
       <ul>{causes.slice(0, FEW).map((c, n) => {
         const [first, ...others] = c.problems, way = c.problems.map(i => wayOfProblem(doc, report, i)).find(Boolean)
         return <li key={first.fingerprint ?? n}>{to('go', others.length ? causeTitle(c) : <>{first.where && <code>{first.where}</code>} {titleOf(first.code) || first.message}</>, () => {
@@ -56,25 +56,12 @@ export function ReadinessLines({ doc, report, standing, run, busy, leave }: {
       })}</ul>
       {undecided.length > FEW && <p className="muted">and {undecided.length - FEW} more, marked in the System view</p>}</> }
   }
-  const order = (): Said => {
-    const { rows, lacking } = ready.to_order
-    if (!rows) return { state: 'Nothing yet', tone: 'none' }
-    if (!lacking.length) return { state: rows === 1 ? 'The one row can be ordered' : `All ${rows} rows can be ordered`, tone: 'good' }
-    return { state: `${lacking.length} of ${rows} rows ${lacking.length === 1 ? 'lacks' : 'lack'} something`, tone: 'open', more: <>
-      <ul>{lacking.slice(0, FEW).map(row => <li key={row.find}>{row.item}: no {row.lacks.map((lack, n) => {
-        const way = wayOfLack(doc, report, row, lack)
-        return <span key={lack.what}>{n > 0 && ', no '}{way
-          ? to('go', lack.what, () => void ('row' in way ? run('view.dock', { table: 'parts-list', row: way.row }) : run('view.reveal', way.reveal)), `${lack.what} of ${row.item}`)
-          : `${lack.what} (it cannot be given here: see Problems)`}</span>
-      })}{row.confirmed && <small className="muted"> Ordered as it is, says {row.confirmed}</small>}</li>)}</ul>
-      {to('all', `All ${rows} rows in the Parts list`, () => void run('view.dock', { table: 'parts-list' }))}</> }
-  }
-  const lines: [string, Said][] = [['May be made', made()], ['Nets', nets()], ['To order', order()]]
+  const lines: [string, Said][] = [['May be made', made()], ['Nets', nets()]]
   const [state, tone] = review(ready.review, report, standing), list = report.connections
   /** A line that opens a dialog in place of this one, which gives the keyboard back to what this was opened from. */
   const leads = (name: string, title: string, dialog: 'connections' | 'releases', said: string, tone: Said['tone']) =>
     <li><button type="button" className="go to" title={title} disabled={busy} onClick={() => void run('view.dialog', { dialog })}><strong>{name}</strong> <span className={`state ${tone}`}>{said}</span></button></li>
-  return <section className="lacks" aria-label="What the design still lacks">
+  return <section className="still-lacks" aria-label="What the design still lacks">
     <ul className="ready">
       {lines.map(([name, { state, tone, more }]) => {
         const words = <><strong>{name}</strong> <span className={`state ${tone}`}>{state}</span></>
@@ -85,7 +72,6 @@ export function ReadinessLines({ doc, report, standing, run, busy, leave }: {
         : `${list.not_made} of ${count(list.made + list.not_made, 'cable')} not made`, list.not_made ? 'open' : 'good')}
       {leads('Review', 'Review and release', 'releases', state, tone)}
     </ul>
-    <p className="muted">Only the first line decides whether the package is a draft. A release needs the review too.</p>
   </section>
 }
 

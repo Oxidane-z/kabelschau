@@ -1,5 +1,6 @@
 import { type Page, expect } from '@playwright/test'
 import { openTable } from './dock'
+import { openGroup } from './inspector'
 
 const COLOURS = ['RD', 'BU', 'YE', 'BK']
 
@@ -12,13 +13,13 @@ export async function complete(page: Page, wires: number) {
   await expect(rows).toHaveCount(wires, { timeout: 60_000 })
   for (let n = 0; n < wires; n++) {
     await rows.nth(n).click()
-    const fields = page.locator('.wire-row.active')
-    await expect(fields).toContainText(`W${n + 1}`)
+    const fields = page.locator('.inspector').getByRole('group', { name: new RegExp(`^Wire W${n + 1},`) })
     await fields.getByLabel('AWG').fill('28')
     await fields.getByLabel('AWG').press('Enter')
     await fields.getByTitle(new RegExp(`^${COLOURS[n % 4]} `)).click()
     await expect(rows.nth(n)).toContainText(`${COLOURS[n % 4]}AWG 28`, { timeout: 60_000 })
   }
+  await openGroup(page, 'Figures')
   const diameter = page.getByRole('group', { name: `Figures of wire W${wires}` }).getByLabel('Outer ⌀ (mm)')
   await diameter.fill('0.6')
   await diameter.press('Enter')

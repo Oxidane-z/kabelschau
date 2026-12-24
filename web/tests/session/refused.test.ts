@@ -40,13 +40,15 @@ it.each<[string, () => File_, string]>([
   ['a file of a later format', () => ({ name: 'later.yaml', data: later }), `'kabelschau: 6' ${SAYS}`],
   ['a file whose format is no number', () => ({ name: 'none.yaml', data: none }), `'kabelschau: soon' ${SAYS}`],
   ['a package with a design of a later format', () => ({ name: 'later.zip', data: packed }), `'kabelschau: 6' ${SAYS}`],
-])('%s is refused, chosen or dropped, and nothing here changes', async (_, file, says) => {
+])('%s is refused, chosen or dropped, and nothing here changes', async (name, file, says) => {
   const was = p.stored(), before = drafts()
   expect(was.kabelschau).toBe(4)
   for (const bring of [() => p.choose(file()), () => drop(file())]) {
     bring()
     await p.until(dialog, 'the answer')
     expect(dialog().textContent).toContain(says)
+    // an intact package of a later version is not said to have been changed
+    if (name.startsWith('a package')) expect([dialog().querySelector('h3').textContent, dialog().textContent.includes('could not be checked fully')]).toEqual(['From a newer version', true])
     const go = dialog().querySelectorAll('button').filter(b => /^Open/.test(b.textContent.trim()) && !b.hasAttribute('disabled'))
     expect(go.map(b => b.textContent)).toEqual([])                                     // nothing is offered to open
     p.key('Escape')

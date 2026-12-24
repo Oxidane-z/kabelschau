@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { type Page, expect, test } from '@playwright/test'
+import { allWires, toWires } from './boards'
 
 // One board at both ends of a harness, or two boards of one design: as the person says, through the
 // real engine in its worker, which gets the request as JSON (no object shared between the two ends).
@@ -41,6 +42,8 @@ test('two connectors of one board, on one board: one device with both', async ({
   const d = await ends(page, 'J2', 'J3')
   const one = d.getByRole('checkbox', { name: /Both connectors are on one board/ })
   await expect(one).toBeChecked()
+  await toWires(d)
+  await allWires(d)
   await expect(d.getByLabel('Name', { exact: true })).toHaveAttribute('placeholder', 'fc J2 to fc J3')
   await d.getByRole('button', { name: 'None' }).click()
   await d.getByRole('combobox', { name: 'End 2 pin wired to end 1 pin 3' }).selectOption('2')
@@ -55,6 +58,8 @@ test('two connectors of one board, on one board: one device with both', async ({
 test('two connectors of one design on two boards of it: two devices', async ({ page }) => {
   const d = await ends(page, 'J2', 'J3')
   await d.getByRole('checkbox', { name: /Both connectors are on one board/ }).uncheck()
+  await toWires(d)
+  await allWires(d)
   await expect(d.getByLabel('Name', { exact: true })).toHaveAttribute('placeholder', 'fc J2 to fc-2 J3')
   await d.getByRole('button', { name: 'Pin to pin' }).click()
   await d.getByRole('button', { name: 'Create harness' }).click()
@@ -66,6 +71,8 @@ test('two connectors of one design on two boards of it: two devices', async ({ p
 test('one connector at both ends: two boards of one design, never one', async ({ page }) => {
   const d = await ends(page, 'J1', 'J1')
   await expect(d.getByRole('checkbox', { name: /Both connectors are on one board/ })).toBeDisabled()
+  await toWires(d)
+  await allWires(d)
   await d.getByRole('button', { name: 'Pin to pin' }).click()
   await d.getByRole('button', { name: 'Create harness' }).click()
   await expect(plan(page)).toHaveCount(0, ENGINE)
@@ -89,6 +96,7 @@ function twinSheets() {
 test('a connector recorded by its uuid alone, on a board that has it on two sheets: the person chooses', async ({ page }) => {
   await page.locator('input[type=file]').setInputFiles([fixture('fc.kicad_pcb'), fixture('sensor.kicad_pcb')])
   await files(page).getByRole('button', { name: 'Plan a harness between boards…' }).click(ENGINE)
+  await toWires(plan(page))
   await plan(page).getByLabel('Length in mm').fill('250', ENGINE)
   await plan(page).getByRole('button', { name: 'Create harness' }).click()
   await expect(page.getByLabel('Design name')).toHaveValue('fc J1 to sensor J1')

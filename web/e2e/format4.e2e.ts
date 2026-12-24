@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { type Page, expect, test } from '@playwright/test'
+import { openGroup } from './inspector'
 
 // What format 4 holds, opened from WireViz-style files written for these checks: the canvas and the
 // inspector show it, nothing is drawn that the file does not say, and it is kept through a reload.
@@ -89,6 +90,7 @@ test('rewiring made again moves a shield end with its wire, lists it first, and 
 
   await page.locator('g.conn[data-node="B"] rect.conn-halo').click({ position: { x: 14, y: 3 } })
   const inspector = page.locator('aside.inspector')
+  await openGroup(page, 'Wire to another connector')
   await inspector.locator('label.field', { hasText: /^To/ }).locator('select').selectOption('K')
   await inspector.locator('label.field', { hasText: /^Mapping/ }).locator('select').selectOption('reversed')
   await inspector.getByRole('button', { name: 'Rewire 1 to N' }).click()

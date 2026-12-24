@@ -40,12 +40,12 @@ export function Welcome({ choose, parts, demo, listed, list }: {
         </svg>
         <h2>Start a harness</h2>
         <Way icon="plug" name="From boards" run={() => choose(BOARD_FILES)}>
-          Choose the files of the boards it connects, two at once: KiCad (.kicad_pcb, or a netlist .net) or Altium (.PcbDoc). Housings and wires are proposed.</Way>
-        <Way icon="plus" name="Empty design" again={empty === false} run={() => { setEmpty(true); parts() }}>Pick connectors from the parts and wire them yourself.</Way>
+          The files of the boards it connects, two at once: KiCad (.kicad_pcb, .net) or Altium (.PcbDoc).</Way>
+        <Way icon="plus" name="Empty design" again={empty === false} run={() => { setEmpty(true); parts() }}>Pick connectors, and wire them yourself.</Way>
         <Way icon="open" name="Open a file" run={() => choose(DESIGN_FILES)}>
-          A Kabelschau design or package (.yaml, .zip), a WireViz file (.yml) or an Altium wiring diagram (.WirDoc).</Way>
+          Kabelschau (.yaml, .zip), WireViz (.yml) or an Altium wiring diagram (.WirDoc).</Way>
         {listed > 0 && <p className="examples">This design has a list of {listed} connection{listed === 1 ? '' : 's'}: <button onClick={list}>Look at the list</button></p>}
-        <p className="drop">Or drop any of these files anywhere on this page. They are read in this browser and sent nowhere.</p>
+        <p className="drop">Or drop any of these files anywhere here. They are read in this browser and sent nowhere.</p>
         <p className="examples">An example: <button onClick={demo}><Icon name="route" size={16} />Load the demo</button></p>
       </section>
     </div>

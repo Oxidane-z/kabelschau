@@ -25,7 +25,7 @@ test.describe.configure({ timeout: 180_000 })
 test('a list from a file and its boards: what waits is said, and keeping it is one step', async ({ page }) => {
   await open(page)
   const d = dialog(page)
-  await expect(d).toContainText('are kept in the design')
+  await expect(d).toContainText('A table with a line for each cable')
   await d.getByLabel('List file').setInputFiles(at('cables.csv'))
   await expect(d.getByText('10 lines: 0 certain, 10 wait.')).toBeVisible(ENGINE)
   await d.getByLabel('Board files').setInputFiles([at('fc.kicad_pcb'), at('sensor.kicad_pcb')])

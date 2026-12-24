@@ -124,7 +124,7 @@ describe('the editor', () => {
   it('turns a connector by its key, its buttons and its menu, each one step', () => {
     pick('g.conn')
     key('r'); key('R', { shiftKey: true })
-    click(button('Rotate')); click(button('⟲ Rotate'))
+    for (const name of ['Rotate clockwise', 'Rotate anticlockwise']) click(root.querySelectorAll('.inspector button').find(b => b.getAttribute('aria-label') === name)!)
     expect(calls).toEqual([[ 'connector.rotate', { id: 'J1', back: false }], ['connector.rotate', { id: 'J1', back: true }], ['connector.rotate', { id: 'J1' }], ['connector.rotate', { id: 'J1', back: true }]])
     act(() => { fire(root.querySelector('g.conn'), 'contextmenu') })
     click(button('Rotate clockwise'))
@@ -134,7 +134,7 @@ describe('the editor', () => {
 
   it('puts what is typed about a wire into the design, once the field is left', () => {
     pick('g.conn')
-    click(root.querySelector('.wire-row'))                 // no engine here, so the canvas draws no wire to pick
+    click(root.querySelector('.wire-line'))                 // no engine here, so the canvas draws no wire to pick
     act(() => type(field('Signal'), 'CAN_H'))
     expect(calls).toEqual([])
     act(() => field('Signal').blur())

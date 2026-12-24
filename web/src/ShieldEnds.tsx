@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Field } from './Field'
+import { Help } from './Help'
 import { looseEnd } from './loose'
 import { pinConnector, pinKey, pinName, pinsOf, shieldEnds } from './model/geometry'
 import type { Report } from './model/report'
@@ -41,12 +42,12 @@ export const CoaxShield = (p: Props) => {
   const ends = shieldEndsOf(p.doc, p.cable), shell = (e: EndOf) => e.how === 'none' && onShell(p.doc, p.cable, e.at)
   return <>
     {ends.filter(shell).map(e => <p key={e.at} className="muted">At {e.at}: on the shell.</p>)}
-    <Ends {...p} shown={ends.filter(e => !shell(e))} says="At an end on no connector for coaxial cable, say where the shield goes: on a pin or a splice, or insulated." />
+    <Ends {...p} shown={ends.filter(e => !shell(e))} coax />
   </>
 }
 
 /** What a shield does at each of these ends, and what the checks say of it. */
-function Ends({ doc, cable, report, run, setSel, shown, says = 'An end left as “not given” is not checked. An end on a pin is crimped there, and no wire is cut for it.' }: Props & { shown: EndOf[]; says?: string }) {
+function Ends({ doc, cable, report, run, setSel, shown, coax = false }: Props & { shown: EndOf[]; /** what its ends mean is said with it */ coax?: boolean }) {
   const ends = shieldEndsOf(doc, cable), wire = shieldWire(doc, cable), given = ends.filter(e => e.how !== 'none'), asked = shown.find(e => e.how === 'none') ?? shown[0]    // the end to be given
   const found = report?.issues.filter(i => i.where === `${cable}.s` || ((i.code === 'bad-shield' || i.code === 'coax-shield') && i.where === cable)) ?? []
   return !shown.length && !wire && !found.length ? null : (
@@ -55,8 +56,8 @@ function Ends({ doc, cable, report, run, setSel, shown, says = 'An end left as �
         ? <p className="muted">Shield: wire <button className="link inline" onClick={() => setSel({ kind: 'wire', id: wire.id })}>{wire.id}</button>, core s of
             the cable, from {wire.from} to {wire.to}: joined at both ends. Delete that wire to connect one end only.</p>
         : shown.length > 0 && <>
+          {!coax && <div className="asks"><p>Ends of the shield</p><Help about={`the ends of the shield of ${cable}`}>An end left as “not given” is not checked. An end on a pin is crimped there, and no wire is cut for it.</Help></div>}
           {shown.map(e => <End key={e.at} asked={e === asked} doc={doc} cable={cable} end={e} ends={ends} report={report} run={run} />)}
-          <p className="muted">{says}</p>
         </>}
       {found.map((i, n) => <p key={n} className={`found ${i.level}`} role="status">{i.message}</p>)}
     </div>

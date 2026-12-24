@@ -7,7 +7,93 @@ something is the way it is. What each version brought is in [CHANGELOG.md](../CH
 ## 1. Release 0.3.0
 
 Waves 0 to 3 of [the next section](#2-the-architecture-and-the-interface-in-waves) and coaxial cables and twisted wires,
-which it was to wait for, are merged (2026-12-24). What is left is under [Before tagging](#before-tagging).
+which it was to wait for, are merged (2026-12-24). **It now also waits for a simpler interface** and what goes with it, decided the
+same day after the published build was tried, from two boards to a harness and on MOVE-IIIa. There is no 0.4 of its own: what was
+planned for it comes in 0.3.0, in 0.3.x, or later. The order of the work:
+
+1. [A simpler interface](#a-simpler-interface), the wire and the segment first, shown to the user before the rest follows.
+2. [A table of wires that can be edited, and a stock of wires](#wires-in-a-table-and-from-a-stock).
+3. [More connectors](#more-connectors), D-Sub first. Its parts can run beside 1 and 2.
+4. [Harnesses from a list](harnesses-from-a-list.md), parts 1 and 2, which are written (pull requests 29 and 31).
+5. [Before tagging](#before-tagging). Paper and Excel are checked after the interface has settled, not before.
+
+### A simpler interface
+
+Everything that can be done is on the screen at once, with its explanation. Measured in the build of 3515458, at 1440 x 900:
+
+| Place | Controls | Words | Height, of 800 px seen |
+|---|---|---|---|
+| Inspector, one wire of the demo | 33 | 268, of them 192 explanation | 1621 px |
+| Inspector, a segment with 4 wires | 71 | 209, of them 93 explanation | 1498 px |
+| Inspector, a connector with 6 pins | 31 | 180, of them 53 explanation | 1053 px |
+
+There are 113 grey paragraphs in the source. The 241 wires of MOVE-IIIa use six fields besides their id: the two ends, signal, cable, colour and gauge.
+
+1. **The wire** shows its two ends, signal, colour, wire type or gauge, and its cut length. Terminals, labels, routing, buying, figures,
+   pair, cable and twist are closed groups below. A closed group says in a word or two what is set in it (`Twist: T1`), and opens by
+   itself when a problem leads to a field in it. Nothing that is set may be hidden without a sign.
+2. **The segment** shows length, covering and its wires as a plain list, one line each, that selects the wire. No editor for each wire.
+3. **The connector** shows name, model and pins. Wiring to another connector, mating, bought finished and splices are closed groups or in
+   the menu of the right button. Rotate goes there and on R.
+4. **Explanations are asked for.** One small `?` at a heading or field opens its text. What stays in sight without asking: a problem, a loss
+   before it happens, and what can make a harness wrong, such as checking cavity numbers before crimping. A text that only repeats its label goes.
+   One component does this everywhere, also by keyboard and for a screen reader.
+5. **A length is typed on the canvas:** a click on the length of a run turns it into a field; Enter takes it, Tab goes to the next run without one.
+6. **A harness from boards in two steps:** first the connectors and housings, with the reasons for a housing on demand; then length, wire and
+   the table of pins. What is certain is folded to one line.
+7. **Problems are counted by cause.** A new harness with 4 wires says 10 where two things are missing: the length, and gauge and colour.
+   The number on the tab is that of the causes. The list stays complete, and codes, texts and fingerprints do not change.
+8. **The Export menu has three entries and a group:** package, drawing, formboard, and "Single files" for the rest. The File menu puts its examples
+   and WireViz under "More". The paper is chosen in one place.
+9. **Parts:** wire-to-board first, then D-Sub and the others, RF coaxial closed at the end. What was used last comes before all of them.
+10. **Nothing selected** shows the title block and allowance. The six counts and the table of gestures go; Help has the gestures.
+
+*Done when* the inspector for a wire, a segment and a connector of the demo fits in 800 px as it opens, with no more than 60 words of
+explanation in sight; a tenth of the grey paragraphs or fewer show without asking; every command can still be reached; and the same way from two
+boards to a package takes no more clicks than before. A test holds the numbers. No command, no field of the format and no check changes. The first two
+panels are shown to the user before the rest is done.
+
+### Wires, in a table and from a stock
+
+- **The table of wires is edited in place:** signal, colour, wire type or gauge, both ends, cable and extra length. Arrows, Enter and Tab as in a spreadsheet, several
+  cells at once, copy and paste of several rows from and to one, a new wire in the last row. A paste is checked whole first; what cannot be read
+  is named and nothing of it is taken. One paste is one undo. Lengths that are worked out stay read only. All of it by commands (`wires.set`, `wire.add`
+  and one for a table).
+- **A stock of wires:** a wire type has a name, gauge, insulation diameter, maker and part number, and where given resistance, mass, least bend radius,
+  voltage and colours with their own part numbers. It is chosen once for one wire or many and fills all of it. Today each is typed for itself, and 11 of the 18 rows of the
+  demo's bill of materials lack something to order by. Cables of several cores are types too, with their cores, colours, twist and shield, so that one is
+  laid between two connectors in one step.
+- The types used are kept in the design, own ones also in the browser, as connector models are. A value typed at the wire goes before its type's. On paper first: whether an
+  older reader that drops the reference would lose something, as then the values have to be written to the wire as well.
+- A small list comes with the editor only with figures from data sheets, each with its source, as `coax.json` has them. None is guessed.
+
+### More connectors
+
+Of the 251 models, 164 are RF coaxial and none is D-Sub, Micro-D, Micro-Fit, JST XH or circular. The way each is made and checked is in
+[tools/connectors/README.md](../tools/connectors/README.md) and stays: the part a harness maker buys, the pin order read from the maker's drawing with the evidence
+recorded, terminals with their gauges and insulation, and nothing guessed.
+
+| Step | What | Note |
+|---|---|---|
+| 1 | **D-Sub**, standard density: 9, 15, 25 and 37 ways, plug and socket, for crimp contacts and with solder cups | For 0.3.0. Pin and socket never mixed up: the two faces are mirror images. Crimp: housing and contacts apart, with gauge and insulation. Solder cups: no terminal, and no complaint about one |
+| 2 | **A connector from a few figures**, for whatever is not in the catalogue: pins, rows, pitch, numbering, gender, part and terminals | For 0.3.0. Draws a plain face to scale and goes to My library. Marked as made by the user, not checked against a drawing |
+| 3 | **JST XH** 2.5 mm, 2 to 10 ways, and **Micro-Fit 3.0**, two rows, 2 to 12 ways | 0.3.x. JST's models are a series as SH to PH are |
+| 4 | **Micro-D**, 9 to 37 ways | 0.3.x. Mostly bought with its wires on: as a finished end, or a housing with crimped contacts, as the maker sells it |
+| 5 | **Circular**, and anything else | Only the shells and inserts that the first real list of cables names |
+
+What the tools need for it:
+
+- **Rows of different length, staggered.** `build.py` and the canvas place pins on a full grid; a D-Sub has rows of 8 and 7. Numbering runs along the rows, and
+  the other way round on the mating half.
+- **Drawn from the standard's dimensions** where there are any (`draw: dsub`, as `draw: dupont` is), so that no maker's model is needed and no licence is in question.
+  For the others the maker's model is looked for first; a download is the user's to allow, and so is what a maker's terms leave open.
+- **What belongs to a connector and is ordered with it:** backshell, screw locks, strain relief. A model lists them as optional parts, a person picks,
+  and the bill of materials counts them. An optional field; without one, nothing is said to be missing.
+- **The shell as a place for a shield**, as an RF connector has it, since cable shields end on the backshell of a D-Sub.
+
+*Done when* for each family a design with it gives a bill of materials that can be ordered, the terminal checks judge it, pin 1 and the direction of counting are recorded in
+`pinout-evidence.yaml` for plug and socket from the maker's drawing, and a D-Sub cable from plug to socket and one from plug to plug both come out with the
+right pins.
 
 ### What the work for it left open
 
@@ -26,7 +112,7 @@ changelog. Open from them:
 
 ### Before tagging
 
-1. Waves 0 to 3 are merged, and CI has passed on `main`, the browser tests included.
+1. The work above is merged, and CI has passed on `main`, the browser tests included.
 2. **The user prints one formboard sheet** at 100 % and measures the 100 mm scale and both diagonals. No sheet has been
    checked on paper. Afterwards the README line that says so goes.
 3. **The user opens `BOM.xlsx`** of a manufacturing package in Excel itself. Only openpyxl has read it.
@@ -90,7 +176,7 @@ operations into the Python API: they exist in TypeScript, and would have been wr
 - **A person signs.** Confirming a finding, recording a review and releasing a revision are listed with the commands, and
   refused with `needs-person` for every caller but the interface. A program only prepares them.
 
-An MCP server on top of the commands is part of [0.4](#04-from-a-list-of-connections-to-all-harnesses). How it is given
+An MCP server on top of the commands comes [later](#later-when-a-real-design-needs-it). How it is given
 out, and whether it works on files or on the open page, is the user's decision.
 
 ## 3. After 0.3.0
@@ -111,42 +197,31 @@ for another. Whatever can make a harness wrong, a pin or a terminal, goes before
    sheets or channels, and one wiring diagram. *Done when* no difference is left unexplained. Needs exports from the user.
 3. **Another connector in place of one, with its pins mapped first.** A preview shows old pin to new pin, pins that are
    lost, pins wanted twice, and what happens to boards and terminals. *Done when* four pins to three deletes nothing in
-   silence, wire ids and labels stay, giving up changes nothing, and one undo takes it back. Making harnesses again (0.4)
+   silence, wire ids and labels stay, giving up changes nothing, and one undo takes it back. Making harnesses again
    needs the same.
 4. **One real harness made from the package alone**, by someone who did not design it: cut, crimped, laid on the printed
    formboard and tested. The first cable of a real project serves, no sample is made for it. *Done when* everything that
    had to be said aloud is in the package. Needs the user.
 5. **Gaps in the tests, not new work:** taking a newer catalogue's terminals into an old design and undoing it, a browser
    whose storage is full, and an engine that does not start while there are unsaved changes.
-
-### 0.4: from a list of connections to all harnesses
-
-1. **How it can be made again without losing what a person changed.** First, on paper, for the user to approve before any
-   of the rest is built: what comes from the list, what from the boards and what from a person, how a wire is known again
-   when one of them changes, and what is shown when they disagree. The place for a board's outline and its connectors is
-   settled in the same step, so that the format changes once.
-2. **A list of connections as input**, one cable a line: its id, the board and connector at each end, the kind of wire
-   (loose, twisted, coaxial, bought finished), gauge, length and a note. Pasted from a spreadsheet or read from CSV. An
-   empty cell stays unknown and is named. Checked as a whole first, and a line in doubt says why. The user is writing the
-   first real one; the columns are settled with it.
-3. **All harnesses from the list and the boards at once**, by the rules for wires there are. What is certain is confirmed
-   together, what is not waits in a list of its own with the reason: names that do not match, numbers of pins that
-   differ, no terminal that fits.
-4. **Made again** when the list or a board changes: only differences, taken one by one, as Update from boards does.
-5. **The view of a connector's face**, for the side the wires enter and the side that mates, with pin 1, latch and keying.
-   One double-row housing with a latch first, checked against the maker's drawing and a real part. Without the data there
+6. **Harnesses made again** when the list or a board changes ([part 3](harnesses-from-a-list.md#11-how-it-is-built-afterwards)): only
+   differences, taken one by one, as Update from boards does. The columns of the list are settled with the user's first real one.
+7. **The view of a connector's face**, for the side the wires enter and the side that mates, with pin 1, latch and keying. D-Sub first, as its two faces are
+   the easiest to mix up, then a double-row housing with a latch, checked against the maker's drawing and a real part. Without the data there
    is a table of pins, never a guessed mirror image.
-6. **A board as it is made up, in the System view:** its outline and holes, connectors at their place, side and turn, pin 1,
-   and which are wired. No tracks, no other parts, no 3D, nothing to edit, and no lengths worked out from it. A board
-   without the data stays a box. First of it comes a small picture of where one connector is on its board.
-7. **An AI can do all of this through the commands**, drafting the list included, and signs nothing. For it the MCP server
-   comes earlier than last. How it is given out is still the user's decision.
+8. **More connectors**, steps 3 to 5 [above](#more-connectors).
+
+Items 1, 3 and 5 are merged already (pull requests 26 to 28) and come with 0.3.0.
 
 Prepared now, for later: **every row of the test table gets an id that does not depend on its place**, so that results can
 be kept against it one day.
 
 ### Later, when a real design needs it
 
+- **A board as it is made up, in the System view:** its outline and holes, connectors at their place, side and turn, pin 1,
+  and which are wired. No tracks, no other parts, no 3D, nothing to edit, and no lengths worked out from it. The place for it in the file is
+  settled in [the design](harnesses-from-a-list.md#8-what-the-file-gets).
+- **An MCP server** on top of the commands, which drafts and signs nothing. How it is given out is the user's decision.
 - **A board connector added between two others**: Add to this harness gives it a run to a connector or a branch point
   that is there, not to a new branch point on a run. Splitting a run keeps lengths, coverings and labels where they are.
 - **Electrical rules, the rest**: roles read from a board's schematic instead of declared, the name rules followed
@@ -161,9 +236,8 @@ be kept against it one day.
 - **One of each**: the colour table is kept three times (editor, drawing, cable renderer).
 - **Housings to check against the maker's drawing**: pin 1 of Grove and the latch side of ARC6. What was not verified of
   the terminals (strip lengths, mostly) is in [terminals.md](../tools/connectors/research/terminals.md).
-- **More connector series**, only those a real design uses.
 - **Records of each piece made**: serial numbers, measured results, rework, what to test again after a change, and results
-  from a test device. The review put them at the centre of 0.4. For one or two pieces of each cable the printed test table
+  from a test device. The review put them at the centre of what comes next. For one or two pieces of each cable the printed test table
   with a signature does, so they wait.
 
 **Not taken from the review:** `check --strict`, as there are no new commands or options for the command line, and

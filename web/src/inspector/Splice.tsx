@@ -1,19 +1,18 @@
 import { Field } from '../Field'
 import { sets } from '../needs'
-import { DeleteButton } from './Buttons'
+import { Head } from './Buttons'
 import type { Shown } from './common'
-import { Wires } from './Wires'
+import { WireLines } from './Wires'
 
 export function SplicePanel({ doc, sel, run, setSel }: Shown) {
   const s = doc.splices.find(x => x.id === sel.id)
   if (!s) return <aside className="inspector" />
   return (
     <aside className="inspector">
-      <h3>Splice {s.id}</h3>
-      <p className="muted">A joint inside the harness, at {s.at}. Every wire ending here is electrically one net.</p>
+      <Head sel={sel} title={`Splice ${s.id}`} run={run} help="A joint inside the harness: every wire that ends in it is one net." />
+      <p className="item-ends">at {s.at}</p>
       <Field label="Label" sets={sets('splice', s.id, 'label')} value={s.label} placeholder="e.g. GND splice" onCommit={label => run('splice.set', { id: s.id, label })} />
-      <div className="row"><DeleteButton sel={sel} label="Delete splice" run={run} /></div>
-      <Wires doc={doc} wires={doc.wires.filter(w => w.from === s.id || w.to === s.id)} title="Wires joined" run={run} setSel={setSel} />
+      <WireLines wires={doc.wires.filter(w => w.from === s.id || w.to === s.id)} title="Wires joined" setSel={setSel} />
     </aside>
   )
 }

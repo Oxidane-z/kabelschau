@@ -24,14 +24,15 @@ interface Props {
   view: Screen['view']; look: Screen['look']; panels: Panels
   opening: Opening; saving: Saving; releasing: Releasing; /** a release is open, read-only */ viewing: boolean
   /** the field that chooses files */ file: RefObject<HTMLInputElement | null>
-  /** what the File menu offers for the design as it is */ more: MenuItem[]; /** there is a connector to read a pin table for */ pinTable: boolean; newHarness: () => void
+  /** what the File menu offers for the design as it is, */ more: MenuItem[]; /** and what of that is asked for less often */ rare: MenuItem[]
+  /** there is a connector to read a pin table for */ pinTable: boolean; newHarness: () => void
 }
 
 const ISSUES = `https://github.com/Oxidane-z/kabelschau/issues/new?body=Kabelschau%20v${version}%0A%0A`
 
 /** The bar along the top: the design and where it stands, the two views, the menus. The name of the design and Export
  *  are there in every window; what has no room (room.ts) is in the File menu. */
-export function TopBar({ store, run, help, view, look, panels, opening, saving, releasing, viewing, file, more, pinTable, newHarness }: Props) {
+export function TopBar({ store, run, help, view, look, panels, opening, saving, releasing, viewing, file, more, rare, pinTable, newHarness }: Props) {
   const { doc, saveState } = store, { stands, unchecked } = releasing
   const revision = doc.meta?.revision ? `Rev. ${doc.meta.revision}` : 'No revision', about = { revision, failed: saveState === 'failed' }
   const bar = useWindow(w => barKey(barAt(w, about))).split(' '), has = (part: BarPart) => bar.includes(part)
@@ -85,16 +86,18 @@ export function TopBar({ store, run, help, view, look, panels, opening, saving, 
       <Menu label="File" icon="file" title="New, open, save" items={[
         { label: 'New harness', run: newHarness },
         { label: 'Open…', keys: keyFor('project.open'), run: () => file.current?.click() },
-        ...(pinTable ? [{ label: 'Import a pin table (CSV)…', run: () => run('view.dialog', { dialog: 'pin-table' }) }] : []),
         ...(viewing ? [] : [{ label: 'Harnesses from a list…', run: () => run('view.dialog', { dialog: 'connections' }) }]),
         { label: 'Save as YAML', keys: keyFor('file.write-yaml'), run: saving.yaml },
         { label: `Save all ${store.all.length} harnesses (ZIP)`, run: saving.all },
-        { label: 'Save a WireViz copy…', run: () => void saving.wireviz() },
         { label: 'Review and release…', run: () => run('view.dialog', { dialog: 'releases' }) },
         ...more,
-        null,
-        { label: 'Load the demo harness', run: () => void opening.demo() },
-        { label: 'Load MOVE-IIIa (a CubeSat’s whole harness)', run: () => void opening.move() },
+        { label: 'More', group: [
+          ...(pinTable ? [{ label: 'Import a pin table (CSV)…', run: () => run('view.dialog', { dialog: 'pin-table' }) }] : []),
+          { label: 'Save a WireViz copy…', run: () => void saving.wireviz() },
+          ...rare,
+          { label: 'Load the demo harness', run: () => void opening.demo() },
+          { label: 'Load MOVE-IIIa (a CubeSat’s whole harness)', run: () => void opening.move() },
+        ] },
         ...(away.length ? [null, ...away] : []),
       ]} />
       <button className={`ghost icon-only${panels.inspector ? ' on' : ''}`} aria-pressed={panels.inspector} onClick={() => run('view.show', { what: 'inspector' })}
@@ -107,19 +110,19 @@ export function TopBar({ store, run, help, view, look, panels, opening, saving, 
       {has('look') && <button className="ghost icon-only" onClick={turnLook} title={otherLook} aria-label="Light or dark look"><Icon name={look === 'dark' ? 'sun' : 'moon'} /></button>}
       {has('help') && <button className={`ghost icon-only${help ? ' on' : ''}`} onClick={askHelp}
               title={tip('How to, and shortcuts', 'view.dialog', { dialog: 'help' })} aria-label="Help"><Icon name="help" /></button>}
-      <Menu label="Export" icon="export" title="Package, drawing, print, cut list" items={[
+      <Menu label="Export" icon="export" title="Package, drawing, formboard, cut list" items={[
         { label: 'Manufacturing package (ZIP)…', run: () => run('view.dialog', { dialog: 'package' }) },
-        { label: 'Drawing sheets, A4 (SVG and PDF, ZIP)', run: () => void saving.sheets('A4') },
-        { label: 'Drawing sheets, A3 (SVG and PDF, ZIP)', run: () => void saving.sheets('A3') },
-        { label: 'Manufacturing drawing (SVG)', run: () => void saving.drawing(false) },
-        { label: 'Print, or save as PDF…', run: () => void saving.drawing(true) },
-        { label: 'Formboard 1:1, A4 sheets (ZIP)', run: () => saving.board('A4') },
-        { label: 'Formboard 1:1, A3 sheets (ZIP)', run: () => saving.board('A3') },
-        { label: 'Cut list (CSV)', run: () => saving.table(TABLES.cut_list) },
-        { label: 'Bill of materials (CSV)', run: () => saving.table(TABLES.bom) },
-        { label: 'Wire ends: terminals and strip lengths (CSV)', run: () => saving.table(TABLES.ends) },
-        { label: 'Labels to print (CSV)', run: () => saving.table(TABLES.labels) },
-        { label: 'Continuity test table (CSV)', run: () => saving.table(TABLES.test_table) },
+        { label: 'Drawing…', run: () => saving.askPaper('drawing') },
+        { label: 'Formboard…', run: () => saving.askPaper('formboard') },
+        { label: 'Single files', group: [
+          { label: 'Manufacturing drawing (SVG)', run: () => void saving.drawing(false) },
+          { label: 'Print, or save as PDF…', run: () => void saving.drawing(true) },
+          { label: 'Cut list (CSV)', run: () => saving.table(TABLES.cut_list) },
+          { label: 'Bill of materials (CSV)', run: () => saving.table(TABLES.bom) },
+          { label: 'Wire ends: terminals and strip lengths (CSV)', run: () => saving.table(TABLES.ends) },
+          { label: 'Labels to print (CSV)', run: () => saving.table(TABLES.labels) },
+          { label: 'Continuity test table (CSV)', run: () => saving.table(TABLES.test_table) },
+        ] },
       ]} />
       <input ref={file} type="file" accept=".yaml,.yml,.zip,.kicad_pcb,.kicad_sch,.net,.PcbDoc,.SchDoc,.WirDoc" multiple hidden
              onChange={e => { void opening.files([...(e.target.files ?? [])]); e.target.value = '' }} />

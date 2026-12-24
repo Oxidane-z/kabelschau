@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { Doc, Style } from './doc'
+import { Help } from './Help'
 import type { Run } from './session/run'
 import { asPins, namesOf, pinNameProblems, setPinNames, strayPins, styleCount } from './pins'
 
@@ -21,9 +22,9 @@ export function PinNames({ doc, style, run }: { doc: Doc; style: Style; run: Run
   const stray = strayPins(changed && !problems.length ? setPinNames(doc, style.id, pins) : doc, style.id)
   return (
     <div className="terminals pin-names" role="group" aria-label="Pin names">
-      <h4>Pin names</h4>
-      <p className="muted">For a housing that names its pins, such as T R S or A1 A2 B1. A pin left empty goes by its number. Paste several names at once to fill the pins from there on.
-        {users.length > 1 ? <> <span className="note">Used by {users.length} connectors ({users.slice(0, 6).join(', ')}{users.length > 6 ? '…' : ''}): the names change for all of them.</span></> : null}</p>
+      <div className="asks"><h4>Pin names</h4>
+        <Help about="pin names">For a housing that names its pins, such as T R S or A1 A2 B1. A pin left empty goes by its number. Paste several names at once to fill the pins from there on.</Help></div>
+      {users.length > 1 && <p className="muted note">Used by {users.length} connectors ({users.slice(0, 6).join(', ')}{users.length > 6 ? '…' : ''}): the names change for all of them.</p>}
       <div className="pin-name-grid">
         {text.map((t, i) => (
           <label key={i}><span>{i + 1}</span>

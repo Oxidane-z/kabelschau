@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { type Line, countPins, pairsText, settles } from './connections'
 import type { Style } from './doc'
+import { Fold } from './Fold'
 import type { Settled } from './model/types'
 
 // What a person can settle of a line that waits (ConnectionList.tsx): which pins go together, where the nets do not say
@@ -25,7 +26,7 @@ export function SettleLine({ line, library, settle }: { line: Line; /** the mode
     ...Object.fromEntries(ENDS.flatMap(end => (modelOf(end) && !line.ends[end].plug && (models[end] || line.settled[end]) ? [[end, modelOf(end)]] : []))),
   })
   const same = Object.fromEntries(from.pins.filter(p => to.pins.some(q => q.pin === p.pin)).map(p => [p.pin, p.pin])), left = to.pins.filter(q => !taken.has(q.pin) && q.net)
-  return <details className="more cl-settle"><summary>Settle {line.id} here</summary>
+  return <div className="cl-settle"><Fold line={`Settle ${line.id} here`}>
     {ENDS.map(end => {
       const e = line.ends[end], n = countPins(e.pins.map(p => p.pin)), others = library.filter(s => (Number(s.pincount) || s.pins?.length) === n && !e.housings.some(h => h.style === s.id))
       return <label key={end} className="field"><span>Connector model at {e.board}.{e.connector}</span>
@@ -47,7 +48,7 @@ export function SettleLine({ line, library, settle }: { line: Line; /** the mode
     </table>
     {wired && left.length > 0 && <p className="muted">No wire at {to.board}.{to.connector}: {left.map(q => `${q.pin} (${q.net})`).join(', ')}.</p>}
     <button type="button" disabled={!pairs.length} onClick={send}>Settle {line.id} like this: {pairs.length} wire{pairs.length === 1 ? '' : 's'}</button>
-  </details>
+  </Fold></div>
 }
 
 /** What was settled of a line, and the way back. */

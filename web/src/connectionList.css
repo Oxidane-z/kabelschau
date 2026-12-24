@@ -4,8 +4,8 @@
 .connection-list h4 { margin: 18px 0 6px; font-size: 14px; }
 .connection-list .cl-paste { display: grid; gap: 4px; }
 .connection-list textarea { width: 100%; box-sizing: border-box; padding: 6px 8px; border: 1px solid var(--line); border-radius: 7px; background: var(--card); color: var(--ink); font: 12px var(--mono); resize: vertical; }
-.connection-list .cl-example pre { overflow: auto; margin: 6px 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 7px; font: 12px var(--mono); }
-.connection-list .assembly-scroll button { padding: 4px 10px; border: 1px solid var(--line); border-radius: 7px; }
+.connection-list .cl-example { overflow: auto; margin: 6px 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 7px; font: 12px var(--mono); }
+.connection-list .assembly-scroll button:not(.fold, .help) { padding: 4px 10px; border: 1px solid var(--line); border-radius: 7px; }
 .connection-list input[aria-invalid=true] { border-color: var(--hot); }
 .connection-list .bh-wires select { width: 100%; }
 .connection-list .cl-count { font-weight: 650; }
@@ -15,7 +15,7 @@
 .connection-list ul.cl-why { margin: 3px 0 0; padding-left: 18px; font-size: 12.5px; }
 .connection-list ul.cl-why li { margin: 2px 0; }
 /* what a person settles of a line: the models at its two ends, and its pins */
-.connection-list .cl-settle > * + * { margin-top: 8px; }
+.connection-list .cl-settle .fold-body > * + * { margin-top: 8px; }
 .connection-list .cl-settle .field > span:first-child { width: 230px; overflow-wrap: anywhere; }
 .connection-list .cl-settle table { max-width: 620px; }
 @media (max-width: 720px) {

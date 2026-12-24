@@ -45,7 +45,9 @@ describe('harnesses from a list, by keys', () => {
     for (let i = 0; i < 20 && !h.at().startsWith(NAME); i++) h.press('ArrowDown')
     h.press('Enter')
     await p.until(box, 'the dialog')
-    expect(box().textContent).toContain('are kept in the design')
+    expect(box().textContent).toContain('A table with a line for each cable')
+    p.click(inBox('header button.help'))
+    expect(inBox('.help-text').textContent).toContain('are kept in the design')
     expect(p.button('Make', box())).toBeFalsy()
     expect(keep().hasAttribute('disabled')).toBe(true)
 
@@ -64,11 +66,10 @@ describe('harnesses from a list, by keys', () => {
     expect(part('Lines that wait').split('The diameter over the insulation of the 28 AWG wire is not given').length - 1).toBe(1)
 
     // the certain ones are a count that unfolds
-    const fold = box().querySelectorAll('details').find(d => d.textContent.startsWith('3 lines are certain'))!
-    expect(fold.hasAttribute('open')).toBe(false)
-    h.tabTo(e => e === fold.querySelector('summary'))
-    expect(fold.textContent).toContain('4 wires: 1-1 +5V, 2-2 CANH, 3-3 CANL, 4-4 GND')
-    expect(fold.textContent).toContain('at both ends')
+    expect(box().textContent).not.toContain('4 wires: 1-1 +5V')
+    go('3 lines are certain'); h.press('Enter')
+    expect(box().textContent).toContain('4 wires: 1-1 +5V, 2-2 CANH, 3-3 CANL, 4-4 GND')
+    expect(box().textContent).toContain('at both ends')
 
     expect(part('Lines that wait')).toContain('The diameter over the insulation of the 28 AWG wire is not given.')
     go('Insulation diameter of 28 AWG wire in mm'); h.write('0')
@@ -135,11 +136,11 @@ describe('harnesses from a list, by keys', () => {
 
     // K08: its nets have different names on its two boards
     await open(); await p.until(() => count() === '10 lines: 0 certain, 7 wait, 3 made.', 'the list of the design')
-    expect(box().querySelectorAll('details').find(d => d.textContent.startsWith('3 lines are made'))!.textContent).toContain('4 wires (W1, W2, W3, W4) on S1')
+    go('3 lines are made'); h.press('Enter')
+    expect(box().textContent).toContain('4 wires (W1, W2, W3, W4) on S1')
     go('Insulation diameter of 28 AWG wire in mm'); h.write('0.95')
     await p.until(() => !part('Lines that wait').includes('over the insulation of the 28 AWG'), 'the diameter')
-    const settle = () => box().querySelectorAll('details.cl-settle').find(d => d.textContent.startsWith('Settle K08 here'))
-    h.tabTo(e => e === settle()!.querySelector('summary')); h.press('Enter')
+    go('Settle K08 here'); h.press('Enter')
     const pin = (n: number) => `Pin of sensor-A.J4 for pin ${n} of K08`
     expect(label(pin(3)).querySelectorAll('option').map(o => o.textContent)).toEqual(['no wire', '1 · VALVE', '2 · LAMP', '3 · GND'])
     go(pin(1)); change('2'); go(pin(2)); change('1')
@@ -150,7 +151,7 @@ describe('harnesses from a list, by keys', () => {
     expect(box().textContent).toContain('Settled here: pins 1-2, 2-1, 3-3.')
     go('Undo this for K08'); h.press('Enter')
     await p.until(() => count() === '10 lines: 0 certain, 7 wait, 3 made.', 'that it waits again')
-    h.tabTo(e => e === settle()!.querySelector('summary')); h.press('Enter')
+    go('Settle K08 here'); h.press('Enter')
     go('Pin to pin'); h.press('Enter'); go('Settle K08 like this: 3 wires'); h.press('Enter')
     await p.until(() => count() === '10 lines: 1 certain, 6 wait, 3 made.', 'that it is certain')
     p.act(() => { const e = box().querySelector('footer input'); e.checked = true; fire(e, 'click') })
@@ -193,6 +194,7 @@ describe('harnesses from a list, by keys', () => {
     await open(); paste([LIST.split('\n')[0], ...Array.from({ length: 60 }, (_, i) => row.replace('K01', `L${i + 1}`))].join('\n'))
     await p.until(() => count(), 'the lines')
     expect(lines('Lines that wait')).toHaveLength(60)
+    go('What a list looks like'); h.press('Enter')
     expect(label('Example list').textContent).toBe(EXAMPLE)
     let copied = ''
     Object.defineProperty(globalThis.navigator, 'clipboard', { value: { writeText: async (t: string) => { copied = t } }, configurable: true })

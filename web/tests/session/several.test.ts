@@ -104,7 +104,7 @@ describe('wires picked together', () => {
   })
   it('from the rows of a connector, which stay there to pick more of', () => {
     press('J2')
-    const row = (id: string) => inspector().querySelectorAll('.wire-row').find(r => r.querySelector('b').textContent === id)!
+    const row = (id: string) => inspector().querySelectorAll('.wire-line').find(r => r.querySelector('b').textContent === id)!
     p.click(row('W1'), ctrl)
     expect([title(), boxes().length, ticked()]).toEqual(['1 wire selected', 4, ['W1']])
     p.click(box('W4'), shift)

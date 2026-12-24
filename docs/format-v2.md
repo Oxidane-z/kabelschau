@@ -240,8 +240,9 @@ number says what is bought. A coax has a shield without saying `shield: true`. A
 called `J1.shell` where a test names it. At any other end (a pin header, a splice, a loose end) the shield is
 terminated like that of any cable, in `shield_ends` or with a wire of `core: s`. `src/kabelschau/coax.json` has
 the common types with their impedance and their makers' figures; the editor copies them into the design when a
-type is chosen, and a design may give others. A connector model lists the types it is made for in `cables`
-(`RG178/RG196`), and its `impedance_ohm`.
+type is chosen, and a design may give others. Without `od_mm` the diameter of its run is not known, and nothing is
+estimated for it. A connector model lists the types it is made for in `cables`, as a list or as one text with `/`
+between them (`RG178/RG196`), and its `impedance_ohm`.
 
 The checks hold a coax against the connectors it is on:
 
@@ -253,6 +254,10 @@ The checks hold a coax against the connectors it is on:
 | `coax-joint` | its centre conductor is joined in a splice | for review |
 | `coax-shield` | at one end its shield goes nowhere | for review |
 | `not-coax` | a wire that is not in a coax is on a connector for one | for review |
+
+Two more are no findings to confirm. `coax-unchecked` (warning) keeps nothing from being made: the type is not in the
+table, or the connector model does not say what it takes, so the two could not be held against each other. `bad-coax`
+is an error where a coax has more than one centre conductor, and a warning where a `kind` is not known.
 
 A cable without `kind` is read as before, whatever its `type` says.
 
@@ -274,6 +279,22 @@ wires of a group are not in one cable, a pair has not two, or the pitch is no le
 fewer than two wires are in it. For review are `twist-apart` (its wires take different ways), `pair-length` (the
 two wires of a pair are cut to different lengths) and `pair-not-twisted` (two wires that are declared or named as a
 differential pair are not twisted together).
+
+Two wires between the same two places are taken for a differential pair when their pins declare it (`pair`,
+`polarity`), or when their names are equal but for one of these: `_P`/`_N` or `+`/`-` at the end, `DP`/`DM` (`DN`),
+`H`/`L` after CAN, `A`/`B` or `Y`/`Z` after RS485 or RS422. Supplies, grounds and the leads of a load (`LED+`, `MOTOR-`)
+are never one. Wires inside a finished cable are left out.
+
+Loose wires of a group are cut longer than their run by what their turns take up: the run times
+`sqrt(1 + (pi * d / pitch)^2)`, before the allowance. `d` is the mean `od_mm` of a pair, and `od / sin(pi / n)` for n
+wires. It takes the `pitch_mm` and the `od_mm` of every wire. Where one is missing nothing is added, `take_up_percent`
+in the report's `twists` is null, and the drawing says that the cut lengths leave it out. Loose wires are twisted by
+hand, and the drawing says so in its notes. Cores of a cable, and wires inside a finished cable, are bought as they are.
+
+The editor writes a differential pair as a twist with `pair: true`. `pair` on a cable is still read, and says that the
+whole cable is one pair. A wire that goes into or out of a cable without the others leaves its twist, and a twist with
+one wire left is removed. The canvas draws the wires of a twist, and the cores of a cable that is `twisted` or a `pair`,
+winding round each other. The turns drawn are not to scale: `pitch_mm` does not change them.
 
 **One signal to several places** can be built two ways, and they are different things to make:
 
@@ -428,6 +449,7 @@ An interface may rely on this:
   | `connector` | `style` |
   | `style` | `mates`, `terminals`, `cables` |
   | `cable` | `type`, `shield`, `shield_ends`, `min_bend_mm` |
+  | `twist` | `pitch_mm` |
   | `finished_cable` | `part`, `length_mm`, `ends` |
   | `interface` | `part`, `pins` |
   | `binding` | `pins`; its `id` is the interface |

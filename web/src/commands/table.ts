@@ -14,6 +14,7 @@ import { pinTable } from './pinTable'
 import { placing } from './place'
 import { project } from './project'
 import { read } from './read'
+import { replacing } from './replace'
 import { review } from './review'
 import { splice } from './splice'
 import { style } from './style'
@@ -29,6 +30,7 @@ import { wires } from './wires'
 export const TABLE = {
   ...design,
   ...connector,
+  ...replacing,
   ...items,
   ...node,
   ...splice,

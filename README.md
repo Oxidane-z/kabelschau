@@ -11,7 +11,7 @@ There is no server and no account: a design never leaves your machine.
 
 **[Open the editor](https://oxidane-z.github.io/kabelschau/)** and choose **Load the demo**.
 
-![The editor with the demo harness: parts on the left, the canvas, and the list of wire ends](https://raw.githubusercontent.com/Oxidane-z/kabelschau/main/docs/img/editor.png)
+![The editor with the demo harness: parts on the left, the canvas, and the table of wires](https://raw.githubusercontent.com/Oxidane-z/kabelschau/main/docs/img/editor.png)
 
 ## What you get
 

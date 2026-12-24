@@ -5,9 +5,12 @@ import { BUILTIN, loadLibrary, refreshBuiltins, saveLibrary } from '../shelf'
 /** The connector models kept for every design. */
 export function useLibrary(say: (what: string) => void) {
   const [mine, keep] = useState(loadLibrary)
-  const setMine = (list: Style[]) => {
+  /** False, and it is said, if the browser could not keep it: it is then there until the page goes. */
+  const setMine = (list: Style[]): boolean => {
     keep(list)
-    if (!saveLibrary(list)) say('Your library is too big for this browser to keep. Export it to a file, or remove some pictures.')
+    const kept = saveLibrary(list)
+    if (!kept) say('Your library is too big for this browser to keep. Export it to a file, or remove some pictures.')
+    return kept
   }
   /** Connector models to look for a board connector's mating housing in: your own first, then the
    *  built-in ones, without their pictures. */

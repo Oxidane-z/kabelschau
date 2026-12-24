@@ -202,7 +202,7 @@ def summarize(docs: list[dict]) -> dict:
 
 
 # the cut list's columns a change is looked for in: a wire's ends, size and terminals among them
-_COMPARED = ("from", "to", "signal", "color", "awg", "mm2", "cable", "cut_mm", "route", "from_terminal", "to_terminal")
+_COMPARED = ("from", "to", "signal", "color", "awg", "mm2", "cable", "cut_mm", "route", "from_terminal", "to_terminal", "twist")
 
 
 def _same(a, b) -> bool:

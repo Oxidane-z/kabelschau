@@ -3,7 +3,8 @@
 A line is one row of the list (connections.py): a cable between two board connectors. It is ``certain`` when nothing
 about it is open: both connectors are recorded and fitted, their nets go together in one way only, one housing mates
 each, a terminal takes the wire, and the kind of cable does not contradict the boards. Else it ``waits``, with every
-reason there is, each with a stable code (``CODES``). Nothing is chosen between two that fit.
+reason there is, each with a stable code (``CODES``). Nothing is chosen between two that fit: a person settles that, and
+the row keeps it (``settled``: which pins go together, and the housing at each end). It goes before the list and the names.
 
 Nothing is judged here that is judged elsewhere: which nets go together and which housings mate is for proposals.py,
 whether a connector is fitted for boards.py, whether a terminal takes a wire for terminals.py, a coax for coax.py.
@@ -22,7 +23,7 @@ from .coax import is_rf, takes
 from .connections import insulation, is_made, pairs, reasons, rows, size, split_end
 from .names import join as _join
 from .proposals import housings, propose_wires
-from .values import meant, wire_area
+from .values import _num, meant, wire_area
 
 CODES = ("bad-line", "no-board", "no-connector", "not-fitted", "names-open", "pin-taken", "no-housing", "several-housings",
          "kind-differs", "no-terminal", "insulation-missing")
@@ -74,6 +75,8 @@ class _Library:
             self.recorded.setdefault(i["_device"], []).append(i)
         self.known = {str(s["id"]): s for s in [*(styles or []), *design.styles.values()] if isinstance(s, dict) and s.get("id")}
         self.there, self.mating, self.crimps = styles is not None, {}, {}
+        self.plugs = {b["interface"]: b["connector"] for b in design.bindings}
+        self.cavities = {b["interface"]: b["_pins"] for b in design.bindings}
 
     def mates(self, part: dict) -> list:
         """The models that mate a board connector; two of one maker's part number are one housing."""
@@ -106,6 +109,7 @@ class _Line:
 
     def __init__(self, design, held, row: dict, library: _Library):
         self.d, self.held, self.row, self.library = design, held, row, library
+        self.settled = row["settled"] if isinstance(row.get("settled"), dict) else {}
         self.unread = row["unread"] if isinstance(row.get("unread"), dict) else {}
         self.reasons: list = []
         self.wires, self.left, self.notes = [], {"from": [], "to": []}, []
@@ -115,9 +119,10 @@ class _Line:
         self.reasons.append(dict({"code": code, "message": message, "end": end}, **more))
 
     def _end(self, end: str) -> dict:
-        """Where the line ends: ``{board, connector, device, interface, housing, housings}``."""
+        """Where the line ends: ``{board, connector, device, interface, plug, housing, housings, pins}``."""
         board, connector = split_end(self.row.get(end))
-        out = {"board": board, "connector": connector, "device": "", "interface": "", "housing": "", "housings": [], "_itf": None, "_style": None}
+        out = {"board": board, "connector": connector, "device": "", "interface": "", "plug": "", "housing": "", "housings": [], "pins": [],
+               "_itf": None, "_found": []}
         if not board or not connector:                  # reasons() of the row says so
             return out
         out["device"] = did = device_of(self.d, self.held, board)
@@ -137,7 +142,8 @@ class _Line:
         elif not found[0]["_pins"]:
             self.say("no-connector", "%s of %s has no pins that are known." % (connector, board), end)
         else:
-            out.update(interface=found[0]["id"], _itf=found[0])
+            out.update(interface=found[0]["id"], plug=self.library.plugs.get(found[0]["id"], ""), _itf=found[0],
+                       pins=[{"pin": p["pin"], "net": str(p.get("net") or ""), "state": p["state"]} for p in part_of(found[0])["pins"]])
         return out
 
     def name(self, end: str) -> str:
@@ -157,8 +163,9 @@ class _Line:
             return
         pa, pb = part_of(a), part_of(b)
         net = {end: {p["pin"]: str(p.get("net") or "") for p in part["pins"]} for end, part in zip(ENDS, (pa, pb))}
-        if self.row.get("pins") not in (None, ""):
-            self._given(net, pa, pb)
+        chosen = str(self.settled.get("pins") or "")
+        if chosen or self.row.get("pins") not in (None, ""):
+            self._given(net, pa, pb, chosen)
             return
         texts = [json.dumps([{k: p[k] for k in ("pin", "state", "net", "type") if k in p} for p in part["pins"]]) for part in (pa, pb)]
         got = _proposed(*texts)
@@ -186,20 +193,28 @@ class _Line:
         elif not self.wires and not got["unclear"]:
             self.say("names-open", "No net of %s goes with one of %s." % (self.name("from"), self.name("to")))
 
-    def _given(self, net: dict, pa: dict, pb: dict) -> None:
-        said, why = pairs(str(self.row["pins"]))
+    def _given(self, net: dict, pa: dict, pb: dict, chosen: str) -> None:
+        """The pins as the list has them, or as they were ``chosen`` here."""
+        said, why = pairs(chosen or str(self.row["pins"]))
+        code = "names-open" if chosen else "bad-line"
         if why:                                         # reasons() of the row says so
+            if chosen:
+                self.say(code, "%s%s." % (why[0].upper(), why[1:]))
             return
+        if chosen and self.row.get("pins") not in (None, "", chosen):
+            self.notes.append("The list says %s for the pins: %s was chosen here." % (self.row["pins"], chosen))
         if said == "straight":
             said = [[p["pin"], p["pin"]] for p in pa["pins"] if p["pin"] in net["to"]]
             if not said:
-                self.say("bad-line", "Straight joins no pin: %s and %s have none of one number." % (self.name("from"), self.name("to")))
+                self.say(code, "Straight joins no pin: %s and %s have none of one number." % (self.name("from"), self.name("to")))
         gone = {end: [p[i] for p in said if p[i] not in net[end]] for i, end in enumerate(ENDS)}
         for end in ENDS:
             if gone[end]:
-                self.say("bad-line", "%s has no pin %s, which the list names. It has %s." % (self.name(end), _join(gone[end], 6), _join(net[end], 12)), end)
+                self.say(code, "%s has no pin %s, which %s. It has %s." % (
+                    self.name(end), _join(gone[end], 6), "was chosen for it" if chosen else "the list names", _join(net[end], 12)), end)
         said = [p for p in said if p[0] in net["from"] and p[1] in net["to"]]
-        self.wires = [{"from": x, "to": y, "net": net["from"][x] or net["to"][y], "basis": "as the list says"} for x, y in said]
+        self.wires = [dict({"from": x, "to": y, "net": net["from"][x] or net["to"][y], "basis": "as chosen here" if chosen else "as the list says"},
+                           **({"other": net["to"][y]} if net["from"][x] and net["to"][y] and net["from"][x].upper() != net["to"][y].upper() else {})) for x, y in said]
         for i, (end, part) in enumerate(zip(ENDS, (pa, pb))):
             on = {p[i] for p in said}
             nets: dict = {}
@@ -226,21 +241,76 @@ class _Line:
             for w in self.wires:
                 used.setdefault((self.ends[end]["interface"], w[end]), "the line %s" % (self.row.get("id") or "above"))
 
-    # ---- the housings ----
-    def housed(self) -> None:
-        bound = {b["interface"]: b["connector"] for b in self.d.bindings}
+    def plugged(self, used: dict) -> None:
+        """Whether the plug that is on a board connector already, or that a line above this one puts there, can take these
+        wires too. A finished cable comes with its plugs on: it shares none."""
+        finished = self.row.get("kind") == "finished"
         for end in ENDS:
             it = self.ends[end]
+            who, whole = used.get((it["interface"], None), ("", False)) if it["interface"] else ("", False)
+            lacks = [w[end] for w in self.wires if w[end] not in self.library.cavities[it["interface"]]] if it["plug"] else []
+            if who and whole:
+                self.say("pin-taken", "The plug on %s is on a finished cable, %s, so no wire can be put in it." % (self.name(end), who), end)
+            elif who and finished:
+                self.say("pin-taken", "%s has a plug already, for %s, and a finished cable comes with plugs of its own." % (self.name(end), who), end)
+            elif lacks:
+                self.say("pin-taken", "The plug on %s, %s, has no cavity that is known to meet pin %s." % (self.name(end), it["plug"], _join(lacks, 8)), end)
+        for end in ENDS:
+            if self.ends[end]["interface"]:
+                used.setdefault((self.ends[end]["interface"], None), ("the line %s" % (self.row.get("id") or "above"), finished))
+
+    # ---- the housings ----
+    def _chosen(self, end: str, sid: str) -> list:
+        """The housing chosen for an end, or none, with the reason why it cannot be."""
+        style, n = self.library.known.get(sid), electrical_count(part_of(self.ends[end]["_itf"]))
+        has = max(int(_num(style.get("pincount")) or 0), len(style.get("pins") or [])) if style else 0
+        if style is None:
+            self.say("no-housing", "The connector model chosen for %s, %s, is not in the library." % (self.name(end), sid), end)
+        elif has != n:
+            self.say("no-housing", "%s, chosen for %s, has %d pin%s, and it needs %d." % (_model(style), self.name(end), has, "" if has == 1 else "s", n), end)
+        return [style] if style and has == n else []
+
+    def _named(self, sid: str) -> str:
+        return _model(self.library.known.get(sid) or {"id": sid})
+
+    def housed(self, picked: dict) -> None:
+        """The housing at each end. ``picked``: those a person chose, by board connector, ``{interface: (line, style)}``: one
+        connector takes one plug, so that what was chosen for a line is so for every other line there."""
+        for end in ENDS:
+            it, own = self.ends[end], str(self.settled.get(end) or "")
             if it["_itf"] is None:
                 continue
-            conn = bound.get(it["interface"])
-            style = self.library.known.get(str(self.d.connectors[conn].get("style"))) if conn else None
-            found = [style] if style else self.library.mates(part_of(it["_itf"]))       # one that is there already is shared
+            who, sid = picked.get(it["interface"], ("", "")) if self.row.get("kind") != "finished" else ("", own)
+            if it["plug"]:                              # one that is there already is shared
+                there = str(self.d.connectors[it["plug"]].get("style") or "")
+                if own and own != there and there in self.library.known:
+                    self.say("several-housings", "%s was chosen for %s, and the plug that is there, %s, is %s." % (
+                        self._named(own), self.name(end), it["plug"], self._named(there)), end)
+                style = self.library.known.get(there)
+                if style is None:
+                    self.say("no-housing", "The plug on %s is in the harness already, as %s, and has no connector model: choose it there." % (self.name(end), it["plug"]), end)
+                    continue
+                found = mate = [style]
+            else:
+                mate = found = self.library.mates(part_of(it["_itf"]))
+                if own and sid != own:
+                    self.say("several-housings", "%s was chosen for %s here, and %s for the line %s. One connector takes one plug." % (
+                        self._named(own), self.name(end), self._named(sid), who), end)
+                elif sid and not own:
+                    self.notes.append("%s has the plug that was chosen for the line %s." % (self.name(end), who))
+                sid = own or sid
+                if sid:
+                    found = self._chosen(end, sid)
+                    mate = mate + [s for s in found if all(s["id"] != m["id"] for m in mate)]
+            it["_found"] = found
             if len(found) > 1 and self.row.get("kind") == "coax" and self.row.get("type"):     # of those that mate, the ones made for it
                 found = [s for s in found if takes(s, self.row["type"])] or found
-            it["housings"] = [{"style": str(s["id"]), "model": _model(s)} for s in found]
+                it["_found"], mate = found, found + [s for s in mate if s not in found]
+            it["housings"] = [{"style": str(s["id"]), "model": _model(s)} for s in mate]
             if len(found) == 1:
-                it.update(housing=str(found[0]["id"]), _style=found[0])
+                it["housing"] = str(found[0]["id"])
+            elif not found and sid:
+                pass                                    # _chosen says why
             elif not found:
                 n = electrical_count(part_of(it["_itf"]))
                 self.say("no-housing", "No connector model is known to mate %s (%s), with %d pin%s." % (
@@ -255,17 +325,20 @@ class _Line:
         if not self.library.there or kind == "finished" or "kind" in self.unread:
             return
         for end in ENDS:
-            found = [self.library.known[h["style"]] for h in self.ends[end]["housings"]]
+            found = self.ends[end]["_found"]
             rf = [is_rf(s) for s in found]
             if kind == "coax" and found and not any(rf):
                 self.say("kind-differs", "The list says coax, and %s is no connector for coaxial cable." % self.name(end), end)
             elif kind != "coax" and found and all(rf):
                 self.say("kind-differs", "%s is a connector for coaxial cable, and the list %s." % (
                     self.name(end), "says %s" % kind if kind else "gives no kind"), end)
+            elif found and all(s.get("prebuilt") for s in found):
+                self.say("kind-differs", "%s, for %s, only comes on a finished cable, and the list %s." % (
+                    _model(found[0]), self.name(end), "says %s" % kind if kind else "gives no kind"), end)
 
     def crimped(self) -> None:
         kind, row = self.row.get("kind") or "", self.row
-        ends = [(end, self.ends[end]["_style"]) for end in ENDS if self.ends[end]["_style"] is not None]
+        ends = [(end, self.ends[end]["_found"][0]) for end in ENDS if len(self.ends[end]["_found"]) == 1]
         if kind == "finished" or not ends or any(s.get("prebuilt") for _, s in ends):       # they come with their ends on
             return
         if kind == "coax":
@@ -304,34 +377,48 @@ class _Line:
         return {"id": str(row.get("id") or ""), "from": str(row.get("from") or ""), "to": str(row.get("to") or ""), "kind": str(row.get("kind") or ""),
                 "state": WAITS if self.reasons else CERTAIN if self.library.there else OPEN, "reasons": self.reasons,
                 "ends": {end: {k: v for k, v in it.items() if k[0] != "_"} for end, it in self.ends.items()},
-                "wires": self.wires, "left": self.left, "not_given": lacks, "notes": self.notes}
+                "wires": self.wires, "left": self.left, "not_given": lacks, "notes": self.notes,
+                "settled": {k: str(self.settled[k]) for k in ("pins", *ENDS) if self.settled.get(k)}}
 
 
 # ---- all of them -------------------------------------------------------------------------------------------
 
-def _wired(design) -> dict:
-    """The board pins the harness has wires on, ``{(interface, pin): "W1"}``."""
+def _wired(design, bought) -> dict:
+    """The board pins the harness has wires on, ``{(interface, pin): "W1"}``, and by ``(interface, None)`` the plugs that are in
+    use: which it is, and whether it is on a finished cable. ``bought``: connectors on one that the design does not say yet."""
     on: dict = {}
     for w in design.wires:
         for e in (w["_from"], w["_to"]):
             if e["connector"]:
                 on.setdefault((e["connector"], str(e["pin"])), w["id"])
-    return {(b["interface"], bp): on[(b["connector"], hp)] for b in design.bindings for bp, hp in b["_pins"].items() if (b["connector"], hp) in on}
+    out = {(b["interface"], bp): on[(b["connector"], hp)] for b in design.bindings for bp, hp in b["_pins"].items() if (b["connector"], hp) in on}
+    busy, whole = {cid for cid, _pin in on}, {e for f in design.finished.values() for e in f["ends"]} | set(bought)
+    for b in design.bindings:
+        cid = b["connector"]
+        if cid in busy or cid in whole:
+            style = design.styles.get(str(design.connectors[cid].get("style"))) or {}
+            out[(b["interface"], None)] = (cid, cid in whole or bool(style.get("prebuilt")))
+    return out
 
 
-def judge(design, doc: dict, styles=None) -> list:
+def judge(design, doc: dict, styles=None, bought=()) -> list:
     """Each line of a design's list, in its order: ``{id, from, to, kind, state, reasons, ends, wires, left, not_given,
-    notes}``. ``state`` is ``certain``, ``waits``, ``open`` (as far as can be said without a library of housings) or
+    notes, settled}``. ``state`` is ``certain``, ``waits``, ``open`` (as far as can be said without a library of housings) or
     ``made``. ``reasons`` are all there are, ``{code, message, end}``, ``end`` being ``from``, ``to`` or "" for both.
-    ``ends`` are the board connectors, with the ``housing`` each would take; ``wires`` the pins that would be joined;
-    ``left`` the nets no wire takes; ``not_given`` what the list leaves out."""
+    ``ends`` are the board connectors, with the ``plug`` the harness has there already or the ``housing`` each would take;
+    ``wires`` the pins that would be joined;
+    ``left`` the nets no wire takes; ``not_given`` what the list leaves out. ``bought``: connectors that are to be on a
+    finished cable, which the design does not have yet."""
     held, listed = doc.get("connections"), rows(doc)
-    library, used = _Library(design, styles), _wired(design)
+    library, used = _Library(design, styles), _wired(design, bought)
     ids = [str(r.get("id")) for r in listed if r.get("id") not in (None, "")]
     many = {i for i in ids if ids.count(i) > 1} if len(set(ids)) < len(ids) else set()
-    out = []
-    for row in listed:
-        line = _Line(design, held, row, library)
+    out, all_, picked = [], [_Line(design, held, row, library) for row in listed], {}
+    for line in all_:
+        for end in ENDS if not is_made(line.row) and line.row.get("kind") != "finished" else ():     # one on a finished cable is not shared
+            if line.settled.get(end) and line.ends[end]["interface"]:
+                picked.setdefault(line.ends[end]["interface"], (str(line.row.get("id") or ""), str(line.settled[end])))
+    for row, line in zip(listed, all_):
         if is_made(row):
             line.reasons = []
             out.append(dict(line.told(), state=MADE))
@@ -343,8 +430,9 @@ def judge(design, doc: dict, styles=None) -> list:
         line.fitted()
         line.nets()
         line.taken(used)
+        line.plugged(used)
         if library.there:
-            line.housed()
+            line.housed(picked)
         line.kind()
         if library.there:
             line.crimped()

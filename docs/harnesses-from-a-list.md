@@ -1,7 +1,8 @@
 # All harnesses from a list of connections, made again without losing work
 
 A design. Reading a list and making its harnesses (parts 1 and 2) come with 0.3.0, the rest after it. The owner approved it on 2026-12-24, with all of [section 9](#9-decided) as proposed.
-**Built so far: part 1** of [section 11](#11-how-it-is-built-afterwards), reading and checking the list. Nothing is made of a list yet.
+**Built so far: parts 1 and 2** of [section 11](#11-how-it-is-built-afterwards), reading the list and making its cables. A line that was made is
+not brought up to date yet when the list or a board changes (part 3).
 
 Today a person picks the two connectors of every cable. With this a list says which connectors are joined, the boards say what
 is on their pins, and all harnesses are made at once. Lists and boards change, and people work on what was made. So the
@@ -187,6 +188,10 @@ connections:                                # the list, as it was read last
         ends: [ { connector: fc-J3, style: jst-gh-04 }, { connector: sensor-A-J1, style: jst-gh-04 } ]
         wires:
           - { id: W1, from: fc-J3.1, to: sensor-A-J1.1, nets: [+5V, VCC_5V], awg: 28, color: RD }
+    - id: K08
+      from: fc.J8
+      to: sensor-A.J4
+      settled: { pins: "1-1, 2-3", from: jst-zh-03 }        # what a person decided where the list and the boards leave it open
 devices:
   - id: sensor-A
     outline: [[0, 0], [50, 0], [50, 30], [0, 30]]      # the board's edge, in mm, as seen from its top side

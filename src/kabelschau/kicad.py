@@ -30,7 +30,7 @@ import json
 import re
 
 from . import altium, sexpr
-from .boards import _field, _MAKER_FIELDS, _natural, _PART_FIELDS, _pins, _REF_CONNECTOR, _summary, dnp_state, dnp_words, electrical_count, pin_state      # noqa: F401  electrical_count asked for here too
+from .boards import _field, _MAKER_FIELDS, _natural, _PART_FIELDS, _pins, _REF_CONNECTOR, _summary, cavities, dnp_state, dnp_words, electrical_count, pin_state      # noqa: F401  electrical_count asked for here too
 from .checks import board_pin
 from .design import Design
 from .erc import ATTRIBUTES
@@ -526,12 +526,8 @@ def board_harness(spec: dict, styles: list = ()) -> dict:
     for r in resolved:
         pins = [p["pin"] for p in r["part"]["pins"]]
         h = r["housing"]
-        if pins and all(p.isdigit() for p in pins):
-            r["map"] = {p: int(p) for p in pins}
-            count = max(r["map"].values())
-        else:
-            r["map"] = {p: i for i, p in enumerate(sorted(pins, key=_natural), 1)}
-            count = len(pins)
+        r["map"], count = cavities(pins)
+        if not (pins and all(p.isdigit() for p in pins)):
             issues.append(_issue("pin-order", "%s %s has pins that are not numbered (%s); they are given harness pins 1 "
                                  "to %d in that order. Check them against the housing." % (r["device"], r["part"]["ref"],
                                  ", ".join(pins[:6]) + ("…" if len(pins) > 6 else ""), count), r["connector"],
@@ -702,12 +698,8 @@ def add_board(doc: dict, spec: dict, styles: list = ()) -> dict:
 
     # board pin -> harness pin, as board_harness numbers them
     pins = [p["pin"] for p in part["pins"]]
-    if pins and all(p.isdigit() for p in pins):
-        bmap = {p: int(p) for p in pins}
-        count = max(bmap.values())
-    else:
-        bmap = {p: i for i, p in enumerate(sorted(pins, key=_natural), 1)}
-        count = len(pins)
+    bmap, count = cavities(pins)
+    if not (pins and all(p.isdigit() for p in pins)):
         issues.append(_issue("pin-order", "%s %s has pins that are not numbered (%s); they are given harness pins 1 to %d "
                              "in that order. Check them against the housing." % (did, part["ref"], ", ".join(pins[:6])
                              + ("…" if len(pins) > 6 else ""), count), cid, refs=[cid]))

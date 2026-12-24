@@ -75,6 +75,8 @@ def _cases():
     record = taken()["document"]                                      # with one line made, and one whose nets have two names
     record["connections"]["rows"][0]["made"] = {"wires": [{"id": "W1"}]}
     next(i for i in record["devices"][0]["interfaces"] if i["ref"] == "J4")["pins"][1]["net"] = "3V3_AUX"
+    odd = next(i for i in record["devices"][0]["interfaces"] if i["ref"] == "J8")["pins"]               # and one of whose pins little is known
+    odd[0].update(nc=True), odd[1].update(nets=["FAN", "PUMP"]), odd[2].update(auto=True), odd.append({"pin": "4"})
     first = recorded["devices"][0]["id"]
     return [
         ("report", demo, None), ("draw", drawing, None), ("sheets", drawing, None),
@@ -93,6 +95,7 @@ def _cases():
         ("pin-table", {"doc": metric, "choices": {"connector": "J1", "unit": "mm2"}}, b"Pin;Signal;Size (mm2)\n1;5V;0,25\n2;;0.5\n"),
         ("pin-table", {"doc": metric, "choices": {"connector": "J1"}}, b"Pin,Gauge (AWG)\n2,20\n"),
         ("connections", dict(listed, action="read"), LIST.encode()), ("connections", dict(listed, action="take"), LIST.encode()),
+        ("connections", dict(listed, action="take", list=dict(listed["list"], make=True, settle={"K08": {"pins": "1-2, 3-3"}}, last={"W": 3})), LIST.encode()),
         ("connections", {"action": "read", "doc": record, "boards": [], "styles": STYLES, "list": {
             "delimiter": ",", "heading": 1, "columns": {"id": 0, "from": 1, "to": 2}, "remove": ["K05"], "insulation": {"28 AWG": 0.95, "30 AWG": None}}},
          b"Ref,A,B\nK01,fc.J2,sensor-A.J1\nK99,fc.J9,new.J1\n"),

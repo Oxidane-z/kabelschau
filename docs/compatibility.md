@@ -637,8 +637,8 @@ is and the `edits`, as plain data. It changes nothing; the edit itself is `takeP
 ## A list of connections (CSV)
 
 **File > Harnesses from a list** reads a table with a row for each cable of a system: which connector of which board it
-joins to which. It shows which lines are certain and why the others wait, and keeps the list and its boards in the design
-([format-v2.md](format-v2.md#the-list-a-system-is-made-from)), as one undo step. No cable is made of it yet.
+joins to which. It shows which lines are certain and why the others wait, makes the certain ones into cables, and keeps the
+list and its boards in the design ([format-v2.md](format-v2.md#the-list-a-system-is-made-from)), all as one undo step.
 
 - **The file**, or cells pasted from a spreadsheet, is read as a pin table is (above). A cell is text, and nothing in it is run.
 - **The columns** are `ID`, `From board`, `From connector`, `To board`, `To connector`, which it needs, and `Kind`, `Gauge`, `Length`,
@@ -667,4 +667,24 @@ A line is certain when nothing is open about it. Else it waits, with every reaso
 
 A net left over at one end only stops nothing, and is named. That names agree is a hint and no proof.
 
+**Settling a line.** Where the pins, the plug or both are open, the line has a table of its pins and a choice of connector models:
+those that mate, and any other with as many pins. What you settle is kept with the line. It goes before the list and the
+names, and is forgotten when the list gives the line other ends or pins. One board connector takes one plug, so the model chosen
+for one line holds for the others there. Everything else is put right in the list or the boards.
+
+**Making the cables.** Each certain line becomes a run of its length between two connectors, with its wires:
+
+- A connector that is there already is used again, with pins of its own for each cable. One on a finished cable is not shared.
+- `twisted` twists each declared differential pair by itself, and the other wires together. `coax` makes each wire the conductor of
+  a coax of the `Type`. `finished` makes one bought cable, with `Type` as its part number.
+- What the list leaves out stays open. The wires get a colour only if you ask for it: that of their pins, black for a ground,
+  red for a supply, and the others in turn.
+- Where the new cables close a loop, each wire says which way it runs (`via`), those that were there before too.
+- New cables are drawn beside the connector they start at, or below the drawing. Nothing that is there moves.
+- A made line is not changed by reading the list again. Change its cable in the harness.
+
+The package dialog says how many cables of the list are not made. That holds nothing back.
+
 From Python, `kabelschau.taking.take(doc, spec, boards, styles, data)` returns the design with the list, and what each line is.
+With `make` in `spec` it has the cables too. What a coax, a twist and a finished cable are, the colours and the places on the
+canvas are the editor's, in `web/src/made.ts` and `web/src/boards.ts`.

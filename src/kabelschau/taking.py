@@ -1,8 +1,9 @@
 """A list of connections and its boards taken into a design: the rows kept in its section ``connections``, and each board
 the list names recorded with all its connectors and their pins, used or not (docs/harnesses-from-a-list.md).
 
-No cable, wire, connector or housing is made of it. What of the list is certain and what waits is worked out from the
-design by lines.py, each time it is asked for.
+What of the list is certain and what waits is worked out from the design by lines.py, each time it is asked for. The
+certain lines are made into cables only where that is asked for (making.py), and what a person settled of one that waits
+is kept with its row.
 
     take(doc, spec, boards, styles, data)     the design with the list and its boards, and what the lines are then
     read(...)                                 the same without the design: a look at what taking it would give
@@ -11,7 +12,7 @@ from __future__ import annotations
 
 import copy
 
-from . import connections, lines
+from . import connections, lines, making
 from .boards import _natural
 from .cells import DASH, gauge, issue, key
 from .design import Design
@@ -80,11 +81,56 @@ def _said(row: dict) -> dict:
     return {k: row[k] for k in FIELDS if row.get(k) not in (None, "", {})}
 
 
-def _merge(held: list, fresh: list, remove) -> list:
+def _settle(rows: list, given) -> None:
+    """Puts what a person settled into the rows: ``{"K08": {pins, from, to}}``, each of them where it is given, and None
+    for a line where nothing is to be settled any more."""
+    if not isinstance(given or {}, dict):
+        raise Refused("bad-choice", "What is settled is given by the id of the line.")
+    for rid, said in (given or {}).items():
+        mine = [r for r in rows if str(r.get("id") or "") == str(rid)]
+        if len(mine) != 1:
+            raise Refused("bad-choice", "The list has %s, so nothing can be settled of it." % ("no line %s" % rid if not mine else "%d lines %s" % (len(mine), rid)))
+        if connections.is_made(mine[0]):
+            raise Refused("line-made", "%s is made already: change its cable in the harness." % rid)
+        if said is not None and (not isinstance(said, dict) or set(said) - set(connections.SETTLED) or any(v is not None and not isinstance(v, str) for v in said.values())):
+            raise Refused("bad-choice", "What is settled of %s are its pins, such as 1-4, 2-3, and the connector model at each end, by its id." % rid)
+        said = {k: said[k].strip() for k in connections.SETTLED if (said or {}).get(k) and said[k].strip()}
+        why = connections.pairs(said["pins"])[1] if "pins" in said else ""
+        if why:
+            raise Refused("bad-choice", "%s: %s." % (rid, why))
+        mine[0].pop("settled", None)
+        if said:
+            mine[0]["settled"] = said
+
+
+def _wanted(given, found: list) -> list:
+    """The places of the lines to make: ``True`` for all that are certain, or a list of ids."""
+    if given in (None, False):
+        return []
+    if given is True:
+        return [i for i, x in enumerate(found) if x["state"] == lines.CERTAIN]
+    if not isinstance(given, list):
+        raise Refused("bad-choice", "What to make is true for every line that is certain, or a list of ids.")
+    at = {x["id"]: i for i, x in enumerate(found) if x["id"]}
+    out = []
+    for rid in dict.fromkeys(str(x) for x in given):
+        if rid not in at:
+            raise Refused("bad-choice", "The list has no line %s." % rid)
+        line = found[at[rid]]
+        if line["state"] == lines.MADE:
+            raise Refused("line-made", "%s is made already." % rid)
+        if line["state"] != lines.CERTAIN:
+            raise Refused("line-waits", "%s waits, so it cannot be made yet. %s" % (rid, line["reasons"][0]["message"]))
+        out.append(at[rid])
+    return sorted(out)
+
+
+def _merge(held: list, fresh: list, remove, lapsed: list) -> list:
     """The rows of a design (``held``) with those of a list read again (``fresh``, as connections.read gives them):
     ``[(row, change, line)]``. A row is known again by its id; one the list no longer has stays until ``remove`` names it.
     A row something was made of is left as it is. ``change`` is ``new``, ``changed``, ``same``, ``gone`` or ``kept`` (made,
-    and the list says something else now), ``line`` the line of the file, 0 for a row that is not in it."""
+    and the list says something else now), ``line`` the line of the file, 0 for a row that is not in it. ``lapsed`` gets the
+    ids of rows whose ends or pins are others now, so that what was settled of them went."""
     old: dict = {}
     for r in held:
         old.setdefault(str(r.get("id") or ""), []).append(r)
@@ -97,6 +143,9 @@ def _merge(held: list, fresh: list, remove) -> list:
             out += [(b, "same" if _said(b) == _said(r) else "kept", line) for b in before if rid not in seen]
         else:
             b = before[0] if len(before) == 1 and rid not in seen else {}
+            if b.get("settled") and any(b.get(k) != r.get(k) for k in ("from", "to", "pins")):      # it was said of other ends
+                b = {k: v for k, v in b.items() if k != "settled"}
+                lapsed.append(rid)
             out.append((dict(r, **{k: v for k, v in b.items() if k not in FIELDS}),
                         "new" if not before else "same" if any(_said(x) == _said(r) for x in before) else "changed", line))
         seen.add(rid)
@@ -265,8 +314,16 @@ def _start(doc, spec) -> tuple:
     return {str(k): v for k, v in ties.items()}, {str(r) for r in remove}
 
 
+def _checked(new: dict) -> Design:
+    new["kabelschau"] = format_version(new)
+    design = Design(new)
+    if design.faults:
+        raise Refused("invalid-result", "Taking the list would leave the design failing its checks: %s Please report this." % design.faults[0].message)
+    return design
+
+
 def take(doc: dict, spec: dict, boards=(), styles=(), data=None) -> dict:
-    """``{list, boards, sizes, lines, gone, format, document, issues}``: the design with a list of connections and its
+    """``{list, boards, sizes, lines, gone, made, format, document, issues}``: the design with a list of connections and its
     boards, as a new document; ``doc`` itself is left as it was.
 
     ``data``: the list, a CSV file or pasted cells; without it the list the design has is looked at again, with the
@@ -274,14 +331,18 @@ def take(doc: dict, spec: dict, boards=(), styles=(), data=None) -> dict:
     are not to be found out (connections.read); ``ties``, for each board the list names ``"sensor.kicad_pcb"``, a file of
     ``boards``, ``{"device": "fc"}``, a board the design has, or None for one without a file: one file may be several
     boards; ``insulation``, the diameter over the insulation in mm for every wire of a size (``{"28 AWG": 0.95}``), where
-    a line does not give its own; ``remove``, the ids of lines the list no longer has that are to go.
+    a line does not give its own; ``remove``, the ids of lines the list no longer has that are to go; ``settle``, what a
+    person settled of a line that waits (:func:`_settle`); ``make``, the lines to make into cables, ``True`` for all that
+    are certain or a list of ids; ``last``, the highest number an id had that is no longer in the design, by its prefix
+    (``{"W": 12}``), so that no new item takes it again.
 
     ``list`` is how it was read, None where none was given. ``boards`` says of each name ``{name, device, file, proposed,
     state, connectors, message}``: ``state`` is ``new``, ``known``, ``added`` (more of its connectors), ``differs`` or
     ``no-file``, and ``proposed`` a file given that has the same name. ``lines`` are those of lines.judge, each with its
     ``line`` in the file (0 for none) and its ``change``. ``sizes`` are the wire sizes whose insulation is asked for, or
-    given for all of them. ``gone`` are the lines the list no longer has, which stay until ``remove`` names them."""
-    out = {"list": None, "boards": [], "sizes": [], "lines": [], "gone": [], "format": None, "document": None, "issues": []}
+    given for all of them. ``gone`` are the lines the list no longer has, which stay until ``remove`` names them, and
+    ``made`` those that were made now."""
+    out = {"list": None, "boards": [], "sizes": [], "lines": [], "gone": [], "made": [], "format": None, "document": None, "issues": []}
     issues = out["issues"]
     try:
         ties, remove = _start(doc, spec)
@@ -299,13 +360,18 @@ def take(doc: dict, spec: dict, boards=(), styles=(), data=None) -> dict:
             issues += read["issues"]
             if any(i["level"] == "error" for i in read["issues"]):
                 return out
-            rows = _merge(before, read["rows"], remove)
+            lapsed: list = []
+            rows = _merge(before, read["rows"], remove, lapsed)
+            if lapsed:
+                issues.append(issue("settled-lapsed", "The list has other ends or pins for %s now, so what was settled of %s no longer holds." % (
+                    _join(lapsed), "it" if len(lapsed) == 1 else "them"), "warning"))
             held["source"] = {"file": str(spec["name"])} if spec.get("name") else {}
         elif not before:
             raise Refused("no-list", "The design has no list of connections yet, and none was given.")
         lost = [r for r in before if str(r.get("id") or "") in remove and connections.is_made(r)]
         if lost:
             issues.append(issue("line-made", "Something is made of %s, so it stays in the list." % _join([str(r["id"]) for r in lost]), "warning"))
+        _settle([r for r, _, _ in rows], spec.get("settle"))
         sizes = {k: v for k, v in dict(held.get("insulation") or {}, **ods).items() if v is not None}
         held = dict(held, insulation=sizes, boards=dict(held.get("boards") or {}), rows=[r for r, _, _ in rows] + odd)
         rec = _Recorder(new, styles)
@@ -321,11 +387,15 @@ def take(doc: dict, spec: dict, boards=(), styles=(), data=None) -> dict:
                 issues.append(issue("board-not-used", "%s is given, and no board of the list is said to be it." % _called(b), "warning"))
         order = ("source", "boards", "insulation", "rows")
         new["connections"] = dict({k: held[k] for k in order if held.get(k) or k == "rows"}, **{k: v for k, v in held.items() if k not in order})
-        new["kabelschau"] = format_version(new)
-        design = Design(new)
-        if design.faults:
-            raise Refused("invalid-result", "Taking the list would leave the design failing its checks: %s Please report this." % design.faults[0].message)
+        design = _checked(new)
         out["lines"] = lines.judge(design, new, styles)
+        wanted = _wanted(spec.get("make"), out["lines"])
+        if wanted:
+            making.make(new, [(rows[i][0], out["lines"][i]) for i in wanted], styles, spec.get("last"))
+            out["made"] = [out["lines"][i]["id"] for i in wanted]
+            # which connectors are on a finished cable is written by the editor, with the cable (web/src/made.ts)
+            bought = {e["connector"] for i in wanted if rows[i][0].get("kind") == "finished" for e in rows[i][0]["made"]["ends"]}
+            out["lines"] = lines.judge(_checked(new), new, styles, bought)
         for line, (_row, change, n) in zip(out["lines"], rows):
             line.update(change=change, line=n)
         out["gone"] = [x["id"] for x in out["lines"] if x["change"] == "gone"]

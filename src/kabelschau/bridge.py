@@ -155,8 +155,9 @@ TYPES = {
             "message": TEXT}), "the boards the list names"),
         "sizes": _list(_record({"size": TEXT, "od_mm": {"type": ["number", "null"]}}), "wire sizes whose diameter over the insulation is asked for, or given for all of them"),
         "lines": _list(_is("Line")), "gone": _list(TEXT, "ids of lines the list no longer has"),
+        "made": _list(TEXT, "ids of lines that were made into cables now"),
         "format": {"type": ["string", "null"]}, "document": _DOCUMENT, "issues": _ISSUES},
-        says="What a list of connections says of a design, and the design with it. Nothing is made of it yet."),
+        says="What a list of connections says of a design, and the design with it, with the lines made that were to be."),
     "Line": _record({
         "id": TEXT, "from": _said(TEXT, "a board and its connector, \"fc.J3\""), "to": TEXT, "kind": _one_of("", *KINDS),
         "state": _one_of("certain", "waits", "made"), "reasons": _list(_is("LineReason"), "why it waits: all there are"),
@@ -165,12 +166,15 @@ TYPES = {
                                 "basis": _said(TEXT, "why the two pins are joined")}, optional=("other",)), "the pins a wire would join"),
         "left": _record({"from": _is("LineLeft"), "to": _is("LineLeft")}, says="the nets no wire takes, by end"),
         "not_given": _list(_one_of("kind", "length", "gauge", "type"), "what the list leaves out"), "notes": _IDS,
+        "settled": _map(TEXT, "what a person settled of it: pins, which go together, and from and to, the connector model at each end"),
         "change": _said(_one_of("", "new", "changed", "same", "gone", "kept"), "against the list the design had: \"gone\" is no longer in it, \"kept\" was made and "
                                                                                "left as it is, \"\" where no list was read"),
         "line": _said(WHOLE, "the line of the file, 0 for one that is not in it")}, says="A cable of the list: whether all that is needed to make it is certain."),
     "LineEnd": _record({
         "board": TEXT, "connector": TEXT, "device": _said(TEXT, "the board of the design, \"\" where there is none"), "interface": _said(TEXT, "its recorded connector"),
-        "housing": _said(TEXT, "the connector model it would take, \"\" where that is open"), "housings": _list(_record({"style": TEXT, "model": TEXT}), "those that mate it")}),
+        "plug": _said(TEXT, "the connector of the harness that is on it already, \"\" for none"),
+        "housing": _said(TEXT, "the connector model it would take, \"\" where that is open"), "housings": _list(_record({"style": TEXT, "model": TEXT}), "those that mate it"),
+        "pins": _list(_record({"pin": TEXT, "net": TEXT, "state": _one_of("net", "unnamed", "nc", "none", "conflict")}), "its pins, as the design has them recorded")}),
     "LineLeft": _list(_record({"net": TEXT, "pins": _IDS})),
     "WirevizImport": _record({
         "format": _one_of("wireviz", "altium-wiring"), "version": TEXT, "document": _DOCUMENT, "issues": _ISSUES,
@@ -394,8 +398,11 @@ _LISTED = _record({
         "columns": _map(WHOLE, "which column has what, from 0: {id: 0, from_board: 1}"),
         "ties": _map(ANY, "by the name of a board in the list: the name of its file, {device: id} for a board of the design, or null for one without a file"),
         "insulation": _map({"type": ["number", "null"]}, "by size of the wire, such as 28 AWG: the diameter over its insulation in mm, null to forget it"),
-        "remove": _list(TEXT, "ids of lines the list no longer has, to take out of the design")},
-        optional=("name", "delimiter", "heading", "columns", "ties", "insulation", "remove"),
+        "remove": _list(TEXT, "ids of lines the list no longer has, to take out of the design"),
+        "settle": _map(ANY, "by the id of a line that waits, what a person settled of it: {pins: \"1-4, 2-3\", from: a connector model, to: another}, or null for nothing any more"),
+        "make": _said({}, "true to make every line that is certain into a cable, or a list of ids"),
+        "last": _map(ANY, "by its prefix, the highest number an id had that is no longer in the design: {W: 12}")},
+        optional=("name", "delimiter", "heading", "columns", "ties", "insulation", "remove", "settle", "make", "last"),
         says="what is known of the list; its file, or the pasted cells, go with it. Without a file the list the design has is looked at again")})
 
 OPERATIONS = {
@@ -430,7 +437,7 @@ OPERATIONS = {
     "connections": {"does": "A list of the cables of a system: a row for each, from one board connector to another.", "actions": {
         "read": _op("What the list says, which of its lines are certain, and why the others wait. Nothing is changed.", _connections_read, _LISTED,
                     _is("Lines"), file="taken"),
-        "take": _op("The design with the list and the boards it names. No cable is made of it yet.", _connections_take, _LISTED, _is("Lines"), file="taken")}},
+        "take": _op("The design with the list and the boards it names, and with a cable for each line that `make` asks for.", _connections_take, _LISTED, _is("Lines"), file="taken")}},
     "soldered": {"does": "Connectors with one pin that are soldered wire ends in truth.", "actions": {
         "list": _op("Those that may be.", _soldered_list, _record({"doc": _is("Doc")}), _list(_is("Candidate"))),
         "convert": _op("Those chosen written as soldered ends.", _soldered_convert, _record({

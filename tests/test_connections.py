@@ -79,7 +79,8 @@ def test_ten_cables_over_four_boards_meet_every_reason_and_three_are_certain():
 def test_a_certain_line_says_which_pins_housings_and_nets():
     line = lines_of(taken())["K01"]
     assert [(w["from"], w["to"], w["net"]) for w in line["wires"]] == [("1", "1", "+5V"), ("2", "2", "CANH"), ("3", "3", "CANL"), ("4", "4", "GND")]
-    assert line["ends"]["from"] == {"board": "fc", "connector": "J1", "device": "fc", "interface": "fc-J1", "housing": "jst-gh-04",
+    assert line["ends"]["from"] == {"board": "fc", "connector": "J1", "device": "fc", "interface": "fc-J1", "plug": "", "housing": "jst-gh-04",
+                                    "pins": [{"pin": str(i), "net": n, "state": "net"} for i, n in enumerate(CAN, 1)],
                                     "housings": [{"style": "jst-gh-04", "model": line["ends"]["from"]["housings"][0]["model"]}]}
     assert line["left"] == {"from": [], "to": []} and line["not_given"] == [] and line["line"] == 2 and line["change"] == "new"
 

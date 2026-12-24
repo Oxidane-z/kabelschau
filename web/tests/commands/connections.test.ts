@@ -62,14 +62,14 @@ describe('connections.take', () => {
     expect(r.doc.devices!.map(d => [d.id, d.interfaces!.length])).toEqual([['fc', 9], ['receiver', 1], ['sensor-A', 6], ['sensor-B', 6]])
     for (const what of ['connectors', 'wires', 'topology', 'styles', 'labels'] as const) expect(r.doc[what], what).toEqual(before[what])      // nothing is made of it
     expect(r.value).toMatchObject({ certain: ['K01', 'K02', 'K03'], waits: ['K04', 'K05', 'K06', 'K07', 'K08', 'K09', 'K10'], gone: [] })
-    expect(r.notes).toEqual(['10 lines: 3 certain, 7 wait. No cable is made of them yet.'])
+    expect(r.notes).toEqual(['10 lines: 3 certain, 7 wait.'])
     const p = undoDoc(commitDoc(projectOf([['h', before]]), r.doc))
     expect(toYaml(p.hists.h.doc)).toBe(toYaml(before))
   })
   it('again changes nothing, brings a line up to date, and takes one away only when it is asked to', async () => {
     const { doc } = await did(empty, 'connections.take', { text: LIST, boards, ties }, { engine })
     const same = await did(doc, 'connections.take', { text: LIST }, { engine })
-    expect([same.same, same.notes]).toEqual([true, ['The list changes nothing. 10 lines: 3 certain, 7 wait. No cable is made of them yet.']])
+    expect([same.same, same.notes]).toEqual([true, ['The list changes nothing. 10 lines: 3 certain, 7 wait.']])
     const later = LIST.replace('K04;fc;J4;', 'K04;fc;J3;').replace(/^K10.*\n/m, '')
     const r = await did(doc, 'connections.take', { text: later }, { engine }), rows = r.doc.connections!.rows!
     expect([rows.length, rows.find(x => x.id === 'K04')!.from, r.value.gone]).toEqual([10, 'fc.J3', ['K10']])

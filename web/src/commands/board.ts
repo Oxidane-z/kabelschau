@@ -4,6 +4,7 @@ import { asFile, normalize } from '../model/normalize'
 import { coaxOf, isRf } from '../model/coax'
 import { wireCss } from '../model/colors'
 import type { Doc, Style } from '../model/types'
+import { pinColour } from '../made'
 import { type Look, type Proposal, type WireLook, type Wires, fromProposal, gaugesFor, harnessEnds, insulationFor, looksOf, pairsOf, stillMissing } from '../requests'
 import { BUILTIN, fromBuiltin } from '../shelf'
 import { type EngineIssue, noEngine, refused } from './bridge'
@@ -51,7 +52,7 @@ export const library = (ctx: Context): Style[] => {
   return [...own, ...BUILTIN.filter(b => !own.some(s => s.id === b.id)).map(({ url: _u, iso: _s, ...s }) => s as Style)]
 }
 /** A model with its picture, to go into the design. */
-async function full(ctx: Context, id: string): Promise<Style | undefined> {
+export async function full(ctx: Context, id: string): Promise<Style | undefined> {
   const b = BUILTIN.find(x => x.id === id)
   return ctx.library?.find(s => s.id === id) ?? (b ? fromBuiltin(b) : undefined)
 }
@@ -90,9 +91,6 @@ function endOf(ctx: Context, plan: Plan, e: End, where: string): { board: number
   const style = library(ctx).find(s => s.id === housing)
   return style ? { board: e.board, part: b.parts[at], housing, style } : notFound('connector model', housing)
 }
-
-/** The colour of a model's pin, where it has a fixed one. */
-const pinColour = (s: Style | undefined, pin: string | undefined) => (pin && /^\d+$/.test(pin) ? s?.colors?.[Number(pin) - 1] : undefined)
 
 /** The wires as the engine takes them, and what they are: or why they cannot be made. */
 function wiresOf(wired: Wires, given: Wanted[] | undefined, awg: number | undefined, od_mm: number | undefined, colour: boolean, pins: { pin: string; net: string; color?: string }[], models: (Style | undefined)[]):

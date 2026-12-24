@@ -23,6 +23,7 @@ describe('as it opens', () => {
     ['Update from boards', 95, 101, 'No wire is removed', (d: FakeElement) => d.textContent.includes('Sensor board')],
     ['Add a board', 120, 197, 'one step you can undo', (d: FakeElement) => fold('4 wires by the same net name', d)],
     ['Import a pin table', 12, 57, 'An empty cell changes nothing', undefined],
+    ['Harnesses from a list', 28, 63, 'one step, which you can undo', undefined],
     ['WireViz copy', 38, 51, 'The design itself stays as it is', undefined],
   ] as const)('%s has at most %d words to be read, of %d before, and explains itself behind a ?', async (name, most, _, says, ready) => {
     const d = await open(name, ready)

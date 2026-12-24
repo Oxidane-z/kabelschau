@@ -26,6 +26,13 @@ const open = async () => { p.menu('File', 'Harnesses from a list…'); await p.u
 const count = () => box().querySelector('.cl-count')?.textContent
 const lines = (section: string) => (label(section)?.querySelectorAll('ul.cl-lines li b') ?? []).map(b => b.textContent)
 
+/** Gives the two files, and says which boards they are. */
+const tie = async () => {
+  files('Board files', board('fc.kicad_pcb'), board('sensor.kicad_pcb')); await p.until(() => label('sensor-A is')?.querySelectorAll('option').length === 3, 'the files')
+  for (const name of ['sensor-A is', 'sensor-B is']) { go(name); change('f:sensor.kicad_pcb') }
+  await p.until(() => count() === '10 lines: 3 certain, 7 wait.' && !keep().hasAttribute('disabled'), 'the certain ones')
+}
+
 beforeEach(async () => {
   for (let i = 0; i < 3; i++) p.key('Escape')
   while (!p.button('Undo').hasAttribute('disabled')) p.key('z', { ctrlKey: true })
@@ -38,7 +45,10 @@ describe('harnesses from a list, by keys', () => {
     for (let i = 0; i < 20 && !h.at().startsWith(NAME); i++) h.press('ArrowDown')
     h.press('Enter')
     await p.until(box, 'the dialog')
-    expect(box().textContent).toContain('No cable is made of the list yet')
+    expect(box().textContent).toContain('A table with a line for each cable')
+    p.click(inBox('header button.help'))
+    expect(inBox('.help-text').textContent).toContain('are kept in the design')
+    expect(p.button('Make', box())).toBeFalsy()
     expect(keep().hasAttribute('disabled')).toBe(true)
 
     paste(LIST)
@@ -56,11 +66,10 @@ describe('harnesses from a list, by keys', () => {
     expect(part('Lines that wait').split('The diameter over the insulation of the 28 AWG wire is not given').length - 1).toBe(1)
 
     // the certain ones are a count that unfolds
-    const fold = box().querySelectorAll('details').find(d => d.textContent.startsWith('3 lines are certain'))!
-    expect(fold.hasAttribute('open')).toBe(false)
-    h.tabTo(e => e === fold.querySelector('summary'))
-    expect(fold.textContent).toContain('4 wires: 1-1 +5V, 2-2 CANH, 3-3 CANL, 4-4 GND')
-    expect(fold.textContent).toContain('at both ends')
+    expect(box().textContent).not.toContain('4 wires: 1-1 +5V')
+    go('3 lines are certain'); h.press('Enter')
+    expect(box().textContent).toContain('4 wires: 1-1 +5V, 2-2 CANH, 3-3 CANL, 4-4 GND')
+    expect(box().textContent).toContain('at both ends')
 
     expect(part('Lines that wait')).toContain('The diameter over the insulation of the 28 AWG wire is not given.')
     go('Insulation diameter of 28 AWG wire in mm'); h.write('0')
@@ -116,6 +125,58 @@ describe('harnesses from a list, by keys', () => {
     expect(p.stored().connections?.insulation).toBeUndefined()
   }, 30_000)
 
+  it('the certain lines are made into cables, and one that waits is settled and made later', async () => {
+    await open(); paste(LIST); await p.until(() => count()); await tie()
+    go('Make 3 cables'); h.press('Enter')
+    await p.until(() => !dialogIn(p, NAME), 'the dialog closed')
+    const doc = p.stored()
+    expect([doc.connectors.length, doc.wires.length, doc.topology.segments.map(s => s.length_mm)]).toEqual([6, 10, [350, 600, 200]])
+    expect(doc.wires.some(w => w.color)).toBe(false)                                    // nobody asked for one
+    expect(p.root.textContent).toContain('Made K01, K02 and K03: 3 cables with 10 wires.')
+
+    // K08: its nets have different names on its two boards
+    await open(); await p.until(() => count() === '10 lines: 0 certain, 7 wait, 3 made.', 'the list of the design')
+    go('3 lines are made'); h.press('Enter')
+    expect(box().textContent).toContain('4 wires (W1, W2, W3, W4) on S1')
+    go('Insulation diameter of 28 AWG wire in mm'); h.write('0.95')
+    await p.until(() => !part('Lines that wait').includes('over the insulation of the 28 AWG'), 'the diameter')
+    go('Settle K08 here'); h.press('Enter')
+    const pin = (n: number) => `Pin of sensor-A.J4 for pin ${n} of K08`
+    expect(label(pin(3)).querySelectorAll('option').map(o => o.textContent)).toEqual(['no wire', '1 · VALVE', '2 · LAMP', '3 · GND'])
+    go(pin(1)); change('2'); go(pin(2)); change('1')
+    expect(label(pin(1)).querySelectorAll('option').map(o => o.hasAttribute('disabled'))).toEqual([false, true, false, true])       // each pin once
+    expect(count()).toBe('10 lines: 0 certain, 7 wait, 3 made.')                        // nothing counts before the button
+    go('Settle K08 like this: 3 wires'); h.press('Enter')
+    await p.until(() => count() === '10 lines: 1 certain, 6 wait, 3 made.', 'that it is certain')
+    expect(box().textContent).toContain('Settled here: pins 1-2, 2-1, 3-3.')
+    go('Undo this for K08'); h.press('Enter')
+    await p.until(() => count() === '10 lines: 0 certain, 7 wait, 3 made.', 'that it waits again')
+    go('Settle K08 here'); h.press('Enter')
+    go('Pin to pin'); h.press('Enter'); go('Settle K08 like this: 3 wires'); h.press('Enter')
+    await p.until(() => count() === '10 lines: 1 certain, 6 wait, 3 made.', 'that it is certain')
+    p.act(() => { const e = box().querySelector('footer input'); e.checked = true; fire(e, 'click') })
+    await p.until(() => !p.button('Make 1 cable', box()).hasAttribute('disabled'))
+    p.click(p.button('Make 1 cable', box()))
+    await p.until(() => !dialogIn(p, NAME), 'the dialog closed')
+    const next = p.stored(), row = next.connections!.rows!.find(r => r.id === 'K08')!
+    expect(row.settled).toEqual({ pins: '1-1, 2-2, 3-3' })
+    expect(row.made!.wires.map(w => [w.id, w.from, w.to, !!w.color])).toEqual([['W11', 'fc-J8.1', 'sensor-A-J4.1', true], ['W12', 'fc-J8.2', 'sensor-A-J4.2', true], ['W13', 'fc-J8.3', 'sensor-A-J4.3', true]])
+    expect(next.connectors.slice(0, 6)).toEqual(doc.connectors)                          // nothing moved
+    p.key('z', { ctrlKey: true })
+    expect(p.stored().wires).toEqual(doc.wires)
+  }, 60_000)
+
+  it('the package says how much of the list is not made, and leads back to it', async () => {
+    await open(); paste(LIST); await p.until(() => count()); await tie()
+    p.click(p.button('Make 3 cables', box())); await p.until(() => !dialogIn(p, NAME)); await p.checked()
+    p.menu('Export', 'Manufacturing package')
+    const line = () => dialogIn(p, 'Manufacturing package')?.querySelectorAll('.ready li').find(l => l.textContent.includes('From the list'))
+    await p.until(line, 'the line')
+    expect(line()!.querySelector('.state').textContent).toBe('7 of 10 cables not made')
+    p.click(line()!.querySelector('button'))
+    await p.until(box, 'the list')
+  }, 30_000)
+
   it('cells without headings: it is asked which column is which', async () => {
     await open(); paste('K01\tfc\tJ1\tsensor-A\tJ1\nK02\tfc\tJ2\tsensor-B\tJ1\n')
     await p.until(() => inBox('[role="alert"]'), 'why it cannot be read')
@@ -133,6 +194,7 @@ describe('harnesses from a list, by keys', () => {
     await open(); paste([LIST.split('\n')[0], ...Array.from({ length: 60 }, (_, i) => row.replace('K01', `L${i + 1}`))].join('\n'))
     await p.until(() => count(), 'the lines')
     expect(lines('Lines that wait')).toHaveLength(60)
+    go('What a list looks like'); h.press('Enter')
     expect(label('Example list').textContent).toBe(EXAMPLE)
     let copied = ''
     Object.defineProperty(globalThis.navigator, 'clipboard', { value: { writeText: async (t: string) => { copied = t } }, configurable: true })

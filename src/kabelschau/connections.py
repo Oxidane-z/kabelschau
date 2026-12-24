@@ -2,7 +2,7 @@
 
 :func:`read` takes such a list from a CSV file or from cells pasted from a spreadsheet; lines.py says of each row
 whether it can be made, and taking.py puts the list and its boards into a design, which keeps it in its section
-``connections`` (docs/format-v2.md). Nothing is made of it yet.
+``connections`` (docs/format-v2.md). making.py makes the certain ones into cables.
 
 A cell is text: nothing in it is run or looked up. Nothing is guessed: a number without a unit, a word that could mean
 two things and an id that is there twice are not taken. What such a cell said is kept (``unread``), so that the line
@@ -45,6 +45,7 @@ NAMES = {r: r.replace("_", " ") for r in ROLES}                    # as a person
 _HEADINGS = {word: role for role, words in COLUMNS.items() for word in words.split()}
 
 KINDS = ("loose", "twisted", "coax", "finished")
+SETTLED = ("pins", "from", "to")        # what a person may settle of a row that waits: which pins go together, and the housing at each end
 _KINDS = {
     "loose": "loose loosewires separate separatewires single singlewires wires lose loseadern einzeladern einzelneadern adern litzen",
     "twisted": "twisted twistedpair twistedpairs tp verdrillt verdrilltespaar verdrilltepaare",
@@ -347,6 +348,8 @@ def problems(doc: dict) -> list:
             out.append((where, "a row of connections must be a mapping"))
             continue
         made, where = r.get("made"), str(r.get("id") or where)
+        if r.get("settled") is not None and not isinstance(r["settled"], dict):
+            out.append((where, "settled of %s must be a mapping: pins, and the connector model for from and to" % where))
         if made is None:
             continue
         lists = {"runs": (str, int), "ends": dict, "wires": dict}

@@ -13,6 +13,7 @@ export interface BoardPinState { pin: string; state: 'net' | 'unnamed' | 'nc' | 
   /** the net reaches nothing else on the board */ alone?: boolean; conflict?: { net: string; source: string }[] }
 export interface BoardPart { ref: string; value: string; footprint: string; part: string; maker: string; uuid: string
   connector: boolean; /** why it was taken for a connector */ why: string[]; pins: BoardPinState[]; mechanical: string[]
+  /** pads of its shell that are on a net, or could be: no pins, and named in `mechanical` too, once for each pad */ shell?: (BoardPinState & { pads: number })[]
   /** not fitted (true), fitted (false), or not known: the file cannot say, or the board and its netlist disagree */ dnp: boolean | null
   /** what each file says: {"kicad-pcb": false} */ dnp_by?: Record<string, boolean> }
 export interface BoardSource { file: string; format: string; version: string; tool: string }

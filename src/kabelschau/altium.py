@@ -29,9 +29,8 @@ from __future__ import annotations
 import re
 import struct
 
-from .boards import _MAKER_FIELDS, _PART_FIELDS, _pins, _REF_CONNECTOR, _summary
+from .boards import _MAKER_FIELDS, _PART_FIELDS, _pins, _REF_CONNECTOR, _summary, contact_numbers, idle
 from .formats import issue, result
-from .names import net_role
 from .problems import issue as _issue
 
 SIGNATURE = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"
@@ -305,7 +304,6 @@ _OTHERS = re.compile(r"\b(crystals?|xtal|oscillators?|resonators?|(?:solder ?)?(
 # a net named after a pin of a part that has since been given another reference
 _MADE_UP = re.compile(r"Net(?:[A-Z]{1,4}\d+[A-Z]?|[A-Z]{0,4}[?*]+)_\w+\Z")
 _SHELL = re.compile(r"(?:MP|MH|SH|SHELL|SHIELD|TAB|G|H|M|S)[-_]?\d*\Z", re.I)
-_CHASSIS = re.compile(r"(?:CHASSIS|CHGND|SHIELD|SHLD|SHELL|EARTH|PE)", re.I)
 
 
 def _connector(ref: str, words: list, kind: str) -> list:
@@ -320,28 +318,20 @@ def _connector(ref: str, words: list, kind: str) -> list:
     return why + ([said] if said else [])
 
 
-def _idle(nets) -> bool:
-    """Every net is none, a ground or the chassis: what a tab or a shell is soldered to."""
-    return all(not n or net_role(n)["role"] == "ground" or _CHASSIS.match(n) for n in nets)
-
-
 def _tabs(pads: dict) -> list:
     """The pads of a connector that hold it to the board and carry no contact, by name. ``pads``: name ->
     ``[(net, size)]``. All its contacts are numbered from 1 and their pads are of one size. A tab is
     numbered after them (at most four are), or named as a shell is (``MP1``, ``S2``), is of another size, and
     is on no net, a ground or the chassis. Anything less certain stays a pin."""
-    numbered = sorted(int(p) for p in pads if re.fullmatch(r"[1-9]\d{0,3}", p))
-    named = [p for p in pads if not p.isdigit()]
-    if numbered != list(range(1, len(numbered) + 1)) or len(numbered) + len(named) != len(pads):
+    numbered = contact_numbers(pads, _SHELL)
+    if numbered is None:
         return []
-    if not all(_SHELL.match(p) for p in named):
-        return []
-    out = [p for p in named if _idle(n for n, _ in pads[p])]
+    out = [p for p in pads if not p.isdigit() and idle(n for n, _ in pads[p])]
     sizes = [{s for _, s in pads[str(n)]} for n in numbered]
     contacts = next((k for k, s in enumerate(sizes) if s != sizes[0]), len(sizes))
     after = [str(n) for n in numbered[contacts:]]
     if contacts >= 2 and 1 <= len(after) <= 4 and all(not s & sizes[0] for s in sizes[contacts:]) and all(
-            _idle(n for n, _ in pads[p]) for p in after):
+            idle(n for n, _ in pads[p]) for p in after):
         out = after + out
     return out
 

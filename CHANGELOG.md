@@ -73,6 +73,10 @@ What changed for someone who uses the editor or the Python package. The number a
   reads pins, rows and pitch from a name as `Micro-Fit 2x4 3.0 mm`. With several rows you pick the picture that is counted as
   on its drawing. It is drawn with each pin in its place, and kept in My library. `style.add` and `style.set` take `rows`,
   `counted`, `pin_1` and `pitch_mm`.
+- **A connector's shell on a KiCad board is no pin**, also where it is soldered to a ground: the pads `0` or `SH` of a D-Sub,
+  and `MP`, `SH` or `S1` of others. The housing is found, no wire is proposed for the shell, and the harness can be made. A
+  saved design that has it as a pin keeps it.
+- **A tab on a signal such as `PERST` stays a pin** on an Altium board. It was taken for one on the protective earth, `PE`.
 - **Parts begins with the models used last.** Wire-to-board comes first in the catalogue, and RF coaxial is one line at its
   end until it is opened or something in it is searched for.
 - **A harness between boards is made in two steps:** the connectors, then the length and the wires. Where one housing is

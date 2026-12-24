@@ -112,6 +112,7 @@ def test_pads_numbered_after_the_contacts_are_tabs():
     ([("1", "A"), ("2", "B"), ("3", "GND"), ("4", "GND")], []),                              # contacts like the others
     ([("1", "A"), ("2", "B"), ("3", "VBAT", TAB), ("4", "GND", TAB)], []),                   # the power contacts of a mixed one
     ([("1", "A"), ("2", "B"), ("Shell", "NetC1_2", TAB)], []),                               # to ground through a part: wired, maybe
+    ([("1", "A"), ("2", "B"), ("S1", "PERST", TAB)], []),                                    # PE is the earth, and PERST is not
     ([("1", "A"), ("2", "B"), ("4", "GND", TAB)], []),                                       # a gap in the numbers: not known
     ([("1", "GND"), ("2", "GND", TAB)], []),                                                 # a plug's two sizes of contact
     ([("A1", "GND"), ("B1", "GND"), ("S1", "GND", TAB)], [])])                               # not numbered: which are contacts?

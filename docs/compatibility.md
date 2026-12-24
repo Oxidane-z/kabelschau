@@ -404,8 +404,8 @@ rules.confirm(doc, fingerprint, by, why, date)    # {document, issues}: a person
 Design(doc).release()                         # {formal, blocking, review, confirmed, void, summary, message}
 ```
 
-A board's part is `{ref, value, footprint, part, maker, uuid, connector, why, pins, mechanical, dnp,
-dnp_by}`, where `dnp` is true (not fitted), false (fitted) or null (not known) and `dnp_by` what each
+A board's part is `{ref, value, footprint, part, maker, uuid, connector, why, pins, mechanical, shell,
+dnp, dnp_by}`, where `dnp` is true (not fitted), false (fitted) or null (not known) and `dnp_by` what each
 file says, by its format (`{kicad-pcb: false}`): a board in KiCad 9's format or later says it with
 the footprint's `dnp` attribute, a netlist from Eeschema 9 or later with the symbol's `dnp` field, and
 an older file says nothing. A part on a sheet below the root also has `sheet` (the sheet's name, as
@@ -423,7 +423,16 @@ same number are one pin. `state` says which of these the pin is:
 | `conflict` | has pads on different nets (`pad-net-conflict`), or a board and its netlist disagree (`source-conflict`): both are kept, with where each came from |
 
 A non-plated hole, a pad with no number, and a pad numbered `MP`, `MH` or `SH` on no net are
-mounting pads, listed apart as `mechanical`. The part number is the part's first field named
+mounting pads, listed apart as `mechanical`. So are the pads of a KiCad connector's shell and its
+mounting tabs where they are on a net. Such a pad is named `MP`, `MH`, `SH`, `SHELL`, `SHIELD` or `S`,
+with a number or without; all other pads of the connector are numbered from 1 without a gap; and it is
+on a ground, the chassis or no net, or its symbol calls the pin a shield or a mounting pin. On a D-Sub
+such a pad, and one numbered `0`, is the shell whatever it is on. Anything less certain stays a pin: a
+signal on `S1`, the cooling pad `0` of an IC, a module's pads. `shell` keeps what was read of these pads,
+as pins are, with the number of `pads`; it is left out where there are none. A design that has recorded
+such a pad as a pin keeps it, and is told only what changed on it.
+
+The part number is the part's first field named
 `MPN`, `Manufacturer Part Number`, `MFR Part Number`, `MFR PN`, `MFR No`, `Part Number` or `PN`,
 whatever the case, spaces and punctuation; the maker likewise, from `Manufacturer`, `MFR`,
 `Manufacturer Name`, `Maker` or `MFG`.

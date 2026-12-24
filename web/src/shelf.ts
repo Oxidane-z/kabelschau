@@ -125,14 +125,21 @@ export async function refreshBuiltins(doc: Doc): Promise<Doc | null> {
   })
   if (!stale.length) return null
   const fresh = await Promise.all(stale.map(fromBuiltin))
-  // the names given to its pins here stay: wires are on them
+  // the names given to its pins here stay, as wires are on them, and so do its terminals
   const styles = doc.styles.map(s => {
     const f = fresh.find(f => f.id === s.id)
-    return !f ? s : !same(s, BUILTIN.find(b => b.id === s.id)!) ? named(f, s) : f.image ? { ...s, image: f.image } : s
+    return !f ? s : !same(s, BUILTIN.find(b => b.id === s.id)!) ? crimped(named(f, s), s) : f.image ? { ...s, image: f.image } : s
   })
   return styles.some((s, i) => s !== doc.styles[i]) ? { ...doc, styles } : null
 }
 const named = (s: Style, was: Style | undefined): Style => (was?.pins?.length && !s.pins?.length ? { ...s, pins: was.pins } : s)
+/** With the terminals the design lists for it: they decide what is ordered and crimped, and change only when that is
+ *  asked for (withCatalogueTerminals). */
+function crimped(s: Style, was: Style): Style {
+  const { terminals, terminal, seal, strip_mm } = was
+  if (!terminals && !terminal) return s
+  return Object.fromEntries(Object.entries({ ...s, terminals, terminal, seal, strip_mm }).filter(([, v]) => v !== undefined)) as unknown as Style
+}
 
 /** The design with a model in it, in place of the one of the same id. Where that names its pins otherwise,
  *  what is on them keeps its cavity; with `keepNames`, a model that names none keeps the names given here. */

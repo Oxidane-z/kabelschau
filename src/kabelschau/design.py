@@ -1177,7 +1177,7 @@ class Design:
         wires together are too much for the terminal). Where several take the wire, ``choice`` lists them, the first
         is taken and a person is asked (``terminals.findings``); ``refuses`` says what speaks against one named by hand:
         "gauge", "diameter", or "list" (the housing does not list it). ``takes`` is what the terminal is for,
-        ``no_od`` the wires whose insulation diameter is not given. Pins of pre-built cable assemblies are left out. A
+        ``no_od`` the wires whose insulation diameter is not given, ``soldered`` a pin with a solder cup. Pins of pre-built cable assemblies are left out. A
         shield terminated on a pin is crimped there as a wire is, as ``W1.s``, with no size of its own: its
         ``terminal``, if it names one, is the one it takes."""
         return terminals.at_pins(self)
@@ -1185,8 +1185,8 @@ class Design:
     def ends(self) -> list:
         """One row per wire end, what to do to it: ``[{wire, end, at, signal, color, awg, terminal,
         seal, strip_mm, shared, kind, finish, goes_to}]``. ``at`` is the pin, the splice or the loose
-        end, as ``kind`` says (``pin``, ``splice`` or ``loose``); ``finish`` and ``goes_to`` are what is
-        known of a loose end, which takes no terminal (loose.py); ``shared`` lists the other
+        end, as ``kind`` says (``pin``, ``splice`` or ``loose``); ``finish`` and ``goes_to`` are what is known of a
+        loose end, which takes no terminal (loose.py), and ``finish`` is "soldered" in a solder cup; ``shared`` lists the other
         wires crimped into the same terminal. ``strip_mm`` is None where it is not given. A shield
         terminated on a pin or a splice has a row of its own: ``wire`` is ``W1.s`` and ``end`` is
         "shield". A wire inside a finished cable assembly has no row: its ends come made, but for a bare
@@ -1208,7 +1208,7 @@ class Design:
                 "strip_mm": None if t.get("strip_mm") is None else _fmt_len(t["strip_mm"]),
                 "shared": ", ".join(i for i in t.get("wires", []) if i != w["id"]),
                 "kind": "loose" if end else "splice" if ep["splice"] else "pin",
-                **(loose.cells(end) if end else {"finish": "", "goes_to": ""}),
+                **(loose.cells(end) if end else {"finish": "soldered" if t.get("soldered") else "", "goes_to": ""}),
             })
         return rows
 

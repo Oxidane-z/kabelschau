@@ -139,11 +139,16 @@ export function board(source: Doc, report: Report | null): Board | null {
     const style = styleOf(doc, c) as (Record<string, unknown> | undefined), pins = pinsOf(doc, c)
     const pitch = Number(style?.pitch_mm) || 2.5, { at, dir } = end, n: Pos = [-dir[1], dir[0]]
     // the pins in columns across the outline, in the order the editor draws them
-    const across = pins.map(pin => { const w = pinWorld(doc, `${c.id}.${pin}`); return w ? Math.round((w[0] * n[0] + w[1] * n[1]) * 10) / 10 : 0 })
-    const cols = [...new Set(across)].sort((x, y) => x - y)
-    const wide = Math.max(cols.length * pitch + 2, 2 * end.spread + 2)
+    const spots = pins.map(pin => pinWorld(doc, `${c.id}.${pin}`) ?? [0, 0] as Pos)
+    const across = spots.map(w => Math.round((w[0] * n[0] + w[1] * n[1]) * 10) / 10)
+    const cols = [...new Set(across)].sort((x, y) => x - y), col = across.map(x => cols.indexOf(x))
+    // the pitch is from one pin to the next of its own row, and the pins of a staggered row stand between those
+    const deep = spots.map(w => Math.round(w[0] * dir[0] + w[1] * dir[1]))
+    const next = col.flatMap((x, i) => { const on = col.filter((y, j) => y > x && deep[j] === deep[i]); return on.length ? [Math.min(...on) - x] : [] })
+    const step = pitch / (next.length ? Math.min(...next) : 1)
+    const wide = Math.max((cols.length - 1) * step + pitch + 2, 2 * end.spread + 2)
     const pinAt = new Map(pins.map((pin, i) => {
-      const off = (cols.indexOf(across[i]) - (cols.length - 1) / 2) * pitch
+      const off = (col[i] - (cols.length - 1) / 2) * step
       return [pin, [at[0] + n[0] * off, at[1] + n[1] * off] as Pos]
     }))
     return [[c.id, { c, pins, at, dir, n, wide, pinAt, fan: Math.min(14, Math.max(6, wide * 0.6)) }] as const]
@@ -321,7 +326,7 @@ export function board(source: Doc, report: Report | null): Board | null {
       const mine = here.filter(e => e.at === `${c.id}.${pin}`)
       for (const e of mine) {
         const w = doc.wires.find(x => x.id === e.wire)
-        rows.push([pin, e.wire, e.color, e.awg != null ? String(e.awg) : e.mm2 != null ? `${e.mm2} mm²` : coax.get(e.wire)?.join(': ') ?? '', e.signal, (e.end === 'from' ? w?.to : w?.from) ?? '', e.terminal])
+        rows.push([pin, e.wire, e.color, e.awg != null ? String(e.awg) : e.mm2 != null ? `${e.mm2} mm²` : coax.get(e.wire)?.join(': ') ?? '', e.signal, (e.end === 'from' ? w?.to : w?.from) ?? '', e.terminal || (e.finish ?? '')])
       }
       if (!mine.length && pins.length <= 16) rows.push([pin, '–', '', '', '', 'empty', ''])
     }

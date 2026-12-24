@@ -1,0 +1,76 @@
+# D-Sub connectors of standard density, 9, 15, 25 and 37 ways, plug and socket, as crimp housings and with solder cups.
+# Research notes, 2026-12-24. The picture is drawn from the dimensions of the standard (dsub.py); the parts, contacts and
+# figures are NorComp's. Read on the documents under `sources`, unless a line says `inferred` or stands under `not_verified`.
+family:
+  name: D-Sub, standard density (shell sizes E, A, B and C)
+  maker: NorComp
+  why_this_maker: its drawings open without signing in, and one family has all four counts, both genders and both ways of
+    joining the wire
+  series: {crimp housings: '170', solder cups: '171', board connectors it mates: '182 (right angle)'}
+  rows: {9: 5 + 4, 15: 8 + 7, 25: 13 + 12, 37: 19 + 18}
+  part_numbers:
+    crimp plug: 170-0nn-173L000
+    crimp socket: 170-0nn-273L000
+    crimp endings: 1 plug or 2 socket, 7 crimp, 3 nickel plated shell, L000 no screws or other hardware; the contacts are bought apart
+    solder cup plug: 171-0nn-103L001
+    solder cup socket: 171-0nn-203L001
+  contacts:
+    pin: 170-001-170L001
+    socket: 170-002-170L001
+    form: stamped, on a reel, AWG 20-28
+    left_out: L002 and L003 (thicker gold), 170-101 and 170-102 (the same loose), 170-201 and 170-202 (machined; NorComp's page
+      says discontinued, notice PCN 12319)
+sources:
+- {url: 'https://content.norcomp.net/rohspdfs/Connectors/17Y/170/170-YYY-17YL000.pdf', document: 'NorComp drawing 170-YYY-17YLYY0 rev 21, 3 sheets', read: 'crimp plug: views, pin 1, shell, part number table'}
+- {url: 'https://content.norcomp.net/rohspdfs/Connectors/17Y/170/170-YYY-27YL000.pdf', document: 'NorComp drawing 170-YYY-27YLYY0 rev 20', read: 'crimp socket: the same'}
+- {url: 'https://content.norcomp.net/rohspdfs/Connectors/17Y/171/171-YYY-10YLYY1.pdf', document: 'NorComp drawing rev 16, 2018-07-24, 2 sheets', read: 'solder cup plug: views, contact numbers; "WILL ACCEPT 28-20 AWG CONDUCTORS"'}
+- {url: 'https://content.norcomp.net/rohspdfs/Connectors/17Y/171/171-YYY-20YLYY1.pdf', document: 'NorComp drawing rev 16', read: 'solder cup socket: the same'}
+- {url: 'https://content.norcomp.net/rohspdfs/DSubContacts/17Y/170-001-170L00y.pdf', document: 'NorComp drawing rev 6', read: 'pin contact'}
+- {url: 'https://content.norcomp.net/rohspdfs/DSubContacts/17Y/170-002-170L00y.pdf', document: 'NorComp drawing rev 6', read: 'socket contact'}
+- {url: 'https://content.norcomp.net/rohspdfs/DSubContacts/HandTool/InstructionSheet-IS-170S.pdf', document: 'NorComp instruction sheet IS-170S rev 4, 2023-08-14, of hand tool 170-701-170-000', read: 'AWG 20-28; insulation 0.040 in [1.02 mm] at most; strip length 0.100 in [2.54 mm]'}
+- {url: 'https://content.norcomp.net/rohspdfs/Connectors/18Y/182/182-yyy-113Ryy1.pdf', document: 'NorComp drawing 182-YYY-113RYY1 rev 16, 2005-03-17', read: 'board plug: part number'}
+- {url: 'https://content.norcomp.net/rohspdfs/Connectors/18Y/182/182-yyy-213Ryy1.pdf', document: 'NorComp drawing 182-YYY-213RYY1 rev 18', read: 'board socket: part number'}
+- {url: 'https://mm.digikey.com/Volume0/opasdata/d220001/medias/docus/5985/mil-dtl-24308.pdf', document: 'MIL-DTL-24308G with amendment 2, 2012-08-01', read: 'appendix A, figures A-1 to A-4, arrangement 1: contact positions and numbers. "Markings are shown for the pin insert front. Socket inserts are opposite."'}
+- {url: 'https://media.onlinecomponents.com/productfiles/mf-amp/39288987351601904dtl24308ss4.pdf', document: 'MIL-DTL-24308/4P with amendment 2, 2015-04-08', read: 'figure 1: shell of the plug; note 5: pin diameter'}
+- {url: 'https://static.chipdip.ru/lib/234/DOC030234905.pdf', document: 'MIL-DTL-24308/2T with amendment 1, 2012-06-28', read: 'figure 1: shell of the socket'}
+# Inches, largest and smallest, as the sheets have them. dsub.py has the same figures and draws the middle.
+dimensions:
+  contacts from the centre line (MIL-DTL-24308G, figures A-1 to A-4): see ROWS in dsub.py; the rows are .056 above and below the middle
+  flange, both genders (/4P and /2T, figure 1):
+    A width: {9: 1.228-1.198, 15: 1.556-1.526, 25: 2.103-2.073, 37: 2.744-2.714}
+    C hole to hole: {9: .989-.979, 15: 1.317-1.307, 25: 1.857-1.847, 37: 2.505-2.495}
+    E height: .509-.479
+    H and J rear half: {9: .769-.749, 15: 1.093-1.073, 25: 1.635-1.615, 37: 2.282-2.262, J: .432-.412, corner: .092-.062}
+    holes: .125-.115
+  plug (/4P, figure 1):
+    B inside of the D: {9: .671-.661, 15: .999-.989, 25: 1.539-1.529, 37: 2.187-2.177}
+    D inside height: .334-.324
+    corner: .107-.092
+    F, G, K of 9 and 15 ways: [.432-.412, .241-.229, .060-.035]
+    F, G, K of 25 and 37 ways: [.436-.416, .236-.224, .070-.050]
+    pin: {diameter: .041-.039, tip from the flange: .220 at most}
+  socket (/2T, figure 1):
+    B outside of the D: {9: .648-.638, 15: .976-.966, 25: 1.516-1.506, 37: 2.164-2.154}
+    D outside height: .316-.302
+    corner: .103-.097
+    F, G, K: [.439-.419, .248-.238, .060-.035]
+  sides of the D: 10 degrees, typical
+  not in the standard: the line of the metal's other side (0.5 mm) and the corners of the flange (1.5 mm) are how the picture is drawn
+norcomp_nominal_mm:                                    # read on the 170 and 171 sheets, to compare: all within the standard's limits
+  flange width: {9: 30.80, 15: 39.15, 25: 53.00, 37: 69.30}
+  hole to hole: {9: 24.99, 15: 33.32, 25: 47.04, 37: 63.50}
+  shell of the plug: {9: 16.92, 15: 25.25, 25: 38.96, 37: 55.42, height: 8.36}
+  shell of the socket: {9: 16.30, 15: 24.65, 25: 38.40, 37: 54.80, height: 7.90}
+  flange height: 12.60
+  holes: 3.05
+  pitch: 2.77                                          # the standard has 2.74 for 9 and 15 ways, 2.76 for 25 and 37: the picture has those
+  between the rows: 2.84
+pin_1:                                                 # as pinout-evidence.yaml has it
+  face_shown: the mating face, wide side of the D up; the wire side is its mirror image
+  plug: top left, counting to the right; the second row from the left too
+  socket: top right, counting to the left; the second row from the right too
+not_verified:
+- The maker's sheets draw the 25 way only. That 9, 15 and 37 ways are numbered alike is read in the standard, which draws all four.
+- The sheets of the crimp housings name pin 1 and do not print which way the numbers run. That is from the solder cup sheets and the standard.
+- MIL-DTL-24308 allows its own contacts an insulation of 1.83 mm. NorComp's tool allows 1.02 mm for the contacts named here, and that is what the catalogue has.
+- Which wires a solder cup takes is said in the note of the model only (AWG 28-20). Nothing checks it, as a model has no field for it.

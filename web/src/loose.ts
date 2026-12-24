@@ -90,9 +90,10 @@ export const looseWords = (e: { finish?: string; goes_to?: string }): string => 
   return e.goes_to ? (finish === 'soldered' ? `soldered to ${e.goes_to}` : `${finish}, goes to ${e.goes_to}`) : finish
 }
 
-/** The Terminal cell of a row of the wire ends table, and whether something is still to be said there. */
+/** The Terminal cell of a row of the wire ends table, and whether something is still to be said there. A pin
+ *  that is a solder cup takes no terminal. */
 export function terminalCell(r: EndRow): { text: string; open: boolean } {
   if (r.kind === 'loose') return { text: `no connector: ${looseWords(r)}`, open: r.finish === 'not given' }
-  if (r.terminal) return { text: r.terminal, open: false }
+  if (r.terminal || r.finish === 'soldered') return { text: r.terminal || r.finish, open: false }
   return r.at.includes('.') ? { text: 'none', open: true } : { text: 'splice', open: false }
 }

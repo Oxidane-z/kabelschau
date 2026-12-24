@@ -374,3 +374,54 @@ evidence:
 - {<<: *wurth_rf, id: we-63620104xxxx, part: "63620104xxxx"}
 - {<<: *wurth_rf, id: we-63620107xxxx, part: "63620107xxxx"}
 - {<<: *wurth_rf, id: we-63620110xxxx, part: "63620110xxxx"}
+
+# D-Sub: NorComp's 170 (crimp) and 171 (solder cup) series. Every sheet draws the 25 way, wide side of the D up. The front view stands
+# above the elevation whose upper end is labelled MATING END (third angle): it is the mating face, as the picture.
+- &dsub_crimp_m
+  id: dsub-crimp-m-25
+  part: 170-025-173L000
+  verdict: matches
+  pin1: top left of the mating face
+  numbering: to the right, 1 to 13 in the upper row, 14 to 25 below. The direction is not printed on this sheet
+  source: https://content.norcomp.net/rohspdfs/Connectors/17Y/170/170-YYY-17YL000.pdf
+  seen: Drawing 170-YYY-17YLYY0 rev 21, sheet 1, front view of the 25 way plug. "PIN 1" points at the top left contact.
+  confidence: "High for pin 1. The direction is inferred: the solder cup plug's sheet (171) numbers 1, 13, 14 and 25 the same way, and so does the standard."
+- {<<: *dsub_crimp_m, id: dsub-crimp-m-09, part: 170-009-173L000, numbering: "to the right, 1 to 5 in the upper row, 6 to 9 below. Not printed on this sheet", confidence: "Medium. The sheet covers all counts and draws only the 25 way. The standard numbers the 9 way so, and NorComp's own page picture of the part shows the moulded 1 to 5 from left to right."}
+- {<<: *dsub_crimp_m, id: dsub-crimp-m-15, part: 170-015-173L000, numbering: "to the right, 1 to 8 in the upper row, 9 to 15 below. Not printed on this sheet", confidence: "Medium. The sheet covers all counts and draws only the 25 way. The standard numbers the 15 way so."}
+- {<<: *dsub_crimp_m, id: dsub-crimp-m-37, part: 170-037-173L000, numbering: "to the right, 1 to 19 in the upper row, 20 to 37 below. Not printed on this sheet", confidence: "Medium. The sheet covers all counts and draws only the 25 way. The standard numbers the 37 way so."}
+- &dsub_crimp_f
+  id: dsub-crimp-f-25
+  part: 170-025-273L000
+  verdict: matches
+  pin1: top right of the mating face
+  numbering: to the left, 1 to 13 in the upper row, 14 to 25 below. The direction is not printed on this sheet
+  source: https://content.norcomp.net/rohspdfs/Connectors/17Y/170/170-YYY-27YL000.pdf
+  seen: Drawing 170-YYY-27YLYY0 rev 20, sheet 1, front view of the 25 way socket. "PIN 1" points at the top right contact.
+  confidence: "High for pin 1. The direction is inferred: the solder cup socket's sheet (171) numbers 1, 13, 14 and 25 the same way, and so does the standard."
+- {<<: *dsub_crimp_f, id: dsub-crimp-f-09, part: 170-009-273L000, numbering: "to the left, 1 to 5 in the upper row, 6 to 9 below. Not printed on this sheet", confidence: "Medium. The sheet covers all counts and draws only the 25 way. The standard numbers the 9 way so."}
+- {<<: *dsub_crimp_f, id: dsub-crimp-f-15, part: 170-015-273L000, numbering: "to the left, 1 to 8 in the upper row, 9 to 15 below. Not printed on this sheet", confidence: "Medium. The sheet covers all counts and draws only the 25 way. The standard numbers the 15 way so."}
+- {<<: *dsub_crimp_f, id: dsub-crimp-f-37, part: 170-037-273L000, numbering: "to the left, 1 to 19 in the upper row, 20 to 37 below. Not printed on this sheet", confidence: "Medium. The sheet covers all counts and draws only the 25 way. The standard numbers the 37 way so."}
+- &dsub_cup_m
+  id: dsub-cup-m-25
+  part: 171-025-103L001
+  verdict: matches
+  pin1: top left of the mating face
+  numbering: to the right, 1 to 13 in the upper row, 14 to 25 below
+  source: https://content.norcomp.net/rohspdfs/Connectors/17Y/171/171-YYY-10YLYY1.pdf
+  seen: Rev 16 (2018-07-24), sheet 1, front view of the 25 way plug. The numerals 1 at the top left contact, 13 top right, 14 bottom left, 25 bottom right.
+  confidence: High. The standard's figure has the same.
+- {<<: *dsub_cup_m, id: dsub-cup-m-09, part: 171-009-103L001, numbering: "to the right, 1 to 5 in the upper row, 6 to 9 below", confidence: "Good. The sheet covers all counts and draws only the 25 way. The standard numbers the 9 way so."}
+- {<<: *dsub_cup_m, id: dsub-cup-m-15, part: 171-015-103L001, numbering: "to the right, 1 to 8 in the upper row, 9 to 15 below", confidence: "Good. The sheet covers all counts and draws only the 25 way. The standard numbers the 15 way so."}
+- {<<: *dsub_cup_m, id: dsub-cup-m-37, part: 171-037-103L001, numbering: "to the right, 1 to 19 in the upper row, 20 to 37 below", confidence: "Good. The sheet covers all counts and draws only the 25 way. The standard numbers the 37 way so."}
+- &dsub_cup_f
+  id: dsub-cup-f-25
+  part: 171-025-203L001
+  verdict: matches
+  pin1: top right of the mating face
+  numbering: to the left, 1 to 13 in the upper row, 14 to 25 below
+  source: https://content.norcomp.net/rohspdfs/Connectors/17Y/171/171-YYY-20YLYY1.pdf
+  seen: Rev 16, sheet 1, front view of the 25 way socket. The numerals 13 at the top left contact, 1 top right, 25 bottom left, 14 bottom right.
+  confidence: High. The standard says of its figure of the pin insert that socket inserts are opposite.
+- {<<: *dsub_cup_f, id: dsub-cup-f-09, part: 171-009-203L001, numbering: "to the left, 1 to 5 in the upper row, 6 to 9 below", confidence: "Good. The sheet covers all counts and draws only the 25 way. The standard numbers the 9 way so."}
+- {<<: *dsub_cup_f, id: dsub-cup-f-15, part: 171-015-203L001, numbering: "to the left, 1 to 8 in the upper row, 9 to 15 below", confidence: "Good. The sheet covers all counts and draws only the 25 way. The standard numbers the 15 way so."}
+- {<<: *dsub_cup_f, id: dsub-cup-f-37, part: 171-037-203L001, numbering: "to the left, 1 to 19 in the upper row, 20 to 37 below", confidence: "Good. The sheet covers all counts and draws only the 25 way. The standard numbers the 37 way so."}

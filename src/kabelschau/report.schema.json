@@ -477,7 +477,7 @@
         "strip_mm": {"type": ["number", "null"], "description": "how much insulation to strip, in mm; null where that is not given"},
         "shared": {"type": "string", "description": "the other wires crimped into the same terminal, \"W2, W3\"; \"\" for none"},
         "kind": {"type": "string", "enum": ["pin", "splice", "loose"], "description": "what `at` is"},
-        "finish": {"type": "string", "description": "of a loose end: how it is left (tinned, soldered, ...), \"not given\" where the design does not say; \"\" for a pin or splice"},
+        "finish": {"type": "string", "description": "of a loose end: how it is left (tinned, soldered, ...), \"not given\" where the design does not say. \"soldered\" for a pin that is a solder cup. \"\" for any other pin and for a splice"},
         "goes_to": {"type": "string", "description": "of a loose end: what it is joined to outside the harness, \"\" where that is not said"}
       }
     },

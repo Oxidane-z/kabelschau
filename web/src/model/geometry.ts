@@ -160,7 +160,8 @@ function runPort(doc: Doc, c: Connector, seg: Segment): Pos {
 
 /** A connector's pins as its pin table lists them: one line per position along the housing, with a
  *  column for each row of pins, so a two-row part reads as two columns (1 | 2, 3 | 4 for a zigzag
- *  count). The column of pin 1 comes first and the lines start from pin 1's end. */
+ *  count). The column of pin 1 comes first and the lines start from pin 1's end. A shorter row whose pins
+ *  stand between those of the longest, as in a D-Sub, has '' where it has no pin (1 | 6 … 5 | ). */
 export function pinGrid(doc: Doc, c: Connector): string[][] {
   const pins = pinsOf(doc, c), style = styleOf(doc, c)
   const single = pins.map(p => [p]), marks = pins.map((p, i) => [p, markOf(style, p, i)] as const)
@@ -172,12 +173,14 @@ export function pinGrid(doc: Doc, c: Connector): string[][] {
     const row = rows[rows.length - 1]
     if (row && at[p][1] - at[row[row.length - 1]][1] < Math.max(0.02, span * 0.2)) row.push(p); else rows.push([p])
   }
-  if (rows.length < 2 || rows.length > 4 || rows.some(r => r.length !== rows[0].length)) return single
+  if (rows.length < 2 || rows.length > 4) return single
   for (const r of rows) r.sort((a, b) => at[a][0] - at[b][0])
+  const long = rows.reduce((a, b) => (b.length > a.length ? b : a)), between = (p: string, i: number) => at[p][0] > at[long[i]][0] && at[p][0] < at[long[i + 1]]?.[0]
+  if (rows.some(r => r.length !== long.length && !r.every(between))) return single
   const first = rows.find(r => r.includes(pins[0]))!
   if (first.indexOf(pins[0]) > first.length / 2) for (const r of rows) r.reverse()
   rows.sort((a, b) => pins.indexOf(a[0]) - pins.indexOf(b[0]))
-  return rows[0].map((_, i) => rows.map(r => r[i]))
+  return long.map((_, i) => rows.map(r => r[i] ?? ''))
 }
 const PANEL_COL = 150       // a column of a pin table that has several
 /** Size of a connector's pin table, and the width of each of its columns. */

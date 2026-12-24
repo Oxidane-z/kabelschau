@@ -1039,14 +1039,14 @@ _WRITTEN = {
     "splices": {"id", "at", "label"},
     "loose_ends": {"id", "at"},
     "parts": {"item", "part", "maker", "qty", "unit", "note"},
-    "meta": {"part_number", "notes"},
+    "meta": {"part_number", "notes"}, "twists": {"id"},
 }
 _SHOWN = {
     "connectors": {"pos", "exit", "rot", "flip"},
     "styles": {"image", "image_size", "pin_at", "thumb", "exit", "category", "family", "note", "gender", "pitch_mm",
                "row_pitch_mm", "rows", "cables"},
     "wires": {"via", "network"},           # the runs a wire takes are reported once, for the whole topology
-    "cables": set(), "splices": set(), "loose_ends": set(), "parts": set(), "meta": set(),
+    "cables": set(), "splices": set(), "loose_ends": set(), "parts": set(), "meta": set(), "twists": set(),
 }
 _LEFT_OUT = {
     "wires.extra_mm": "a wire's extra length (WireViz gives each cable one length)",
@@ -1056,18 +1056,18 @@ _LEFT_OUT = {
     "wires.od_mm": "a wire's outside diameter", "wires.min_bend_mm": "a wire's least bend radius",
     "cables.ohm_per_m": "a cable's resistance per metre", "cables.g_per_m": "a cable's mass per metre",
     "cables.od_mm": "a cable's outside diameter", "cables.min_bend_mm": "a cable's least bend radius",
+    "cables.kind": "that a cable is a coax", "cables.impedance_ohm": "a cable's impedance",
+    "twists.pitch_mm": "the length of one turn of twisted wires", "twists.pair": "which twisted wires are a differential pair",
     "cables.twisted": "whether a cable is twisted", "cables.pair": "whether a cable is a pair",
     "loose_ends.finish": "how a loose end is finished", "loose_ends.strip_mm": "how far a loose end is stripped",
-    "loose_ends.goes_to": "what a loose end goes to",
-    "connectors.label": "the name a connector is shown with",
+    "loose_ends.goes_to": "what a loose end goes to", "connectors.label": "the name a connector is shown with",
     "styles.terminal": "the crimp terminals of connector models", "styles.terminals": "the crimp terminals of connector models",
     "styles.seal": "the seals of connector models", "styles.plug": "the cavity plugs of connector models",
     "styles.strip_mm": "strip lengths", "styles.mates": "the mating parts of connector models",
     "styles.prebuilt": "that a connector is bought as a finished cable assembly",
-    "parts.network": "which system network an extra item is for",
     "styles.wirings": "the wirings of finished cable assemblies", "styles.pairs": "the pairs of finished cable assemblies",
     "styles.shield_pins": "the shield pins of finished cable assemblies", "styles.cable_type": "the cable type of finished cable assemblies",
-    "styles.colors": "the fixed wire colours of a connector model",
+    "styles.colors": "the fixed wire colours of a connector model", "parts.network": "which system network an extra item is for",
     "meta.revision": "the revision", "meta.author": "the author", "meta.date": "the date",
     "meta.length_tolerance": "the length tolerance", "meta.workmanship": "the workmanship standard",
 }
@@ -1139,13 +1139,13 @@ class _Writer:
             return None
         for section, items in (("connectors", d.connectors.values()), ("styles", d.styles.values()), ("wires", d.wires),
                                ("cables", d.cables.values()), ("splices", d.splices.values()),
-                               ("loose_ends", d.loose_ends.values()), ("parts", d.parts)):
+                               ("loose_ends", d.loose_ends.values()), ("parts", d.parts), ("twists", doc.get("twists") or [])):
             self._fields(section, items)
         self._fields("meta", [d.meta], ref="meta")
         for key in doc:
             if key not in ("kabelschau", "kabelplot", "name", "assembly", "meta", "styles", "connectors", "topology",
                            "splices", "loose_ends", "cables", "finished_cables", "wires", "parts", "labels", "allowance", "devices", "bindings", "mates",
-                           "system_view"):       # where the system view draws things: layout, as positions are
+                           "twists", "system_view"):       # where the system view draws things: layout, as positions are
                 self.warn("not-written", str(key), "Not written: '%s'." % key, [str(key)])
         if d.devices or d.bindings:
             self.warn("not-written", "devices", "Not written: the boards the harness connects, and which pin of theirs "

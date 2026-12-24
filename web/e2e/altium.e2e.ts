@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { type Page, expect, test } from '@playwright/test'
+import { allWires, toWires } from './boards'
 
 // Boards from Altium, which are not text: read by the engine from their bytes, planned, wired and
 // updated as KiCad's are. The boards are made by tests/altium_board.py.
@@ -36,7 +37,12 @@ test('two Altium boards: read, wired by net name, and updated from a revised one
   await files(page).getByRole('button', { name: 'Plan a harness between boards…' }).click()
 
   const d = plan(page), connector = d.getByRole('combobox', { name: 'Connector' })
-  await expect(d).toContainText('mates 503763', ENGINE)                              // four contacts and two tabs: a 4-pin housing
+  await expect(d.getByLabel('Length in mm')).toBeFocused(ENGINE)                     // one housing for each, and nothing against it: straight to the wires
+  await d.getByRole('button', { name: 'Back' }).click()
+  await d.getByRole('button', { name: /^Takes / }).first().click()
+  await expect(d).toContainText('mates 503763')                                      // four contacts and two tabs: a 4-pin housing
+  await toWires(d)
+  await allWires(d)
   await expect(d.getByText('same net name', { exact: true })).toHaveCount(4)
   await connector.first().selectOption({ label: await connector.first().locator('option', { hasText: /^GPIO/ }).innerText() })
   await expect(d).toContainText('NetGPIO_1 (named by Altium)')                       // proposes nothing
@@ -70,6 +76,8 @@ test('a damaged board is refused with what is wrong, and one with a KiCad board 
   await expect(files(page).getByText('Board read')).toHaveCount(2)
   await files(page).getByRole('button', { name: 'Plan a harness between boards…' }).click()
   await expect(plan(page).getByRole('combobox', { name: 'Board' }).first().locator('option')).toHaveCount(2, ENGINE)
+  await toWires(plan(page))
+  await allWires(plan(page))
   await expect(plan(page).getByText('same net name', { exact: true })).toHaveCount(3)          // +3V3 and 3V3 are two names
 })
 
@@ -79,7 +87,10 @@ test('nets of different names: proposed by rules that say so, switched off and o
   await files(page).getByRole('button', { name: 'Plan a harness between boards…' }).click(ENGINE)
   const d = plan(page), rules = d.getByRole('checkbox', { name: /nets of different names/ })
   const supply = d.getByRole('combobox', { name: 'End 2 pin wired to end 1 pin 1' })          // 3V3 on one board, +3V3 on the other
-  await expect(supply).toHaveValue('1', ENGINE)
+  await toWires(d)
+  await expect(supply).toHaveValue('1', ENGINE)                                               // in sight, as no certain one is
+  await expect(d.getByRole('button', { name: '3 wires by the same net name' })).toBeVisible()
+  await allWires(d)
   await expect(rules).toBeChecked()
   await expect(d.getByText(RULE, { exact: true })).toHaveCount(1)
   await expect(d.getByText('same net name', { exact: true })).toHaveCount(3)
@@ -105,6 +116,7 @@ test('nets of different names: proposed by rules that say so, switched off and o
   await add.getByRole('combobox', { name: 'Wired to', exact: true }).selectOption('sensor-J1')
   const third = add.getByRole('combobox', { name: 'CAN 1 pin wired to sensor-J1 pin 1' })
   await expect(third).toHaveValue('4', ENGINE)
+  await allWires(add)
   await expect(add.getByText(RULE, { exact: true })).toHaveCount(1)
   await again.uncheck()
   await expect(third).toHaveValue('')

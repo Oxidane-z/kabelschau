@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { type Page, expect, test } from '@playwright/test'
+import { toWires } from './boards'
 import { complete } from './complete'
 
 // A revised board that a harness made for it no longer fits as it did: J1 marked not fitted (DNP), or
@@ -55,6 +56,7 @@ async function harness(page: Page, first: ReturnType<typeof fc>) {
   await page.getByRole('button', { name: 'Load the demo' }).click()
   await page.locator('input[type=file]').setInputFiles([first, sensor()])
   await files(page).getByRole('button', { name: 'Plan a harness between boards…' }).click(ENGINE)
+  await toWires(plan(page))
   await plan(page).getByLabel('Length in mm').fill('250', ENGINE)
   await plan(page).getByRole('button', { name: 'Create harness' }).click()
   await expect(page.getByLabel('Design name')).toHaveValue('fc J1 to sensor J1')

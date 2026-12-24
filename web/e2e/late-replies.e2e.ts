@@ -1,5 +1,6 @@
 import { fileURLToPath } from 'node:url'
 import { type Page, expect, test } from '@playwright/test'
+import { allWires, toWires } from './boards'
 
 // The engine answers in a worker, so a reply can come after the person has moved on: closed the
 // dialog, opened another harness, or chosen something else. A reply then belongs to the harness and
@@ -88,6 +89,7 @@ async function twoHarnesses(page: Page) {
   await page.getByRole('button', { name: 'Load the demo' }).click()
   await choose(page, 'fc.kicad_pcb', 'sensor.kicad_pcb')
   await files(page).getByRole('button', { name: 'Plan a harness between boards…' }).click(ENGINE)
+  await toWires(plan(page))
   await plan(page).getByLabel('Length in mm').fill('250', ENGINE)
   await plan(page).getByRole('button', { name: 'Create harness' }).click()
   await expect(page.getByLabel('Design name')).toHaveValue(A)
@@ -190,6 +192,7 @@ test('a harness between boards: Create, Cancel, then the reply opens nothing', a
   await open(page, B)
   await choose(page, 'fc.kicad_pcb', 'sensor.kicad_pcb')
   await files(page).getByRole('button', { name: 'Plan a harness between boards…' }).click(ENGINE)
+  await toWires(plan(page))
   await plan(page).getByLabel('Length in mm').fill('300', ENGINE)
   await hold(page, 'harness')
   await plan(page).getByRole('button', { name: 'Create harness' }).click()
@@ -206,6 +209,8 @@ test('a wire chosen before the proposal comes stays chosen', async ({ page }) =>
   await choose(page, 'fc.kicad_pcb', 'sensor.kicad_pcb')
   await hold(page, 'propose')
   await files(page).getByRole('button', { name: 'Plan a harness between boards…' }).click(ENGINE)
+  await toWires(plan(page))
+  await allWires(plan(page))
   const pin1 = plan(page).getByRole('combobox', { name: 'End 2 pin wired to end 1 pin 1' })
   await expect(pin1).toBeVisible(ENGINE)
   await expect.poll(() => held(page), ENGINE).toBe(1)

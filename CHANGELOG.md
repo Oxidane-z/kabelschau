@@ -62,6 +62,8 @@ What changed for someone who uses the editor or the Python package. The number a
 - **Shorter menus.** Export has the package, the drawing, the formboard and a group with the single files. The paper is asked
   for in one small dialog, which remembers it and shares it with the package. File has the examples and what is rare under
   More.
+- **D-Sub connectors:** 9, 15, 25 and 37 ways, plug and socket, with crimp contacts or solder cups (NorComp). Each is seen on
+  its mating face. A board connector gets the other gender offered. A solder cup lacks no terminal: its wire ends say soldered.
 - **Parts begins with the models used last.** Wire-to-board comes first in the catalogue, and RF coaxial is one line at its
   end until it is opened or something in it is searched for.
 - **A harness between boards is made in two steps:** the connectors, then the length and the wires. Where one housing is

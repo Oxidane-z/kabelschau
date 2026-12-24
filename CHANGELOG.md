@@ -73,6 +73,9 @@ What changed for someone who uses the editor or the Python package. The number a
   More.
 - **D-Sub connectors:** 9, 15, 25 and 37 ways, plug and socket, with crimp contacts or solder cups (NorComp). Each is seen on
   its mating face. A board connector gets the other gender offered. A solder cup lacks no terminal: its wire ends say soldered.
+- **JST XH** (2.5 mm, 2 to 10 circuits) **and Micro-Fit 3.0** (Molex 43025, two rows, 2 to 12 circuits), with their terminals. A board connector
+  with an XH or a 43045 header gets the housing offered. Micro-Fit is seen on its mating face, latch up; the note of each says where
+  pin 1 is on the mating face and on the wire side.
 - **A connector that is in no list is made from its name.** `New…` in Parts, or the button under a search that finds nothing,
   reads pins, rows and pitch from a name as `Micro-Fit 2x4 3.0 mm`. With several rows you pick the picture that is counted as
   on its drawing. It is drawn with each pin in its place, and kept in My library. `style.add` and `style.set` take `rows`,

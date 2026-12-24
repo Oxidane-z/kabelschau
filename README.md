@@ -5,7 +5,7 @@ points, give each run its length and wire pin to pin; it works out every wire's 
 length and gives you what a harness is built from: a drawing, a full-size formboard, a bill of
 materials, a cut list, what to do to every wire end, and a continuity test table.
 
-It is for small harnesses of signal connectors (JST, Molex Pico-Lock and PicoBlade, Harwin Gecko,
+It is for small harnesses of signal connectors (JST, Molex Pico-Lock, PicoBlade and Micro-Fit, Harwin Gecko,
 Dupont, D-Sub), built in-house or by a small shop. A design is one YAML file that reads well in a diff.
 There is no server and no account: a design never leaves your machine.
 

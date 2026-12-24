@@ -7,7 +7,8 @@ connector, true to scale, with every pin placed and the part number to order.
 python tools/connectors/build.py path/to/models --sheet review.png
 ```
 
-needs FreeCAD (headless `freecadcmd`; set `FREECADCMD` if it is not found), PyYAML and Pillow.
+needs FreeCAD (headless `freecadcmd`; set `FREECADCMD` if it is not found), PyYAML and Pillow. JST XH and Micro-Fit 3.0 are drawn
+without FreeCAD: with `--only` and their ids any folder will do for the models.
 
 ## Adding a connector
 
@@ -46,6 +47,16 @@ the wire side of each is the mirror image. Its rows are of different length, wit
 sources and dimensions come from is in `research/dsub.yaml`. The parts are NorComp's. A connector with **solder cups** says so in
 its `model` or `family` and lists no `terminals`: the editor then misses none (`terminals.soldered` in the engine).
 
+JST XH (`draw: jst-xh`) and Micro-Fit 3.0 with two rows (`draw: micro-fit`) are drawn from the dimensions of their makers' drawings, in plain
+Python: `crimp.py` has each as a few plain solids, `solids.py` draws them with the hidden lines left out, flat and from a corner. That is the way
+for a housing whose drawing can be read and whose model cannot be had freely. What the drawing does not dimension was measured on it, is for the
+looks only, and is marked so. The sources and what was left out are in `research/jst-xh.yaml` and `research/molex-micro-fit.yaml`.
+
+- **XH** is seen on the side with the two ribs of its lock, wires down: circuit 1 is at the left. Ribs up, it is at the right of the mating
+  face and at the left of the wire side.
+- **Micro-Fit** is seen on its **mating face**, latch up, as Molex draws it: circuit 1 is at the bottom left, in the row away from the latch,
+  and both rows are counted to the right. On the wire side, latch up, circuit 1 is at the bottom right and both are counted to the left.
+
 ## What is and is not in the repository
 
 The manufacturers' CAD models are theirs and are **not** stored here. The drawings made from them
@@ -71,7 +82,8 @@ not read from the model, so every part has to be checked once against the maker'
    the numbers run (and, for two rows, which row holds the odd numbers).
 3. Compare with the built picture (`build.py --sheet review.png` puts them all on one sheet) and
    record the result in `pinout-evidence.yaml`: `verdict` (`matches`, `change`, `not-verified`),
-   `pin1`, `numbering`, the `source` URL, what was `seen` on which sheet, and `confidence`.
+   `pin1`, `numbering`, the `source` URL, what was `seen` on which sheet, and `confidence`. Where both faces were
+   worked out, `mating_face` and `wire_side` say it for each, with the latch up.
 4. For `change`, edit the entry in `catalogue.yaml`, rebuild, and look at the sheet again.
    `not-verified` parts keep their marks but should be treated as unchecked.
 
@@ -86,7 +98,7 @@ worked out, and `each: {7: {...}, "5,8-10": {...}}` holds what differs for some 
 `catalogue.py` writes the series out; `build.py` only ever sees single connectors. Adding a family is
 one entry.
 
-Every picture comes from CAD. Where the maker's model of one circuit count is missing, wrong or too
+The pictures come from CAD, but for the families that are drawn from dimensions (above). Where the maker's model of one circuit count is missing, wrong or too
 crude, `from: {part, pins}` makes the picture from another count's model: the two ends are kept and
 the middle, which repeats every pitch, is lengthened or cut by whole pitches (`KP_STRETCH` in
 `fc_extract.py`). The note shown in the editor says so. A housing with no model at all

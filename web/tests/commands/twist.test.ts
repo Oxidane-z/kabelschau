@@ -183,7 +183,7 @@ describe('with the engine', () => {
   beforeAll(async () => { real = await startEngine() }, 60_000)
   it('a pair of loose wires is wire in the parts list, and no cable; what is made has nothing wrong with it', async () => {
     const r = await did(doc, 'wire.pair', { id: 'W1', with: 'W2' }), report = real.report(r.doc)
-    expect(report.twists).toEqual([{ twist: 'T1', wires: ['W1', 'W2'], pair: true, pitch_mm: null, cable: '' }])
+    expect(report.twists).toEqual([{ twist: 'T1', wires: ['W1', 'W2'], pair: true, pitch_mm: null, cable: '', take_up_percent: null }])
     expect([report.cut_cables, report.issues.filter(i => /twist/.test(i.code ?? ''))]).toEqual([[], []])
     expect(report.bom).toEqual(real.report(doc).bom)                                    // the control: as before they were a pair
     expect(report.cut_list.map(x => x.wire)).toEqual(['W1', 'W2', 'W3', 'W4', 'W5', 'W6'])

@@ -85,8 +85,8 @@ export function board(source: Doc, report: Report | null): Board | null {
   const plain = lengthPreview(source, report?.segment_load)
   const bend: Record<string, number> = Object.fromEntries(Object.entries(report?.segments ?? {})
     // a run shorter than its radius has no room to turn at it: it is drawn as the editor has it, and says so if it bends
-    .filter(([id, v]) => v.min_bend_mm > 0 && v.min_bend_mm <= Number(source.topology.segments.find(s => s.id === id)?.length_mm ?? 0))
-    .map(([id, v]) => [id, v.min_bend_mm]))
+    .map(([id, v]) => [id, v.min_bend_mm ?? 0] as const)             // null where a coax gives none: as if nothing were known
+    .filter(([id, least]) => least > 0 && least <= Number(source.topology.segments.find(s => s.id === id)?.length_mm ?? 0)))
   // the layout is found by trial, and may miss a length at one radius yet meet it a little wider
   const least = { ...bend }, wider = [1.1, 1.25], tried: Record<string, number> = {}
   let preview = plain

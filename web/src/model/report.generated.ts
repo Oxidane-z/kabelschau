@@ -272,7 +272,7 @@ export type EndRow = {
   /** the size as text, "AWG 24" or "0.5 mm²"; "" where neither is given */ gauge: string; /** part number of the terminal to crimp on, "" for none */ terminal: string
   /** part number of the wire seal, "" for none */ seal: string; /** how much insulation to strip, in mm; null where that is not given */ strip_mm: number | null
   /** the other wires crimped into the same terminal, "W2, W3"; "" for none */ shared: string; /** what `at` is */ kind: 'pin' | 'splice' | 'loose'
-  /** of a loose end: how it is left (tinned, soldered, ...), "not given" where the design does not say; "" for a pin or splice */ finish: string
+  /** of a loose end: how it is left (tinned, soldered, ...), "not given" where the design does not say. "soldered" for a pin that is a solder cup. "" for any other pin and for a splice */ finish: string
   /** of a loose end: what it is joined to outside the harness, "" where that is not said */ goes_to: string
 }
 /** An empty cavity to close. */

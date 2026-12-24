@@ -18,6 +18,8 @@
 # given; `each: {7: {...}, "5,8-10": {...}}` holds what differs for some counts (null leaves a key out).
 #   draw          dupont: no model, drawn from the standard dimensions (with gender: male | female)
 #                 housing: no model anywhere, so a plain solid is built from body_mm (with lock: true for a latch)
+#                 dsub: the mating face of a D-Sub of 9, 15, 25 or 37 ways, from the standard's dimensions (dsub.py), with
+#                 gender: male (the plug, pins) | female (the socket)
 #   body_mm       [width, depth, height] of the housing, from the maker's dimension table
 #   end           first | second: the model is a whole cable assembly (two ends and a gap for the cable's
 #                 length); draw only that end
@@ -35,14 +37,14 @@
 #                 that are tied to the pairs' shields, and what the cable is
 #   wirings       for a finished cable: the ways its two ends are joined, [{name, to: [far pin for pin 1, 2, ...]}]
 #   numbering     for several rows: rows (default; row 1 left to right, then row 2) or zigzag
-#   category      the kind of connector (Wire-to-board, Cable assemblies, RF coaxial): the editor lists the
+#   category      the kind of connector (Wire-to-board, D-Sub, Cable assemblies, RF coaxial): the editor lists the
 #                 families under it
 #   cables        for an RF connector: the coaxial cables it is made for, by the names of src/kabelschau/coax.json
 #   impedance_ohm  for an RF connector: its nominal impedance, where the maker gives it
 #   variants      parts that look the same and differ only in the cable they take: one connector per item,
 #                 each item's keys over the entry's (text can name them: id: 'we-{part}'). The first is
 #                 drawn; the others show its picture
-#   picture       the id of another connector whose picture this one shows (set for you by `variants`)
+#   picture       the id of another connector whose picture this one shows (set for you by `variants`; {n} works in a series)
 #   parts         main: draw only the largest solid and what touches it (a maker's model that is a kit of
 #                 loose pieces: ferrule, centre contact, cap)
 #   hlr           poly: a quicker, coarser hidden-line drawing, for models with knurling or threads
@@ -141,6 +143,23 @@ connectors:
 - {counts: 2-10, id: 'picoblade-{n:02}', model: 'PicoBlade 1.25 mm, {n} circuits', family: PicoBlade 1.25, category: Wire-to-board, maker: Molex, part: '51021-{n:02}00', mates: '53048-{n:02}10 (right angle) / 53047-{n:02}10 (vertical)', view: top, turns: 2, pin_y: 0.42, pitch_mm: 1.25, body_mm: [
       =1.25*n+1.75, 3.95, 3.2], pin1: left, exit: down, terminals: [{part: 50079-8000, awg: [26, 28], od_mm: [0.67, 1.0], strip_mm: 1.65}, {part: 50058-8000, awg: [28, 32], od_mm: [0.67, 1.0], strip_mm: 1.65}], note: Friction lock. A moulded 1 marks circuit 1. Does not
       mate with JST GH (also 1.25 mm)., each: {2: {from: {part: 51021-0400, pins: 4}}, 10: {from: {part: 51021-0900, pins: 9}}}}
+
+# ---- D-Sub, standard density: NorComp's crimp housings (170 series) and solder cup connectors (171 series), drawn from the
+# dimensions of the standard (research/dsub.yaml). All are seen on the MATING FACE, wide side of the D up. Numbers run along the rows.
+# A plug has pin 1 at the top left and counts to the right, a socket has it at the top right and counts to the left. The
+# solder cup connectors have the same face, and show the same picture. A plug mates a socket, on the board as well ----
+- &dsub {counts: [9, 15, 25, 37], id: 'dsub-crimp-m-{n:02}', model: 'D-Sub, {n} way, plug (pins), crimp', maker: NorComp, part: '170-{n:03}-173L000', family: 'D-Sub, crimp contacts', category: D-Sub,
+    draw: dsub, gender: male, rows: 2, pitch_mm: 2.77, row_pitch_mm: 2.84, terminals: [{part: 170-001-170L001, awg: [20, 28], od_mm: [0, 1.02], strip_mm: 2.54}],
+    mates: '182-{n:03}-213R (NorComp, right angle) / DSUB-{n}_Female / DSUB-{n}_Socket (KiCad footprints)',
+    note: 'Seen on its mating face: pin 1 is at the top left and the numbers run to the right. The wire side is the mirror image. The contacts are bought apart. Without screws or hood.'}
+- {<<: *dsub, id: 'dsub-crimp-f-{n:02}', model: 'D-Sub, {n} way, socket, crimp', part: '170-{n:03}-273L000', gender: female, terminals: [{part: 170-002-170L001, awg: [20, 28], od_mm: [0, 1.02], strip_mm: 2.54}],
+    mates: '182-{n:03}-113R (NorComp, right angle) / DSUB-{n}_Male / DSUB-{n}_Pins (KiCad footprints)',
+    note: 'Seen on its mating face: pin 1 is at the top right and the numbers run to the left. The wire side is the mirror image. The contacts are bought apart. Without screws or hood.'}
+- {<<: *dsub, id: 'dsub-cup-m-{n:02}', model: 'D-Sub, {n} way, plug (pins), solder cup', part: '171-{n:03}-103L001', family: 'D-Sub, solder cups', picture: 'dsub-crimp-m-{n:02}', terminals: null,
+    note: 'Seen on its mating face: pin 1 is at the top left and the numbers run to the right. The wire side, where the solder cups are, is the mirror image. The cups take AWG 28 to 20. Without screws or hood.'}
+- {<<: *dsub, id: 'dsub-cup-f-{n:02}', model: 'D-Sub, {n} way, socket, solder cup', part: '171-{n:03}-203L001', gender: female, family: 'D-Sub, solder cups', picture: 'dsub-crimp-f-{n:02}', terminals: null,
+    mates: '182-{n:03}-113R (NorComp, right angle) / DSUB-{n}_Male / DSUB-{n}_Pins (KiCad footprints)',
+    note: 'Seen on its mating face: pin 1 is at the top right and the numbers run to the left. The wire side, where the solder cups are, is the mirror image. The cups take AWG 28 to 20. Without screws or hood.'}
 
 # ---- RF coaxial: Würth Elektronik's cable connectors, series by series (research/wurth-rf.yaml). One entry per look:
 # its variants are the part numbers for each cable it takes, and share its picture. Right-angle jacks, straight plugs

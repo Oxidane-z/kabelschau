@@ -79,6 +79,7 @@ export interface Family {
  *  that is `closed` is a single line with its count, until it is opened or a search finds something in it. */
 const KINDS: { category: string | null; closed?: true }[] = [
   { category: 'Wire-to-board' },
+  { category: 'D-Sub' },
   { category: null },
   { category: RF, closed: true },
 ]

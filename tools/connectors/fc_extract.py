@@ -5,7 +5,9 @@ the visible edges after hidden-line removal, as polylines in the picture's own x
 
 Parameters come in environment variables, because FreeCADCmd's own argument handling gets in the way:
     KP_IN     the model (.stp/.step/.igs/.brep)
-    KP_BOXES  instead of KP_IN: boxes to add (+) and cut away (-), "+x,y,z,dx,dy,dz;-..."
+    KP_BOXES  instead of KP_IN: boxes to add (+) and cut away (-), "+x,y,z,dx,dy,dz;-...". Also a rod along y,
+              "+rod x,y,z,length,radius", and a plate square to y with round corners, "+plate y,thickness,radius,x,z,x,z,...":
+              the shape through the points (x, z), made larger by the radius all round
     KP_STRETCH  "pitch,cells,ax,ay,az": make a housing with more (or, negative, fewer) circuits out of
               this one, by repeating (or cutting out) one pitch of its middle along the given model axis
     KP_END    first | second: the model is a whole cable assembly, drawn as its two ends with a gap
@@ -170,12 +172,23 @@ def poly_views(shape, specs):
     return out
 
 
+def piece(text):
+    """One item of KP_BOXES, without its sign."""
+    kind, _, numbers = text.rpartition(" ")
+    v = [float(n) for n in numbers.split(",")]
+    if kind == "rod":
+        return Part.makeCylinder(v[4], v[3], App.Vector(*v[:3]), App.Vector(0, 1, 0))
+    if kind == "plate":
+        points = [App.Vector(x, v[0], z) for x, z in zip(v[3::2], v[4::2])]
+        return Part.Face(Part.makePolygon(points + points[:1])).makeOffset2D(v[2]).extrude(App.Vector(0, v[1], 0))
+    return Part.makeBox(*v[3:], App.Vector(*v[:3]))
+
+
 def main():
     if os.environ.get("KP_BOXES"):                     # a connector described as boxes: "+x,y,z,dx,dy,dz;-..."
         shape = None
         for item in os.environ["KP_BOXES"].split(";"):
-            x, y, z, dx, dy, dz = [float(v) for v in item[1:].split(",")]
-            box = Part.makeBox(dx, dy, dz, App.Vector(x, y, z))
+            box = piece(item[1:])
             shape = box if shape is None else (shape.fuse(box) if item[0] == "+" else shape.cut(box))
         shape = shape.removeSplitter()
     else:

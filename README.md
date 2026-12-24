@@ -6,7 +6,7 @@ length and gives you what a harness is built from: a drawing, a full-size formbo
 materials, a cut list, what to do to every wire end, and a continuity test table.
 
 It is for small harnesses of signal connectors (JST, Molex Pico-Lock and PicoBlade, Harwin Gecko,
-Dupont), built in-house or by a small shop. A design is one YAML file that reads well in a diff.
+Dupont, D-Sub), built in-house or by a small shop. A design is one YAML file that reads well in a diff.
 There is no server and no account: a design never leaves your machine.
 
 **[Open the editor](https://oxidane-z.github.io/kabelschau/)** and choose **Load the demo**.
@@ -39,9 +39,9 @@ There is no server and no account: a design never leaves your machine.
 1. [Open the editor](https://oxidane-z.github.io/kabelschau/). **Load the demo** shows a finished
    harness; **File > New harness** starts an empty one.
 2. Press `/` and search Parts by family, model or part number. Drag two connectors onto the canvas.
-   What you used last comes first. The catalogue is filed by kind (wire-to-board, cable assemblies, RF coaxial),
-   then by family; RF coaxial, one line at the end that opens, holds Würth Elektronik's cable connectors from MMCX
-   and U.FL-size UMRF to N-type.
+   What you used last comes first. The catalogue is filed by kind (wire-to-board, D-Sub, cable assemblies,
+   RF coaxial), then by family; RF coaxial, one line at the end that opens, holds Würth Elektronik's cable
+   connectors from MMCX and U.FL-size UMRF to N-type.
 3. Drag from a pin of one to a pin of the other. That makes the wire and, if there is none yet, the
    segment between the two connectors.
 4. Click the segment's label and type its length in millimetres; `Tab` goes on to the next segment without one.

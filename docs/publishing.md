@@ -14,9 +14,12 @@ Nobody is asked in between. GitHub itself needs no approval either: `main` has n
 
 If CI fails on `main`, nothing is published, and the build before stays.
 
-**An old commit cannot be published by running something again.** Pages always takes the newest commit that passed. It does so
-when it is started by hand (`gh workflow run pages.yml`), when an old run of it is run again as a whole, and when CI is run
-again for an old commit. To go back, `main` itself has to go back.
+**Running something again does not bring an old commit back.** Pages takes the newest commit that passed, also when it is
+started by hand (`gh workflow run pages.yml`), when an old run of it is run again as a whole, and when CI is run again for an
+old commit. To go back, `main` itself has to go back.
+
+(From how the workflow is written, running again only the job *build* of an old run should publish the commit that run had
+chosen. This was not tried. It would last only until the next commit on `main` passes CI, so it is no way back to rely on.)
 
 ## Which build is live, and which was there before
 

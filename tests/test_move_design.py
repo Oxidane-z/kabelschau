@@ -35,6 +35,8 @@ def test_it_has_no_errors_and_only_the_lengths_the_cable_list_lacks():
     assert not d.errors
     assert sorted((i.code, i.where) for i in d.warnings if i.code != "incomplete-wire") == [
         ("no-length", "K03"), ("no-length", "K46"), ("no-length", "K47"),
+        # the two pairs of an RS-485 link, of which nothing says that they are twisted
+        ("pair-not-twisted", "K27-1"), ("pair-not-twisted", "K27-3"),
         # no insulation diameter is given: said once for each of the four terminals, not for each of 400 pins
         ("terminal-diameter-unknown", "K05-1"), ("terminal-diameter-unknown", "K11-1"),
         ("terminal-diameter-unknown", "K26-1"), ("terminal-diameter-unknown", "K41-1")]

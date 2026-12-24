@@ -211,7 +211,9 @@ def test_move_iiia_waits_for_its_three_lengths_and_its_coax():
     d = Design(doc)
     assert not d.release()["formal"] and d.errors == [] and not doc.get("confirmations")
     assert [(r["rule"], r["where"], len(r["wires"])) for r in d.risks] == [
-        ("no-length", "K03", 4), ("no-length", "K46", 4), ("no-length", "K47", 6), ("incomplete-wire", "K01-1", 7), ("incomplete-wire", "K29-1", 1)]
+        ("no-length", "K03", 4), ("no-length", "K46", 4), ("no-length", "K47", 6), ("incomplete-wire", "K01-1", 7), ("incomplete-wire", "K29-1", 1),
+        # RS485_A and _B, RS485_Z and _Y: loose wires that nothing says are twisted
+        ("pair-not-twisted", "K27-1", 2), ("pair-not-twisted", "K27-3", 2)]
 
 
 # ---- names with no board: signals, connector models, pins not bound -------------------------------------

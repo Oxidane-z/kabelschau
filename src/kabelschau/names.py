@@ -7,6 +7,7 @@ imports none of them.
     direction(name)            ``TX`` or ``RX``, for a name of a transmit or a receive line
     known(name)                whether a name says what its net is at all
     fitting(a, b)              which nets of two connectors belong together by rules, though not named the same
+    half(name)                 which half of which differential pair a name says its net is: CAN_H, USB_D+, TX_N
 
 A name is read word by word (``EPS_5V``, ``VBAT-RTN``, ``+3.3V``), from the usual ones only. A return is
 a ground whatever supply it is named after (``BAT-``, ``GND_5V``). A supply's name beside a word that
@@ -18,6 +19,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+from functools import lru_cache
 
 # words that make a supply's name a signal, wherever they stand: 5V_EN, VIN_SENSE, ADC_3V3, SDA_5V
 _SIGNAL = set("""EN ENA ENB ENABLE NEN SENSE SNS VSENSE VSNS ISENSE ISNS VMON IMON FB PG PGOOD GOOD GD OK MON
@@ -365,6 +367,55 @@ def fitting(a: list, b: list) -> tuple:
         unclear = [u for u in unclear if u not in mine]
         unclear.append((sorted({i}.union(*(u[0] for u in mine))), sorted({j}.union(*(u[1] for u in mine))), fits[i, j]))
     return sorted(pairs), sorted(unclear)
+
+
+# ---- the two halves of a differential pair -------------------------------------------------------------
+
+# How the names of two halves differ, being the same in everything else. This is the whole list. The last word of a
+# name, a number after it aside: TX_P and TX_N, SIG+ and SIG-, MDI_P0 and MDI_N0
+_HALF = {"P": ("P/N", 0), "N": ("P/N", 1), "POS": ("+/-", 0), "NEG": ("+/-", 1)}
+# ... after a D, wherever it stands: USB_DP and USB_DM (or USB_DN), D+ and D-
+_HALF_D = {"P": ("P/M", 0), "M": ("P/M", 1), "N": ("P/M", 1), "POS": ("+/-", 0), "NEG": ("+/-", 1)}
+# ... after CAN only, H and L wherever they stand: CANH and CANL, CAN1_H_EXT and CAN1_L_EXT, CAN_HIGH and CAN_LOW
+_HALF_CAN = {"H": ("H/L", 0), "L": ("H/L", 1), "HI": ("HI/LO", 0), "LO": ("HI/LO", 1), "HIGH": ("HIGH/LOW", 0), "LOW": ("HIGH/LOW", 1)}
+# ... after RS485 or RS422 only, as the last word: A and B, and the Y and Z of a driver with lines of its own
+_HALF_RS = {"A": ("A/B", 0), "B": ("A/B", 1), "Y": ("Y/Z", 0), "Z": ("Y/Z", 1)}
+_CAN, _RS = re.compile(r"(?:FD)?CAN(?:FD)?\d*"), re.compile(r"RS4(?:22|85)\d*")
+_ONE_WORD = [re.compile(p) for p in (                         # a half written in one word with what it is half of
+    r"((?:FD)?CAN(?:FD)?\d*)(HIGH|LOW|HI|LO|[HLPN])(\d*)", r"(RS4(?:22|85)\d*)([ABYZ])(\d*)", r"(USB\d*)?(D)([PMN])(\d*)",
+    r"((?:TX|RX)D?\d*|[TR]D\d*|D\d+|CLK\d*|MDI\d*|LVDS\d*|USB\d*)([PN])(\d*)", r"([PNHLABYZ])(\d+)")]
+# the two leads of a load or a source are written with + and - too, and are no pair of signals
+_LEADS = set("""HV DC AC MOT MOTOR FAN PUMP VALVE SOL SOLENOID COIL RELAY RLY HEATER HEAT HTR LED LAMP LIGHT BUZZER BUZ
+    SPEAKER SPK LOAD EXC PV SOLAR PANEL CELL PACK""".split())
+_EITHER = {"IN", "OUT", "INPUT", "OUTPUT", ""}               # OUT+ and OUT- alone: of an amplifier, or of a supply
+
+
+@lru_cache(maxsize=4096)                                      # the same few names, each time a design is checked
+def half(name):
+    """Which differential pair a name says its net is half of, and which half, 0 or 1: ``(pair, half)``, or None. The
+    names of two halves of one pair have the same ``pair``: they are equal but for what the lists above have. A supply
+    or a ground is never one (``+5V`` and ``-5V``, ``BAT+`` and ``BAT-``), nor is a name with nothing before the half but
+    one letter (``A+`` is of a coil as often as of an encoder)."""
+    text = str(name or "").strip()
+    last = base(text)
+    if not last or last.isdigit() or made_up(text):
+        return None
+    words = []
+    for w in _words(re.sub(r"(?i)(?<![A-Z0-9])RS[-_ ](?=4(?:22|85))", "RS", last)):
+        m = next((m for m in (p.fullmatch(w) for p in _ONE_WORD) if m), None)
+        words += [x for x in m.groups() if x] if m else [w]
+    end = max((i for i, w in enumerate(words) if not w.isdigit()), default=0)
+    for i, w in enumerate(words[1:], 1):
+        found = (_HALF_CAN.get(w) if (i == end or len(w) == 1) and any(_CAN.fullmatch(x) for x in words[:i]) else None) \
+            or (_HALF_D.get(w) if words[i - 1] == "D" else None) \
+            or (i == end and ((_HALF_RS.get(w) if any(_RS.fullmatch(x) for x in words[:i]) else None) or _HALF.get(w)))
+        if found:
+            rest = [re.sub(r"\d", "", x) for x in words[:i] + words[i + 1:]]
+            if not any(len(x) > 1 or x == "D" for x in rest) or _LEADS & set(rest) or set(rest) <= _EITHER \
+                    or net_role(text)["role"] in ("ground", "supply"):
+                return None
+            return (text[:-len(last)].strip("/").upper(), found[0], tuple(words[:i]), tuple(words[i + 1:])), found[1]
+    return None
 
 
 # ---- what every finding is made with -----------------------------------------------------------------

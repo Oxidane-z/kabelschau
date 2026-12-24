@@ -393,7 +393,7 @@ def test_a_design_that_may_not_be_made_says_so_on_every_sheet(paper):
     assert not d.release()["formal"]
     for g in sheets(d, "", paper):
         s = Sheet(g["svg"])
-        assert [t["s"] for t in s.texts].count("NOT FOR MANUFACTURE  ·  5 TO CONFIRM") == 1
+        assert [t["s"] for t in s.texts].count("NOT FOR MANUFACTURE  ·  7 TO CONFIRM") == 1
         assert [e.text for e in s.root.iter(SVG + "text") if e.get("data-stamp") is not None] == ["NOT FOR MANUFACTURE"]
 
 

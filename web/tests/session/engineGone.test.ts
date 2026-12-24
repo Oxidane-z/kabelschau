@@ -74,9 +74,9 @@ describe('an engine that stops in the middle of work', () => {
     expect(release().hasAttribute('disabled')).toBe(true)
     p.click(p.button('Done'))
     const gone = (what: string) => `The ${what} is unavailable. Check Problems for details.`, stopped = 'The drawing needs the checking engine, which has stopped.'
-    for (const [item, word] of [['Cut list', gone('cut list')], ['Drawing sheets, A4', stopped], ['Bill of materials', gone('bill of materials')], ['Manufacturing drawing', stopped],
+    for (const [item, word] of [['Cut list', gone('cut list')], ['Drawing…', stopped], ['Bill of materials', gone('bill of materials')], ['Manufacturing drawing', stopped],
       ['Wire ends', gone('wire ends table')], ['Print, or save as PDF', stopped], ['Labels to print', gone('label list')], ['Continuity test table', gone('test table')],
-      ['Formboard 1:1, A4', gone('formboard')], ['Drawing sheets, A3', stopped], ['Formboard 1:1, A3', gone('formboard')], ['Manufacturing package', gone('package')]] as const) {
+      ['Formboard…', gone('formboard')], ['Manufacturing package', gone('package')]] as const) {
       p.menu('Export', item)
       await new Promise(ok => setTimeout(ok))
       expect([item, toast(), !!p.root.querySelector('[role="dialog"]')]).toEqual([item, word, false])

@@ -6,7 +6,7 @@ import type { useEngine } from '../engine'
 import { ImportPinTable } from '../ImportPinTable'
 import { ImportReport, WirevizCopy } from '../ImportReport'
 import { Library } from '../Library'
-import { MakePackage, PackageCheck } from '../PackageDialog'
+import { MakePackage, OnSheets, PackageCheck } from '../PackageDialog'
 import { ReadinessLines } from '../Readiness'
 import { draftWords } from '../release'
 import { ReplaceConnector } from '../ReplaceConnector'
@@ -82,6 +82,8 @@ function opened({ state: { dialog, open, close: shut }, busy, say, run, store, e
       save={() => { download(`${projectStem(doc)}.wireviz.yml`, dialog.copy.text ?? '', 'text/yaml'); close() }} />
     case 'package': return <MakePackage name={doc.name} draft={draftWords(engine.report)} make={saving.package} close={close} lacks={making =>
       <ReadinessLines doc={doc} report={engine.stale ? null : engine.report} standing={releasing.stands} run={run} busy={making} leave={() => { found(); close() }} />} />
+    case 'paper': return <OnSheets of={dialog.of} name={doc.name} draft={draftWords(engine.report)} close={close}
+      make={paper => { close(); if (dialog.of === 'drawing') void saving.sheets(paper); else saving.board(paper) }} />
     case 'package-check': return <PackageCheck checked={dialog.checked} close={close} open={() => {
       const { doc, name } = dialog.checked
       close()

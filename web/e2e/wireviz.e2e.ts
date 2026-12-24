@@ -1,5 +1,6 @@
 import { fileURLToPath } from 'node:url'
 import { type Page, expect, test } from '@playwright/test'
+import { fromMenu } from './menus'
 
 // Opening a WireViz file: the engine reads it, the list says what it holds and what is left out,
 // and nothing opens until that is confirmed.
@@ -87,8 +88,7 @@ test('a WireViz copy says what it leaves out, saves as a new file, and opens aga
   await page.goto('/')
   await page.getByRole('button', { name: 'Load the demo' }).click()
   await expect(page.locator('.engine')).toHaveText('Checked', { timeout: 80_000 })
-  await page.getByRole('button', { name: 'File' }).click()
-  await page.getByRole('menuitem', { name: 'Save a WireViz copy…' }).click()
+  await fromMenu(page, 'File', 'Save a WireViz copy…')
   const copy = page.getByRole('dialog', { name: 'WireViz copy' })
   await expect(copy).toContainText('A WireViz copy of Pico-Lock demo', ENGINE)
   await expect(copy).toContainText('10 connectors, 2 cables, 10 bundles of loose wires, 20 wires')

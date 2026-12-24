@@ -96,7 +96,10 @@ export async function openEditor(docs: Doc[], { flags = {}, answers = {}, size }
     root, engine, act, key, click, button, until, resize: to => flush(() => resize(to)),
     menu: (menu, item) => {
       click(button(menu, root.querySelector('header.top')))
-      click(button(item, root.querySelector('header.top .popup')))
+      const popup = () => root.querySelector('header.top .popup')
+      // it may be in a group, as a person finds it: one after the other is opened
+      for (const heading of popup().querySelectorAll('button[aria-expanded="false"]').map(b => b.textContent)) if (!button(item, popup())) click(button(heading, popup()))
+      click(button(item, popup()))
     },
     choose: (...files) => act(() => {
       const input = root.querySelector('header.top').querySelector('input[type="file"]') ?? root.querySelectorAll('input').find(i => i.type === 'file')

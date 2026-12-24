@@ -17,13 +17,13 @@ vi.mock('../../src/commands/run', async original => {
   } }
 })
 
-const SAVED = 'the browser saves or prints what is made; the command answers it', ONE = 'about the one thing the menu is of, also among several that are selected'
+const SAVED = 'the browser saves or prints what is made; the command answers it', PAPER = 'the page asks for the paper first; the command takes it', ONE = 'about the one thing the menu is of, also among several that are selected'
 /** By the button, without how many there are of something. */
 const PAGE: Record<string, [command: string, why: string]> = {
   'Open…': ['project.open', 'only a person can choose a file; the command takes what is in one'],
   'Save as YAML': ['file.write-yaml', SAVED], 'Saved locally': ['file.write-yaml', SAVED], 'Save all # harnesses (ZIP)': ['file.write-all', SAVED], 'Save a WireViz copy…': ['file.write-wireviz', SAVED],
-  'Drawing sheets, A# (SVG and PDF, ZIP)': ['file.write-drawing', SAVED], 'Manufacturing drawing (SVG)': ['file.write-drawing', SAVED], 'Print, or save as PDF…': ['file.write-drawing', SAVED],
-  'Formboard #:#, A# sheets (ZIP)': ['file.write-formboard', SAVED], 'Cut list (CSV)': ['file.write-table', SAVED], 'Bill of materials (CSV)': ['file.write-table', SAVED],
+  'Drawing…': ['file.write-drawing', PAPER], 'Manufacturing drawing (SVG)': ['file.write-drawing', SAVED], 'Print, or save as PDF…': ['file.write-drawing', SAVED],
+  'Formboard…': ['file.write-formboard', PAPER], 'Cut list (CSV)': ['file.write-table', SAVED], 'Bill of materials (CSV)': ['file.write-table', SAVED],
   'Wire ends: terminals and strip lengths (CSV)': ['file.write-table', SAVED], 'Labels to print (CSV)': ['file.write-table', SAVED], 'Continuity test table (CSV)': ['file.write-table', SAVED],
   'Fit connected group': ['view.fit', ONE], 'Set length…': ['segment.set', 'opens the field on the canvas that a person types it in; the command takes the length'], 'Name the signal…': ['view.reveal', ONE],
   'Clear': ['view.back', 'only what is lit; the command closes what is on top'],
@@ -44,11 +44,26 @@ const press = (e: FakeElement) => {
   }
 }
 const within = (at: string, what = 'button') => p.root.querySelectorAll(at).flatMap(e => e.querySelectorAll(what)) as FakeElement[]
-/** Every line of a menu, each after it was opened anew. */
+/** Every line of a menu, and of the groups in it, each after it was opened anew. A heading only opens its group. */
 const lines = (open: () => void, at: string) => {
-  open()
-  const n = within(at).length
-  for (let i = 0; i < n; i++) { if (!within(at).length) open(); press(within(at)[i]); p.act(() => { fire(document.body, 'pointerdown') }) }
+  const headings = () => within(at, '[aria-expanded]'), all = (): FakeElement[] => { if (!within(at).length) open(); return within(at) }
+  all()
+  const groups = headings().map(nameOf)
+  let n = 0
+  const go = (heading?: string) => {
+    /** the lines of that group, or those of none, with it open */
+    const now = () => {
+      all()
+      const h = headings().find(e => nameOf(e) === heading)
+      if (h?.getAttribute('aria-expanded') === 'false') p.click(h)
+      return heading ? within(at + ' [role="group"]') : all().filter(e => !headings().includes(e) && !e.closest('[role="group"]'))
+    }
+    const many = now().length
+    for (let i = 0; i < many; i++) { press(now()[i]); p.act(() => { fire(document.body, 'pointerdown') }) }
+    n += many
+  }
+  go()
+  for (const heading of groups) go(heading)
   return n
 }
 

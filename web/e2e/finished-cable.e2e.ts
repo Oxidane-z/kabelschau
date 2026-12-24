@@ -2,14 +2,14 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { type Page, expect, test } from '@playwright/test'
 import { openTable } from './dock'
+import { fromMenu } from './menus'
 
 // Two finished cable assemblies joined by a wire made here: the wire between them is bought and cut
 // like any other, and the wires inside them are in no cut list that leaves the editor. The drawing
 // has the assembly's part number whole.
 const fixture = fileURLToPath(new URL('../../tests/fixtures/editor/finished-cable.yaml', import.meta.url))
 const download = async (page: Page, item: string) => {
-  await page.getByRole('button', { name: 'Export' }).click()
-  const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('menuitem', { name: item }).click()])
+  const [file] = await Promise.all([page.waitForEvent('download'), fromMenu(page, 'Export', item)])
   return readFileSync(await file.path(), 'utf-8')
 }
 

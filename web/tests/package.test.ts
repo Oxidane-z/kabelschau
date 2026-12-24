@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Report } from '../src/doc'
-import { buildPackage, freeze, MAKERS, SOURCE, textFile, verifyPackage } from '../src/package'
+import { buildPackage, freeze, MAKERS, MANIFEST, SOURCE, sha256, textFile, verifyPackage } from '../src/package'
 import { fromYaml, toYaml } from '../src/store'
 import { unzip, zip } from '../src/zip'
 
@@ -24,6 +24,22 @@ describe('the manufacturing package', () => {
     expect((await but(f => f.name === SOURCE ? [] : [f])).problems[0]).toBe(`${SOURCE} is missing.`)
     expect((await but(f => f.name === SOURCE ? [f, { ...f, name: 'x.txt' }] : [f])).problems).toEqual(['x.txt is not in the manifest.'])
     expect((await verifyPackage(made.zip.slice(0, 40))).problems).toHaveLength(1)
+  })
+  it('says of one that a later version made that it is that, and of a changed one that it is not as it was made', async () => {
+    const made = await buildPackage(freeze(doc, report(true), at)), files = unzip(made.zip), text = (s: string) => new TextEncoder().encode(s)
+    /** The package with another source, listed in its manifest as `as` */
+    const having = async (source: string, as = source, of: object = {}) => {
+      const manifest = JSON.parse(new TextDecoder().decode(files.find(f => f.name === MANIFEST)!.data)), sum = await sha256(text(as))
+      manifest.files = manifest.files.map((f: { name: string }) => (f.name === SOURCE ? { ...f, sha256: sum } : f))
+      return verifyPackage(zip(files.map(f => f.name === SOURCE ? { ...f, data: text(source) } : f.name === MANIFEST ? { ...f, data: text(JSON.stringify({ ...manifest, ...of })) } : f)))
+    }
+    const six = 'kabelschau: 6\nname: Later\n', cannot = `The design in ${SOURCE} cannot be read: 'kabelschau: 6' is not a version this Kabelschau reads (it reads 2, 3, 4 and 5).`
+    expect(await having(six)).toMatchObject({ newer: true, problems: [cannot], doc: null, manifest: { status: 'formal' } })
+    expect(await having(six, 'changed')).toMatchObject({ newer: false, problems: [`${SOURCE} is not the file the manifest lists.`, cannot] })
+    for (const none of ['kabelschau: 1\n', 'kabelschau: soon\n']) expect(await having(none)).toMatchObject({ newer: false, problems: [expect.stringContaining('is not a version this Kabelschau reads')] })
+    expect(await having(six, six, { kabelschau_package: 2 })).toMatchObject({ newer: true, manifest: null, problems: [`There is no ${MANIFEST} this version can read.`] })
+    expect(await verifyPackage(made.zip)).toMatchObject({ newer: false, problems: [] })
+    expect(await verifyPackage(zip([{ name: 'a.txt', data: text('hello') }]))).toMatchObject({ newer: false, manifest: null })
   })
   it('is a draft, and named so, while the design may not be made', async () => {
     const made = await buildPackage(freeze(doc, report(false), at))

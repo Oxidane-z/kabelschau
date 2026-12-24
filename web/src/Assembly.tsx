@@ -22,7 +22,7 @@ export function Assembly({ report, open, close, download }: {
         <table>
           <thead><tr><th>System network</th><th>Connectors</th><th>Segments</th><th>Wires</th><th>Known cut (mm)</th><th>Unknown</th>{built && <th>Installed</th>}</tr></thead>
           <tbody>{rows.map(row => <tr key={row.network}>
-            <th><button className="ghost" onClick={() => open(row.network)}>{row.network}</button></th>
+            <th><button className="ghost" title="Open this network, to edit it" onClick={() => open(row.network)}>{row.network}</button></th>
             <td>{row.connectors}</td><td>{row.segments}</td><td>{row.wires}</td><td>{mm(row.known_mm)}</td><td>{row.unknown || '–'}</td>
             {built && <td title={row.build && countsText(row.build)}>{row.build && Object.keys(row.build.counts).length ? `${row.build.installed} of ${row.segments}` : 'not given'}</td>}
           </tr>)}</tbody>
@@ -50,7 +50,7 @@ export function Assembly({ report, open, close, download }: {
             </>}
         </>}
       </div>
-      <footer><span className="muted">Select a network to edit it. Unknown lengths are excluded from the total.</span>
+      <footer>{sum('unknown') > 0 && <span className="muted">Unknown lengths are not in the total.</span>}
         <button className="primary" disabled={!!report.missing.length || report.formal === false} onClick={download}>Combined CSV</button></footer>
   </Dialog>
 }

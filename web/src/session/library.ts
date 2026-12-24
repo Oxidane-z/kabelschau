@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Doc, Style } from '../model/types'
-import { BUILTIN, loadLibrary, refreshBuiltins, saveLibrary } from '../shelf'
+import { BUILTIN, loadLast, loadLibrary, refreshBuiltins, saveLast, saveLibrary, withLast } from '../shelf'
 
 /** The connector models kept for every design. */
 export function useLibrary(say: (what: string) => void) {
@@ -18,7 +18,15 @@ export function useLibrary(say: (what: string) => void) {
     const own = mine.map(({ image: _i, pin_at: _p, ...s }) => s)
     return [...own, ...BUILTIN.filter(b => !own.some(s => s.id === b.id)).map(({ url: _u, iso: _s, ...s }) => s)]
   }, [mine])
-  return { mine, setMine, housings }
+  /** Models used last, in any design, as the parts panel shows them. */
+  const [last, setLast] = useState(loadLast)
+  /** One was put on the canvas. No row moves for a model that is in sight already, there or among those of the design: the
+   *  pointer may be on it, for a second one. The next time the editor is opened each is in its place. */
+  const used = (id: string, inDesign: boolean) => {
+    saveLast(withLast(id, loadLast()))
+    if (!inDesign && !last.includes(id)) setLast(withLast(id, last))
+  }
+  return { mine, setMine, housings, last, used }
 }
 export type Shelf = ReturnType<typeof useLibrary>
 

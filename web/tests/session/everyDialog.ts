@@ -39,6 +39,8 @@ export const dialogsOf = (p: Page): Record<string, () => unknown> => ({
   'WireViz copy': () => p.menu('File', 'Save a WireViz copy'),
   'Package check': () => p.choose({ name: 'a.zip', data: zip([{ name: 'a.txt', text: 'hello' }]) }),
   'Manufacturing package': () => p.menu('Export', 'Manufacturing package'),
+  Drawing: () => p.menu('Export', 'Drawing…'),
+  Formboard: () => p.menu('Export', 'Formboard…'),
   'Replace with another model': () => (window as any).kabelschau.execute('view.dialog', { dialog: 'replace-connector', connector: 'J8' }),
   'Connector library': () => p.click(p.button('Manage…')),
 })

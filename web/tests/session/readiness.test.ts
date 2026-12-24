@@ -1,7 +1,8 @@
-// Before a package is made its dialog says what the design still lacks, in four lines, and each leads to its place: the
-// problem, the net, the field that is empty, the review. With the mouse and with keys alone.
+// Before a package is made its dialog says what the design still lacks, in three lines, and each leads to its place: the
+// problem, the net, the review. With the mouse and with keys alone.
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { type Doc, normalize } from '../../src/doc'
+import { causesOf } from '../../src/causes'
 import type { Readiness } from '../../src/model/report'
 import { load } from '../../src/yamlRead'
 import { type FakeElement, fire, type } from '../dom'
@@ -35,22 +36,21 @@ const line = (name: string) => lines().find(l => text(l.querySelector('strong'))
 const unfold = (name: string) => { p.click(line(name).querySelector('button')); return line(name) }
 /** What unfolds under a line, each a way to something. */
 const entries = (name: string) => line(name).querySelector('.more ul').querySelectorAll('button')
-const cursor = () => h.holder().getAttribute('data-sets')
 const form = () => p.root.querySelector('.bottom-body form.confirm')
 const ready = (): Readiness => p.engine.report(p.stored()).readiness!
 beforeEach(() => { for (let i = 0; i < 4; i++) p.key('Escape'); p.act(() => h.holder().blur()) })
 
-describe('the four lines', () => {
-  it('say of the demo that it may be made, that no net was judged, and that 11 of 18 rows lack something', async () => {
+describe('the three lines', () => {
+  it('say of the demo that it may be made, that no net was judged, and nothing of part numbers', async () => {
     await harness(0); ask()
-    expect(said()).toEqual([['May be made', 'Yes'], ['Nets', 'Not judged'], ['To order', '11 of 18 rows without a part number'], ['Review', 'Not reviewed']])
+    expect(said()).toEqual([['May be made', 'Yes'], ['Nets', 'Not judged'], ['Review', 'Not reviewed']])
     expect(box().querySelector('[role="alert"]'), 'it is no draft').toBeNull()
     expect(p.button('Make the package', box())).toBeTruthy()
-    expect([ready().to_order.lacking.length, ready().to_order.rows], 'the report says the same').toEqual([11, 18])
+    expect([ready().to_order.lacking.length, ready().to_order.rows], 'a program can still ask for them').toEqual([11, 18])
   }, 20_000)
   it('say of one that may not be made how much is in the way, and it stays a draft', async () => {
     await harness(2); ask()
-    expect(said()).toEqual([['May be made', 'No, 9 problems in the way'], ['Nets', 'Not judged'], ['To order', '25 of 40 rows lack something'], ['Review', 'Not reviewed']])
+    expect(said()).toEqual([['May be made', 'No, 9 problems in the way'], ['Nets', 'Not judged'], ['Review', 'Not reviewed']])
     expect(text(box().querySelector('[role="alert"]'))).toMatch(/^The design is not ready to be made \(.*NOT FOR MANUFACTURE\.$/)
     expect(p.button('Make a draft', box())).toBeTruthy()
   }, 20_000)
@@ -60,18 +60,16 @@ describe('the four lines', () => {
   }, 20_000)
   it('say of a design with nothing in it that there is nothing', async () => {
     await harness(3); ask()
-    expect(said()).toEqual([['May be made', 'Yes'], ['Nets', 'None yet'], ['To order', 'Nothing yet'], ['Review', 'Not reviewed']])
-    expect(line('To order').querySelector('button')).toBeNull()
+    expect(said()).toEqual([['May be made', 'Yes'], ['Nets', 'None yet'], ['Review', 'Not reviewed']])
   }, 20_000)
-  it('are folded at first, and a long list is not all of it', async () => {
+  it('are folded at first, and count the problems as the tab does: by what is to be settled', async () => {
     await harness(2); ask()
-    expect(lines().map(l => l.querySelectorAll('li').length)).toEqual([0, 0, 0, 0])
-    const rows = unfold('To order')
-    expect(rows.querySelector('button').getAttribute('aria-expanded')).toBe('true')
-    expect(rows.querySelector('.more ul').querySelectorAll('li').length).toBe(8)
-    expect(text(rows.querySelectorAll('button').at(-1))).toBe('All 40 rows in the Parts list')
-    p.click(rows.querySelectorAll('button').at(-1))
-    expect([has('[role="dialog"]'), text(p.root.querySelector('.bottom nav button.on'))]).toEqual([false, expect.stringMatching(/^Parts list/)])
+    expect(lines().map(l => l.querySelectorAll('li').length)).toEqual([0, 0, 0])
+    const causes = causesOf(p.engine.report(p.stored()).issues).filter(c => c.blocks)
+    expect(said()[0][1]).toBe(`No, ${causes.length} problem${causes.length === 1 ? '' : 's'} in the way`)
+    const made = unfold('May be made')
+    expect(made.querySelector('button').getAttribute('aria-expanded')).toBe('true')
+    expect(made.querySelector('.more ul').querySelectorAll('li').length).toBe(Math.min(8, causes.length))
   }, 20_000)
 })
 
@@ -106,31 +104,6 @@ describe.each(WAYS)('with %s', (how, take) => {
     expect(has('.system-view')).toBe(true)
     p.click(p.button('Harness', p.root))
   }, 20_000)
-  it('a missing part number leads to the parts list, with the cursor in the field, and given it takes one row off', async () => {
-    await harness(0); open('To order')
-    const was = ready().to_order, item = was.lacking[0].item
-    take('To order')
-    expect([has('[role="dialog"]'), form()?.getAttribute('aria-label'), h.at()]).toEqual([false, `Part number of ${item}`, 'Part number'])
-    h.write('PN-1'); p.act(() => fire(form(), 'submit')); await again()
-    expect(form()).toBeNull()
-    expect([ready().to_order.rows, ready().to_order.lacking.length]).toEqual([was.rows, was.lacking.length - 1])
-    ask()
-    expect(said()[2]).toEqual(['To order', `${was.lacking.length - 1} of ${was.rows} rows without a part number`])
-    p.key('Escape'); p.key('z', { ctrlKey: true }); await again()
-    expect(ready().to_order.lacking.length).toBe(was.lacking.length)
-  }, 20_000)
-  it('what the parts list does not give leads to its field in the inspector', async () => {
-    await harness(4); open('To order')
-    const names = entries('To order').map(b => b.getAttribute('aria-label')), met: string[] = []
-    for (let i = 0; i < names.length; i++) {
-      if (i) open('To order')
-      take('To order', i)
-      expect(has('[role="dialog"]')).toBe(false)
-      met.push(`${names[i]}: ${cursor() ?? h.at()}`)
-      p.key('Escape')
-    }
-    expect(met).toEqual(['part number of 2-pin connector: connector J1 style', 'part number of Ready cable: connector J3 finished_cable', 'length of Ready cable: connector J3 finished_cable', expect.stringMatching(/^quantity of .*AWG 26.*: segment S1 length_mm$/)])
-  }, 30_000)
   it('the review leads to the review, and back to where the dialog was opened from', async () => {
     await harness(0)
     const from = p.button('Export', p.root.querySelector('header.top'))
@@ -177,8 +150,8 @@ it('the review says who reviewed it, and that it no longer holds once something 
   p.act(() => type(fields[0], 'A. Tester')); p.act(() => type(fields[1], 'As drawn.')); p.act(() => fire(at.querySelector('form.rl-form'), 'submit'))
   await p.until(() => /Reviewed by A\. Tester/.test(text(dialogIn(p, 'Review and release'))), 'the review')
   p.key('Escape'); ask()
-  expect(said()[3]).toEqual(['Review', 'Reviewed by A. Tester'])
-  unfold('To order'); p.click(entries('To order')[0]); h.write('PN-1'); p.act(() => fire(form(), 'submit')); await again()
+  expect(said()[2]).toEqual(['Review', 'Reviewed by A. Tester'])
+  p.key('Escape'); await (window as unknown as { kabelschau: { execute: (id: string, args: unknown) => Promise<unknown> } }).kabelschau.execute('segment.set', { id: 'S1', length_mm: 130 }); await again()
   ask()
-  expect(said()[3]).toEqual(['Review', 'The review no longer holds: the design was changed'])
+  expect(said()[2]).toEqual(['Review', 'The review no longer holds: the design was changed'])
 }, 20_000)

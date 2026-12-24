@@ -8,13 +8,14 @@ import { BUILTIN, isoFor } from './shelf'
 
 /** A connector model by where it is: in the design, in your library or built in. */
 export interface ModelPart { kind: 'design' | 'mine' | 'builtin'; id: string }
+const NONE: string[] = []
 const BUILTIN_BY_ID = new Map(BUILTIN.map(b => [b.id, b]))
 
-/** Every connector model to choose from, with a search over all of them: those in the design, in your library and
- *  built in. The built-in ones are filed by family, closed until asked for or until a search finds something in them.
- *  `children` come first, while nothing is searched for. */
-export function Models({ doc, mine, label, mode, hint, onActivate, onDragStart, children }: {
-  doc: Doc; mine: Style[]; label: string; mode: FinderMode; hint: string
+/** Every connector model to choose from, with a search over all of them: those used last, those in the design, in your
+ *  library and built in. The built-in ones are filed by family, closed until asked for or until a search finds something
+ *  in them. `children` and those used last come first, while nothing is searched for. */
+export function Models({ doc, mine, last = NONE, label, mode, hint, onActivate, onDragStart, children }: {
+  doc: Doc; mine: Style[]; /** used last, by id: one that is not there any more is left out */ last?: string[]; label: string; mode: FinderMode; hint: string
   onActivate: (p: ModelPart) => void; onDragStart?: (e: DragEvent<HTMLElement>, p: ModelPart) => void; children?: ReactNode
 }) {
   const [query, setQuery] = useState<FinderQuery>(EMPTY_QUERY)
@@ -43,13 +44,19 @@ export function Models({ doc, mine, label, mode, hint, onActivate, onDragStart, 
         note: copy ? (differs(copy, b) ? 'in design, edited' : 'in design') : undefined,
       }), copy ? { kind: 'design', id: b.id } : { kind: 'builtin', id: b.id })
     })
-    return { design, own, builtin, parts }
-  }, [doc.styles, mine])
+    // the design's copy of a model used last stands for it, as in its family
+    const recent = last.flatMap(id => {
+      const it = [design, own, builtin].map(list => list.find(x => x.id === id)).find(Boolean)
+      return it ? [row({ ...it, key: `last:${id}`, inDesign: inDesign.has(id) }, parts.get(it.key)!)] : []
+    })
+    return { recent, design, own, builtin, parts }
+  }, [doc.styles, mine, last])
 
-  const active = isActive(query)
+  const active = isActive(query), recent = active ? [] : shelves.recent
   const design = shelves.design.filter(it => matches(it, query))
   const own = shelves.own.filter(it => matches(it, query))
   const found = useMemo(() => shelves.builtin.filter(it => matches(it, query)).length, [shelves, query])
+  const others = design.filter(it => !recent.some(x => x.id === it.id))      // no model is listed twice, one above the other
   const count = design.length + own.length + found
 
   const partFor = (it: FinderItem): ModelPart => shelves.parts.get(it.key)!
@@ -61,9 +68,14 @@ export function Models({ doc, mine, label, mode, hint, onActivate, onDragStart, 
     <FinderBar query={query} onChange={setQuery} count={count} label={label} />
     <div className="fd-list" onKeyDown={finderKeys}>
       {!active && children}
-      {design.length > 0 && (
-        <FinderSection title="In this design" count={design.length}>
-          <ul className="fd-items">{design.map(modelRow)}</ul>
+      {recent.length > 0 && (
+        <FinderSection title="Used last">
+          <ul className="fd-items">{recent.map(modelRow)}</ul>
+        </FinderSection>
+      )}
+      {others.length > 0 && (
+        <FinderSection title={others.length < design.length ? 'Others in this design' : 'In this design'} count={others.length}>
+          <ul className="fd-items">{others.map(modelRow)}</ul>
         </FinderSection>
       )}
       {own.length > 0 && (

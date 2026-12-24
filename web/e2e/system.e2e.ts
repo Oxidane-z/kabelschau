@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { type Page, expect, test } from '@playwright/test'
 import { type Table, closeTables, openTable } from './dock'
+import { fromMenu } from './menus'
 
 // FC, Sensor A and Sensor B: a harness made between two boards, a third board added to it, and the
 // system they make, through the real engine in its worker.
@@ -238,8 +239,7 @@ function moveWithABoard() {
 }
 
 test('MOVE-IIIa: each of its seven networks found in the harness, wire for wire', async ({ page }) => {
-  await page.getByRole('button', { name: 'File' }).click()
-  await page.getByRole('menuitem', { name: /Load MOVE-IIIa/ }).click()
+  await fromMenu(page, 'File', /Load MOVE-IIIa/)
   await expect(page.getByLabel('Design name')).toHaveValue('MOVE-IIIa', ENGINE)
   await systemView(page).click()
   const networks = side(page).getByRole('list', { name: 'Networks' }).getByRole('button')

@@ -11,11 +11,30 @@ What a coax, a twist and a finished cable are in a design, the colours and the p
 from __future__ import annotations
 
 from . import wiretypes
-from .boards import cavities, pin_state
+from .boards import _natural, cavities, pin_state
+from .cells import issue
 from .connections import insulation, rows
 from .design import Design
 from .kicad import _free, _id, _next
 from .names import base as base_name
+
+
+# What a row of the list says. Anything else a kept row has (what was made of it, a field of a later version) stays.
+FIELDS = ("id", "from", "to", "kind", "awg", "mm2", "length_mm", "od_mm", "type", "pins", "note", "unread")
+
+
+class Refused(ValueError):
+    """Nothing is taken: a choice that cannot be read, or a design that cannot be added to."""
+
+    def __init__(self, code: str, message: str):
+        super().__init__(message)
+        self.issue = issue(code, message)
+
+
+def signal(on) -> str:
+    """The signal of a wire that meets these two recorded board pins: the name of their nets, where both have one name."""
+    a, b = (base_name(str(r.get("net") or "")) for r in on)
+    return a if all(pin_state(r) == "net" for r in on) and a.upper() == b.upper() else ""
 
 
 class _Ids:
@@ -42,6 +61,32 @@ class _Ids:
         return out
 
 
+def recognise(made: list, wanted: list, same=(True, True)) -> dict:
+    """Which of the wires ``wanted`` each wire ``made`` is, by their places. Each is ``((pin, pin), (net, net))``: first the same
+    nets on the same pins, then the same nets on others, in the order of the pins where several have one net, then the same
+    pins with a net of another name. ``same`` says which ends are at the connector they were at: elsewhere a pin says nothing."""
+    first = lambda all_: sorted(range(len(all_)), key=lambda i: [_natural(str(p)) for p in all_[i][0]])      # noqa: E731
+    found, left, todo = {}, first(wanted), first(made)
+
+    def pair(fits) -> None:
+        for i in todo:
+            j = next((j for j in left if fits(made[i], wanted[j])), None) if i not in found else None
+            if j is not None:
+                found[i] = j
+                left.remove(j)
+
+    def pins(m, w) -> bool:
+        return all(a == b for a, b, here in zip(m[0], w[0], same) if here)
+    for called in (str, base_name):                     # without the sheet a net is on, where the whole name finds none
+        def nets(m, w, called=called) -> bool:
+            return any(w[1]) and all(called(a).upper() == called(b).upper() for a, b in zip(m[1], w[1]))
+        pair(lambda m, w: nets(m, w) and pins(m, w))
+        pair(nets)
+    if any(same):
+        pair(pins)
+    return found
+
+
 class _Maker:
     """Writes lines into a document, one after the other."""
 
@@ -57,16 +102,39 @@ class _Maker:
         iid = end["interface"]
         if iid not in self.plugs:
             pins, _count = cavities([str(p) for p in self.before.interfaces[iid]["_pins"]])
-            cid, style = self.ids.connector(iid), self.styles[end["housing"]]
-            if style["id"] not in self.before.styles and all(s.get("id") != style["id"] for s in self.doc.setdefault("styles", [])):
-                self.doc["styles"].append({k: v for k, v in style.items() if not str(k).startswith("_")})
-            self.doc.setdefault("connectors", []).append({"id": cid, "style": style["id"]})
+            cid, style = self.ids.connector(iid), self.model(end["housing"])
+            self.doc.setdefault("connectors", []).append({"id": cid, "style": style})
             self.doc.setdefault("bindings", []).append({"interface": iid, "connector": cid, "pins": dict(pins)})
             self.plugs[iid] = (cid, {k: str(v) for k, v in pins.items()})
         return self.plugs[iid]
 
+    def plug(self, end: dict) -> str:
+        return self._plug(end)[0]
+
     def _style(self, cid: str) -> str:
         return next((str(c.get("style") or "") for c in self.doc["connectors"] if str(c.get("id")) == cid), "")
+
+    def model(self, sid: str) -> str:
+        """A connector model, put into the design where it has it not yet."""
+        if sid not in self.before.styles and all(s.get("id") != sid for s in self.doc.setdefault("styles", [])):
+            self.doc["styles"].append({k: v for k, v in self.styles[sid].items() if not str(k).startswith("_")})
+        return sid
+
+    def _look(self, row: dict) -> dict:
+        """What every wire of a line is, by its row: a coax and a finished cable are not made of wire."""
+        kind, od = row.get("kind"), insulation(self.doc.get("connections"), row)
+        look = {} if kind == "coax" else {k: row[k] for k in ("awg", "mm2") if row.get(k) not in (None, "")}
+        if kind not in ("coax", "finished"):
+            kind_of = wiretypes.called(row.get("type"))
+            look.update({k: v for k, v in dict(wiretypes.figures(row), od_mm=od).items() if v}, **({"type": kind_of} if kind_of else {}))
+        return look
+
+    def wire(self, at, on, row: dict, via=None) -> tuple:
+        """A new wire of a line between two harness pins ``at``, which meet the recorded board pins ``on``, and what is kept of it
+        with its line."""
+        look, name = self._look(row), signal(on)
+        wire = dict({"id": self.ids.new("W"), "from": at[0], "to": at[1]}, **({"via": via} if via else {}), **({"signal": name} if name else {}), **look)
+        return wire, dict({k: wire[k] for k in ("id", "from", "to")}, nets=[str(r.get("net") or "") for r in on], **{k: look[k] for k in ("awg", "mm2") if k in look})
 
     def line(self, row: dict, line: dict) -> None:
         ends = [line["ends"][end] for end in ("from", "to")]
@@ -75,21 +143,13 @@ class _Maker:
         if row.get("length_mm"):
             run["length_mm"] = row["length_mm"]
         self.doc.setdefault("topology", {}).setdefault("segments", []).append(run)
-        kind, od = row.get("kind"), insulation(self.doc.get("connections"), row)
-        look = {} if kind == "coax" else {k: row[k] for k in ("awg", "mm2") if row.get(k) not in (None, "")}
-        if kind not in ("coax", "finished"):
-            kind_of = wiretypes.called(row.get("type"))
-            look.update({k: v for k, v in dict(wiretypes.figures(row), od_mm=od).items() if v}, **({"type": kind_of} if kind_of else {}))
         made = []
         for w in line["wires"]:
-            at = ["%s.%s" % (cid, on[pin]) for (cid, on), pin in zip(plugs, (w["from"], w["to"]))]
-            on = [p.get(pin) or {} for p, pin in zip(pins, (w["from"], w["to"]))]
-            nets, wire = [str(r.get("net") or "") for r in on], {"id": self.ids.new("W"), "from": at[0], "to": at[1]}
-            if all(pin_state(r) == "net" for r in on) and base_name(nets[0]).upper() == base_name(nets[1]).upper():
-                wire["signal"] = base_name(nets[0])
-            self.doc.setdefault("wires", []).append(dict(wire, **look))
+            on = (w["from"], w["to"])
+            wire, kept = self.wire(["%s.%s" % (cid, at[pin]) for (cid, at), pin in zip(plugs, on)], [p.get(pin) or {} for p, pin in zip(pins, on)], row)
+            self.doc.setdefault("wires", []).append(wire)
             self.runs[wire["id"]] = run["id"]
-            made.append(dict({k: wire[k] for k in ("id", "from", "to")}, nets=nets, **{k: look[k] for k in ("awg", "mm2") if k in look}))
+            made.append(kept)
         row["made"] = {"runs": [run["id"]], "ends": [{"connector": cid, "style": self._style(cid)} for cid, _on in plugs], "wires": made}
 
     def ways(self) -> None:
@@ -117,3 +177,17 @@ def make(doc: dict, pairs: list, styles=(), last=None) -> None:
     for row, line in pairs:
         maker.line(row, line)
     maker.ways()
+
+
+def hold(doc: dict, ways) -> None:
+    """Keeps each wire on the way it had, ``{wire: [run, ...]}``, where the runs lead elsewhere now and offer it another one:
+    ``via`` says which it is. ``doc`` is changed."""
+    after = Design(doc)
+    loops = after._loop_segments()
+    for raw, w in zip(doc.get("wires") or [], after.wires) if isinstance(ways, dict) else ():
+        way = ways.get(w["id"]) or []
+        if not way or w["_via"] or any(all(s["id"] != v for s in after.segments) for v in way):
+            continue
+        now = after.route(w) or []
+        if [s["id"] for s in now] != way or (loops & set(way) and after._other_way(w, now)):
+            raw["via"] = list(way)

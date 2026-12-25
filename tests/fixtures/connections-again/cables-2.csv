@@ -1,0 +1,11 @@
+ID;From board;From connector;To board;To connector;Kind;Gauge (AWG);Length (mm);Insulation (mm);Type;Pins;Note
+K01;main;J1;sensor-A;J1;loose;26;400;1.0;;;
+K02;main;J2;sensor-B;J1;twisted;28;650;0.95;;;
+K03;main;J3;sensor-A;J2;loose;26;200;1.0;;;the battery
+K04;main;J4;payload;J1;loose;26;300;1.0;;;
+K06;main;J6;payload;J3;coax;;250;;RG178;;
+K07;main;J7;payload;J4;finished;;180;;EX-7;;
+K08;main;J8;sensor-B;J4;loose;28;220;0.95;;;
+K10;main;J10;payload;J6;loose;28;150;0.95;;;
+K11;main;J11;payload;J8;loose;26;210;1.0;;;
+K19;main;J9;payload;J5;loose;28;320;0.95;;;

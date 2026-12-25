@@ -142,22 +142,43 @@ TYPES = {
                 "change": _list(_record({"wire": TEXT, "set": _is("WireSaid"), "drop": _list(_one_of("awg", "mm2"))})),
                 "runs": _list(_IDS, "new runs, two ends each, their length not known")}, says="what taking it changes")},
             says="what it says of the design")}),
+    "LineTable": _record({
+        "encoding": TEXT, "delimiter": TEXT, "heading": _said(WHOLE, "the line of the heading, 0 for none"),
+        "columns": _list(_record({"heading": TEXT, "role": _said(TEXT, "what it holds, \"\" for a column that is not read"), "unit": TEXT})),
+        "top": _list(_record({"line": WHOLE, "cells": _IDS}), "its first rows")}),
+    "LineBoard": _record({
+        "name": _said(TEXT, "as the list has it"), "device": _said(TEXT, "the board of the design it is"),
+        "file": _said(TEXT, "the file that board was read from, \"\" for none"), "proposed": _said(TEXT, "a file given that has the same name, \"\" for none"),
+        "state": _one_of("new", "known", "added", "differs", "no-file"), "connectors": _said(WHOLE, "how many of its connectors the design has then"),
+        "message": TEXT}),
+    "LineSize": _record({"size": TEXT, "od_mm": {"type": ["number", "null"]}}),
+    "LineRenamed": _record({"id": TEXT, "was": TEXT}),
     "Lines": _record({
-        "list": _or_null(_record({
-            "encoding": TEXT, "delimiter": TEXT, "heading": _said(WHOLE, "the line of the heading, 0 for none"),
-            "columns": _list(_record({"heading": TEXT, "role": _said(TEXT, "what it holds, \"\" for a column that is not read"), "unit": TEXT})),
-            "top": _list(_record({"line": WHOLE, "cells": _IDS}), "its first rows")}),
-            "how the list was read, null where none was given"),
-        "boards": _list(_record({
-            "name": _said(TEXT, "as the list has it"), "device": _said(TEXT, "the board of the design it is"),
-            "file": _said(TEXT, "the file that board was read from, \"\" for none"), "proposed": _said(TEXT, "a file given that has the same name, \"\" for none"),
-            "state": _one_of("new", "known", "added", "differs", "no-file"), "connectors": _said(WHOLE, "how many of its connectors the design has then"),
-            "message": TEXT}), "the boards the list names"),
-        "sizes": _list(_record({"size": TEXT, "od_mm": {"type": ["number", "null"]}}), "wire sizes whose diameter over the insulation is asked for, or given for all of them"),
+        "list": _or_null(_is("LineTable"), "how the list was read, null where none was given"),
+        "boards": _list(_is("LineBoard"), "the boards the list names"),
+        "sizes": _list(_is("LineSize"), "wire sizes whose diameter over the insulation is asked for, or given for all of them"),
         "lines": _list(_is("Line")), "gone": _list(TEXT, "ids of lines the list no longer has"),
         "made": _list(TEXT, "ids of lines that were made into cables now"),
         "format": {"type": ["string", "null"]}, "document": _DOCUMENT, "issues": _ISSUES},
         says="What a list of connections says of a design, and the design with it, with the lines made that were to be."),
+    "LineChange": _record({
+        "id": _said(TEXT, "what it is chosen by: K01:length, K01:moved:W3"), "line": TEXT,
+        "what": _one_of("gauge", "type", "length", "kind", "ends", "moved", "named", "wire-new", "wire-gone", "wire-out", "cable-out", "remade", "gone", "pins", "cells"),
+        "state": _one_of("offered", "asked", "differs", "waits", says="only the list changed; both did; only the design did, and stays; it cannot be done yet"),
+        "made": _said(TEXT, "the value it was made with, \"\" for none"), "design": _said(TEXT, "the one there is now"), "list": _said(TEXT, "the one the list and the boards want"),
+        "wires": _WIRES, "message": TEXT, "options": _list(_one_of("take", "keep"), "what can be chosen")},
+        says="Something the list or the boards want otherwise than it was made, or that was changed here since."),
+    "LineEdit": {"description": "What is to be done to the design for a change that was taken, in the order given.", "anyOf": [
+        _record({"do": _one_of("wire"), "wires": _IDS, "set": _map(ANY, "its fields, null for one that goes")}),
+        _record({"do": _one_of("pins"), "wire": TEXT, "from": TEXT, "to": TEXT}),
+        _record({"do": _one_of("add"), "line": TEXT, "new": _said(ANY, "the wire")}),
+        _record({"do": _one_of("length"), "run": TEXT, "length_mm": NUMBER}),
+        _record({"do": _one_of("twist"), "line": TEXT, "wires": _IDS, "on": YES_NO}),
+        _record({"do": _one_of("type"), "kind": _one_of("coax", "finished"), "cables": _IDS, "type": TEXT}),
+        _record({"do": _one_of("remove"), "wires": _IDS, "runs": _IDS, "nodes": _IDS, "connectors": _IDS}),
+        _record({"do": _one_of("replace"), "connector": TEXT, "style": TEXT, "map": _map(TEXT, "by a pin of it, the pin it is then"), "interface": _said(TEXT, "the board connector it is on then"),
+                 "pins": _map(TEXT, "by a pin of the board, the pin of it that meets that")}),
+        _record({"do": _one_of("lead"), "runs": _IDS, "from": _said(TEXT, "the connector they end at"), "to": _said(TEXT, "the one they are to end at")})]},
     "Line": _record({
         "id": TEXT, "from": _said(TEXT, "a board and its connector, \"fc.J3\""), "to": TEXT, "kind": _one_of("", *KINDS),
         "state": _one_of("certain", "waits", "made"), "reasons": _list(_is("LineReason"), "why it waits: all there are"),
@@ -229,6 +250,12 @@ TYPES["Difference"] = _record({
     "same": _said(YES_NO, "nothing that decides what is made differs"), "wires": _list(_is("WireChange")), "tests": _list(_is("TestChange")),
     "items": _list(_is("ItemChange")), "bom": _list(_is("BomChange")), "before_mm": _said(NUMBER, "all wire cut before, in mm"),
     "after_mm": _said(NUMBER, "and now, in mm"), "issues": _ISSUES}, says="What a design changed against an earlier one.")
+_COMPARED = dict(TYPES["Lines"]["properties"], changes=_list(_is("LineChange")), renamed=_list(_is("LineRenamed"), "lines that may only have another id now"),
+                 open=_list(_is("Line"), "lines that are made, with a change that waits until something is settled"),
+                 token=_said(TEXT, "names this comparison: `change` takes only what was chosen from it"))
+TYPES["LinesCompared"] = _record(_COMPARED, says="What a list says of a design, and what has changed for the lines that are made.")
+TYPES["LinesChanged"] = _record(dict(_COMPARED, edits=_list(_is("LineEdit")), make=_list(TEXT, "ids of the lines to make after that"),
+                                     ways=_map(_IDS, "by wire, the runs it is to keep to then")), says="That, with the changes that were chosen.")
 _NAMED = _record({"name": TEXT, "part_number": TEXT, "revision": TEXT, "fingerprint": TEXT})
 TYPES["Changes"] = _record(dict(TYPES["Difference"]["properties"], before=_NAMED, after=_NAMED, pins=_list(_is("PinChange"))),
                            says="What a design changed, by its pins too.")
@@ -328,6 +355,16 @@ def _connections_take(p: dict, file) -> dict:
     return take(p["doc"], p["list"], p["boards"], p["styles"], file)
 
 
+def _connections_compare(p: dict, file) -> dict:
+    from .taking import compare
+    return compare(p["doc"], p["list"], p["boards"], p["styles"], file)
+
+
+def _connections_change(p: dict, file) -> dict:
+    from .taking import change
+    return change(p["doc"], p["list"], p["boards"], p["styles"], file)
+
+
 def _split(p: dict, file) -> list:
     from .assembly import split_networks
     return split_networks(p)
@@ -401,8 +438,12 @@ _LISTED = _record({
         "remove": _list(TEXT, "ids of lines the list no longer has, to take out of the design"),
         "settle": _map(ANY, "by the id of a line that waits, what a person settled of it: {pins: \"1-4, 2-3\", from: a connector model, to: another}, or null for nothing any more"),
         "make": _said({}, "true to make every line that is certain into a cable, or a list of ids"),
-        "last": _map(ANY, "by its prefix, the highest number an id had that is no longer in the design: {W: 12}")},
-        optional=("name", "delimiter", "heading", "columns", "ties", "insulation", "remove", "settle", "make", "last"),
+        "last": _map(ANY, "by its prefix, the highest number an id had that is no longer in the design: {W: 12}"),
+        "renamed": _map(TEXT, "by the new id of a line, the one it was made under"),
+        "choose": _said({}, "true for every change that is offered, or by the id of a change take or keep"),
+        "token": _said(TEXT, "that of the comparison they were chosen from"),
+        "ways": _map(_IDS, "by wire, the runs it is to keep to")},
+        optional=("name", "delimiter", "heading", "columns", "ties", "insulation", "remove", "settle", "make", "last", "renamed", "choose", "token", "ways"),
         says="what is known of the list; its file, or the pasted cells, go with it. Without a file the list the design has is looked at again")})
 
 OPERATIONS = {
@@ -437,7 +478,10 @@ OPERATIONS = {
     "connections": {"does": "A list of the cables of a system: a row for each, from one board connector to another.", "actions": {
         "read": _op("What the list says, which of its lines are certain, and why the others wait. Nothing is changed.", _connections_read, _LISTED,
                     _is("Lines"), file="taken"),
-        "take": _op("The design with the list and the boards it names, and with a cable for each line that `make` asks for.", _connections_take, _LISTED, _is("Lines"), file="taken")}},
+        "take": _op("The design with the list and the boards it names, and with a cable for each line that `make` asks for.", _connections_take, _LISTED, _is("Lines"), file="taken"),
+        "compare": _op("What the list says, and what of it is not as it was made any more.", _connections_compare, _LISTED, _is("LinesCompared"), file="taken"),
+        "change": _op("The rows as they are to be with the changes that were chosen, and what is to be done to the design for them.", _connections_change, _LISTED,
+                      _is("LinesChanged"), file="taken")}},
     "soldered": {"does": "Connectors with one pin that are soldered wire ends in truth.", "actions": {
         "list": _op("Those that may be.", _soldered_list, _record({"doc": _is("Doc")}), _list(_is("Candidate"))),
         "convert": _op("Those chosen written as soldered ends.", _soldered_convert, _record({

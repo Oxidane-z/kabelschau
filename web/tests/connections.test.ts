@@ -1,5 +1,6 @@
 // The list a system is made from, in the file and in the editor: kept as it was read, whatever is worked on beside it.
 import { describe, expect, it } from 'vitest'
+import { type Change, answerText, changeText, choiceOf, doingText, lapseText } from '../src/connections'
 import { type Doc, normalize, patchWire, remove } from '../src/doc'
 import { draftOf, forEngine, fromDraft, fromYaml, toYaml } from '../src/store'
 import { setAside } from '../src/unread'
@@ -57,5 +58,33 @@ describe('a design with a list of connections', () => {
     const left = (d: Doc) => remove(d, { kind: 'connector', id: 'X1' }).devices?.map(x => x.interfaces?.map(i => i.id))
     expect(left(design(LISTED))).toEqual([['fc-J1', 'fc-J9'], ['sensor-A-J1']])
     expect(left(design())).toEqual([['fc-J9'], ['sensor-A-J1']])
+  })
+})
+
+describe('what has changed for a cable that is made, in words', () => {
+  const change = (more: Partial<Change>): Change => ({ id: 'K01:length', line: 'K01', what: 'length', state: 'offered', made: '350 mm', design: '350 mm', list: '400 mm', wires: [], message: '', options: ['take'], ...more })
+  it.each([
+    [{}, 'Length: 350 mm → 400 mm'],
+    [{ state: 'asked', design: '380 mm' }, 'Length: 380 mm here, 400 mm in the list'],
+    [{ state: 'asked', design: '' }, 'Length: none → 400 mm'],
+    [{ id: 'K01:gauge', what: 'gauge', design: '28 AWG', list: '26 AWG', wires: ['W1', 'W2'] }, 'Wires: 28 AWG → 26 AWG'],
+    [{ id: 'K01:gauge:W3', what: 'gauge', design: '28 AWG', list: '26 AWG', wires: ['W3'] }, 'W3: 28 AWG → 26 AWG'],
+    [{ id: 'K01:moved:W3', what: 'moved', design: '3-3 SDA', list: '3-4 SDA', wires: ['W3'] }, 'W3: 3-3 SDA → 3-4 SDA'],
+    [{ what: 'wire-new', made: '', design: '', list: '2-2 SDA' }, 'New wire: 2-2 SDA'],
+    [{ what: 'wire-gone', design: '1-1 FAULT', list: '', wires: ['W11'] }, 'W11 goes: 1-1 FAULT.'],
+    [{ what: 'wire-out', made: '1-1 FAULT', wires: ['W11'] }, 'Without 1-1 FAULT, taken out here.'],
+    [{ what: 'cable-out' }, 'Taken out here.'], [{ what: 'gone' }, 'No longer in the list.'], [{ what: 'pins' }, ''],
+  ] as [Partial<Change>, string][])('%j', (more, says) => expect(changeText(change(more))).toBe(says))
+  it('what is offered is taken unless a person says otherwise, and nothing else is', () => {
+    const offered = change({}), asked = change({ id: 'a', state: 'asked', options: ['take', 'keep'] }), waits = change({ id: 'w', state: 'waits', options: [] })
+    expect([offered, asked, waits].map(c => choiceOf(c, {}))).toEqual(['take', '', ''])
+    expect([choiceOf(offered, { 'K01:length': '' }), choiceOf(asked, { a: 'keep' }), choiceOf(offered, { 'K01:length': 'keep' }), choiceOf(waits, { w: 'take' })]).toEqual(['', 'keep', '', ''])
+  })
+  it('what an answer does, what will be done, and what is to be signed again', () => {
+    const asked = change({ state: 'asked', design: '380 mm', options: ['take', 'keep'] })
+    expect((['', 'keep', 'take'] as const).map(to => answerText(asked, to))).toEqual(['Decide later', 'Keep 380 mm', 'Take 400 mm'])
+    expect([answerText(change({ what: 'gone' }), 'take'), answerText(change({ what: 'gone' }), ''), answerText(change({ what: 'remade' }), 'take')]).toEqual(['Take it out', 'Leave it as it is', 'Make it anew'])
+    expect([doingText(1, 0), doingText(0, 1), doingText(2, 3)]).toEqual(['Make 1 cable', 'Take 1 change', 'Make 2 cables and take 3 changes'])
+    expect([lapseText({ confirmations: 0, review: false }), lapseText({ confirmations: 2, review: true })]).toEqual(['', 'To be signed again then: 2 confirmations and the review.'])
   })
 })

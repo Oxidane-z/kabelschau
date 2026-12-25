@@ -2,14 +2,15 @@ import { type ReactNode, useEffect, useMemo, useState } from 'react'
 import { type Board, toBase64 } from './commands/content'
 import type { Given } from './commands/connections'
 import type { Answer } from './session/run'
-import { EXAMPLE, type Line, ROLES, type Role, besides, canSettle, countOf, countText, housingsText, wiresText } from './connections'
+import { type Choices, EXAMPLE, type Line, ROLES, type Role, besides, canSettle, choiceOf, countOf, countText, doingText, housingsText, lapseText, wiresText } from './connections'
 import { DialogHead } from './DialogHead'
 import type { Doc, Style } from './doc'
 import { Fold } from './Fold'
 import { Help } from './Help'
+import { Differs, NeedsYou, WillChange } from './ListChanges'
 import { madeText } from './made'
 import { issueText } from './model/answers'
-import type { Lines } from './model/operations.generated'
+import type { Lines, LinesCompared } from './model/operations.generated'
 import type { Settled } from './model/types'
 import { assign } from './pinTable'
 import { latestOnly } from './requests'
@@ -22,10 +23,12 @@ import './connectionList.css'
 
 // A list of the cables of a system: a person gives it, says which file each board of it is, and sees which lines are
 // certain and why the others wait, and settles what can be settled here. The engine reads and judges it
-// (connections.read); keeping the list, and making the cables that are certain, is one step (connections.take).
+// (connections.read); keeping the list, and making the cables that are certain, is one step (connections.take). Where cables
+// are made of it already, they are compared with it too (connections.compare), and what is taken of that is in the same step.
 
 type Tie = string | { device: string } | null
-type Read = Extract<Awaited<Answer<'connections.read'>>, { ok: true }>['value'] & object
+type Read = Extract<Awaited<Answer<'connections.read'>>, { ok: true }>['value'] & object & Partial<Pick<LinesCompared, 'changes' | 'renamed' | 'open' | 'token'>> & { lapse?: { confirmations: number; review: boolean } }
+type Answered = Awaited<Answer<'connections.read'>> | Awaited<Answer<'connections.compare'>>
 type How = Pick<Given, 'delimiter' | 'heading' | 'columns'>
 type Table = NonNullable<Lines['list']>
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
@@ -40,6 +43,10 @@ export function ConnectionList({ doc, library, ...asking }: Asking & { doc: Doc;
   const [typed, setTyped] = useState<Record<string, string>>({})               // the insulation of a size, as it is typed
   const [remove, setRemove] = useState<string[]>([])
   const [settled, setSettled] = useState<Record<string, Settled | null>>({})   // of lines that wait, by id; null for no more
+  const [picks, setPicks] = useState<Choices>({})                              // of the changes for cables that are made, by id
+  const [skip, setSkip] = useState<string[]>([])                               // new lines that are not to be made, beside such changes
+  const [renamed, setRenamed] = useState<Record<string, string>>({})           // by the new id of a line, the one it was made under
+  const [stale, setStale] = useState(0)                                        // how often what was compared was not so any more
   const [colours, setColours] = useState(false)
   const [pasted, setPasted] = useState(0)
   const [ofBoards, setOfBoards] = useState({ busy: '', bad: '' })                // of the files of boards: which is being read, and which are none
@@ -47,7 +54,8 @@ export function ConnectionList({ doc, library, ...asking }: Asking & { doc: Doc;
   const [reads] = useState(latestOnly)
   useEffect(() => () => reads.stop(), [])
 
-  const asked = useMemo(() => ({ source, how, files, chosen, typed, remove, settled, doc }), [source, how, files, chosen, typed, remove, settled, doc])
+  const remaking = !!doc.connections?.rows?.some(r => r.made), signed = remaking && (!!doc.confirmations?.length || !!doc.review)
+  const asked = useMemo(() => ({ source, how, files, chosen, typed, remove, settled, doc }), [source, how, files, chosen, typed, remove, settled, renamed, stale, doc, ...(signed ? [picks, skip] : [null, null])])
   const there = !!source || !!doc.connections, value = read?.value, now = read?.asked === asked, table = value?.list ?? read?.table
   /** What the person said of each board the list names, and for the others the file of the same name. */
   const tiesOf = (boards: Read['boards']) => Object.fromEntries(boards.flatMap((b): [string, Tie][] =>
@@ -60,11 +68,13 @@ export function ConnectionList({ doc, library, ...asking }: Asking & { doc: Doc;
       const insulation = Object.fromEntries(Object.entries(typed).filter(([size, text]) => (text.trim() ? diameter(text) !== null : doc.connections?.insulation?.[size] != null))
         .map(([size, text]) => [size, diameter(text)]))
       const args: Given = { ...source, ...how, ...(files.length && { boards: files.map(({ board }) => ({ board })) }), ...(Object.keys(insulation).length && { insulation }), ...(remove.length && { remove }),
-        ...(Object.keys(settled).length && { settle: settled }) }
+        ...(Object.keys(settled).length && { settle: settled }), ...(Object.keys(renamed).length && { renamed }) }
+      // what is chosen says how much of what a person signed lapses
+      const look = (args: Given): Promise<Answered> => (remaking ? run('connections.compare', { ...args, ...(value?.changes && { choose: choice, make: makes.map(l => l.id) }) }, quiet) : run('connections.read', args, quiet))
       const withTies = (ties: Record<string, Tie>) => ({ ...args, ...(Object.keys(ties).length && { ties }) })
-      let ties = read?.source === source && value ? tiesOf(value.boards) : {}, r = await run('connections.read', withTies(ties), quiet)
+      let ties = read?.source === source && value ? tiesOf(value.boards) : {}, r = await look(withTies(ties))
       const want = r.ok && r.value ? tiesOf(r.value.boards) : ties
-      if (JSON.stringify(want) !== JSON.stringify(ties)) { ties = want; r = await run('connections.read', withTies(ties), quiet) }
+      if (JSON.stringify(want) !== JSON.stringify(ties)) { ties = want; r = await look(withTies(ties)) }
       if (!current()) return
       setError('')
       setRead({ asked, source, args: withTies(ties), ...(r.ok ? { value: r.value } : { why: r.message, table: (r.details as { list?: Table | null } | undefined)?.list }) })
@@ -76,7 +86,7 @@ export function ConnectionList({ doc, library, ...asking }: Asking & { doc: Doc;
   const give = (next: typeof source) => {
     if (source?.base64 && !next?.base64) setPasted(n => n + 1)                  // the field for a file is empty again
     if (next?.text === undefined || firstLine(next.text) !== firstLine(source?.text)) setHow({})        // the columns were another list's
-    setRemove([]); setSettled({}); setSource(next)
+    setRemove([]); setSettled({}); setPicks({}); setSkip([]); setRenamed({}); setSource(next)
   }
   const addBoards = async (chosenFiles: File[]) => {
     const got: typeof files = [], bad: string[] = []
@@ -91,21 +101,30 @@ export function ConnectionList({ doc, library, ...asking }: Asking & { doc: Doc;
     setOfBoards({ busy: '', bad: bad.join(' ') })
   }
   const wrong = value?.sizes.filter(s => typed[s.size]?.trim() && diameter(typed[s.size]) === null) ?? []
-  const touched = !!source || files.length > 0 || remove.length > 0 || Object.keys(chosen).length > 0 || Object.keys(typed).length > 0 || Object.keys(settled).length > 0
+  const touched = !!source || files.length > 0 || remove.length > 0 || Object.keys(chosen).length > 0 || Object.keys(typed).length > 0 || Object.keys(settled).length > 0 || Object.keys(renamed).length > 0
   const of = (state: Line['state']) => value?.lines.filter(l => l.state === state && l.change !== 'gone') ?? []
-  const waits = of('waits'), certain = of('certain'), made = of('made'), gone = value?.lines.filter(l => l.change === 'gone') ?? []
+  const waits = of('waits'), certain = of('certain'), made = of('made'), gone = value?.lines.filter(l => l.change === 'gone' && l.state !== 'made') ?? []
+  const found = value?.changes ? { ...value, changes: value.changes, renamed: value.renamed ?? [], open: value.open ?? [] } : null, answers = found?.changes.map(c => [c.id, choiceOf(c, picks)] as const).filter(([, to]) => to) ?? []
+  const choice = Object.fromEntries(answers) as Record<string, 'take' | 'keep'>, taken = found?.changes.filter(c => choice[c.id] === 'take') ?? [], makes = certain.filter(l => !remaking || !skip.includes(l.id))
+  const kept = Object.fromEntries(answers.filter(([, to]) => to === 'keep')) as typeof choice, unchanged = made.filter(l => !found?.changes.some(c => c.line === l.id)).length
+  const lapse = value?.lapse ? lapseText(value.lapse) : '', wired = makes.length > 0 || taken.some(c => ['remade', 'cable-out', 'wire-new', 'wire-out'].includes(c.what))
   const file = doc.connections?.source?.file, ready = !busy && !ofBoards.busy && !!value && now && !wrong.length
   const settling = (l: Line) => <SettledLine line={l} library={library} forget={() => setSettled(was => ({ ...was, [l.id]: null }))} />
-  const take = (making: boolean) => read && void ask('connections.take', { ...read.args, ...(making && { make: true, colours }) }, r => {
+  const doing = makes.length + taken.length > 0
+  const take = (all: boolean) => read && void ask('connections.take', { ...read.args, ...(found && { token: value!.token, choose: all ? choice : kept }), ...(all && { ...(makes.length && { make: remaking ? makes.map(l => l.id) : true }), colours }) }, r => {
     const wires = r.value!.made.flatMap(m => m.wires)
     if (wires.length) void run('view.reveal', { target: { wires, label: `${plural(r.value!.made.length, 'cable')} of the list` }, inspect: false, zoom: 'fit' })
-    return `${wires.length ? '' : 'List kept. '}${r.notes!.join(' ')}`
-  })
+    return `${all ? '' : 'List kept. '}${r.notes!.join(' ')}`
+  }, r => { if (r.code === 'stale-comparison') setStale(n => n + 1); return r.code === 'stale-comparison' })
+  const shown = found && { found, picks, pick: (id: string, to: Choices[string]) => setPicks(was => ({ ...was, [id]: to })) }
+  const waiting = waits.length > 0 && <section aria-label="Lines that wait"><h4>{plural(waits.length, 'line')} {waits.length === 1 ? 'waits' : 'wait'}</h4>
+    <ul className="cl-lines">{waits.map((l, i) => <OneLine key={i} line={l}><ul className="cl-why">{[...new Set(l.reasons.map(r => r.message))].map(m => <li key={m}>{m}</li>)}</ul>
+      {settling(l)}{canSettle(l) && <SettleLine key={`${l.id} ${JSON.stringify(l.settled)}`} line={l} library={library} settle={s => setSettled(was => ({ ...was, [l.id]: s }))} />}</OneLine>)}</ul></section>
 
   return <Dialog name="Harnesses from a list" className="assembly board-harness connection-list" close={close}>
     <DialogHead over={doc.name} title="Harnesses from a list" close={close} about="the list" help={<>
       Each line that is certain, and why each other one waits, is shown before anything changes. Then the cables of the certain ones are made, and the list and
-      all connectors of its boards are kept in the design. It is one step, which you can undo.</>} />
+      all connectors of its boards are kept in the design. It is one step, which you can undo.{remaking && ' Of a cable that is made, what only the list or a board changed is taken unless you untick it. What you changed stays, and what both changed is asked.'}</>} />
     <div className="assembly-scroll">
       {!source && doc.connections && <p>The design has a list{typeof file === 'string' && file ? `, from ${file}` : ''}. Give it again when it has changed: each line is known by its id.</p>}
       <label>File <input key={pasted} type="file" accept=".csv,.tsv,.txt" aria-label="List file" onChange={e => {
@@ -143,22 +162,24 @@ export function ConnectionList({ doc, library, ...asking }: Asking & { doc: Doc;
           {wrong.length > 0 && <p role="alert">A diameter is a number of mm above 0 and up to 100.</p>}</>}
 
         <p className="cl-count" role="status">{countText(countOf(value))}</p>
-        {waits.length > 0 && <section aria-label="Lines that wait"><h4>{plural(waits.length, 'line')} {waits.length === 1 ? 'waits' : 'wait'}</h4>
-          <ul className="cl-lines">{waits.map((l, i) => <OneLine key={i} line={l}><ul className="cl-why">{[...new Set(l.reasons.map(r => r.message))].map(m => <li key={m}>{m}</li>)}</ul>
-            {settling(l)}{canSettle(l) && <SettleLine key={`${l.id} ${JSON.stringify(l.settled)}`} line={l} library={library} settle={s => setSettled(was => ({ ...was, [l.id]: s }))} />}</OneLine>)}</ul></section>}
+        {stale > 0 && <p role="note" className="doubt">The design was not as compared any more, so nothing was done. Compared again.</p>}
+        {shown && <WillChange {...shown} certain={certain} about={l => <><p>{housingsText(l)}</p>{settling(l)}</>} skip={skip} turn={id => setSkip(was => (was.includes(id) ? was.filter(x => x !== id) : [...was, id]))} />}
+        {shown ? <NeedsYou {...shown} library={library} settled={settled} settle={(id, s) => setSettled(was => ({ ...was, [id]: s }))} renamed={renamed}
+          rename={(id, was) => setRenamed(({ [id]: _, ...rest }) => (was ? { ...rest, [id]: was } : rest))}>{waiting}</NeedsYou> : waiting}
+        {shown && <Differs {...shown} />}
+        {lapse && <p role="note" className="doubt">{lapse}</p>}
         {gone.length > 0 && <section aria-label="Lines no longer in the list"><h4>{plural(gone.length, 'line')} no longer in the list</h4>
-          <ul className="cl-lines">{gone.map((l, i) => <OneLine key={i} line={l}>{l.state === 'made' ? <p>Something was made of it, so it stays.</p>
-            : l.id && <label><input type="checkbox" checked={remove.includes(l.id)} onChange={() => setRemove(was => [...was, l.id])} /> Take {l.id} out</label>}</OneLine>)}</ul></section>}
+          <ul className="cl-lines">{gone.map((l, i) => <OneLine key={i} line={l}>{l.id && <label><input type="checkbox" checked={remove.includes(l.id)} onChange={() => setRemove(was => [...was, l.id])} /> Take {l.id} out</label>}</OneLine>)}</ul></section>}
         {remove.length > 0 && <p>To be taken out: {remove.join(', ')}. <button type="button" onClick={() => setRemove([])}>Keep {remove.length === 1 ? 'it' : 'them'}</button></p>}
-        {certain.length > 0 && <Fold asks={certain.some(l => settled[l.id])} line={`${plural(certain.length, 'line')} ${certain.length === 1 ? 'is' : 'are'} certain`}>
+        {!shown && certain.length > 0 && <Fold asks={certain.some(l => settled[l.id])} line={`${plural(certain.length, 'line')} ${certain.length === 1 ? 'is' : 'are'} certain`}>
           <ul className="cl-lines">{certain.map((l, i) => <OneLine key={i} line={l}><p>{wiresText(l)}</p><p>{housingsText(l)}</p>{settling(l)}</OneLine>)}</ul></Fold>}
-        {made.length > 0 && <Fold line={`${plural(made.length, 'line')} ${made.length === 1 ? 'is' : 'are'} made`}>
+        {made.length > 0 && <Fold line={`${plural(made.length, 'line')} ${made.length === 1 ? 'is' : 'are'} made${unchanged < made.length ? `, ${unchanged || 'none'} of them unchanged` : ''}`}>
           <ul className="cl-lines">{made.map((l, i) => <OneLine key={i} line={l}><p>{madeText(doc.connections?.rows?.find(r => r.id === l.id) ?? {})}</p></OneLine>)}</ul></Fold>}
       </>}
     </div>
-    <footer><div>{certain.length > 0 && <label className="check inline"><input type="checkbox" checked={colours} onChange={e => setColours(e.target.checked)} /> Colour the wires</label>}</div>
-      <button className={certain.length ? '' : 'primary'} disabled={!ready || !touched} onClick={() => take(false)}>Keep the list</button>
-      {certain.length > 0 && <button className="primary" disabled={!ready} onClick={() => take(true)}>Make {plural(certain.length, 'cable')}</button>}</footer>
+    <footer><div>{wired && <label className="check inline"><input type="checkbox" checked={colours} onChange={e => setColours(e.target.checked)} /> Colour the wires</label>}</div>
+      <button className={doing ? '' : 'primary'} disabled={!ready || !(touched || Object.keys(kept).length)} onClick={() => take(false)}>Keep the list</button>
+      {doing && <button className="primary" disabled={!ready} onClick={() => take(true)}>{doingText(makes.length, taken.length)}</button>}</footer>
   </Dialog>
 }
 

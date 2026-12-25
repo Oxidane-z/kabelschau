@@ -47,7 +47,7 @@ describe('as it opens', () => {
     pick('conn', 'J1')
     expect(seen('.item .field').map(f => f.querySelector('span').textContent)).toEqual(['Label', 'Model'])
     expect(seen('.pinrow').length).toBe(6)
-    expect(said()).toEqual({ 'About the model': 'Molex 503764-0601', 'Wire to another connector': 'J2, J4', 'Mated without a wire': 'none', 'Finished cable': 'none', Splices: 'none', Wires: '6' })
+    expect(said()).toEqual({ 'Both faces': 'wire side: 1 left', 'About the model': 'Molex 503764-0601', 'Wire to another connector': 'J2, J4', 'Mated without a wire': 'none', 'Finished cable': 'none', Splices: 'none', Wires: '6' })
   })
   it('nothing selected shows what is given of the design, and no counts or gestures', () => {
     p.key('Escape')

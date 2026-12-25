@@ -18,6 +18,7 @@ from test_kicad import LIBRARY, board, harness, part, text
 from test_kicad_add import I2C, fc_and_sensor_a
 from test_network_parts import two_networks
 from test_pintable import HEAD, bench
+from test_remaking import rounds
 from test_report_schema import DESIGNS, KNOWN, SCHEMA, parts, problems
 from test_revision import SUMS, cable, edited, reviewed
 from test_soldered import lead as soldered_lead
@@ -78,7 +79,14 @@ def _cases():
     odd = next(i for i in record["devices"][0]["interfaces"] if i["ref"] == "J8")["pins"]               # and one of whose pins little is known
     odd[0].update(nc=True), odd[1].update(nets=["FAN", "PUMP"]), odd[2].update(auto=True), odd.append({"pin": "4"})
     first = recorded["devices"][0]["id"]
-    return [
+    again = []
+    for doc, text_, spec, choose in rounds():                         # what is to be made again, and doing it
+        asked = {"doc": doc, "boards": [], "styles": STYLES, "list": {k: v for k, v in spec.items() if k != "make"}}, text_ and text_.encode()
+        token = ask("connections", dict(asked[0], action="compare"), asked[1])["token"]
+        again += [("connections", dict(asked[0], action="compare"), asked[1]), ("connections", dict(asked[0], action="change", list=dict(spec, choose=choose, token=token)), asked[1])]
+    changed = ask(*again[-3])                                         # the one of a connector that others use
+    again.append(("connections", {"action": "take", "doc": changed["document"], "boards": [], "styles": STYLES, "list": {"make": changed["make"], "ways": changed["ways"]}}, None))
+    return again + [
         ("report", demo, None), ("draw", drawing, None), ("sheets", drawing, None),
         ("convert", {"source": V1, "name": "old"}, None),
         ("import-wireviz", {"text": (FIXTURES / "wireviz" / "fan-out.yml").read_text(encoding="utf-8"), "name": "fan-out"}, None),

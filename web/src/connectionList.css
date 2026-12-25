@@ -15,6 +15,12 @@
 .connection-list ul.cl-lines p { margin: 2px 0 0; font-size: 12.5px; }
 .connection-list ul.cl-why { margin: 3px 0 0; padding-left: 18px; font-size: 12.5px; }
 .connection-list ul.cl-why li { margin: 2px 0; }
+/* what a list or a board changed of a cable that is made: a tick or a choice before each */
+.connection-list ul.cl-changes { margin: 3px 0 0; padding: 0; list-style: none; font-size: 12.5px; }
+.connection-list ul.cl-changes > li { margin: 4px 0; }
+.connection-list ul.cl-changes label { display: inline; }
+.connection-list ul.cl-changes input { margin: 0 6px 0 0; vertical-align: middle; }
+.connection-list ul.cl-changes select { width: auto; max-width: 100%; margin-left: 4px; }
 /* what a person settles of a line: the models at its two ends, and its pins */
 .connection-list .cl-settle .fold-body > * + * { margin-top: 8px; }
 .connection-list .cl-settle .field > span:first-child { width: 230px; overflow-wrap: anywhere; }

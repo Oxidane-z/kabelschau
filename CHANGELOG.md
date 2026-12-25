@@ -215,6 +215,10 @@ What changed for someone who uses the editor or the Python package. The number a
 - **Harnesses from a list**, under File, reads a table of all cables of a system and the files of its boards, says which lines
   are certain and why each other one waits, and makes the certain ones into cables in one step. The pins and the plugs of a
   line that waits can be settled there, and the list is kept in the design for what is made later.
+- **Harnesses are made again when the list or a board changes**, in the same dialog. Give the list again, or open it after Update from boards: it
+  shows what will be made or changed, what needs you, and how many cables are unchanged. What only the list or a board changed is ticked.
+  What you changed stays, and what both changed is asked. A wire keeps its id, label and colour, also on another pin or at another
+  connector. A cable whose line is gone stays until you take it out. All you take is one step, which one undo takes back.
 
 ### New in the drawing and the tables
 
@@ -281,7 +285,8 @@ What changed for someone who uses the editor or the Python package. The number a
 - **The same said of many wires in one step**, with `wires.set`: gauge, insulation diameter, colour and more, for wires
   by their ids, for all of a cable, connector, pin, run or signal, or for all that have none yet. [#19]
 - **A list of connections**: `connections.read` says what each line of it is and why it waits, `connections.take` keeps
-  it, settles a line that waits (`settle`), and makes the cables of those that are certain (`make`).
+  it, settles a line that waits (`settle`), and makes the cables of those that are certain (`make`). `connections.compare`
+  says what the list or a board changed for the cables that are made, and `connections.take` takes what is chosen of it (`choose`).
 - **A program cannot sign.** Confirming a finding, recording a review and making a release are refused with
   `needs-person`, and so is opening a file that brings such a statement with it, unless it is left out. [#19]
 

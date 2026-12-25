@@ -1,6 +1,6 @@
 // What a list of connections says, in words: its columns, an example, and its lines. The engine reads the list and
 // judges its lines (src/kabelschau/connections.py, lines.py, taking.py).
-import type { Lines } from './model/operations.generated'
+import type { Lines, LinesCompared } from './model/operations.generated'
 
 export type Role = 'id' | 'from_board' | 'from_connector' | 'to_board' | 'to_connector' | 'from' | 'to' | 'kind' | 'gauge' | 'length' | 'insulation' | 'type' | 'pins' | 'note'
 /** What a column may hold, as COLUMNS in connections.py has it. */
@@ -75,3 +75,39 @@ export const countPins = (pins: string[]): number => (pins.length && pins.every(
 export const settles = ({ settled, ends }: Line, model: (id: string) => string | undefined): string => listed([
   settled.pins && `pins ${settled.pins}`, ...(['from', 'to'] as const).map(end => settled[end] && `${model(settled[end]) ?? settled[end]} at ${ends[end].board}.${ends[end].connector}`),
 ].filter((x): x is string => !!x))
+
+// ---- what has changed for a cable that is made -------------------------------------------------------------------
+export type Change = LinesCompared['changes'][number]
+/** What a person says of a change: the list's, the design's from now on, or nothing. */
+export type Choice = 'take' | 'keep' | ''
+export type Choices = Record<string, Choice>
+/** What is offered is taken unless a person says otherwise, and nothing else is taken unless one says so. */
+export const choiceOf = (c: Change, picks: Choices): Choice => { const p = picks[c.id] ?? (c.state === 'offered' ? 'take' : ''); return p && c.options.includes(p) ? p : '' }
+
+const NAMES: Partial<Record<Change['what'], string>> = { gauge: 'Wires', type: 'Type', length: 'Length', kind: 'Kind', remade: 'Kind', ends: 'Goes from', 'wire-new': 'New wire' }
+/** What the change is of: the wires it names, where it is not of all of them. */
+export const nameOf = (c: Change): string => (c.what === 'moved' || c.what === 'named' || c.id.split(':').length > 2 && c.what === 'gauge' ? listed(c.wires) : NAMES[c.what] ?? '')
+/** `Length: 350 mm → 400 mm`; where a person changed it too, `Length: 380 mm here, 400 mm in the list`. */
+export function changeText(c: Change): string {
+  if (c.what === 'gone') return 'No longer in the list.'
+  if (c.what === 'cable-out') return 'Taken out here.'
+  if (c.what === 'wire-out') return `Without ${c.made}, taken out here.`
+  if (c.what === 'wire-gone') return `${listed(c.wires)} goes: ${c.design}.`
+  if (c.what === 'pins' || c.what === 'cells') return ''
+  const name = nameOf(c)
+  return `${name}: ${c.what === 'wire-new' ? c.list : c.state === 'offered' || !c.design ? `${c.design || 'none'} → ${c.list}` : `${c.design} here, ${c.list} in the list`}`
+}
+/** What an answer does, as it stands in the list to choose from. */
+export function answerText(c: Change, to: Choice): string {
+  if (to === 'take') return c.what === 'gone' || c.what === 'wire-gone' ? 'Take it out' : c.what === 'remade' ? 'Make it anew' : `Take ${c.list || 'what the list has'}`
+  if (to === 'keep') return `Keep ${c.what === 'wire-gone' ? 'it' : c.design || 'it as it is'}`
+  return c.options.includes('keep') ? 'Decide later' : 'Leave it as it is'
+}
+/** `Take 3 changes`, `Make 1 cable and take 3 changes`. */
+export const doingText = (makes: number, takes: number): string => {
+  const make = makes ? `Make ${makes} cable${makes === 1 ? '' : 's'}` : '', take = takes ? `take ${takes} change${takes === 1 ? '' : 's'}` : ''
+  return make && take ? `${make} and ${take}` : make || `T${take.slice(1)}`
+}
+/** What a person signed and would have to again, '' for nothing. */
+export const lapseText = ({ confirmations: n, review }: { confirmations: number; review: boolean }): string => (n || review
+  ? `To be signed again then: ${[n > 0 && `${n} confirmation${n === 1 ? '' : 's'}`, review && 'the review'].filter(Boolean).join(' and ')}.` : '')

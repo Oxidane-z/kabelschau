@@ -87,6 +87,7 @@ puts the file where it belongs. What is in a file is data. Nothing in it is run 
 | [`cable.figures`](#cablefigures) | Give the figures of a cable | edit |
 | [`coax.types`](#coaxtypes) | Types of coaxial cable | read |
 | [`connections.read`](#connectionsread) | Read a list of connections | engine |
+| [`connections.compare`](#connectionscompare) | Compare the cables with a list | engine |
 | [`connections.take`](#connectionstake) | Take a list of connections | engine |
 | [`connector.add`](#connectoradd) | Add a connector | edit |
 | [`connector.set`](#connectorset) | Change a connector | edit |
@@ -466,12 +467,13 @@ Reads a list of the cables of a system and says what connections.take would do w
 - `insulation` (object; each value: number, more than 0 or null): the diameter over the insulation in mm for every wire of a size, where a line does not give its own: {"28 AWG": 0.95}. null forgets it. Measured or from the data sheet of the wire
 - `remove` (list of text): the ids of lines to take out that the list no longer has. A line something was made of stays
 - `settle` (object; each value: null or object): what a person decided of a line that waits, by its id: {"K08": {"pins": "1-1, 2-3", "from": "jst-zh-03"}}. It goes before the list and the names of the nets, and is kept with the line until the list gives it other ends or pins. null forgets it
+- `renamed` (object; each value: text): lines that only have another id in the list now, by the new one: {"K11": "K05"}. connections.compare names those that may be, and a person says so
 
-### connections.take
+### connections.compare
 
-Take a list of connections: kind `engine`.
+Compare the cables with a list: kind `engine`.
 
-Takes a list of the cables of a system into the design, and records each board it names with all its connectors and their nets. The list has a line for each cable: its id, the board and connector it comes from, the board and connector it goes to, and any of kind (loose, twisted, coax, finished), wire size, length, insulation, type, pins and note. Headings are known in English and German. A size or length needs its unit, in the heading or in the cell. With "make", the lines that are certain are made into cables in the same step: a connector for each board connector that has none yet, a run of the length in the list, and its wires, twisted, as a coax or as a finished cable where the list says so. A line that waits is made once what it waits for is given, in a later call; the list need not be given again. Read the same list again when it has changed: a line is known by its id and brought up to date, and one the list no longer has stays, named in "gone", until it is in "remove". A board the design has stays as it is, and a difference is said: board.update takes it. connections.read, with the same arguments, says beforehand what each line is, and has an example. value has in "made" what this call made, and the ids of the lines that are still certain, that wait, and that are gone from the list.
+Says what connections.read says, and what has changed for the cables that were made of a list: against the list given now, or, without one, the list the design has, against its boards. It changes nothing. value.changes has each value that is not the same any more, with an id, the line, and three texts: "made" is what it was made with, "design" what it is now, "list" what the list and the boards want. "state" is offered (only the list changed), asked (both changed, or a person has to look: the design stays unless the list is taken), differs (only the design changed, by a person: it stays, and may be brought back), or waits (it cannot be done, "message" says why). "options" are what connections.take can be told of it in "choose": take is what the list says, keep the design as it is, which is then not asked again. "what" is gauge, type, length, kind, ends (another connector), moved (a wire on other pins), named (its net has another name), wire-new, wire-gone, wire-out (a person took it out), cable-out, remade (the cable goes, and a new one is made), gone (the line is no longer in the list), pins or cells. value.renamed are lines that may only have another id: say so in "renamed", and compare again. value.open are lines with a change that waits for what a person settles, with their pins and connector models, for "settle". value.lapse is how much of what a person confirmed or reviewed would have to be confirmed again after "choose" and "make" as given here, or after all that is offered. value.token is for connections.take, called with the same list, boards and choices.
 
 - `text` (text): the list as text: CSV with commas or semicolons, or cells copied from a spreadsheet. If neither text nor base64 is given, the list the design has is looked at again, with the boards and choices given now
 - `base64` (text): instead: the bytes of the CSV file in base64, for one that is not in UTF-8
@@ -502,7 +504,49 @@ Takes a list of the cables of a system into the design, and records each board i
 - `insulation` (object; each value: number, more than 0 or null): the diameter over the insulation in mm for every wire of a size, where a line does not give its own: {"28 AWG": 0.95}. null forgets it. Measured or from the data sheet of the wire
 - `remove` (list of text): the ids of lines to take out that the list no longer has. A line something was made of stays
 - `settle` (object; each value: null or object): what a person decided of a line that waits, by its id: {"K08": {"pins": "1-1, 2-3", "from": "jst-zh-03"}}. It goes before the list and the names of the nets, and is kept with the line until the list gives it other ends or pins. null forgets it
+- `renamed` (object; each value: text): lines that only have another id in the list now, by the new one: {"K11": "K05"}. connections.compare names those that may be, and a person says so
 - `make` (true or false or list of text): true to make every line that is certain into a cable, or the ids of those to make. None is made if not given
+- `choose` (true or false or object): what is taken of the changes connections.compare found: true for all that are offered, or for each by its id one of its options, {"K01:length": "keep", "K01:gauge": "take"}. One that is not named stays as it is, and is there again when the list is read again
+
+### connections.take
+
+Take a list of connections: kind `engine`.
+
+Takes a list of the cables of a system into the design, and records each board it names with all its connectors and their nets. The list has a line for each cable: its id, the board and connector it comes from, the board and connector it goes to, and any of kind (loose, twisted, coax, finished), wire size, length, insulation, type, pins and note. Headings are known in English and German. A size or length needs its unit, in the heading or in the cell. With "make", the lines that are certain are made into cables in the same step: a connector for each board connector that has none yet, a run of the length in the list, and its wires, twisted, as a coax or as a finished cable where the list says so. A line that waits is made once what it waits for is given, in a later call; the list need not be given again. Read the same list again when it has changed: a line is known by its id and brought up to date, and one the list no longer has stays, named in "gone", until it is in "remove". A line something was made of stays as it is, unless "choose" says what of its cable is to change: connections.compare finds that, and its "token" goes with it. It is refused with stale-comparison if the design, the list or the boards are not what was compared. A wire that is changed so keeps its id, label and colour, and what a person changed stays where nobody chose the list. A board the design has stays as it is, and a difference is said: board.update takes it. connections.read, with the same arguments, says beforehand what each line is, and has an example. value has in "made" what this call made, in "changed" the ids of the changes it took, and the ids of the lines that are still certain, that wait, and that are gone from the list.
+
+- `text` (text): the list as text: CSV with commas or semicolons, or cells copied from a spreadsheet. If neither text nor base64 is given, the list the design has is looked at again, with the boards and choices given now
+- `base64` (text): instead: the bytes of the CSV file in base64, for one that is not in UTF-8
+- `name` (text): the file name of the list, as cables.csv. The design keeps it
+- `delimiter` (text): what stands between two cells: "," or ";" or a tab. Found out if not given
+- `heading` (whole number, 0 or more): the line with the headings, from 1; 0 for none. Found out if not given
+- `columns` (object): which column has what, counted from 0: {"id": 0, "from_board": 1}. As the headings say if not given; a column that is not named is not read
+  - `id` (whole number, 0 or more): a name for the cable, each once
+  - `from_board` (whole number, 0 or more): the board it starts at
+  - `from_connector` (whole number, 0 or more): the connector there, as J3
+  - `to_board` (whole number, 0 or more): the board it goes to
+  - `to_connector` (whole number, 0 or more): the connector there
+  - `from` (whole number, 0 or more): both in one cell, as fc.J3
+  - `to` (whole number, 0 or more): both in one cell
+  - `kind` (whole number, 0 or more): loose, twisted, coax or finished
+  - `gauge` (whole number, 0 or more): the size of its wires, in AWG or mm²
+  - `length` (whole number, 0 or more): with its unit: mm, cm or m
+  - `insulation` (whole number, 0 or more): the diameter over the insulation of a wire
+  - `type` (whole number, 0 or more): the type or part number of the cable
+  - `pins` (whole number, 0 or more): straight, or pairs as 1-4, 2-3
+  - `note` (whole number, 0 or more): kept, and not read
+- `boards` (list of object): the files of the boards, KiCad or Altium, each with its file name. One file may be several boards of the list. A board the design has needs no file again
+  - `text` (text): what is in the file, if it is a text: a Kabelschau or WireViz YAML file, a KiCad board (.kicad_pcb) or netlist (.net)
+  - `base64` (text): the bytes of the file in base64 (RFC 4648, with + and /), for one that is not text: an Altium board (.PcbDoc) or wiring diagram (.WirDoc), or a manufacturing package (.zip). A text may be given so too
+  - `name` (text): its file name, as main-board.kicad_pcb. Only what is in the file says what it is; the name is what a board, or a design with no name of its own, is called by
+  - `board` (object): a board as file.read answers it, in place of the file
+- `ties` (object; each value: text or null or object): which file each board of the list is, by its name in the list: {"fc": "fc.kicad_pcb", "receiver": null}. A board not named here has no file, or is the one of that name in the design; the answer names a file with the same name in "proposed", and does not take it by itself
+- `insulation` (object; each value: number, more than 0 or null): the diameter over the insulation in mm for every wire of a size, where a line does not give its own: {"28 AWG": 0.95}. null forgets it. Measured or from the data sheet of the wire
+- `remove` (list of text): the ids of lines to take out that the list no longer has. A line something was made of stays
+- `settle` (object; each value: null or object): what a person decided of a line that waits, by its id: {"K08": {"pins": "1-1, 2-3", "from": "jst-zh-03"}}. It goes before the list and the names of the nets, and is kept with the line until the list gives it other ends or pins. null forgets it
+- `renamed` (object; each value: text): lines that only have another id in the list now, by the new one: {"K11": "K05"}. connections.compare names those that may be, and a person says so
+- `make` (true or false or list of text): true to make every line that is certain into a cable, or the ids of those to make. None is made if not given
+- `choose` (true or false or object): what is taken of the changes connections.compare found: true for all that are offered, or for each by its id one of its options, {"K01:length": "keep", "K01:gauge": "take"}. One that is not named stays as it is, and is there again when the list is read again
+- `token` (text): needed with choose: the token connections.compare answered, called with the same list, boards and choices
 - `colours` (true or false): true to give the wires that are made a colour: the usual one of the connector's pins, black for a ground, red for a supply, and the others in turn. A list does not say any
 
 ## Connector

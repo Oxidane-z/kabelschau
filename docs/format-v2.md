@@ -1251,8 +1251,9 @@ devices:                                          # every connector of a board, 
   `finished`, then `awg` or `mm2`, `length_mm`, `od_mm`, `type`, `pins` (`straight`, or pairs) and `note`. What the list
   leaves out is not there. `unread` has the cells that could not be taken, as they were written, by their column.
 - **`made`** is what was made of a row: `runs`, `ends` with `connector` and `style`, and `wires` with `id`, `from`, `to`, `nets`,
-  `awg` or `mm2` and `color`. It is written once, when the cable is made, and stays as it is when the design changes. A row
-  that has it is not changed by reading the list again. Wires and runs that it names lend their number to no new one.
+  `awg` or `mm2` and `color`. It is written when the cable is made, and stays as it is when the design changes, so that what a person
+  changed can be told from what the list or a board changed. Only taking a changed list over it, change by change, brings it and its row
+  up to date. Wires and runs that it names lend their number to no new one.
 - **`settled`** is what a person decided of a row that would wait: `pins`, as pairs or `straight`, and `from` and `to`, the id of the
   connector model at that end. It goes before the list and the names of the nets. It goes away when the list gives the row
   other ends or pins.

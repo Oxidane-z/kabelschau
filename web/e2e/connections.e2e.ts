@@ -56,6 +56,41 @@ test('a list from a file and its boards: what waits is said, and keeping it is o
   }
 })
 
+test('a list that has changed: what it means for the cables is shown, taken in one step, and undone in one', async ({ page }) => {
+  const from = (name: string) => fileURLToPath(new URL(`../../tests/fixtures/connections-again/${name}`, import.meta.url))
+  const design = () => page.evaluate(() => {
+    const doc = JSON.parse(localStorage.getItem(`kabelschau.harness.${JSON.parse(localStorage.getItem('kabelschau.project.v1') ?? '{}').current}`) ?? '{}')
+    return { wires: doc.wires ?? [], runs: doc.topology?.segments, connectors: doc.connectors, rows: doc.connections?.rows }
+  })
+  const sizes = async () => (await design()).wires.slice(0, 4).map((w: { awg: number }) => w.awg)
+  await open(page)
+  const d = dialog(page), boards = ['main', 'sensor', 'payload'].map(name => from(`${name}.kicad_pcb`))
+  await d.getByLabel('List file').setInputFiles(from('cables.csv'))
+  await expect(d.getByText('10 lines: 0 certain, 10 wait.')).toBeVisible(ENGINE)
+  await d.getByLabel('Board files').setInputFiles(boards)
+  for (const name of ['sensor-A is', 'sensor-B is']) await d.getByLabel(name).selectOption({ label: 'sensor.kicad_pcb' })
+  await d.getByRole('button', { name: 'Make 9 cables' }).click(ENGINE)
+  await expect(d).toHaveCount(0, ENGINE)
+  await expect.poll(sizes).toEqual([28, 28, 28, 28])
+  const before = await design()
+
+  await page.getByRole('button', { name: 'File', exact: true }).click()
+  await page.getByRole('menuitem', { name: 'Harnesses from a list…' }).click()
+  await d.getByLabel('List file').setInputFiles(from('cables-2.csv'))
+  const will = d.getByRole('region', { name: 'Will be made or changed' }), needs = d.getByRole('region', { name: 'Needs you' })
+  await expect(will).toContainText('Length: 350 mm → 400 mm', ENGINE)
+  await expect(needs).toContainText('It has the ends of K09')
+  await expect(needs.getByLabel('K05, No longer in the list.')).toHaveValue('')
+  await will.getByLabel('Length: 350 mm → 400 mm').uncheck()
+  expect(await design()).toEqual(before)                                         // nothing yet
+  await d.getByRole('button', { name: /^Make 1 cable and take \d+ changes$/ }).click(ENGINE)
+  await expect(d).toHaveCount(0, ENGINE)
+  await expect.poll(sizes).toEqual([26, 26, 26, 26])
+  expect((await design()).runs[0].length_mm).toBe(350)
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect.poll(design).toEqual(before)
+})
+
 for (const look of ['light', 'dark'] as const) test(`sixty lines fit 390 pixels, ${look}`, async ({ page }) => {
   await page.emulateMedia({ colorScheme: look })
   await page.setViewportSize({ width: 390, height: 844 })

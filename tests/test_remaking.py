@@ -220,9 +220,14 @@ def test_loose_and_twisted_change_the_twist_only():
     assert got["make"] == []
     doc["twists"] = [{"id": "T1", "pitch_mm": 20}]      # a pitch somebody gave is not taken away unasked
     assert found(doc, text)["K05:kind"][0] == "asked"
+    del doc["twists"]
+    doc["wires"].append({"id": "W99", "from": "main-J9.2", "to": "payload-J5.2", "awg": 28, "twist": wire(doc, "W14")["twist"]})        # nor from a wire somebody twisted with it
+    one = next(c for c in look(doc, text)["changes"] if c["line"] == "K05")
+    assert (one["state"], one["message"]) == ("asked", "W99 was twisted with it here.")
+    assert "the twist with W99" in next(c for c in look(doc, lines(K05=None))["changes"] if c["id"] == "K05:gone")["message"]
+    doc["wires"].pop()
     for w in wires(doc, "K05"):
         del w["twist"]
-    del doc["twists"]
     assert found(doc, LIST) == {"K05:kind": ("differs", "twisted", "loose", "twisted")}
 
 
@@ -480,7 +485,7 @@ def test_what_has_no_place_at_another_connector_is_asked():
     for p, net in zip(pins(doc, "sensor-B-J4"), ("GND", "+3V3", "TX", None)):
         p.pop("net", None) if net is None else p.update(net=net)
     one = next(c for c in look(doc, ELSEWHERE)["changes"])
-    assert one["state"] == "waits" or (one["state"] == "asked" and one["message"] == "No place there, and gone then: W22 RX.")
+    assert one["state"] == "asked" and one["message"] == "No place there, and gone then: W22 RX."
 
 
 def test_a_plug_that_others_use_stays_and_the_cable_goes_to_a_new_one():
@@ -499,8 +504,14 @@ def test_a_cable_a_person_put_on_another_connector_stays_there():
     doc = first()
     next(b for b in doc["bindings"] if b["connector"] == "sensor-B-J3").update(interface="sensor-B-J4")
     assert found(doc, LIST)["K08:ends"][0] == "differs"
-    third = lines(K08="K08;main;J11;sensor-B;J3;loose;28;220;0.95;;;")
-    assert "K08:ends" in found(doc, third)
+    third = lines(K08="K08;main;J11;sensor-B;J3;loose;28;220;0.95;;;")        # its nets go with none there
+    assert found(doc, third)["K08:ends"][0] == "waits"
+    held = next(d for d in doc["devices"] if d["id"] == "sensor-B")["interfaces"]
+    held.append(dict(copy.deepcopy(next(i for i in held if i["ref"] == "J4")), id="sensor-B-J5", ref="J5"))
+    next(b for b in doc["bindings"] if b["connector"] == "sensor-B-J3").update(interface="sensor-B-J5")
+    one = next(c for c in look(doc, ELSEWHERE)["changes"])        # made at J3, put on J5, and the list says J4
+    assert (one["id"], one["state"], one["options"], one["design"], one["list"]) == ("K08:ends", "asked", ["take", "keep"], "main.J8 to sensor-B.J5", "main.J8 to sensor-B.J4")
+    assert done(doc, ELSEWHERE)["edits"] == []
 
 
 def test_the_two_ends_the_other_way_round_are_the_same_cable():
@@ -543,6 +554,17 @@ def test_a_choice_is_only_taken_from_the_comparison_it_was_made_of():
         before = copy.deepcopy(doc_)
         assert refusal(change(doc_, spec_, [], STYLES, text_.encode())) == "stale-comparison" and doc_ == before
     assert change(doc, dict(spec, token=token), [], STYLES, text.encode())["document"]
+
+
+@pytest.mark.parametrize("at, damaged", [("wires", 7), ("wires", ["W1", None]), ("wires", [{"id": "W1", "nets": 7, "from": 1}]), ("wires", [{"id": {"a": 1}}]), ("ends", "main-J1"), ("ends", [None, 7]), ("ends", []),
+                                         ("ends", [{"connector": ["x"]}]), ("runs", 7), ("runs", [None, {"id": "S1"}])])
+def test_a_record_somebody_damaged_is_compared_as_far_as_it_can_be_read(at, damaged):
+    doc = first()
+    row(doc, "K01")["made"][at] = damaged
+    assert {c["line"] for c in look(doc, LIST_2)["changes"]} >= {"K02", "K04", "K07", "K08"}
+    assert done(doc, LIST_2)["document"]
+    row(doc, "K08")["made"][at] = damaged
+    assert done(doc, LIST_2)["document"]
 
 
 def test_a_choice_that_is_none_is_refused():

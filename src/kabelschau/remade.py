@@ -188,13 +188,17 @@ class Cable:
         if how in ("", "board", "hand", "name"):
             self._places()
 
+    def _beside(self) -> list:
+        """The wires somebody twisted with those of the cable, which are none of it."""
+        return _sorted({i for t in {twist.of(w["now"]) for w in self.alive} for i in self.d.twists.get(t, {}).get("wires", ()) if i not in self.own})
+
     def _hand(self, alone: dict) -> list:
         """What a person changed of the whole cable, in words. ``alone``: what would go with it."""
         run, now, was = self._run(), self._kind(), self.row.get("kind") or "loose"
         said = [i for i in alone["connectors"] if set(self.d.connectors[i]) - set(MADE)] + [
             r for r in alone["runs"] if r in self.s.labelled or any(v not in (None, "") for k, v in self.s.runs[r].items() if k[0] != "_" and k not in MADE)]
         out = ["%s of %s" % (what.replace("its ", ""), w["id"]) for w in self.alive for what in self._by_hand(w)] + ["the pins of %s" % w["id"] for w in self.alive if w["at"] != w["was"]]
-        return out + ["the kind"] * (now != was) + ["the way it is led"] * (run is None) + ["the length"] * bool(run and not _same(run["length_mm"], self.row.get("length_mm"))) + [
+        return out + ["the twist with %s" % i for i in self._beside()] + ["the kind"] * (now != was) + ["the way it is led"] * (run is None) + ["the length"] * bool(run and not _same(run["length_mm"], self.row.get("length_mm"))) + [
             "the model of %s" % e["plug"] for e in self.here if e["plug"] and e["style"] and str(self.d.connectors[e["plug"]].get("style") or "") != e["style"]] + [
             "what was written of %s" % _join(said, 6)] * bool(said)
 
@@ -250,13 +254,13 @@ class Cable:
         if not (want in WIRED and now in WIRED):
             self.add("kind", DIFFERS, "", was, now, want, ids)
             return
-        pitch = any(self.d.twists[t]["pitch_mm"] for t in {twist.of(w["now"]) for w in self.alive} if t in self.d.twists)
+        pitch, others = any(self.d.twists[t]["pitch_mm"] for t in {twist.of(w["now"]) for w in self.alive} if t in self.d.twists), self._beside()
 
         def take() -> None:
             self.edit("twist", line=self.rid, wires=ids, on=want == "twisted")
             self.bring("kind")
-        self.add("kind", DIFFERS if want == was else OFFERED if now == was and not pitch else ASKED, "", was, now, want, ids,
-                 "The pitch of its twist was given here, and goes with it." if pitch else "", take, lambda: self.bring("kind"))
+        self.add("kind", DIFFERS if want == was else OFFERED if now == was and not pitch and not others else ASKED, "", was, now, want, ids,
+                 " ".join(["The pitch of its twist was given here, and goes with it."] * pitch + ["%s was twisted with it here." % _join(others)] * bool(others)), take, lambda: self.bring("kind"))
 
     def _length(self) -> None:
         want, was, run = self.said.get("length_mm"), self.row.get("length_mm"), self._run()

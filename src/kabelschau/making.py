@@ -61,6 +61,13 @@ class _Ids:
         return out
 
 
+def readable(made: dict) -> dict:
+    """The record of a line, without what somebody wrote into the file that is no record of anything."""
+    lists = {k: made[k] if isinstance(made.get(k), list) else [] for k in ("runs", "ends", "wires")}
+    return dict(made, runs=[r for r in lists["runs"] if isinstance(r, (str, int))], ends=[e if isinstance(e, dict) else {} for e in [*lists["ends"], {}, {}][:2]],
+                wires=[w if isinstance(w.get("nets", []), list) else {k: v for k, v in w.items() if k != "nets"} for w in lists["wires"] if isinstance(w, dict)])
+
+
 def recognise(made: list, wanted: list, same=(True, True)) -> dict:
     """Which of the wires ``wanted`` each wire ``made`` is, by their places. Each is ``((pin, pin), (net, net))``: first the same
     nets on the same pins, then the same nets on others, in the order of the pins where several have one net, then the same

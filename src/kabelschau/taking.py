@@ -393,6 +393,9 @@ def _take(doc: dict, spec: dict, boards, styles, data, compare: bool = False, ch
         held = new.get("connections") if isinstance(new.get("connections"), dict) else {}
         odd = [r for r in held.get("rows") or [] if not isinstance(r, dict)]        # kept, though nobody can read them
         before = connections.rows(new)
+        for r in before if compare else ():
+            if connections.is_made(r):
+                r["made"] = making.readable(r["made"])
         rows = [(r, "", 0) for r in before if connections.is_made(r) or str(r.get("id") or "") not in remove]
         said, settled = {}, {}
         for r in before if data is None else ():

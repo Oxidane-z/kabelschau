@@ -122,7 +122,7 @@ describe('what becomes of the harness', () => {
     expect(r.doc.wires.find(w => w.from === 'J1.1')!.to).toBe('sensor-B-J3.1')
     expect(r.doc.connectors.find(c => c.id === 'sensor-B-J4')!.pos).toBeTruthy()
   })
-  it('from separate wires to a coax and back, the cable is made anew, where it was', async () => {
+  it('a coax whose line went is taken out, and made again with new numbers when the line is back', async () => {
     const other = first.connectors.find(c => c.id === 'main-J6')!, r = await take(first, { text: listed({ K06: null }) }, { choose: { 'K06:gone': 'take' } })
     expect([r.doc.cables, r.doc.connectors.some(c => c.id === 'main-J6'), row(r.doc, 'K06')]).toEqual([undefined, false, undefined])
     const back = await did(r.doc, 'connections.take', { text: FIRST, settle: { K06: { from: other.style!, to: other.style! } }, make: true }, { engine })

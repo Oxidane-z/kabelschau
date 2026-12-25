@@ -207,11 +207,12 @@ for another. Whatever can make a harness wrong, a pin or a terminal, goes before
 7. **The view of a connector's face**, for the side the wires enter and the side that mates, with pin 1, latch and keying. D-Sub first, as its two faces are
    the easiest to mix up, then a double-row housing with a latch, checked against the maker's drawing and a real part. Without the data there
    is a table of pins, never a guessed mirror image. That goes for a connector made from its name too. What is known of a face is kept with the catalogue, not in the design.
-   *Done* for D-Sub and for the latched Gecko housings (26, 34 and 50 ways); compared with drawings, not yet with a real part.
+   *Done* for D-Sub, Gecko, JST XH, GH, PH, SH (and Qwiic) and ZH, PicoBlade, Pico-Lock, Micro-Lock Plus and Micro-Fit 3.0; compared with
+   drawings, not yet with a real part. Not for Grove and the jumper housings (no drawing names a pin) nor for AcceleRate (bought as a finished cable).
 8. **More connectors**, steps 3 to 5 [above](#more-connectors).
 
 Items 1, 3 and 5 are merged already (pull requests 26 to 28) and come with 0.3.0, and so do item 6, the first version of 7 and step 3 of 8 (2026-12-25).
-The first version of 7 is shown to the owner before it goes on to further families.
+The owner has seen the first version of 7 and had it go on to the further families.
 
 Prepared now, for later: **every row of the test table gets an id that does not depend on its place**, so that results can
 be kept against it one day.

@@ -8,8 +8,8 @@ import { type Page, openEditor } from './page'
 
 const model = (id: string) => { const { url: _, iso: __, ...s } = BUILTIN.find(b => b.id === id)!; return s }
 const design = (): Doc => normalize({
-  kabelschau: 2, name: 'Faces', styles: ['dsub-crimp-m-09', 'dupont-f-2x4', 'jst-ph-04'].map(model),
-  connectors: [{ id: 'J1', style: 'dsub-crimp-m-09', pos: [0, 0] }, { id: 'J2', style: 'dupont-f-2x4', pos: [600, 0] }, { id: 'J3', style: 'jst-ph-04', pos: [600, 300] }],
+  kabelschau: 2, name: 'Faces', styles: ['dsub-crimp-m-09', 'dupont-f-2x4', 'dupont-f-1x4', 'jst-ph-04'].map(model),
+  connectors: [{ id: 'J1', style: 'dsub-crimp-m-09', pos: [0, 0] }, { id: 'J2', style: 'dupont-f-2x4', pos: [600, 0] }, { id: 'J3', style: 'dupont-f-1x4', pos: [600, 300] }, { id: 'J4', style: 'jst-ph-04', pos: [0, 300] }],
   wires: [{ id: 'W1', from: 'J1.2', to: 'J2.1', signal: 'TX', color: 'GN/YE' }, { id: 'W2', from: 'J1.5', to: 'J2.2', signal: 'GND', color: 'BK' }],
 } as unknown as Partial<Doc>)
 
@@ -29,6 +29,12 @@ describe('both faces in the editor', () => {
     expect(wire.getAttribute('aria-label')).toBe('Wire side: pin 1 at the top right. From the left: 5 4 3 2 1, below 9 8 7 6')
     expect(mating.getAttribute('aria-label')).toBe('Mating side: pin 1 at the top left. From the left: 1 2 3 4 5, below 6 7 8 9')
     expect(wire.querySelectorAll('title').slice(0, 2).map(t => t.textContent)).toEqual(['Pin 1, not wired', 'Pin 2, TX, to J2.1'])
+  })
+  it('one row has a slot drawn at each pin, on the edge that is held up', () => {
+    const g = group('J4')!
+    expect([g.querySelector('.said').textContent, g.querySelector('.face-held').textContent]).toEqual(['wire side: 1 right', 'Held with the slots at the top.'])
+    expect(g.querySelectorAll('svg').map(s => s.getAttribute('aria-label'))).toEqual(['Wire side: pin 1 at the right. From the left: 4 3 2 1', 'Mating side: pin 1 at the left. From the left: 1 2 3 4'])
+    expect(g.querySelectorAll('path').map(s => s.getAttribute('d')!.split('M').length - 1)).toEqual([4, 4])
   })
   it('of several rows it is said that nobody read a drawing, and of one nothing', () => {
     expect(group('J2')!.textContent).toContain('Go by the numbers on the housing.')

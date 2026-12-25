@@ -87,9 +87,12 @@ not read from the model, so every part has to be checked once against the maker'
 4. For `change`, edit the entry in `catalogue.yaml`, rebuild, and look at the sheet again.
    `not-verified` parts keep their marks but should be treated as unchecked.
 
-`web/src/builtin/faces.json` is what the editor shows as **Both faces**: which side the picture has (`shown`), the outline, the
-key and the latches, the drawing that was read (`from`) and what that drawing does not say (`unsure`). The other side is worked
-out as its mirror image, so an entry goes in only with a `matches` in `pinout-evidence.yaml` that names the side.
+`web/src/builtin/faces.json` is what the editor shows as **Both faces**: which side the picture has (`shown`), the outline, what
+tells which way up it is held (`marks`), the drawing that was read (`from`) and what that drawing does not say (`unsure`). `shown` is
+`mating` or `wire` for a picture of that face. For a single row, whose picture is of a broad side with the wires down, it is `top`
+if that side is held up and `underside` if it is the one below: tilted up, wires towards you, the wire side has the order of a
+`top` picture. The other face is worked out as the mirror image, so an entry goes in only with a `matches` in
+`pinout-evidence.yaml` that names the side, and for a broad side says `mating_face` and `wire_side`.
 `tests/test_faces.py` holds one against the other.
 
 A part is only "verified" when the drawing itself was read. A mating part's numbering follows the

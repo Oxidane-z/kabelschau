@@ -3,7 +3,8 @@
 .face figcaption { margin-bottom: 4px; font-size: 12.5px; }
 .face svg { display: block; width: 100%; height: auto; }
 .face-body { fill: var(--soft); stroke: var(--ink); stroke-width: 1.6; stroke-linejoin: round; }
-.face-latch, .face-key { fill: var(--muted); stroke: var(--ink); stroke-width: 1.6; }
+.face-latch, .face-key, .face-ribs, .face-slots { fill: var(--muted); stroke: var(--ink); stroke-width: 1.6; }
+.face-triangle { fill: var(--ink); }
 .face-edge { fill: var(--card); stroke: var(--ink); stroke-width: 6.6; }
 .face-ring { fill: none; stroke-width: 4.6; }
 .face-pin.free .face-edge { fill: none; stroke: var(--muted); stroke-width: 1.2; }

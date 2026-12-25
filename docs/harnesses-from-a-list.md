@@ -1,8 +1,8 @@
 # All harnesses from a list of connections, made again without losing work
 
-A design. Reading a list and making its harnesses (parts 1 and 2) come with 0.3.0, the rest after it. The owner approved it on 2026-12-24, with all of [section 9](#9-decided) as proposed.
-**Built so far: parts 1 and 2** of [section 11](#11-how-it-is-built-afterwards), reading the list and making its cables. A line that was made is
-not brought up to date yet when the list or a board changes (part 3).
+A design. The owner approved it on 2026-12-24, with all of [section 9](#9-decided) as proposed.
+**Built so far: parts 1 to 3** of [section 11](#11-how-it-is-built-afterwards): reading the list, making its cables, and making them again when the
+list or a board changes. They come with 0.3.0. The boards' outlines (part 4) come after it.
 
 Today a person picks the two connectors of every cable. With this a list says which connectors are joined, the boards say what
 is on their pins, and all harnesses are made at once. Lists and boards change, and people work on what was made. So the
@@ -243,8 +243,34 @@ Each a pull request of its own, after approval. Each leaves an editor that is co
 
 1. Reading and checking the list, with the record in the file. The lines and why they wait can be seen; nothing is made.
 2. Making the certain lines in one step, and settling one that waits in the table of pins there is.
-3. Making again: the comparison, the preview and taking it.
+3. Making again: the comparison, the preview and taking it. **Done** (2026-12-25), see [below](#what-part-3-decided).
 4. The boards' outlines and places, then the views that use them.
 
 *Done when* a made-up system of four boards and ten cables, changed in every way of [section 7](#7-when-they-disagree), keeps every change a person made. The first real
-list goes through the same steps after that.
+list goes through the same steps after that. For parts 1 to 3 this holds, as a test: `web/tests/commands/connectionsAgain.test.ts`, with
+each case by itself in `tests/test_remaking.py`.
+
+### What part 3 decided
+
+The file got no field, and no other number. Where the sections above leave something open, or it came out otherwise:
+
+- **`connections.compare` and a longer `connections.take`** are the commands. `compare` gives each change an id, as `K01:length`, and `take` gets in `choose`
+  what is taken or kept of them, with the token. `connections.export` is not built: no one has asked for it yet.
+- **Not answered is not kept.** What was asked and not answered is asked again when the list is read again. `keep` writes the list's value into the
+  record, and from then on the line only "differs from the list".
+- **An empty cell is no word.** A value the list does not give is not compared, also when it gave one before.
+- **Size, insulation and type of a wire are one change**, as the diameter goes with the size. If no terminal takes the new one, it waits.
+- **A cable that has to be made anew** is one change, not one gone and one new. It is offered if nobody changed the cable, else asked, and says
+  what would go with it. The wires of the new one have new ids, and it stands where the old one stood.
+- **A wire the list crosses otherwise by `pins`** is a new one by [section 6](#6-how-a-thing-is-known-again), as its nets are others. The old one goes only
+  after a question if a person changed it.
+- **A wire a person made that is just what the list wants** becomes the wire of the line, and nothing is asked.
+- **Two wires never come to one pin.** A change that would do that waits, or is asked if another choice makes room. So two whole cables that swap
+  their connectors in the list both wait, each for the pins of the other: a person swaps them in the design, and the record follows.
+- **A wire a person twisted with those of a cable** is named, and asked about, before the cable's twist goes.
+- **"J1 is now another connector"** needs the board's file beside the list, as Update from boards does not record a new connector. Without it the line
+  says that the board has another name for it now. The question comes back each time until the list or a person says which.
+- **A plug goes along to another connector** if nothing but the cable is on it. Else the run and the wires go to the plug that is there, or a new
+  one. If others go through that run too, it waits. A terminal chosen by hand that does not fit the new housing is asked.
+- **Bringing the record up to date in silence** happens only with a take that was compared. A program that calls `connections.take` without
+  `choose`, as before, changes nothing of a line that is made.

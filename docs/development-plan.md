@@ -14,7 +14,7 @@ planned for it comes in 0.3.0, in 0.3.x, or later. The order of the work:
 1. [A simpler interface](#a-simpler-interface): done, pull requests 33 and 34.
 2. [A table of wires that can be edited, and wire types](#wires-in-a-table-and-from-a-stock): done.
 3. [More connectors](#more-connectors): D-Sub and a connector from its name are done. JST XH and Micro-Fit 3.0 are being made.
-4. [Harnesses from a list](harnesses-from-a-list.md), parts 1 and 2: done, pull requests 29 and 31.
+4. [Harnesses from a list](harnesses-from-a-list.md), parts 1 and 2: done, pull requests 29 and 31. Part 3, making them again: done, see 5.
 5. Since 2026-12-25, when the owner had tried the simpler interface and said to go on: [the view of a connector's face and harnesses made again](#03x-what-is-made-can-be-trusted),
    items 7 and 6 there, beside the connectors of 3. What is merged before the tag comes with 0.3.0, the rest with 0.3.x. None of it holds the tag back.
 6. [Before tagging](#before-tagging). Paper and Excel are checked after the interface has settled, not before.
@@ -202,8 +202,8 @@ for another. Whatever can make a harness wrong, a pin or a terminal, goes before
    had to be said aloud is in the package. Needs the user.
 5. **Gaps in the tests, not new work:** taking a newer catalogue's terminals into an old design and undoing it, a browser
    whose storage is full, and an engine that does not start while there are unsaved changes.
-6. **Harnesses made again** when the list or a board changes ([part 3](harnesses-from-a-list.md#11-how-it-is-built-afterwards)): only
-   differences, taken one by one, as Update from boards does. The columns of the list are settled with the user's first real one.
+6. **Harnesses made again** when the list or a board changes ([part 3](harnesses-from-a-list.md#11-how-it-is-built-afterwards)): **done** (2026-12-25). Only
+   differences are shown, and taken one by one, as Update from boards does. The columns of the list are settled with the user's first real one.
 7. **The view of a connector's face**, for the side the wires enter and the side that mates, with pin 1, latch and keying. D-Sub first, as its two faces are
    the easiest to mix up, then a double-row housing with a latch, checked against the maker's drawing and a real part. Without the data there
    is a table of pins, never a guessed mirror image. That goes for a connector made from its name too. What is known of a face is kept with the catalogue, not in the design.

@@ -658,7 +658,8 @@ list and its boards in the design ([format-v2.md](format-v2.md#the-list-a-system
 - **The boards** are KiCad's or Altium's. Which file is which board of the list is asked. A file of the same name is proposed,
   and one file may be several boards. All its connectors are recorded. A board without a file is recorded by its name, and
   its lines wait. A board the design has stays as it is: a difference is said, and is for Update from boards.
-- **Reading it again** brings each line up to date, by its id. One the list no longer has stays until you take it out.
+- **Reading it again** brings each line up to date, by its id. One the list no longer has stays until you take it out. For the cables that are made
+  it is [compared](#when-the-list-or-a-board-changes).
 
 A line is certain when nothing is open about it. Else it waits, with every reason there is:
 
@@ -688,6 +689,27 @@ for one line holds for the others there. Everything else is put right in the lis
   a coax of the `Type`. `finished` makes one bought cable, with `Type` as its part number.
 - What the list leaves out stays open. The wires get a colour only if you ask for it: that of their pins, black for a ground,
   red for a supply, and the others in turn.
+
+### When the list or a board changes
+
+Each value of a cable that is made is compared three ways: what it was made with, what it is now, and what the list and the boards want.
+
+| Since it was made | What happens |
+| --- | --- |
+| only the list or a board changed it | it is offered, with a tick |
+| only you changed it | it stays, and is named under "differs from the list" |
+| both, to the same | nothing |
+| both, to different values | you are asked. It stays as it is until you take the list's |
+
+- **A board** first goes through Update from boards. The list then says which wires that moves, makes possible or takes away.
+- **A wire** is known by its nets, then by its pins. So it keeps its id, label, colour and size on another pin, with another net
+  name, and at another connector, where its plug goes along if nothing else is on it.
+- **Loose and twisted** change the twist only. To or from a coax or a finished cable, the cable goes and a new one is made.
+- **A length** is not taken where you led the cable over branch points: nobody can say which run is longer now.
+- **A line that is gone**, one with another id and the same ends, and a name that is another connector now are asked. A wire you took out
+  stays out, and one you added is never touched. If something new wants its pin, that waits.
+- **An empty cell** is no word: nothing is compared with it. The colours are yours, as no list says them.
+- What you confirmed or reviewed lapses by the rules there are. How much is said before you take anything.
 - Where the new cables close a loop, each wire says which way it runs (`via`), those that were there before too.
 - New cables are drawn beside the connector they start at, or below the drawing. Nothing that is there moves.
 - A made line is not changed by reading the list again. Change its cable in the harness.

@@ -324,9 +324,11 @@ class Cable:
     def _sized(self, w: dict) -> None:
         if size(self.said):
             for it in (w["rec"], self.row):
-                for k in ("awg", "mm2"):
-                    it.pop(k, None)
-                    it.update({k: self.said[k]} if self.said.get(k) not in (None, "") else {})
+                for k in ("awg", "mm2"):                # in its place, so that nothing looks changed that is not
+                    if self.said.get(k) not in (None, ""):
+                        it[k] = self.said[k]
+                    else:
+                        it.pop(k, None)
         self.bring("od_mm", "type")
 
     def _crimped(self, look: dict) -> list:
@@ -435,7 +437,8 @@ class Cable:
     def places_said(self) -> None:
         """What the list says of the pins, and what was settled of them, once nothing is open of the wires."""
         for k in ("pins", "settled"):
-            self.row.pop(k, None)
+            if not self.said.get(k):
+                self.row.pop(k, None)
         self.bring("pins", "settled")
 
     def _places(self) -> None:

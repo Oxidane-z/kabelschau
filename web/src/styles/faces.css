@@ -1,0 +1,25 @@
+/* the two faces of a connector (Face.tsx), in its panel and in a dialog of their own */
+.face { margin: 0 0 10px; }
+.face figcaption { margin-bottom: 4px; font-size: 12.5px; }
+.face svg { display: block; width: 100%; height: auto; }
+.face-body { fill: var(--soft); stroke: var(--ink); stroke-width: 1.6; stroke-linejoin: round; }
+.face-latch, .face-key { fill: var(--muted); stroke: var(--ink); stroke-width: 1.6; }
+.face-edge { fill: var(--card); stroke: var(--ink); stroke-width: 6.6; }
+.face-ring { fill: none; stroke-width: 4.6; }
+.face-pin.free .face-edge { fill: none; stroke: var(--muted); stroke-width: 1.2; }
+.face-pin text { fill: var(--ink); font: 600 13px var(--mono); }
+.face-pin text.long { font-size: 9.5px; }
+.face-pin.free text { fill: var(--muted); }
+.face-held { margin: 0 0 8px; font-size: 12.5px; }
+
+.modal.connector-faces { width: min(1080px, 96vw); height: auto; max-height: 92vh; }
+.cf-body { min-height: 0; padding: 14px 18px 18px; overflow: auto; }
+.cf-held { margin: 0 0 12px; font-size: 13px; }
+.cf-faces { display: flex; flex-wrap: wrap; gap: 12px 28px; }
+.cf-faces .face { flex-grow: 1; min-width: 0; max-width: 100%; }
+.cf-pins { columns: 230px; column-gap: 24px; margin: 6px 0 0; padding: 0; list-style: none; font-size: 13px; }
+.cf-pins li { display: grid; grid-template-columns: 26px 12px 46px minmax(60px, 1fr) auto; align-items: center; gap: 7px; min-height: 32px; border-bottom: 1px solid var(--line); break-inside: avoid; }
+.cf-pins b { font: 600 12.5px var(--mono); text-align: right; }
+.cf-pins i { width: 11px; height: 11px; border: 1px solid var(--ink); border-radius: 3px; }
+.cf-free { margin: 10px 0 0; font-size: 13px; }
+.cf-pins span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

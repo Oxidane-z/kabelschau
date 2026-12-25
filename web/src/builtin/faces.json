@@ -1,0 +1,9 @@
+[
+  {"ids": ["dsub-crimp-m-09", "dsub-crimp-m-15", "dsub-crimp-m-25", "dsub-crimp-m-37"], "shown": "mating", "shape": "d", "from": "NorComp drawing 170-YYY-17YLYY0, rev 21", "unsure": "The drawing shows pin 1 only. The order is that of the standard for D-Sub."},
+  {"ids": ["dsub-crimp-f-09", "dsub-crimp-f-15", "dsub-crimp-f-25", "dsub-crimp-f-37"], "shown": "mating", "shape": "d", "from": "NorComp drawing 170-YYY-27YLYY0, rev 20", "unsure": "The drawing shows pin 1 only. The order is that of the standard for D-Sub."},
+  {"ids": ["dsub-cup-m-09", "dsub-cup-m-15", "dsub-cup-m-37"], "shown": "mating", "shape": "d", "from": "NorComp drawing 171-YYY-10YLYY1, rev 16", "unsure": "The drawing numbers the 25 way. This one is counted by the standard for D-Sub."},
+  {"ids": ["dsub-cup-m-25"], "shown": "mating", "shape": "d", "from": "NorComp drawing 171-YYY-10YLYY1, rev 16"},
+  {"ids": ["dsub-cup-f-09", "dsub-cup-f-15", "dsub-cup-f-37"], "shown": "mating", "shape": "d", "from": "NorComp drawing 171-YYY-20YLYY1, rev 16", "unsure": "The drawing numbers the 25 way. This one is counted by the standard for D-Sub."},
+  {"ids": ["dsub-cup-f-25"], "shown": "mating", "shape": "d", "from": "NorComp drawing 171-YYY-20YLYY1, rev 16"},
+  {"ids": ["cs-a531963f", "cs-e5e128c5", "cs-e1aaeff0"], "shown": "mating", "shape": "box", "marks": [{"what": "key", "at": "bottom"}, {"what": "latch", "at": "left"}, {"what": "latch", "at": "right"}], "from": "Harwin drawing G125-204XX96L0, issue 1", "unsure": "The drawing shows contact 1 only. The order is that of Harwin's cable drawing DRG-03157."}
+]

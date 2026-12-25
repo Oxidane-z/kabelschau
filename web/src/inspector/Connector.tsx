@@ -9,6 +9,7 @@ import { isoFor, partOf } from '../shelf'
 import { BoardMate, boardDoubts } from './BoardMate'
 import { Head, Splices } from './Buttons'
 import { FinishedCables } from './Buying'
+import { FacesOf } from './Faces'
 import { MadeFor } from './Coax'
 import { type Shown, num } from './common'
 import { Group } from './Group'
@@ -56,6 +57,7 @@ export function ConnectorPanel({ doc, sel, report, run, setSel }: Shown) {
       </div>
       <PinGrid doc={doc} id={k.id} run={run} setSel={setSel} />
       <div className="groups">
+        <FacesOf doc={doc} id={k.id} run={run} />
         <Model id={k.id} model={model} run={run} />
         <BoardMate doc={doc} id={k.id} />
         <MapTo doc={doc} from={k.id} run={run} />

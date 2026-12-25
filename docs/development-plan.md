@@ -13,10 +13,10 @@ planned for it comes in 0.3.0, in 0.3.x, or later. The order of the work:
 
 1. [A simpler interface](#a-simpler-interface): done, pull requests 33 and 34.
 2. [A table of wires that can be edited, and wire types](#wires-in-a-table-and-from-a-stock): done.
-3. [More connectors](#more-connectors): D-Sub and a connector from its name are done. JST XH and Micro-Fit 3.0 are being made.
+3. [More connectors](#more-connectors): D-Sub, a connector from its name, JST XH and Micro-Fit 3.0 are done.
 4. [Harnesses from a list](harnesses-from-a-list.md), parts 1 and 2: done, pull requests 29 and 31. Part 3, making them again: done, see 5.
 5. Since 2026-12-25, when the owner had tried the simpler interface and said to go on: [the view of a connector's face and harnesses made again](#03x-what-is-made-can-be-trusted),
-   items 7 and 6 there, beside the connectors of 3. What is merged before the tag comes with 0.3.0, the rest with 0.3.x. None of it holds the tag back.
+   items 7 and 6 there, after the connectors of 3. What is merged before the tag comes with 0.3.0, the rest with 0.3.x. None of it holds the tag back.
 6. [Before tagging](#before-tagging). Paper and Excel are checked after the interface has settled, not before.
 
 ### A simpler interface
@@ -68,22 +68,22 @@ panels are shown to the user before the rest is done.
 
 ### More connectors
 
-Of the 267 models, 164 are RF coaxial, 16 are D-Sub, and none is Micro-D, Micro-Fit, JST XH or circular. The way each is made and checked is in
+Of the 282 models, 164 are RF coaxial, 16 are D-Sub, 9 are JST XH and 6 Micro-Fit 3.0, and none is Micro-D or circular. The way each is made and checked is in
 [tools/connectors/README.md](../tools/connectors/README.md) and stays: the part a harness maker buys, the pin order read from the maker's drawing with the evidence
 recorded, terminals with their gauges and insulation, and nothing guessed.
 
 | Step | What | Note |
 |---|---|---|
 | 1 | **D-Sub**, standard density: 9, 15, 25 and 37 ways, plug and socket, for crimp contacts and with solder cups | Done, for 0.3.0: NorComp 170 and 171. Pin and socket never mixed up: the two faces are mirror images. Crimp: housing and contacts apart, with gauge and insulation. Solder cups: no terminal, and no complaint about one |
-| 2 | **A connector from a few figures**, for whatever is not in the catalogue | Done, for 0.3.0. One field, its name: pins, rows and pitch are read from it (`Micro-Fit 2x4 3.0 mm`). With several rows a person picks how they are counted, since no name says it. Gender, part number and terminals are not asked for. Draws a plain face and goes to My library, with a note that it was not checked against a drawing |
-| 3 | **JST XH** 2.5 mm, 2 to 10 ways, and **Micro-Fit 3.0**, two rows, 2 to 12 ways | Being made, for 0.3.0 if merged before the tag. Drawn from the maker's dimensions, so that no model has to be downloaded |
+| 2 | **A connector from a few figures**, for whatever is not in the catalogue | Done, for 0.3.0. One field, its name: pins, rows and pitch are read from it (`Mini-Fit 2x4 4.2 mm`). With several rows a person picks how they are counted, since no name says it. Gender, part number and terminals are not asked for. Draws a plain face and goes to My library, with a note that it was not checked against a drawing |
+| 3 | **JST XH** 2.5 mm, 2 to 10 ways, and **Micro-Fit 3.0**, two rows, 2 to 12 ways | Done, for 0.3.0: XHP-2 to XHP-10 and 43025-0200 to 43025-1200. Drawn from the makers' dimensions, so that no model had to be downloaded. Where pin 1 is on the mating face and on the wire side is said for each. Not found: the strip length of JST's SXH-002T, and which of Micro-Fit's silos have a corner cut off on 4, 10 and 12 circuits |
 | 4 | **Micro-D**, 9 to 37 ways | 0.3.x. Mostly bought with its wires on: as a finished end, or a housing with crimped contacts, as the maker sells it |
 | 5 | **Circular**, and anything else | Only the shells and inserts that the first real list of cables names |
 
 What the tools need for it:
 
 - **Rows of different length, staggered.** Done for D-Sub: rows of 8 and 7, numbered along the rows, and the other way round on the mating half.
-- **Drawn from the standard's dimensions** where there are any (`draw: dsub` is there, as `draw: dupont` is), so that no maker's model is needed and no licence is in question.
+- **Drawn from the standard's dimensions** where there are any (`draw: dsub`, `jst-xh` and `micro-fit` are there, as `draw: dupont` is), so that no maker's model is needed and no licence is in question.
   For the others the maker's model is looked for first; a download is the user's to allow, and so is what a maker's terms leave open.
 - **What belongs to a connector and is ordered with it:** backshell, screw locks, strain relief. A model lists them as optional parts, a person picks,
   and the bill of materials counts them. An optional field; without one, nothing is said to be missing.
@@ -207,10 +207,11 @@ for another. Whatever can make a harness wrong, a pin or a terminal, goes before
 7. **The view of a connector's face**, for the side the wires enter and the side that mates, with pin 1, latch and keying. D-Sub first, as its two faces are
    the easiest to mix up, then a double-row housing with a latch, checked against the maker's drawing and a real part. Without the data there
    is a table of pins, never a guessed mirror image. That goes for a connector made from its name too. What is known of a face is kept with the catalogue, not in the design.
+   *Done* for D-Sub and for the latched Gecko housings (26, 34 and 50 ways); compared with drawings, not yet with a real part.
 8. **More connectors**, steps 3 to 5 [above](#more-connectors).
 
-Items 1, 3 and 5 are merged already (pull requests 26 to 28) and come with 0.3.0. Items 6, 7 and step 3 of 8 are being made since 2026-12-25, a pull request each,
-and come with 0.3.0 if they are merged before the tag. The first version of 7 is shown to the owner before it goes on to further families.
+Items 1, 3 and 5 are merged already (pull requests 26 to 28) and come with 0.3.0, and so do item 6, the first version of 7 and step 3 of 8 (2026-12-25).
+The first version of 7 is shown to the owner before it goes on to further families.
 
 Prepared now, for later: **every row of the test table gets an id that does not depend on its place**, so that results can
 be kept against it one day.

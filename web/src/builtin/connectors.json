@@ -5651,6 +5651,1104 @@
   }
  },
  {
+  "id": "jst-xh-02",
+  "model": "JST XH 2.5 mm, 2 circuits",
+  "pincount": 2,
+  "maker": "JST",
+  "part": "XHP-2",
+  "family": "JST XH 2.5",
+  "category": "Wire-to-board",
+  "pitch_mm": 2.5,
+  "terminals": [
+   {
+    "part": "SXH-001T-P0.6",
+    "awg": [
+     22,
+     28
+    ],
+    "od_mm": [
+     0.9,
+     1.9
+    ],
+    "strip_mm": 2.4
+   },
+   {
+    "part": "SXH-002T-P0.6",
+    "awg": [
+     26,
+     30
+    ],
+    "od_mm": [
+     0.9,
+     1.3
+    ]
+   }
+  ],
+  "mates": "S2B-XH-A (side) / B2B-XH-A (top)",
+  "note": "Seen on the side with the two lock ribs, wires down: pin 1 is at the left. Ribs up, it is at the right of the mating face and at the left of the wire side. AWG 28-22 (SXH-001T) or 30-26 (SXH-002T).",
+  "image": "jst-xh-02.png",
+  "thumb": "jst-xh-02-iso.png",
+  "image_size": [
+   606,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.3453,
+    0.5
+   ],
+   "2": [
+    0.655,
+    0.5
+   ]
+  }
+ },
+ {
+  "id": "jst-xh-03",
+  "model": "JST XH 2.5 mm, 3 circuits",
+  "pincount": 3,
+  "maker": "JST",
+  "part": "XHP-3",
+  "family": "JST XH 2.5",
+  "category": "Wire-to-board",
+  "pitch_mm": 2.5,
+  "terminals": [
+   {
+    "part": "SXH-001T-P0.6",
+    "awg": [
+     22,
+     28
+    ],
+    "od_mm": [
+     0.9,
+     1.9
+    ],
+    "strip_mm": 2.4
+   },
+   {
+    "part": "SXH-002T-P0.6",
+    "awg": [
+     26,
+     30
+    ],
+    "od_mm": [
+     0.9,
+     1.3
+    ]
+   }
+  ],
+  "mates": "S3B-XH-A (side) / B3B-XH-A (top) / S3B-XH-SM4-TB (side, surface mounted)",
+  "note": "Seen on the side with the two lock ribs, wires down: pin 1 is at the left. Ribs up, it is at the right of the mating face and at the left of the wire side. AWG 28-22 (SXH-001T) or 30-26 (SXH-002T).",
+  "image": "jst-xh-03.png",
+  "thumb": "jst-xh-03-iso.png",
+  "image_size": [
+   640,
+   518
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.2681,
+    0.5003
+   ],
+   "2": [
+    0.5,
+    0.5003
+   ],
+   "3": [
+    0.7319,
+    0.5003
+   ]
+  }
+ },
+ {
+  "id": "jst-xh-04",
+  "model": "JST XH 2.5 mm, 4 circuits",
+  "pincount": 4,
+  "maker": "JST",
+  "part": "XHP-4",
+  "family": "JST XH 2.5",
+  "category": "Wire-to-board",
+  "pitch_mm": 2.5,
+  "terminals": [
+   {
+    "part": "SXH-001T-P0.6",
+    "awg": [
+     22,
+     28
+    ],
+    "od_mm": [
+     0.9,
+     1.9
+    ],
+    "strip_mm": 2.4
+   },
+   {
+    "part": "SXH-002T-P0.6",
+    "awg": [
+     26,
+     30
+    ],
+    "od_mm": [
+     0.9,
+     1.3
+    ]
+   }
+  ],
+  "mates": "S4B-XH-A (side) / B4B-XH-A (top) / S4B-XH-SM4-TB (side, surface mounted)",
+  "note": "Seen on the side with the two lock ribs, wires down: pin 1 is at the left. Ribs up, it is at the right of the mating face and at the left of the wire side. AWG 28-22 (SXH-001T) or 30-26 (SXH-002T).",
+  "image": "jst-xh-04.png",
+  "thumb": "jst-xh-04-iso.png",
+  "image_size": [
+   640,
+   425
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.2228,
+    0.4997
+   ],
+   "2": [
+    0.4076,
+    0.4997
+   ],
+   "3": [
+    0.5924,
+    0.4997
+   ],
+   "4": [
+    0.7772,
+    0.4997
+   ]
+  }
+ },
+ {
+  "id": "jst-xh-05",
+  "model": "JST XH 2.5 mm, 5 circuits",
+  "pincount": 5,
+  "maker": "JST",
+  "part": "XHP-5",
+  "family": "JST XH 2.5",
+  "category": "Wire-to-board",
+  "pitch_mm": 2.5,
+  "terminals": [
+   {
+    "part": "SXH-001T-P0.6",
+    "awg": [
+     22,
+     28
+    ],
+    "od_mm": [
+     0.9,
+     1.9
+    ],
+    "strip_mm": 2.4
+   },
+   {
+    "part": "SXH-002T-P0.6",
+    "awg": [
+     26,
+     30
+    ],
+    "od_mm": [
+     0.9,
+     1.3
+    ]
+   }
+  ],
+  "mates": "S5B-XH-A (side) / B5B-XH-A (top)",
+  "note": "Seen on the side with the two lock ribs, wires down: pin 1 is at the left. Ribs up, it is at the right of the mating face and at the left of the wire side. AWG 28-22 (SXH-001T) or 30-26 (SXH-002T).",
+  "image": "jst-xh-05.png",
+  "thumb": "jst-xh-05-iso.png",
+  "image_size": [
+   640,
+   363
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.1929,
+    0.4998
+   ],
+   "2": [
+    0.3464,
+    0.4998
+   ],
+   "3": [
+    0.5,
+    0.4998
+   ],
+   "4": [
+    0.6536,
+    0.4998
+   ],
+   "5": [
+    0.8071,
+    0.4998
+   ]
+  }
+ },
+ {
+  "id": "jst-xh-06",
+  "model": "JST XH 2.5 mm, 6 circuits",
+  "pincount": 6,
+  "maker": "JST",
+  "part": "XHP-6",
+  "family": "JST XH 2.5",
+  "category": "Wire-to-board",
+  "pitch_mm": 2.5,
+  "terminals": [
+   {
+    "part": "SXH-001T-P0.6",
+    "awg": [
+     22,
+     28
+    ],
+    "od_mm": [
+     0.9,
+     1.9
+    ],
+    "strip_mm": 2.4
+   },
+   {
+    "part": "SXH-002T-P0.6",
+    "awg": [
+     26,
+     30
+    ],
+    "od_mm": [
+     0.9,
+     1.3
+    ]
+   }
+  ],
+  "mates": "S6B-XH-A (side) / B6B-XH-A (top) / S6B-XH-SM4-TB (side, surface mounted)",
+  "note": "Seen on the side with the two lock ribs, wires down: pin 1 is at the left. Ribs up, it is at the right of the mating face and at the left of the wire side. AWG 28-22 (SXH-001T) or 30-26 (SXH-002T).",
+  "image": "jst-xh-06.png",
+  "thumb": "jst-xh-06-iso.png",
+  "image_size": [
+   640,
+   319
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.1716,
+    0.4997
+   ],
+   "2": [
+    0.3029,
+    0.4997
+   ],
+   "3": [
+    0.4343,
+    0.4997
+   ],
+   "4": [
+    0.5657,
+    0.4997
+   ],
+   "5": [
+    0.6971,
+    0.4997
+   ],
+   "6": [
+    0.8284,
+    0.4997
+   ]
+  }
+ },
+ {
+  "id": "jst-xh-07",
+  "model": "JST XH 2.5 mm, 7 circuits",
+  "pincount": 7,
+  "maker": "JST",
+  "part": "XHP-7",
+  "family": "JST XH 2.5",
+  "category": "Wire-to-board",
+  "pitch_mm": 2.5,
+  "terminals": [
+   {
+    "part": "SXH-001T-P0.6",
+    "awg": [
+     22,
+     28
+    ],
+    "od_mm": [
+     0.9,
+     1.9
+    ],
+    "strip_mm": 2.4
+   },
+   {
+    "part": "SXH-002T-P0.6",
+    "awg": [
+     26,
+     30
+    ],
+    "od_mm": [
+     0.9,
+     1.3
+    ]
+   }
+  ],
+  "mates": "S7B-XH-A (side) / B7B-XH-A (top)",
+  "note": "Seen on the side with the two lock ribs, wires down: pin 1 is at the left. Ribs up, it is at the right of the mating face and at the left of the wire side. AWG 28-22 (SXH-001T) or 30-26 (SXH-002T).",
+  "image": "jst-xh-07.png",
+  "thumb": "jst-xh-07-iso.png",
+  "image_size": [
+   640,
+   286
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.1556,
+    0.4998
+   ],
+   "2": [
+    0.2704,
+    0.4998
+   ],
+   "3": [
+    0.3852,
+    0.4998
+   ],
+   "4": [
+    0.5,
+    0.4998
+   ],
+   "5": [
+    0.6148,
+    0.4998
+   ],
+   "6": [
+    0.7296,
+    0.4998
+   ],
+   "7": [
+    0.8444,
+    0.4998
+   ]
+  }
+ },
+ {
+  "id": "jst-xh-08",
+  "model": "JST XH 2.5 mm, 8 circuits",
+  "pincount": 8,
+  "maker": "JST",
+  "part": "XHP-8",
+  "family": "JST XH 2.5",
+  "category": "Wire-to-board",
+  "pitch_mm": 2.5,
+  "terminals": [
+   {
+    "part": "SXH-001T-P0.6",
+    "awg": [
+     22,
+     28
+    ],
+    "od_mm": [
+     0.9,
+     1.9
+    ],
+    "strip_mm": 2.4
+   },
+   {
+    "part": "SXH-002T-P0.6",
+    "awg": [
+     26,
+     30
+    ],
+    "od_mm": [
+     0.9,
+     1.3
+    ]
+   }
+  ],
+  "mates": "S8B-XH-A (side) / B8B-XH-A (top)",
+  "note": "Seen on the side with the two lock ribs, wires down: pin 1 is at the left. Ribs up, it is at the right of the mating face and at the left of the wire side. AWG 28-22 (SXH-001T) or 30-26 (SXH-002T).",
+  "image": "jst-xh-08.png",
+  "thumb": "jst-xh-08-iso.png",
+  "image_size": [
+   640,
+   260
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.1433,
+    0.5007
+   ],
+   "2": [
+    0.2452,
+    0.5007
+   ],
+   "3": [
+    0.3471,
+    0.5007
+   ],
+   "4": [
+    0.449,
+    0.5007
+   ],
+   "5": [
+    0.551,
+    0.5007
+   ],
+   "6": [
+    0.6529,
+    0.5007
+   ],
+   "7": [
+    0.7548,
+    0.5007
+   ],
+   "8": [
+    0.8567,
+    0.5007
+   ]
+  }
+ },
+ {
+  "id": "jst-xh-09",
+  "model": "JST XH 2.5 mm, 9 circuits",
+  "pincount": 9,
+  "maker": "JST",
+  "part": "XHP-9",
+  "family": "JST XH 2.5",
+  "category": "Wire-to-board",
+  "pitch_mm": 2.5,
+  "terminals": [
+   {
+    "part": "SXH-001T-P0.6",
+    "awg": [
+     22,
+     28
+    ],
+    "od_mm": [
+     0.9,
+     1.9
+    ],
+    "strip_mm": 2.4
+   },
+   {
+    "part": "SXH-002T-P0.6",
+    "awg": [
+     26,
+     30
+    ],
+    "od_mm": [
+     0.9,
+     1.3
+    ]
+   }
+  ],
+  "mates": "S9B-XH-A (side) / B9B-XH-A (top)",
+  "note": "Seen on the side with the two lock ribs, wires down: pin 1 is at the left. Ribs up, it is at the right of the mating face and at the left of the wire side. AWG 28-22 (SXH-001T) or 30-26 (SXH-002T).",
+  "image": "jst-xh-09.png",
+  "thumb": "jst-xh-09-iso.png",
+  "image_size": [
+   640,
+   240
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.1334,
+    0.5
+   ],
+   "2": [
+    0.2251,
+    0.5
+   ],
+   "3": [
+    0.3167,
+    0.5
+   ],
+   "4": [
+    0.4084,
+    0.5
+   ],
+   "5": [
+    0.5,
+    0.5
+   ],
+   "6": [
+    0.5916,
+    0.5
+   ],
+   "7": [
+    0.6833,
+    0.5
+   ],
+   "8": [
+    0.7749,
+    0.5
+   ],
+   "9": [
+    0.8666,
+    0.5
+   ]
+  }
+ },
+ {
+  "id": "jst-xh-10",
+  "model": "JST XH 2.5 mm, 10 circuits",
+  "pincount": 10,
+  "maker": "JST",
+  "part": "XHP-10",
+  "family": "JST XH 2.5",
+  "category": "Wire-to-board",
+  "pitch_mm": 2.5,
+  "terminals": [
+   {
+    "part": "SXH-001T-P0.6",
+    "awg": [
+     22,
+     28
+    ],
+    "od_mm": [
+     0.9,
+     1.9
+    ],
+    "strip_mm": 2.4
+   },
+   {
+    "part": "SXH-002T-P0.6",
+    "awg": [
+     26,
+     30
+    ],
+    "od_mm": [
+     0.9,
+     1.3
+    ]
+   }
+  ],
+  "mates": "S10B-XH-A (side) / B10B-XH-A (top)",
+  "note": "Seen on the side with the two lock ribs, wires down: pin 1 is at the left. Ribs up, it is at the right of the mating face and at the left of the wire side. AWG 28-22 (SXH-001T) or 30-26 (SXH-002T).",
+  "image": "jst-xh-10.png",
+  "thumb": "jst-xh-10-iso.png",
+  "image_size": [
+   640,
+   223
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.1254,
+    0.5008
+   ],
+   "2": [
+    0.2086,
+    0.5008
+   ],
+   "3": [
+    0.2919,
+    0.5008
+   ],
+   "4": [
+    0.3751,
+    0.5008
+   ],
+   "5": [
+    0.4584,
+    0.5008
+   ],
+   "6": [
+    0.5416,
+    0.5008
+   ],
+   "7": [
+    0.6249,
+    0.5008
+   ],
+   "8": [
+    0.7081,
+    0.5008
+   ],
+   "9": [
+    0.7914,
+    0.5008
+   ],
+   "10": [
+    0.8746,
+    0.5008
+   ]
+  }
+ },
+ {
+  "id": "micro-fit-02",
+  "model": "Micro-Fit 3.0, two rows, 2 circuits",
+  "pincount": 2,
+  "gender": "female",
+  "maker": "Molex",
+  "part": "43025-0200",
+  "family": "Micro-Fit 3.0",
+  "category": "Wire-to-board",
+  "rows": 2,
+  "pitch_mm": 3,
+  "row_pitch_mm": 3,
+  "terminals": [
+   {
+    "part": "43030-0001",
+    "awg": [
+     20,
+     24
+    ],
+    "od_mm": [
+     1.42,
+     1.85
+    ],
+    "strip_mm": 2.73
+   },
+   {
+    "part": "43030-0004",
+    "awg": [
+     26,
+     30
+    ],
+    "od_mm": [
+     1.09,
+     1.27
+    ],
+    "strip_mm": 2.73
+   }
+  ],
+  "mates": "43045-02 (headers, any ending) / 43020-02 (plug housings)",
+  "note": "Seen on its mating face, latch up: pin 1 is the lower one, away from the latch, and pin 2 is at the latch. It is the same on the wire side, latch up.",
+  "image": "micro-fit-02.png",
+  "thumb": "micro-fit-02-iso.png",
+  "image_size": [
+   341,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.5005,
+    0.7333
+   ],
+   "2": [
+    0.5005,
+    0.482
+   ]
+  }
+ },
+ {
+  "id": "micro-fit-04",
+  "model": "Micro-Fit 3.0, two rows, 4 circuits",
+  "pincount": 4,
+  "gender": "female",
+  "maker": "Molex",
+  "part": "43025-0400",
+  "family": "Micro-Fit 3.0",
+  "category": "Wire-to-board",
+  "rows": 2,
+  "pitch_mm": 3,
+  "row_pitch_mm": 3,
+  "terminals": [
+   {
+    "part": "43030-0001",
+    "awg": [
+     20,
+     24
+    ],
+    "od_mm": [
+     1.42,
+     1.85
+    ],
+    "strip_mm": 2.73
+   },
+   {
+    "part": "43030-0004",
+    "awg": [
+     26,
+     30
+    ],
+    "od_mm": [
+     1.09,
+     1.27
+    ],
+    "strip_mm": 2.73
+   }
+  ],
+  "mates": "43045-04 (headers, any ending) / 43020-04 (plug housings)",
+  "note": "Seen on its mating face, latch up: pin 1 is at the bottom left, the row away from the latch is counted to the right, then the row at the latch, from the left too. On the wire side, latch up, pin 1 is at the bottom right and both rows are counted to the left.",
+  "image": "micro-fit-04.png",
+  "thumb": "micro-fit-04-iso.png",
+  "image_size": [
+   502,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.34,
+    0.7333
+   ],
+   "2": [
+    0.6604,
+    0.7333
+   ],
+   "3": [
+    0.34,
+    0.482
+   ],
+   "4": [
+    0.6604,
+    0.482
+   ]
+  }
+ },
+ {
+  "id": "micro-fit-06",
+  "model": "Micro-Fit 3.0, two rows, 6 circuits",
+  "pincount": 6,
+  "gender": "female",
+  "maker": "Molex",
+  "part": "43025-0600",
+  "family": "Micro-Fit 3.0",
+  "category": "Wire-to-board",
+  "rows": 2,
+  "pitch_mm": 3,
+  "row_pitch_mm": 3,
+  "terminals": [
+   {
+    "part": "43030-0001",
+    "awg": [
+     20,
+     24
+    ],
+    "od_mm": [
+     1.42,
+     1.85
+    ],
+    "strip_mm": 2.73
+   },
+   {
+    "part": "43030-0004",
+    "awg": [
+     26,
+     30
+    ],
+    "od_mm": [
+     1.09,
+     1.27
+    ],
+    "strip_mm": 2.73
+   }
+  ],
+  "mates": "43045-06 (headers, any ending) / 43020-06 (plug housings)",
+  "note": "Seen on its mating face, latch up: pin 1 is at the bottom left, the row away from the latch is counted to the right, then the row at the latch, from the left too. On the wire side, latch up, pin 1 is at the bottom right and both rows are counted to the left.",
+  "image": "micro-fit-06.png",
+  "thumb": "micro-fit-06-iso.png",
+  "image_size": [
+   587,
+   640
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.2259,
+    0.7333
+   ],
+   "2": [
+    0.4999,
+    0.7333
+   ],
+   "3": [
+    0.774,
+    0.7333
+   ],
+   "4": [
+    0.2259,
+    0.482
+   ],
+   "5": [
+    0.4999,
+    0.482
+   ],
+   "6": [
+    0.774,
+    0.482
+   ]
+  }
+ },
+ {
+  "id": "micro-fit-08",
+  "model": "Micro-Fit 3.0, two rows, 8 circuits",
+  "pincount": 8,
+  "gender": "female",
+  "maker": "Molex",
+  "part": "43025-0800",
+  "family": "Micro-Fit 3.0",
+  "category": "Wire-to-board",
+  "rows": 2,
+  "pitch_mm": 3,
+  "row_pitch_mm": 3,
+  "terminals": [
+   {
+    "part": "43030-0001",
+    "awg": [
+     20,
+     24
+    ],
+    "od_mm": [
+     1.42,
+     1.85
+    ],
+    "strip_mm": 2.73
+   },
+   {
+    "part": "43030-0004",
+    "awg": [
+     26,
+     30
+    ],
+    "od_mm": [
+     1.09,
+     1.27
+    ],
+    "strip_mm": 2.73
+   }
+  ],
+  "mates": "43045-08 (headers, any ending) / 43020-08 (plug housings)",
+  "note": "Seen on its mating face, latch up: pin 1 is at the bottom left, the row away from the latch is counted to the right, then the row at the latch, from the left too. On the wire side, latch up, pin 1 is at the bottom right and both rows are counted to the left.",
+  "image": "micro-fit-08.png",
+  "thumb": "micro-fit-08-iso.png",
+  "image_size": [
+   640,
+   549
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.1819,
+    0.7296
+   ],
+   "2": [
+    0.394,
+    0.7296
+   ],
+   "3": [
+    0.606,
+    0.7296
+   ],
+   "4": [
+    0.8181,
+    0.7296
+   ],
+   "5": [
+    0.1819,
+    0.4823
+   ],
+   "6": [
+    0.394,
+    0.4823
+   ],
+   "7": [
+    0.606,
+    0.4823
+   ],
+   "8": [
+    0.8181,
+    0.4823
+   ]
+  }
+ },
+ {
+  "id": "micro-fit-10",
+  "model": "Micro-Fit 3.0, two rows, 10 circuits",
+  "pincount": 10,
+  "gender": "female",
+  "maker": "Molex",
+  "part": "43025-1000",
+  "family": "Micro-Fit 3.0",
+  "category": "Wire-to-board",
+  "rows": 2,
+  "pitch_mm": 3,
+  "row_pitch_mm": 3,
+  "terminals": [
+   {
+    "part": "43030-0001",
+    "awg": [
+     20,
+     24
+    ],
+    "od_mm": [
+     1.42,
+     1.85
+    ],
+    "strip_mm": 2.73
+   },
+   {
+    "part": "43030-0004",
+    "awg": [
+     26,
+     30
+    ],
+    "od_mm": [
+     1.09,
+     1.27
+    ],
+    "strip_mm": 2.73
+   }
+  ],
+  "mates": "43045-10 (headers, any ending) / 43020-10 (plug housings)",
+  "note": "Seen on its mating face, latch up: pin 1 is at the bottom left, the row away from the latch is counted to the right, then the row at the latch, from the left too. On the wire side, latch up, pin 1 is at the bottom right and both rows are counted to the left.",
+  "image": "micro-fit-10.png",
+  "thumb": "micro-fit-10-iso.png",
+  "image_size": [
+   640,
+   456
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.1561,
+    0.7243
+   ],
+   "2": [
+    0.328,
+    0.7243
+   ],
+   "3": [
+    0.5,
+    0.7243
+   ],
+   "4": [
+    0.672,
+    0.7243
+   ],
+   "5": [
+    0.8439,
+    0.7243
+   ],
+   "6": [
+    0.1561,
+    0.4829
+   ],
+   "7": [
+    0.328,
+    0.4829
+   ],
+   "8": [
+    0.5,
+    0.4829
+   ],
+   "9": [
+    0.672,
+    0.4829
+   ],
+   "10": [
+    0.8439,
+    0.4829
+   ]
+  }
+ },
+ {
+  "id": "micro-fit-12",
+  "model": "Micro-Fit 3.0, two rows, 12 circuits",
+  "pincount": 12,
+  "gender": "female",
+  "maker": "Molex",
+  "part": "43025-1200",
+  "family": "Micro-Fit 3.0",
+  "category": "Wire-to-board",
+  "rows": 2,
+  "pitch_mm": 3,
+  "row_pitch_mm": 3,
+  "terminals": [
+   {
+    "part": "43030-0001",
+    "awg": [
+     20,
+     24
+    ],
+    "od_mm": [
+     1.42,
+     1.85
+    ],
+    "strip_mm": 2.73
+   },
+   {
+    "part": "43030-0004",
+    "awg": [
+     26,
+     30
+    ],
+    "od_mm": [
+     1.09,
+     1.27
+    ],
+    "strip_mm": 2.73
+   }
+  ],
+  "mates": "43045-12 (headers, any ending) / 43020-12 (plug housings)",
+  "note": "Seen on its mating face, latch up: pin 1 is at the bottom left, the row away from the latch is counted to the right, then the row at the latch, from the left too. On the wire side, latch up, pin 1 is at the bottom right and both rows are counted to the left.",
+  "image": "micro-fit-12.png",
+  "thumb": "micro-fit-12-iso.png",
+  "image_size": [
+   640,
+   393
+  ],
+  "exit": "down",
+  "pin_at": {
+   "1": [
+    0.1385,
+    0.7185
+   ],
+   "2": [
+    0.2831,
+    0.7185
+   ],
+   "3": [
+    0.4277,
+    0.7185
+   ],
+   "4": [
+    0.5723,
+    0.7185
+   ],
+   "5": [
+    0.7169,
+    0.7185
+   ],
+   "6": [
+    0.8615,
+    0.7185
+   ],
+   "7": [
+    0.1385,
+    0.483
+   ],
+   "8": [
+    0.2831,
+    0.483
+   ],
+   "9": [
+    0.4277,
+    0.483
+   ],
+   "10": [
+    0.5723,
+    0.483
+   ],
+   "11": [
+    0.7169,
+    0.483
+   ],
+   "12": [
+    0.8615,
+    0.483
+   ]
+  }
+ },
+ {
   "id": "dsub-crimp-m-09",
   "model": "D-Sub, 9 way, plug (pins), crimp",
   "pincount": 9,
@@ -5678,8 +6776,8 @@
   ],
   "mates": "182-009-213R (NorComp, right angle) / DSUB-9_Female / DSUB-9_Socket (KiCad footprints)",
   "note": "Seen on its mating face: pin 1 is at the top left and the numbers run to the right. The wire side is the mirror image. The contacts are bought apart. Without screws or hood.",
-  "thumb": "dsub-crimp-m-09-iso.png",
   "image": "dsub-crimp-m-09.png",
+  "thumb": "dsub-crimp-m-09-iso.png",
   "image_size": [
    640,
    295
@@ -5752,8 +6850,8 @@
   ],
   "mates": "182-015-213R (NorComp, right angle) / DSUB-15_Female / DSUB-15_Socket (KiCad footprints)",
   "note": "Seen on its mating face: pin 1 is at the top left and the numbers run to the right. The wire side is the mirror image. The contacts are bought apart. Without screws or hood.",
-  "thumb": "dsub-crimp-m-15-iso.png",
   "image": "dsub-crimp-m-15.png",
+  "thumb": "dsub-crimp-m-15-iso.png",
   "image_size": [
    640,
    245
@@ -5850,8 +6948,8 @@
   ],
   "mates": "182-025-213R (NorComp, right angle) / DSUB-25_Female / DSUB-25_Socket (KiCad footprints)",
   "note": "Seen on its mating face: pin 1 is at the top left and the numbers run to the right. The wire side is the mirror image. The contacts are bought apart. Without screws or hood.",
-  "thumb": "dsub-crimp-m-25-iso.png",
   "image": "dsub-crimp-m-25.png",
+  "thumb": "dsub-crimp-m-25-iso.png",
   "image_size": [
    640,
    196
@@ -5988,8 +7086,8 @@
   ],
   "mates": "182-037-213R (NorComp, right angle) / DSUB-37_Female / DSUB-37_Socket (KiCad footprints)",
   "note": "Seen on its mating face: pin 1 is at the top left and the numbers run to the right. The wire side is the mirror image. The contacts are bought apart. Without screws or hood.",
-  "thumb": "dsub-crimp-m-37-iso.png",
   "image": "dsub-crimp-m-37.png",
+  "thumb": "dsub-crimp-m-37-iso.png",
   "image_size": [
    640,
    164
@@ -6174,8 +7272,8 @@
   ],
   "mates": "182-009-113R (NorComp, right angle) / DSUB-9_Male / DSUB-9_Pins (KiCad footprints)",
   "note": "Seen on its mating face: pin 1 is at the top right and the numbers run to the left. The wire side is the mirror image. The contacts are bought apart. Without screws or hood.",
-  "thumb": "dsub-crimp-f-09-iso.png",
   "image": "dsub-crimp-f-09.png",
+  "thumb": "dsub-crimp-f-09-iso.png",
   "image_size": [
    640,
    295
@@ -6248,8 +7346,8 @@
   ],
   "mates": "182-015-113R (NorComp, right angle) / DSUB-15_Male / DSUB-15_Pins (KiCad footprints)",
   "note": "Seen on its mating face: pin 1 is at the top right and the numbers run to the left. The wire side is the mirror image. The contacts are bought apart. Without screws or hood.",
-  "thumb": "dsub-crimp-f-15-iso.png",
   "image": "dsub-crimp-f-15.png",
+  "thumb": "dsub-crimp-f-15-iso.png",
   "image_size": [
    640,
    245
@@ -6346,8 +7444,8 @@
   ],
   "mates": "182-025-113R (NorComp, right angle) / DSUB-25_Male / DSUB-25_Pins (KiCad footprints)",
   "note": "Seen on its mating face: pin 1 is at the top right and the numbers run to the left. The wire side is the mirror image. The contacts are bought apart. Without screws or hood.",
-  "thumb": "dsub-crimp-f-25-iso.png",
   "image": "dsub-crimp-f-25.png",
+  "thumb": "dsub-crimp-f-25-iso.png",
   "image_size": [
    640,
    196
@@ -6484,8 +7582,8 @@
   ],
   "mates": "182-037-113R (NorComp, right angle) / DSUB-37_Male / DSUB-37_Pins (KiCad footprints)",
   "note": "Seen on its mating face: pin 1 is at the top right and the numbers run to the left. The wire side is the mirror image. The contacts are bought apart. Without screws or hood.",
-  "thumb": "dsub-crimp-f-37-iso.png",
   "image": "dsub-crimp-f-37.png",
+  "thumb": "dsub-crimp-f-37-iso.png",
   "image_size": [
    640,
    164

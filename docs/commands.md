@@ -97,6 +97,7 @@ puts the file where it belongs. What is in a file is data. Nothing in it is run 
 | [`connector.replacement`](#connectorreplacement) | What another model would do | read |
 | [`connector.replacement-check`](#connectorreplacement-check) | What the checks make of another model | engine |
 | [`connector.replace`](#connectorreplace) | Replace with another model | edit |
+| [`connector.faces`](#connectorfaces) | Both faces of a connector | read |
 | [`design.rename`](#designrename) | Rename the design | edit |
 | [`design.set`](#designset) | Change the title block | edit |
 | [`design.allowance`](#designallowance) | Change the cut allowance | edit |
@@ -647,6 +648,14 @@ Puts another model in place of the one a connector has, as one step. The connect
   - `id` (text, needed): its id, which no other model of the design may have
 - `pins` (object; each value: text or null): where what is on each pin goes, by the pin of the old model: {"1": "1", "2": "3", "4": null}. The value is a pin of the new model, or null to leave the ends of its wires open. The shield of a coax that is on the shell of the old connector is named "shell". All pins with something on them have to be named; if pins is not given at all, they go by the rules, as value.map of connector.replacement has them
 - `accept_loss` (true or false): true to go ahead although something is lost or in doubt. Without it such a call is refused with would-lose, and says what
+
+### connector.faces
+
+Both faces of a connector: kind `read`.
+
+Says where the pins of a connector are seen from the side its wires go in (value.wire) and from the side that meets the other half (value.mating), one the mirror image of the other: where the first pin is, and the rows from above, each from the left. value.held is which way up it is held in both, value.from the drawing of its maker that was read, value.unsure what that drawing does not say. value.known is false where no drawing was read: do not work out one face from the other or from the picture then, go by the numbers on the housing.
+
+- `id` (text, needed): the connector, as J1
 
 ## Design
 
@@ -1737,12 +1746,12 @@ Selects connectors and nodes together, to be moved, lined up, copied or deleted,
 
 Open a dialog: kind `view`.
 
-Opens a dialog for the person, in place of the one that is open, or closes it. "search" is the search in the design; a program finds things with find. "connections" is Harnesses from a list; a program has connections.read. A person reviews and releases in "releases". "replace-connector" gives a connector another model; a program does that with connector.replace. "new-connector" makes a model from a few figures; a program has style.add.
+Opens a dialog for the person, in place of the one that is open, or closes it. "search" is the search in the design; a program finds things with find. "connections" is Harnesses from a list; a program has connections.read. A person reviews and releases in "releases". "replace-connector" gives a connector another model; a program does that with connector.replace. "new-connector" makes a model from a few figures; a program has style.add. "connector-faces" shows a connector from the side its wires go in and from the side that mates; a program has connector.faces.
 
-- `dialog` (`"help"`, `"search"`, `"library"`, `"releases"`, `"package"`, `"pin-table"`, `"connections"`, `"soldered-ends"`, `"route-fixes"`, `"replace-connector"`, `"new-connector"`, `"none"`, needed): which; none to close
-- `connector` (text): for replace-connector: which one, as J1. If not given, the one that is selected
+- `dialog` (`"help"`, `"search"`, `"library"`, `"releases"`, `"package"`, `"pin-table"`, `"connections"`, `"soldered-ends"`, `"route-fixes"`, `"replace-connector"`, `"new-connector"`, `"connector-faces"`, `"none"`, needed): which; none to close
+- `connector` (text): for replace-connector and connector-faces: which one, as J1. If not given, the one that is selected
 - `style` (text or null): for replace-connector: the model to start with, by its id in the design; null for a plain connector. If not given, the person chooses it
-- `name` (text): for new-connector: what it is called, as Micro-Fit 2x4 3.0 mm; pins, rows and pitch are read from it
+- `name` (text): for new-connector: what it is called, as Mini-Fit 2x4 4.2 mm; pins, rows and pitch are read from it
 
 ### view.find-part
 

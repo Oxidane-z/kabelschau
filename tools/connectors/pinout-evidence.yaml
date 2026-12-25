@@ -25,6 +25,8 @@
 #
 # verdict: matches = catalogue.yaml needs no change; change = see `change`; not-verified = no drawing seen.
 # `seen` says what was read off the drawing itself; anything inferred is called out under `confidence`.
+# mating_face, wire_side (where both were worked out): circuit 1 and the counting on each face, with the latch or the ribs up, so that
+# nobody has to mirror one to get the other.
 
 evidence:
 
@@ -425,3 +427,69 @@ evidence:
 - {<<: *dsub_cup_f, id: dsub-cup-f-09, part: 171-009-203L001, numbering: "to the left, 1 to 5 in the upper row, 6 to 9 below", confidence: "Good. The sheet covers all counts and draws only the 25 way. The standard numbers the 9 way so."}
 - {<<: *dsub_cup_f, id: dsub-cup-f-15, part: 171-015-203L001, numbering: "to the left, 1 to 8 in the upper row, 9 to 15 below", confidence: "Good. The sheet covers all counts and draws only the 25 way. The standard numbers the 15 way so."}
 - {<<: *dsub_cup_f, id: dsub-cup-f-37, part: 171-037-203L001, numbering: "to the left, 1 to 19 in the upper row, 20 to 37 below", confidence: "Good. The sheet covers all counts and draws only the 25 way. The standard numbers the 37 way so."}
+
+# JST XH. One drawing on JST's sheet stands for 2 to 16 and 20 circuits, and shows the 6 way: the side with the two ribs of the lock, wire end up,
+# below it the mating face (third angle), and to the right the end.
+- &jst_xh
+  id: jst-xh-06
+  part: XHP-6
+  verdict: matches
+  pin1: >-
+    At the left of the side with the two ribs, wires down, which is the picture. The sheet draws that side with the wire end up and
+    circuit 1 at the right; ours is turned by half a turn, not mirrored.
+  numbering: one row, 1..n to the right in the picture
+  mating_face: "ribs up: 1 at the right, counting to the left"
+  wire_side: "ribs up: 1 at the left, counting to the right"
+  change: null
+  source: https://www.jst-mfg.com/product/pdf/eng/eXH.pdf
+  seen: >-
+    "XH CONNECTOR", page 4, housing, "2 to 16, 20 circuits". "No. 1 circuit" points at the cavity at the right end of the mating face, whose upper
+    edge is the ribbed side. The header on page 5 agrees: seen from the side of its slots, posts down, "No. 1 circuit" is at the right. So do the board
+    layouts on page 2, seen from the side the header is put on, "Lock side" below.
+  confidence: "High for circuit 1. The others are not numbered on the sheet; they follow in the one row."
+- {<<: *jst_xh, id: jst-xh-02, part: XHP-2, confidence: "High for circuit 1: the drawing is said to stand for this count, and shows the 6 way. The others follow in the one row."}
+- {<<: *jst_xh, id: jst-xh-03, part: XHP-3, confidence: "High for circuit 1: the drawing is said to stand for this count, and shows the 6 way. The others follow in the one row."}
+- {<<: *jst_xh, id: jst-xh-04, part: XHP-4, confidence: "High for circuit 1: the drawing is said to stand for this count, and shows the 6 way. The others follow in the one row."}
+- {<<: *jst_xh, id: jst-xh-05, part: XHP-5, confidence: "High for circuit 1: the drawing is said to stand for this count, and shows the 6 way. The others follow in the one row."}
+- {<<: *jst_xh, id: jst-xh-07, part: XHP-7, confidence: "High for circuit 1: the drawing is said to stand for this count, and shows the 6 way. The others follow in the one row."}
+- {<<: *jst_xh, id: jst-xh-08, part: XHP-8, confidence: "High for circuit 1: the drawing is said to stand for this count, and shows the 6 way. The others follow in the one row."}
+- {<<: *jst_xh, id: jst-xh-09, part: XHP-9, confidence: "High for circuit 1: the drawing is said to stand for this count, and shows the 6 way. The others follow in the one row."}
+- {<<: *jst_xh, id: jst-xh-10, part: XHP-10, confidence: "High for circuit 1: the drawing is said to stand for this count, and shows the 6 way. The others follow in the one row."}
+
+# Molex Micro-Fit 3.0, two rows, receptacle housing 43025. One drawing for 2 to 24 circuits. It shows the mating face of the 6 way and of the 2 way, latch
+# up, and below that of the 6 way the side away from the latch (third angle: silos up, wire end down).
+- &micro_fit
+  id: micro-fit-06
+  part: 43025-0600
+  verdict: matches
+  pin1: bottom left of the mating face, latch up, which is the picture. It is in the row away from the latch
+  numbering: 1 to 3 to the right in the row away from the latch, 4 to 6 to the right in the row at the latch
+  mating_face: "latch up: 1 at the bottom left; the lower row is 1 to n/2, the upper one, at the latch, n/2+1 to n; both to the right"
+  wire_side: "latch up: 1 at the bottom right; the lower row is 1 to n/2, the upper one, at the latch, n/2+1 to n; both to the left"
+  change: null
+  source: https://pdf.utmel.com/r/technicaldrawing/molex-430250400-technicaldrawing-4809.pdf
+  seen: >-
+    SDA-43025-**** rev O1 (2012-10-10), sheet 1, a distributor's copy. On the mating face of the 6 way "CIRCUIT 1" points at the silo at the bottom left, "CIRCUIT 2" at
+    the one to its right, "LAST CIRCUIT" at the one at the top right, beside the latch. The side away from the latch has the moulded 1 at the same end, the side with the latch the 6.
+    Rev M (2007) and rev N (2010) have the same. The board layout of the right angle header 43045 (catalogue page F-130) has "CIRCUIT 1" at the right of the row nearer to
+    its mating end, seen from above: seen into the header, latch up, that is the bottom right, which meets the bottom left of the housing.
+  confidence: "High. That 4 is at the left of the row at the latch is inferred: the drawing names 1, 2 and the last."
+- id: micro-fit-02
+  part: 43025-0200
+  verdict: matches
+  pin1: the lower one of the mating face, latch up, away from the latch
+  numbering: 2 is above it, at the latch
+  mating_face: "latch up: 1 below, 2 above it at the latch"
+  wire_side: "latch up: the same, 1 below, 2 above it at the latch"
+  change: null
+  source: https://pdf.utmel.com/r/technicaldrawing/molex-430250400-technicaldrawing-4809.pdf
+  seen: SDA-43025-**** rev O1, sheet 1, "2 CIRCUIT HOUSING", its mating face with the latch up. "CIRCUIT 1" points at the lower silo, "CIRCUIT 2" at the upper one.
+  confidence: High
+- {<<: *micro_fit, id: micro-fit-04, part: 43025-0400, numbering: "1 to 2 to the right in the row away from the latch, 3 to 4 to the right in the row at the latch",
+    confidence: "Good. The drawing covers this count and shows the 6 way. That 3 is at the left of the row at the latch is inferred: the drawing names 1, 2 and the last."}
+- {<<: *micro_fit, id: micro-fit-08, part: 43025-0800, numbering: "1 to 4 to the right in the row away from the latch, 5 to 8 to the right in the row at the latch",
+    confidence: "Good. The drawing covers this count and shows the 6 way. That 5 is at the left of the row at the latch is inferred: the drawing names 1, 2 and the last."}
+- {<<: *micro_fit, id: micro-fit-10, part: 43025-1000, numbering: "1 to 5 to the right in the row away from the latch, 6 to 10 to the right in the row at the latch",
+    confidence: "Good. The drawing covers this count and shows the 6 way. That 6 is at the left of the row at the latch is inferred: the drawing names 1, 2 and the last."}
+- {<<: *micro_fit, id: micro-fit-12, part: 43025-1200, numbering: "1 to 6 to the right in the row away from the latch, 7 to 12 to the right in the row at the latch",
+    confidence: "Good. The drawing covers this count and shows the 6 way. That 7 is at the left of the row at the latch is inferred: the drawing names 1, 2 and the last."}

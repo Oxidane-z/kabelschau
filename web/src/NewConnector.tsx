@@ -38,10 +38,10 @@ export function NewConnector({ doc, name: called, mine, make, close }: {
   const done = () => { if (!open && make(madeModel(name, { pins, rows, counted: way?.counted ?? 'along', start: way?.start ?? 'left' }, said.pitch_mm, [...doc.styles, ...mine].map(s => s.id)))) close() }
   return <Dialog name="New connector" className="new-connector" close={close}>
     <DialogHead over="For one that is in no list" title="New connector" about="a new connector" close={close}
-      help="Its pins, rows and pitch are read from the name, as Micro-Fit 2x4 3.0 mm. The pitch sets the scale of the formboard. It is kept in My library. Under Manage it can get a picture, terminals and names for its pins." />
+      help="Its pins, rows and pitch are read from the name, as Mini-Fit 2x4 4.2 mm. The pitch sets the scale of the formboard. It is kept in My library. Under Manage it can get a picture, terminals and names for its pins." />
     <form onSubmit={e => { e.preventDefault(); done() }}>
       <div className="nc-body">
-      <label className="field"><span>Name</span><input autoFocus value={name} placeholder="e.g. Micro-Fit 2x4 3.0 mm" onChange={e => setName(e.target.value)} /></label>
+      <label className="field"><span>Name</span><input autoFocus value={name} placeholder="e.g. Mini-Fit 2x4 4.2 mm" onChange={e => setName(e.target.value)} /></label>
       <div className="nc-counts fd">
         <span>Pins <Stepper value={pins} onChange={n => setGiven({ ...given, pins: n })} max={MOST_PINS} label="Pins in all" /></span>
         <span>Rows <Stepper value={rows} onChange={n => setGiven({ ...given, rows: n })} max={Math.min(MOST_ROWS, pins)} label="Rows of pins" /></span>

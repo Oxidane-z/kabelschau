@@ -78,9 +78,9 @@ What changed for someone who uses the editor or the Python package. The number a
   pin 1 is on the mating face and on the wire side.
 - **A connector is shown from both its sides**, the one its wires go in and the one that meets the other half, each the mirror
   image of the other: where pin 1 is, the number of each pin, the colour of its wire, and the latch or key that tells which way up it
-  is held. `Both faces` in the panel of a connector has them, and a larger view with the signals. So far D-Sub and the latched Gecko
-  housings, read from their makers' drawings; where no drawing was read there is only the table of pins. A program asks
-  `connector.faces`.
+  is held. `Both faces` in the panel of a connector has them, and a larger view with the signals. D-Sub, Gecko, JST XH,
+  GH, PH, SH (and Qwiic) and ZH, PicoBlade, Pico-Lock, Micro-Lock Plus and Micro-Fit 3.0 have them, read from their makers'
+  drawings; where no drawing was read there is only the table of pins. A program asks `connector.faces`.
 - **A connector that is in no list is made from its name.** `New…` in Parts, or the button under a search that finds nothing,
   reads pins, rows and pitch from a name as `Mini-Fit 2x4 4.2 mm`. With several rows you pick the picture that is counted as
   on its drawing. It is drawn with each pin in its place, and kept in My library. `style.add` and `style.set` take `rows`,

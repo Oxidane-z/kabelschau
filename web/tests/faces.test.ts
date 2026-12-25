@@ -18,6 +18,23 @@ describe('both faces of a connector', () => {
     ['dsub-cup-m-25', 'top left', [to(1, 13), to(14, 25)], 'top right', [to(13, 1), to(25, 14)]],
     ['dsub-cup-f-37', 'top right', [to(19, 1), to(37, 20)], 'top left', [to(1, 19), to(20, 37)]],
     ['cs-a531963f', 'top left', [to(1, 13), to(14, 26)], 'top right', [to(13, 1), to(26, 14)]],
+    ['cs-39c904ad', 'top left', [to(1, 13), to(14, 26)], 'top right', [to(13, 1), to(26, 14)]],
+    ['micro-fit-08', 'bottom left', [to(5, 8), to(1, 4)], 'bottom right', [to(8, 5), to(4, 1)]],
+    ['micro-fit-02', 'bottom', [['2'], ['1']], 'bottom', [['2'], ['1']]],
+    // one row, seen in its picture from the side that is held up
+    ['jst-xh-06', 'right', [to(6, 1)], 'left', [to(1, 6)]],
+    ['jst-gh-04', 'right', [to(4, 1)], 'left', [to(1, 4)]],
+    ['jst-ph-04', 'left', [to(1, 4)], 'right', [to(4, 1)]],
+    ['jst-sh-10', 'left', [to(1, 10)], 'right', [to(10, 1)]],
+    ['qwiic', 'left', [to(1, 4)], 'right', [to(4, 1)]],
+    ['jst-zh-02', 'left', [to(1, 2)], 'right', [to(2, 1)]],
+    ['picoblade-05', 'right', [to(5, 1)], 'left', [to(1, 5)]],
+    ['cs-8634b461', 'right', [to(4, 1)], 'left', [to(1, 4)]],
+    ['cs-68d83ca2', 'right', [to(7, 1)], 'left', [to(1, 7)]],
+    ['cs-0f3be9ee', 'right', [to(6, 1)], 'left', [to(1, 6)]],
+    ['cs-7937f936', 'left', [to(1, 3)], 'right', [to(3, 1)]],
+    // and this one from below
+    ['cs-49ef4ebb', 'right', [to(3, 1)], 'left', [to(1, 3)]],
   ])('%s has its first pin at the %s of the mating side', (id, mating, rows, wire, back) => {
     const f = seen(model(id))!
     expect([f.mating.first, f.mating.rows, f.wire.first, f.wire.rows]).toEqual([mating, rows, wire, back])
@@ -28,6 +45,11 @@ describe('both faces of a connector', () => {
       expect(socket.wire.rows).toEqual(plug.mating.rows)
       expect(socket.mating.rows).toEqual(plug.wire.rows)
     }
+  })
+  it('so does what goes in at the back of a Micro-Lock Plus plug, latch side up on both', () => {
+    const plug = seen(model('cs-7937f936'))!, receptacle = seen(model('cs-49ef4ebb'))!
+    expect(receptacle.wire.rows).toEqual(plug.mating.rows)
+    expect(receptacle.mating.rows).toEqual(plug.wire.rows)
   })
   it('one is the mirror image of the other, pin for pin, the same way up', () => {
     for (const b of BUILTIN) {
@@ -46,11 +68,22 @@ describe('both faces of a connector', () => {
     expect(f.held).toBe('Held with the wide side of the D up.')
     expect(seen(model('cs-e1aaeff0'))!.held).toBe('Held with the key at the bottom and a latch at each end.')
   })
+  it.each([
+    ['cs-39c904ad', 'Held with the key at the bottom.'],
+    ['micro-fit-08', 'Held with the latch at the top.'],
+    ['jst-xh-04', 'Held with the two ribs at the top.'],
+    ['jst-gh-04', 'Held with the latch at the top.'],
+    ['jst-ph-04', 'Held with the slots at the top.'],
+    ['jst-sh-04', 'Held with the slots at the top. The triangle marks the first pin.'],
+    ['cs-8634b461', 'Held with the triangle at the top. It marks the first pin.'],
+    ['cs-49ef4ebb', 'Held with the latch at the top.'],
+  ])('%s: %s', (id, held) => expect(seen(model(id))!.held).toBe(held))
 
   describe('is not made up', () => {
     it.each([
       ['a model nobody read the drawing of', () => model('dupont-f-2x4')],
-      ['one row of which no side is recorded', () => model('jst-ph-04')],
+      ['one row of which no side is recorded', () => model('dupont-f-1x4')],
+      ['a plug its maker publishes no drawing of', () => model('grove')],
       ['a connector made from its name', () => madeModel('Micro-Fit 2x4 3.0 mm', { pins: 8, rows: 2, counted: 'along', start: 'left' }, 3, [])],
       ['a pin that somebody moved', () => { const s = model('dsub-crimp-m-09'); s.pin_at!['1'] = [0.7, 0.4092]; return s }],
       ['another number of pins', () => ({ ...model('dsub-crimp-m-09'), pincount: 10 })],

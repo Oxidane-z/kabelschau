@@ -6,7 +6,9 @@
 #        Harwin: https://www.harwin.com/products/<PART> links the "Technical Drawing" PDF (plain curl works).
 #                The female housing drawings mark contact 1 but not the numbering order; the cable-assembly
 #                drawing of the family (DRG-03157) has the wiring tables that give the order.
-#        Molex:  molex.com / tools.molex.com do not answer scripted requests. Search for the drawing number
+#        JST:    https://www.jst-mfg.com/product/pdf/eng/e<SERIES>.pdf, the sheet of the series. It has no number or revision.
+#        Molex:  https://www.molex.com/pdm_docs/sd/<10-digit part>_sd.pdf opens in a browser, not for a script (see 2). It may
+#                be newer than the copies below. If it does not open, search for the drawing number
 #                ("<series>0000-SD" or "SD-<series>-001") and take a distributor's copy of the same Molex
 #                sheet (chipdip, RS docs, LCSC, Farnell /cad/). The "part detail" PDFs distributors generate
 #                have no drawing in them. Check the title block: document number, revision, and that the
@@ -25,8 +27,9 @@
 #
 # verdict: matches = catalogue.yaml needs no change; change = see `change`; not-verified = no drawing seen.
 # `seen` says what was read off the drawing itself; anything inferred is called out under `confidence`.
-# mating_face, wire_side (where both were worked out): circuit 1 and the counting on each face, with the latch or the ribs up, so that
-# nobody has to mirror one to get the other.
+# mating_face, wire_side (where both were worked out): circuit 1 and the counting on each face, with what is named first up, so that
+# nobody has to mirror one to get the other. A picture of a broad side, wires down, has the order of the wire side when that side is
+# held up, and the order of the mating face when it is the side underneath.
 
 evidence:
 
@@ -39,14 +42,18 @@ evidence:
     At the end with the moulded triangle. In our picture (top view, wires leaving at the bottom, triangle
     on the bottom ledge) that is the left.
   numbering: single row, 1..n counted away from the triangle
+  mating_face: "triangle up: 1 at the right, counting to the left"
+  wire_side: "triangle up: 1 at the left, counting to the right"
   change: null
   source: >-
     https://static.chipdip.ru/lib/843/DOC011843066.pdf - distributor copy of Molex SD-503764-001
     "PICO-LOCK1.0 REC HSG SGLRW R/A H=1.5", doc part 001 rev B (released 2018-12-27), sheet 1 of 1;
-    its table lists 5037640201 to 5037640601.
+    its table lists 5037640201 to 5037640601. Newer: https://www.molex.com/pdm_docs/sd/5037640401_sd.pdf, Molex 5037640000-SD
+    "PICO-LOCK1.0 REC HSG SINGLE-ROW R/A", PSD 000 rev A (released 2020-07-07), sheet 1 of 2, read in the browser on 2026-12-25.
   seen: >-
     The plan view labels the triangle "CIRCUIT No.1 INDICATOR MARK" and the end view above it labels the
     cavity at that same end "CIRCUIT 1", the other end "CIRCUIT N"; our picture is that plan view turned 180 degrees.
+    The end view is of the wire end, which the plan view has at its top. 5037640000-SD rev A has the same.
   confidence: high
 - {<<: *pico100, id: cs-b9f167e1, part: 503764-0301}
 - {<<: *pico100, id: cs-8634b461, part: 503764-0401}
@@ -61,13 +68,16 @@ evidence:
     At the end with the moulded triangle. In our picture (top view, wires leaving at the bottom, triangle
     bottom-left, the two small lock windows at the top) that is the left.
   numbering: single row, 1..7 counted away from the triangle
+  mating_face: "triangle up: 1 at the right, counting to the left"
+  wire_side: "triangle up: 1 at the left, counting to the right"
   change: null
   source: >-
     https://www.farnell.com/cad/3578775.pdf - distributor copy of Molex 5040510000-SD
     "PICO-LOCK1.5 REC HSG SGLRW H=2", PSD 000 rev B (2020-11), sheet 1 of 1; its table lists 5040510701 (7 circuits).
+    The same at https://www.molex.com/pdm_docs/sd/5040510701_sd.pdf, read on 2026-12-25.
   seen: >-
     The plan view labels the triangle "CIRCUIT 1 INDICATOR MARK" and the end view above it labels the cavity
-    at that end "CIRCUIT 1"; our picture is that plan view turned 180 degrees.
+    at that end "CIRCUIT 1"; our picture is that plan view turned 180 degrees. The end view is of the wire end.
   confidence: >-
     high for the reading; the PDF could only be opened in a browser (Farnell does not answer curl), so it was
     read from screenshots and no copy was kept.
@@ -81,14 +91,17 @@ evidence:
     At the end with the moulded triangle. In our picture (top view, wires leaving at the bottom, triangle
     on the bottom ledge) that is the left.
   numbering: single row, 1..n counted away from the triangle
+  mating_face: "triangle up: 1 at the right, counting to the left"
+  wire_side: "triangle up: 1 at the left, counting to the right"
   change: null
   source: >-
     https://static.chipdip.ru/lib/297/DOC011297753.pdf - distributor copy of Molex 2053410000-SD
     "PICO-LOCK 2.0 REC HSG SINGLE-ROW SMT R/A TYPE", PSD 000 rev A (released 2020-02-19), sheet 1 of 2;
-    its table lists 2053410202 to 2053410206.
+    its table lists 2053410202 to 2053410206. Newer: https://www.molex.com/pdm_docs/sd/2053410206_sd.pdf, the same drawing at
+    rev C (released 2022-06-20), read in the browser on 2026-12-25.
   seen: >-
     The plan view labels the triangle "CIRCUIT No1 INDICATOR MARK" and the view below it labels the cavity at
-    that same end "CIRCUIT 1"; our picture is that plan view turned 180 degrees.
+    that same end "CIRCUIT 1"; our picture is that plan view turned 180 degrees. The view below is of the mating end. Rev C has the same.
   confidence: high
 - {<<: *pico200, id: cs-0f3be9ee, part: 205341-0206}
 
@@ -102,16 +115,19 @@ evidence:
     end (the retainer clips on there); the wide hood is the mating end. In our picture (latch side up, wide
     hood at the top, wires leaving the narrow end at the bottom) pin 1 is on the right, under the triangle.
   numbering: single row, 1..n counted away from the triangle
+  mating_face: "triangle up: 1 at the left, counting to the right"
+  wire_side: "triangle up: 1 at the right, counting to the left"
   change: null
   source: >-
     https://wmsc.lcsc.com/wmsc/upload/file/pdf/v2/lcsc/2407021140_MOLEX-2145252071_C17645727.pdf (opens in a
     browser; it redirects to https://datasheet.lcsc.com/datasheet/pdf/6d51c798731b66575e30a4d424546bd5.pdf?productCode=C17645727)
     - distributor copy of Molex 2145250000-SD "MICRO-LOCK PLUS 1.25 W/W SINGLE ROW PLUG HOUSING", PSD 000
-    rev C (released 2023-02-16), sheet 1 of 3; part numbers 2145252***, 2 to 9 circuits.
+    rev C (released 2023-02-16), sheet 1 of 3; part numbers 2145252***, 2 to 9 circuits. Newer:
+    https://www.molex.com/pdm_docs/sd/2145252031_sd.pdf, the same drawing at rev C1 (released 2026-02-10), read in the browser on 2026-12-25.
   seen: >-
     The plan view has the "CIRCUIT 1 MARK" triangle at the narrow end, left of centre; the view below it,
     looking into the hood, labels "CIRCUIT 1" on that same left side; the section with terminal and retainer
-    shows the wire leaving the narrow end. Our picture is the plan view turned 180 degrees, so left becomes right.
+    shows the wire leaving the narrow end. Our picture is the plan view turned 180 degrees, so left becomes right. Rev C1 has the same.
   confidence: >-
     high. The wire end is also shown in Molex application specification 5055650000-AS rev C, sheet 10 of 66
     (https://docs.rs-online.com/f522/A700000014359764.pdf).
@@ -128,20 +144,23 @@ evidence:
     picture (the underside, latch facing away, wires leaving at the bottom) it is on the right. The triangle
     is not visible in our view.
   numbering: single row, 1..n counted away from the triangle
+  mating_face: "latch up: 1 at the right, counting to the left"
+  wire_side: "latch up: 1 at the left, counting to the right"
   change: null
   source: >-
     https://docs.rs-online.com/8ed0/A700000014359066.pdf - distributor copy of Molex 5055650002-SD
     "MICRO-LOCK PLUS 1.25 W/B SINGLE ROW RECEPTACLE HOUSING", PSD 000 rev H1 (released 2025-02-25),
     sheet 1 of 3 (part numbers 505565**0*, 2 to 16 circuits; 5055650201 and 5055650301 are on sheet 3).
+    The same at https://www.molex.com/pdm_docs/sd/5055650301_sd.pdf, read on 2026-12-25.
   seen: >-
     The rear view (far right, the end with the two guard blocks, where the section shows the wire leaving)
     labels "CIRCUIT 1" and the "CIRCUIT 1 MARK" triangle at its left; the underside view drawn below the
     mating-face view is the one our picture reproduces, and in it that end is on the right.
   confidence: >-
-    medium. The labels are read directly, but getting from the rear view to our underside view takes two
-    steps of projection reasoning (rear view mirrors the mating-face view; the underside view keeps the
-    mating-face view's left and right). Worth one look at a real part: latch up, wires towards you, the
-    triangle should be at the left.
+    high for the two faces: the rear view has the latch up and the label itself. Our picture takes two steps of projection from there
+    (the rear view mirrors the mating-face view; the underside view keeps the mating-face view's left and right), by the third
+    angle projection that the title block states; worked out twice, on 2026-12-17 and on 2026-12-25, with the same result. Worth one
+    look at a real part: latch up, wires towards you, the triangle should be at the left.
 - {<<: *mlp_rcpt, id: cs-49ef4ebb, part: 505565-0301}
 
 # ---- Harwin Gecko G125 female cable housing with latches, G125-204xx96L0 -----------------------
@@ -467,13 +486,16 @@ evidence:
   mating_face: "latch up: 1 at the bottom left; the lower row is 1 to n/2, the upper one, at the latch, n/2+1 to n; both to the right"
   wire_side: "latch up: 1 at the bottom right; the lower row is 1 to n/2, the upper one, at the latch, n/2+1 to n; both to the left"
   change: null
-  source: https://pdf.utmel.com/r/technicaldrawing/molex-430250400-technicaldrawing-4809.pdf
+  source: >-
+    https://www.molex.com/pdm_docs/sd/430250800_sd.pdf - Molex 430250000-SD "MICRO-FIT (3.0) 2-24 CIRCUIT RECEPTACLE", PSD 000 rev A (released
+    2018-06-01), sheet 1 of 1, read in the browser on 2026-12-25: "this drawing replaces drawing SDA-43025-****". Before that
+    https://pdf.utmel.com/r/technicaldrawing/molex-430250400-technicaldrawing-4809.pdf
   seen: >-
-    SDA-43025-**** rev O1 (2012-10-10), sheet 1, a distributor's copy. On the mating face of the 6 way "CIRCUIT 1" points at the silo at the bottom left, "CIRCUIT 2" at
+    430250000-SD rev A, and the same on SDA-43025-**** rev O1 (2012-10-10), sheet 1, a distributor's copy. On the mating face of the 6 way "CIRCUIT 1" points at the silo at the bottom left, "CIRCUIT 2" at
     the one to its right, "LAST CIRCUIT" at the one at the top right, beside the latch. The side away from the latch has the moulded 1 at the same end, the side with the latch the 6.
     Rev M (2007) and rev N (2010) have the same. The board layout of the right angle header 43045 (catalogue page F-130) has "CIRCUIT 1" at the right of the row nearer to
     its mating end, seen from above: seen into the header, latch up, that is the bottom right, which meets the bottom left of the housing.
-  confidence: "High. That 4 is at the left of the row at the latch is inferred: the drawing names 1, 2 and the last."
+  confidence: "Good. That 4 is at the left of the row at the latch is inferred: the drawing names 1, 2 and the last."
 - id: micro-fit-02
   part: 43025-0200
   verdict: matches
@@ -482,14 +504,139 @@ evidence:
   mating_face: "latch up: 1 below, 2 above it at the latch"
   wire_side: "latch up: the same, 1 below, 2 above it at the latch"
   change: null
-  source: https://pdf.utmel.com/r/technicaldrawing/molex-430250400-technicaldrawing-4809.pdf
-  seen: SDA-43025-**** rev O1, sheet 1, "2 CIRCUIT HOUSING", its mating face with the latch up. "CIRCUIT 1" points at the lower silo, "CIRCUIT 2" at the upper one.
+  source: >-
+    https://www.molex.com/pdm_docs/sd/430250800_sd.pdf - Molex 430250000-SD "MICRO-FIT (3.0) 2-24 CIRCUIT RECEPTACLE", PSD 000 rev A (released
+    2018-06-01), sheet 1 of 1, read in the browser on 2026-12-25: "this drawing replaces drawing SDA-43025-****". Before that
+    https://pdf.utmel.com/r/technicaldrawing/molex-430250400-technicaldrawing-4809.pdf
+  seen: 430250000-SD rev A, and SDA-43025-**** rev O1, sheet 1, "2 CIRCUIT HOUSING", its mating face with the latch up. "CIRCUIT 1" points at the lower silo, "CIRCUIT 2" at the upper one.
   confidence: High
 - {<<: *micro_fit, id: micro-fit-04, part: 43025-0400, numbering: "1 to 2 to the right in the row away from the latch, 3 to 4 to the right in the row at the latch",
-    confidence: "Good. The drawing covers this count and shows the 6 way. That 3 is at the left of the row at the latch is inferred: the drawing names 1, 2 and the last."}
+    confidence: "High. The drawing covers this count and shows the 6 way. With 1, 2 and the last in their places there is one left for 3."}
 - {<<: *micro_fit, id: micro-fit-08, part: 43025-0800, numbering: "1 to 4 to the right in the row away from the latch, 5 to 8 to the right in the row at the latch",
     confidence: "Good. The drawing covers this count and shows the 6 way. That 5 is at the left of the row at the latch is inferred: the drawing names 1, 2 and the last."}
 - {<<: *micro_fit, id: micro-fit-10, part: 43025-1000, numbering: "1 to 5 to the right in the row away from the latch, 6 to 10 to the right in the row at the latch",
     confidence: "Good. The drawing covers this count and shows the 6 way. That 6 is at the left of the row at the latch is inferred: the drawing names 1, 2 and the last."}
 - {<<: *micro_fit, id: micro-fit-12, part: 43025-1200, numbering: "1 to 6 to the right in the row away from the latch, 7 to 12 to the right in the row at the latch",
     confidence: "Good. The drawing covers this count and shows the 6 way. That 7 is at the left of the row at the latch is inferred: the drawing names 1, 2 and the last."}
+
+# ---- the single rows of JST and PicoBlade ----------------------------------------------------------------
+# How each picture was told is in research/orient-*.yaml (2026-12-17). The drawings were read again on 2026-12-25, in the browser. Each sheet
+# has one drawing for all counts: a broad side with the wire end up, and circuit 1 named at one end of it. Our picture is that side with
+# the wires down, turned by half a turn, not mirrored. Most models are plain: no slots or marks are moulded in them.
+- &jst_gh
+  id: jst-gh-02
+  part: GHR-02V-S
+  verdict: matches
+  pin1: At the left of the side with the latch, wires down, which is the picture.
+  numbering: one row, 1..n to the right in the picture
+  mating_face: "latch up: 1 at the right, counting to the left"
+  wire_side: "latch up: 1 at the left, counting to the right"
+  change: null
+  source: https://www.jst-mfg.com/product/pdf/eng/eGH.pdf
+  seen: >-
+    "GH CONNECTOR", page 3, housing, table of 2 to 15 circuits. The side with the latch, wire end up: "No. 1 circuit" points at the
+    cavity at the right end. The header below it has "No. 1 circuit" too.
+  confidence: >-
+    High for circuit 1. The others are not numbered on the sheet; they follow in the one row. That the picture is of the side with the latch was
+    told by the shape of the arm in the model (research/orient-jst-gh.yaml).
+- {<<: *jst_gh, id: jst-gh-03, part: GHR-03V-S}
+- {<<: *jst_gh, id: jst-gh-04, part: GHR-04V-S}
+- {<<: *jst_gh, id: jst-gh-05, part: GHR-05V-S}
+- {<<: *jst_gh, id: jst-gh-06, part: GHR-06V-S}
+- {<<: *jst_gh, id: jst-gh-07, part: GHR-07V-S}
+- {<<: *jst_gh, id: jst-gh-08, part: GHR-08V-S}
+- {<<: *jst_gh, id: jst-gh-09, part: GHR-09V-S}
+- {<<: *jst_gh, id: jst-gh-10, part: GHR-10V-S}
+- &jst_ph
+  id: jst-ph-02
+  part: PHR-2
+  verdict: matches
+  pin1: At the right of the side with the slots, wires down, which is the picture.
+  numbering: one row, 1..n to the left in the picture
+  mating_face: "slots up: 1 at the left, counting to the right"
+  wire_side: "slots up: 1 at the right, counting to the left"
+  change: null
+  source: https://www.jst-mfg.com/product/pdf/eng/ePH.pdf
+  seen: >-
+    "PH CONNECTOR", page 3, housing, table of 2 to 16 circuits. The side with the slots, wire end up: "No. 1 circuit" points at the
+    cavity at the left end, beside the moulded "H JST".
+  confidence: >-
+    High for circuit 1. The others are not numbered on the sheet; they follow in the one row. That the picture is of the side with the slots was
+    told by the flange and the strip on the back of the model (research/orient-jst-ph.yaml).
+- {<<: *jst_ph, id: jst-ph-03, part: PHR-3}
+- {<<: *jst_ph, id: jst-ph-04, part: PHR-4}
+- {<<: *jst_ph, id: jst-ph-05, part: PHR-5}
+- {<<: *jst_ph, id: jst-ph-06, part: PHR-6}
+- {<<: *jst_ph, id: jst-ph-07, part: PHR-7}
+- {<<: *jst_ph, id: jst-ph-08, part: PHR-8}
+- {<<: *jst_ph, id: jst-ph-09, part: PHR-9}
+- {<<: *jst_ph, id: jst-ph-10, part: PHR-10}
+- &jst_sh
+  id: jst-sh-02
+  part: SHR-02V-S-B
+  verdict: matches
+  pin1: At the right of the side with the slots, wires down, which is the picture. The moulded triangle is there.
+  numbering: one row, 1..n to the left in the picture
+  mating_face: "slots up: 1 at the left, counting to the right"
+  wire_side: "slots up: 1 at the right, counting to the left"
+  change: null
+  source: https://www.jst-mfg.com/product/pdf/eng/eSH.pdf
+  seen: >-
+    "SH CONNECTOR", page 2, housing, with and without protrusions, table of 2 to 15 circuits for both. The side with the slots, wire end up:
+    "Mark of No. 1 circuit" points at the triangle at the left end, and 2, 3 to N are moulded to the right of it.
+  confidence: High. The numbers are on the drawing.
+- {<<: *jst_sh, id: jst-sh-03, part: SHR-03V-S-B}
+- {<<: *jst_sh, id: jst-sh-04, part: SHR-04V-S-B}
+- {<<: *jst_sh, id: jst-sh-05, part: SHR-05V-S-B}
+- {<<: *jst_sh, id: jst-sh-06, part: SHR-06V-S-B}
+- {<<: *jst_sh, id: jst-sh-07, part: SHR-07V-S-B}
+- {<<: *jst_sh, id: jst-sh-08, part: SHR-08V-S-B}
+- {<<: *jst_sh, id: jst-sh-09, part: SHR-09V-S-B}
+- {<<: *jst_sh, id: jst-sh-10, part: SHR-10V-S-B}
+- {<<: *jst_sh, id: qwiic, part: SHR-04V-S}
+- &jst_zh
+  id: jst-zh-02
+  part: ZHR-2
+  verdict: matches
+  pin1: At the right of the side with the slots and the numbers, wires down, which is the picture.
+  numbering: one row, 1..n to the left in the picture
+  mating_face: "slots up: 1 at the left, counting to the right"
+  wire_side: "slots up: 1 at the right, counting to the left"
+  change: null
+  source: https://www.jst-mfg.com/product/pdf/eng/eZH.pdf
+  seen: >-
+    "ZH CONNECTOR", page 3, housing, table of 2 to 13 circuits. The side with the slots, wire end up: "No. 1 circuit" points at the
+    cavity at the left end, and 1, 2, 3 to 6, 7 are moulded from there to the right.
+  confidence: >-
+    High. The numbers are on the drawing. That the picture is of this side was told by the profile of the model (research/orient-jst-zh.yaml).
+- {<<: *jst_zh, id: jst-zh-03, part: ZHR-3}
+- {<<: *jst_zh, id: jst-zh-04, part: ZHR-4}
+- {<<: *jst_zh, id: jst-zh-05, part: ZHR-5}
+- {<<: *jst_zh, id: jst-zh-06, part: ZHR-6}
+- {<<: *jst_zh, id: jst-zh-07, part: ZHR-7}
+- {<<: *jst_zh, id: jst-zh-08, part: ZHR-8}
+- {<<: *jst_zh, id: jst-zh-09, part: ZHR-9}
+- {<<: *jst_zh, id: jst-zh-10, part: ZHR-10}
+- &picoblade
+  id: picoblade-02
+  part: 51021-0200
+  verdict: matches
+  pin1: At the left of the side with one slot for each circuit, wires down, which is the picture. The bumps of the lock are on the other side.
+  numbering: one row, 1..n to the right in the picture
+  mating_face: "slots up: 1 at the right, counting to the left"
+  wire_side: "slots up: 1 at the left, counting to the right"
+  change: null
+  source: https://www.molex.com/pdm_docs/sd/510210400_sd.pdf
+  seen: >-
+    Molex 510210000-SD "PICOBLADE 1.25 RECEPTACLE HOUSING", PSD 000 rev C (released 2025-02-27), sheet 1 of 2, table of 2 to 15 circuits. The mating
+    face, slots up: "CIRCUIT 1" points at the cavity at the right end, "CIRCUIT N" at the left one. The view of the wire end has
+    "CIRCUIT 1 INDICATOR MARK" at that same end of the row.
+  confidence: High. Both ends of the row are named on the mating face.
+- {<<: *picoblade, id: picoblade-03, part: 51021-0300}
+- {<<: *picoblade, id: picoblade-04, part: 51021-0400}
+- {<<: *picoblade, id: picoblade-05, part: 51021-0500}
+- {<<: *picoblade, id: picoblade-06, part: 51021-0600}
+- {<<: *picoblade, id: picoblade-07, part: 51021-0700}
+- {<<: *picoblade, id: picoblade-08, part: 51021-0800}
+- {<<: *picoblade, id: picoblade-09, part: 51021-0900}
+- {<<: *picoblade, id: picoblade-10, part: 51021-1000}

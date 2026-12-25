@@ -9,9 +9,16 @@ import { BUILTIN } from './shelf'
 
 export type Side = 'wire' | 'mating'
 type Edge = 'top' | 'bottom' | 'left' | 'right'
-/** What tells which way up it is held, and at which edge, on the side that is shown. */
-export interface Mark { what: 'key' | 'latch'; at: Edge }
-interface Known { ids: string[]; /** the side its picture has */ shown: Side; /** the outline: the D of a D-Sub, its wide side up, or a box */ shape: 'd' | 'box'; marks?: Mark[]; /** the drawing that was read */ from: string; /** what that does not say */ unsure?: string }
+/** What tells which way up it is held, and at which edge: a key notch, a latch, the two ribs of a lock, a slot for each pin,
+ *  or the triangle beside the first pin. */
+export interface Mark { what: 'key' | 'latch' | 'ribs' | 'slots' | 'triangle'; at: Edge }
+/** What a picture shows: one of the two faces, or, for a single row, a broad side with the wires down. That one is held up
+ *  ("top"), or it is the one underneath ("underside"). */
+type Shown = Side | 'top' | 'underside'
+/** The face on which the pins go from left to right as they do in the picture. Tilt a broad side up, wires towards you, and
+ *  the wire side has its order. Seen from below it is the mating side. */
+const SAME: Record<Shown, Side> = { wire: 'wire', mating: 'mating', top: 'wire', underside: 'mating' }
+interface Known { ids: string[]; shown: Shown; /** the outline: the D of a D-Sub, its wide side up, or a box */ shape: 'd' | 'box'; /** on the face with the order of the picture */ marks?: Mark[]; /** the drawing that was read */ from: string; /** what that does not say */ unsure?: string }
 const KNOWN = JSON.parse(known) as Known[]
 
 export interface Face {
@@ -22,7 +29,6 @@ export interface Faces { wire: Face; mating: Face; /** how it is held in both */
 
 const STEP = 40, EDGE = 34, TAB = 12
 const MIRROR: Record<Edge, Edge> = { left: 'right', right: 'left', top: 'top', bottom: 'bottom' }
-const other = (side: Side): Side => (side === 'wire' ? 'mating' : 'wire')
 const sum = (list: number[]) => list.reduce((a, b) => a + b, 0)
 
 /** The model of the catalogue that this one is a copy of, with every pin where it was checked. */
@@ -33,10 +39,13 @@ function checked(s: Style | undefined): Known | undefined {
   return same ? KNOWN.find(k => k.ids.includes(b.id)) : undefined
 }
 
+const CALLED: Record<Mark['what'], string> = { key: 'the key', latch: 'the latch', ribs: 'the two ribs', slots: 'the slots', triangle: 'the triangle' }
+
 function heldBy({ shape, marks = [] }: Known): string {
-  const latches = marks.filter(m => m.what === 'latch').length, key = marks.find(m => m.what === 'key')
-  const said = [shape === 'd' && 'the wide side of the D up', key && `the key at the ${key.at}`, latches > 1 ? 'a latch at each end' : latches && `the latch at the ${marks.find(m => m.what === 'latch')!.at}`].filter(Boolean)
-  return `Held with ${said.join(' and ')}.`
+  const latches = marks.filter(m => m.what === 'latch'), triangle = marks.find(m => m.what === 'triangle'), rest = marks.filter(m => m !== triangle && (latches.length < 2 || m.what !== 'latch'))
+  const said = [...(shape === 'd' ? ['the wide side of the D up'] : []), ...rest.map(m => `${CALLED[m.what]} at the ${m.at}`), ...(latches.length > 1 ? ['a latch at each end'] : [])]
+  if (triangle && !said.length) return `Held with the triangle at the ${triangle.at}. It marks the first pin.`
+  return `Held with ${said.join(' and ')}.${triangle ? ' The triangle marks the first pin.' : ''}`
 }
 
 /** Both faces of a connector, or null where nobody has read how they look. */
@@ -49,8 +58,9 @@ export function facesOf(doc: Doc, c: Connector): Faces | null {
   const left = Math.min(...raw.map(p => p.x)), top = Math.min(...raw.map(p => p.y)), unit = (v: number) => (v / near) * STEP
   const size: Pos = [unit(Math.max(...raw.map(p => p.x)) - left) + 2 * EDGE, unit(Math.max(...raw.map(p => p.y)) - top) + 2 * EDGE]
   const pins = raw.map(p => ({ pin: p.pin, at: [unit(p.x - left) + EDGE, unit(p.y - top) + EDGE] as Pos }))
+  const same = SAME[k.shown]
   const face = (side: Side): Face => {
-    const turn = side !== k.shown, put = pins.map(({ pin, at: [x, y] }) => ({ pin, at: [turn ? size[0] - x : x, y] as Pos }))
+    const turn = side !== same, put = pins.map(({ pin, at: [x, y] }) => ({ pin, at: [turn ? size[0] - x : x, y] as Pos }))
     const lines: typeof put[] = []
     for (const p of [...put].sort((a, b) => a.at[1] - b.at[1])) {
       const last = lines[lines.length - 1]
@@ -60,12 +70,11 @@ export function facesOf(doc: Doc, c: Connector): Faces | null {
     // a D is as wide above as its upper row, and below as its lower one
     const ends = (line: typeof put): [number, number] => k.shape === 'd' ? [line[0].at[0] - EDGE, line[line.length - 1].at[0] + EDGE] : [0, size[0]]
     const [a, b] = ends(lines[0]), [c1, d] = ends(lines[lines.length - 1]), row = lines.findIndex(line => line.includes(put[0])), line = lines[row]
-    const across = line[0] === put[0] ? 'left' : line[line.length - 1] === put[0] ? 'right' : '', down = lines.length < 2 ? '' : row === 0 ? 'top' : row === lines.length - 1 ? 'bottom' : ''
+    const across = line.length < 2 ? '' : line[0] === put[0] ? 'left' : line[line.length - 1] === put[0] ? 'right' : '', down = lines.length < 2 ? '' : row === 0 ? 'top' : row === lines.length - 1 ? 'bottom' : ''
     return { side, size, outline: [[a, 0], [b, 0], [d, size[1]], [c1, size[1]]], pins: put, rows: lines.map(l => l.map(p => p.pin)), first: [down, across].filter(Boolean).join(' '),
       marks: (k.marks ?? []).map(m => (turn ? { ...m, at: MIRROR[m.at] } : m)) }
   }
-  const one = face(k.shown), two = face(other(k.shown))
-  return { wire: k.shown === 'wire' ? one : two, mating: k.shown === 'wire' ? two : one, held: heldBy(k), from: k.from, ...(k.unsure && { unsure: k.unsure }) }
+  return { wire: face('wire'), mating: face('mating'), held: heldBy(k), from: k.from, ...(k.unsure && { unsure: k.unsure }) }
 }
 
 /** The room a tab needs outside the outline. */

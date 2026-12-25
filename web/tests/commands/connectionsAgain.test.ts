@@ -122,6 +122,13 @@ describe('what becomes of the harness', () => {
     expect(r.doc.wires.find(w => w.from === 'J1.1')!.to).toBe('sensor-B-J3.1')
     expect(r.doc.connectors.find(c => c.id === 'sensor-B-J4')!.pos).toBeTruthy()
   })
+  it('a plug that goes along says where it goes, as its name says where it was, until it is back there', async () => {
+    const there = listed({ K08: 'K08;main;J8;sensor-B;J4;loose;28;220;0.95;;;' }), plug = (doc: Doc) => doc.connectors.find(c => c.id === 'sensor-B-J3')!
+    const { doc } = await take(first, { text: there })
+    expect([plug(doc).label, plug(first).label]).toEqual(['for sensor-B.J4', undefined])
+    expect((await take(doc, { text: there })).same).toBe(true)
+    expect(plug((await take(doc, { text: FIRST })).doc)).toEqual(plug(first))
+  })
   it('a coax whose line went is taken out, and made again with new numbers when the line is back', async () => {
     const other = first.connectors.find(c => c.id === 'main-J6')!, r = await take(first, { text: listed({ K06: null }) }, { choose: { 'K06:gone': 'take' } })
     expect([r.doc.cables, r.doc.connectors.some(c => c.id === 'main-J6'), row(r.doc, 'K06')]).toEqual([undefined, false, undefined])

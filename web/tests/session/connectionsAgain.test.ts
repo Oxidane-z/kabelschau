@@ -39,6 +39,8 @@ describe('a list that has changed, for cables that are made', () => {
     const will = part('Will be made or changed'), needs = part('Needs you')
     for (const text of ['Wires: 28 AWG, 0.95 mm → 26 AWG, 1 mm', 'W3: 3-3 SDA → 3-4 SDA', 'Kind: loose → twisted', 'Kind: loose → finished', 'main.J8 to sensor-B.J4', 'New, with 2 wires: 1-1 VBAT, 2-2 GND']) expect(will).toContain(text)
     for (const text of ['Length: 380 mm here, 400 mm in the list', 'led over branch points here', 'It has the ends of K09', 'W14, W15, W16, W17, S5, main-J5 and payload-J2 would go, and with them what was changed here: colour of W14.']) expect(needs).toContain(text)
+    // the pins it waits for are those of the line it may be, which is asked there
+    expect(needs).not.toContain('already have wires'); expect(label('Lines that wait')).toBeUndefined()
     // what a person did, and what is as it was, is out of the way
     expect(box().textContent).not.toContain('taken out here')
     go('4 lines differ from the list, as changed here'); h.press('Enter')
@@ -87,6 +89,8 @@ describe('a list that has changed, for cables that are made', () => {
 
   it('a name that is another connector now is asked, when the file of the board is there', async () => {
     await open(); paste(FIRST); await p.until(() => count() && ready())
+    expect(label('Board files')).toBeUndefined()                                      // they are known, and what changed comes first
+    go('4 boards, as the design has them'); h.press('Enter')
     const f = label('Board files'); p.act(() => { Object.assign(f, { files: [new File([file('payload-2.kicad_pcb').text], 'payload.kicad_pcb')] }); fire(f, 'change') })
     await p.until(() => part('Needs you').includes('Which of them is the cable for?') && ready(), 'the question')
     go('K10, Goes from'); expect(h.holder().querySelectorAll('option').map(o => o.textContent)).toEqual(['Leave it as it is', 'Take main.J10 to payload.J6'])

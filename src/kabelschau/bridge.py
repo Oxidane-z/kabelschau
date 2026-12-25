@@ -177,7 +177,8 @@ TYPES = {
         _record({"do": _one_of("type"), "kind": _one_of("coax", "finished"), "cables": _IDS, "type": TEXT}),
         _record({"do": _one_of("remove"), "wires": _IDS, "runs": _IDS, "nodes": _IDS, "connectors": _IDS}),
         _record({"do": _one_of("replace"), "connector": TEXT, "style": TEXT, "map": _map(TEXT, "by a pin of it, the pin it is then"), "interface": _said(TEXT, "the board connector it is on then"),
-                 "pins": _map(TEXT, "by a pin of the board, the pin of it that meets that")}),
+                 "pins": _map(TEXT, "by a pin of the board, the pin of it that meets that"),
+                 "label": _said(TEXT, "its label then, \"\" for none")}, optional=("label",)),
         _record({"do": _one_of("lead"), "runs": _IDS, "from": _said(TEXT, "the connector they end at"), "to": _said(TEXT, "the one they are to end at")})]},
     "Line": _record({
         "id": TEXT, "from": _said(TEXT, "a board and its connector, \"fc.J3\""), "to": TEXT, "kind": _one_of("", *KINDS),

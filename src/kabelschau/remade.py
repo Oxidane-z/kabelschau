@@ -19,7 +19,6 @@ from .boards import _natural
 from .coax import is_coax
 from .cells import key
 from .connections import insulation, pairs, reasons, size
-from .kicad import _id
 from .making import FIELDS, recognise, signal
 from .names import base, join as _join
 from .values import _fmt_len, _num, _number
@@ -195,7 +194,8 @@ class Cable:
     def _hand(self, alone: dict) -> list:
         """What a person changed of the whole cable, in words. ``alone``: what would go with it."""
         run, now, was = self._run(), self._kind(), self.row.get("kind") or "loose"
-        said = [i for i in alone["connectors"] if set(self.d.connectors[i]) - set(MADE)] + [
+        ours = {e["plug"]: "label" for e in self.here if self._label(e) == self.s.named(e["interface"])[1]}
+        said = [i for i in alone["connectors"] if set(self.d.connectors[i]) - {*MADE, ours.get(i)}] + [
             r for r in alone["runs"] if r in self.s.labelled or any(v not in (None, "") for k, v in self.s.runs[r].items() if k[0] != "_" and k not in MADE)]
         out = ["%s of %s" % (what.replace("its ", ""), w["id"]) for w in self.alive for what in self._by_hand(w)] + ["the pins of %s" % w["id"] for w in self.alive if w["at"] != w["was"]]
         return out + ["the twist with %s" % i for i in self._beside()] + ["the kind"] * (now != was) + ["the way it is led"] * (run is None) + ["the length"] * bool(run and not _same(run["length_mm"], self.row.get("length_mm"))) + [
@@ -388,9 +388,19 @@ class Cable:
     def _replugged(self, i: int, text) -> bool:
         """Whether a person put this plug where it is. Else the board gave the name in the list to another connector. A plug,
         and a board connector, is called by the name the board had for it when it was recorded."""
-        itf = self.d.interfaces.get(self.here[i]["interface"]) or {}
-        name = _id("%s-%s" % (itf.get("_device"), itf.get("ref") or itf.get("id")), "IF")
-        return self.s.resolve(text) == self.here[i]["plug"] or bool(re.fullmatch(re.escape(name) + r"(-\d+)?", str(itf.get("id"))))
+        iid = self.here[i]["interface"]
+        return self.s.resolve(text) == self.here[i]["plug"] or bool(re.fullmatch(re.escape(self.s.named(iid)[0]) + r"(-\d+)?", str(iid)))
+
+    def _label(self, end: dict) -> str:
+        return str((self.d.connectors.get(end["plug"]) or {}).get("label") or "")
+
+    def _relabelled(self, old: dict, interface: str) -> tuple:
+        """A plug that goes along keeps its name, which says where it was. So it is labelled with where it goes, unless a person
+        gave it a label: ``(what the edit has of it, what is said of it)``."""
+        has, (name, label) = self._label(old), self.s.named(interface)
+        want = "" if old["plug"] == name else label
+        ours, keeps = has in ("", self.s.named(old["interface"])[1]), "Its plug keeps its name %s" % old["plug"]
+        return {"label": want} if ours and want != has else {}, "" if not want else "%s, and gets the label \"%s\"." % (keeps, want) if ours else "%s and its label." % keeps
 
     def _here_text(self, row: dict) -> dict:
         """``row`` with its ends where the cable is now, by a name that leads there."""
@@ -545,6 +555,7 @@ class Cable:
             self.d.connectors[old["plug"]].get("style") or "") and w["now"].get("%s_terminal" % ENDS[1 - i if w["turned"] else i])] if all(p[3]["plug"] for p in plans) else []
         said = [hint, "No place there, and gone then: %s." % _join(["%s %s" % (w["id"], base(next((n for n in w["nets"] if n), ""))) for w in out]) if out else "",
                 "New there: %s." % _join(["%s %s" % ("-".join(x["on"]), base(next((n for n in x["nets"] if n), ""))) for x in new]) if new else "",
+                *(self._relabelled(old, want[i])[1] for i, do, _runs, old, _alone in plans if do == "replace"),
                 "The pins of %s were changed here." % _join(hand) if hand else "", "The terminal chosen here for %s is not for the housing there." % _join(fitted) if fitted else ""]
 
         def take() -> None:
@@ -555,7 +566,8 @@ class Cable:
                 sid, rec = str(line.ends[ENDS[i]]["housing"]), dict(self.row["made"]["ends"][i])
                 if do == "replace":
                     go = {w["at"][i].rpartition(".")[2]: match[n]["keys"][i].rpartition(".")[2] for n, w in enumerate(self.wires) if n in match and w["now"]}
-                    self.edit("replace", connector=old["plug"], style=self.s.maker.model(sid), map=go, interface=want[i], pins=dict(there[i]["pins"]))
+                    self.edit("replace", connector=old["plug"], style=self.s.maker.model(sid), map=go, interface=want[i], pins=dict(there[i]["pins"]),
+                              **self._relabelled(old, want[i])[0])
                     to = old["plug"]
                 else:
                     to = self.s.maker.plug({"interface": want[i], "housing": sid})

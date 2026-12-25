@@ -46,8 +46,9 @@ function replaced(doc: Doc, e: Of<'replace'>): Remade {
   const p = replacement(doc, e.connector, { style: e.style }, e.map), r = replaceConnector(doc, e.connector, { style: e.style }, p.map)
   const pins = Object.fromEntries(Object.entries(e.pins).map(([board, pin]) => [board, /^\d+$/.test(pin) ? Number(pin) : pin]))
   // that the board connector it leaves is met no more is what was asked for
+  const named = e.label === undefined ? r.doc : patchConnector(r.doc, e.connector, { label: e.label || undefined })
   return { ok: true, notes: r.lost.filter(l => l.what !== 'board').map(l => l.says),
-    doc: { ...r.doc, bindings: (r.doc.bindings ?? []).map(b => (b.connector === e.connector ? { ...b, interface: e.interface, pins: pins as typeof b.pins } : b)) } }
+    doc: { ...named, bindings: (r.doc.bindings ?? []).map(b => (b.connector === e.connector ? { ...b, interface: e.interface, pins: pins as typeof b.pins } : b)) } }
 }
 
 function one(doc: Doc, e: Exclude<LineEdit, { do: 'pins' }>, colours: boolean): Remade | Extract<Edit, { ok: false }> {

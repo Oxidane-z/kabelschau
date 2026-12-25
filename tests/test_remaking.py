@@ -475,7 +475,7 @@ def test_a_cable_to_another_connector_takes_its_plug_and_its_wires_along_by_nets
     got = done(doc, ELSEWHERE)
     replace, *moved = got["edits"]
     assert replace == {"do": "replace", "connector": "sensor-B-J3", "style": "jst-gh-04", "map": {"1": "3", "2": "4", "3": "1", "4": "2"}, "interface": "sensor-B-J4",
-                       "pins": {str(n): str(n) for n in range(1, 5)}}
+                       "pins": {str(n): str(n) for n in range(1, 5)}, "label": "for sensor-B.J4"}
     assert [(e["wire"], e["to"]) for e in moved] == [("W21", "sensor-B-J3.3"), ("W22", "sensor-B-J3.4"), ("W23", "sensor-B-J3.1"), ("W24", "sensor-B-J3.2")]
     assert row(got["document"], "K08")["to"] == "sensor-B.J4" and got["make"] == [] and set(got["ways"]) == {w["id"] for w in doc["wires"]}
 
@@ -485,7 +485,31 @@ def test_what_has_no_place_at_another_connector_is_asked():
     for p, net in zip(pins(doc, "sensor-B-J4"), ("GND", "+3V3", "TX", None)):
         p.pop("net", None) if net is None else p.update(net=net)
     one = next(c for c in look(doc, ELSEWHERE)["changes"])
-    assert one["state"] == "asked" and one["message"] == "No place there, and gone then: W22 RX."
+    assert one["state"] == "asked" and one["message"] == "No place there, and gone then: W22 RX. " + KEEPS
+
+
+KEEPS = 'Its plug keeps its name sensor-B-J3, and gets the label "for sensor-B.J4".'
+
+
+def test_a_plug_that_goes_along_is_labelled_with_where_it_goes_as_its_name_says_where_it_was():
+    doc = first()
+    plug = next(c for c in doc["connectors"] if c["id"] == "sensor-B-J3")
+    there = next(c for c in look(doc, ELSEWHERE)["changes"])
+    assert (there["state"], there["message"]) == ("offered", KEEPS)
+    now = done(doc, ELSEWHERE)["document"]                      # the row and its record: the edits are the editor's
+    at = next(b for b in now["bindings"] if b["connector"] == "sensor-B-J3")
+    at["interface"] = "sensor-B-J4"
+    next(c for c in now["connectors"] if c["id"] == "sensor-B-J3")["label"] = "for sensor-B.J4"
+    for w, pin in zip(("W21", "W22", "W23", "W24"), "3412"):
+        next(x for x in now["wires"] if x["id"] == w)["to"] = "sensor-B-J3." + pin
+    back = done(now, LIST)["edits"][0]                         # where its name says it is, it needs none
+    assert (back["interface"], back["label"]) == ("sensor-B-J3", "")
+    assert next(c for c in look(now, LIST)["changes"])["message"] == ""
+    gone = next(c for c in look(now, lines(K08=None))["changes"] if c["what"] == "gone")
+    assert "changed here" not in gone["message"]                # no person wrote it
+    plug["label"] = "Radio"                                     # what a person wrote stays
+    assert next(c for c in look(doc, ELSEWHERE)["changes"])["message"] == "Its plug keeps its name sensor-B-J3 and its label."
+    assert "label" not in done(doc, ELSEWHERE)["edits"][0]
 
 
 def test_a_plug_that_others_use_stays_and_the_cable_goes_to_a_new_one():

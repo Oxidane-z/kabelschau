@@ -703,7 +703,8 @@ Each value of a cable that is made is compared three ways: what it was made with
 
 - **A board** first goes through Update from boards. The list then says which wires that moves, makes possible or takes away.
 - **A wire** is known by its nets, then by its pins. So it keeps its id, label, colour and size on another pin, with another net
-  name, and at another connector, where its plug goes along if nothing else is on it.
+  name, and at another connector, where its plug goes along if nothing else is on it. That plug keeps its name, so it gets a label that
+  says where it goes now ("for sensor-B.J4"), if it has none.
 - **Loose and twisted** change the twist only. To or from a coax or a finished cable, the cable goes and a new one is made.
 - **A length** is not taken where you led the cable over branch points: nobody can say which run is longer now.
 - **A line that is gone**, one with another id and the same ends, and a name that is another connector now are asked. A wire you took out

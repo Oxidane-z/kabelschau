@@ -116,9 +116,18 @@ export function ConnectionList({ doc, library, ...asking }: Asking & { doc: Doc;
     if (wires.length) void run('view.reveal', { target: { wires, label: `${plural(r.value!.made.length, 'cable')} of the list` }, inspect: false, zoom: 'fit' })
     return `${all ? '' : 'List kept. '}${r.notes!.join(' ')}`
   }, r => { if (r.code === 'stale-comparison') setStale(n => n + 1); return r.code === 'stale-comparison' })
+  // the boards of cables that are made are known, so that what changed comes first
+  const asKnown = !files.length && !ofBoards.busy && !ofBoards.bad && !!value?.boards.every(b => b.state === 'known')
+  const ofBoard = value && <>
+    <label>Board files <input type="file" multiple accept=".kicad_pcb,.net,.PcbDoc" aria-label="Board files" onChange={e => void addBoards([...e.target.files ?? []])} /></label>
+    {ofBoards.busy && <p role="status" className="muted">{ofBoards.busy}</p>}
+    {ofBoards.bad && <p role="alert">{ofBoards.bad}</p>}
+    <Boards boards={value.boards} files={files.map(f => f.name)} chosen={chosen} doc={doc} choose={(name, tie) => setChosen(was => ({ ...was, [name]: tie }))} /></>
   const shown = found && { found, picks, pick: (id: string, to: Choices[string]) => setPicks(was => ({ ...was, [id]: to })) }
-  const waiting = waits.length > 0 && <section aria-label="Lines that wait"><h4>{plural(waits.length, 'line')} {waits.length === 1 ? 'waits' : 'wait'}</h4>
-    <ul className="cl-lines">{waits.map((l, i) => <OneLine key={i} line={l}><ul className="cl-why">{[...new Set(l.reasons.map(r => r.message))].map(m => <li key={m}>{m}</li>)}</ul>
+  // one that may only have another name waits for the pins it is on: that is the question there, and is not asked twice
+  const wait = waits.filter(l => !(found?.renamed.some(r => r.id === l.id) && l.reasons.every(r => r.code === 'pin-taken')))
+  const waiting = wait.length > 0 && <section aria-label="Lines that wait"><h4>{plural(wait.length, 'line')} {wait.length === 1 ? 'waits' : 'wait'}</h4>
+    <ul className="cl-lines">{wait.map((l, i) => <OneLine key={i} line={l}><ul className="cl-why">{[...new Set(l.reasons.map(r => r.message))].map(m => <li key={m}>{m}</li>)}</ul>
       {settling(l)}{canSettle(l) && <SettleLine key={`${l.id} ${JSON.stringify(l.settled)}`} line={l} library={library} settle={s => setSettled(was => ({ ...was, [l.id]: s }))} />}</OneLine>)}</ul></section>
 
   return <Dialog name="Harnesses from a list" className="assembly board-harness connection-list" close={close}>
@@ -149,10 +158,7 @@ export function ConnectionList({ doc, library, ...asking }: Asking & { doc: Doc;
 
       {value && <>
         <div className="bh-head"><h4>Boards</h4><Help about="the files of the boards">KiCad (.kicad_pcb, .net) or Altium (.PcbDoc). One file may be several boards.</Help></div>
-        <label>Board files <input type="file" multiple accept=".kicad_pcb,.net,.PcbDoc" aria-label="Board files" onChange={e => void addBoards([...e.target.files ?? []])} /></label>
-        {ofBoards.busy && <p role="status" className="muted">{ofBoards.busy}</p>}
-        {ofBoards.bad && <p role="alert">{ofBoards.bad}</p>}
-        <Boards boards={value.boards} files={files.map(f => f.name)} chosen={chosen} doc={doc} choose={(name, tie) => setChosen(was => ({ ...was, [name]: tie }))} />
+        {remaking ? <Fold asks={!asKnown} line={`${plural(value.boards.length, 'board')}${asKnown ? ', as the design has them' : ''}`}>{ofBoard}</Fold> : ofBoard}
 
         {value.sizes.length > 0 && <><div className="bh-head"><h4>Diameter over the insulation</h4>
             <Help about="the diameter">Measured, or from the data sheet of the wire: it says which terminal fits. It is for every line that does not give its own.</Help></div>

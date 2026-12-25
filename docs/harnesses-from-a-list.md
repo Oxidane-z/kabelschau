@@ -271,6 +271,7 @@ The file got no field, and no other number. Where the sections above leave somet
 - **"J1 is now another connector"** needs the board's file beside the list, as Update from boards does not record a new connector. Without it the line
   says that the board has another name for it now. The question comes back each time until the list or a person says which.
 - **A plug goes along to another connector** if nothing but the cable is on it. Else the run and the wires go to the plug that is there, or a new
-  one. If others go through that run too, it waits. A terminal chosen by hand that does not fit the new housing is asked.
+  one. A plug that goes along keeps its id, `sensor-B-J3`, although it is for J4 now. The formboard shows that name, so the plug gets
+  the label "for sensor-B.J4", unless a person gave it one. If others go through that run too, it waits. A terminal chosen by hand that does not fit the new housing is asked.
 - **Bringing the record up to date in silence** happens only with a take that was compared. A program that calls `connections.take` without
   `choose`, as before, changes nothing of a line that is made.

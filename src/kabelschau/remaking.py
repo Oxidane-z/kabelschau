@@ -14,6 +14,7 @@ import json
 from . import lines
 from .boards import _natural, cavities
 from .connections import is_made, reasons, rows, split_end
+from .kicad import _id
 from .making import FIELDS, Refused, _Maker
 from .names import join as _join
 from .remade import ASKED, DIFFERS, ENDS, OFFERED, PLACES, WAITS, WHOLE, Cable
@@ -92,6 +93,12 @@ class Again:
         did = lines.device_of(self.d, self.held, board) if board and ref else ""
         found = [i["id"] for i in self.library.recorded.get(did, []) if str(i.get("ref") or i["id"]) == ref] if did else []
         return found[0] if len(found) == 1 else ""
+
+    def named(self, interface: str) -> tuple:
+        """The name a plug on this board connector gets, and the label of one that has another name."""
+        itf = self.d.interfaces.get(interface) or {}
+        at = (itf.get("_device"), itf.get("ref") or itf.get("id"))
+        return _id("%s-%s" % at, "IF"), "for %s.%s" % at
 
     def pins(self, interface: str) -> dict:
         return (self.d.interfaces.get(interface) or {}).get("_pins") or {}
